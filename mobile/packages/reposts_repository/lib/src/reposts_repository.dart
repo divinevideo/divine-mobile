@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:reposts_repository/src/blocked_reposter_filter.dart';
@@ -94,12 +95,14 @@ class RepostsRepository {
   ///   `repostsRepositoryProvider` to forward to Crashlytics.
   RepostsRepository({
     required NostrClient nostrClient,
+    FunnelcakeApiClient? funnelcakeApiClient,
     RepostsLocalStorage? localStorage,
     IsOnlineCallback? isOnline,
     QueueOfflineRepostCallback? queueOfflineAction,
     BlockedReposterFilter? blockFilter,
     RepostsRepositoryErrorReporter? errorReporter,
   }) : _nostrClient = nostrClient,
+       _funnelcakeApiClient = funnelcakeApiClient,
        _localStorage = localStorage,
        _isOnline = isOnline,
        _queueOfflineAction = queueOfflineAction,
@@ -107,6 +110,7 @@ class RepostsRepository {
        _errorReporter = errorReporter;
 
   final NostrClient _nostrClient;
+  final FunnelcakeApiClient? _funnelcakeApiClient;
   final RepostsLocalStorage? _localStorage;
 
   /// Reporter for invariant violations swallowed by the storage paths.
@@ -154,7 +158,7 @@ class RepostsRepository {
   bool _isDisposed = false;
 
   /// Real-time sync subscription for cross-device synchronization.
-  StreamSubscription<Event>? _repostSubscription;
+  RefusalRetryingSubscription? _repostSubscription;
   String? _repostSubscriptionId;
 
   /// Emits the current set of reposted addressable IDs.
@@ -263,6 +267,8 @@ class RepostsRepository {
   /// Returns `null` when no relay answered. Nothing is cached then, so the
   /// next call asks again.
   ///
+  /// A count another relay did not settle is returned but not cached either.
+  ///
   /// Note: This counts all reposts from all users, not just the current user's.
   Future<int?> getRepostCount(String addressableId) async {
     // Use local cache if available (set by recent toggle operations or a
@@ -291,6 +297,8 @@ class RepostsRepository {
   /// Returns `null` when no relay answered. Nothing is cached then, so the
   /// next call asks again.
   ///
+  /// A count another relay did not settle is returned but not cached either.
+  ///
   /// Note: This counts all reposts from all users, not just the current user's.
   Future<int?> getRepostCountByEventId(String eventId) async {
     if (_localCountCache.containsKey(eventId)) {
@@ -314,7 +322,9 @@ class RepostsRepository {
     } on CountUnavailableException {
       return null;
     }
-    _cacheRepostCount(cacheKey, result.count);
+    // A relay that did not settle may hold reposts this count lacks, so show
+    // it but ask again next time.
+    if (result.isComplete) _cacheRepostCount(cacheKey, result.count);
     return result.count;
   }
 
@@ -842,7 +852,7 @@ class RepostsRepository {
     }
   }
 
-  /// Fetch reposted addressable IDs for any user from relays.
+  /// Fetch reposted addressable IDs from the index with a relay fallback.
   ///
   /// Unlike [syncUserReposts], this method:
   /// - Does NOT cache results locally (since it's not the current user's data)
@@ -865,7 +875,17 @@ class RepostsRepository {
     );
 
     try {
-      final events = await _readAnswered(filter);
+      ProfileActivityPage? page;
+      try {
+        page = await _funnelcakeApiClient?.getProfileActivity(
+          pubkey,
+          ProfileActivity.reposts,
+          limit: _defaultRepostFetchLimit,
+        );
+      } on FunnelcakeException {
+        // Older deployments and unreachable indexes still have relay reads.
+      }
+      final events = page?.events.toList() ?? await _readAnswered(filter);
       final repostedIds = <String>[];
       final seenIds = <String>{};
 
@@ -1106,7 +1126,7 @@ class RepostsRepository {
   ///
   /// Safe to call multiple times (idempotent).
   Future<void> initialize() async {
-    if (_isInitialized) return;
+    if (_isDisposed || _isInitialized) return;
 
     // Load from local storage first for immediate UI display. Best-effort:
     // throwing here would skip _subscribeToReposts below, so an unreadable
@@ -1127,6 +1147,7 @@ class RepostsRepository {
     }
 
     final pubkey = await _currentUserPubkey();
+    if (_isDisposed) return;
     if (pubkey != null) {
       _subscribeToReposts(pubkey);
     }
@@ -1141,25 +1162,32 @@ class RepostsRepository {
   /// updates the local cache.
   void _subscribeToReposts(String currentUserPubkey) {
     // Use a deterministic subscription ID so we can unsubscribe later
-    _repostSubscriptionId = scopedSubscriptionId(
+    final subscriptionId = _repostSubscriptionId = scopedSubscriptionId(
       'reposts_repo_reposts',
       currentUserPubkey,
     );
 
-    final eventStream = _nostrClient.subscribe([
-      Filter(
-        authors: [currentUserPubkey],
-        kinds: const [EventKind.genericRepost],
-        limit: 1,
+    // A pending reopen of an earlier subscription would outlive dispose.
+    unawaited(_repostSubscription?.cancel());
+    _repostSubscription = RefusalRetryingSubscription(
+      open: () => _nostrClient.subscribe([
+        Filter(
+          authors: [currentUserPubkey],
+          kinds: const [EventKind.genericRepost],
+          limit: 1,
+        ),
+      ], subscriptionId: subscriptionId),
+      onEvent: _processIncomingRepost,
+      onRefused: (reasonCategory, retryIn) => Log.warning(
+        'Every relay refused the live reposts subscription '
+        '(reason=$reasonCategory); retrying in ${retryIn.inSeconds}s',
+        name: 'RepostsRepository',
       ),
-    ], subscriptionId: _repostSubscriptionId);
-
-    _repostSubscription = eventStream.listen(
-      _processIncomingRepost,
-      onError: (Object error) {
-        // Subscription errors are non-fatal; log and continue
-      },
-    );
+      onError: (error) => Log.warning(
+        'Live reposts subscription ended: $error',
+        name: 'RepostsRepository',
+      ),
+    )..start();
   }
 
   /// Process an incoming Kind 16 repost event from the subscription.

@@ -1,10 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/router/nav_extensions.dart';
+import 'package:openvine/router/navigation/hashtag_feed_navigation.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/divine_username_profile_lookup.dart';
+import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -19,9 +22,10 @@ final class LinkifiedTextNavigation {
     VoidCallback? beforeNavigate,
   }) {
     beforeNavigate?.call();
-    _pushDetached(
+    openHashtagFeed(
       context,
-      HashtagRouteData(tag: hashtag).location,
+      hashtag,
+      logName: 'LinkifiedTextNavigation',
       description: 'navigate to hashtag feed',
     );
   }
@@ -120,15 +124,64 @@ final class LinkifiedTextNavigation {
 
   static Future<void> handleUrlTap(
     String rawUrl, {
+    BuildContext? context,
+    bool dismissModalBeforeNavigation = false,
     VoidCallback? beforeNavigate,
     Future<void> Function(String rawUrl)? customHandler,
+    DivineNip05PubkeyLookup? lookupNip05Pubkey,
   }) async {
-    beforeNavigate?.call();
     if (customHandler != null) {
+      beforeNavigate?.call();
       await customHandler(rawUrl);
       return;
     }
-    await launchRawUrl(rawUrl);
+
+    final uri = uriForRawUrl(rawUrl);
+    if (uri == null) return;
+
+    if (context != null &&
+        context.mounted &&
+        GoRouter.maybeOf(context) != null) {
+      final resolution = await resolveDivineInAppRouteGuarded(
+        context,
+        uri,
+        lookupNip05Pubkey: lookupNip05Pubkey,
+      );
+      switch (resolution.outcome) {
+        case DivineRouteResolutionOutcome.aborted:
+          return;
+        case DivineRouteResolutionOutcome.externalFallback:
+          break;
+        case DivineRouteResolutionOutcome.resolved:
+          final appRoute = resolution.route!;
+          if (!context.mounted) return;
+          if (dismissModalBeforeNavigation) {
+            _afterModalPop(
+              context,
+              beforeNavigate: beforeNavigate,
+              navigate: (hostContext) => runDetached(
+                pushDivineInAppRoute(hostContext, appRoute).then<void>((_) {}),
+                'navigate after linkified text modal dismissal',
+                logName: 'LinkifiedTextNavigation',
+                category: LogCategory.ui,
+              ),
+            );
+            return;
+          }
+
+          beforeNavigate?.call();
+          runDetached(
+            pushDivineInAppRoute(context, appRoute).then<void>((_) {}),
+            'navigate to Divine link',
+            logName: 'LinkifiedTextNavigation',
+            category: LogCategory.ui,
+          );
+          return;
+      }
+    }
+
+    beforeNavigate?.call();
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   static Future<void> launchRawUrl(String rawUrl) async {
@@ -166,11 +219,19 @@ final class LinkifiedTextNavigation {
     );
   }
 
+  /// Closes the modal holding [context], then runs [navigate] from the root.
+  ///
+  /// Does nothing once that modal is no longer the current route. A mention
+  /// navigates only after a profile lookup, by which time the modal may be
+  /// closing, dismissed by the viewer or popped by an earlier tap. Popping
+  /// then removes the page beneath it, and popping the last page leaves
+  /// go_router with no matches.
   static void _afterModalPop(
     BuildContext context, {
     required void Function(BuildContext hostContext) navigate,
     VoidCallback? beforeNavigate,
   }) {
+    if (ModalRoute.isCurrentOf(context) != true) return;
     final hostContext = Navigator.of(context, rootNavigator: true).context;
     beforeNavigate?.call();
     Navigator.of(context).pop();

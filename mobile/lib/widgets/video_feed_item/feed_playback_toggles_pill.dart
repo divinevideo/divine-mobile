@@ -13,8 +13,11 @@ import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
+import 'package:openvine/ui/desktop/desktop_tooltip.dart';
+import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_shortcuts.dart';
 import 'package:openvine/widgets/media_chrome_backdrop.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -24,7 +27,19 @@ import 'package:unified_logger/unified_logger.dart';
 /// All are feed-wide controls; captions and reactions persist a global
 /// preference.
 class FeedPlaybackTogglesPill extends StatelessWidget {
-  const FeedPlaybackTogglesPill({super.key, this.onAutoAdvanceToggled});
+  const FeedPlaybackTogglesPill({
+    super.key,
+    this.onAutoAdvanceToggled,
+    this.onInteraction,
+    this.allowAutoAdvanceWithReducedMotion = false,
+  });
+
+  /// Whether to offer the Auto toggle under reduced motion. Pass `true` only
+  /// where Auto cuts to the next video instead of animating a page swipe.
+  final bool allowAutoAdvanceWithReducedMotion;
+
+  /// Reports an explicit activation of any of the toggles.
+  final VoidCallback? onInteraction;
 
   /// Called after auto-advance is turned on so the host surface can dismiss.
   /// Turning it off leaves the top-bar popover open for other settings.
@@ -49,10 +64,22 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
             _PlaybackModeToggle(
               foregroundColor: chromeForeground,
               onAutoAdvanceToggled: onAutoAdvanceToggled,
+              onInteraction: onInteraction,
+              allowAutoAdvanceWithReducedMotion:
+                  allowAutoAdvanceWithReducedMotion,
             ),
-            _AudioToggle(foregroundColor: chromeForeground),
-            _CaptionsToggle(foregroundColor: chromeForeground),
-            _ReactionsToggle(foregroundColor: chromeForeground),
+            _AudioToggle(
+              foregroundColor: chromeForeground,
+              onInteraction: onInteraction,
+            ),
+            _CaptionsToggle(
+              foregroundColor: chromeForeground,
+              onInteraction: onInteraction,
+            ),
+            _ReactionsToggle(
+              foregroundColor: chromeForeground,
+              onInteraction: onInteraction,
+            ),
           ],
         ),
       ),
@@ -60,25 +87,107 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
   }
 }
 
-/// Auto-advance ("compilations") toggle. Confirms its new state in a
-/// snackbar. Hidden when the OS-level
-/// reduced-motion preference is set — auto-advance is unavailable in
-/// that state. Also hidden when no [FeedAutoAdvanceCubit] is provided
-/// in the surrounding scope, so the pill can be rendered in any
-/// surface without requiring callers to wire up the cubit when they
-/// don't use auto-advance.
-class _PlaybackModeToggle extends StatelessWidget {
-  const _PlaybackModeToggle({
-    required this.foregroundColor,
+/// The same four toggles laid out for the desktop stage: side by side in the
+/// bar over the video, each with a short label under its icon instead of
+/// behind the More button.
+///
+/// Over the stage, so its colors are fixed, like the rest of the chrome over
+/// media: an on toggle has a green icon and a white label.
+class FeedPlaybackToggleBar extends StatelessWidget {
+  const FeedPlaybackToggleBar({
+    this.onInteraction,
     this.onAutoAdvanceToggled,
+    super.key,
   });
 
-  final Color foregroundColor;
+  /// See [FeedPlaybackTogglesPill.onInteraction].
+  final VoidCallback? onInteraction;
+
+  /// See [FeedPlaybackTogglesPill.onAutoAdvanceToggled].
   final VoidCallback? onAutoAdvanceToggled;
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final l10n = context.l10n;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        Flexible(
+          child: _PlaybackModeToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onAutoAdvanceToggled: onAutoAdvanceToggled,
+            onInteraction: onInteraction,
+            allowAutoAdvanceWithReducedMotion: false,
+            label: l10n.desktopToggleAutoAdvance,
+          ),
+        ),
+        Flexible(
+          child: _AudioToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onInteraction: onInteraction,
+            label: l10n.menuBarMute,
+          ),
+        ),
+        Flexible(
+          child: _CaptionsToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onInteraction: onInteraction,
+            label: l10n.videoEditorCaptionsLabel,
+          ),
+        ),
+        Flexible(
+          child: _ReactionsToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onInteraction: onInteraction,
+            label: l10n.desktopToggleReactions,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The color of a toggle's icon: [foregroundColor] in the pill, and green
+/// for an on toggle under a [label], as in the bar over the desktop stage.
+Color _toggleIconColor({
+  required Color foregroundColor,
+  required bool isOn,
+  required String? label,
+}) => label != null && isOn ? VineTheme.vineGreen : foregroundColor;
+
+/// Auto-advance ("compilations") toggle. Confirms its new state in a
+/// snackbar. Hidden when the OS-level
+/// reduced-motion preference is set and Auto would animate between pages.
+/// Also hidden when no [FeedAutoAdvanceCubit] is provided
+/// in the surrounding scope, so the pill can be rendered in any
+/// surface without requiring callers to wire up the cubit when they
+/// don't use auto-advance.
+///
+/// Turning it on turns reactions off: they hold the viewer on each video, so
+/// Auto would read as on without ever advancing.
+class _PlaybackModeToggle extends StatelessWidget {
+  const _PlaybackModeToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+    required this.allowAutoAdvanceWithReducedMotion,
+    this.onAutoAdvanceToggled,
+    this.label,
+  });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
+
+  final Color foregroundColor;
+  final VoidCallback? onInteraction;
+  final VoidCallback? onAutoAdvanceToggled;
+  final bool allowAutoAdvanceWithReducedMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!allowAutoAdvanceWithReducedMotion &&
+        MediaQuery.disableAnimationsOf(context)) {
       return const SizedBox.shrink();
     }
     final cubit = _maybeReadFeedAutoAdvanceCubit(context);
@@ -90,22 +199,44 @@ class _PlaybackModeToggle extends StatelessWidget {
       builder: (context, enabled) {
         return _PopoverToggle(
           isOn: enabled,
+          label: label,
           semanticLabel: enabled
               ? context.l10n.videoActionDisableAutoAdvance
               : context.l10n.videoActionEnableAutoAdvance,
           onTap: () {
+            onInteraction?.call();
             cubit.toggle();
             if (!cubit.state.isEffectivelyActive) {
               cubit.clearPendingPaginationAdvance();
             }
+            final reactions = context.read<FeedReactionsCubit?>();
+            final turnsReactionsOff =
+                cubit.state.enabled && reactions != null && reactions.state;
+            if (turnsReactionsOff) {
+              runDetached(
+                reactions.setEnabled(enabled: false),
+                'turn feed reactions off for auto-advance',
+                logName: 'FeedPlaybackTogglesPill',
+                category: LogCategory.ui,
+              );
+            }
             // The snackbar is a live region, so it carries the screen-reader
             // announcement on its own — no separate `announceDetached`, which
             // would make a reader speak twice with two different strings.
+            // It also names reactions going off: in the popover, which closes
+            // on this tap, their icon never shows it.
             _showToggleFeedback(
               context,
-              cubit.state.enabled
-                  ? context.l10n.videoSettingsAutoAdvanceOn
-                  : context.l10n.videoSettingsAutoAdvanceOff,
+              [
+                if (cubit.state.enabled)
+                  context.l10n.videoSettingsAutoAdvanceOn
+                else
+                  context.l10n.videoSettingsAutoAdvanceOff,
+                if (turnsReactionsOff) context.l10n.videoSettingsReactionsOff,
+              ].join(' · '),
+              duration: turnsReactionsOff
+                  ? _FeedPlaybackToggles.twoChangesFeedbackDuration
+                  : _FeedPlaybackToggles.feedbackDuration,
             );
             if (cubit.state.enabled) {
               onAutoAdvanceToggled?.call();
@@ -115,7 +246,11 @@ class _PlaybackModeToggle extends StatelessWidget {
             icon: enabled
                 ? DivineIconName.playbackModeOn
                 : DivineIconName.playbackModeOff,
-            color: foregroundColor,
+            color: _toggleIconColor(
+              foregroundColor: foregroundColor,
+              isOn: enabled,
+              label: label,
+            ),
           ),
         );
       },
@@ -125,7 +260,17 @@ class _PlaybackModeToggle extends StatelessWidget {
 
 /// Audio mute toggle. Drives [VideoVolumeCubit] directly.
 class _AudioToggle extends StatelessWidget {
-  const _AudioToggle({required this.foregroundColor});
+  const _AudioToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+    this.label,
+  });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
+
+  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -134,10 +279,13 @@ class _AudioToggle extends StatelessWidget {
     final isMuted = context.select((VideoVolumeCubit c) => c.state.volume == 0);
     return _PopoverToggle(
       isOn: isMuted,
+      label: label,
+      shortcut: FeedShortcutKeys.toggleMute,
       semanticLabel: isMuted
           ? context.l10n.videoPlayerUnmute
           : context.l10n.videoPlayerMute,
       onTap: () {
+        onInteraction?.call();
         context.read<VideoVolumeCubit>().onPlaybackVolumeChanged(
           isMuted ? 1 : 0,
         );
@@ -154,7 +302,11 @@ class _AudioToggle extends StatelessWidget {
         icon: isMuted
             ? DivineIconName.speakerSimpleSlash
             : DivineIconName.speakerSimpleHigh,
-        color: foregroundColor,
+        color: _toggleIconColor(
+          foregroundColor: foregroundColor,
+          isOn: isMuted,
+          label: label,
+        ),
       ),
     );
   }
@@ -163,7 +315,17 @@ class _AudioToggle extends StatelessWidget {
 /// Closed-captions toggle. Active state means subtitles are visible.
 /// Confirms its new state in a snackbar.
 class _CaptionsToggle extends ConsumerWidget {
-  const _CaptionsToggle({required this.foregroundColor});
+  const _CaptionsToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+    this.label,
+  });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
+
+  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -172,10 +334,12 @@ class _CaptionsToggle extends ConsumerWidget {
     final enabled = ref.watch(subtitleVisibilityProvider);
     return _PopoverToggle(
       isOn: enabled,
+      label: label,
       semanticLabel: enabled
           ? context.l10n.videoSettingsCaptionsDisable
           : context.l10n.videoSettingsCaptionsEnable,
       onTap: () {
+        onInteraction?.call();
         runDetached(
           ref.read(subtitleVisibilityProvider.notifier).setEnabled(!enabled),
           'persist global captions preference',
@@ -193,7 +357,11 @@ class _CaptionsToggle extends ConsumerWidget {
         icon: enabled
             ? DivineIconName.closedCaptioningFill
             : DivineIconName.closedCaptioning,
-        color: foregroundColor,
+        color: _toggleIconColor(
+          foregroundColor: foregroundColor,
+          isOn: enabled,
+          label: label,
+        ),
       ),
     );
   }
@@ -204,7 +372,17 @@ class _CaptionsToggle extends ConsumerWidget {
 /// Hidden when no [FeedReactionsCubit] is provided, like the auto-advance
 /// toggle without its cubit.
 class _ReactionsToggle extends StatelessWidget {
-  const _ReactionsToggle({required this.foregroundColor});
+  const _ReactionsToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+    this.label,
+  });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
+
+  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -218,33 +396,47 @@ class _ReactionsToggle extends StatelessWidget {
       builder: (context, enabled) {
         return _PopoverToggle(
           isOn: enabled,
+          label: label,
+          shortcut: DesktopStageShortcuts.toggleReactions,
           semanticLabel: enabled
               ? context.l10n.videoSettingsReactionsDisable
               : context.l10n.videoSettingsReactionsEnable,
           onTap: () {
-            runDetached(
-              cubit.toggle(),
-              'persist feed reactions preference',
-              logName: 'FeedPlaybackTogglesPill',
-              category: LogCategory.ui,
-            );
-            _showToggleFeedback(
-              context,
-              enabled
-                  ? context.l10n.videoSettingsReactionsOff
-                  : context.l10n.videoSettingsReactionsOn,
-            );
+            onInteraction?.call();
+            toggleFeedReactions(context, cubit);
           },
           child: DivineIcon(
             icon: enabled
                 ? DivineIconName.chatCircleFill
                 : DivineIconName.chatCircle,
-            color: foregroundColor,
+            color: _toggleIconColor(
+              foregroundColor: foregroundColor,
+              isOn: enabled,
+              label: label,
+            ),
           ),
         );
       },
     );
   }
+}
+
+/// Turns Reactions mode on or off through [cubit] and confirms the new state
+/// in a snackbar.
+void toggleFeedReactions(BuildContext context, FeedReactionsCubit cubit) {
+  final wasOn = cubit.state;
+  runDetached(
+    cubit.toggle(),
+    'persist feed reactions preference',
+    logName: 'FeedPlaybackTogglesPill',
+    category: LogCategory.ui,
+  );
+  _showToggleFeedback(
+    context,
+    wasOn
+        ? context.l10n.videoSettingsReactionsOff
+        : context.l10n.videoSettingsReactionsOn,
+  );
 }
 
 /// 48 px touch target wrapping a 12 px-padded scrim button (40 px
@@ -256,6 +448,8 @@ class _PopoverToggle extends StatelessWidget {
     required this.onTap,
     required this.child,
     required this.semanticLabel,
+    this.label,
+    this.shortcut,
   });
 
   final bool isOn;
@@ -263,8 +457,62 @@ class _PopoverToggle extends StatelessWidget {
   final Widget child;
   final String semanticLabel;
 
+  /// When set, the toggle is drawn for the bar over the desktop stage: the
+  /// icon over this label, both brighter while the toggle is on.
+  final String? label;
+
+  /// The key that does the same on the desktop stage, which the toggle's
+  /// tooltip there shows.
+  final SingleActivator? shortcut;
+
   @override
   Widget build(BuildContext context) {
+    final label = this.label;
+    if (label != null) {
+      final toggle = Semantics(
+        button: true,
+        toggled: isOn,
+        label: semanticLabel,
+        container: true,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 2,
+                children: [
+                  SizedBox.square(dimension: 24, child: child),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VineTheme.labelSmallFont(
+                      color: isOn
+                          ? VineTheme.whiteText
+                          : VineTheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      // Keep the full label available when the bar has to shorten it.
+      return DesktopTooltip(
+        label: label,
+        shortcut: shortcut,
+        side: DesktopTooltipSide.below,
+        child: toggle,
+      );
+    }
     final bg = isOn ? VineTheme.scrim50 : VineTheme.scrim15;
     return Semantics(
       button: true,
@@ -306,13 +554,17 @@ FeedAutoAdvanceCubit? _maybeReadFeedAutoAdvanceCubit(BuildContext context) =>
 /// queue when that animation reports `dismissed`, so the banner shown next
 /// lands behind the departing one. Removing drops it in the same frame, which
 /// is what makes this a replace instead of a queue.
-void _showToggleFeedback(BuildContext context, String message) {
+void _showToggleFeedback(
+  BuildContext context,
+  String message, {
+  Duration duration = _FeedPlaybackToggles.feedbackDuration,
+}) {
   ScaffoldMessenger.of(context)
     ..removeCurrentSnackBar()
     ..showSnackBar(
       DivineSnackbarContainer.snackBar(
         message,
-        duration: _FeedPlaybackToggles.feedbackDuration,
+        duration: duration,
       ),
     );
 }
@@ -320,4 +572,7 @@ void _showToggleFeedback(BuildContext context, String message) {
 abstract class _FeedPlaybackToggles {
   /// Long enough to read two words, short enough not to sit over the video.
   static const feedbackDuration = Duration(seconds: 2);
+
+  /// For a banner that names two changes.
+  static const twoChangesFeedbackDuration = Duration(seconds: 3);
 }

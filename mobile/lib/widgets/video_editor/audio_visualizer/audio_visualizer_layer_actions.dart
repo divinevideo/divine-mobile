@@ -3,9 +3,11 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_view.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -48,6 +50,11 @@ Future<void> editAudioVisualizerLayer(BuildContext context, Layer layer) async {
   final picked = await showAudioVisualizerSheet(
     context,
     initial: data,
+    // The recorder hands a take's thumbnail to the clip manager alone.
+    picturePath: ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(clipManagerProvider).firstClipOrNull?.thumbnailPath,
     soundLevels: context.read<VideoEditorAudioVisualizerCubit>(),
   );
   if (picked == null || picked == data) return;

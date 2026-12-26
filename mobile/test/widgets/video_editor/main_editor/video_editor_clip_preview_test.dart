@@ -73,7 +73,11 @@ void main() {
       addTearDown(playTime.dispose);
     }
 
-    Future<void> pumpPreview(WidgetTester tester, DivineVideoClip clip) {
+    Future<void> pumpPreview(
+      WidgetTester tester,
+      DivineVideoClip clip, {
+      bool playsStopMotionAsVideo = false,
+    }) {
       return tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -93,6 +97,7 @@ void main() {
                     bodySize: bodySize,
                     renderSize: renderSize,
                     playTime: playTime,
+                    playsStopMotionAsVideo: playsStopMotionAsVideo,
                   ),
                 ),
               ),
@@ -179,6 +184,27 @@ void main() {
       await tickPlayhead(tester);
 
       expect(readPlayer(tester).stopMotionPosition, tickPosition);
+    });
+
+    testWidgets('a stop-motion clip played as video shows the native '
+        'player at the target shape', (tester) async {
+      createBlocs();
+      final clip = DivineVideoClip(
+        id: 'clip-1',
+        duration: const Duration(milliseconds: 300),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .square,
+        // The photos' own shape, which the assembled video is cropped from.
+        originalAspectRatio: 3 / 4,
+        stopMotionFrames: framesNamed(['a', 'b', 'c']),
+      );
+
+      await pumpPreview(tester, clip, playsStopMotionAsVideo: true);
+
+      final player = readPlayer(tester);
+      expect(player.stopMotionFrames, isNull);
+      expect(player.stopMotionPosition, isNull);
+      expect(player.videoAspectRatio, 1);
     });
 
     testWidgets('prefers the live clip-editor frames over the clip copy', (

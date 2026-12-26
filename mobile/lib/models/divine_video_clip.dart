@@ -17,9 +17,11 @@ import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/clip_loop_alignment.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
@@ -46,6 +48,7 @@ class DivineVideoClip {
     this.trimStart = Duration.zero,
     this.trimEnd = Duration.zero,
     this.sourceStartOffset = Duration.zero,
+    this.splitSourceClipId,
     this.minTrimStart = Duration.zero,
     this.volume = 1,
     this.equalizer = model.EqualizerSettings.none,
@@ -78,8 +81,12 @@ class DivineVideoClip {
     this.galleryBackup,
     this.assetRecoveryAttempts = 0,
     this.stickerRegions = const [],
+    this.flashCheck,
+    this.hasBakedFlashingEffects = false,
     this.importedSource = false,
+    this.importChecked = false,
     this.secondaryCamera,
+    this.captureLook,
     String? sourceAuthorPubkey,
     String? sourceEventId,
     String? sourceAddressableId,
@@ -199,6 +206,10 @@ class DivineVideoClip {
   /// timeline thumbnail raster — can stay anchored to the original
   /// recording's timeline instead of re-anchoring at the new file's zero.
   final Duration sourceStartOffset;
+
+  /// ID of the timeline clip these split frames came from. Splitting again
+  /// keeps it, but duplicating starts a separate use of the same file.
+  final String? splitSourceClipId;
 
   /// The lowest [trimStart] this clip may be trimmed back to — its floor within
   /// the source file.
@@ -446,6 +457,25 @@ class DivineVideoClip {
   /// set only on a final render, from the layers it was rendered with.
   final List<model.VideoStickerRegion> stickerRegions;
 
+  /// Whether [video] flashes beyond WCAG 2.3.1, as measured after the render;
+  /// set only on a final render. Null until it is measured, and dropped with
+  /// a new [video], so a changed file is measured again.
+  final ClipFlashCheck? flashCheck;
+
+  /// Whether flashing effects (see `isFlashingVideoEffect` and
+  /// `isFlashingCustomVideoEffect`) are burned into [video]: set when a save
+  /// to the clip library, a merge or a layout render bakes them in, and on a
+  /// final render that shows a flash transition. Renders,
+  /// merges, layouts and library saves made from this clip carry it on, and
+  /// so do renders and library saves that hold it in a detached video layer.
+  ///
+  /// Until a video made from it holds a current [flashCheck], the Flashing
+  /// Lights warning follows this as it follows a flashing effect on the
+  /// timeline, so a baked effect never posts without a warning only because
+  /// the check failed. It outlives a new [video], which is still made from
+  /// the same frames.
+  final bool hasBakedFlashingEffects;
+
   /// The second camera's recording of a dual-camera take.
   ///
   /// It stays on this clip for good: each editor session, and a post made
@@ -454,6 +484,22 @@ class DivineVideoClip {
   /// this clip on the timeline. A take, not a look: a split or duplicate is
   /// another clip and drops it.
   final SecondaryCameraTake? secondaryCamera;
+
+  /// The look set on the camera when this clip was recorded, its filter and
+  /// its contrast, saturation and sharpness, or `null` when none was set or
+  /// the mode offers none.
+  ///
+  /// Never baked into [video]: each editor session, and a post made without
+  /// one, turns it into a filter and an Adjust set over this clip unless the
+  /// history records the clip's look as placed, so it stays editable and
+  /// both follow the clip on the timeline. Like [secondaryCamera] it belongs
+  /// to this take: a split or duplicate is another clip and drops it. What is
+  /// already placed keeps covering both halves of a split, and grows over a
+  /// duplicate.
+  final CaptureLook? captureLook;
+
+  /// The key [toJson] writes [captureLook] under.
+  static const captureLookJsonKey = 'captureLook';
 
   /// The files to name as this clip's sources when an edit of it is signed:
   /// [derivedFrom], or else the clip's own video file.
@@ -480,8 +526,14 @@ class DivineVideoClip {
     if (key == null || source == null) return signingSources;
     final sources = derivedFrom;
     if (sources == null) return [C2paEditSource(path: source)];
-    final backdrop = key.backdropSources;
-    return sources.where((source) => !backdrop.contains(source)).toList();
+    // A key lists its backdrop after the footage (see [sourcesWithChromaKey]).
+    // Only that entry goes: footage that is also its own backdrop stays.
+    final footage = [...sources];
+    for (final backdrop in key.backdropSources) {
+      final index = footage.lastIndexOf(backdrop);
+      if (index >= 0) footage.removeAt(index);
+    }
+    return footage;
   }
 
   /// What this clip is made from once [key] is baked into it: the unkeyed
@@ -521,6 +573,15 @@ class DivineVideoClip {
   /// it; renders that combine clips into a new one do not. See
   /// [isImportedClip] for clips stored before it existed.
   final bool importedSource;
+
+  /// Whether this clip passed the camera proof check, when it was imported
+  /// from a published video or later, when an earlier import was used. It is
+  /// what lets an archived Vine and an edited clip through, whose files name
+  /// no C2PA manifest.
+  ///
+  /// An import with neither this nor a proof naming a manifest is checked
+  /// when it is used.
+  final bool importChecked;
 
   /// All factual source credits carried by this clip.
   ///
@@ -788,6 +849,12 @@ class DivineVideoClip {
     final frames = stopMotionFrames;
     if (frames != null) {
       yield* frames.map((frame) => frame.path);
+      // A still is signed against these, so they live as long as it does.
+      for (final frame in frames) {
+        yield* (frame.derivedFrom ?? const <C2paEditSource>[]).map(
+          (source) => source.path,
+        );
+      }
     }
     yield thumbnailPath;
     yield ghostFramePath;
@@ -884,6 +951,7 @@ class DivineVideoClip {
     Duration? trimStart,
     Duration? trimEnd,
     Duration? sourceStartOffset,
+    String? splitSourceClipId,
     Duration? minTrimStart,
     double? volume,
     model.EqualizerSettings? equalizer,
@@ -932,6 +1000,9 @@ class DivineVideoClip {
     bool clearGalleryBackup = false,
     int? assetRecoveryAttempts,
     List<model.VideoStickerRegion>? stickerRegions,
+    ClipFlashCheck? flashCheck,
+    bool clearFlashCheck = false,
+    bool? hasBakedFlashingEffects,
     // Provenance is copied as a whole list: the scalar source fields are a
     // read-only view of its first entry, so setting one here could only mean
     // "replace the whole list with a single credit" — which silently drops the
@@ -939,7 +1010,9 @@ class DivineVideoClip {
     List<model.ClipSourceCredit>? sourceCredits,
     bool clearSourceCredits = false,
     bool? importedSource,
+    bool? importChecked,
     SecondaryCameraTake? secondaryCamera,
+    CaptureLook? captureLook,
   }) {
     final isNewLogicalClip = id != null && id != this.id;
     final nextSourceCredits = clearSourceCredits
@@ -968,6 +1041,9 @@ class DivineVideoClip {
       trimStart: trimStart ?? this.trimStart,
       trimEnd: trimEnd ?? this.trimEnd,
       sourceStartOffset: sourceStartOffset ?? this.sourceStartOffset,
+      splitSourceClipId:
+          splitSourceClipId ??
+          (isNewLogicalClip ? null : this.splitSourceClipId),
       minTrimStart: minTrimStart ?? this.minTrimStart,
       volume: volume ?? this.volume,
       equalizer: equalizer ?? this.equalizer,
@@ -1041,10 +1117,18 @@ class DivineVideoClip {
           ? 0
           : (assetRecoveryAttempts ?? this.assetRecoveryAttempts),
       stickerRegions: stickerRegions ?? this.stickerRegions,
+      // A check describes the file it measured: a new video has none yet.
+      flashCheck: clearFlashCheck || (video != null && flashCheck == null)
+          ? null
+          : (flashCheck ?? this.flashCheck),
+      hasBakedFlashingEffects:
+          hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
       importedSource: importedSource ?? this.importedSource,
+      importChecked: importChecked ?? this.importChecked,
       secondaryCamera: isNewLogicalClip
           ? null
           : (secondaryCamera ?? this.secondaryCamera),
+      captureLook: isNewLogicalClip ? null : (captureLook ?? this.captureLook),
       sourceCredits: nextSourceCredits,
     );
   }
@@ -1081,6 +1165,7 @@ class DivineVideoClip {
       ..._subMillisecondJson('trimEndUs', trimEnd),
       if (sourceStartOffset > Duration.zero)
         'sourceStartOffsetMs': sourceStartOffset.inMilliseconds,
+      if (splitSourceClipId != null) 'splitSourceClipId': splitSourceClipId,
       if (minTrimStart > Duration.zero)
         'minTrimStartMs': minTrimStart.inMilliseconds,
       'volume': volume,
@@ -1121,8 +1206,12 @@ class DivineVideoClip {
         'assetRecoveryAttempts': assetRecoveryAttempts,
       if (stickerRegions.isNotEmpty)
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
+      if (flashCheck case final check?) 'flashCheck': check.toJson(),
+      if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
       if (importedSource) 'importedSource': true,
+      if (importChecked) 'importChecked': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
+      if (captureLook case final look?) captureLookJsonKey: look.toJson(),
       if (sourceAuthorPubkey != null) 'sourceAuthorPubkey': sourceAuthorPubkey,
       if (sourceEventId != null) 'sourceEventId': sourceEventId,
       if (sourceAddressableId != null)
@@ -1229,6 +1318,7 @@ class DivineVideoClip {
       sourceStartOffset: Duration(
         milliseconds: (json['sourceStartOffsetMs'] as int?) ?? 0,
       ),
+      splitSourceClipId: json['splitSourceClipId'] as String?,
       minTrimStart: Duration(
         milliseconds: (json['minTrimStartMs'] as int?) ?? 0,
       ),
@@ -1331,12 +1421,16 @@ class DivineVideoClip {
         useOriginalPath: useOriginalPath,
       ),
       assetRecoveryAttempts: json['assetRecoveryAttempts'] as int? ?? 0,
+      flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
+      hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
       importedSource: json['importedSource'] == true,
+      importChecked: json['importChecked'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(
         json['secondaryCamera'],
         documentsPath,
         useOriginalPath: useOriginalPath,
       ),
+      captureLook: CaptureLook.fromJson(json[captureLookJsonKey]),
       sourceAuthorPubkey: json['sourceAuthorPubkey'] as String?,
       sourceEventId: json['sourceEventId'] as String?,
       sourceAddressableId: json['sourceAddressableId'] as String?,

@@ -79,7 +79,7 @@ void main() {
       );
     });
 
-    testWidgets('${ExploreScreen.pathWithIndex} route works (feed mode)', (
+    testWidgets('${ExploreScreen.pathWithIndex} route is registered', (
       tester,
     ) async {
       final container = ProviderContainer(

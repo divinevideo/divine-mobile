@@ -13,6 +13,9 @@ enum PausedFramePullTests {
         followsTheClockOnceTheItemChanges()
         dropsTheStepsFrameOnceThePausedFrameIsUp()
         takesALaterFrameWhileTheTextureHasNoPausedFrame()
+        waitsForTheSeekFrameAfterADecoderStepAcrossACut()
+        firstFrameAndPlaybackHaveIndependentWakeups()
+        stopsProbingAnUndecodableTarget()
         takesEveryFrameWhilePlaying()
         print("Paused frame pull tests passed")
     }
@@ -62,6 +65,38 @@ enum PausedFramePullTests {
         var pull = PausedFramePull()
         pull.hold(at: ms(21))
         check(pull.accepts(frameAt: frame(1), playing: false), "first frame after the hold")
+    }
+
+    static func waitsForTheSeekFrameAfterADecoderStepAcrossACut() {
+        var pull = PausedFramePull()
+        check(pull.pollingCadence(at: 0, fastUntil: 1.2) == .idle, "idle without a seek")
+        pull.hold(at: ms(1370))
+        check(pull.pollingCadence(at: 0, fastUntil: 1.2) == .displayRate, "seek started")
+        check(pull.accepts(frameAt: ms(1383), playing: false), "provisional step frame")
+        check(pull.pollingCadence(at: 0.5, fastUntil: 1.2) == .displayRate, "still waiting")
+        check(pull.pollingCadence(at: 1.3, fastUntil: 1.2) == .seekProbe, "probe for a slow frame")
+        check(pull.accepts(frameAt: frame(41), playing: false), "late target frame")
+        check(pull.pollingCadence(at: 1.3, fastUntil: 1.2) == .idle, "idle with target frame")
+    }
+
+    static func firstFrameAndPlaybackHaveIndependentWakeups() {
+        let pull = PausedFramePull()
+        func cadence(_ playing: Bool, _ delivered: Bool, _ now: TimeInterval) -> PausedFramePull.PollingCadence {
+            pull.frameCadence(playing: playing, hasFirstFrame: delivered,
+                now: now, firstFrameUntil: 1, seekFastUntil: 0)
+        }
+        check(cadence(false, false, 0) == .displayRate, "first frame starts promptly")
+        check(cadence(false, false, 1) == .idle, "a missing first frame waits for notification")
+        check(cadence(false, true, 0) == .idle, "a held frame needs no driver during pause or stall")
+        check(cadence(true, true, 5) == .displayRate, "play or recovery wakes the driver")
+    }
+
+    static func stopsProbingAnUndecodableTarget() {
+        var pull = PausedFramePull()
+        pull.hold(at: ms(1370))
+        check(pull.accepts(frameAt: ms(1383), playing: false), "provisional frame")
+        check(pull.pollingCadence(at: 15, fastUntil: 1.2) == .idle, "probe budget expired")
+        check(pull.accepts(frameAt: frame(41), playing: false), "notification after expiry")
     }
 
     static func takesEveryFrameWhilePlaying() {

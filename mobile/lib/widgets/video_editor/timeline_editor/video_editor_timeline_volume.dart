@@ -502,14 +502,20 @@ class _VolumeArcState extends State<_VolumeArc> {
                     fullColor: context.vineColors.onSurface,
                   ),
                 ),
-                DivineIcon(
-                  icon: isMuted ? .speakerSimpleSlash : .speakerHigh,
-                  color:
-                      volumeBoostColor(_localVolume) ??
-                      (_localVolume >= 1
-                          ? context.vineColors.onSurface
-                          : VineTheme.accentYellow),
-                  size: 16,
+                DivineIconSwap(
+                  swapKey: isMuted,
+                  transitionBuilder: isMuted
+                      ? _muteWipe
+                      : DivineIconSwap.popTransition,
+                  child: DivineIcon(
+                    icon: isMuted ? .speakerSimpleSlash : .speakerHigh,
+                    color:
+                        volumeBoostColor(_localVolume) ??
+                        (_localVolume >= 1
+                            ? context.vineColors.onSurface
+                            : VineTheme.accentYellow),
+                    size: 16,
+                  ),
                 ),
               ],
             ),
@@ -518,6 +524,39 @@ class _VolumeArcState extends State<_VolumeArc> {
       ),
     );
   }
+}
+
+/// Wipes the muted speaker in along the line of its slash, from the top
+/// left, while the sounding speaker fades out.
+Widget _muteWipe(Widget child, double progress, {required bool incoming}) {
+  final eased = Curves.easeOutCubic.transform(progress);
+  if (!incoming) return Opacity(opacity: 1 - eased, child: child);
+  return ClipPath(clipper: _DiagonalWipeClipper(eased), child: child);
+}
+
+/// Keeps the part of an icon on the top-left side of a diagonal edge, which
+/// sweeps from the icon's top-left corner to its bottom-right one as
+/// [progress] runs from 0 to 1.
+class _DiagonalWipeClipper extends CustomClipper<Path> {
+  const _DiagonalWipeClipper(this.progress);
+
+  final double progress;
+
+  @override
+  Path getClip(Size size) {
+    // The edge is the line x + y = reach.
+    final reach = (size.width + size.height) * progress;
+    final margin = size.longestSide;
+    return Path()
+      ..moveTo(-margin, -margin)
+      ..lineTo(reach + margin, -margin)
+      ..lineTo(-margin, reach + margin)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_DiagonalWipeClipper oldClipper) =>
+      oldClipper.progress != progress;
 }
 
 class _VolumeArcPainter extends CustomPainter {

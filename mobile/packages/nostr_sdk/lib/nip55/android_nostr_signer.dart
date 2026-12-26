@@ -15,6 +15,7 @@ import '../android_plugin/android_plugin_intent.dart';
 import '../event.dart';
 import '../nip19/nip19.dart';
 import '../signer/nostr_signer.dart';
+import '../signer/signer_failure.dart';
 
 ///
 /// Android Local Nostr Signer
@@ -55,7 +56,11 @@ class AndroidNostrSigner implements NostrSigner {
     return key;
   }
 
-  AndroidNostrSigner({String? pubkey, String? package}) {
+  AndroidNostrSigner({
+    String? pubkey,
+    String? package,
+    List<int> extraSignEventKinds = const <int>[],
+  }) : _extraSignEventKinds = List<int>.unmodifiable(extraSignEventKinds) {
     _pubkey = pubkey;
     _package = package;
     if (pubkey != null) {
@@ -63,7 +68,12 @@ class AndroidNostrSigner implements NostrSigner {
     }
   }
 
+  final List<int> _extraSignEventKinds;
+
   final _lock = Lock(reentrant: true);
+
+  /// Android's `Activity.RESULT_OK`.
+  static const _resultOk = -1;
 
   Duration timeout = const Duration(seconds: 300);
 
@@ -88,19 +98,20 @@ class AndroidNostrSigner implements NostrSigner {
   }
 
   @override
-  Future<String?> decrypt(pubkey, ciphertext) async {
+  Future<String> decrypt(pubkey, ciphertext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP04_DECRYPT",
         [ciphertext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip04_decrypt');
       }
 
-      if (isRejected(queryResult)) {
-        return null;
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       var intent = _genIntent();
@@ -111,7 +122,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -123,24 +136,31 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip04_decrypt');
+      }
+      throw const FormatException('NIP-55 nip04_decrypt returned no result');
     }, timeout: timeout);
   }
 
   @override
-  Future<String?> encrypt(pubkey, plaintext) async {
+  Future<String> encrypt(pubkey, plaintext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP04_ENCRYPT",
         [plaintext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip04_encrypt');
       }
 
-      if (isRejected(queryResult)) {
-        return null;
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       var intent = _genIntent();
@@ -151,7 +171,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -163,7 +185,13 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip04_encrypt');
+      }
+      throw const FormatException('NIP-55 nip04_encrypt returned no result');
     }, timeout: timeout);
   }
 
@@ -176,6 +204,9 @@ class AndroidNostrSigner implements NostrSigner {
     List<Map<String, dynamic>> permissions = [];
     permissions.add({'type': 'sign_event', 'kind': 22242});
     permissions.add({'type': 'sign_event', 'kind': 27235});
+    for (final kind in _extraSignEventKinds) {
+      permissions.add({'type': 'sign_event', 'kind': kind});
+    }
     permissions.add({'type': 'nip04_encrypt'});
     permissions.add({'type': 'nip44_encrypt'});
     permissions.add({'type': 'nip04_decrypt'});
@@ -252,19 +283,20 @@ class AndroidNostrSigner implements NostrSigner {
   }
 
   @override
-  Future<String?> nip44Decrypt(pubkey, ciphertext) async {
+  Future<String> nip44Decrypt(pubkey, ciphertext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP44_DECRYPT",
         [ciphertext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip44_decrypt');
       }
 
-      if (isRejected(queryResult)) {
-        return null;
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       var intent = _genIntent();
@@ -275,7 +307,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent).timeout(timeout);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -287,24 +321,31 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip44_decrypt');
+      }
+      throw const FormatException('NIP-55 nip44_decrypt returned no result');
     }, timeout: timeout);
   }
 
   @override
-  Future<String?> nip44Encrypt(pubkey, plaintext) async {
+  Future<String> nip44Encrypt(pubkey, plaintext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP44_ENCRYPT",
         [plaintext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip44_encrypt');
       }
 
-      if (isRejected(queryResult)) {
-        return null;
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       var intent = _genIntent();
@@ -315,7 +356,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -327,7 +370,13 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip44_encrypt');
+      }
+      throw const FormatException('NIP-55 nip44_encrypt returned no result');
     }, timeout: timeout);
   }
 

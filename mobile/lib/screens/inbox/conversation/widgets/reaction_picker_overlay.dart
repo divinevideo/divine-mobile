@@ -77,9 +77,12 @@ class ReactionPickerOverlay {
     required bool isSent,
     bool showPicker = true,
     bool showDelete = true,
+    bool showReport = true,
     bool deleteForEveryone = true,
     bool isVideoShare = false,
     bool isEncryptedVideo = false,
+    bool isEditableDraft = false,
+    bool isSticker = false,
     bool canAddToClips = false,
     SenderBlockOption? senderBlock,
     List<String> emojis = kDefaultDmReactionEmojis,
@@ -119,9 +122,12 @@ class ReactionPickerOverlay {
                 _ActionList(
                   isSent: isSent,
                   showDelete: showDelete,
+                  showReport: showReport,
                   deleteForEveryone: deleteForEveryone,
                   isVideoShare: isVideoShare,
                   isEncryptedVideo: isEncryptedVideo,
+                  isEditableDraft: isEditableDraft,
+                  isSticker: isSticker,
                   canAddToClips: canAddToClips,
                   senderBlock: senderBlock,
                   onSelected: (action) => sheetContext.popModalIfMounted(
@@ -252,9 +258,12 @@ class _ActionList extends StatelessWidget {
   const _ActionList({
     required this.isSent,
     required this.showDelete,
+    required this.showReport,
     required this.deleteForEveryone,
     required this.isVideoShare,
     required this.isEncryptedVideo,
+    required this.isEditableDraft,
+    required this.isSticker,
     required this.canAddToClips,
     required this.senderBlock,
     required this.onSelected,
@@ -266,12 +275,17 @@ class _ActionList extends StatelessWidget {
   /// closed thread, where the kind-5 cannot be published and the tile would
   /// only drop the local copy.
   final bool showDelete;
+  final bool showReport;
   final bool deleteForEveryone;
   final bool isVideoShare;
 
   /// Whether the message is a received encrypted (kind 15) video DM. Offers
   /// Play and Save (decrypt-then-save) instead of the shared-reel URL actions.
   final bool isEncryptedVideo;
+  final bool isEditableDraft;
+
+  /// Whether the message is a sticker, whose content is only its shortcode.
+  final bool isSticker;
 
   /// Whether adding the received encrypted video to the viewer's own clips
   /// is offered. The C2PA check decides whether it is accepted.
@@ -287,8 +301,9 @@ class _ActionList extends StatelessWidget {
     final tiles = <Widget>[
       // An encrypted video's content is its ciphertext URL, which the card
       // deliberately never renders; copying it would put that URL on the
-      // clipboard, so the tile is withheld.
-      if (!isEncryptedVideo)
+      // clipboard, so the tile is withheld. A sticker's content is only its
+      // shortcode, which is not worth copying either.
+      if (!isEncryptedVideo && !isEditableDraft && !isSticker)
         _ActionTile(
           icon: DivineIconName.copy,
           label: l10n.dmMessageActionCopyText,
@@ -327,7 +342,7 @@ class _ActionList extends StatelessWidget {
           onTap: () => onSelected(MessageAction.delete),
           color: VineTheme.error,
         ),
-      if (!isSent)
+      if (!isSent && showReport)
         _ActionTile(
           icon: DivineIconName.flag,
           label: l10n.dmMessageActionReport,

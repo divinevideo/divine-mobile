@@ -184,6 +184,7 @@ void main() {
       });
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -192,13 +193,39 @@ void main() {
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
           selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
+          onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((invocation) async {
         final rumor = invocation.namedArguments[#rumorEvent] as Event;
         final recipient = invocation.namedArguments[#recipientPubkey] as String;
-        return rumor.kind == EventKind.eventDeletion
+        final result = await (rumor.kind == EventKind.eventDeletion
             ? deletionWrap(rumor, recipient)
-            : messageWrap(rumor, recipient);
+            : messageWrap(rumor, recipient));
+        final onSelfWrapDue =
+            invocation.namedArguments[#onSelfWrapDue] as void Function(Event?)?;
+        if (result is NIP17SendSuccess && onSelfWrapDue != null) {
+          onSelfWrapDue(null);
+          return NIP17SendResult.success(
+            rumorEventId: result.rumorEventId,
+            messageEventId: result.messageEventId,
+            recipientPubkey: result.recipientPubkey,
+            selfWrapPublished: false,
+          );
+        }
+        return result;
+      });
+
+      when(
+        () => messageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
+          rumorEvent: any(named: 'rumorEvent'),
+          targetRelays: any(named: 'targetRelays'),
+          prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
+        ),
+      ).thenAnswer((invocation) async {
+        final rumor = invocation.namedArguments[#rumorEvent] as Event;
+        return delivered(rumor, _owner);
       });
 
       repository = DmRepository(

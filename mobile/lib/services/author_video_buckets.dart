@@ -97,22 +97,20 @@ class AuthorVideoBuckets {
   }
 
   /// Caches [video], deduplicating addressable (NIP-71) events by
-  /// `(pubkey, vineId)` because each edit mints a new event id.
+  /// `(kind, pubkey, vineId)` because each edit mints a new event id.
   ///
   /// An existing entry is overwritten only by a newer
   /// [VideoEvent.nostrCreatedAt]; `createdAt` prefers `published_at`, which
-  /// every edit of a video re-emits. New videos go to the front unless
-  /// [isHistorical]. Creates the bucket when it is missing. Returns whether
-  /// this added a video rather than updating one.
-  bool addOrUpdateByVine(
-    VideoEvent video, {
-    required String authorPubkey,
-    required bool isHistorical,
-  }) {
+  /// every edit of a video re-emits. New videos go to the front. Creates the
+  /// bucket when it is missing. Returns whether this added a video rather than
+  /// updating one.
+  bool addOrUpdateByVine(VideoEvent video, {required String authorPubkey}) {
     final bucket = _buckets.putIfAbsent(authorPubkey, () => []);
     final existingIndex = bucket.indexWhere(
       (existing) =>
-          existing.vineId == video.vineId && existing.pubkey == video.pubkey,
+          existing.vineId == video.vineId &&
+          existing.pubkey == video.pubkey &&
+          existing.referenceKind == video.referenceKind,
     );
 
     if (existingIndex != -1) {
@@ -123,17 +121,13 @@ class AuthorVideoBuckets {
       return false;
     }
 
-    if (isHistorical) {
-      bucket.add(video);
-    } else {
-      bucket.insert(0, video);
-    }
+    bucket.insert(0, video);
     _invalidate(authorPubkey);
     return true;
   }
 
   /// Merges [updated] into the cached video with the same `stableId` and
-  /// `pubkey`, using [merge] to combine the two versions.
+  /// author and kind, using [merge] to combine the two versions.
   ///
   /// Returns whether a match was found.
   bool replaceByStableId(
@@ -147,7 +141,8 @@ class AuthorVideoBuckets {
     final index = bucket.indexWhere(
       (existing) =>
           existing.stableId == updated.stableId &&
-          existing.pubkey == updated.pubkey,
+          existing.pubkey == updated.pubkey &&
+          existing.referenceKind == updated.referenceKind,
     );
     if (index == -1) return false;
 

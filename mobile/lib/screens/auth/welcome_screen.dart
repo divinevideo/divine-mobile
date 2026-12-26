@@ -10,8 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/blocs/welcome/welcome_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/guest_classics/guest_classics_entry.dart';
+import 'package:openvine/features/guest_classics/guest_classics_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -26,10 +29,11 @@ import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/auth/auth_hero_section.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
+import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:openvine/widgets/error_message.dart';
 import 'package:openvine/widgets/recovery_support_button.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Welcome screen — Page that provides [WelcomeBloc] and auth state.
 class WelcomeScreen extends ConsumerWidget {
@@ -71,7 +75,17 @@ class WelcomeScreen extends ConsumerWidget {
     ).toString();
   }
 
-  const WelcomeScreen({this.initialSelectedPubkeyHex, super.key});
+  /// Only ordinary first launch uses this entry. Protected-link redirects and
+  /// recovery flows retain the plain welcome route.
+  static const guestEntryPath = '$path?guestClassics=1';
+
+  const WelcomeScreen({
+    this.initialSelectedPubkeyHex,
+    this.guestEntry = false,
+    super.key,
+  });
+
+  final bool guestEntry;
 
   /// Optional pubkey to pre-select on the welcome screen.
   final String? initialSelectedPubkeyHex;
@@ -90,28 +104,39 @@ class WelcomeScreen extends ConsumerWidget {
         authState == AuthState.checking ||
         authState == AuthState.authenticating;
 
-    return BlocProvider(
-      create: (_) =>
-          WelcomeBloc(
-            userProfilesDao: db.userProfilesDao,
-            authService: authService,
-            activationGate: AccountActivationCoordinator.forPreferences(
-              preferences,
+    return SocialSignInScope(
+      child: BlocProvider(
+        create: (_) =>
+            WelcomeBloc(
+              userProfilesDao: db.userProfilesDao,
+              authService: authService,
+              activationGate: AccountActivationCoordinator.forPreferences(
+                preferences,
+              ),
+              deletionPendingPubkeyHex: deletionPendingPubkeyHex,
+            )..add(
+              WelcomeStarted(
+                initialSelectedPubkeyHex: initialSelectedPubkeyHex,
+              ),
             ),
-            deletionPendingPubkeyHex: deletionPendingPubkeyHex,
-          )..add(
-            WelcomeStarted(initialSelectedPubkeyHex: initialSelectedPubkeyHex),
-          ),
-      child: _WelcomeView(
-        isAuthLoading: isAuthLoading,
-        cleanupRequired:
-            authService.lastFailureReason ==
-            AuthFailureReason.accountCleanupFailed,
-        lastError:
-            authService.lastFailureReason ==
-                AuthFailureReason.accountCleanupFailed
-            ? context.l10n.authAccountCleanupFailed
-            : authService.lastError,
+        child: _WelcomeView(
+          isAuthLoading: isAuthLoading,
+          guestEntry:
+              guestEntry &&
+              initialSelectedPubkeyHex == null &&
+              authState == AuthState.unauthenticated &&
+              deletionPendingPubkeyHex == null &&
+              authService.lastError == null &&
+              ref.watch(guestClassicsBaseProvider) != null,
+          cleanupRequired:
+              authService.lastFailureReason ==
+              AuthFailureReason.accountCleanupFailed,
+          lastError:
+              authService.lastFailureReason ==
+                  AuthFailureReason.accountCleanupFailed
+              ? context.l10n.authAccountCleanupFailed
+              : authService.lastError,
+        ),
       ),
     );
   }
@@ -121,10 +146,12 @@ class WelcomeScreen extends ConsumerWidget {
 class _WelcomeView extends ConsumerWidget {
   const _WelcomeView({
     required this.isAuthLoading,
+    required this.guestEntry,
     required this.lastError,
     required this.cleanupRequired,
   });
 
+  final bool guestEntry;
   final bool cleanupRequired;
 
   /// Whether the global auth state is in a loading state.
@@ -135,9 +162,16 @@ class _WelcomeView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final guestLoader = guestEntry
+        ? ref.watch(guestClassicsManifestProvider)
+        : null;
+    final guestObserver = guestEntry
+        ? ref.watch(guestClassicsObserverProvider)
+        : null;
     return BlocConsumer<WelcomeBloc, WelcomeState>(
       listenWhen: (prev, current) =>
           current.status == WelcomeStatus.navigatingToLoginOptions ||
+          current.status == WelcomeStatus.navigatingToNostrLogin ||
           current.status == WelcomeStatus.navigatingToCreateAccount ||
           current.status == WelcomeStatus.navigatingToAccountDeletionRecovery ||
           current.status == WelcomeStatus.error ||
@@ -154,8 +188,12 @@ class _WelcomeView extends ConsumerWidget {
               category: LogCategory.auth,
             );
           case WelcomeStatus.navigatingToLoginOptions:
+          case WelcomeStatus.navigatingToNostrLogin:
+            final route = state.status == WelcomeStatus.navigatingToNostrLogin
+                ? const LoginOptionsRouteData.nostr()
+                : const LoginOptionsRouteData();
             runDetached(
-              const LoginOptionsRouteData().push<void>(context),
+              route.push<void>(context),
               'open sign-in options',
               logName: 'WelcomeScreen',
               category: LogCategory.auth,
@@ -200,9 +238,12 @@ class _WelcomeView extends ConsumerWidget {
         }
 
         final isLoading = isAuthLoading || state.isAccepting;
+        final socialSignInBusy = context.select(
+          (SocialSignInCubit cubit) => cubit.state.isBusy,
+        );
 
         final isReturningUser = state.hasReturningUsers;
-        return Scaffold(
+        Widget welcome(VoidCallback? openClassics) => Scaffold(
           backgroundColor: isReturningUser
               ? context.vineColors.nav
               : context.vineColors.background,
@@ -212,6 +253,9 @@ class _WelcomeView extends ConsumerWidget {
                   leadingIcon: SvgIconSource(DivineIconName.x.assetPath),
                   leadingActionSemanticLabel: context.l10n.commonClose,
                   onLeadingPressed: () {
+                    // Closing signs an account in, which must not race a
+                    // sign-in already under way.
+                    if (isLoading || socialSignInBusy) return;
                     final bloc = context.read<WelcomeBloc>();
                     // If a specific account was pre-selected (account-switcher
                     // flow), cancel the switch and restore the previous account.
@@ -237,6 +281,8 @@ class _WelcomeView extends ConsumerWidget {
                           state.status == WelcomeStatus.accountCleanupFailed,
                     )
                   : _NewUserLayout(
+                      openClassics: openClassics,
+                      showNostrSignIn: state.status != WelcomeStatus.initial,
                       isLoading: isLoading,
                       lastError: lastError,
                       cleanupRequired:
@@ -246,6 +292,21 @@ class _WelcomeView extends ConsumerWidget {
             ),
           ),
         );
+        if (guestLoader != null &&
+            state.status == WelcomeStatus.loaded &&
+            !isReturningUser &&
+            !state.hasRecoveryAnchor &&
+            !cleanupRequired &&
+            ModalRoute.isCurrentOf(context) == true) {
+          return GuestClassicsEntry(
+            acceptTerms: () => ref.read(authServiceProvider).acceptTerms(),
+            load: guestLoader,
+            now: DateTime.now,
+            onObservation: guestObserver,
+            welcome: welcome,
+          );
+        }
+        return welcome(null);
       },
     );
   }
@@ -254,21 +315,33 @@ class _WelcomeView extends ConsumerWidget {
 /// Default layout for new users — AuthHeroSection with create/login buttons.
 class _NewUserLayout extends StatelessWidget {
   const _NewUserLayout({
+    required this.openClassics,
+    required this.showNostrSignIn,
     required this.isLoading,
     required this.lastError,
     required this.cleanupRequired,
   });
 
+  final VoidCallback? openClassics;
   final bool cleanupRequired;
+  final bool showNostrSignIn;
 
   final bool isLoading;
   final String? lastError;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final socialSignInBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
+    final content = Column(
       children: [
-        const Expanded(child: Center(child: AuthHeroSection())),
+        Expanded(
+          child: openClassics == null
+              ? const _FittedHero()
+              : const Center(child: AuthHeroSection()),
+        ),
+        const SizedBox(height: 16),
 
         if (lastError != null) ...[
           ErrorMessage(message: lastError),
@@ -282,7 +355,7 @@ class _NewUserLayout extends StatelessWidget {
 
         if (!isLoading) ...[
           Text(
-            context.l10n.authMinAgeNotice,
+            context.l10n.authAgeRequirementNotice,
             textAlign: TextAlign.center,
             style: VineTheme.bodyMediumFont(
               color: context.vineColors.primaryText,
@@ -291,15 +364,42 @@ class _NewUserLayout extends StatelessWidget {
           const SizedBox(height: 8),
           const _Under16Choices(),
           const SizedBox(height: 16),
-          const _TermsNotice(),
+          const AuthTermsNotice(),
           const SizedBox(height: 20),
+          if (openClassics != null) ...[
+            DivineButton(
+              label: context.l10n.authWatchClassicsAsGuest,
+              expanded: true,
+              maxLines: 2,
+              onPressed: socialSignInBusy ? null : openClassics,
+            ),
+            const SizedBox(height: 12),
+          ],
+          const SocialSignInButtons(),
+          if (showNostrSignIn) ...[
+            DivineButton(
+              label: context.l10n.authContinueWithNostr,
+              expanded: true,
+              type: .secondary,
+              maxLines: 2,
+              semanticIdentifier: SemanticIds.authContinueWithNostrButton,
+              onPressed: socialSignInBusy
+                  ? null
+                  : () => context.read<WelcomeBloc>().add(
+                      const WelcomeLoginOptionsRequested(nostrOnly: true),
+                    ),
+            ),
+            const SizedBox(height: 12),
+          ],
           DivineButton(
             label: context.l10n.authCreateNewAccount,
             expanded: true,
             semanticIdentifier: SemanticIds.authCreateAccountButton,
-            onPressed: () => context.read<WelcomeBloc>().add(
-              const WelcomeCreateAccountRequested(),
-            ),
+            onPressed: socialSignInBusy
+                ? null
+                : () => context.read<WelcomeBloc>().add(
+                    const WelcomeCreateAccountRequested(),
+                  ),
           ),
           const SizedBox(height: 12),
           DivineButton(
@@ -307,14 +407,53 @@ class _NewUserLayout extends StatelessWidget {
             expanded: true,
             type: .secondary,
             semanticIdentifier: SemanticIds.authSignInButton,
-            onPressed: () => context.read<WelcomeBloc>().add(
-              const WelcomeLoginOptionsRequested(),
-            ),
+            onPressed: socialSignInBusy
+                ? null
+                : () => context.read<WelcomeBloc>().add(
+                    const WelcomeLoginOptionsRequested(),
+                  ),
           ),
         ],
 
         const SizedBox(height: 32),
       ],
+    );
+    // Fills the screen while everything fits; scrolls when the actions alone
+    // do not, such as at large text on a small phone.
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(hasScrollBody: false, child: content),
+      ],
+    );
+  }
+}
+
+/// The hero at full width, scaled down only when the buttons below leave it
+/// less height than it needs: a small phone, a long headline, or the Google
+/// and Apple buttons. Where it fits it renders unscaled.
+class _FittedHero extends StatelessWidget {
+  const _FittedHero();
+
+  /// The height the hero claims when the actions overflow. The scroll view
+  /// sizes the column from intrinsic heights, which the LayoutBuilder below
+  /// cannot report, so the hero reports this instead.
+  static const double _minHeight = 120;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _minHeight,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: constraints.maxWidth,
+              child: const AuthHeroSection(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -337,6 +476,9 @@ class _ReturningUserLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = state.selectedAccount;
     if (account == null) return const SizedBox.shrink();
+    final socialSignInBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
     final displayName =
         account.profile?.bestDisplayName ??
         UserProfile.defaultDisplayNameFor(account.pubkeyHex);
@@ -374,7 +516,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 const SizedBox(height: 16),
               ],
 
-              const _TermsNotice(),
+              const AuthTermsNotice(),
 
               const SizedBox(height: 20),
 
@@ -384,12 +526,17 @@ class _ReturningUserLayout extends StatelessWidget {
                 isLoading: isLoading,
                 expanded: true,
                 semanticIdentifier: SemanticIds.authContinueAsButton,
-                onPressed: () => context.read<WelcomeBloc>().add(
-                  const WelcomeLogBackInRequested(),
-                ),
+                onPressed: socialSignInBusy
+                    ? null
+                    : () => context.read<WelcomeBloc>().add(
+                        const WelcomeLogBackInRequested(),
+                      ),
               ),
 
               const SizedBox(height: 12),
+
+              // Sign in to another account with Apple or Google.
+              SocialSignInButtons(enabled: !isLoading),
 
               // Login with another account.
               DivineButton(
@@ -397,7 +544,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 expanded: true,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authUseAnotherAccountButton,
-                onPressed: isLoading
+                onPressed: isLoading || socialSignInBusy
                     ? null
                     : () => context.read<WelcomeBloc>().add(
                         const WelcomeLoginOptionsRequested(),
@@ -412,7 +559,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 expanded: true,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authCreateAccountButton,
-                onPressed: isLoading
+                onPressed: isLoading || socialSignInBusy
                     ? null
                     : () => context.read<WelcomeBloc>().add(
                         const WelcomeCreateAccountRequested(),
@@ -581,98 +728,10 @@ class _AvatarWithSwitchButton extends StatelessWidget {
   }
 }
 
-/// Passive terms notice text with clickable links.
-class _TermsNotice extends StatefulWidget {
-  const _TermsNotice();
-
-  @override
-  State<_TermsNotice> createState() => _TermsNoticeState();
-}
-
-class _TermsNoticeState extends State<_TermsNotice> {
-  late final TapGestureRecognizer _termsRecognizer;
-  late final TapGestureRecognizer _privacyRecognizer;
-  late final TapGestureRecognizer _safetyRecognizer;
-  late final TapGestureRecognizer _ageAuthorizationRecognizer;
-
-  Future<void> _openUrl(String urlString) async {
-    final uri = Uri.parse(urlString);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _termsRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/terms');
-    _privacyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/privacy');
-    _safetyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/safety');
-    _ageAuthorizationRecognizer = TapGestureRecognizer()
-      ..onTap = () => context.push(MinorAccountReviewScreen.pathFor());
-  }
-
-  @override
-  void dispose() {
-    _termsRecognizer.dispose();
-    _privacyRecognizer.dispose();
-    _safetyRecognizer.dispose();
-    _ageAuthorizationRecognizer.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final linkStyle = TextStyle(
-      color: context.vineColors.primaryText,
-      decoration: TextDecoration.underline,
-      decorationColor: context.vineColors.accentPositive,
-    );
-
-    return RichText(
-      textAlign: TextAlign.center,
-      textScaler: MediaQuery.textScalerOf(context),
-      text: TextSpan(
-        style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
-        children: [
-          TextSpan(text: context.l10n.authTermsPrefix),
-          TextSpan(
-            text: context.l10n.authTermsAgeAuthorizationCta,
-            style: linkStyle,
-            recognizer: _ageAuthorizationRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAfterAgeAuthorization),
-          TextSpan(
-            text: context.l10n.authTermsOfService,
-            style: linkStyle,
-            recognizer: _termsRecognizer,
-          ),
-          const TextSpan(text: ', '),
-          TextSpan(
-            text: context.l10n.authPrivacyPolicy,
-            style: linkStyle,
-            recognizer: _privacyRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAnd),
-          TextSpan(
-            text: context.l10n.authSafetyStandards,
-            style: linkStyle,
-            recognizer: _safetyRecognizer,
-          ),
-          const TextSpan(text: '.'),
-        ],
-      ),
-    );
-  }
-}
-
-/// Inline link that lets under-16 users discover the family-guidance flow.
+/// Inline link that opens the family guide for people under 16.
 ///
 /// Renders "Not 16 yet? That's OK." in white, followed by the tappable
-/// "Here are your choices." call-to-action in `accentPositive`.
+/// "Here's how families can use Divine." call-to-action in `accentPositive`.
 class _Under16Choices extends StatefulWidget {
   const _Under16Choices();
 
@@ -700,8 +759,7 @@ class _Under16ChoicesState extends State<_Under16Choices> {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label:
-          context.l10n.authUnder16Prefix + context.l10n.authUnder16ChoicesCta,
+      label: context.l10n.authUnder16Prefix + context.l10n.authUnder16FamilyCta,
       child: RichText(
         textAlign: TextAlign.center,
         textScaler: MediaQuery.textScalerOf(context),
@@ -712,7 +770,7 @@ class _Under16ChoicesState extends State<_Under16Choices> {
           children: [
             TextSpan(text: context.l10n.authUnder16Prefix),
             TextSpan(
-              text: context.l10n.authUnder16ChoicesCta,
+              text: context.l10n.authUnder16FamilyCta,
               style: VineTheme.bodyMediumFont(
                 color: context.vineColors.accentPositive,
               ),

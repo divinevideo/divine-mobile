@@ -3,11 +3,9 @@
 
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
@@ -30,7 +28,6 @@ void main() {
     Future<void> pumpHost(
       WidgetTester tester, {
       required Size window,
-      bool enabled = true,
       bool reduceMotion = false,
       Widget panel = const SizedBox.expand(key: panelKey),
     }) async {
@@ -39,30 +36,23 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(enabled),
-          ],
-          child: Localizations(
-            locale: const Locale('en'),
-            delegates: appLocalizationsDelegates,
-            child: MediaQuery(
-              data: MediaQueryData(
-                size: window,
-                disableAnimations: reduceMotion,
-              ),
-              child: AdaptiveLayoutScope(
-                child: FeedCommentsPanelHost(
-                  // The comments themselves need the whole app around them.
-                  panelBuilder: (_, _) => panel,
-                  child: Builder(
-                    builder: (context) {
-                      feedContext = context;
-                      return const SizedBox.expand();
-                    },
-                  ),
+        Localizations(
+          locale: const Locale('en'),
+          delegates: appLocalizationsDelegates,
+          child: MediaQuery(
+            data: MediaQueryData(
+              size: window,
+              disableAnimations: reduceMotion,
+            ),
+            child: AdaptiveLayoutScope(
+              child: FeedCommentsPanelHost(
+                // The comments themselves need the whole app around them.
+                panelBuilder: (_, _) => panel,
+                child: Builder(
+                  builder: (context) {
+                    feedContext = context;
+                    return const SizedBox.expand();
+                  },
                 ),
               ),
             ),
@@ -80,14 +70,6 @@ void main() {
 
       testWidgets('leaves comments to the sheet in portrait', (tester) async {
         await pumpHost(tester, window: _portrait);
-
-        expect(CommentsPanelScope.maybeOf(feedContext), isNull);
-      });
-
-      testWidgets('leaves comments to the sheet with the flag off', (
-        tester,
-      ) async {
-        await pumpHost(tester, window: _landscape, enabled: false);
 
         expect(CommentsPanelScope.maybeOf(feedContext), isNull);
       });
@@ -152,6 +134,34 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('mutes tickers in the kept-alive offstage panel', (
+        tester,
+      ) async {
+        final ticks = <Duration>[];
+        final panel = _TickingPanel(ticks: ticks);
+        await pumpHost(tester, window: _landscape, panel: panel);
+        unawaited(
+          CommentsPanelScope.maybeOf(feedContext)!.open(
+            CommentsPanelRequest(
+              video: TestHelpers.createVideoEvent(id: 'c' * 64),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ticks, isNotEmpty);
+
+        await pumpHost(tester, window: _portrait, panel: panel);
+        final visibleTicks = ticks.length;
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ticks, hasLength(visibleTicks));
+
+        await pumpHost(tester, window: _landscape, panel: panel);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ticks.length, greaterThan(visibleTicks));
+      });
+
       testWidgets('hides the panel while the window is not wide landscape, '
           'and shows it again with its state', (tester) async {
         Future<void> pumpAt(Size window) => pumpHost(
@@ -285,4 +295,33 @@ class _CounterState extends State<_Counter> {
     onTap: () => setState(() => _taps++),
     child: Center(child: Text('$_taps')),
   );
+}
+
+class _TickingPanel extends StatefulWidget {
+  const _TickingPanel({required this.ticks});
+
+  final List<Duration> ticks;
+
+  @override
+  State<_TickingPanel> createState() => _TickingPanelState();
+}
+
+class _TickingPanelState extends State<_TickingPanel>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(widget.ticks.add)..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

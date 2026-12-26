@@ -189,7 +189,10 @@ class _ChallengeViewState extends State<ChallengeView>
             children: [
               ExcludeFocus(
                 excluding: video != null,
-                child: Offstage(offstage: video != null, child: detail),
+                child: Offstage(
+                  offstage: video != null,
+                  child: TickerMode(enabled: video == null, child: detail),
+                ),
               ),
               if (video != null)
                 Positioned.fill(

@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:collaborator_repository/collaborator_repository.dart';
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -43,6 +45,7 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_actions_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_badges_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_expanded_sheet.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_lists_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_remixes_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_sounds_section.dart';
@@ -62,6 +65,7 @@ import 'package:video_responses_repository/video_responses_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
 import '../../../helpers/url_launcher_test_double.dart';
 
 class _MockVideoInteractionsBloc extends Mock
@@ -87,7 +91,13 @@ class _MockRepostsRepository extends Mock implements RepostsRepository {}
 class _MockVideoResponsesRepository extends Mock
     implements VideoResponsesRepository {}
 
-class _MockVideoEventService extends Mock implements VideoEventService {}
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
+
+class _MockVideoEventService extends Mock implements VideoEventService {
+  @override
+  Stream<void> get deletionTombstonesChanged => const Stream<void>.empty();
+}
 
 /// Signs in a viewer who is neither the creator nor a collaborator.
 List<Override> _thirdPartyViewerOverrides({
@@ -142,10 +152,8 @@ const _creatorPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _thirdPartyViewer =
     '9999999999999999999999999999999999999999999999999999999999999999';
-const _collaborator1 =
-    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-const _collaborator2 =
-    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+const String _collaborator1 = syntheticTestPubkey;
+const String _collaborator2 = syntheticOtherTestPubkey;
 const _inspiredByPubkey =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const _reposterPubkey =
@@ -202,6 +210,7 @@ VideoEvent _makeVideo({
   String? publishedAt,
   List<List<String>> nostrEventTags = const [],
   String? addressableDTag,
+  ProofVerificationSummary? proofSummary,
 }) => VideoEvent(
   id: id,
   pubkey: _creatorPubkey,
@@ -222,6 +231,7 @@ VideoEvent _makeVideo({
   audioEventId: audioEventId,
   originalLoops: originalLoops,
   rawTags: rawTags,
+  proofSummary: proofSummary,
   publishedAt: publishedAt,
   nostrEventTags: nostrEventTags,
   addressableDTag: addressableDTag,
@@ -336,6 +346,63 @@ void main() {
   // Overview section
   // ---------------------------------------------------------------------------
   group('_OverviewSection (via $MetadataExpandedSheet)', () {
+    testWidgetsWithSurfaceSize(
+      'shows the Classic Vine chip in the sheet without other badges',
+      (tester) async {
+        final video =
+            _makeVideo(
+              publishedAt: '1451606400',
+              rawTags: const {'platform': 'vine'},
+            ).copyWith(
+              videoUrl: 'https://media.divine.video/${'a' * 64}.mp4',
+              isArchiveVerificationUnknown: true,
+            );
+
+        await tester.pumpWidget(
+          buildSubject(
+            child: MetadataExpandedSheet(video: video),
+            theme: VineTheme.theme,
+          ),
+        );
+
+        final l10n = _l10n(tester);
+        expect(find.byType(MetadataBadgesRow), findsOneWidget);
+        expect(find.text(l10n.commentsEmptyClassicVineTitle), findsOneWidget);
+        expect(find.text(l10n.metadataBadgeNotDivine), findsNothing);
+        expect(
+          find.textContaining(l10n.metadataBadgeHumanMade),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'hides the Classic Vine chip when the server rejected the archive',
+      (tester) async {
+        final video =
+            _makeVideo(
+              publishedAt: '1451606400',
+              rawTags: const {'platform': 'vine'},
+            ).copyWith(
+              videoUrl: 'https://media.divine.video/${'a' * 64}.mp4',
+              isVerifiedArchive: false,
+              isArchiveVerificationUnknown: false,
+            );
+
+        await tester.pumpWidget(
+          buildSubject(
+            child: MetadataExpandedSheet(video: video),
+            theme: VineTheme.theme,
+          ),
+        );
+
+        expect(
+          find.text(_l10n(tester).commentsEmptyClassicVineTitle),
+          findsNothing,
+        );
+      },
+    );
+
     testWidgetsWithSurfaceSize(
       'renders fetched parent context for a video reply',
       (tester) async {
@@ -946,6 +1013,25 @@ void main() {
     );
 
     testWidgetsWithSurfaceSize(
+      'counts the higher of live loops and views as the Divine share',
+      (tester) async {
+        final video = _makeVideo(
+          rawTags: const {'platform': 'vine', 'views': '359'},
+        ).copyWith(liveLoops: 400, originalLikes: 200);
+
+        await tester.pumpWidget(
+          buildSubject(child: MetadataStatsRow(video: video)),
+        );
+
+        final l10n = _l10n(tester);
+        expect(
+          find.text(l10n.metadataDivineStatsLine('400', '50', '42', '15')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
       'falls back to live nostr counts in the breakdown while loading',
       (tester) async {
         when(() => mockInteractionsBloc.state).thenReturn(
@@ -1012,6 +1098,41 @@ void main() {
   // Badges row
   // ---------------------------------------------------------------------------
   group(MetadataBadgesRow, () {
+    testWidgetsWithSurfaceSize(
+      'labels a 2016 Vine while server verification is unavailable',
+      (tester) async {
+        final video = _makeVideo(
+          publishedAt: '1451606400',
+          rawTags: const {'platform': 'vine'},
+        ).copyWith(isArchiveVerificationUnknown: true);
+        await tester.pumpWidget(
+          buildSubject(child: MetadataBadgesRow(video: video)),
+        );
+
+        expect(
+          find.text(_l10n(tester).commentsEmptyClassicVineTitle),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize('does not label a Vine published after 2017', (
+      tester,
+    ) async {
+      final video = _makeVideo(
+        publishedAt: '1700000000',
+        rawTags: const {'platform': 'vine'},
+      ).copyWith(isArchiveVerificationUnknown: true);
+      await tester.pumpWidget(
+        buildSubject(child: MetadataBadgesRow(video: video)),
+      );
+
+      expect(
+        find.text(_l10n(tester).commentsEmptyClassicVineTitle),
+        findsNothing,
+      );
+    });
+
     testWidgetsWithSurfaceSize('renders Human-Made badge when hasProofMode', (
       tester,
     ) async {
@@ -1070,6 +1191,30 @@ void main() {
       expect(find.textContaining(l10n.metadataBadgeHumanMade), findsOneWidget);
       expect(find.text(l10n.metadataBadgeNotDivine), findsNothing);
     });
+
+    testWidgetsWithSurfaceSize(
+      'replaces the Human-Made badge once the backend rejected the proof',
+      (tester) async {
+        final video = _makeVideo(
+          rawTags: {'verification': 'verified_mobile'},
+          proofSummary: const ProofVerificationSummary(
+            status: 'invalid',
+            version: 1,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(child: MetadataBadgesRow(video: video)),
+        );
+
+        final l10n = _l10n(tester);
+        expect(find.textContaining(l10n.metadataBadgeHumanMade), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp(l10n.metadataBadgeHumanMade)),
+          findsNothing,
+        );
+        expect(find.text(l10n.metadataBadgeNotDivine), findsOneWidget);
+      },
+    );
 
     testWidgetsWithSurfaceSize('hides when no badges apply', (tester) async {
       // Divine-hosted video with no proof → no badges
@@ -2590,6 +2735,25 @@ void main() {
       expect(failIcons.length, 1);
     });
 
+    testWidgetsWithSurfaceSize('hides when the backend rejected the proof', (
+      tester,
+    ) async {
+      final video = _makeVideo(
+        rawTags: {'device_attestation': 'token_abc'},
+        proofSummary: const ProofVerificationSummary(
+          status: 'invalid',
+          version: 1,
+        ),
+      );
+      await tester.pumpWidget(
+        buildSubject(child: MetadataVerificationSection(video: video)),
+      );
+
+      final l10n = _l10n(tester);
+      expect(find.text(l10n.metadataVerificationLabel), findsNothing);
+      expect(find.text(l10n.metadataDeviceAttestation), findsNothing);
+    });
+
     testWidgetsWithSurfaceSize('hides when no proof data', (tester) async {
       final video = _makeVideo();
       await tester.pumpWidget(
@@ -3011,11 +3175,21 @@ void main() {
     late _MockBookmarksRepository bookmarksRepository;
     late _MockRepostsRepository repostsRepository;
     late _MockVideoResponsesRepository videoResponsesRepository;
+    late _MockCuratedListRepository curatedListRepository;
     late _MockVideoEventService videoEventService;
 
-    setUpAll(() => registerFallbackValue(_makeVideo()));
+    setUpAll(() {
+      registerFallbackValue(_makeVideo());
+      registerFallbackValue(const CuratedListVideo(eventId: ''));
+    });
 
     setUp(() {
+      curatedListRepository = _MockCuratedListRepository();
+      when(
+        () => curatedListRepository.fetchPublicListsHolding(any()),
+      ).thenAnswer(
+        (_) async => const ListsHoldingVideo(lists: [], isComplete: true),
+      );
       videoResponsesRepository = _MockVideoResponsesRepository();
       when(
         () => videoResponsesRepository.fetchRemixesOf(
@@ -3078,6 +3252,7 @@ void main() {
       videoResponsesRepositoryProvider.overrideWithValue(
         videoResponsesRepository,
       ),
+      curatedListRepositoryProvider.overrideWithValue(curatedListRepository),
       videoEventServiceProvider.overrideWithValue(videoEventService),
       isFeatureEnabledProvider(
         FeatureFlag.debugTools,
@@ -3263,6 +3438,66 @@ void main() {
         expect(
           topOf(MetadataRemixesSection),
           lessThan(topOf(MetadataRepostedBySection)),
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'lists the public lists that hold the video after Reposted by',
+      (tester) async {
+        final video = _makeVideo(title: 'Source', addressableDTag: 'source-d');
+        final list = CuratedList(
+          id: 'faves',
+          name: 'Faves',
+          pubkey: _thirdPartyViewer,
+          videoEventIds: [video.addressableId!],
+          createdAt: DateTime.utc(2026, 11),
+          updatedAt: DateTime.utc(2026, 11),
+        );
+        when(
+          () => curatedListRepository.fetchPublicListsHolding(
+            any(
+              that: isA<CuratedListVideo>()
+                  .having((it) => it.eventId, 'eventId', video.id)
+                  .having((it) => it.address, 'address', video.addressableId),
+            ),
+          ),
+        ).thenAnswer(
+          (_) async => ListsHoldingVideo(lists: [list], isComplete: true),
+        );
+        when(
+          () => curatedListRepository.resolveListCovers(
+            [list],
+          ),
+        ).thenAnswer(
+          (_) async => (lists: [list], covers: const <String, VideoEvent>{}),
+        );
+        when(
+          () => repostsRepository.fetchEventReposters(
+            eventId: any(named: 'eventId'),
+            addressableId: any(named: 'addressableId'),
+          ),
+        ).thenAnswer(
+          (_) async => const RepostersPage(pubkeys: [_thirdPartyViewer]),
+        );
+
+        await openSheet(tester, video: video, viewerPubkey: _creatorPubkey);
+
+        final l10n = _l10n(tester);
+        expect(
+          find.text(l10n.metadataRepostedByLabel, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.metadataInListsLabel, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(find.text('Faves', skipOffstage: false), findsOneWidget);
+        double topOf(Type type) =>
+            tester.getTopLeft(find.byType(type, skipOffstage: false)).dy;
+        expect(
+          topOf(MetadataRepostedBySection),
+          lessThan(topOf(MetadataListsSection)),
         );
       },
     );
@@ -3651,7 +3886,7 @@ void main() {
         final importer = _MockVideoClipImportService();
         final consent = _MockRemixConsentRepository();
         when(
-          () => consent.consentFor(_creatorPubkey),
+          () => consent.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.blocked);
         final video = _makeVideo(
           title: 'Classic',
@@ -3684,7 +3919,7 @@ void main() {
         expect(find.text(l10n.remixBlockedByCreator), findsOneWidget);
         // Only bookmark results stay in the sheet; a refusal still closes it.
         expect(find.byType(MetadataActionsSection), findsNothing);
-        verify(() => consent.consentFor(_creatorPubkey)).called(1);
+        verify(() => consent.consentForVideo(any())).called(1);
         verifyZeroInteractions(importer);
       },
     );
@@ -3696,11 +3931,11 @@ void main() {
         final importer = _MockVideoClipImportService();
         final original = _MockRemixConsentRepository();
         when(
-          () => original.consentFor(any()),
+          () => original.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.allowed);
         final replacement = _MockRemixConsentRepository();
         when(
-          () => replacement.consentFor(any()),
+          () => replacement.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.blocked);
         final activeConsent = StateProvider<RemixConsentRepository>(
           (ref) => original,
@@ -3738,8 +3973,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.remixBlockedByCreator), findsOneWidget);
-        verify(() => replacement.consentFor(_creatorPubkey)).called(1);
-        verifyNever(() => original.consentFor(any()));
+        verify(() => replacement.consentForVideo(any())).called(1);
+        verifyNever(() => original.consentForVideo(any()));
         verifyZeroInteractions(importer);
       },
     );
@@ -3779,7 +4014,222 @@ void main() {
         expect(find.text(l10n.shareMenuDeleteVideo), findsNothing);
       },
     );
+
+    testWidgetsWithSurfaceSize(
+      'shows the About tab of the desktop stage instead of the sheet',
+      (tester) async {
+        final stage = DesktopStageCubit()..showTab(DesktopStageTab.comments);
+        addTearDown(stage.close);
+        final video = _makeVideo(title: 'On stage');
+
+        await tester.pumpWidget(
+          buildSubject(
+            providerOverrides: sheetOverrides(viewerPubkey: _thirdPartyViewer),
+            child: BlocProvider<DesktopStageCubit>.value(
+              value: stage,
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () =>
+                      unawaited(MetadataExpandedSheet.show(context, video)),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        expect(stage.state.tab, equals(DesktopStageTab.about));
+        expect(find.byType(MetadataStatsRow), findsNothing);
+        expect(find.text('On stage'), findsNothing);
+      },
+    );
   });
+
+  group(VideoMetadataPanel, () {
+    late _MockRepostsRepository repostsRepository;
+    late _MockVideoResponsesRepository videoResponsesRepository;
+    late _MockCuratedListRepository curatedListRepository;
+    late _MockVideoEventService videoEventService;
+
+    setUpAll(() {
+      registerFallbackValue(_makeVideo());
+      registerFallbackValue(const CuratedListVideo(eventId: ''));
+    });
+
+    setUp(() {
+      curatedListRepository = _MockCuratedListRepository();
+      when(
+        () => curatedListRepository.fetchPublicListsHolding(any()),
+      ).thenAnswer(
+        (_) async => const ListsHoldingVideo(lists: [], isComplete: true),
+      );
+      videoResponsesRepository = _MockVideoResponsesRepository();
+      when(
+        () => videoResponsesRepository.fetchRemixesOf(
+          any(),
+          filter: any(named: 'filter'),
+        ),
+      ).thenAnswer((_) async => const []);
+      videoEventService = _MockVideoEventService();
+      when(
+        () => videoEventService.removedVideoIds,
+      ).thenAnswer((_) => const Stream.empty());
+      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
+      repostsRepository = _MockRepostsRepository();
+      when(
+        () => repostsRepository.fetchEventReposters(
+          eventId: any(named: 'eventId'),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenAnswer((_) async => const RepostersPage(pubkeys: []));
+    });
+
+    /// Shows the panel for [video], or for whichever video [shown] holds
+    /// when it is given.
+    Future<void> pumpPanel(
+      WidgetTester tester,
+      VideoEvent video, {
+      _ShownVideo? shown,
+    }) async {
+      Widget panel(VideoEvent video) => VideoMetadataPanel(
+        video: video,
+        interactionsBloc: mockInteractionsBloc,
+      );
+      await tester.pumpWidget(
+        buildSubject(
+          providerOverrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(
+                authState: AuthState.authenticated,
+                currentPublicKeyHex: _thirdPartyViewer,
+              ),
+            ),
+            bookmarksRepositoryProvider.overrideWith(
+              (ref) => _MockBookmarksRepository(),
+            ),
+            repostsRepositoryProvider.overrideWithValue(repostsRepository),
+            videoResponsesRepositoryProvider.overrideWithValue(
+              videoResponsesRepository,
+            ),
+            curatedListRepositoryProvider.overrideWithValue(
+              curatedListRepository,
+            ),
+            videoEventServiceProvider.overrideWithValue(videoEventService),
+            fetchUserProfileProvider(_creatorPubkey).overrideWith(
+              (ref) async => _makeProfile(_creatorPubkey, 'Creator'),
+            ),
+          ],
+          child: shown == null
+              ? panel(video)
+              : ListenableBuilder(
+                  listenable: shown,
+                  builder: (_, _) => panel(shown.video),
+                ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgetsWithSurfaceSize(
+      "lays the sheet's sections out without its action row",
+      (tester) async {
+        await pumpPanel(
+          tester,
+          _makeVideo(title: 'Beside the video', hashtags: ['hello']),
+        );
+
+        final l10n = _l10n(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Beside the video'), findsOneWidget);
+        expect(find.byType(MetadataStatsRow), findsOneWidget);
+        expect(find.text('hello'), findsOneWidget);
+        expect(find.byType(MetadataActionsSection), findsNothing);
+        expect(find.text(l10n.shareSheetSave), findsNothing);
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'leaves the creator to their own tab',
+      (tester) async {
+        await pumpPanel(tester, _makeVideo(title: 'Beside the video'));
+
+        expect(find.text('Beside the video'), findsOneWidget);
+        expect(find.text('Creator'), findsNothing);
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'stands the provenance card at the foot of the panel',
+      (tester) async {
+        await pumpPanel(
+          tester,
+          _makeVideo(
+            title: 'Proven',
+            rawTags: const {'verification': 'verified_mobile'},
+          ),
+        );
+
+        final panel = tester.getRect(find.byType(VideoMetadataPanel));
+        final howWeVerify = tester.getRect(
+          find.text(_l10n(tester).desktopProvenanceHowWeVerify),
+        );
+        // The card's padding and the panel's 24 under it.
+        expect(panel.bottom - howWeVerify.bottom, lessThan(64));
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'shows what the feed fills in for the same video, without starting '
+      'over',
+      (tester) async {
+        final shown = _ShownVideo(_makeVideo());
+        addTearDown(shown.dispose);
+        await pumpPanel(tester, shown.video, shown: shown);
+        final state = tester.state(find.byType(VideoMetadataPanel));
+        expect(find.text('Filled in later'), findsNothing);
+
+        shown.video = _makeVideo(title: 'Filled in later', hashtags: ['late']);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Filled in later'), findsOneWidget);
+        expect(find.text('late'), findsOneWidget);
+        expect(tester.state(find.byType(VideoMetadataPanel)), same(state));
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      "reads its counts from the feed item's interactions",
+      (tester) async {
+        await pumpPanel(tester, _makeVideo(title: 'Counted'));
+
+        expect(
+          find.descendant(
+            of: find.byType(MetadataStatsRow),
+            matching: find.text('250'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+}
+
+/// The video a test shows, which it can replace with newer data for the same
+/// video. Two videos with one id are equal, so a [ValueNotifier] would tell
+/// its listeners nothing.
+class _ShownVideo extends ChangeNotifier {
+  _ShownVideo(this._video);
+
+  VideoEvent _video;
+
+  VideoEvent get video => _video;
+
+  set video(VideoEvent value) {
+    _video = value;
+    notifyListeners();
+  }
 }
 
 void testWidgetsWithSurfaceSize(

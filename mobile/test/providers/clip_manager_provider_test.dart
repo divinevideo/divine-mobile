@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show NativeProofData;
+import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -133,6 +134,214 @@ void main() {
       final state = container.read(clipManagerProvider);
       expect(state.clips.length, equals(1));
       expect(state.totalDuration, equals(const Duration(seconds: 2)));
+    });
+
+    group('durationLimit', () {
+      const series = CollabRoomPartContext(
+        roomId: '0123456789abcdef0123456789abcdef',
+        cellAspectRatio: 9 / 16,
+        partLength: Duration(seconds: 2),
+      );
+
+      test('is the post length outside a room part', () {
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          VideoEditorConstants.maxDuration,
+        );
+      });
+
+      test('follows the part length while a part is filmed in series', () {
+        final notifier = container.read(clipManagerProvider.notifier);
+        final parts = container.read(collabRoomPartProvider.notifier)
+          ..set(series);
+        notifier.addClip(
+          limitClipDuration: false,
+          video: EditorVideo.file('/path/to/video.mp4'),
+          duration: const Duration(milliseconds: 500),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+        );
+
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          const Duration(seconds: 2),
+        );
+        expect(notifier.remainingDuration, const Duration(milliseconds: 1500));
+        expect(
+          container.read(clipManagerProvider).remainingDuration,
+          const Duration(milliseconds: 1500),
+        );
+
+        parts.finish(expected: series);
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          VideoEditorConstants.maxDuration,
+        );
+      });
+
+      test('keeps the post length for a part side by side', () {
+        container
+            .read(collabRoomPartProvider.notifier)
+            .set(
+              const CollabRoomPartContext(
+                roomId: '0123456789abcdef0123456789abcdef',
+                cellAspectRatio: 9 / 32,
+              ),
+            );
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          VideoEditorConstants.maxDuration,
+        );
+      });
+
+      test('keeps the part length when the clips are cleared', () {
+        container.read(collabRoomPartProvider.notifier).set(series);
+        container.read(clipManagerProvider.notifier).clearClips();
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          const Duration(seconds: 2),
+        );
+      });
+    });
+
+    group('startRecording', () {
+      test('counts a slow-motion take in the time it will play', () {
+        fakeAsync((async) {
+          final notifier = container.read(clipManagerProvider.notifier)
+            ..startRecording(timeScale: 4);
+          // A whole number of the 16 ms progress ticks.
+          async.elapse(const Duration(milliseconds: 800));
+          expect(
+            container.read(clipManagerProvider).activeRecordingDuration,
+            const Duration(milliseconds: 3200),
+          );
+          notifier.stopRecording();
+          expect(notifier.recordingElapsed, const Duration(milliseconds: 3200));
+          final clip = notifier.addClip(
+            video: EditorVideo.file('/takes/slow.mp4'),
+            originalAspectRatio: 9 / 16,
+            targetAspectRatio: .vertical,
+            limitClipDuration: true,
+          );
+
+          expect(clip.duration, const Duration(milliseconds: 3200));
+        });
+      });
+
+      test('counts the next take at normal speed again', () {
+        fakeAsync((async) {
+          final notifier = container.read(clipManagerProvider.notifier)
+            ..startRecording(timeScale: 2);
+          async.elapse(const Duration(milliseconds: 800));
+          notifier
+            ..stopRecording()
+            ..clearActiveRecordingDuration()
+            ..startRecording();
+          async.elapse(const Duration(milliseconds: 800));
+
+          expect(
+            container.read(clipManagerProvider).activeRecordingDuration,
+            const Duration(milliseconds: 800),
+          );
+        });
+      });
+    });
+
+    group('setMaxOutputDuration', () {
+      const series = CollabRoomPartContext(
+        roomId: '0123456789abcdef0123456789abcdef',
+        cellAspectRatio: 9 / 16,
+        partLength: Duration(seconds: 2),
+      );
+
+      test('records and renders a minute for a 60s session', () {
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+
+        final state = container.read(clipManagerProvider);
+        expect(state.maxOutputDuration, VideoEditorConstants.seriesMaxDuration);
+        expect(state.durationLimit, VideoEditorConstants.seriesMaxDuration);
+        expect(state.postsAsSeries, isTrue);
+      });
+
+      test('keeps where the user cut the series', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 4)]);
+
+        expect(
+          container.read(clipManagerProvider).seriesCuts,
+          equals(const [Duration(seconds: 4)]),
+        );
+      });
+
+      test('goes back to a single post', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setMaxOutputDuration(VideoEditorConstants.maxDuration);
+
+        final state = container.read(clipManagerProvider);
+        expect(state.durationLimit, VideoEditorConstants.maxDuration);
+        expect(state.postsAsSeries, isFalse);
+      });
+
+      test('keeps a room part to its own length', () {
+        final parts = container.read(collabRoomPartProvider.notifier)
+          ..set(series);
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          const Duration(seconds: 2),
+        );
+
+        parts.finish(expected: series);
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+      });
+
+      test('goes back to a single post when the session ends', () async {
+        final notifier = container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        expect(container.read(clipManagerProvider).postsAsSeries, isTrue);
+
+        await notifier.clearSessionClips();
+
+        final state = container.read(clipManagerProvider);
+        expect(state.postsAsSeries, isFalse);
+        expect(state.durationLimit, VideoEditorConstants.maxDuration);
+      });
+
+      test(
+        'keeps a room part to its own length when the session ends',
+        () async {
+          container.read(collabRoomPartProvider.notifier).set(series);
+          final notifier = container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+
+          await notifier.clearSessionClips();
+
+          final state = container.read(clipManagerProvider);
+          expect(state.postsAsSeries, isFalse);
+          expect(state.durationLimit, const Duration(seconds: 2));
+        },
+      );
+
+      test('keeps the minute when the clips are cleared', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..clearClips();
+
+        expect(
+          container.read(clipManagerProvider).maxOutputDuration,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+      });
     });
 
     group('resetRecording', () {
@@ -1286,11 +1495,17 @@ void main() {
           originalAspectRatio: 9 / 16,
           secondaryRecording: second,
           secondaryPipCenter: const Offset(0.2, 0.3),
+          secondaryPipScale: 1.5,
+          secondaryPipRotation: 0.4,
+          secondaryPipAspectRatio: .square,
         );
 
         final take = clip.secondaryCamera;
         expect(take, isNotNull);
         expect(take!.pipCenter, const Offset(0.2, 0.3));
+        expect(take.pipScale, 1.5);
+        expect(take.pipRotation, 0.4);
+        expect(take.pipAspectRatio, model.AspectRatio.square);
         expect(take.clip.id, '${clip.id}_second');
         expect(take.clip.video?.file?.path, '/documents/VID_1_second.mp4');
         expect(take.clip.volume, 0);

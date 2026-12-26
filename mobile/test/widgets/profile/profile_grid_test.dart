@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:cache_sync/cache_sync.dart';
@@ -9,6 +10,7 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -28,15 +30,28 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/models/lists_gallery_kind.dart';
+import 'package:openvine/observability/screen_frame_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/profile_lists_kind_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/widgets/ambient_motion_stepper.dart';
+import 'package:openvine/widgets/collapsing_toggle.dart';
+import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_grid.dart';
+import 'package:openvine/widgets/profile/profile_header_widget.dart';
+import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_saved_grid.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
+import 'package:openvine/widgets/profile/profile_videos_grid.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -66,8 +81,13 @@ class _GatedCacheDao implements CacheDao {
 
   Completer<void>? writeGate;
 
+  /// Every key read or written, so a test can see which account an entry
+  /// belonged to.
+  final touchedKeys = <String>[];
+
   @override
   Future<CacheEntry?> readEntry(String key) async {
+    touchedKeys.add(key);
     final payload = _store[key];
     return payload == null
         ? null
@@ -80,6 +100,7 @@ class _GatedCacheDao implements CacheDao {
     required String payload,
     Duration? ttl,
   }) async {
+    touchedKeys.add(key);
     await writeGate?.future;
     _store[key] = payload;
   }
@@ -107,6 +128,9 @@ class _MockMyProfileBloc extends MockBloc<MyProfileEvent, MyProfileState>
 
 class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
     implements PeopleListsBloc {}
+
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
 
 class _MockCuratedListService extends Mock implements CuratedListService {
   _MockCuratedListService() {
@@ -168,6 +192,18 @@ void main() {
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
   group(ProfileGridView, () {
+    late Duration visibilityInterval;
+
+    setUp(() {
+      final visibility = VisibilityDetectorController.instance;
+      visibilityInterval = visibility.updateInterval;
+      visibility.updateInterval = Duration.zero;
+    });
+
+    tearDown(() {
+      VisibilityDetectorController.instance.updateInterval = visibilityInterval;
+    });
+
     late _MockLikesRepository likesRepository;
     late _MockRepostsRepository repostsRepository;
     late _MockVideosRepository videosRepository;
@@ -255,14 +291,17 @@ void main() {
       });
     });
 
+    var ownPeopleLists = const <UserList>[];
+
     PeopleListsBloc createPeopleListsBloc() {
       final bloc = _MockPeopleListsBloc();
       whenListen(
         bloc,
         const Stream<PeopleListsState>.empty(),
-        initialState: const PeopleListsState(
+        initialState: PeopleListsState(
           status: PeopleListsStatus.ready,
           ownerPubkey: userIdHex,
+          lists: ownPeopleLists,
         ),
       );
       return bloc;
@@ -280,6 +319,11 @@ void main() {
       List<Override> additionalOverrides = const [],
       String viewedUserHex = userIdHex,
       bool coveredByOpaqueRoute = false,
+      bool useNestedNavigator = false,
+      ValueListenable<bool>? tickersEnabled,
+      UserProfile? profile,
+      ProfileStats? profileStats,
+      NostrSessionReadiness? nostrSession,
     }) {
       final profileGrid = MultiBlocProvider(
         providers: [
@@ -294,18 +338,30 @@ void main() {
           videos: videos,
           isLoadingVideos: isLoadingVideos,
           scrollController: scrollController,
+          profile: profile,
+          profileStats: profileStats,
         ),
       );
-      // An opaque route above keeps the grid built but never laid out.
-      final grid = coveredByOpaqueRoute
+      final grid = coveredByOpaqueRoute || useNestedNavigator
           ? Navigator(
               pages: [
                 MaterialPage<void>(child: profileGrid),
-                const MaterialPage<void>(child: SizedBox.shrink()),
+                // An opaque page above keeps the grid built but never laid out.
+                if (coveredByOpaqueRoute)
+                  const MaterialPage<void>(child: SizedBox.shrink()),
               ],
               onDidRemovePage: (_) {},
             )
           : profileGrid;
+      // An inactive app-shell branch mutes its tickers without a route change.
+      final shelled = tickersEnabled == null
+          ? grid
+          : ValueListenableBuilder<bool>(
+              valueListenable: tickersEnabled,
+              builder: (context, enabled, child) =>
+                  TickerMode(enabled: enabled, child: child!),
+              child: grid,
+            );
 
       return testMaterialApp(
         theme: VineTheme.theme,
@@ -313,16 +369,22 @@ void main() {
           // testMaterialApp takes no locale, so override it here rather than
           // widen a helper every other profile test shares.
           body: locale == null
-              ? grid
+              ? shelled
               : Builder(
                   builder: (context) => Localizations.override(
                     context: context,
                     locale: locale,
-                    child: grid,
+                    child: shelled,
                   ),
                 ),
         ),
         mockNostrService: nostrClient,
+        nostrSession: nostrSession,
+        // A known identity hands out the real profile reader, which opens a
+        // live Drift query this test never closes.
+        mockProfileRepository: nostrSession == null
+            ? null
+            : createMockProfileRepository(),
         mockAuthService: mockAuthService,
         additionalOverrides: [
           likesRepositoryProvider.overrideWithValue(likesRepository),
@@ -332,9 +394,6 @@ void main() {
           contentBlocklistRepositoryProvider.overrideWithValue(
             blocklistRepository,
           ),
-          isFeatureEnabledProvider(
-            FeatureFlag.videoReplies,
-          ).overrideWith((_) => false),
           if (curatedListService != null)
             curatedListsStateProvider.overrideWith(
               () => _FakeCuratedListsState(curatedListService),
@@ -373,6 +432,31 @@ void main() {
         ),
       );
     }
+
+    testWidgets('profile comments include video replies without a flag', (
+      tester,
+    ) async {
+      when(
+        () => commentsRepository.loadCommentsByAuthor(
+          authorPubkey: userIdHex,
+          includeVideoReplies: any(named: 'includeVideoReplies'),
+        ),
+      ).thenAnswer((_) async => const AuthorCommentsPage(comments: []));
+
+      await tester.pumpWidget(buildSubject(isOwnProfile: false));
+      await tester.pump();
+      await tester.tap(
+        find.bySemanticsIdentifier(SemanticIds.profileCommentsTab),
+      );
+      await tester.pump();
+
+      verify(
+        () => commentsRepository.loadCommentsByAuthor(
+          authorPubkey: userIdHex,
+          includeVideoReplies: true,
+        ),
+      ).called(1);
+    });
 
     testWidgets(
       'recreates tab state when own-profile status changes in place',
@@ -509,9 +593,6 @@ void main() {
             contentBlocklistRepositoryProvider.overrideWithValue(
               blocklistRepository,
             ),
-            isFeatureEnabledProvider(
-              FeatureFlag.videoReplies,
-            ).overrideWith((_) => false),
           ],
         );
         addTearDown(container.dispose);
@@ -537,6 +618,110 @@ void main() {
         expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 0);
       },
     );
+
+    for (final isOwnProfile in [true, false]) {
+      testWidgets(
+        'traces ${isOwnProfile ? 'the own' : "someone else's"} profile as '
+        'profile',
+        (tester) async {
+          await tester.pumpWidget(buildSubject(isOwnProfile: isOwnProfile));
+          await tester.pump();
+
+          expect(
+            tester
+                .widget<ScreenFrameTraceScope>(
+                  find.byType(ScreenFrameTraceScope),
+                )
+                .screen,
+            TracedScreen.profile,
+          );
+        },
+      );
+    }
+
+    testWidgets('mutes a mounted grid after swiping to another profile tab', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject(isOwnProfile: false));
+      await tester.pumpAndSettle();
+      final videosGrid = tester.element(find.byType(ProfileVideosGrid));
+      final handle = KeepAliveHandle();
+      addTearDown(handle.dispose);
+      KeepAliveNotification(handle).dispatch(videosGrid);
+      expect(TickerMode.valuesOf(videosGrid).enabled, isTrue);
+
+      await tester.drag(find.byType(TabBarView), const Offset(-430, 0));
+      await tester.pumpAndSettle();
+
+      expect(videosGrid.mounted, isTrue);
+      expect(TickerMode.valuesOf(videosGrid).enabled, isFalse);
+
+      await tester.drag(find.byType(TabBarView), const Offset(430, 0));
+      await tester.pumpAndSettle();
+      expect(TickerMode.valuesOf(videosGrid).enabled, isTrue);
+    });
+
+    testWidgets('stops badge drift behind a root avatar lightbox', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          useNestedNavigator: true,
+          profile: UserProfile(
+            pubkey: userIdHex,
+            picture: 'https://example.com/avatar.jpg',
+            rawData: const {},
+            createdAt: DateTime.utc(2026),
+            eventId: 'e' * 64,
+          ),
+          profileStats: const ProfileStats(
+            pubkey: userIdHex,
+            followers: 3,
+            following: 5,
+          ),
+          additionalOverrides: [
+            profileAcceptedBadgesProvider(userIdHex).overrideWith(
+              () => _FixedBadges([
+                ProfileBadgeViewData(
+                  badge: Nip58ProfileBadgeRef(
+                    definitionCoordinate: '30009:$userIdHex:synthetic',
+                    awardEventId: 'd' * 64,
+                  ),
+                ),
+              ]),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+
+      final headerAvatar = find.descendant(
+        of: find.byType(ProfileHeaderWidget),
+        matching: find.byType(UserAvatar),
+      );
+      await tester.tap(headerAvatar);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      final lightboxAvatar = find.byWidgetPredicate(
+        (widget) => widget is UserAvatar && widget.size == 288,
+      );
+      expect(lightboxAvatar, findsOneWidget);
+      await tester.binding.delayed(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await tester.tap(lightboxAvatar);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      expect(lightboxAvatar, findsNothing);
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
 
     testWidgets(
       'videos tab shows the skeleton grid while the cold feed load is in '
@@ -603,7 +788,16 @@ void main() {
           likesRepository.syncUserReactions,
         ).thenAnswer((_) async => const LikesSyncResult.empty());
 
-        await tester.pumpWidget(buildSubject(isOwnProfile: true));
+        // Signed in as the profile's owner, so Liked syncs the viewer's own
+        // reactions.
+        await tester.pumpWidget(
+          buildSubject(
+            isOwnProfile: true,
+            nostrSession: const NostrSessionReadiness.identityKnown(
+              pubkey: userIdHex,
+            ),
+          ),
+        );
         await tester.pump();
 
         // View Liked so it joins the set of tabs a refresh re-syncs, and let
@@ -664,6 +858,20 @@ void main() {
       ).called(1);
     });
 
+    /// The Lists tab opens on people lists.
+    Future<void> showVideoLists(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CollapsingToggle<ListsGalleryKind>),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon && widget.icon == DivineIconName.play,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('pull-to-refresh re-queries relays for the lists tab', (
       tester,
     ) async {
@@ -709,6 +917,7 @@ void main() {
           final list = CuratedList(
             id: 'refresh-list',
             pubkey: userIdHex,
+            nostrEventId: 'd' * 64,
             name: 'Refresh list',
             videoEventIds: const [eventId],
             createdAt: DateTime.utc(2026),
@@ -763,6 +972,7 @@ void main() {
             find.bySemanticsIdentifier(SemanticIds.profileListsTab),
           );
           await tester.pumpAndSettle();
+          await showVideoLists(tester);
           expect(requests, 1);
           found = true;
           thumbnail = 'https://example.com/refreshed.jpg';
@@ -785,6 +995,33 @@ void main() {
         },
       );
     }
+
+    testWidgets('reads the series shelf again on a refresh', (tester) async {
+      final repository = _MockCuratedListRepository();
+      when(
+        () => repository.fetchPublicSeriesBy(userIdHex),
+      ).thenAnswer((_) async => const []);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          additionalOverrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.seriesPlayer,
+            ).overrideWithValue(true),
+            curatedListRepositoryProvider.overrideWithValue(repository),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      verify(() => repository.fetchPublicSeriesBy(userIdHex)).called(1);
+
+      await tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh();
+      await tester.pumpAndSettle();
+
+      verify(() => repository.fetchPublicSeriesBy(userIdHex)).called(1);
+    });
 
     testWidgets('old lists refresh does not invalidate a replacement service', (
       tester,
@@ -824,6 +1061,7 @@ void main() {
         find.bySemanticsIdentifier(SemanticIds.profileListsTab),
       );
       await tester.pumpAndSettle();
+      await showVideoLists(tester);
       final refresh = tester
           .widget<RefreshIndicator>(find.byType(RefreshIndicator))
           .onRefresh();
@@ -902,6 +1140,7 @@ void main() {
           find.bySemanticsIdentifier(SemanticIds.profileListsTab),
         );
         await tester.pumpAndSettle();
+        await showVideoLists(tester);
         final refresh = tester
             .widget<RefreshIndicator>(find.byType(RefreshIndicator))
             .onRefresh();
@@ -952,6 +1191,7 @@ void main() {
           find.bySemanticsIdentifier(SemanticIds.profileListsTab),
         );
         await tester.pumpAndSettle();
+        await showVideoLists(tester);
         expect(thumbnailPasses, 1);
         await expectLater(
           tester
@@ -996,6 +1236,7 @@ void main() {
           find.bySemanticsIdentifier(SemanticIds.profileListsTab),
         );
         await tester.pumpAndSettle();
+        await showVideoLists(tester);
         expect(thumbnailPasses, 1);
         final refresh = tester
             .widget<RefreshIndicator>(find.byType(RefreshIndicator))
@@ -1089,11 +1330,15 @@ void main() {
       );
     }
 
+    /// Signed in as the profile's owner: Bookmarks is the viewer's own list.
+    const ownerSession = NostrSessionReadiness.identityKnown(pubkey: userIdHex);
+
     Future<void> openBookmarksTab(WidgetTester tester) async {
       await tester.pumpWidget(
         buildSubject(
           isOwnProfile: true,
           bookmarksRepository: bookmarksRepository,
+          nostrSession: ownerSession,
         ),
       );
       await tester.pump();
@@ -1102,6 +1347,44 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets(
+      'own profile with nobody signed in reads no cache entry owned by no '
+      'account',
+      (tester) async {
+        stubBookmarks();
+        when(
+          likesRepository.getOrderedLikedEventIds,
+        ).thenAnswer((_) async => const <String>[]);
+        when(
+          likesRepository.syncUserReactions,
+        ).thenAnswer((_) async => const LikesSyncResult.empty());
+
+        await tester.pumpWidget(
+          buildSubject(
+            isOwnProfile: true,
+            bookmarksRepository: bookmarksRepository,
+            nostrSession: const NostrSessionReadiness.signedOut(),
+          ),
+        );
+        await tester.pump();
+        // Each viewer-scoped tab syncs on first view.
+        for (final tab in [
+          SemanticIds.profileLikedTab,
+          SemanticIds.profileRepostsTab,
+          SemanticIds.profileBookmarksTab,
+        ]) {
+          await tester.tap(find.bySemanticsIdentifier(tab));
+          await tester.pumpAndSettle();
+        }
+
+        // A ':'-prefixed key would share a cache entry across sessions.
+        expect(
+          cacheDao.touchedKeys.where((key) => key.startsWith(':')),
+          isEmpty,
+        );
+      },
+    );
 
     testWidgets('Bookmarks tab renders the saved grid with its empty state', (
       tester,
@@ -1151,6 +1434,7 @@ void main() {
         buildSubject(
           isOwnProfile: true,
           bookmarksRepository: bookmarksRepository,
+          nostrSession: ownerSession,
         ),
       );
       await tester.pumpAndSettle();
@@ -1263,6 +1547,36 @@ void main() {
       }
     }
 
+    testWidgets("a kind of list chosen elsewhere leaves another profile's "
+        'header where it is', (tester) async {
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          videos: videos(30),
+          scrollController: scrollController,
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The header scrolled fully away, with the videos still at their top.
+      final headerGone = scrollController.position.maxScrollExtent;
+      await tester.drag(find.byType(NestedScrollView), Offset(0, -headerGone));
+      await tester.pumpAndSettle();
+      expect(scrollController.offset, headerGone);
+      expect(headerGone, greaterThan(0));
+
+      // The own profile's Lists tab, open in another branch, switches kind.
+      ProviderScope.containerOf(
+        tester.element(find.byType(ProfileGridView)),
+      ).read(profileListsKindProvider.notifier).state = {
+        'another-viewer': ListsGalleryKind.videos,
+      };
+      await tester.pumpAndSettle();
+
+      expect(scrollController.offset, headerGone);
+    });
+
     testWidgets("stops once a short tab's last row reaches the bottom", (
       tester,
     ) async {
@@ -1328,6 +1642,190 @@ void main() {
           epsilon: 1,
         ),
       );
+    });
+
+    for (final isOwnProfile in [false, true]) {
+      testWidgets(
+        'keeps scrolling after an empty load finishes behind an opaque route '
+        '(own: $isOwnProfile)',
+        (tester) async {
+          final controller = ScrollController();
+          addTearDown(controller.dispose);
+          await tester.pumpWidget(
+            buildSubject(
+              isOwnProfile: isOwnProfile,
+              scrollController: controller,
+              useNestedNavigator: true,
+              isLoadingVideos: true,
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump();
+          expect(find.byType(ProfileVideosGridSkeleton), findsOneWidget);
+          await tester.fling(
+            find.byType(NestedScrollView),
+            const Offset(0, -60),
+            2500,
+          );
+          expect(controller.position.isScrollingNotifier.value, isTrue);
+          final navigator = tester.state<NavigatorState>(
+            find.byType(Navigator).last,
+          );
+          navigator.push<void>(
+            PageRouteBuilder<void>(
+              pageBuilder: (context, animation, secondaryAnimation) =>
+                  const SizedBox.shrink(),
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(find.byType(NestedScrollView), findsNothing);
+          await tester.pumpWidget(
+            buildSubject(
+              isOwnProfile: isOwnProfile,
+              scrollController: controller,
+              useNestedNavigator: true,
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          expect(controller.position.isScrollingNotifier.value, isFalse);
+          navigator.pop();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              lookupAppLocalizations(const Locale('en')).profileNoVideosTitle,
+            ),
+            findsOneWidget,
+          );
+          final offsetBeforeDrag = controller.offset;
+          expect(offsetBeforeDrag, greaterThan(0));
+          await tester.drag(
+            find.byType(NestedScrollView),
+            const Offset(0, 200),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(controller.offset, lessThan(offsetBeforeDrag));
+        },
+      );
+    }
+
+    testWidgets('keeps a tab flung behind an opaque route where it stopped', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          scrollController: controller,
+          useNestedNavigator: true,
+          videos: videos(30),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final nested = tester.state<NestedScrollViewState>(
+        find.byType(NestedScrollView),
+      );
+      await tester.fling(
+        find.byType(NestedScrollView),
+        const Offset(0, -600),
+        4000,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final inner = nested.innerController.positions.single;
+      expect(inner.isScrollingNotifier.value, isTrue);
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).last,
+      );
+      navigator.push<void>(
+        PageRouteBuilder<void>(
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              const SizedBox.shrink(),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      final hiddenPixels = inner.pixels;
+      expect(hiddenPixels, greaterThan(0));
+      await tester.pump(const Duration(seconds: 2));
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(inner.pixels, equals(hiddenPixels));
+    });
+
+    testWidgets('keeps a profile flung in a muted tab where it stopped', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final tickersEnabled = ValueNotifier<bool>(true);
+      addTearDown(tickersEnabled.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          scrollController: controller,
+          isLoadingVideos: true,
+          tickersEnabled: tickersEnabled,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      await tester.fling(
+        find.byType(NestedScrollView),
+        const Offset(0, -60),
+        2500,
+      );
+      expect(controller.position.isScrollingNotifier.value, isTrue);
+
+      tickersEnabled.value = false;
+      await tester.pump();
+      final mutedOffset = controller.offset;
+      expect(mutedOffset, greaterThan(0));
+      await tester.pump(const Duration(seconds: 2));
+
+      tickersEnabled.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+      expect(controller.offset, equals(mutedOffset));
+    });
+
+    testWidgets('keeps a visible fling going when the view padding changes', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          scrollController: controller,
+          isLoadingVideos: true,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      await tester.fling(
+        find.byType(NestedScrollView),
+        const Offset(0, -60),
+        2500,
+      );
+      expect(controller.position.isScrollingNotifier.value, isTrue);
+
+      tester.view.padding = FakeViewPadding(
+        top: 24 * tester.view.devicePixelRatio,
+      );
+      addTearDown(tester.view.resetPadding);
+      await tester.pump();
+
+      expect(controller.position.isScrollingNotifier.value, isTrue);
     });
 
     testWidgets('starts at the top when the profile changes in place', (
@@ -1543,6 +2041,417 @@ void main() {
       expect(scrollController.offset, lessThan(collapsedOffset));
     });
 
+    testWidgets('brings the header down on a switch to fewer lists', (
+      tester,
+    ) async {
+      final service = _MockCuratedListService();
+      final lists = [
+        for (var i = 0; i < 30; i++)
+          _ownedRefreshList(userIdHex).copyWith(id: 'list-$i', name: 'List $i'),
+      ];
+      when(() => service.lists).thenReturn(lists);
+      when(() => service.myLists).thenReturn(lists);
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: true,
+          scrollController: scrollController,
+          curatedListService: service,
+          additionalOverrides: [
+            myListsWithThumbnailsProvider.overrideWith((_) async => const []),
+          ],
+        ),
+      );
+      await tester.tap(find.bySemanticsIdentifier(SemanticIds.profileListsTab));
+      await tester.pumpAndSettle();
+      await showVideoLists(tester);
+      await scrollAllTheWayUp(tester);
+      final collapsedOffset = scrollController.offset;
+      expect(
+        collapsedOffset,
+        moreOrLessEquals(scrollController.position.maxScrollExtent),
+      );
+
+      // A little back down returns the switch, then there is no people list.
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, 60));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CollapsingToggle<ListsGalleryKind>),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon && widget.icon == DivineIconName.users,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<CollapsingToggle<ListsGalleryKind>>(
+              find.byType(CollapsingToggle<ListsGalleryKind>),
+            )
+            .selected,
+        ListsGalleryKind.people,
+      );
+      expect(tester.takeException(), isNull);
+      expect(scrollController.offset, lessThan(collapsedOffset));
+    });
+
+    testWidgets('a flick back up brings the lists switch back', (
+      tester,
+    ) async {
+      final service = _MockCuratedListService();
+      final lists = [
+        for (var i = 0; i < 30; i++)
+          _ownedRefreshList(userIdHex).copyWith(id: 'list-$i', name: 'List $i'),
+      ];
+      when(() => service.lists).thenReturn(lists);
+      when(() => service.myLists).thenReturn(lists);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: true,
+          curatedListService: service,
+          additionalOverrides: [
+            myListsWithThumbnailsProvider.overrideWith((_) async => const []),
+          ],
+        ),
+      );
+      await tester.tap(find.bySemanticsIdentifier(SemanticIds.profileListsTab));
+      await tester.pumpAndSettle();
+      await showVideoLists(tester);
+      final nested = find.byType(NestedScrollView);
+      final kindSwitch = find
+          .byType(CollapsingToggle<ListsGalleryKind>)
+          .hitTestable();
+      await scrollAllTheWayUp(tester);
+      expect(kindSwitch, findsNothing);
+
+      await tester.fling(nested, const Offset(0, 40), 400);
+      await tester.pumpAndSettle();
+      expect(kindSwitch, findsOneWidget);
+      final shown = tester.getRect(kindSwitch);
+
+      // A flick on down the lists takes it away again.
+      await tester.fling(nested, const Offset(0, -150), 400);
+      await tester.pumpAndSettle();
+      expect(kindSwitch, findsNothing);
+
+      // A hard one brings it back whole while the cards are still moving.
+      await tester.fling(nested, const Offset(0, 60), 2500);
+      for (var frame = 0; frame < 4; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final moving = find.byType(CollapsingToggle<ListsGalleryKind>);
+      expect(
+        Scrollable.of(
+          tester.element(moving),
+        ).position.isScrollingNotifier.value,
+        isTrue,
+      );
+      expect(tester.getRect(moving), shown);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(kindSwitch), shown);
+    });
+
+    /// The own profile with [count] lists of each kind.
+    ///
+    /// Returns the controller that scrolls the profile header.
+    Future<ScrollController> pumpLists(
+      WidgetTester tester, {
+      int count = 30,
+    }) async {
+      final service = _MockCuratedListService();
+      final lists = [
+        for (var i = 0; i < count; i++)
+          _ownedRefreshList(
+            userIdHex,
+          ).copyWith(id: 'list-$i', name: 'List $i'),
+      ];
+      when(() => service.lists).thenReturn(lists);
+      when(() => service.myLists).thenReturn(lists);
+      ownPeopleLists = [
+        for (var i = 0; i < count; i++)
+          UserList(
+            id: 'people-$i',
+            name: 'People $i',
+            pubkeys: const [],
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+      ];
+      addTearDown(() => ownPeopleLists = const []);
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: true,
+          videos: videos(30),
+          scrollController: scrollController,
+          curatedListService: service,
+          additionalOverrides: [
+            myListsWithThumbnailsProvider.overrideWith((_) async => const []),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      return scrollController;
+    }
+
+    Future<void> openLists(WidgetTester tester) async {
+      await tester.tap(
+        find.bySemanticsIdentifier(SemanticIds.profileListsTab),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> showPeopleLists(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CollapsingToggle<ListsGalleryKind>),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon && widget.icon == DivineIconName.users,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    ScrollPosition shownLists(WidgetTester tester) => Scrollable.of(
+      tester.element(find.byType(DivineListThumbnail).first),
+    ).position;
+
+    void expectFirstListsShown(WidgetTester tester, {String? reason}) {
+      final kindSwitch = find
+          .byType(CollapsingToggle<ListsGalleryKind>)
+          .hitTestable();
+      expect(kindSwitch, findsOneWidget, reason: reason);
+      expect(
+        tester.getRect(kindSwitch).top,
+        greaterThan(tester.getRect(find.byType(TabBar)).bottom),
+        reason: reason,
+      );
+      expect(
+        tester.getRect(find.byType(DivineListThumbnail).first).top,
+        greaterThan(tester.getRect(kindSwitch).bottom),
+        reason: reason,
+      );
+    }
+
+    testWidgets('a switch shows the first lists of the other kind', (
+      tester,
+    ) async {
+      await pumpLists(tester);
+      await openLists(tester);
+      await scrollAllTheWayUp(tester);
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, 100));
+      await tester.pumpAndSettle();
+
+      await showVideoLists(tester);
+
+      expectFirstListsShown(tester);
+    });
+
+    testWidgets('a switch back keeps the other kind where it was left', (
+      tester,
+    ) async {
+      Future<void> scrollThenReturnSwitch() async {
+        await scrollAllTheWayUp(tester);
+        await tester.drag(
+          find.byType(NestedScrollView),
+          const Offset(0, -400),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byType(NestedScrollView),
+          const Offset(0, 100),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpLists(tester);
+      await openLists(tester);
+      await scrollThenReturnSwitch();
+      final people = shownLists(tester).pixels;
+      expect(people, greaterThan(0));
+      await showVideoLists(tester);
+      await scrollThenReturnSwitch();
+
+      await showPeopleLists(tester);
+
+      expect(find.text('People 0').hitTestable(), findsNothing);
+      expect(shownLists(tester).pixels, people);
+    });
+
+    testWidgets('opening the tab from a scrolled one shows the first lists', (
+      tester,
+    ) async {
+      final scrollController = await pumpLists(tester);
+      await scrollAllTheWayUp(tester);
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      final videosTab = tester
+          .state<NestedScrollViewState>(find.byType(NestedScrollView))
+          .innerController;
+      expect(videosTab.offset, greaterThan(0));
+      expect(scrollController.offset, greaterThan(0));
+
+      await openLists(tester);
+
+      expectFirstListsShown(tester);
+    });
+
+    testWidgets(
+      'opening the tab shows the first lists when they almost fill it',
+      (tester) async {
+        // Where the tab's own limit is just past the profile header, so the
+        // header is already on its way to that limit.
+        for (final height in [640.0, 660.0, 680.0, 700.0]) {
+          tester.view.physicalSize =
+              Size(393, height) * tester.view.devicePixelRatio;
+          addTearDown(tester.view.resetPhysicalSize);
+          await tester.pumpWidget(const SizedBox());
+          await pumpLists(tester, count: 6);
+          await scrollAllTheWayUp(tester);
+
+          await openLists(tester);
+
+          expectFirstListsShown(tester, reason: 'height $height');
+        }
+      },
+    );
+
+    testWidgets(
+      'reselecting the current kind keeps the profile scroll offset',
+      (
+        tester,
+      ) async {
+        final scrollController = await pumpLists(tester);
+        await openLists(tester);
+        scrollController.jumpTo(scrollController.position.maxScrollExtent - 22);
+        await tester.pumpAndSettle();
+        expect(shownLists(tester).pixels, 0);
+        expect(
+          find.byType(CollapsingToggle<ListsGalleryKind>).hitTestable(),
+          findsOneWidget,
+        );
+        final before = scrollController.offset;
+
+        await showPeopleLists(tester);
+
+        expect(scrollController.offset, before);
+
+        // A real switch from here does bring the header down.
+        await showVideoLists(tester);
+        expect(scrollController.offset, lessThan(before));
+      },
+    );
+
+    testWidgets('scrolling the profile header rebuilds no card', (
+      tester,
+    ) async {
+      tester.view.physicalSize =
+          const Size(393, 852) * tester.view.devicePixelRatio;
+      addTearDown(tester.view.resetPhysicalSize);
+      final scrollController = await pumpLists(tester);
+      await openLists(tester);
+      final card = find.byType(DivineListThumbnail).first;
+      final before = tester.widget(card);
+
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, -80));
+      await tester.pump();
+
+      expect(scrollController.offset, greaterThan(0));
+      expect(shownLists(tester).pixels, 0);
+      expect(tester.widget(card), same(before));
+    });
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      testWidgets(
+        'a scroll leaves the kind of list not shown where it was',
+        (tester) async {
+          final service = _MockCuratedListService();
+          final lists = [
+            for (var i = 0; i < 30; i++)
+              _ownedRefreshList(
+                userIdHex,
+              ).copyWith(id: 'list-$i', name: 'List $i'),
+          ];
+          when(() => service.lists).thenReturn(lists);
+          when(() => service.myLists).thenReturn(lists);
+          await tester.pumpWidget(
+            buildSubject(
+              isOwnProfile: true,
+              curatedListService: service,
+              additionalOverrides: [
+                myListsWithThumbnailsProvider.overrideWith(
+                  (_) async => const [],
+                ),
+              ],
+            ),
+          );
+          await tester.tap(
+            find.bySemanticsIdentifier(SemanticIds.profileListsTab),
+          );
+          await tester.pumpAndSettle();
+          ScrollPosition videoLists() => Scrollable.of(
+            tester.element(
+              find.byType(DivineListThumbnail, skipOffstage: false).first,
+            ),
+          ).position;
+          // Nothing scrolls the video lists while people lists are shown.
+          await scrollAllTheWayUp(tester);
+          expect(videoLists().pixels, 0);
+
+          await showVideoLists(tester);
+          await scrollAllTheWayUp(tester);
+          expect(videoLists().pixels, greaterThan(0));
+          expect(tester.takeException(), isNull);
+        },
+        variant: TargetPlatformVariant.only(platform),
+      );
+    }
+
+    testWidgets('keeps the kind of list chosen when its tab comes back', (
+      tester,
+    ) async {
+      final service = _MockCuratedListService();
+      when(() => service.lists).thenReturn([_ownedRefreshList(userIdHex)]);
+      when(() => service.myLists).thenReturn([_ownedRefreshList(userIdHex)]);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: true,
+          curatedListService: service,
+          additionalOverrides: [
+            myListsWithThumbnailsProvider.overrideWith((_) async => const []),
+          ],
+        ),
+      );
+      final listsTab = find.bySemanticsIdentifier(SemanticIds.profileListsTab);
+      await tester.tap(listsTab);
+      await tester.pumpAndSettle();
+      await showVideoLists(tester);
+
+      await tester.tap(
+        find.bySemanticsIdentifier(SemanticIds.profileVideosTab),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CollapsingToggle<ListsGalleryKind>), findsNothing);
+      await tester.tap(listsTab);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<CollapsingToggle<ListsGalleryKind>>(
+              find.byType(CollapsingToggle<ListsGalleryKind>),
+            )
+            .selected,
+        ListsGalleryKind.videos,
+      );
+    });
+
     testWidgets('waits for a loading tab before bringing the header down', (
       tester,
     ) async {
@@ -1556,11 +2465,16 @@ void main() {
       when(likesRepository.syncUserReactions).thenAnswer((_) => likes.future);
       final scrollController = ScrollController();
       addTearDown(scrollController.dispose);
+      // Signed in as the viewed account, so Liked waits on the viewer's own
+      // reactions sync.
       await tester.pumpWidget(
         buildSubject(
           isOwnProfile: false,
           videos: videos(30),
           scrollController: scrollController,
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: userIdHex,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -1608,5 +2522,79 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('keeps a fling going when videos load under the status bar', (
+      tester,
+    ) async {
+      const statusBar = 47.0;
+      final topInset = FakeViewPadding(
+        top: statusBar * tester.view.devicePixelRatio,
+      );
+      tester.view
+        ..padding = topInset
+        ..viewPadding = topInset;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          isLoadingVideos: true,
+          scrollController: scrollController,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(find.byType(ProfileVideosGridSkeleton), findsOneWidget);
+      // While the header slides under the status bar, the pinned tab bar's
+      // inset grows by as much as the header leaves: the scroll range changes
+      // every frame, but the tab underneath is not laid out again.
+      final insetStart =
+          tester.getSize(find.byType(ProfileHeaderWidget)).height - statusBar;
+
+      await tester.fling(
+        find.byType(NestedScrollView),
+        const Offset(0, -100),
+        2500,
+      );
+      for (
+        var ms = 0;
+        ms < 1000 && scrollController.offset < insetStart + 5;
+        ms++
+      ) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      final offsetAtLoad = scrollController.offset;
+      expect(offsetAtLoad, greaterThan(insetStart));
+      expect(offsetAtLoad, lessThan(insetStart + statusBar));
+      expect(scrollController.position.isScrollingNotifier.value, isTrue);
+
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          videos: videos(30),
+          scrollController: scrollController,
+        ),
+        duration: const Duration(milliseconds: 1),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(scrollController.offset, greaterThan(offsetAtLoad));
+      expect(find.byType(ProfileVideosGridSkeleton), findsNothing);
+      expect(find.byType(ProfileMasonryGrid), findsOneWidget);
+    });
   });
+}
+
+/// Shows a fixed list of badges, as if every source had answered.
+class _FixedBadges extends ProfileAcceptedBadgesNotifier {
+  _FixedBadges(this.badges) : super('');
+
+  final List<ProfileBadgeViewData> badges;
+
+  @override
+  Stream<List<ProfileBadgeViewData>> build() => Stream.value(badges);
 }

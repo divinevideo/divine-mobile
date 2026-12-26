@@ -19,6 +19,8 @@ dependencies:
     path: ../unified_logger
 
 dev_dependencies:
+  flutter:
+    sdk: flutter
   flutter_test:
     sdk: flutter
   # Used in tests to build minimal JPEG fixtures that exercise the

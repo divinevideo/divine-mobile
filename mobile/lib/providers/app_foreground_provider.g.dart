@@ -44,7 +44,7 @@ final class AppForegroundProvider
   }
 }
 
-String _$appForegroundHash() => r'6945d7181cac24a15d4a8aaa7e4fd73b2e08cbd2';
+String _$appForegroundHash() => r'dcb960fa28b23b5f8e710246e8d60e02e76315c2';
 
 /// State notifier for tracking app foreground/background state
 

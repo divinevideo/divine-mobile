@@ -41,6 +41,9 @@ class _FakeInboxGate implements ProtectedMinorInboxGate {
   final Set<String> approved;
 
   @override
+  bool get isRestricted => true;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override
@@ -581,6 +584,8 @@ void main() {
                 lastMessageContent: 'from the first member',
                 lastMessageTimestamp: 1699999000,
                 lastMessageSenderPubkey: _alice,
+                lastMessageIsVideoShare: false,
+                lastMessageSubject: null,
                 hasUnread: hasUnread,
               ),
             },

@@ -9,7 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/moderation_presentation.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -104,16 +107,68 @@ class _VideoDmSendOutcomeListenerState
     BuildContext context,
     VideoDmSendOutcome outcome,
   ) async {
-    final pubkey = outcome.recipientPubkey;
+    final pubkeys = outcome.recipientPubkeys;
+    if (pubkeys.length == 1) return _peerName(context, pubkeys.single);
+    // A group is named as the inbox names it: its title, or else the member
+    // the room is named for, then its other visible members, never Divine's
+    // moderation account (#10150, #10151).
+    final conversation = await ref
+        .read(dmRepositoryProvider)
+        .getConversation(outcome.conversationId);
+    if (!mounted || !context.mounted) return '';
+    final presentationOf = ref.read(moderationPresentationResolverProvider);
+    final isHidden = ref
+        .read(contentBlocklistRepositoryProvider)
+        .shouldFilterFromDms;
+    final named = dmConversationNamedPeer(
+      participantPubkeys: pubkeys,
+      // The recipients already leave the sender out.
+      currentUserPubkey: '',
+      moderationPresentation: presentationOf,
+      isHidden: isHidden,
+    );
+    final peerName = await _peerName(
+      context,
+      named.pubkey,
+      moderation: named.moderation,
+    );
+    if (!mounted || !context.mounted) return '';
+    final otherNames = <String>[];
+    for (final pubkey in pubkeys) {
+      if (pubkey == named.pubkey ||
+          isHidden(pubkey) ||
+          presentationOf(pubkey) == ModerationPresentation.official) {
+        continue;
+      }
+      final name = await _peerName(context, pubkey);
+      if (!mounted || !context.mounted) return '';
+      if (name.isNotEmpty) otherNames.add(name);
+    }
+    return dmConversationDisplayTitle(
+      context,
+      isGroup: true,
+      peerName: peerName,
+      otherMemberNames: otherNames,
+      subject: conversation?.subject,
+    );
+  }
+
+  /// [pubkey]'s name, presented as [moderation] says when given.
+  Future<String> _peerName(
+    BuildContext context,
+    String pubkey, {
+    ModerationPresentation? moderation,
+  }) async {
     final vanished = await ref.read(
       profileVanishedSnapshotProvider(pubkey).future,
     );
     if (!mounted || !context.mounted) return '';
-    final moderation = ref.read(moderationPresentationProvider(pubkey));
+    final ModerationPresentation presentation =
+        moderation ?? ref.read(moderationPresentationProvider(pubkey));
     final substitute = dmPeerNameWithoutProfile(
       context,
       isVanished: vanished,
-      moderation: moderation,
+      moderation: presentation,
     );
     if (substitute != null) return substitute;
     // Use cached identity first; a notification must not hold other outcomes
@@ -126,7 +181,7 @@ class _VideoDmSendOutcomeListenerState
       context,
       pubkeyHex: pubkey,
       isVanished: vanished,
-      moderation: moderation,
+      moderation: presentation,
       profile: profile,
     );
   }
@@ -160,7 +215,9 @@ class _VideoDmSendOutcomeListenerState
         name: 'VideoDmSendOutcomeListener',
         category: LogCategory.ui,
       );
-      chatName = UserProfile.defaultDisplayNameFor(outcome.recipientPubkey);
+      chatName = UserProfile.defaultDisplayNameFor(
+        outcome.recipientPubkeys.first,
+      );
     }
     if (!mounted || !context.mounted || generation != _generation) {
       return;
@@ -171,19 +228,33 @@ class _VideoDmSendOutcomeListenerState
         true,
       ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.sent) => (
-        l10n.dmVideoSent,
+        outcome.isDraft ? l10n.libraryDraftSent : l10n.dmVideoSent,
         false,
       ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.tooLarge) => (
-        l10n.dmVideoTooLarge('$videoDmMaxMegabytes'),
+        outcome.isDraft
+            ? l10n.libraryDraftShareTooLarge
+            : l10n.dmVideoTooLarge('$videoDmMaxMegabytes'),
         true,
       ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.clipNotVerified) => (
-        l10n.dmClipSendNotVerified,
+        l10n.dmClipNotVerifiedOutcome,
+        true,
+      ),
+      VideoDmSendOutcome(status: VideoDmOutcomeStatus.connectionLost) => (
+        outcome.isDraft
+            ? l10n.dmDraftSendConnectionLost
+            : l10n.dmVideoSendConnectionLost,
+        true,
+      ),
+      VideoDmSendOutcome(status: VideoDmOutcomeStatus.serverError) => (
+        outcome.isDraft
+            ? l10n.dmDraftSendServerError
+            : l10n.dmVideoSendServerError,
         true,
       ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.failed) => (
-        l10n.dmVideoSendFailed,
+        outcome.isDraft ? l10n.libraryDraftShareFailed : l10n.dmVideoSendFailed,
         true,
       ),
     };

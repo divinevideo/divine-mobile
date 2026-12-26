@@ -18,7 +18,10 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
 /// strongly the glass bends, lights and shades the picture) and the
 /// ``DropsSettings``. The drops move with the time since the effect started,
-/// so they follow the same path in the preview and in the export.
+/// so they follow the same path in the preview and in the export. `fadeInUs`,
+/// `fadeOutUs` and `durationUs` turn the glass from clear to its full strength
+/// at the start of the effect's window and back at its end, the drops drifting
+/// on as ever; see ``EffectFade``.
 final class DropsVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.drops"
@@ -30,11 +33,13 @@ final class DropsVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 
   private let intensity: Double
   private let settings: DropsSettings
+  private let fade: EffectFade
 
   init(params: [String: Any]) {
     intensity = min(
       1, max(0, (params["intensity"] as? NSNumber)?.doubleValue ?? Self.defaultIntensity))
     settings = DropsSettings(params: params)
+    fade = EffectFade.read(params)
   }
 
   /// Registers the effect for exports and for the editor preview, and
@@ -57,6 +62,7 @@ final class DropsVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 
   private func drops(_ image: CIImage, effectTimeUs: Int64) -> CIImage {
     let extent = image.extent
+    let intensity = self.intensity * fade.at(effectTimeUs)
     guard intensity > 0, !extent.isEmpty, !extent.isInfinite else { return image }
     let layout = DropsLayout.drops(settings, seconds: Double(effectTimeUs) / 1_000_000)
     do {

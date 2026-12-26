@@ -16,7 +16,10 @@ import 'package:openvine/router/navigation/tab_identity.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/shell/shell_chrome.dart';
 import 'package:openvine/router/shell/shell_title_resolver.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Duration of the cross-fade applied when switching between bottom-nav tabs.
@@ -159,20 +162,25 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
     final router = GoRouter.of(context);
     final tabHistory = ref.read(tabHistoryProvider.notifier);
     final previousTab = tabHistory.getPreviousTab();
-    executeBackAction(
-      resolveBackAction(
-        context: ref.read(pageContextProvider).asData?.value,
-        canPop: router.canPop(),
-        previousTab: previousTab,
-        lastIndexForPreviousTab: previousTab == null
-            ? null
-            : ref
-                  .read(lastTabPositionProvider.notifier)
-                  .recordedPosition(routeTypeForTab(previousTab)),
-        currentUserNpub: previousTab == 3 ? _currentUserNpub() : null,
+    runDetached(
+      executeBackAction(
+        resolveBackAction(
+          context: ref.read(pageContextProvider).asData?.value,
+          canPop: router.canPop(),
+          previousTab: previousTab,
+          lastIndexForPreviousTab: previousTab == null
+              ? null
+              : ref
+                    .read(lastTabPositionProvider.notifier)
+                    .recordedPosition(routeTypeForTab(previousTab)),
+          currentUserNpub: previousTab == 3 ? _currentUserNpub() : null,
+        ),
+        router: router,
+        tabHistory: tabHistory,
       ),
-      router: router,
-      tabHistory: tabHistory,
+      'execute app-bar back navigation',
+      logName: 'Navigation',
+      category: LogCategory.ui,
     );
   }
 
@@ -222,6 +230,7 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
     _lastTabRouteContext = chrome.nextCache;
     final chromeCtx = chrome.context;
 
+    final isDesktopLayout = DesktopLayoutScope.isActiveOf(context);
     final profilePubkeyHex = shellTitleProfilePubkeyHex(chromeCtx);
     final title = resolveShellTitle(
       l10n: context.l10n,
@@ -236,6 +245,7 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
                 .watch(fetchUserProfileProvider(profilePubkeyHex))
                 .value
                 ?.displayName,
+      isDesktopLayout: isDesktopLayout,
     );
 
     final showBackButton = shellShowsBackButton(
@@ -251,6 +261,7 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
         context: chromeCtx,
         currentIndex: currentIndex,
         currentUserHex: ref.read(authServiceProvider).currentPublicKeyHex,
+        isDesktopLayout: isDesktopLayout,
       ),
       showBackButton: showBackButton,
       resizeToAvoidBottomInset: shellRoute?.isCurrent ?? true,
@@ -270,8 +281,9 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
 /// [ExcludeSemantics]/[ExcludeFocus] the three hidden tabs would still be
 /// announced and focusable. On a tab switch the outgoing branch fades out
 /// while the incoming one fades in — a true cross-fade between two live tabs.
-/// Within-tab navigation never reaches here (those are [NoTransitionPage]s
-/// inside a single branch).
+/// [ScreenFrameTraceTab] lets the hidden tabs' frame traces end their visit
+/// as a tab switch. Within-tab navigation never reaches here (those are
+/// [NoTransitionPage]s inside a single branch).
 class AppShellBranchContainer extends StatelessWidget {
   const AppShellBranchContainer({
     required this.currentIndex,
@@ -304,7 +316,17 @@ class AppShellBranchContainer extends StatelessWidget {
               excluding: !isActive,
               child: IgnorePointer(
                 ignoring: !isActive,
-                child: TickerMode(enabled: isActive, child: children[index]),
+                // Above the TickerMode, which its frame traces read it for.
+                child: ScreenFrameTraceTab(
+                  selected: isActive,
+                  child: AppShellBranchActivity(
+                    isSelected: isActive,
+                    child: TickerMode(
+                      enabled: isActive,
+                      child: children[index],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -312,4 +334,29 @@ class AppShellBranchContainer extends StatelessWidget {
       }),
     );
   }
+}
+
+/// Tells routes inside a shell branch whether that branch is the selected tab.
+///
+/// A hidden branch keeps its current route, and native players ignore
+/// [TickerMode], so feeds read this to pause when their tab is hidden. A
+/// selected branch can still be covered by a root route or an overlay.
+class AppShellBranchActivity extends InheritedWidget {
+  const AppShellBranchActivity({
+    required this.isSelected,
+    required super.child,
+    super.key,
+  });
+
+  final bool isSelected;
+
+  /// Whether the owning branch is selected; `null` outside a shell branch,
+  /// such as on a root-navigator route.
+  static bool? selectionOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppShellBranchActivity>()
+      ?.isSelected;
+
+  @override
+  bool updateShouldNotify(AppShellBranchActivity oldWidget) =>
+      isSelected != oldWidget.isSelected;
 }

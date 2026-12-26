@@ -10,11 +10,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/storage_footprint.dart';
 import 'package:openvine/services/c2pa_debris_janitor.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/clip_recovery_service.dart';
 import 'package:openvine/services/temp_render_janitor.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -74,7 +76,7 @@ class CacheUsage extends Equatable {
   /// apart from what an older iOS build left behind.
   final CacheUsageCategory player;
 
-  /// Image and thumbnail cache.
+  /// Image and thumbnail cache, together with the animated sticker cache.
   final CacheUsageCategory images;
 
   /// Persisted transition previews: the seam renders, whose budget
@@ -110,14 +112,20 @@ class CacheUsage extends Equatable {
 /// recordings, drafts, renders, stills, and sounds. [contentBytes] is what a
 /// clip, draft, pending upload, or sound-library entry still owns; the
 /// orphaned figures are media files nothing points at any more, which the
-/// Storage screen can remove (#7641). The two add up to everything under the
-/// directory except the regenerable caches [CacheUsage] already covers.
+/// Storage screen can remove (#7641). Camera recordings nothing points at are
+/// counted apart, as unclaimed recordings: they are the user's own footage,
+/// and Developer Options → Clip recovery can rebuild rows for the takes among
+/// them, so they are never removed alongside the orphans. Together the three
+/// add up to everything under the directory except the regenerable caches
+/// [CacheUsage] already covers.
 class DocumentsUsage extends Equatable {
   /// Creates a documents usage breakdown.
   const DocumentsUsage({
     required this.contentBytes,
     required this.orphanedFileCount,
     required this.orphanedBytes,
+    this.unclaimedRecordingCount = 0,
+    this.unclaimedRecordingBytes = 0,
   });
 
   /// Empty usage for initial UI state.
@@ -134,17 +142,35 @@ class DocumentsUsage extends Equatable {
 
   /// Media files under the documents root that no clip, draft, or pending
   /// upload references and that are old enough not to belong to an in-flight
-  /// render.
+  /// render. Camera recordings are not among them; see
+  /// [unclaimedRecordingCount].
   final int orphanedFileCount;
 
   /// Bytes held by the orphaned files.
   final int orphanedBytes;
 
+  /// Camera recordings that no clip, draft, or pending upload references,
+  /// typically because the database lost their rows: the takes (`VID_*.mp4`)
+  /// and the second camera's file of a dual-camera take
+  /// (`VID_*_second.mp4`). Clip recovery can rebuild the takes' rows, and
+  /// every one of them is original footage, so only an explicit, separately
+  /// confirmed removal deletes them.
+  final int unclaimedRecordingCount;
+
+  /// Bytes held by the unclaimed recordings.
+  final int unclaimedRecordingBytes;
+
   /// Everything under the documents directory that is not a regenerable cache.
-  int get totalBytes => contentBytes + orphanedBytes;
+  int get totalBytes => contentBytes + orphanedBytes + unclaimedRecordingBytes;
 
   @override
-  List<Object?> get props => [contentBytes, orphanedFileCount, orphanedBytes];
+  List<Object?> get props => [
+    contentBytes,
+    orphanedFileCount,
+    orphanedBytes,
+    unclaimedRecordingCount,
+    unclaimedRecordingBytes,
+  ];
 }
 
 class _DirectorySize {
@@ -165,40 +191,66 @@ class _DocumentsFile {
 }
 
 /// One pass over the documents root: what the user's content holds and which
-/// files no row references.
+/// files no row references, with the camera's own recordings kept apart.
 class _DocumentsScan {
-  const _DocumentsScan({required this.contentBytes, required this.orphans});
+  const _DocumentsScan({
+    required this.contentBytes,
+    required this.orphans,
+    required this.recordings,
+  });
 
   final int contentBytes;
   final List<_DocumentsFile> orphans;
+  final List<_DocumentsFile> recordings;
 
-  int get orphanedBytes => orphans.fold(0, (sum, file) => sum + file.bytes);
+  int get orphanedBytes => _sum(orphans);
+
+  int get recordingBytes => _sum(recordings);
+
+  static int _sum(List<_DocumentsFile> files) =>
+      files.fold(0, (sum, file) => sum + file.bytes);
 }
+
+/// The second camera's file of a dual-camera take, named after the main
+/// take's file. Clip recovery does not restore it, but it is original footage
+/// like the take itself.
+final RegExp _secondCameraFileName = RegExp(
+  r'^VID_(\d{8}_\d{6}|\d+)_second\.mp4$',
+  caseSensitive: false,
+);
+
+/// Whether [fileName] is a file the camera wrote: a take Clip recovery can
+/// restore, or the second camera's file of a dual-camera take.
+bool _isCameraRecording(String fileName) =>
+    ClipRecoveryService.isRecordingFileName(fileName) ||
+    _secondCameraFileName.hasMatch(fileName);
 
 /// Clears re-downloadable / regenerable media caches, measures and sweeps the
 /// documents directory, and audits the clip library for broken entries.
 ///
 /// What [clearCaches] clears: the feed video download cache, the native
-/// player's disk cache, the image/thumbnail cache, leftover temp render files
-/// and scratch directories, and the regenerable transition previews. What it
-/// never touches: the user's clip-library files (recorded/imported videos),
-/// drafts, sounds, keys, or preferences — those live outside the cleared
-/// directories.
+/// player's disk cache, the image/thumbnail and sticker caches, leftover temp
+/// render files and scratch directories, and the regenerable transition
+/// previews. What it never touches: the user's clip-library files
+/// (recorded/imported videos), drafts, sounds, keys, or preferences — those
+/// live outside the cleared directories.
 ///
 /// What [removeOrphanedFiles] removes: media files directly under the
 /// documents root that no clip row, draft row, or pending upload references —
 /// the abandoned, interrupted, and failed renders that were unreachable from
 /// every other screen. A file younger than [orphanGraceAge] is never swept,
 /// so a render still being written is safe even though its row does not
-/// exist yet.
+/// exist yet. Camera recordings nothing references are left out: only
+/// [removeUnclaimedRecordings] deletes them, because they are original
+/// footage and Clip recovery can restore the takes among them to the library.
 ///
 /// `docs/STORAGE_MANAGEMENT.md` lists every Storage action with what it
 /// removes and what it leaves alone.
 class StorageManagementService {
   /// Creates a service.
   ///
-  /// [videoCache] and [imageCache] are the app's download caches;
-  /// [clipLibrary] is scoped to the current account. [clipsDao] and
+  /// [videoCache], [imageCache] and [stickerCache] are the app's download
+  /// caches; [clipLibrary] is scoped to the current account. [clipsDao] and
   /// [draftsDao] are deliberately unscoped: the orphan sweep judges a file
   /// against *every* row, so media belonging to a signed-out account is never
   /// mistaken for junk. The directory providers are injectable for tests and
@@ -211,6 +263,7 @@ class StorageManagementService {
   StorageManagementService({
     required MediaCacheManager videoCache,
     required MediaCacheManager imageCache,
+    required MediaCacheManager stickerCache,
     required ClipLibraryService clipLibrary,
     required ClipsDao clipsDao,
     required DraftsDao draftsDao,
@@ -228,6 +281,7 @@ class StorageManagementService {
     Set<String> Function()? protectedPaths,
   }) : _videoCache = videoCache,
        _imageCache = imageCache,
+       _stickerCache = stickerCache,
        _clipLibrary = clipLibrary,
        _clipsDao = clipsDao,
        _draftsDao = draftsDao,
@@ -249,6 +303,7 @@ class StorageManagementService {
 
   final MediaCacheManager _videoCache;
   final MediaCacheManager _imageCache;
+  final MediaCacheManager _stickerCache;
   final ClipLibraryService _clipLibrary;
   final ClipsDao _clipsDao;
   final DraftsDao _draftsDao;
@@ -277,7 +332,13 @@ class StorageManagementService {
   static const Duration orphanGraceAge = TempRenderJanitor.staleRenderAge;
 
   static const String _logName = 'StorageManagementService';
-  static const String _imageCacheDir = 'openvine_image_cache';
+
+  /// Temporary subdirectories Settings → Storage counts and clears as images.
+  static const Set<String> _imageCacheDirs = {
+    'openvine_image_cache',
+    kStickerCacheDirectoryName,
+  };
+
   static const String _seamDir = 'transition_seams';
 
   /// Boundary frames the transition picker extracts beside the seams; keyed
@@ -286,7 +347,7 @@ class StorageManagementService {
 
   /// Documents subdirectories that hold only regenerable previews. Counted
   /// and cleared as cache, never as the user's content.
-  static const Set<String> _documentsCacheDirs = {
+  static const Set<String> documentsCacheDirs = {
     _seamDir,
     _transitionFramesDir,
   };
@@ -325,7 +386,7 @@ class StorageManagementService {
     final playerCache = await _playerCacheDirectory();
     final protectedPaths = _normalizedProtectedPaths();
     var transitionBytes = 0;
-    for (final dir in _documentsCacheDirs) {
+    for (final dir in documentsCacheDirs) {
       transitionBytes += (await _dirSize(
         Directory(p.join(docs.path, dir)),
       )).bytes;
@@ -336,6 +397,13 @@ class StorageManagementService {
         Directory(p.join(temp.path, dir)),
       )).bytes;
     }
+    var imageBytes = 0;
+    for (final dir in _imageCacheDirs) {
+      imageBytes += (await _dirSize(
+        Directory(p.join(temp.path, dir)),
+      )).bytes;
+    }
+    final imageLimitBytes = _imageCache.maxCacheSizeBytes;
     return CacheUsage(
       video: CacheUsageCategory(
         usedBytes: (await _dirSize(
@@ -350,10 +418,10 @@ class StorageManagementService {
         limitBytes: _playerCacheLimitBytes,
       ),
       images: CacheUsageCategory(
-        usedBytes: (await _dirSize(
-          Directory(p.join(temp.path, _imageCacheDir)),
-        )).bytes,
-        limitBytes: _imageCache.maxCacheSizeBytes,
+        usedBytes: imageBytes,
+        limitBytes: imageLimitBytes == null
+            ? null
+            : imageLimitBytes + kStickerCacheMaxSizeBytes,
       ),
       transitionSeams: CacheUsageCategory(
         usedBytes: transitionBytes,
@@ -368,6 +436,7 @@ class StorageManagementService {
   Future<void> clearCaches() async {
     await _guard(_videoCache.clearCache);
     await _guard(_imageCache.clearCache);
+    await _guard(_stickerCache.clearCache);
     final temp = await _temporaryDirectoryProvider();
     // clearCache() only removes DB-tracked entries; orphaned/leaked files in
     // the cache directories survive (the leak from #5986). Delete the
@@ -382,7 +451,9 @@ class StorageManagementService {
         keep: (entity) => entity is File && p.extension(entity.path) == '.uid',
       );
     }
-    await _deleteDirContents(Directory(p.join(temp.path, _imageCacheDir)));
+    for (final dir in _imageCacheDirs) {
+      await _deleteDirContents(Directory(p.join(temp.path, dir)));
+    }
     final protectedPaths = _normalizedProtectedPaths();
     await _forEachTempRender(
       temp,
@@ -393,7 +464,7 @@ class StorageManagementService {
       await _deleteDirContents(Directory(p.join(temp.path, dir)));
     }
     final docs = await _documentsDirectoryProvider();
-    for (final dir in _documentsCacheDirs) {
+    for (final dir in documentsCacheDirs) {
       await _deleteDirContents(Directory(p.join(docs.path, dir)));
     }
     // `clearCache()` drops each cache's measured-bytes flag until the next
@@ -416,47 +487,82 @@ class StorageManagementService {
   /// Walks the documents root one level deep: subdirectories other than the
   /// caches [cacheUsage] covers are the user's content wholesale (sounds,
   /// voice-overs, extracted audio), and each top-level file is either owned
-  /// by a row, protected, too fresh to judge, not media — all content — or an
-  /// orphan. Throws when the reference check itself fails, because a scan
-  /// that cannot ask the database must not report anything as reclaimable.
+  /// by a row, protected, too fresh to judge, not media — all content — an
+  /// unclaimed camera recording, or an orphan. Throws when the reference
+  /// check itself fails, because a scan that cannot ask the database must not
+  /// report anything as reclaimable.
   Future<DocumentsUsage> documentsUsage() async {
     final scan = await _scanDocuments();
     return DocumentsUsage(
       contentBytes: scan.contentBytes,
       orphanedFileCount: scan.orphans.length,
       orphanedBytes: scan.orphanedBytes,
+      unclaimedRecordingCount: scan.recordings.length,
+      unclaimedRecordingBytes: scan.recordingBytes,
     );
   }
 
   /// Deletes every orphaned file [documentsUsage] would report, re-running the
   /// scan first so a file that gained a row since the last measurement is
   /// re-checked and kept. That reference check is taken once before the delete
-  /// pass, not per file. Returns the bytes freed.
+  /// pass, not per file. Unclaimed camera recordings are kept; see
+  /// [removeUnclaimedRecordings]. Returns the bytes freed.
   Future<int> removeOrphanedFiles() async {
     final scan = await _scanDocuments();
+    return _deleteAll(scan.orphans, kind: 'orphaned file');
+  }
+
+  /// Deletes the camera recordings no clip, draft or pending upload
+  /// references, re-running the scan first like [removeOrphanedFiles].
+  ///
+  /// Kept apart from the routine sweep because these are original footage and
+  /// Developer Options → Clip recovery can rebuild library rows for the takes
+  /// among them: removing them is permanent, so the Storage screen asks
+  /// separately and says so. Returns the bytes freed.
+  Future<int> removeUnclaimedRecordings() async {
+    final scan = await _scanDocuments();
+    return _deleteAll(scan.recordings, kind: 'unclaimed recording');
+  }
+
+  /// What the trash of every account on this device holds. Those clips are part
+  /// of [DocumentsUsage.contentBytes], because each can still be restored.
+  ///
+  /// Throws what [ClipLibraryService.trashUsage] throws.
+  Future<ClipTrashUsage> trashUsage() => _clipLibrary.trashUsage();
+
+  /// Permanently deletes the trashed clips [trashUsage] counts.
+  ///
+  /// Throws what [ClipLibraryService.emptyTrashOfAllAccounts] throws.
+  Future<void> emptyTrash() => _clipLibrary.emptyTrashOfAllAccounts();
+
+  /// Deletes [files], logging and skipping any that fail. Returns the bytes
+  /// freed.
+  Future<int> _deleteAll(
+    List<_DocumentsFile> files, {
+    required String kind,
+  }) async {
     var freed = 0;
-    for (final orphan in scan.orphans) {
+    for (final file in files) {
       try {
-        await orphan.file.delete();
-        freed += orphan.bytes;
+        await file.file.delete();
+        freed += file.bytes;
       } on Object catch (error) {
         Log.warning(
-          '$_logName: deleting orphaned ${orphan.file.path} failed: $error',
+          '$_logName: deleting $kind ${file.file.path} failed: $error',
           name: _logName,
           category: LogCategory.system,
         );
       }
     }
     Log.info(
-      '$_logName: removed ${scan.orphans.length} orphaned file(s), '
-      '$freed bytes',
+      '$_logName: removed ${files.length} $kind(s), $freed bytes',
       name: _logName,
       category: LogCategory.system,
     );
     return freed;
   }
 
-  /// Every directory the app writes to, each with its largest immediate
+  /// Every platform root the app writes to, each with its largest immediate
   /// children — the diagnostic for "the OS reports tens of GB but the cache
   /// readout says megabytes".
   ///
@@ -464,7 +570,9 @@ class StorageManagementService {
   /// it cannot locate a footprint that sits anywhere else. This walks all four
   /// platform roots instead, including the ones no in-app action clears: the
   /// documents directory (clip library, drafts, rendered videos) and the
-  /// durable database, which even the repair wipe preserves.
+  /// durable database, which even the repair wipe preserves. A Mac that
+  /// replaced the iPad app keeps that app's database one level above the
+  /// Application Support root, outside every root walked here.
   ///
   /// Roots that resolve to the same directory are measured once — on Android
   /// the temporary and cache directories are both `getCacheDir()` — so the
@@ -681,7 +789,11 @@ class StorageManagementService {
   Future<_DocumentsScan> _scanDocuments() async {
     final docs = await _documentsDirectoryProvider();
     if (!docs.existsSync()) {
-      return const _DocumentsScan(contentBytes: 0, orphans: []);
+      return const _DocumentsScan(
+        contentBytes: 0,
+        orphans: [],
+        recordings: [],
+      );
     }
     // Pending uploads store the absolute path they were created with, and iOS
     // moves the container on every update — so protect by basename, the same
@@ -695,7 +807,7 @@ class StorageManagementService {
     try {
       await for (final entity in docs.list(followLinks: false)) {
         if (entity is Directory) {
-          if (_documentsCacheDirs.contains(p.basename(entity.path))) continue;
+          if (documentsCacheDirs.contains(p.basename(entity.path))) continue;
           contentBytes += (await _dirSize(entity)).bytes;
         } else if (entity is File) {
           // One stat rather than a length + modified pair, so a file deleted
@@ -722,14 +834,21 @@ class StorageManagementService {
       candidates.map((file) => file.name).toSet(),
     );
     final orphans = <_DocumentsFile>[];
+    final recordings = <_DocumentsFile>[];
     for (final candidate in candidates) {
       if (referenced.contains(candidate.name)) {
         contentBytes += candidate.bytes;
+      } else if (_isCameraRecording(candidate.name)) {
+        recordings.add(candidate);
       } else {
         orphans.add(candidate);
       }
     }
-    return _DocumentsScan(contentBytes: contentBytes, orphans: orphans);
+    return _DocumentsScan(
+      contentBytes: contentBytes,
+      orphans: orphans,
+      recordings: recordings,
+    );
   }
 
   /// Whether [file] is media the sweep may remove once no row claims it.

@@ -14,6 +14,8 @@ class DmConversation extends Equatable {
     required this.isGroup,
     required this.createdAt,
     this.lastMessageContent,
+    this.lastMessageIsVideoShare = false,
+    this.lastMessageSubject,
     this.lastMessageTimestamp,
     this.lastMessageSenderPubkey,
     this.subject,
@@ -37,6 +39,17 @@ class DmConversation extends Equatable {
 
   /// Preview text of the last message.
   final String? lastMessageContent;
+
+  /// Whether the latest visible message has its own structured video citation.
+  final bool lastMessageIsVideoShare;
+
+  /// The group name the last message gave, from its own `subject` tag, or
+  /// null when it gave none.
+  ///
+  /// It can differ from [subject], the newest name among the stored messages:
+  /// a rename still sending is not stored yet, and one that landed late is
+  /// not the newest.
+  final String? lastMessageSubject;
 
   /// Unix timestamp of the last message.
   final int? lastMessageTimestamp;
@@ -75,6 +88,9 @@ class DmConversation extends Equatable {
     int? createdAt,
     String? lastMessageContent,
     bool clearLastMessageContent = false,
+    bool? lastMessageIsVideoShare,
+    String? lastMessageSubject,
+    bool clearLastMessageSubject = false,
     int? lastMessageTimestamp,
     bool clearLastMessageTimestamp = false,
     String? lastMessageSenderPubkey,
@@ -92,9 +108,14 @@ class DmConversation extends Equatable {
       participantPubkeys: participantPubkeys ?? this.participantPubkeys,
       isGroup: isGroup ?? this.isGroup,
       createdAt: createdAt ?? this.createdAt,
+      lastMessageIsVideoShare:
+          lastMessageIsVideoShare ?? this.lastMessageIsVideoShare,
       lastMessageContent: clearLastMessageContent
           ? null
           : lastMessageContent ?? this.lastMessageContent,
+      lastMessageSubject: clearLastMessageSubject
+          ? null
+          : lastMessageSubject ?? this.lastMessageSubject,
       lastMessageTimestamp: clearLastMessageTimestamp
           ? null
           : lastMessageTimestamp ?? this.lastMessageTimestamp,
@@ -116,6 +137,8 @@ class DmConversation extends Equatable {
     isGroup,
     createdAt,
     lastMessageContent,
+    lastMessageIsVideoShare,
+    lastMessageSubject,
     lastMessageTimestamp,
     lastMessageSenderPubkey,
     subject,

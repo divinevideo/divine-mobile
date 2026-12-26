@@ -56,6 +56,9 @@ android {
 
 dependencies {
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
+    // Unbundled: the classifier model comes from Google Play services rather
+    // than adding several megabytes to the app.
+    implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     compileOnly(files(flutterDebugEmbeddingJar))
     testImplementation(files(flutterDebugEmbeddingJar))

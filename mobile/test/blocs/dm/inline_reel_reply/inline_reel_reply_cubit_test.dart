@@ -183,6 +183,8 @@ void main() {
       );
     }
 
+    var accepted = 0;
+
     blocTest<InlineReelReplyCubit, InlineReelReplyState>(
       'empty content is a no-op',
       build: () =>
@@ -205,9 +207,11 @@ void main() {
       '1:1 reply threads under the reel and succeeds',
       build: () {
         stubSendSuccess();
+        accepted = 0;
         return InlineReelReplyCubit(
           dmRepository: repo,
           replyContext: oneToOne(),
+          onMessageSent: () => accepted++,
         );
       },
       act: (cubit) => cubit.submit('lol same'),
@@ -216,6 +220,7 @@ void main() {
         InlineReelReplyState(status: InlineReelReplyStatus.success),
       ],
       verify: (_) {
+        expect(accepted, 1);
         verify(
           () => repo.sendMessage(
             backgroundDelivery: true,
@@ -246,9 +251,11 @@ void main() {
             ),
           ],
         );
+        accepted = 0;
         return InlineReelReplyCubit(
           dmRepository: repo,
           replyContext: groupCtx(),
+          onMessageSent: () => accepted++,
         );
       },
       act: (cubit) => cubit.submit('hi all'),
@@ -257,6 +264,7 @@ void main() {
         InlineReelReplyState(status: InlineReelReplyStatus.success),
       ],
       verify: (_) {
+        expect(accepted, 1);
         verify(
           () => repo.sendGroupMessage(
             backgroundDelivery: true,
@@ -697,9 +705,11 @@ void main() {
           ),
         );
 
+        var reported = 0;
         final cubit = InlineReelReplyCubit(
           dmRepository: repo,
           replyContext: oneToOne(),
+          onMessageSent: () => reported++,
         );
         addTearDown(cubit.close);
 
@@ -719,6 +729,7 @@ void main() {
         ).called(1);
         // The anti-duplication contract: the original send, and only it.
         verifySendMessageCalled(1);
+        expect(reported, 0);
       });
 
       test(

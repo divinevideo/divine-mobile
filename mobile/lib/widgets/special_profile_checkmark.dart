@@ -47,7 +47,8 @@ class SpecialProfileCheckmark extends StatelessWidget {
               color: VineTheme.info,
               shape: BoxShape.circle,
             ),
-            child: DivineIcon(
+            child: ShadowedDivineIcon(
+              shadows: const [],
               icon: DivineIconName.check,
               color: context.vineColors.primaryText,
               size: iconSize,

@@ -66,7 +66,7 @@ void main() {
 
     test('maps Android Zapstore installer to zapstore', () async {
       await withPlatform(TargetPlatform.android, () async {
-        installFakeChannel(androidResult: 'com.zapstore.app');
+        installFakeChannel(androidResult: 'dev.zapstore.app');
         final source = await const InstallSourceService().resolve();
         expect(source, InstallSource.zapstore);
       });

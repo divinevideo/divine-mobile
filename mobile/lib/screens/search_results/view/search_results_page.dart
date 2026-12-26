@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,8 +12,11 @@ import 'package:openvine/blocs/nostr_id_search/nostr_id_search_cubit.dart';
 import 'package:openvine/blocs/search_results_filter/search_results_filter.dart';
 import 'package:openvine/blocs/user_search/user_search_bloc.dart';
 import 'package:openvine/blocs/video_search/video_search_bloc.dart';
+import 'package:openvine/observability/screen_load_telemetry.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/router/routes/video_routes.dart';
@@ -21,6 +25,7 @@ import 'package:openvine/screens/search_results/widgets/search_results_app_bar.d
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_search_query.dart';
 import 'package:openvine/widgets/retained_bloc_provider.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -99,13 +104,15 @@ class _SearchResultsPageState extends ConsumerState<SearchResultsPage> {
   @override
   Widget build(BuildContext context) {
     // Query and category belong to the page, including readiness gaps.
-    return BlocProvider(
+    final page = BlocProvider(
       create: (_) => SearchResultsFilterCubit(),
       child: _SearchResultsScope(
         controller: _controller,
         requestFocusOnMount: widget.requestFocusOnMount,
       ),
     );
+    // Above the readiness gate, whose muted tickers are not a route on top.
+    return ScreenFrameTraceScope(screen: .search, child: page);
   }
 }
 
@@ -160,6 +167,11 @@ class _SearchResultsScope extends ConsumerWidget {
                   BlocProvider(
                     create: (_) => VideoSearchBloc(
                       videosRepository: videosRepository,
+                      loadTelemetry: ScreenLoadTelemetry(
+                        tracker: ref.read(surfacePerformanceTrackerProvider),
+                        surface: AnalyticsSurface.searchResults,
+                        entryPoint: ScreenLoadEntryPoint.query,
+                      ),
                     ),
                   ),
                   BlocProvider(
@@ -180,6 +192,7 @@ class _SearchResultsScope extends ConsumerWidget {
                       followRepository: followRepository,
                       rankingSignalsLoader: rankingSignalsLoader,
                       viewerPubkey: owner,
+                      clearResultsOnNewQuery: true,
                       initialState: snapshot,
                     );
                     final query = controller.text.trim();
@@ -212,7 +225,7 @@ class _SearchResultsScope extends ConsumerWidget {
                             controller: controller,
                             // The viewer's own lists remain discoverable before posting.
                             viewerPubkey: viewerPubkey,
-                            child: _BlocklistRefreshListener(
+                            child: _SearchResultsListeners(
                               child: Scaffold(
                                 // bg/surface — matches SearchResultsView's body background so the
                                 // app bar area (which doesn't paint its own background) doesn't
@@ -384,20 +397,27 @@ class _ListSearchPolicyScopeState extends State<_ListSearchPolicyScope> {
   );
 }
 
-/// Re-runs the active searches when the blocklist changes, so an author
-/// blocked from a result's profile disappears from still-open search
-/// results without a manual re-search (and reappears after an unblock).
+/// Keeps open search results current: re-runs the active searches when the
+/// blocklist changes, and teaches the OG Viner cache from video results.
+///
+/// A blocklist change makes an author blocked from a result's profile
+/// disappear from still-open search results without a manual re-search (and
+/// reappear after an unblock).
 ///
 /// Re-dispatching the current query is safe: every search bloc debounces
 /// and uses a restartable transformer, and results are re-fetched through
 /// repository paths that apply the block filter.
-class _BlocklistRefreshListener extends ConsumerWidget {
-  const _BlocklistRefreshListener({required this.child});
+///
+/// Video results also teach the local OG Viner cache, since search bypasses
+/// VideoEventService's feed observer. The cache only learns verified archives.
+class _SearchResultsListeners extends ConsumerWidget {
+  const _SearchResultsListeners({required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ogVinerCache = ref.watch(ogVinerCacheServiceProvider.notifier);
     final listPolicy = ref.read(curatedListThumbnailFilterProvider);
     ref.listen<int>(blocklistVersionProvider, (previous, next) {
       if (previous == next) return;
@@ -417,7 +437,16 @@ class _BlocklistRefreshListener extends ConsumerWidget {
         context.read<UserSearchBloc>().add(UserSearchQueryChanged(userQuery));
       }
     });
-    return child;
+    return BlocListener<VideoSearchBloc, VideoSearchState>(
+      listenWhen: (previous, current) => previous.videos != current.videos,
+      listener: (context, state) => runDetached(
+        ogVinerCache.learnFromVideos(state.videos),
+        'learn OG Viners from video search',
+        logName: 'SearchResultsPage',
+        category: LogCategory.ui,
+      ),
+      child: child,
+    );
   }
 }
 

@@ -25,7 +25,7 @@ jobs:
     with:
       run_bloc_lint: true
       working_directory: "mobile/packages/concord_repository"
-      flutter_version: "3.47.9"
+      flutter_version: "3.50.3"
       min_coverage: 90
 
   browser:
@@ -38,10 +38,10 @@ jobs:
       run:
         working-directory: mobile/packages/concord_repository
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
       - run: flutter pub get

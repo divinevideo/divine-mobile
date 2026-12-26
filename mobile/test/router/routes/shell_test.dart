@@ -325,18 +325,57 @@ void main() {
         );
       });
 
-      testWidgets('/explore/:index opens the default tab', (tester) async {
+      testWidgets('/explore/tab/:name binds the campaign feed in its query', (
+        tester,
+      ) async {
         await captureContext(tester);
 
         expect(
           screenAt(
-            '/explore/:index',
-            '/explore/2',
-            pathParameters: {'index': '2'},
+            '/explore/tab/:name',
+            RoutePaths.exploreFeaturedCampaign('ft_a1b2c3d4'),
+            pathParameters: {'name': 'featured'},
           ),
-          isA<ExploreScreen>()
-              .having((s) => s.initialTabName, 'initialTabName', isNull)
-              .having((s) => s.initialTabSlug, 'initialTabSlug', isNull),
+          isA<ExploreScreen>().having(
+            (s) => s.requiredFeaturedFeedId,
+            'requiredFeaturedFeedId',
+            'ft_a1b2c3d4',
+          ),
+        );
+      });
+
+      testWidgets('/explore/tab/:name ignores an empty campaign feed', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        expect(
+          screenAt(
+            '/explore/tab/:name',
+            '/explore/tab/featured?campaignFeedId=',
+            pathParameters: {'name': 'featured'},
+          ),
+          isA<ExploreScreen>().having(
+            (s) => s.requiredFeaturedFeedId,
+            'requiredFeaturedFeedId',
+            isNull,
+          ),
+        );
+      });
+
+      testWidgets('/explore/:index redirects to the Explore grid', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        final redirect = routeAt('/explore/:index').redirect;
+        expect(redirect, isNotNull);
+        expect(
+          await redirect!(
+            context,
+            _FakeGoRouterState('/explore/2', pathParameters: {'index': '2'}),
+          ),
+          equals(ExploreScreen.path),
         );
       });
 
@@ -443,6 +482,16 @@ void main() {
         expect(
           const ExploreTabRouteData(name: 'for-you').location,
           equals(ExploreScreen.pathForTab('for_you')),
+        );
+      });
+
+      test('a campaign feed location matches exploreFeaturedCampaign', () {
+        expect(
+          const ExploreTabRouteData(
+            name: 'featured',
+            campaignFeedId: 'ft_a1b2c3d4',
+          ).location,
+          equals(RoutePaths.exploreFeaturedCampaign('ft_a1b2c3d4')),
         );
       });
 

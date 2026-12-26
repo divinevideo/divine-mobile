@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
@@ -90,7 +92,9 @@ final foregroundIdleWarmupCoordinatorProvider =
             id: ForegroundIdleWarmupTaskId.newVideos,
             cooldown: const Duration(minutes: 10),
             run: () async {
-              await ref.read(newVideosFeedProvider.future);
+              await ref.read(
+                newVideosFeedProvider(PublicationFeed.latest).future,
+              );
             },
           ),
           ForegroundIdleWarmupTask(
@@ -143,22 +147,57 @@ final retiredEventCacheProvider = Provider<RetiredEventCache>(
   (ref) => RetiredEventCache(ref.watch(databaseProvider)),
 );
 
-/// Reclaims old event caches after startup, yielding between tiny SQL batches.
+/// Binds cache cleanup to the mounted app shell. An account switch can
+/// retain the outgoing container for push deregistration after its shell
+/// stops receiving lifecycle and feed activity updates.
+void startCacheCleanupForApp(WidgetRef ref) {
+  ref.listenManual(
+    retiredEventCacheCleanupSchedulerProvider,
+    (_, scheduler) => scheduler.start(),
+    fireImmediately: true,
+  );
+}
+
+/// Sweeps orphaned metrics once and reclaims retired caches in small batches.
+/// The coordinator rechecks foreground and feed activity between tasks, and
+/// isolates failures so the remaining work can still run.
 final retiredEventCacheCleanupSchedulerProvider =
     Provider<ForegroundIdleWarmupScheduler>((ref) {
       final activityGate = ref.watch(foregroundFeedActivityGateProvider);
+      final database = ref.watch(databaseProvider);
       final cache = ref.watch(retiredEventCacheProvider);
       final notBefore = clock.now().add(_retiredCacheStartupDelay);
+      bool startupSettled() => !clock.now().isBefore(notBefore);
+
       late final ForegroundIdleWarmupScheduler scheduler;
+
+      // The shell can unmount during SQL, leaving its container alive.
+      // Before the lifecycle handler mounts the cached flag can also lag
+      // behind the engine. Recheck both before starting more database work.
+      bool canContinue() =>
+          scheduler.isRunning &&
+          ref.mounted &&
+          ref.read(appForegroundProvider) &&
+          appLifecycleStateIsForeground(
+            SchedulerBinding.instance.lifecycleState,
+            defaultTargetPlatform,
+          );
+
       final coordinator = ForegroundIdleWarmupCoordinator(
-        isForeground: () => ref.read(appForegroundProvider),
+        isForeground: canContinue,
         isIdle: () => activityGate.isIdle,
         gateChanges: activityGate.changes,
         tasks: [
           ForegroundIdleWarmupTask(
+            id: ForegroundIdleWarmupTaskId.orphanedVideoMetrics,
+            cooldown: Duration.zero,
+            shouldRun: () => startupSettled() && database.metricsSweepPending,
+            run: database.sweepOrphanedMetricsOnce,
+          ),
+          ForegroundIdleWarmupTask(
             id: ForegroundIdleWarmupTaskId.retiredEventCache,
             cooldown: Duration.zero,
-            shouldRun: () => !clock.now().isBefore(notBefore),
+            shouldRun: startupSettled,
             run: () async {
               final budget = Stopwatch()..start();
               var hasMore = true;
@@ -166,8 +205,7 @@ final retiredEventCacheCleanupSchedulerProvider =
                 do {
                   hasMore = await cache.pruneBatch();
                 } while (hasMore &&
-                    ref.mounted &&
-                    ref.read(appForegroundProvider) &&
+                    canContinue() &&
                     activityGate.isIdle &&
                     budget.elapsed < _retiredCacheWorkBudget);
               } catch (_) {
@@ -186,6 +224,8 @@ final retiredEventCacheCleanupSchedulerProvider =
         interval: _retiredCacheCleanupInterval,
       );
       ref.onDispose(coordinator.dispose);
+      // The shell's manual subscription closes synchronously at unmount.
+      ref.onCancel(scheduler.stop);
       ref.onDispose(scheduler.stop);
       return scheduler;
     });

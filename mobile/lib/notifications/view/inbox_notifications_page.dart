@@ -1,6 +1,7 @@
 // ABOUTME: Inbox notifications scaffold — six filter tabs plus actionable
 // ABOUTME: pending-badge banner wrapping NotificationsView.
 
+import 'package:analytics/analytics.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,21 +18,34 @@ import 'package:openvine/notifications/bloc/notification_feed_bloc.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
 import 'package:openvine/notifications/view/notifications_view.dart';
 import 'package:openvine/notifications/view/pending_badge_awards_view.dart';
+import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/active_tab_bar_view.dart';
 
-/// Inbox notifications page — owns the BLoC and tab scaffold.
+/// Filtered notifications page — owns the BLoC and tab scaffold.
+///
+/// Shown in the inbox's Notifications tab, and as the whole notifications
+/// route on the desktop layout, whose inbox has no such tab.
 ///
 /// Wraps [NotificationsView] with the six-tab UI (All / Likes / Comments /
 /// Follows / Reposts / Badges) and actionable banners shown on the All tab.
 /// Each notification tab owns a feed BLoC with independent pagination.
 class InboxNotificationsPage extends ConsumerWidget {
   /// Creates an [InboxNotificationsPage].
-  const InboxNotificationsPage({this.isVisible = true, super.key});
+  const InboxNotificationsPage({
+    this.isVisible = true,
+    this.loadEntryPoint = ScreenLoadEntryPoint.inboxTab,
+    super.key,
+  });
 
   /// Whether the kept-alive inbox notifications pane is currently visible.
   final bool isVisible;
+
+  /// The [ScreenLoadEntryPoint] the All tab's load is reported under.
+  final String loadEntryPoint;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,6 +66,7 @@ class InboxNotificationsPage extends ConsumerWidget {
       followRepository: followRepository,
       badgeRepository: badgeRepository,
       isVisible: isVisible,
+      loadEntryPoint: loadEntryPoint,
     );
   }
 }
@@ -67,12 +82,14 @@ class _InboxNotificationsScaffold extends StatefulWidget {
     required this.followRepository,
     required this.badgeRepository,
     required this.isVisible,
+    required this.loadEntryPoint,
   });
 
   final NotificationRepository notificationRepository;
   final FollowRepository followRepository;
   final BadgeRepository badgeRepository;
   final bool isVisible;
+  final String loadEntryPoint;
 
   @override
   State<_InboxNotificationsScaffold> createState() =>
@@ -163,9 +180,12 @@ class _InboxNotificationsScaffoldState
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(VineTheme.shellInnerCornerRadius),
-      ),
+      // The desktop layout's page reaches the window's edges.
+      borderRadius: DesktopLayoutScope.isActiveOf(context)
+          ? BorderRadius.zero
+          : const BorderRadius.vertical(
+              top: Radius.circular(VineTheme.shellInnerCornerRadius),
+            ),
       child: ColoredBox(
         color: context.vineColors.surfaceContainerHigh,
         // One cubit for the tab label's pending count, the All-tab banner, and
@@ -177,13 +197,14 @@ class _InboxNotificationsScaffoldState
               const SizedBox(height: 12),
               _InboxTabBar(controller: tabController),
               Expanded(
-                child: TabBarView(
+                child: ActiveTabBarView(
                   controller: tabController,
                   children: [
                     _NotificationTab(
                       notificationRepository: widget.notificationRepository,
                       followRepository: widget.followRepository,
                       isVisible: widget.isVisible,
+                      loadEntryPoint: widget.loadEntryPoint,
                       child: Column(
                         children: [
                           _PendingBadgesBanner(
@@ -247,6 +268,7 @@ class _NotificationTab extends ConsumerStatefulWidget {
     required this.followRepository,
     required this.isVisible,
     this.filter,
+    this.loadEntryPoint,
     this.child = const NotificationsView(),
   });
 
@@ -254,6 +276,10 @@ class _NotificationTab extends ConsumerStatefulWidget {
   final FollowRepository followRepository;
   final bool isVisible;
   final NotificationKind? filter;
+
+  /// Set on the All tab only, which the page opens on: the surface has one
+  /// session, which a filter tab opening would take over.
+  final String? loadEntryPoint;
   final Widget child;
 
   @override
@@ -284,6 +310,14 @@ class _NotificationTabState extends ConsumerState<_NotificationTab>
         appBadgeClearer: appBadgeClearer,
         consumptionAnalytics: ref.read(consumptionAnalyticsTrackerProvider),
         filter: widget.filter,
+        loadTelemetry: switch (widget.loadEntryPoint) {
+          final entryPoint? => ScreenLoadTelemetry(
+            tracker: ref.read(surfacePerformanceTrackerProvider),
+            surface: AnalyticsSurface.notifications,
+            entryPoint: entryPoint,
+          ),
+          null => null,
+        },
       )..add(const NotificationFeedStarted()),
       child: _NotificationVisibilityDispatcher(
         isVisible: widget.isVisible,

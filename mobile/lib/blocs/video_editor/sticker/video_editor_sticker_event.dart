@@ -19,6 +19,16 @@ class VideoEditorStickerLoad extends VideoEditorStickerEvent {
   List<Object?> get props => [localeCode];
 }
 
+/// Show the stickers of [mode]: the still ones or the animated ones.
+class VideoEditorStickerModeChanged extends VideoEditorStickerEvent {
+  const VideoEditorStickerModeChanged(this.mode);
+
+  final VideoEditorStickerMode mode;
+
+  @override
+  List<Object?> get props => [mode];
+}
+
 /// Search/filter stickers by query.
 class VideoEditorStickerSearch extends VideoEditorStickerEvent {
   const VideoEditorStickerSearch(this.query);

@@ -17,6 +17,7 @@ import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/screens/feed/feed_immersive_cubit.dart';
 import 'package:openvine/screens/feed/feed_mode_switch.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
@@ -179,6 +180,57 @@ void main() {
           tester.getSize(labelTarget()).height,
           lessThan(kMinInteractiveDimension),
         );
+      });
+    });
+
+    group('in the desktop layout', () {
+      Future<void> pumpDesktop(WidgetTester tester) async {
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoFeedBlocState(status: VideoFeedStatus.success));
+        await tester.pumpWidget(
+          DesktopLayoutScope(isActive: true, child: createTestWidget()),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('lists the sources in a menu under the label, not a sheet', (
+        tester,
+      ) async {
+        await pumpDesktop(tester);
+        expect(find.text(l10n.feedModeClassics), findsNothing);
+
+        await tester.tap(find.text(l10n.feedModeForYou));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text(l10n.feedModeClassics), findsOneWidget);
+        expect(find.text(l10n.manageHashtags), findsOneWidget);
+        // Only the current source is ticked.
+        expect(
+          tester
+              .widgetList<DivineIcon>(find.byType(DivineIcon))
+              .where((icon) => icon.icon == DivineIconName.check),
+          hasLength(1),
+        );
+      });
+
+      testWidgets('choosing a source switches to it and closes the menu', (
+        tester,
+      ) async {
+        await pumpDesktop(tester);
+        await tester.tap(find.text(l10n.feedModeForYou));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.feedModeClassics));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBloc.add(
+            const VideoFeedSourceChanged(VideoFeedSource.classic()),
+          ),
+        ).called(1);
+        expect(find.text(l10n.manageHashtags), findsNothing);
       });
     });
 
@@ -923,15 +975,16 @@ void main() {
         await tester.pump();
 
         double headerOpacity() => tester
-            .widget<AnimatedOpacity>(
+            .widget<FadeTransition>(
               find
                   .descendant(
                     of: find.byType(FeedImmersiveChrome),
-                    matching: find.byType(AnimatedOpacity),
+                    matching: find.byType(FadeTransition),
                   )
                   .first,
             )
-            .opacity;
+            .opacity
+            .value;
 
         expect(headerOpacity(), equals(1.0));
 

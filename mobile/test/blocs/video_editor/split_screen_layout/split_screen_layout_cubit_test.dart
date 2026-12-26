@@ -19,6 +19,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
     show ChromaKey, EditorVideo;
 
 const _red = Color(0xFFFF0000);
+const _blue = Color(0xFF0000FF);
 
 DivineVideoClip _clip(String id, {int seconds = 2}) => DivineVideoClip(
   id: id,
@@ -133,6 +134,174 @@ void main() {
         expect(cubit.state.selectedCellIndex, 1);
         addTearDown(cubit.close);
       });
+
+      test('puts a clip into a cell the layout has stopped showing', () {
+        final cubit = renders.cubit()
+          ..presetSelected(SplitScreenLayoutPreset.grid)
+          ..clipsPicked([_clip('a'), _clip('b')])
+          ..cellSelected(3)
+          ..presetSelected(SplitScreenLayoutPreset.sideBySide);
+        addTearDown(cubit.close);
+
+        final leftOver = cubit.clipsPicked([_clip('recorded')], cellIndex: 3);
+
+        expect(leftOver, 0);
+        expect(cubit.state.cells.map((cell) => cell?.clip.id), [
+          'a',
+          'b',
+          null,
+          'recorded',
+        ]);
+        expect(cubit.state.selectedCellIndex, 1);
+      });
+
+      test('keeps what was picked later than a recording that comes in '
+          'last', () {
+        final cubit = renders.cubit();
+        addTearDown(cubit.close);
+        final recording = cubit.clipsRequested();
+        final pick = cubit.clipsRequested();
+
+        cubit
+          ..clipsPicked([_clip('picked')], cellIndex: 0, request: pick)
+          ..clipsPicked(
+            [_clip('recorded')],
+            cellIndex: 0,
+            request: recording,
+          );
+
+        expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'picked',
+          'recorded',
+        ]);
+      });
+
+      test('keeps a recording that came into the cell after a pick for it '
+          'was asked for', () {
+        final cubit = renders.cubit();
+        addTearDown(cubit.close);
+        final first = cubit.clipsRequested();
+        final second = cubit.clipsRequested();
+
+        cubit
+          ..clipsPicked([_clip('first')], cellIndex: 0, request: first)
+          ..clipsPicked([_clip('second')], cellIndex: 0, request: second);
+
+        expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'second',
+          'first',
+        ]);
+      });
+
+      test('replaces the clip the cell had when another was asked for', () {
+        final cubit = renders.cubit()..clipsPicked([_clip('old')]);
+        addTearDown(cubit.close);
+        final old = cubit.state.cells.first!.clip;
+
+        cubit.clipsPicked(
+          [_clip('new')],
+          cellIndex: 0,
+          request: cubit.clipsRequested(),
+          replaces: old,
+        );
+
+        expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'new',
+          null,
+        ]);
+      });
+
+      for (final recordingFirst in [true, false]) {
+        test('keeps every take when a pick for another cell comes in '
+            '${recordingFirst ? 'after' : 'before'} them', () {
+          final cubit = renders.cubit()
+            ..presetSelected(SplitScreenLayoutPreset.threeColumns);
+          addTearDown(cubit.close);
+          final recording = cubit.clipsRequested();
+          final pick = cubit.clipsRequested();
+          void record() => cubit.clipsPicked(
+            [_clip('a'), _clip('b')],
+            cellIndex: 0,
+            request: recording,
+          );
+
+          if (recordingFirst) record();
+          final leftOver = cubit.clipsPicked(
+            [_clip('c')],
+            cellIndex: 1,
+            request: pick,
+          );
+          if (!recordingFirst) record();
+
+          expect(leftOver, 0);
+          expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+            'a',
+            'c',
+            'b',
+          ]);
+        });
+      }
+
+      for (final taken in [0, 3]) {
+        test('keeps a take that came in during a pick for its cell when '
+            '$taken other cells are taken', () {
+          final cubit = renders.cubit()
+            ..presetSelected(SplitScreenLayoutPreset.grid);
+          addTearDown(cubit.close);
+          final recording = cubit.clipsRequested();
+          final pick = cubit.clipsRequested();
+          for (var i = 1; i <= taken; i++) {
+            cubit.clipsPicked([_clip('taken $i')], cellIndex: i);
+          }
+          cubit.clipsPicked(
+            [_clip('take')],
+            cellIndex: 0,
+            request: recording,
+          );
+
+          final leftOver = cubit.clipsPicked(
+            [
+              for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+            ],
+            cellIndex: 0,
+            request: pick,
+          );
+
+          expect(leftOver, 1 + taken);
+          expect(
+            cubit.state.cells.map((cell) => cell?.clip.id),
+            taken == 0
+                ? ['a', 'b', 'c', 'take']
+                : ['take', 'taken 1', 'taken 2', 'taken 3'],
+          );
+        });
+      }
+
+      test('reports a late recording when every cell is taken', () {
+        final cubit = renders.cubit();
+        addTearDown(cubit.close);
+        final recording = cubit.clipsRequested();
+        cubit.clipsPicked(
+          [
+            for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+          ],
+          request: cubit.clipsRequested(),
+        );
+
+        final leftOver = cubit.clipsPicked(
+          [_clip('recorded')],
+          cellIndex: 0,
+          request: recording,
+        );
+
+        expect(leftOver, 1);
+        expect(cubit.state.cells.map((cell) => cell?.clip.id), [
+          'a',
+          'b',
+          'c',
+          'd',
+        ]);
+      });
     });
 
     group('presetSelected', () {
@@ -158,25 +327,84 @@ void main() {
       });
     });
 
-    group('pickableClipCount', () {
-      test('counts the selected cell and every other empty one', () {
+    group('clipCountSelected', () {
+      test('starts with the first layout for that many clips', () {
+        final cubit = renders.cubit()..clipCountSelected(3);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.preset, SplitScreenLayoutPreset.threeColumns);
+      });
+
+      test('returns to the layout last used for that many clips', () {
+        final cubit = renders.cubit()
+          ..presetSelected(SplitScreenLayoutPreset.circleTopLeft)
+          ..clipCountSelected(4);
+        addTearDown(cubit.close);
+        expect(cubit.state.preset, SplitScreenLayoutPreset.grid);
+
+        cubit.clipCountSelected(2);
+
+        expect(cubit.state.preset, SplitScreenLayoutPreset.circleTopLeft);
+      });
+    });
+
+    group('borderColorChanged', () {
+      test('opens a gap to show the color in when there is none', () {
+        final cubit = renders.cubit()..borderColorChanged(_blue);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.borderColor, _blue);
+        expect(cubit.state.gap, SplitScreenLayoutGeometry.defaultGap);
+      });
+
+      test('leaves a gap the user set alone', () {
+        final cubit = renders.cubit()
+          ..gapChanged(0.05)
+          ..borderColorChanged(_blue);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.borderColor, _blue);
+        expect(cubit.state.gap, 0.05);
+      });
+    });
+
+    group('pickableClipCountFor', () {
+      test('counts the cell and every other empty one', () {
         final cubit = renders.cubit()
           ..presetSelected(SplitScreenLayoutPreset.grid)
-          ..clipsPicked([_clip('a')])
-          ..cellSelected(0);
+          ..clipsPicked([_clip('a')]);
 
-        expect(cubit.state.pickableClipCount, 4);
-
-        cubit.cellSelected(2);
-
-        expect(cubit.state.pickableClipCount, 3);
+        expect(
+          cubit.state.pickableClipCountFor(
+            0,
+            replaces: cubit.state.cells[0]!.clip,
+          ),
+          4,
+        );
+        expect(cubit.state.pickableClipCountFor(2, replaces: null), 3);
         addTearDown(cubit.close);
+      });
+
+      test('leaves a cell for a clip that came into the asked one', () {
+        final cubit = renders.cubit()
+          ..presetSelected(SplitScreenLayoutPreset.grid)
+          ..clipsPicked([_clip('a'), _clip('b')]);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.pickableClipCountFor(1, replaces: null), 2);
+        expect(
+          cubit.state.pickableClipCountFor(1, replaces: _clip('before')),
+          2,
+        );
       });
 
       test('counts the cells only a bigger layout shows', () {
         final cubit = renders.cubit();
 
-        expect(cubit.state.pickableClipCount, cubit.state.cells.length);
+        expect(
+          cubit.state.pickableClipCountFor(0, replaces: null),
+          cubit.state.cells.length,
+        );
         addTearDown(cubit.close);
       });
 

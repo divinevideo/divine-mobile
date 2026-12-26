@@ -13,9 +13,7 @@ void main() {
 
       expect(
         config.getDefault(FeatureFlag.debugTools),
-        equals(
-          const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true),
-        ),
+        equals(const bool.fromEnvironment('FF_DEBUG_TOOLS')),
       );
     });
 
@@ -24,26 +22,13 @@ void main() {
 
       // When the env vars are not set, these flags default to false
       expect(config.getDefault(FeatureFlag.accountSwitching), isFalse);
-      expect(config.getDefault(FeatureFlag.enhancedAnalytics), isFalse);
+      expect(config.getDefault(FeatureFlag.blueskyPublishing), isFalse);
     });
 
-    test('should have debug tools enabled by default in debug builds', () {
+    test('keeps debug tools off unless the build turns them on', () {
       const config = BuildConfiguration();
 
-      // Debug tools should be enabled by default for development
-      expect(config.getDefault(FeatureFlag.debugTools), isTrue);
-    });
-
-    test('videoReplies should be enabled by default in all builds', () {
-      const config = BuildConfiguration();
-
-      expect(config.getDefault(FeatureFlag.videoReplies), isTrue);
-    });
-
-    test('profile support links are enabled by default in all builds', () {
-      const config = BuildConfiguration();
-
-      expect(config.getDefault(FeatureFlag.profileMonetizationLinks), isTrue);
+      expect(config.getDefault(FeatureFlag.debugTools), isFalse);
     });
 
     test('should provide all flags with defaults', () {
@@ -82,8 +67,8 @@ void main() {
         equals('FF_DEBUG_TOOLS'),
       );
       expect(
-        config.getEnvironmentKey(FeatureFlag.videoReplies),
-        equals('FF_VIDEO_REPLIES'),
+        config.getEnvironmentKey(FeatureFlag.blueskyPublishing),
+        equals('FF_BLUESKY_PUBLISHING'),
       );
     });
 
@@ -91,18 +76,6 @@ void main() {
       const config = BuildConfiguration();
 
       expect(config.getDefault(FeatureFlag.integratedApps), isFalse);
-    });
-
-    test('in-app parent consent recording defaults to off', () {
-      // It stays off until the relay-manager upload route and its storage,
-      // access and request-signing rules ship; turning it on by default would
-      // offer a recording nobody can submit.
-      const config = BuildConfiguration();
-
-      expect(
-        config.getDefault(FeatureFlag.minorConsentInAppRecording),
-        isFalse,
-      );
     });
 
     test('post-publish experiment has a build-time off switch', () {

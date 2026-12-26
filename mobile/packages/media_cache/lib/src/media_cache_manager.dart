@@ -15,6 +15,144 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+typedef _ManifestScanRequest = ({
+  String baseCacheDir,
+  List<({String key, String relativePath})> entries,
+});
+
+typedef _ManifestScanResult = ({
+  Map<String, String> manifest,
+  Map<String, String> aliases,
+  bool hadStaleAliases,
+});
+
+typedef _CacheDirByteScanResult = ({
+  Map<String, int> sizesByRelativePath,
+  Map<String, int> modifiedMsByRelativePath,
+  int totalBytes,
+  List<({String directoryPath, String error})> errors,
+});
+
+/// Scans cached files on disk and parses `aliases.json` off the UI isolate so
+/// cold-start manifest hydration never issues hundreds of synchronous `stat()`
+/// syscalls on the UI thread.
+_ManifestScanResult _scanManifestAndAliases(_ManifestScanRequest request) {
+  final manifest = <String, String>{};
+  final aliases = <String, String>{};
+  var hadStaleAliases = false;
+
+  for (final entry in request.entries) {
+    final fullPath = path.join(request.baseCacheDir, entry.relativePath);
+    if (File(fullPath).existsSync()) {
+      manifest[entry.key] = fullPath;
+    }
+  }
+
+  final aliasFile = File(path.join(request.baseCacheDir, 'aliases.json'));
+  if (aliasFile.existsSync()) {
+    try {
+      final decoded = jsonDecode(aliasFile.readAsStringSync());
+      if (decoded is Map<String, dynamic>) {
+        for (final entry in decoded.entries) {
+          final actualKey = entry.value;
+          if (actualKey is! String) continue;
+          final actualPath = manifest[actualKey];
+          if (actualPath != null) {
+            aliases[entry.key] = actualKey;
+            manifest[entry.key] = actualPath;
+          } else {
+            hadStaleAliases = true;
+          }
+        }
+      }
+    } on Object {
+      // Corrupt alias file -> ignore, will be overwritten on next write.
+    }
+  }
+
+  return (
+    manifest: manifest,
+    aliases: aliases,
+    hadStaleAliases: hadStaleAliases,
+  );
+}
+
+/// Walks a cache directory and stats every file off the UI isolate so byte
+/// budget enforcement never blocks UI frames.
+_CacheDirByteScanResult _scanCacheDirectoryBytes(String baseDir) {
+  final sizesByRelativePath = <String, int>{};
+  final modifiedMsByRelativePath = <String, int>{};
+  final errors = <({String directoryPath, String error})>[];
+  var totalBytes = 0;
+
+  final pendingDirectories = <Directory>[Directory(baseDir)];
+  while (pendingDirectories.isNotEmpty) {
+    final directory = pendingDirectories.removeLast();
+    try {
+      for (final entity in directory.listSync(followLinks: false)) {
+        if (entity is Directory) {
+          pendingDirectories.add(entity);
+          continue;
+        }
+        if (entity is! File) continue;
+        final stat = entity.statSync();
+        if (stat.type == FileSystemEntityType.notFound) continue;
+        final relativePath = path.relative(entity.path, from: baseDir);
+        sizesByRelativePath[relativePath] = stat.size;
+        modifiedMsByRelativePath[relativePath] =
+            stat.modified.millisecondsSinceEpoch;
+        totalBytes += stat.size;
+      }
+    } on Object catch (error) {
+      errors.add((directoryPath: directory.path, error: '$error'));
+    }
+  }
+
+  return (
+    sizesByRelativePath: sizesByRelativePath,
+    modifiedMsByRelativePath: modifiedMsByRelativePath,
+    totalBytes: totalBytes,
+    errors: errors,
+  );
+}
+
+typedef _OrphanScanRequest = ({
+  String baseDir,
+  Set<String> protectedNames,
+  int freshnessCutoffMs,
+});
+
+/// Finds untracked, non-fresh cache files in `request.baseDir` off the UI
+/// isolate so orphan reclamation never runs directory or `stat()` syscalls on
+/// the UI thread.
+List<String> _findOrphanedCacheFiles(_OrphanScanRequest request) {
+  final dir = Directory(request.baseDir);
+  if (!dir.existsSync()) return const [];
+  final freshnessCutoff = DateTime.fromMillisecondsSinceEpoch(
+    request.freshnessCutoffMs,
+  );
+  final orphans = <String>[];
+  try {
+    for (final entity in dir.listSync(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = path.basename(entity.path);
+      if (request.protectedNames.contains(name)) continue;
+      if (!_managedCacheFilePattern.hasMatch(name) &&
+          !_hasLegacyUrlTailName(name) &&
+          !_webHelperCacheFilePattern.hasMatch(name)) {
+        continue;
+      }
+      final stat = entity.statSync();
+      if (stat.type == FileSystemEntityType.notFound) continue;
+      if (stat.modified.isAfter(freshnessCutoff)) continue;
+      orphans.add(entity.path);
+    }
+  } on Object {
+    // Best-effort scan; return whatever candidates were gathered.
+  }
+  return orphans;
+}
+
 /// Filenames written by [MediaCacheManager] end with
 /// `_<microseconds>_<seq><ext>` (see `_relativePathFor`). Reclamation only
 /// deletes *untracked* files matching this shape,
@@ -505,6 +643,12 @@ class MediaCacheManager extends CacheManager {
   /// Whether the cache manifest has been initialized.
   bool _manifestInitialized = false;
 
+  Future<void>? _initializeFuture;
+  bool _initInProgress = false;
+  bool _clearedDuringInit = false;
+  final Set<String> _removedKeysDuringInit = {};
+  int _manifestWriteVersion = 0;
+
   bool _isClosed = false;
 
   /// Latched by [cancelInFlightDownloads], cleared by [resumeDownloads].
@@ -571,18 +715,32 @@ class MediaCacheManager extends CacheManager {
   /// is `true`. This enables [getCachedFileSync] to return files instantly.
   ///
   /// Safe to call multiple times - subsequent calls are no-ops.
-  Future<void> initialize() async {
+  Future<void> initialize() {
     // coverage:ignore-start
     if (kIsWeb) {
       _manifestInitialized = true;
-      return;
+      return Future<void>.value();
     }
     // coverage:ignore-end
 
+    if (_isClosed) return Future<void>.value();
     if (!_config.enableSyncManifest || _manifestInitialized) {
       _manifestInitialized = true;
-      return;
+      return Future<void>.value();
     }
+
+    final existing = _initializeFuture;
+    if (existing != null) return existing;
+
+    final future = _performInitialize();
+    _initializeFuture = future;
+    return future;
+  }
+
+  Future<void> _performInitialize() async {
+    _initInProgress = true;
+    _clearedDuringInit = false;
+    _removedKeysDuringInit.clear();
 
     final repo = _repoOverride ?? config.repo;
     var repoOpened = false;
@@ -600,44 +758,43 @@ class MediaCacheManager extends CacheManager {
       final baseCacheDir = path.join(tempDir.path, _config.cacheKey);
       _baseCacheDir = baseCacheDir;
 
-      for (final obj in objects) {
-        final fullPath = path.join(baseCacheDir, obj.relativePath);
-        final file = File(fullPath);
+      final scanRequest = (
+        baseCacheDir: baseCacheDir,
+        entries: [
+          for (final obj in objects)
+            (key: obj.key, relativePath: obj.relativePath),
+        ],
+      );
+      final scanResult = !kIsWeb && IOOverrides.current == null
+          ? await compute(_scanManifestAndAliases, scanRequest)
+          : _scanManifestAndAliases(scanRequest);
 
-        if (file.existsSync()) {
-          _cacheManifest[obj.key] = fullPath;
-        }
-      }
+      if (_isClosed) return;
 
-      // Restore persisted alias → actualKey mappings so successful
-      // fallback downloads from previous sessions remain reachable
-      // via the stable alias on this launch.
-      final aliasFile = File(path.join(baseCacheDir, 'aliases.json'));
-      if (aliasFile.existsSync()) {
-        try {
-          final decoded = jsonDecode(await aliasFile.readAsString());
-          if (decoded is Map<String, dynamic>) {
-            var hadStaleEntries = false;
-            for (final entry in decoded.entries) {
-              final actualKey = entry.value;
-              if (actualKey is! String) continue;
-              final actualPath = _cacheManifest[actualKey];
-              if (actualPath != null) {
-                _aliasMap[entry.key] = actualKey;
-                _cacheManifest[entry.key] = actualPath;
-              } else {
-                // Target was evicted by flutter_cache_manager's LRU; drop
-                // the stale entry rather than letting aliases.json grow
-                // unbounded across sessions.
-                hadStaleEntries = true;
-              }
-            }
-            if (hadStaleEntries) {
-              unawaited(_persistAliasMap());
-            }
+      if (!_clearedDuringInit) {
+        var prunedRemovedAlias = false;
+        for (final entry in scanResult.manifest.entries) {
+          final aliasTarget = scanResult.aliases[entry.key];
+          if (_removedKeysDuringInit.contains(entry.key) ||
+              (aliasTarget != null &&
+                  _removedKeysDuringInit.contains(aliasTarget))) {
+            continue;
           }
-        } on Exception catch (_) {
-          // Corrupt alias file → ignore, will be overwritten on next write.
+          if (!_cacheManifest.containsKey(entry.key)) {
+            _cacheManifest[entry.key] = entry.value;
+            _manifestWriteVersion++;
+          }
+        }
+        for (final entry in scanResult.aliases.entries) {
+          if (_removedKeysDuringInit.contains(entry.key) ||
+              _removedKeysDuringInit.contains(entry.value)) {
+            prunedRemovedAlias = true;
+            continue;
+          }
+          _aliasMap.putIfAbsent(entry.key, () => entry.value);
+        }
+        if ((scanResult.hadStaleAliases || prunedRemovedAlias) && !_isClosed) {
+          unawaited(_persistAliasMap());
         }
       }
 
@@ -646,6 +803,10 @@ class MediaCacheManager extends CacheManager {
       // Don't throw - degraded functionality is better than crash
       _manifestInitialized = true;
     } finally {
+      _initializeFuture = null;
+      _initInProgress = false;
+      _clearedDuringInit = false;
+      _removedKeysDuringInit.clear();
       if (repoOpened) {
         try {
           await repo.close();
@@ -669,9 +830,7 @@ class MediaCacheManager extends CacheManager {
         final baseCacheDir = Directory(
           path.join(tempDir.path, _config.cacheKey),
         );
-        if (!baseCacheDir.existsSync()) {
-          baseCacheDir.createSync(recursive: true);
-        }
+        await baseCacheDir.create(recursive: true);
         final aliasFile = File(path.join(baseCacheDir.path, 'aliases.json'));
         final tmpFile = File('${aliasFile.path}.tmp');
         await tmpFile.writeAsString(jsonEncode(snapshot), flush: true);
@@ -759,6 +918,7 @@ class MediaCacheManager extends CacheManager {
       // Update manifest
       if (_config.enableSyncManifest) {
         _cacheManifest[key] = existingFile.file.path;
+        _manifestWriteVersion++;
       }
       return existingFile.file;
     }
@@ -802,6 +962,7 @@ class MediaCacheManager extends CacheManager {
         // Update manifest
         if (_config.enableSyncManifest && !_isClosed) {
           _cacheManifest[key] = fileInfo.file.path;
+          _manifestWriteVersion++;
         }
 
         _recordSuccessfulDownload(fileInfo.file);
@@ -987,8 +1148,10 @@ class MediaCacheManager extends CacheManager {
           }
           if (_config.enableSyncManifest) {
             _cacheManifest[key] = file.path;
+            _manifestWriteVersion++;
             if (aliasKey != null) {
               _cacheManifest[aliasKey] = file.path;
+              _manifestWriteVersion++;
               if (_aliasMap[aliasKey] != key) {
                 _aliasMap[aliasKey] = key;
                 unawaited(_persistAliasMap());
@@ -1224,12 +1387,10 @@ class MediaCacheManager extends CacheManager {
   /// Unforced calls within the sweep throttle ([_minSweepInterval] in
   /// production) of the previous pass are skipped.
   ///
-  /// I/O is intentionally asynchronous: the directory is walked with a
-  /// `Directory.list()` stream and files are removed with `File.delete()` so
-  /// the event loop yields between entries instead of the whole sweep blocking
-  /// the isolate. Cheap metadata reads stay synchronous (`statSync`) per
-  /// `avoid_slow_async_io` — the async variants of those add more overhead
-  /// than they save.
+  /// Directory scans and file metadata reads run in a background isolate via
+  /// `compute` (when not on web or under custom `IOOverrides`) so large cache
+  /// directories never block the UI isolate; deletions still use async
+  /// `File.delete()` and re-check live in-flight and manifest state first.
   Future<void> enforceCacheLimits({bool force = false}) async {
     if (_isClosed) return;
     if (_sweepInProgress) {
@@ -1325,8 +1486,6 @@ class MediaCacheManager extends CacheManager {
     String baseDir,
     Set<String> trackedNames,
   ) async {
-    final dir = Directory(baseDir);
-    if (!dir.existsSync()) return 0;
     // Files the sync manifest still points at are live cache entries — even
     // when the store has no row for them, as after a failed store write in
     // cacheFileCancellable. Treating those as orphans deletes files
@@ -1334,33 +1493,44 @@ class MediaCacheManager extends CacheManager {
     // re-download that re-populates the manifest and triggers the next
     // sweep — a churn storm that reads as constant jank.
     // Protect anything the manifest references.
-    final manifestNames = {
+    final protectedNames = <String>{
+      ...trackedNames,
+      ..._inFlightRelativePaths,
       for (final filePath in _cacheManifest.values) path.basename(filePath),
     };
     final freshnessCutoff = clock.now().subtract(_reclamationFreshnessWindow);
+    final scanRequest = (
+      baseDir: baseDir,
+      protectedNames: protectedNames,
+      freshnessCutoffMs: freshnessCutoff.millisecondsSinceEpoch,
+    );
+    final candidatePaths = !kIsWeb && IOOverrides.current == null
+        ? await compute(_findOrphanedCacheFiles, scanRequest)
+        : _findOrphanedCacheFiles(scanRequest);
+    var manifestVersion = _manifestWriteVersion;
+    var currentManifestNames = _manifestRelativePaths();
     var reclaimed = 0;
-    // `Directory.list()` yields between entries, so a large reclamation pass
-    // does not block the isolate the way a `listSync()` loop would.
-    await for (final entity in dir.list(followLinks: false)) {
-      if (entity is! File) continue;
-      final name = path.basename(entity.path);
-      if (trackedNames.contains(name)) continue;
-      if (manifestNames.contains(name)) continue;
-      if (_inFlightRelativePaths.contains(name)) continue;
-      if (!_managedCacheFilePattern.hasMatch(name) &&
-          !_hasLegacyUrlTailName(name) &&
-          !_webHelperCacheFilePattern.hasMatch(name)) {
+    for (final filePath in candidatePaths) {
+      // Re-check in-flight and manifest sets in case a download started or
+      // settled into the manifest while the background isolate was scanning
+      // or between asynchronous deletes.
+      if (manifestVersion != _manifestWriteVersion) {
+        manifestVersion = _manifestWriteVersion;
+        currentManifestNames = _manifestRelativePaths();
+      }
+      final name = path.basename(filePath);
+      if (_inFlightRelativePaths.contains(name) ||
+          currentManifestNames.contains(name)) {
         continue;
       }
-      // Freshness guard (see [_reclamationFreshnessWindow]): a download that
-      // settled after the snapshots above were taken is untracked here yet
-      // fully live, and WebHelper's in-flight writes have no shield entry.
-      // Both carry a fresh mtime, so recently-written files stay untouched.
-      if (entity.statSync().modified.isAfter(freshnessCutoff)) continue;
-      if (await _deleteFile(entity)) reclaimed++;
+      if (await _deleteFile(File(filePath))) reclaimed++;
     }
     return reclaimed;
   }
+
+  Set<String> _manifestRelativePaths() => {
+    for (final filePath in _cacheManifest.values) path.basename(filePath),
+  };
 
   /// Returns what it deleted, re-syncs [_knownCacheBytes] to the directory's
   /// post-eviction byte total, and disarms any pending trailing
@@ -1377,36 +1547,25 @@ class MediaCacheManager extends CacheManager {
     // manifest, in-flight partial downloads, files matching neither managed
     // pattern — count towards the total but are never eviction candidates,
     // so the loop below simply stops once the candidates run out.
-    final sizesByRelativePath = <String, int>{};
-    final modifiedByRelativePath = <String, DateTime>{};
-    var total = 0;
-    final pendingDirectories = <Directory>[Directory(baseDir)];
-    while (pendingDirectories.isNotEmpty) {
-      final directory = pendingDirectories.removeLast();
-      try {
-        await for (final entity in directory.list(followLinks: false)) {
-          if (entity is Directory) {
-            pendingDirectories.add(entity);
-            continue;
-          }
-          if (entity is! File) continue;
-          final stat = entity.statSync();
-          if (stat.type == FileSystemEntityType.notFound) continue;
-          final relativePath = path.relative(entity.path, from: baseDir);
-          sizesByRelativePath[relativePath] = stat.size;
-          modifiedByRelativePath[relativePath] = stat.modified;
-          total += stat.size;
-        }
-      } on Object catch (error) {
-        // Match StorageManagementService's measurement: one unreadable
-        // subtree must not discard bytes already counted from its siblings.
-        Log.warning(
-          'MediaCacheManager: sizing ${directory.path} failed: $error',
-          name: 'MediaCache',
-          category: LogCategory.video,
-        );
-      }
+    final scan = !kIsWeb && IOOverrides.current == null
+        ? await compute(_scanCacheDirectoryBytes, baseDir)
+        : _scanCacheDirectoryBytes(baseDir);
+    for (final error in scan.errors) {
+      // Match StorageManagementService's measurement: one unreadable
+      // subtree must not discard bytes already counted from its siblings.
+      Log.warning(
+        'MediaCacheManager: sizing ${error.directoryPath} failed: '
+        '${error.error}',
+        name: 'MediaCache',
+        category: LogCategory.video,
+      );
     }
+    final sizesByRelativePath = scan.sizesByRelativePath;
+    final modifiedByRelativePath = {
+      for (final entry in scan.modifiedMsByRelativePath.entries)
+        entry.key: DateTime.fromMillisecondsSinceEpoch(entry.value),
+    };
+    var total = scan.totalBytes;
     if (total <= budget) {
       _knownCacheBytes = total;
       _hasMeasuredCacheBytes = true;
@@ -1525,6 +1684,7 @@ class MediaCacheManager extends CacheManager {
       // Update manifest if cached
       if (isCached && _config.enableSyncManifest) {
         _cacheManifest[key] = fileInfo.file.path;
+        _manifestWriteVersion++;
       }
 
       return isCached;
@@ -1600,12 +1760,18 @@ class MediaCacheManager extends CacheManager {
   ///
   /// Useful for removing corrupted files so they can be re-downloaded.
   Future<void> removeCachedFile(String key) async {
+    if (_initInProgress) {
+      _removedKeysDuringInit.add(key);
+    }
     await removeFile(key);
 
     final aliasKeysToRemove = _aliasMap.entries
         .where((entry) => entry.value == key)
         .map((entry) => entry.key)
         .toList(growable: false);
+    if (_initInProgress) {
+      _removedKeysDuringInit.addAll(aliasKeysToRemove);
+    }
     for (final aliasKey in aliasKeysToRemove) {
       _aliasMap.remove(aliasKey);
       _cacheManifest.remove(aliasKey);
@@ -1621,6 +1787,10 @@ class MediaCacheManager extends CacheManager {
 
   /// Clears all cached files.
   Future<void> clearCache() async {
+    if (_initInProgress) {
+      _clearedDuringInit = true;
+      _removedKeysDuringInit.clear();
+    }
     await emptyCache();
 
     // Clear manifest
@@ -1657,6 +1827,11 @@ class MediaCacheManager extends CacheManager {
     _hasMeasuredCacheBytes = false;
     _directoryTotalNeedsResync = false;
     _manifestInitialized = false;
+    _initializeFuture = null;
+    _initInProgress = false;
+    _clearedDuringInit = false;
+    _removedKeysDuringInit.clear();
+    _manifestWriteVersion = 0;
     _cacheManifest.clear();
     _activeCancellableOperations.clear();
     _pendingCacheOperations.clear();
@@ -1679,9 +1854,9 @@ class MediaCacheManager extends CacheManager {
   /// Unlike [close], the manager stays usable — cached files still resolve,
   /// and downloads work again after [resumeDownloads]. Wire this to
   /// app-background transitions so in-flight NSURLSession (`cupertino_http`)
-  /// requests are torn down before the OS suspends the Dart isolate; a late
-  /// delegate callback into a suspended isolate aborts the process in the
-  /// FFI trampoline.
+  /// requests are torn down before the OS suspends the app; before
+  /// `cupertino_http` 3.1.0, a delegate callback arriving after its isolate was
+  /// gone aborted the process.
   ///
   /// The suspension latch is required on top of the one-shot cancellation:
   /// prefetch loops (disk prefetcher cycles, [preCacheFiles] batches) react

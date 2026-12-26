@@ -46,8 +46,10 @@ abstract class SemanticIds {
   /// not `notVisible`.
   static const String cameraCloseButton = 'camera_close_button';
   static const String cameraNextButton = 'camera_next_button';
+  static const String cameraTipsButton = 'camera_tips_button';
   static const String cameraDeleteClipButton = 'camera_delete_clip_button';
   static const String cameraLibraryButton = 'camera_library_button';
+  static const String editorTipsButton = 'editor_tips_button';
 
   /// Capture-mode control rail, top to bottom. Flash, aspect ratio and the
   /// lens switch are unconditional, so every mode that renders the rail drives
@@ -69,6 +71,56 @@ abstract class SemanticIds {
   static const String cameraDualCameraWindow = 'camera_dual_camera_window';
   static const String cameraStabilizationButton = 'camera_stabilization_button';
   static const String cameraColorMaskButton = 'camera_color_mask_button';
+
+  /// Opens the camera settings page: exposure, locks, white balance and the
+  /// look. Shown once the rail is unfolded, in the modes that offer any of
+  /// them.
+  static const String cameraSettingsButton = 'camera_settings_button';
+
+  /// The exposure compensation slider on the camera settings page.
+  static const String cameraSettingsExposureSlider =
+      'camera_settings_exposure_slider';
+
+  /// The manual ISO slider on the camera settings page.
+  static const String cameraSettingsIsoSlider = 'camera_settings_iso_slider';
+
+  /// The manual shutter speed slider on the camera settings page.
+  static const String cameraSettingsShutterSlider =
+      'camera_settings_shutter_slider';
+
+  /// The manual focus slider, near to far, on the camera settings page.
+  static const String cameraSettingsFocusSlider =
+      'camera_settings_focus_slider';
+
+  /// The white balance presets on the camera settings page.
+  static const String cameraSettingsWhiteBalancePresets =
+      'camera_settings_white_balance_presets';
+
+  /// The manual color temperature slider on the camera settings page.
+  static const String cameraSettingsTemperatureSlider =
+      'camera_settings_temperature_slider';
+
+  /// The manual tint slider on the camera settings page.
+  static const String cameraSettingsTintSlider = 'camera_settings_tint_slider';
+
+  /// The strip of filters over the record button.
+  static const String cameraFilterStrip = 'camera_filter_strip';
+
+  /// The contrast slider in the look section of the camera settings page.
+  static const String cameraSettingsContrastSlider =
+      'camera_settings_contrast_slider';
+
+  /// The saturation slider in the look section of the camera settings page.
+  static const String cameraSettingsSaturationSlider =
+      'camera_settings_saturation_slider';
+
+  /// The sharpness slider in the look section of the camera settings page.
+  static const String cameraSettingsSharpnessSlider =
+      'camera_settings_sharpness_slider';
+
+  /// Puts every camera setting back to auto.
+  static const String cameraSettingsResetButton =
+      'camera_settings_reset_button';
 
   /// Unfolds the capture rail, and folds it back. Folded, the rail shows only
   /// flash, lens and aspect ratio, so the E2E flows tap this before driving
@@ -110,6 +162,13 @@ abstract class SemanticIds {
   /// them with the same per-control utils.
   static const String cameraGhostFrameButton = 'camera_ghost_frame_button';
   static const String cameraGridButton = 'camera_grid_button';
+
+  /// The options of the menu the ghost-frame button opens. Their spoken text
+  /// carries a translated description, so the E2E flow picks them by id.
+  static const String cameraGhostFrameOff = 'camera_ghost_frame_off';
+  static const String cameraGhostFrameLastTake = 'camera_ghost_frame_last_take';
+  static const String cameraGhostFrameLoopStart =
+      'camera_ghost_frame_loop_start';
   static const String cameraStopMotionBudget = 'camera_stop_motion_budget';
 
   /// Welcome screen. The fresh-install and returning-user branches show
@@ -117,11 +176,17 @@ abstract class SemanticIds {
   /// disambiguated by position.
   static const String authCreateAccountButton = 'create_account_button';
   static const String authSignInButton = 'sign_in_button';
+  static const String authContinueWithNostrButton =
+      'continue_with_nostr_button';
   static const String authContinueAsButton = 'continue_as_button';
   static const String authUseAnotherAccountButton =
       'use_another_account_button';
   static const String authUseWithoutBackupButton = 'use_without_backup_button';
   static const String authUseDeviceOnlyButton = 'use_device_only_button';
+  static const String authContinueWithAppleButton =
+      'continue_with_apple_button';
+  static const String authContinueWithGoogleButton =
+      'continue_with_google_button';
 
   /// Sign-in options screen. The info button opens the sheet explaining each
   /// sign-in method; the back control there reuses
@@ -158,6 +223,7 @@ abstract class SemanticIds {
   /// chrome — otherwise they fall back to matching translated copy or
   /// tapping fixed screen coordinates.
   static const String exploreSearchBar = 'explore_search_bar';
+  static const String exploreLatestTab = 'explore_latest_tab';
   static const String searchField = 'search_field';
   static const String searchBackButton = 'search_back_button';
   static const String searchFilterPill = 'search_filter_pill';
@@ -194,6 +260,7 @@ abstract class SemanticIds {
   /// edit-profile E2E journey (#6950).
   static const String profileEditButton = 'edit_profile_button';
   static const String profileBackButton = 'profile_back_button';
+  static const String profileVideoSearchButton = 'profile_video_search_button';
   static const String profileMoreButton = 'profile_more_button';
   static const String profileUnfollowAction = 'profile_unfollow_action';
 
@@ -245,6 +312,7 @@ abstract class SemanticIds {
   static String categoryTile(int index) => 'category_tile_$index';
 
   static const String shareButton = 'share_button';
+  static const String saveButton = 'save_button';
   static const String shareWithSection = 'share_with_section';
 
   static String shareContact(int index) => 'share_contact_$index';

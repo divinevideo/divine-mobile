@@ -13,7 +13,6 @@ import 'package:openvine/features/feature_flags/services/build_configuration.dar
 import 'package:openvine/features/feature_flags/widgets/feature_flag_widget.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockSharedPreferences extends Mock implements SharedPreferences {}
@@ -36,57 +35,6 @@ void main() {
         ).thenAnswer((_) async => true);
         when(() => mockPrefs.containsKey('ff_${flag.name}')).thenReturn(false);
       }
-    });
-
-    testWidgets('an enabled recording flag opens the Greenlight age guidance', (
-      tester,
-    ) async {
-      when(() => mockPrefs.getBool('ff_minorConsentInAppRecording'))
-          .thenReturn(true);
-      when(() => mockPrefs.containsKey('ff_minorConsentInAppRecording'))
-          .thenReturn(true);
-      final router = GoRouter(
-        routes: [
-          GoRoute(path: '/', builder: (_, _) => const FeatureFlagScreen()),
-          GoRoute(
-            path: MinorAccountReviewScreen.welcomePath,
-            builder: (_, _) => const MinorAccountReviewScreen(
-              entryPoint: MinorAccountReviewEntryPoint.welcome,
-            ),
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(mockPrefs),
-            buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
-            ),
-          ],
-          child: MaterialApp.router(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            routerConfig: router,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text(FeatureFlag.minorConsentInAppRecording.displayName),
-        400,
-      );
-      await tester.pumpAndSettle();
-      final l10n = AppLocalizations.of(
-        tester.element(find.byType(FeatureFlagScreen)),
-      );
-      await tester.ensureVisible(find.text(l10n.minorAccountReviewTitle));
-      await tester.tap(find.text(l10n.minorAccountReviewTitle));
-      await tester.pumpAndSettle();
-      expect(find.byType(MinorAccountReviewScreen), findsOneWidget);
-      expect(find.text(l10n.minorAccountReviewTeenCta), findsOneWidget);
-      expect(find.text(l10n.minorAccountReviewUnder13Cta), findsOneWidget);
     });
 
     testWidgets('should provide complete feature flag management workflow', (
@@ -112,7 +60,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: MaterialApp.router(
@@ -144,19 +92,19 @@ void main() {
 
       // Verify settings screen loaded
       expect(find.text('Feature Flags'), findsOneWidget);
-      expect(find.text('Enhanced Analytics'), findsOneWidget);
+      expect(find.text('Bluesky Publishing'), findsOneWidget);
 
       // Enable the feature flag
       // Update mock to return true when getBool is called after toggle
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Enhanced Analytics'),
-          matching: find.byType(Card),
+          of: find.text('Bluesky Publishing'),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -164,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify persistence call was made
-      verify(() => mockPrefs.setBool('ff_enhancedAnalytics', true)).called(1);
+      verify(() => mockPrefs.setBool('ff_blueskyPublishing', true)).called(1);
 
       // Navigate back to home
       await tester.tap(find.byType(DivineAppBarIconButton).first);
@@ -177,9 +125,9 @@ void main() {
 
     testWidgets('should handle multiple flags independently', (tester) async {
       // Set up mixed initial state
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -187,7 +135,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: MaterialApp(
@@ -197,7 +145,7 @@ void main() {
               body: Column(
                 children: [
                   const FeatureFlagWidget(
-                    flag: FeatureFlag.enhancedAnalytics,
+                    flag: FeatureFlag.blueskyPublishing,
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
@@ -245,7 +193,7 @@ void main() {
       );
 
       // Verify the feature flag list items are present
-      expect(find.text('Enhanced Analytics'), findsOneWidget);
+      expect(find.text('Bluesky Publishing'), findsOneWidget);
     });
 
     testWidgets('should persist flag changes across app restarts', (
@@ -257,7 +205,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -276,16 +224,16 @@ void main() {
       await service1.initialize();
       await tester.pumpAndSettle();
 
-      // Change a flag - find the enhancedAnalytics switch specifically
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      // Change a flag - find the blueskyPublishing switch specifically
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Enhanced Analytics'),
-          matching: find.byType(Card),
+          of: find.text('Bluesky Publishing'),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -293,12 +241,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify persistence call
-      verify(() => mockPrefs.setBool('ff_enhancedAnalytics', true)).called(1);
+      verify(() => mockPrefs.setBool('ff_blueskyPublishing', true)).called(1);
 
       // Simulate app restart by setting up persistence response
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       // Create new app instance (simulating restart)
@@ -307,7 +255,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -333,9 +281,9 @@ void main() {
 
     testWidgets('should handle flag reset functionality', (tester) async {
       // Set up flags with user overrides
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -343,7 +291,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -353,7 +301,7 @@ void main() {
               body: Column(
                 children: [
                   FeatureFlagWidget(
-                    flag: FeatureFlag.enhancedAnalytics,
+                    flag: FeatureFlag.blueskyPublishing,
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
@@ -385,9 +333,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify visible/user-facing flags were reset without deleting hidden
-      // internal overrides.
+      // internal overrides or the overrides of flags this build cannot offer.
       for (final flag in FeatureFlag.values) {
-        if (flag.isInternal) {
+        if (flag.isInternal || !service.isAvailable(flag)) {
           verifyNever(() => mockPrefs.remove('ff_${flag.name}'));
         } else {
           verify(() => mockPrefs.remove('ff_${flag.name}')).called(1);
@@ -409,9 +357,9 @@ void main() {
 
     testWidgets('renders a stored override as the row state', (tester) async {
       // Set up one flag with user override; every other flag keeps its default.
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -419,7 +367,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -441,19 +389,19 @@ void main() {
       // The row's own switch is the override indicator — a flag forced on
       // reads on, and every flag left at its default reads off.
       final overriddenRow = find.ancestor(
-        of: find.text(FeatureFlag.enhancedAnalytics.displayName),
-        matching: find.byType(ListTile),
+        of: find.text(FeatureFlag.blueskyPublishing.displayName),
+        matching: find.byType(DivineListItem),
       );
       final overriddenSwitch = tester.widget<DivineSwitch>(
         find.descendant(of: overriddenRow, matching: find.byType(DivineSwitch)),
       );
       expect(overriddenSwitch.value, isTrue);
 
-      // integratedApps shares enhancedAnalytics' false build default but has
+      // integratedApps shares blueskyPublishing's false build default but has
       // no stored override, so it stays off.
       final defaultedRow = find.ancestor(
         of: find.text(FeatureFlag.integratedApps.displayName),
-        matching: find.byType(ListTile),
+        matching: find.byType(DivineListItem),
       );
       final defaultedSwitch = tester.widget<DivineSwitch>(
         find.descendant(of: defaultedRow, matching: find.byType(DivineSwitch)),
@@ -475,7 +423,7 @@ void main() {
               body: Column(
                 children: [
                   const FeatureFlagWidget(
-                    flag: FeatureFlag.enhancedAnalytics,
+                    flag: FeatureFlag.blueskyPublishing,
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
@@ -502,7 +450,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: MaterialApp.router(
@@ -532,8 +480,8 @@ void main() {
       // Try to toggle a flag - should not crash the app but should update UI
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Enhanced Analytics'),
-          matching: find.byType(Card),
+          of: find.text('Bluesky Publishing'),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -566,7 +514,7 @@ class TestHomeScreen extends ConsumerWidget {
       body: Column(
         children: [
           const FeatureFlagWidget(
-            flag: FeatureFlag.enhancedAnalytics,
+            flag: FeatureFlag.blueskyPublishing,
             disabled: Text('Standard Camera UI'),
             child: Text('Enhanced Camera UI'),
           ),
@@ -588,7 +536,7 @@ class TestContentScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return const Scaffold(
       body: FeatureFlagWidget(
-        flag: FeatureFlag.enhancedAnalytics,
+        flag: FeatureFlag.blueskyPublishing,
         disabled: Text('Standard Camera'),
         child: Text('New Camera Feature Enabled'),
       ),

@@ -21,23 +21,28 @@ import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_control
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 
-/// Opens the people search for a mention sticker and resolves with the
-/// person picked, or `null` when the search was closed.
+/// Opens the people search for a mention or crew sticker, titled [title] or
+/// for a mention, and resolves with the person picked, or `null` when the
+/// search was closed.
 ///
 /// [viewerPubkey] is left out of the results: a creator cannot mention
-/// themselves.
+/// themselves. Whom [picked] names show as picked already and cannot be
+/// picked again.
 Future<UserProfile?> pickMentionedPerson(
   BuildContext context, {
   required String? viewerPubkey,
+  String? title,
+  Set<String> picked = const {},
 }) async {
-  final picked = await showUserPickerSheet(
+  final result = await showUserPickerSheet(
     context,
     filterMode: UserPickerFilterMode.allUsers,
     autoFocus: true,
-    title: context.l10n.videoEditorSocialStickerMention,
+    title: title ?? context.l10n.videoEditorSocialStickerMention,
     excludeViewerPubkey: viewerPubkey,
+    excludePubkeys: picked,
   );
-  return picked?.firstOrNull;
+  return result?.firstOrNull;
 }
 
 /// The person a mention names, tapped to pick someone else.
@@ -394,8 +399,9 @@ class _SocialStickerLyricFieldState extends State<SocialStickerLyricField> {
   }
 }
 
-/// A countdown's title and the moment it counts down to, on a wheel whose
-/// earliest moment is now, or the countdown's own end when that has passed.
+/// A countdown's title and the moment it counts down to, or an RSVP's title
+/// and the moment its event starts, on a wheel whose earliest moment is now,
+/// or the sticker's own moment when that has passed.
 class SocialStickerCountdownFields extends StatefulWidget {
   const SocialStickerCountdownFields({this.autofocus = false, super.key});
 
@@ -429,6 +435,8 @@ class _SocialStickerCountdownFieldsState
       (SocialStickerCubit cubit) => cubit.state.isCountdownOver,
     );
     final cubit = context.read<SocialStickerCubit>();
+    final isRsvp = cubit.state.data.kind == SocialStickerKind.rsvp;
+    final l10n = context.l10n;
     final now = clock.now();
     return Column(
       crossAxisAlignment: .stretch,
@@ -440,7 +448,9 @@ class _SocialStickerCountdownFieldsState
             controller: _controller,
             filled: true,
             autofocus: widget.autofocus,
-            labelText: context.l10n.videoEditorSocialStickerCountdownTitleHint,
+            labelText: isRsvp
+                ? l10n.videoEditorSocialStickerRsvpTitleHint
+                : l10n.videoEditorSocialStickerCountdownTitleHint,
             maxLength: SocialStickerData.maxCountdownTitleLength,
             textCapitalization: .words,
             textInputAction: .done,
@@ -449,15 +459,17 @@ class _SocialStickerCountdownFieldsState
         ),
         StickerSheetNote(
           text: isOver
-              ? context.l10n.videoEditorSocialStickerCountdownOver
-              : context.l10n.videoEditorSocialStickerCountdownNote,
+              ? l10n.videoEditorSocialStickerCountdownOver
+              : isRsvp
+              ? l10n.videoEditorSocialStickerRsvpNote
+              : l10n.videoEditorSocialStickerCountdownNote,
           warning: isOver,
         ),
         SizedBox(
           height: 180,
           child: CupertinoDatePicker(
             initialDateTime: _initialEnd,
-            // A countdown in a draft reopened after its end still opens on it.
+            // A sticker in a draft reopened after its moment still opens on it.
             minimumDate: _initialEnd.isBefore(now) ? _initialEnd : now,
             use24hFormat: MediaQuery.alwaysUse24HourFormatOf(context),
             backgroundColor: context.vineColors.surface,

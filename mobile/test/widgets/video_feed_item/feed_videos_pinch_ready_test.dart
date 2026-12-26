@@ -37,9 +37,11 @@ import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
+import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_transition_target.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -105,11 +107,21 @@ class _NativePlayerHarness {
   static const _globalChannel = MethodChannel('divine_video_player');
   static const _codec = StandardMethodCodec();
 
-  void install({Iterable<int> playerIds = const <int>[0]}) {
+  /// Installs the native player, whose first state reports a rendered
+  /// frame only when [firstFrameRendered] is set.
+  void install({
+    Iterable<int> playerIds = const <int>[0],
+    bool firstFrameRendered = true,
+    bool requiresExplicitPlayback = false,
+  }) {
     DivineVideoPlayerController.resetIdCounterForTesting();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _globalChannel,
-      (call) async => call.method == 'create' ? <Object?, Object?>{} : null,
+      (call) async => call.method == 'create'
+          ? <Object?, Object?>{
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            }
+          : null,
     );
 
     for (final playerId in playerIds) {
@@ -135,11 +147,11 @@ class _NativePlayerHarness {
             scheduleMicrotask(() async {
               await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
                 eventChannelName,
-                _codec.encodeSuccessEnvelope(const <Object?, Object?>{
+                _codec.encodeSuccessEnvelope(<Object?, Object?>{
                   'status': 'ready',
                   'videoWidth': 1280,
                   'videoHeight': 720,
-                  'isFirstFrameRendered': true,
+                  'isFirstFrameRendered': firstFrameRendered,
                 }),
                 (_) {},
               );
@@ -209,12 +221,16 @@ class _Rig {
     required this.immersive,
     required this.likes,
     required this.container,
+    required this.show,
   });
 
   final _NativePlayerHarness harness;
   final ProviderContainer container;
   final FeedImmersiveCubit immersive;
   final _MockLikesRepository likes;
+
+  /// Gives the open feed a newer copy of its video.
+  final Future<void> Function(VideoEvent video) show;
 }
 
 /// The like publish the feed asks of [likes], for any video.
@@ -226,9 +242,20 @@ Future<bool> _toggleLike(_MockLikesRepository likes) => likes.toggleLike(
 );
 
 /// Pumps a one-video [FeedVideos] whose player has rendered its first frame,
-/// so the tap and double-tap recognizers exist before any finger lands.
-Future<_Rig> _pumpReadyFeed(WidgetTester tester, {VideoEvent? video}) async {
-  final harness = _NativePlayerHarness(tester)..install();
+/// so the tap and double-tap recognizers exist before any finger lands, or,
+/// without [firstFrameRendered], whose player knows the video's size but
+/// still shows the poster.
+Future<_Rig> _pumpReadyFeed(
+  WidgetTester tester, {
+  VideoEvent? video,
+  bool firstFrameRendered = true,
+  bool requiresExplicitPlayback = false,
+}) async {
+  final harness = _NativePlayerHarness(tester)
+    ..install(
+      firstFrameRendered: firstFrameRendered,
+      requiresExplicitPlayback: requiresExplicitPlayback,
+    );
   addTearDown(harness.dispose);
 
   final likes = _MockLikesRepository();
@@ -299,7 +326,7 @@ Future<_Rig> _pumpReadyFeed(WidgetTester tester, {VideoEvent? video}) async {
   container.read(appForegroundProvider.notifier).setForeground(true);
   addTearDown(container.dispose);
 
-  await tester.pumpWidget(
+  Future<void> show(VideoEvent shown) => tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
@@ -314,7 +341,7 @@ Future<_Rig> _pumpReadyFeed(WidgetTester tester, {VideoEvent? video}) async {
           ],
           child: Scaffold(
             body: FeedVideos(
-              videos: [video ?? _makeVideo()],
+              videos: [shown],
               onNearEnd: () {},
             ),
           ),
@@ -322,6 +349,7 @@ Future<_Rig> _pumpReadyFeed(WidgetTester tester, {VideoEvent? video}) async {
       ),
     ),
   );
+  await show(video ?? _makeVideo());
   // Let the controller initialize and start playing.
   await tester.pump();
   await tester.pump(const Duration(seconds: 4));
@@ -336,6 +364,7 @@ Future<_Rig> _pumpReadyFeed(WidgetTester tester, {VideoEvent? video}) async {
     immersive: immersive,
     likes: likes,
     container: container,
+    show: show,
   );
 }
 
@@ -593,6 +622,38 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('sleep during a hold leaves the video paused on release', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester, requiresExplicitPlayback: true);
+      await rig.harness.emitStatus('playing');
+      final center = tester.getCenter(find.byType(InfiniteVideoFeed));
+      final gesture = await tester.startGesture(center, pointer: 1);
+      await tester.pump(
+        kFeedHoldToPeekDelay + const Duration(milliseconds: 50),
+      );
+      expect(rig.immersive.state.isHolding, isTrue);
+      await rig.harness.emitStatus('paused');
+      final playsBefore = rig.harness.countCalls('play');
+
+      const codec = StandardMethodCodec();
+      for (final foreground in [false, true]) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'divine_video_player',
+              codec.encodeMethodCall(
+                MethodCall('onHostPlaybackForegroundChanged', foreground),
+              ),
+              (_) {},
+            );
+      }
+      await gesture.up();
+      await tester.pump();
+      expect(rig.immersive.state.isHolding, isFalse);
+      expect(rig.harness.countCalls('play'), playsBefore);
+      await _unmount(tester);
+    });
+
     testWidgets('does not resume when the feed goes inactive mid-hold', (
       tester,
     ) async {
@@ -618,6 +679,74 @@ void main() {
         isZero,
         reason: 'a backgrounded feed must not start playing on release',
       );
+      await _unmount(tester);
+    });
+
+    testWidgets('stays paused behind a warning that arrives mid-hold', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester);
+      await rig.harness.emitStatus('playing');
+      final center = tester.getCenter(find.byType(InfiniteVideoFeed));
+      final playsBefore = rig.harness.countCalls('play');
+
+      final gesture = await tester.startGesture(center, pointer: 1);
+      await tester.pump(
+        kFeedHoldToPeekDelay + const Duration(milliseconds: 50),
+      );
+      await rig.harness.emitStatus('paused');
+      await rig.show(_makeVideo().copyWith(warnLabels: const ['nudity']));
+      await tester.pump();
+      expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
+      await gesture.up();
+      await tester.pump();
+
+      expect(rig.immersive.state.isHolding, isFalse);
+      expect(
+        rig.harness.countCalls('play') - playsBefore,
+        isZero,
+        reason: 'a video behind its warning must not start on release',
+      );
+
+      tester
+          .widget<ContentWarningBlurOverlay>(
+            find.byType(ContentWarningBlurOverlay),
+          )
+          .onReveal();
+      await tester.pump();
+
+      expect(find.byType(ContentWarningBlurOverlay), findsNothing);
+      expect(rig.harness.countCalls('play') - playsBefore, equals(1));
+      await _unmount(tester);
+    });
+
+    testWidgets('resumes a video whose warning the viewer tapped past', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester);
+      await rig.harness.emitStatus('playing');
+      await rig.show(_makeVideo().copyWith(warnLabels: const ['nudity']));
+      await tester.pump();
+      tester
+          .widget<ContentWarningBlurOverlay>(
+            find.byType(ContentWarningBlurOverlay),
+          )
+          .onReveal();
+      await rig.harness.emitStatus('playing');
+      await tester.pump();
+      final center = tester.getCenter(find.byType(InfiniteVideoFeed));
+      final playsBefore = rig.harness.countCalls('play');
+
+      final gesture = await tester.startGesture(center, pointer: 1);
+      await tester.pump(
+        kFeedHoldToPeekDelay + const Duration(milliseconds: 50),
+      );
+      expect(rig.immersive.state.isHolding, isTrue);
+      await rig.harness.emitStatus('paused');
+      await gesture.up();
+      await tester.pump();
+
+      expect(rig.harness.countCalls('play') - playsBefore, equals(1));
       await _unmount(tester);
     });
 
@@ -671,6 +800,29 @@ void main() {
       await tester.pump(kFeedImmersiveFadeDuration);
 
       expect(_pausedControls, findsOneWidget);
+      await _unmount(tester);
+    });
+  });
+
+  group('first frame on a ready player', () {
+    testWidgets('keeps the video layer when the poster over it goes', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester, firstFrameRendered: false);
+      final videoLayer = find.byWidgetPredicate(
+        (widget) => widget is VideoTileTransitionTarget && widget.showsVideo,
+      );
+      final poster = find.byWidgetPredicate(
+        (widget) => widget is VideoTileTransitionTarget && !widget.showsVideo,
+      );
+      expect(poster, findsOneWidget);
+      expect(videoLayer, findsOneWidget);
+      final mounted = tester.state(videoLayer);
+
+      await rig.harness.emitStatus('playing');
+
+      expect(poster, findsNothing);
+      expect(tester.state(videoLayer), same(mounted));
       await _unmount(tester);
     });
   });

@@ -819,6 +819,40 @@ void main() {
     });
 
     test(
+      'a DM tap keeps its receiver on warm and terminated local launches',
+      () async {
+        final owner = 'a' * 64;
+        final wrap = 'b' * 64;
+        final payload = jsonEncode(
+          localNotificationTapPayload({
+            'type': 'directMessage',
+            'eventId': wrap,
+            'receiverPubkey': owner,
+          }),
+        );
+        when(() => plugin.getNotificationAppLaunchDetails()).thenAnswer(
+          (_) async => NotificationAppLaunchDetails(
+            true,
+            notificationResponse: NotificationResponse(
+              notificationResponseType:
+                  NotificationResponseType.selectedNotification,
+              payload: payload,
+            ),
+          ),
+        );
+        service.debugConfigurePlugin(plugin);
+        final warm = service.notificationTapStream.first;
+        service.handleNotificationTapPayload(payload);
+        final cold = await service.takeLaunchNotificationTap();
+        for (final tap in [await warm, cold!]) {
+          expect(tap.notificationType, 'directMessage');
+          expect(tap.receiverPubkey, owner);
+          expect(tap.eventId, wrap);
+        }
+      },
+    );
+
+    test(
       'routes a local notification that launched the app (cold start)',
       () async {
         when(() => plugin.getNotificationAppLaunchDetails()).thenAnswer(
@@ -1046,6 +1080,61 @@ void main() {
           payload: any(named: 'payload'),
         ),
       );
+    });
+
+    group('setReminder', () {
+      Future<ReminderToggle> set({required bool enabled}) =>
+          service.setReminder(
+            id: 7,
+            enabled: enabled,
+            title: 'Skate session',
+            body: 'It is starting',
+            at: end,
+            payload: '{}',
+          );
+
+      test('sets the reminder even when one is set already', () async {
+        when(plugin.pendingNotificationRequests).thenAnswer(
+          (_) async => [const PendingNotificationRequest(7, '', '', '{}')],
+        );
+        service.debugConfigurePlugin(plugin);
+
+        expect(await set(enabled: true), equals(ReminderToggle.scheduled));
+
+        verifyNever(() => plugin.cancel(id: any(named: 'id')));
+        final scheduled =
+            verify(
+                  () => plugin.zonedSchedule(
+                    id: 7,
+                    scheduledDate: captureAny(named: 'scheduledDate'),
+                    notificationDetails: any(named: 'notificationDetails'),
+                    androidScheduleMode:
+                        AndroidScheduleMode.inexactAllowWhileIdle,
+                    title: 'Skate session',
+                    body: 'It is starting',
+                    payload: '{}',
+                  ),
+                ).captured.single
+                as tz.TZDateTime;
+        expect(scheduled.isAtSameMomentAs(end), isTrue);
+      });
+
+      test('removes the reminder, set or not, when not enabled', () async {
+        service.debugConfigurePlugin(plugin);
+
+        expect(await set(enabled: false), equals(ReminderToggle.cancelled));
+
+        verify(() => plugin.cancel(id: 7)).called(1);
+      });
+
+      test('reports a reminder the platform could not set', () async {
+        when(
+          () => plugin.cancel(id: any(named: 'id')),
+        ).thenThrow(Exception('no plugin'));
+        service.debugConfigurePlugin(plugin);
+
+        expect(await set(enabled: false), equals(ReminderToggle.failed));
+      });
     });
   });
 }

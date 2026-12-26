@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:concord_protocol/concord_protocol.dart';
 import 'package:concord_repository/concord_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,5 +35,42 @@ void main() {
       cubit.selectChannel('community-test', 'introductions');
       expect(cubit.visibleMessages(), [introduction]);
     });
+
+    test(
+      'an expiry failure hides the expired message and reports the error',
+      () async {
+        final repository = _Repository();
+        final updates = StreamController<void>.broadcast();
+        addTearDown(updates.close);
+        when(() => repository.changes).thenAnswer((_) => updates.stream);
+        when(() => repository.pendingIds).thenReturn([]);
+        final message = ChatMessage(
+          id: 'a' * 64,
+          channelId: 'general',
+          author: 'c' * 64,
+          body: 'expiring message',
+          createdAt: 1,
+          expiresAt: 10,
+        );
+        var visible = [message];
+        when(() => repository.timeline(now: any(named: 'now')))
+            .thenAnswer((_) => FoldedThread(visible, {}));
+
+        final cubit = ChatCubit(
+          repository,
+          initialize: () async {},
+        );
+        addTearDown(cubit.close);
+        await cubit.start();
+        expect(cubit.visibleMessages(), [message]);
+
+        visible = [];
+        final failed = cubit.stream.firstWhere((state) => state.loadFailed);
+        updates.addError(StateError('expiry write unavailable'));
+        await failed;
+
+        expect(cubit.visibleMessages(), isEmpty);
+      },
+    );
   });
 }

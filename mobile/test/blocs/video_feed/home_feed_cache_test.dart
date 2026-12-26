@@ -209,6 +209,20 @@ void main() {
           expect(afterSignOut, isNull);
         },
       );
+
+      test(
+        'evicts corrupt payloads larger than the background decode threshold',
+        () async {
+          final corruptPayload = 'not-json-${'x' * 5000}';
+          final key = '$pubkey:home_feed:forYou';
+          await dao.write(key: key, payload: corruptPayload);
+
+          final result = await cache.readVideos(pubkey: pubkey, mode: 'forYou');
+
+          expect(result, isNull);
+          expect(dao.store, isNot(contains(key)));
+        },
+      );
     });
   });
 }

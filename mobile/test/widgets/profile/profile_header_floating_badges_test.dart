@@ -1,5 +1,6 @@
 // ABOUTME: Tests for the badge chips that float up through the profile banner
-// ABOUTME: Covers the overlap-avoiding spawner and the reduced-motion fallback
+// ABOUTME: Covers the overlap-avoiding spawner, the drift's frame budget and
+// ABOUTME: when it pauses, and the reduced-motion fallback
 
 import 'dart:math' as math;
 
@@ -10,7 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 const _ownerHex =
     'a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1';
@@ -143,17 +146,30 @@ void main() {
   });
 
   group(ProfileFloatingBadgesLayer, () {
+    late Duration visibilityInterval;
+
+    setUp(() {
+      final visibility = VisibilityDetectorController.instance;
+      visibilityInterval = visibility.updateInterval;
+      visibility.updateInterval = Duration.zero;
+    });
+
+    tearDown(() {
+      VisibilityDetectorController.instance.updateInterval = visibilityInterval;
+    });
+
     Widget buildLayer({
       bool disableAnimations = false,
       bool accessibleNavigation = false,
       double bannerWidth = 402,
       String badgeName = 'Glitter',
+      ScrollController? scrollController,
     }) {
       return ProviderScope(
         overrides: [
           profileAcceptedBadgesProvider(
             _ownerHex,
-          ).overrideWith((ref) async => [_badge(badgeName)]),
+          ).overrideWith(() => _FixedBadges([_badge(badgeName)])),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -165,11 +181,28 @@ void main() {
                 accessibleNavigation: accessibleNavigation,
               ),
               child: Scaffold(
-                body: SizedBox(
-                  width: bannerWidth,
-                  height: 334,
-                  child: const ProfileFloatingBadgesLayer(userIdHex: _ownerHex),
-                ),
+                body: scrollController == null
+                    ? SizedBox(
+                        width: bannerWidth,
+                        height: 334,
+                        child: const ProfileFloatingBadgesLayer(
+                          userIdHex: _ownerHex,
+                        ),
+                      )
+                    : SingleChildScrollView(
+                        controller: scrollController,
+                        child: const Column(
+                          children: [
+                            SizedBox(
+                              height: 334,
+                              child: ProfileFloatingBadgesLayer(
+                                userIdHex: _ownerHex,
+                              ),
+                            ),
+                            SizedBox(height: 1000),
+                          ],
+                        ),
+                      ),
               ),
             ),
           ),
@@ -209,6 +242,78 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    List<Rect> chipRects(WidgetTester tester) {
+      final chips = find.text('Glitter').hitTestable();
+      return [
+        for (var i = 0; i < chips.evaluate().length; i++)
+          tester.getRect(chips.at(i)),
+      ];
+    }
+
+    void moveAppTo(WidgetTester tester, List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+
+    testWidgets('asks for a frame only when the drift steps', (tester) async {
+      await tester.pumpWidget(buildLayer());
+      await drift(tester, 2);
+      await tester.pump();
+
+      // Between steps nothing is due: a display-rate ticker would already
+      // have asked for the next frame here.
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
+    testWidgets('stops scheduling frames while the banner is offscreen', (
+      tester,
+    ) async {
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(buildLayer(scrollController: scrollController));
+      await drift(tester, 2);
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+
+      scrollController.jumpTo(400);
+      await drift(tester, 0.5);
+      await tester.binding.delayed(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      scrollController.jumpTo(0);
+      await drift(tester, 0.5);
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
+    testWidgets('holds the drift still while the app is in the background', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildLayer());
+      await drift(tester, 3);
+      final before = chipRects(tester);
+      expect(before, isNotEmpty);
+
+      moveAppTo(tester, const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        // The view can go away while the engine stays up.
+        AppLifecycleState.detached,
+      ]);
+      await tester.binding.delayed(const Duration(seconds: 2));
+      moveAppTo(tester, const [AppLifecycleState.resumed]);
+      await tester.pump();
+
+      expect(chipRects(tester), equals(before));
+
+      // Back in the foreground the drift moves on again.
+      await drift(tester, 1);
+      expect(chipRects(tester), isNot(equals(before)));
+    });
+
     testWidgets('renders nothing under reduce motion', (tester) async {
       await tester.pumpWidget(buildLayer(disableAnimations: true));
       await tester.pump();
@@ -225,4 +330,14 @@ void main() {
       expect(find.text('Glitter'), findsNothing);
     });
   });
+}
+
+/// Shows a fixed list of badges, as if every source had answered.
+class _FixedBadges extends ProfileAcceptedBadgesNotifier {
+  _FixedBadges(this.badges) : super('');
+
+  final List<ProfileBadgeViewData> badges;
+
+  @override
+  Stream<List<ProfileBadgeViewData>> build() => Stream.value(badges);
 }

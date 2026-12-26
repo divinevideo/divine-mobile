@@ -19,9 +19,13 @@ import 'package:openvine/l10n/generated/app_localizations_en.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/screens/hashtag_screen_router.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
+import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
@@ -33,8 +37,47 @@ import 'package:videos_repository/videos_repository.dart';
 import '../../../../helpers/contrast.dart';
 import '../../../../helpers/decoded_images.dart';
 import '../../../../helpers/test_provider_overrides.dart';
+import '../../../../helpers/test_pubkeys.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+/// Hides every video, as a block or mute of its author would.
+class _HidingVideoEventService extends VisibleTestVideoEventService {
+  @override
+  bool shouldHideVideo(VideoEvent video) => true;
+}
+
+/// Emits a live deletion signal for videos marked deleted after mount.
+class _DeletingVideoEventService extends VisibleTestVideoEventService {
+  final _removedIds = StreamController<String>.broadcast();
+  final _tombstonesChanged = StreamController<void>.broadcast();
+  final _deletedIds = <String>{};
+
+  @override
+  Stream<String> get removedVideoIds => _removedIds.stream;
+
+  @override
+  Stream<void> get deletionTombstonesChanged => _tombstonesChanged.stream;
+
+  @override
+  bool isVideoEventKnownDeleted(VideoEvent video) =>
+      _deletedIds.contains(video.id);
+
+  void markDeleted(String videoId) {
+    _deletedIds.add(videoId);
+    _removedIds.add(videoId);
+  }
+
+  void markDeletedByTombstone(String videoId) {
+    _deletedIds.add(videoId);
+    _tombstonesChanged.add(null);
+  }
+
+  Future<void> close() async {
+    await _removedIds.close();
+    await _tombstonesChanged.close();
+  }
+}
 
 Finder _divineIcon(DivineIconName icon) => find.byWidgetPredicate(
   (widget) => widget is DivineIcon && widget.icon == icon,
@@ -49,8 +92,7 @@ String _longestRenderedText(WidgetTester tester) {
   return values.first;
 }
 
-const _testHexPubkey =
-    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+const String _testHexPubkey = syntheticTestPubkey;
 
 /// The route an author-named share of `abc123` resolves by (#10384).
 const _testCoordinate = '34236:$_testHexPubkey:abc123';
@@ -76,9 +118,22 @@ GoRouter _messageRouter(String message) {
             Scaffold(body: Text('profile:${state.pathParameters['npub']}')),
       ),
       GoRoute(
+        path: OtherProfileScreen.pathWithNpub,
+        builder: (context, state) => Scaffold(
+          body: Text('other-profile:${state.pathParameters['npub']}'),
+        ),
+      ),
+      GoRoute(
         path: '/video/:id',
-        builder: (context, state) =>
-            Scaffold(body: Text('video:${state.pathParameters['id']}')),
+        builder: (context, state) => Scaffold(
+          body: Column(
+            children: [
+              Text('video:${state.pathParameters['id']}'),
+              if ((state.extra as VideoDetailRouteExtra?)?.fromMessage ?? false)
+                const Text('Opened from a message'),
+            ],
+          ),
+        ),
       ),
     ],
   );
@@ -90,6 +145,7 @@ Widget _routerTestApp(
   MockNostrClient? mockNostrService,
 }) {
   return testProviderScope(
+    mockVideoEventService: VisibleTestVideoEventService(),
     additionalOverrides: additionalOverrides,
     mockNostrService: mockNostrService,
     child: MaterialApp.router(
@@ -149,9 +205,9 @@ void main() {
       );
 
       // The bubble is NOT dimmed: `Opacity` composites the text and its own
-      // fill toward the page together, taking the sent ink on
-      // primaryAccessible from 5.95:1 to 2.27:1 on the light message list. The
-      // warning icon carries the state instead.
+      // fill toward the page together, taking the sent ink on its fill far
+      // below 4.5:1 on the light message list. The warning icon carries the
+      // state instead.
       expect(
         find.byWidgetPredicate(
           (widget) => widget is Opacity && widget.opacity < 1,
@@ -197,50 +253,17 @@ void main() {
       expect(tapHints, isNot(contains(l10n.dmMessageBubbleFailedTapHint)));
     });
 
-    testWidgets('names the retry action for a PENDING retraction too', (
-      tester,
-    ) async {
-      // The tap is wired for any unconfirmed retraction, and both states open
-      // the same Try again sheet — so keying the hint on `failed` alone left
-      // a pending bubble announcing the resend hint.
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: MessageBubble(
-              message: 'Still recognizable',
-              timestamp: '2:30 PM',
-              isSent: true,
-              retractionStatus: DmRetractionStatus.pending,
-              onTap: () {},
-            ),
-          ),
-        ),
-      );
-
-      final l10n = AppLocalizationsEn();
-      final tapHints = tester
-          .widgetList<Semantics>(find.byType(Semantics))
-          .map((s) => s.properties.hintOverrides?.onTapHint)
-          .whereType<String>()
-          .toList();
-      expect(tapHints, contains(l10n.authTryAgain));
-      expect(tapHints, isNot(contains(l10n.dmMessageBubbleFailedTapHint)));
-    });
-
-    testWidgets('announces an in-flight retraction to assistive tech', (
-      tester,
-    ) async {
-      // The spinner is the only visual signal; without a label the state is
-      // conveyed to sighted users alone.
+    testWidgets('shows neither progress nor a warning while deletion is '
+        'pending', (tester) async {
+      // The conversation folds the message away while its delete is
+      // pending, so the bubble carries no state of its own for it.
       await tester.pumpWidget(
         const MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: MessageBubble(
-              message: 'Still recognizable',
+              message: 'Being deleted',
               timestamp: '2:30 PM',
               isSent: true,
               retractionStatus: DmRetractionStatus.pending,
@@ -249,37 +272,7 @@ void main() {
         ),
       );
 
-      // Asserted on the indicator's own label rather than through
-      // find.bySemanticsLabel: the enclosing bubble Semantics absorbs it, so
-      // the tree finder reports nothing even when the label is set.
-      final indicator = tester.widget<CircularProgressIndicator>(
-        find.byType(CircularProgressIndicator),
-      );
-      expect(
-        indicator.semanticsLabel,
-        equals(AppLocalizationsEn().dmDeletePendingLabel),
-      );
-    });
-
-    testWidgets('shows progress without a warning while deletion is pending', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: MessageBubble(
-              message: 'Still recognizable',
-              timestamp: '2:30 PM',
-              isSent: true,
-              retractionStatus: DmRetractionStatus.pending,
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(_divineIcon(DivineIconName.warningCircle), findsNothing);
     });
   });
@@ -725,6 +718,29 @@ void main() {
         expect(find.text(strings.dmStatusFailed), findsNothing);
       });
 
+      testWidgets('renders the not-sent caption for a 1:1 message withheld '
+          'from a hidden recipient (#8353)', (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MessageBubble(
+                message: 'Queued before the block',
+                timestamp: '2:30 PM',
+                isSent: true,
+                deliveryStatus: DmDeliveryStatus.notSent,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text(strings.dmStatusNotSent), findsOneWidget);
+        // Nothing can be resent, and it is not a group message.
+        expect(find.text(strings.dmStatusFailed), findsNothing);
+        expect(find.text(strings.dmStatusNotSentToEveryone), findsNothing);
+      });
+
       testWidgets('renders closed-thread copy for blocked status', (
         tester,
       ) async {
@@ -781,7 +797,7 @@ void main() {
                     widget is Container &&
                     widget.decoration is BoxDecoration &&
                     (widget.decoration! as BoxDecoration).color ==
-                        VineTheme.primaryAccessible,
+                        VineTheme.primaryBubble,
               ),
             ),
             findsNothing,
@@ -816,7 +832,7 @@ void main() {
                     widget is Container &&
                     widget.decoration is BoxDecoration &&
                     (widget.decoration! as BoxDecoration).color ==
-                        VineTheme.primaryAccessible,
+                        VineTheme.primaryBubble,
               ),
             ),
             findsNothing,
@@ -1096,7 +1112,7 @@ void main() {
                   widget is Container &&
                   widget.decoration is BoxDecoration &&
                   (widget.decoration! as BoxDecoration).color ==
-                      VineTheme.primaryAccessible,
+                      VineTheme.primaryBubble,
             ),
           );
           final statusTextRect = tester.getRect(
@@ -1147,7 +1163,7 @@ void main() {
                   widget is Container &&
                   widget.decoration is BoxDecoration &&
                   (widget.decoration! as BoxDecoration).color ==
-                      VineTheme.primaryAccessible,
+                      VineTheme.primaryBubble,
             ),
           );
           final statusTextRect = tester.getRect(
@@ -1605,6 +1621,48 @@ void main() {
         expect(router.canPop(), isTrue);
       });
 
+      testWidgets(
+        'opens one hashtag feed when a hashtag is tapped twice before the '
+        'next frame',
+        (tester) async {
+          final router = GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => const Scaffold(
+                  body: MessageBubble(
+                    message: 'Look #funny',
+                    timestamp: '2:30 PM',
+                    isSent: true,
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: HashtagScreenRouter.path,
+                builder: (context, state) => Scaffold(
+                  body: Text('feed:${state.pathParameters['tag']}'),
+                ),
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+
+          await tester.pumpWidget(_routerTestApp(router));
+          await tester.pump();
+
+          final recognizer = _linkRecognizer(tester, '#funny');
+          recognizer.onTap!();
+          recognizer.onTap!();
+          await tester.pumpAndSettle();
+
+          expect(find.text('feed:funny', skipOffstage: false), findsOneWidget);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+
       testWidgets('URL span has $TapGestureRecognizer', (tester) async {
         await tester.pumpWidget(
           const MaterialApp(
@@ -1815,7 +1873,7 @@ void main() {
         _linkRecognizer(tester, 'https://divine.video/profile/$npub').onTap!();
         await tester.pumpAndSettle();
 
-        expect(find.text('profile:$npub'), findsOneWidget);
+        expect(find.text('other-profile:$npub'), findsOneWidget);
       });
     });
 
@@ -1854,7 +1912,10 @@ void main() {
         DmSharedVideoRef? sharedVideoRef,
         VoidCallback? onDoubleTap,
         SharedPreferences? mockSharedPreferences,
+        MockVideoEventService? videoEventService,
       }) => testMaterialApp(
+        mockVideoEventService:
+            videoEventService ?? VisibleTestVideoEventService(),
         home: Scaffold(
           body: MessageBubble(
             message: message,
@@ -1902,7 +1963,7 @@ void main() {
         },
       );
 
-      testWidgets('shows loading spinner before video resolves', (
+      testWidgets('offers Play on the first frame before video resolves', (
         tester,
       ) async {
         // Use a Completer that never completes so the cubit stays in
@@ -1921,7 +1982,16 @@ void main() {
         // Single pump to build the widget tree (don't settle).
         await tester.pump();
 
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label ==
+                    AppLocalizationsEn().videoPlayerPlayVideo &&
+                widget.properties.button == true,
+          ),
+          findsOneWidget,
+        );
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 
@@ -1970,6 +2040,53 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('1.2K'), findsOneWidget);
+      });
+
+      testWidgets('shows live loops when they are ahead of the views', (
+        tester,
+      ) async {
+        when(
+          () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+            'abc123',
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer(
+          (_) async => testVideo.copyWith(
+            rawTags: const {'views': '359'},
+            liveLoops: 400,
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildWithVideoMessage(message: 'https://divine.video/video/abc123'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('400'), findsOneWidget);
+        expect(find.textContaining('359'), findsNothing);
+      });
+
+      testWidgets('resolves an naddr link by that naddr, not its d tag', (
+        tester,
+      ) async {
+        final reference = NIP19Tlv.encodeNaddr(
+          Naddr(id: 'abc123', author: _testHexPubkey, kind: 34235),
+        );
+        when(
+          () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+            reference,
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer((_) async => testVideo);
+
+        await tester.pumpWidget(
+          buildWithVideoMessage(
+            message: 'https://divine.video/video/$reference',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('My Cool Video'), findsOneWidget);
       });
 
       testWidgets('renders from structured q-tag ref without a legacy URL', (
@@ -2023,6 +2140,7 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
+              mockVideoEventService: VisibleTestVideoEventService(),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: MessageBubble(
@@ -2073,6 +2191,7 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
+              mockVideoEventService: VisibleTestVideoEventService(),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: MessageBubble(
@@ -2167,7 +2286,7 @@ void main() {
         expect(find.text('"nice one"'), findsOneWidget);
       });
 
-      testWidgets('renders the shared-video bubble on a neutral dark frame', (
+      testWidgets("puts a sent shared video on the sent bubble's green", (
         tester,
       ) async {
         when(
@@ -2182,9 +2301,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // The shared-video bubble uses VineTheme.neutral10 (#1B1C1C) — the
-        // Figma `part/video thumbnail` share frame — not the bright sent-text
-        // accent, so the thumbnail reads as a media card (isSent is true here).
+        // Figma `sent video`: what was sent sits on the same green as sent
+        // text, media included (isSent is true here).
         final bubble = tester.widget<Container>(
           find.ancestor(
             of: find.byType(VideoThumbnailWidget),
@@ -2194,9 +2312,72 @@ void main() {
           ),
         );
         final decoration = bubble.decoration! as BoxDecoration;
-        expect(decoration.color, VineTheme.neutral10);
-        expect(decoration.color, isNot(VineTheme.primaryAccessible));
+        expect(decoration.color, VineTheme.primaryBubble);
       });
+
+      testWidgets(
+        'two taps on first-frame Play open only one video and Back returns to the thread',
+        (tester) async {
+          final stats = Completer<VideoEvent?>();
+          final playable = Completer<VideoEvent?>();
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              'abc123',
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) => stats.future);
+          when(() => mockVideosRepository.pendingPlayableRoute('abc123'))
+              .thenAnswer((_) => playable.future);
+          final router = _messageRouter('https://divine.video/video/abc123');
+          addTearDown(router.dispose);
+          await tester.pumpWidget(
+            _routerTestApp(
+              router,
+              mockNostrService: mockNostrClient,
+              additionalOverrides: [
+                videosRepositoryProvider.overrideWithValue(
+                  mockVideosRepository,
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          final fullPlayIcon = find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.play &&
+                widget.size == 24,
+          );
+          expect(fullPlayIcon, findsOneWidget);
+          final play = find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label ==
+                    AppLocalizationsEn().videoPlayerPlayVideo &&
+                widget.properties.button == true,
+          );
+          expect(tester.getSize(play), const Size(248, 350));
+          await tester.tap(play);
+          await tester.tap(play);
+          playable.complete(testVideo);
+          await tester.pumpAndSettle();
+          expect(find.text('video:${testVideo.id}'), findsOneWidget);
+          expect(find.text('Opened from a message'), findsOneWidget);
+          expect(stats.isCompleted, isFalse);
+          router.pop();
+          stats.complete(testVideo);
+          await tester.pumpAndSettle();
+          expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+          expect(fullPlayIcon, findsOneWidget);
+          expect(tester.getSize(play), const Size(248, 350));
+          verify(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              'abc123',
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).called(1);
+        },
+      );
 
       testWidgets('shared-video card matches Figma geometry', (tester) async {
         when(
@@ -2221,8 +2402,8 @@ void main() {
         );
         expect(clip.borderRadius, BorderRadius.circular(16));
 
-        // Bubble frame uses 16 px horizontal / 12 px vertical padding
-        // (Figma spacing/16 + spacing/12), matching the text bubbles.
+        // Figma `sent video`: 16 px at the sides and below the video, 12 px
+        // above the time.
         final bubble = tester.widget<Container>(
           find.ancestor(
             of: find.byType(VideoThumbnailWidget),
@@ -2231,10 +2412,7 @@ void main() {
             ),
           ),
         );
-        expect(
-          bubble.padding,
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        );
+        expect(bubble.padding, const EdgeInsets.fromLTRB(16, 12, 16, 16));
       });
 
       testWidgets('drops the nostr: citation line beneath the card', (
@@ -2302,6 +2480,102 @@ void main() {
           ),
         ).called(1);
       });
+
+      testWidgets('shows the unavailable card for a video moderation hides', (
+        tester,
+      ) async {
+        when(
+          () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+            'abc123',
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer((_) async => testVideo);
+        await tester.pumpWidget(
+          buildWithVideoMessage(
+            message: 'https://divine.video/video/abc123',
+            videoEventService: _HidingVideoEventService(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+          findsOneWidget,
+        );
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets(
+        'switches to the unavailable card when the video is deleted while '
+        'mounted',
+        (tester) async {
+          final videoEventService = _DeletingVideoEventService();
+          addTearDown(videoEventService.close);
+
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              'abc123',
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) async => testVideo);
+
+          await tester.pumpWidget(
+            buildWithVideoMessage(
+              message: 'https://divine.video/video/abc123',
+              videoEventService: videoEventService,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+
+          videoEventService.markDeleted(testVideo.id);
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'switches to the unavailable card when a remote tombstone-only '
+        'deletion arrives while mounted',
+        (tester) async {
+          final videoEventService = _DeletingVideoEventService();
+          addTearDown(videoEventService.close);
+
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              'abc123',
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) async => testVideo);
+
+          await tester.pumpWidget(
+            buildWithVideoMessage(
+              message: 'https://divine.video/video/abc123',
+              videoEventService: videoEventService,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+
+          videoEventService.markDeletedByTombstone(testVideo.id);
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
 
       testWidgets('shows the unavailable card when video not found', (
         tester,
@@ -2717,6 +2991,70 @@ void main() {
       });
     });
 
+    group('sticker message', () {
+      Widget bubble({bool isSent = false, bool animated = false}) =>
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MessageBubble(
+                message: ':balloon_dog:',
+                timestamp: '2:30 PM',
+                isSent: isSent,
+                sticker: (
+                  name: DivineStickerName.balloonDog,
+                  animated: animated,
+                ),
+              ),
+            ),
+          );
+
+      testWidgets('draws a moving sticker as the moving one', (tester) async {
+        await tester.pumpWidget(bubble(animated: true));
+
+        expect(
+          tester.widget<DmStickerImage>(find.byType(DmStickerImage)).sticker,
+          equals((name: DivineStickerName.balloonDog, animated: true)),
+        );
+      });
+
+      testWidgets('draws the sticker instead of its shortcode', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(bubble());
+
+        final sticker = tester.widget<DivineSticker>(
+          find.byType(DivineSticker),
+        );
+        expect(sticker.sticker, equals(DivineStickerName.balloonDog));
+        expect(find.text(':balloon_dog:'), findsNothing);
+        // Read with the time, as a text bubble's words are.
+        expect(
+          find.bySemanticsLabel(RegExp('\n${strings.dmSticker}\$')),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+
+      for (final isSent in [true, false]) {
+        testWidgets('stands on the page without a bubble fill '
+            '(isSent: $isSent)', (tester) async {
+          await tester.pumpWidget(bubble(isSent: isSent));
+
+          final framed = find.ancestor(
+            of: find.byType(DivineSticker),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Container && widget.decoration is BoxDecoration,
+            ),
+          );
+          expect(framed, findsNothing);
+          expect(find.text('2:30 PM'), findsOneWidget);
+        });
+      }
+    });
+
     group('encrypted video message', () {
       const blurhash = 'L6Pj0^jE.AyE_3t7t7R**0o#DgR4';
 
@@ -2758,27 +3096,28 @@ void main() {
         expect(find.textContaining('blossom.example'), findsNothing);
       });
 
-      testWidgets('uses the neutral media frame and card-width cap', (
-        tester,
-      ) async {
-        await tester.pumpWidget(bubble(isSent: true));
-        await tester.pump();
+      for (final (side, isSent, fill) in [
+        ('sent', true, VineTheme.primaryBubble),
+        ('received', false, VineTheme.neutral10),
+      ]) {
+        testWidgets('frames a $side video on its fill, at card width', (
+          tester,
+        ) async {
+          await tester.pumpWidget(bubble(isSent: isSent));
+          await tester.pump();
 
-        final frame = tester.widget<Container>(
-          find.ancestor(
-            of: find.byType(EncryptedVideoCard),
-            matching: find.byWidgetPredicate(
-              (w) => w is Container && w.decoration is BoxDecoration,
+          final frame = tester.widget<Container>(
+            find.ancestor(
+              of: find.byType(EncryptedVideoCard),
+              matching: find.byWidgetPredicate(
+                (w) => w is Container && w.decoration is BoxDecoration,
+              ),
             ),
-          ),
-        );
-        expect((frame.decoration! as BoxDecoration).color, VineTheme.neutral10);
-        expect(
-          (frame.decoration! as BoxDecoration).color,
-          isNot(VineTheme.primaryAccessible),
-        );
-        expect(frame.constraints?.maxWidth, 248 + 32);
-      });
+          );
+          expect((frame.decoration! as BoxDecoration).color, fill);
+          expect(frame.constraints?.maxWidth, 248 + 32);
+        });
+      }
 
       testWidgets('shows a play placeholder without a blurhash', (
         tester,
@@ -2842,7 +3181,10 @@ void main() {
         required String message,
         DmSharedVideoRef? quotedVideoRef,
         VoidCallback? onDoubleTap,
+        MockVideoEventService? videoEventService,
       }) => testMaterialApp(
+        mockVideoEventService:
+            videoEventService ?? VisibleTestVideoEventService(),
         home: Scaffold(
           body: MessageBubble(
             message: message,
@@ -2856,6 +3198,80 @@ void main() {
         additionalOverrides: [
           videosRepositoryProvider.overrideWithValue(mockVideosRepository),
         ],
+      );
+
+      testWidgets(
+        'switches the quoted preview to unavailable when the video is '
+        'deleted while mounted',
+        (tester) async {
+          final videoEventService = _DeletingVideoEventService();
+          addTearDown(videoEventService.close);
+
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              _testCoordinate,
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) async => testVideo);
+
+          await tester.pumpWidget(
+            buildWithQuotedReply(
+              message: 'love this one',
+              quotedVideoRef: quotedRef,
+              videoEventService: videoEventService,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+
+          videoEventService.markDeleted(testVideo.id);
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'switches the quoted preview to unavailable when a remote '
+        'tombstone-only deletion arrives while mounted',
+        (tester) async {
+          final videoEventService = _DeletingVideoEventService();
+          addTearDown(videoEventService.close);
+
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              _testCoordinate,
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) async => testVideo);
+
+          await tester.pumpWidget(
+            buildWithQuotedReply(
+              message: 'love this one',
+              quotedVideoRef: quotedRef,
+              videoEventService: videoEventService,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+
+          videoEventService.markDeletedByTombstone(testVideo.id);
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
       );
 
       testWidgets(
@@ -2994,6 +3410,7 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
+              mockVideoEventService: VisibleTestVideoEventService(),
               home: const Scaffold(
                 body: MessageBubble(
                   message: 'watch this',

@@ -18,6 +18,10 @@ enum CameraInitializationError {
   /// something the user can act on differently.
   failed,
 
+  /// This Mac has neither its built-in camera nor an iPhone available, and it
+  /// records with no other camera.
+  noAllowedCamera,
+
   /// This platform has no camera support at all, so there is nothing to retry.
   unsupportedPlatform,
 }

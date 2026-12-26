@@ -2,13 +2,16 @@
 // ABOUTME: supporter invitation, and animates between their prompts.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
+import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/settings/account_status_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -27,9 +30,10 @@ abstract class ProfileActionsSheetSizing {
 ///
 /// The short prompts use a sheet sized to its content. When the sheet opens on
 /// the supporter invitation it is the tall, draggable variant, with the
-/// content scrolling inside it. A supporter invitation reached through "Maybe
-/// later" stays in the short sheet and scrolls inside it. Either way it opens
+/// content scrolling above a pinned "Maybe Later" footer. Either way it opens
 /// on the root navigator, so it covers the tab shell's bottom navigation.
+/// "Maybe Later" never advances into the invitation, so it shows only when it
+/// is the first action.
 Future<void> showProfileActionsSheet({
   required BuildContext context,
   required List<ProfileActionType> actions,
@@ -38,7 +42,10 @@ Future<void> showProfileActionsSheet({
   final opensTall = switch (actions.first) {
     ProfileActionType.becomeSupporter => true,
     ProfileActionType.accountRestricted ||
+    ProfileActionType.confirmEmail ||
+    ProfileActionType.addEmail ||
     ProfileActionType.secureAccount ||
+    ProfileActionType.recoverAccount ||
     ProfileActionType.completeProfile => false,
   };
   if (opensTall) {
@@ -67,10 +74,12 @@ Future<void> showProfileActionsSheet({
 ///
 /// Displays a prompt for each pending [ProfileActionType] in order.
 /// When the user taps "Maybe Later", the sheet transitions to the next
-/// action (if any) or dismisses. Tapping the primary button navigates
-/// to the corresponding screen and closes the sheet. The supporter prompt
-/// is the exception: it shows the Supporter screen's content in place, so
-/// the user can join without leaving the sheet.
+/// action — unless no actions remain or the next action is
+/// [ProfileActionType.becomeSupporter], in which case the sheet dismisses
+/// rather than chaining immediately into the supporter invitation. Tapping
+/// the primary button navigates to the corresponding screen and closes the
+/// sheet. Email confirmation and the supporter prompt also offer actions
+/// within the sheet.
 class ProfileActionsSheetContent extends StatefulWidget {
   /// Creates a [ProfileActionsSheetContent].
   ///
@@ -83,10 +92,12 @@ class ProfileActionsSheetContent extends StatefulWidget {
   }) : assert(actions.length > 0, 'actions must not be empty');
 
   /// Ordered list of actions to present. The first action is shown
-  /// immediately; subsequent ones appear after "Maybe Later".
+  /// immediately; later ones appear after "Maybe Later", except
+  /// [ProfileActionType.becomeSupporter], which shows only when it is first.
   final List<ProfileActionType> actions;
 
-  /// Called with the action the user dismissed before the sheet advances.
+  /// Called with the action the user dismissed, before the sheet advances
+  /// or closes.
   final void Function(ProfileActionType action)? onMaybeLater;
 
   /// The tall sheet's controller, so dragging the content drags the sheet.
@@ -104,7 +115,8 @@ class _ProfileActionsSheetContentState
   void _onMaybeLater() {
     widget.onMaybeLater?.call(widget.actions[_currentIndex]);
     final nextIndex = _currentIndex + 1;
-    if (nextIndex >= widget.actions.length) {
+    if (nextIndex >= widget.actions.length ||
+        widget.actions[nextIndex] == ProfileActionType.becomeSupporter) {
       Navigator.of(context).pop();
       return;
     }
@@ -145,6 +157,20 @@ class _ProfileActionsSheetContentState
             onPrimaryTap: () => _openDestination(AccountStatusScreen.path),
             onSecondaryTap: _onMaybeLater,
           ),
+          ProfileActionType.confirmEmail => _ConfirmEmailPrompt(
+            key: key,
+            onMaybeLater: _onMaybeLater,
+          ),
+          ProfileActionType.addEmail => _ActionPrompt(
+            key: key,
+            sticker: DivineStickerName.email,
+            title: l10n.emailConfirmationAddEmailTitle,
+            subtitle: l10n.emailConfirmationAddEmailSubtitle,
+            primaryLabel: l10n.emailConfirmationAddEmailButton,
+            onPrimaryTap: () =>
+                _openDestination(const ChangeEmailRouteData().location),
+            onSecondaryTap: _onMaybeLater,
+          ),
           ProfileActionType.secureAccount => _ActionPrompt(
             key: key,
             sticker: DivineStickerName.skeletonKey,
@@ -153,6 +179,17 @@ class _ProfileActionsSheetContentState
             primaryLabel: l10n.profileSecurePrimaryButton,
             onPrimaryTap: () =>
                 _openDestination(const SecureAccountRouteData().location),
+            onSecondaryTap: _onMaybeLater,
+          ),
+          ProfileActionType.recoverAccount => _ActionPrompt(
+            key: key,
+            sticker: DivineStickerName.skeletonKey,
+            title: l10n.authSignInTitle,
+            subtitle: l10n.authRegisteredKeyRecoveryDescription,
+            primaryLabel: l10n.authSignInButton,
+            onPrimaryTap: () => _openDestination(
+              const LoginOptionsRouteData(recovery: 'true').location,
+            ),
             onSecondaryTap: _onMaybeLater,
           ),
           ProfileActionType.completeProfile => _ActionPrompt(
@@ -176,7 +213,71 @@ class _ProfileActionsSheetContentState
   }
 }
 
-/// Prompt for an action whose primary button opens another screen.
+/// Prompt asking the account to confirm its email, with a resend button.
+///
+/// Shows resend feedback inside the sheet, above the modal barrier.
+class _ConfirmEmailPrompt extends StatefulWidget {
+  const _ConfirmEmailPrompt({required this.onMaybeLater, super.key});
+
+  final VoidCallback onMaybeLater;
+
+  @override
+  State<_ConfirmEmailPrompt> createState() => _ConfirmEmailPromptState();
+}
+
+class _ConfirmEmailPromptState extends State<_ConfirmEmailPrompt> {
+  String? _resendAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final (account, email, resendStatus) = context.select(
+      (EmailConfirmationCubit cubit) =>
+          (cubit.state.account, cubit.state.email, cubit.state.resendStatus),
+    );
+    final outcome = account == _resendAccount ? resendStatus : null;
+    // Confirming in the mail app while this sheet is open clears the action,
+    // so move on as "Maybe Later" would instead of offering a stale resend.
+    return BlocListener<EmailConfirmationCubit, EmailConfirmationState>(
+      listenWhen: (previous, current) =>
+          previous.isUnconfirmed && !current.isUnconfirmed,
+      listener: (_, _) => widget.onMaybeLater(),
+      child: _ActionPrompt(
+        sticker: DivineStickerName.email,
+        title: l10n.emailConfirmationTitle,
+        subtitle: email == null
+            ? l10n.emailConfirmationCheckInbox
+            : l10n.emailConfirmationProfileSubtitle(email),
+        statusMessage: switch (outcome) {
+          EmailConfirmationResendStatus.sent =>
+            l10n.emailConfirmationResendSent,
+          EmailConfirmationResendStatus.failed =>
+            l10n.emailConfirmationResendFailed,
+          _ => null,
+        },
+        primaryLabel: l10n.emailConfirmationResendButton,
+        onPrimaryTap:
+            account == null ||
+                resendStatus == EmailConfirmationResendStatus.sending
+            ? null
+            : () {
+                setState(() => _resendAccount = account);
+                runDetached(
+                  context.read<EmailConfirmationCubit>().resend(
+                    account: account,
+                  ),
+                  'resend confirmation email',
+                  logName: 'ProfileActionsSheetContent',
+                  category: LogCategory.auth,
+                );
+              },
+        onSecondaryTap: widget.onMaybeLater,
+      ),
+    );
+  }
+}
+
+/// Prompt with a primary action and a "Maybe Later" button.
 ///
 /// Displays a sticker illustration, title, subtitle, and primary/secondary
 /// action buttons matching the [VineBottomSheetPrompt] layout pattern.
@@ -188,14 +289,16 @@ class _ActionPrompt extends StatelessWidget {
     required this.primaryLabel,
     required this.onPrimaryTap,
     required this.onSecondaryTap,
+    this.statusMessage,
     super.key,
   });
 
   final DivineStickerName sticker;
   final String title;
   final String subtitle;
+  final String? statusMessage;
   final String primaryLabel;
-  final VoidCallback onPrimaryTap;
+  final VoidCallback? onPrimaryTap;
   final VoidCallback onSecondaryTap;
 
   @override
@@ -227,6 +330,19 @@ class _ActionPrompt extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (statusMessage case final message?) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                style: VineTheme.bodyMediumFont(
+                  color: context.vineColors.primaryText,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
           const SizedBox(height: 32),
           DivineButton(
             label: primaryLabel,
@@ -246,8 +362,8 @@ class _ActionPrompt extends StatelessWidget {
   }
 }
 
-/// The Supporter screen's content, so the user can join from the sheet,
-/// followed by "Maybe later".
+/// The Supporter screen's content in a scrollable body above a pinned
+/// "Maybe Later" footer, so the dismiss action stays visible without scrolling.
 class _SupporterPrompt extends ConsumerWidget {
   const _SupporterPrompt({
     required this.onMaybeLater,
@@ -264,28 +380,37 @@ class _SupporterPrompt extends ConsumerWidget {
       supporterStoreBillingAvailableProvider,
     );
     return SupporterCubitScope(
-      child: SingleChildScrollView(
-        controller: scrollController,
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            SupporterContent(storeBillingAvailable: storeBillingAvailable),
-            DivineButton(
-              label: context.l10n.profileMaybeLaterLabel,
-              onPressed: onMaybeLater,
-              type: DivineButtonType.secondary,
-              expanded: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              controller: scrollController,
+              padding: const EdgeInsets.all(16),
+              child: SupporterContent(
+                storeBillingAvailable: storeBillingAvailable,
+              ),
             ),
-          ],
-        ),
+          ),
+          Divider(
+            height: 2,
+            color: context.vineColors.surfaceContainer,
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: DivineButton(
+                label: context.l10n.profileMaybeLaterLabel,
+                onPressed: onMaybeLater,
+                type: DivineButtonType.secondary,
+                expanded: true,
+                maxLines: 2,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

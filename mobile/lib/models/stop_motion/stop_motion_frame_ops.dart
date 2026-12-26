@@ -160,6 +160,21 @@ abstract class StopMotionFrameOps {
   static Duration totalDuration(List<StopMotionClipFrame> frames) =>
       frames.fold(Duration.zero, (sum, frame) => sum + frame.duration);
 
+  /// The still on screen [position] into [frames]: the one whose hold
+  /// [position] falls in, or the last still at or past their end. `null` when
+  /// there are no stills.
+  static StopMotionClipFrame? frameAt(
+    List<StopMotionClipFrame> frames,
+    Duration position,
+  ) {
+    var end = Duration.zero;
+    for (final frame in frames) {
+      end += frame.duration;
+      if (position < end) return frame;
+    }
+    return frames.lastOrNull;
+  }
+
   /// Index at which stills captured with the playhead at [position] should be
   /// inserted into [frames], so they land at that timeline position rather than
   /// at the end.
@@ -270,18 +285,25 @@ abstract class StopMotionFrameOps {
   /// the crop / rotate / flip of that still, baked into a new file.
   ///
   /// Only the image changes: the hold (and whether it was overridden) belongs
-  /// to the slot in the sequence, not to the pixels. Returns the source list
-  /// unchanged for an out-of-range [index] or a path the still already uses, so
-  /// the commit's `identical` no-op guard skips a redundant history entry.
+  /// to the slot in the sequence, not to the pixels. The new still is an edit
+  /// of what the old one was made from (see
+  /// [StopMotionClipFrame.signingSources]), so it can be signed as one.
+  /// Returns the source list unchanged for an out-of-range [index] or a path
+  /// the still already uses, so the commit's `identical` no-op guard skips a
+  /// redundant history entry.
   static List<StopMotionClipFrame> setFramePath(
     List<StopMotionClipFrame> frames,
     int index,
     String path,
   ) {
     if (index < 0 || index >= frames.length) return frames;
-    if (frames[index].path == path) return frames;
+    final frame = frames[index];
+    if (frame.path == path) return frames;
     final next = [...frames];
-    next[index] = frames[index].copyWith(path: path);
+    next[index] = frame.copyWith(
+      path: path,
+      derivedFrom: frame.signingSources,
+    );
     return next;
   }
 

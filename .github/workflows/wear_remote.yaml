@@ -1,0 +1,57 @@
+# ABOUTME: CI workflow for the Wear OS remote shutter app.
+# ABOUTME: Tests, lints and builds the watch app when it or the shared wrapper changes.
+
+name: Wear OS Remote CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/android/wear/**"
+      - "mobile/android/gradlew"
+      - "mobile/android/gradle/wrapper/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
+      - ".github/workflows/wear_remote.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/android/wear/**"
+      - "mobile/android/gradlew"
+      - "mobile/android/gradle/wrapper/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
+      - ".github/workflows/wear_remote.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The watch app is a Gradle build of its own, outside the Flutter app's
+  # Android project, so neither Mobile CI nor a package workflow builds it.
+  build:
+    name: Test, lint and build
+    runs-on: ubuntu-24.04
+    # A normal run takes under 10 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile/android/wear
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Unit tests, lint and debug build
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
+        run: >-
+          ../gradlew
+          --init-script ../gradle/maven_central_mirror.init.gradle.kts
+          testDebugUnitTest lintDebug assembleDebug

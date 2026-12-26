@@ -4,10 +4,13 @@
 
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/services/subtitle_service.dart';
+import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Callback type for delaying between Blossom poll attempts.
@@ -43,8 +46,24 @@ enum SubtitleFetchStatus {
   /// A source reported the track is still being generated (HTTP 202).
   processing,
 
-  /// No source was configured, reachable, or held a subtitle track.
+  /// No source held a usable track: none was configured or reachable, or an
+  /// editor load could not read one of the video's `text-track` refs.
   unavailable,
+}
+
+/// Which layer of the fallback chain produced a [SubtitleFetchResult].
+enum SubtitleFetchSource {
+  /// A verified machine-translated track from Blossom (`?lang=...`).
+  translation,
+
+  /// Embedded VTT content carried on the video payload (e.g. REST API).
+  embedded,
+
+  /// An explicit `text-track` reference (HTTP URL or Kind 39307 relay event).
+  ref,
+
+  /// Blossom automatic transcript (`https://media.divine.video/{sha256}/vtt`).
+  autoTranscript,
 }
 
 /// Outcome of a subtitle fetch: the cues plus why they are what they are.
@@ -54,6 +73,9 @@ class SubtitleFetchResult {
     this.status, {
     this.cues = const [],
     this.isMachineTranslated = false,
+    this.isBurnedIn = false,
+    this.ref,
+    this.source,
   });
 
   /// Classifies a [body] a source served as a subtitle track:
@@ -67,15 +89,23 @@ class SubtitleFetchResult {
   static SubtitleFetchResult? fromBody(
     String body, {
     bool isMachineTranslated = false,
+    SubtitleFetchSource? source,
   }) {
     if (!SubtitleService.isWebVtt(body)) return null;
     final cues = SubtitleService.parseVtt(body);
+    final isBurnedIn = SubtitleService.isBurnedIn(body);
     return cues.isEmpty
-        ? const SubtitleFetchResult(SubtitleFetchStatus.empty)
+        ? SubtitleFetchResult(
+            SubtitleFetchStatus.empty,
+            isBurnedIn: isBurnedIn,
+            source: source,
+          )
         : SubtitleFetchResult(
             SubtitleFetchStatus.available,
             cues: cues,
             isMachineTranslated: isMachineTranslated,
+            isBurnedIn: isBurnedIn,
+            source: source,
           );
   }
 
@@ -88,6 +118,32 @@ class SubtitleFetchResult {
 
   /// True only for a response verified against the translation contract.
   final bool isMachineTranslated;
+
+  /// Whether the video's picture shows the captions of this track as well.
+  ///
+  /// Without cues it is what a track said whose cues could not be used: one
+  /// that holds none, or an embedded copy older than the video's tracks. The
+  /// picture is the same for all of them.
+  final bool isBurnedIn;
+
+  /// The `text-track` reference that served [cues], or null when they came
+  /// from embedded content or a generated track. It can be a fallback track
+  /// in another language than the video's first one.
+  final String? ref;
+
+  /// Which layer of the fallback chain served [cues]. [fetchSubtitleCues]
+  /// leaves it null unless [status] is [SubtitleFetchStatus.available].
+  final SubtitleFetchSource? source;
+
+  /// This result, as served by the `text-track` reference [ref].
+  SubtitleFetchResult servedBy(String ref) => SubtitleFetchResult(
+    status,
+    cues: cues,
+    isMachineTranslated: isMachineTranslated,
+    isBurnedIn: isBurnedIn,
+    ref: ref,
+    source: SubtitleFetchSource.ref,
+  );
 }
 
 Duration _parseRetryAfter(Map<String, String> headers) {
@@ -121,10 +177,13 @@ Future<SubtitleFetchResult?> _fetchHttp(
   Uri url, {
   required void Function(String message) warn,
 }) async {
+  final loggedUrl = redactUriStringForLogs(url.toString());
   try {
     final response = await client.get(url);
     if (response.statusCode == 200) {
-      return SubtitleFetchResult.fromBody(_decodeVtt(response));
+      final track = SubtitleFetchResult.fromBody(_decodeVtt(response));
+      if (track == null) warn('Direct VTT at $loggedUrl is not WebVTT');
+      return track;
     }
     // Saved refs can point at the same generator Blossom fronts, so a direct
     // ref answers 202 while transcription runs. Report it rather than poll:
@@ -132,16 +191,16 @@ Future<SubtitleFetchResult?> _fetchHttp(
     if (response.statusCode == 202) {
       return const SubtitleFetchResult(SubtitleFetchStatus.processing);
     }
+    warn('Direct VTT fetch for $loggedUrl answered ${response.statusCode}');
   } catch (e) {
-    warn('Direct VTT fetch failed for $url: $e');
+    warn('Direct VTT fetch failed for $loggedUrl: $e');
   }
   return null;
 }
 
-Future<SubtitleFetchResult?> _fetchRelay(
-  NostrClient nostrClient,
-  String ref,
-) async {
+typedef _RelayCoordinate = ({int kind, String pubkey, String dTag});
+
+_RelayCoordinate? _parseRelayRef(String ref) {
   final parts = ref.split(':');
   if (parts.length < 3) return null;
 
@@ -151,16 +210,81 @@ Future<SubtitleFetchResult?> _fetchRelay(
   final pubkey = parts[1];
   // d-tag may contain colons (e.g. "subtitles:my-vine-id")
   final dTag = parts.sublist(2).join(':');
+  return (kind: kind, pubkey: pubkey, dTag: dTag);
+}
 
-  final events = await nostrClient.queryEvents(
+/// `isComplete` is false when the read did not finish or its event held no
+/// WebVTT: either way the ref may hold a track this read could not show.
+typedef _RelayFetchOutcome = ({SubtitleFetchResult? result, bool isComplete});
+
+/// Reads [ref]'s subtitle event for playback: the newest version among the
+/// events the read returned, cached ones included, even if a relay was silent.
+Future<SubtitleFetchResult?> _fetchRelay(
+  NostrClient nostrClient,
+  _RelayCoordinate coordinate,
+  String ref, {
+  required void Function(String message) warn,
+}) async {
+  // No `limit`: on a one-filter read the client keeps only the newest
+  // `created_at`, which would drop a same-second rival before the lowest-id
+  // tie-break below.
+  final read = await nostrClient.readEvents(
     [
-      Filter(kinds: [kind], authors: [pubkey], d: [dTag], limit: 1),
+      Filter(
+        kinds: [coordinate.kind],
+        authors: [coordinate.pubkey],
+        d: [coordinate.dTag],
+      ),
     ],
-    tempRelays: ['wss://relay.divine.video'],
+    tempRelays: const [AppConstants.defaultRelayUrl],
   );
+  if (read.events.isEmpty) return null;
+  final newest = read.events.reduce((a, b) {
+    if (b.createdAt != a.createdAt) {
+      return b.createdAt > a.createdAt ? b : a;
+    }
+    return b.id.compareTo(a.id) < 0 ? b : a;
+  });
+  return _relayTrack(newest.content, ref, warn: warn);
+}
 
-  if (events.isEmpty) return null;
-  return SubtitleFetchResult.fromBody(events.first.content);
+/// Reads [ref]'s subtitle event for the editor through
+/// [NostrClient.readCurrentVersion]: uncached, answered by every relay, and
+/// retried once on fresh connections.
+Future<_RelayFetchOutcome> _readCurrentRelayTrack(
+  NostrClient nostrClient,
+  _RelayCoordinate coordinate,
+  String ref, {
+  required void Function(String message) warn,
+}) async {
+  final current = await nostrClient.readCurrentVersion(
+    kind: coordinate.kind,
+    pubkey: coordinate.pubkey,
+    dTag: coordinate.dTag,
+    extraRelays: const [AppConstants.defaultRelayUrl],
+  );
+  switch (current) {
+    case CurrentVersionFound(:final event):
+      final track = _relayTrack(event.content, ref, warn: warn);
+      return (result: track, isComplete: track != null);
+    case CurrentVersionAbsent():
+      return (result: null, isComplete: true);
+    case CurrentVersionFailed():
+      warn('Could not read the current relay VTT for $ref');
+      return (result: null, isComplete: false);
+  }
+}
+
+SubtitleFetchResult? _relayTrack(
+  String content,
+  String ref, {
+  required void Function(String message) warn,
+}) {
+  final track = SubtitleFetchResult.fromBody(content);
+  if (track == null) {
+    warn('Relay VTT event for $ref did not contain valid WebVTT');
+  }
+  return track;
 }
 
 Future<SubtitleFetchResult?> _fetchBlossom({
@@ -175,7 +299,10 @@ Future<SubtitleFetchResult?> _fetchBlossom({
     final response = await client.get(vttUrl);
 
     if (response.statusCode == 200) {
-      return SubtitleFetchResult.fromBody(_decodeVtt(response));
+      return SubtitleFetchResult.fromBody(
+        _decodeVtt(response),
+        source: SubtitleFetchSource.autoTranscript,
+      );
     }
 
     if (response.statusCode == 202) {
@@ -218,12 +345,35 @@ Future<SubtitleFetchResult?> _fetchTranslation({
     return SubtitleFetchResult.fromBody(
       _decodeVtt(response),
       isMachineTranslated: true,
+      source: SubtitleFetchSource.translation,
     );
   } on Object catch (error) {
     warn('Translated VTT fetch failed for $sha256: $error');
     return null;
   }
 }
+
+String? _refContentHash(String? ref) {
+  if (ref == null) return null;
+  final segments = Uri.tryParse(ref)?.pathSegments ?? const <String>[];
+  final name = segments.isEmpty ? '' : segments.last.split('.').first;
+  return _contentHash.hasMatch(name) ? name.toLowerCase() : null;
+}
+
+/// Whether [embedded] captions are the file [primaryRef] names.
+///
+/// A Blossom ref names its file by SHA-256. The embedded copy can still
+/// contain earlier captions after the video is republished (#11250), so a
+/// mismatch makes readers try the file first. A ref that names no hash
+/// counts as matching.
+bool embeddedCaptionsMatchRef(String embedded, String? primaryRef) {
+  final expectedHash = _refContentHash(primaryRef);
+  if (expectedHash == null) return true;
+  return crypto.sha256.convert(utf8.encode(embedded)).toString() ==
+      expectedHash;
+}
+
+final _contentHash = RegExp(r'^[0-9a-fA-F]{64}$');
 
 /// Resolves subtitle cues with ordered fallback.
 ///
@@ -233,14 +383,25 @@ Future<SubtitleFetchResult?> _fetchTranslation({
 /// with an unmarked server transcript.
 ///
 /// Original strategy (first source with cues wins): embedded content, then
-/// HTTP/relay refs, then the plain Blossom URL with bounded transcription polling.
-/// [sourcePreference] can place refs before embedded content for the editor.
+/// HTTP/relay refs, then the plain Blossom URL with bounded transcription
+/// polling. Embedded content goes after the refs when its hash differs from the
+/// first ref's file hash ([embeddedCaptionsMatchRef]), or when
+/// [sourcePreference] places refs first for the editor.
+///
+/// Pass `false` for [allowAutoTranscriptFallback] from the subtitle editor
+/// (#9003). A video with `text-track` refs then never falls back to the
+/// automatic transcript at `https://media.divine.video/{sha256}/vtt`, its relay
+/// refs are read through [NostrClient.readCurrentVersion], and embedded content
+/// is used only when it matches the first ref's hash, or that ref names no hash
+/// and every ref read finished. Videos with no explicit `text-track` refs still
+/// load the automatic transcript for editing.
 ///
 /// A source that resolves to zero cues does not end the chain — the next
 /// source still gets a turn. When no source yields cues, the returned status
 /// says why: [SubtitleFetchStatus.processing] if any source reported the track
 /// is still being generated, [SubtitleFetchStatus.empty] if a track was served
-/// but held no cues, otherwise [SubtitleFetchStatus.unavailable].
+/// but held no cues and no editor ref read failed, otherwise
+/// [SubtitleFetchStatus.unavailable].
 ///
 /// Only a body carrying the WebVTT signature counts as a served track — see
 /// [SubtitleFetchResult.fromBody].
@@ -261,6 +422,7 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
   String? lang,
   SubtitleSourcePreference sourcePreference =
       SubtitleSourcePreference.embeddedFirst,
+  bool allowAutoTranscriptFallback = true,
   bool Function() isCancelled = _neverCancelled,
 }) async {
   const cancelled = SubtitleFetchResult(SubtitleFetchStatus.unavailable);
@@ -292,10 +454,13 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
 
   var sawProcessing = false;
   var sawEmpty = false;
+  var sawIncompleteRefRead = false;
+  var sawBurnedInMark = false;
 
   // Returns the result only when it carries cues; otherwise records why this
   // source came up short so the chain can continue and still explain itself.
   SubtitleFetchResult? accept(SubtitleFetchResult? result) {
+    if (result?.isBurnedIn ?? false) sawBurnedInMark = true;
     switch (result?.status) {
       case SubtitleFetchStatus.available:
         return result;
@@ -312,40 +477,97 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
 
   SubtitleFetchResult? embedded() {
     if (textTrackContent == null || textTrackContent.isEmpty) return null;
-    return SubtitleFetchResult.fromBody(textTrackContent);
+    return SubtitleFetchResult.fromBody(
+      textTrackContent,
+      source: SubtitleFetchSource.embedded,
+    );
   }
 
-  if (sourcePreference == SubtitleSourcePreference.embeddedFirst) {
+  final nonEmptyRefs = [
+    for (final ref in textTrackRefs)
+      if (ref.isNotEmpty) ref,
+  ];
+  final hasRefs = nonEmptyRefs.isNotEmpty;
+  final primaryRefHash = _refContentHash(nonEmptyRefs.firstOrNull);
+  final embeddedMatchesPrimaryHash =
+      textTrackContent != null &&
+      textTrackContent.isNotEmpty &&
+      primaryRefHash != null &&
+      crypto.sha256.convert(utf8.encode(textTrackContent)).toString() ==
+          primaryRefHash;
+  final embeddedIsCurrent =
+      textTrackContent == null ||
+      primaryRefHash == null ||
+      embeddedMatchesPrimaryHash;
+
+  if (sourcePreference == SubtitleSourcePreference.embeddedFirst &&
+      embeddedIsCurrent &&
+      (allowAutoTranscriptFallback || !hasRefs || embeddedMatchesPrimaryHash)) {
     final cues = accept(embedded());
     if (cues != null) return cues;
   }
 
-  for (final ref in textTrackRefs) {
+  final requireCompleteRefRead = !allowAutoTranscriptFallback;
+  for (final ref in nonEmptyRefs) {
     if (isCancelled()) return cancelled;
     final httpUrl = _parseHttpSubtitleUrl(ref);
     if (httpUrl != null) {
-      final cues = accept(await _fetchHttp(httpClient, httpUrl, warn: warn));
-      if (cues != null) return cues;
+      final fetched = await _fetchHttp(httpClient, httpUrl, warn: warn);
+      if (requireCompleteRefRead && fetched == null) {
+        sawIncompleteRefRead = true;
+      }
+      final cues = accept(fetched);
+      if (cues != null) return cues.servedBy(ref);
+      continue;
+    }
+
+    final coordinate = _parseRelayRef(ref);
+    if (coordinate == null) {
+      warn('Skipping unrecognised text-track ref $ref');
       continue;
     }
 
     if (nostrClient != null) {
       try {
-        final cues = accept(await _fetchRelay(nostrClient, ref));
-        if (cues != null) return cues;
+        final SubtitleFetchResult? served;
+        if (requireCompleteRefRead) {
+          final outcome = await _readCurrentRelayTrack(
+            nostrClient,
+            coordinate,
+            ref,
+            warn: warn,
+          );
+          if (!outcome.isComplete) sawIncompleteRefRead = true;
+          served = outcome.result;
+        } else {
+          served = await _fetchRelay(nostrClient, coordinate, ref, warn: warn);
+        }
+        final cues = accept(served);
+        if (cues != null) return cues.servedBy(ref);
       } catch (e) {
+        if (requireCompleteRefRead) {
+          sawIncompleteRefRead = true;
+        }
         warn('Relay VTT fetch failed for $ref: $e');
       }
+    } else if (requireCompleteRefRead) {
+      sawIncompleteRefRead = true;
     }
   }
 
-  if (sourcePreference == SubtitleSourcePreference.refsFirst) {
+  final canUseEmbeddedAfterRefs = allowAutoTranscriptFallback
+      ? sourcePreference == SubtitleSourcePreference.refsFirst ||
+            !embeddedIsCurrent
+      : embeddedIsCurrent &&
+            (!sawIncompleteRefRead || embeddedMatchesPrimaryHash);
+  if (canUseEmbeddedAfterRefs) {
     final cues = accept(embedded());
     if (cues != null) return cues;
   }
 
   if (isCancelled()) return cancelled;
-  if (sha256 != null && sha256.isNotEmpty) {
+  final canUseAutoTranscript = allowAutoTranscriptFallback || !hasRefs;
+  if (canUseAutoTranscript && sha256 != null && sha256.isNotEmpty) {
     final vttUrl = Uri.parse('https://media.divine.video/$sha256/vtt');
     try {
       final cues = accept(
@@ -362,9 +584,12 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
     }
   }
 
-  if (sawProcessing) {
-    return const SubtitleFetchResult(SubtitleFetchStatus.processing);
-  }
-  if (sawEmpty) return const SubtitleFetchResult(SubtitleFetchStatus.empty);
-  return const SubtitleFetchResult(SubtitleFetchStatus.unavailable);
+  return SubtitleFetchResult(
+    sawProcessing
+        ? SubtitleFetchStatus.processing
+        : sawEmpty && !sawIncompleteRefRead
+        ? SubtitleFetchStatus.empty
+        : SubtitleFetchStatus.unavailable,
+    isBurnedIn: sawBurnedInMark || (embedded()?.isBurnedIn ?? false),
+  );
 }

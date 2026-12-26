@@ -310,6 +310,21 @@ void main() {
       );
     });
 
+    test(
+      'local read health distinguishes empty state from quarantined choices',
+      () async {
+        final preferences = store();
+        expect(device(preferences: preferences).hasReadableLocalState, isTrue);
+        final key = 'account_state_divine:test-settings_${pubkey}_state';
+        await preferences.setString(key, '{unknown-choices');
+        final damaged = device(preferences: preferences);
+        expect(damaged.hasReadableLocalState, isFalse);
+        await damaged.setValue('unrelated-new-intent', true);
+        expect(damaged.hasReadableLocalState, isFalse);
+        expect(device(preferences: preferences).hasReadableLocalState, isFalse);
+      },
+    );
+
     group('setValue (unreadable journal recovery)', () {
       test(
         'failed quarantine is rolled back before journal replacement',

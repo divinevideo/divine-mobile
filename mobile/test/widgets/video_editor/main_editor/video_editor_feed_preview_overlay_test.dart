@@ -3,14 +3,14 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/caption_pill.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_feed_preview_overlay.dart';
@@ -19,6 +19,7 @@ import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/vine_bottom_nav.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
 
 class _MockTimelineOverlayBloc
     extends MockBloc<TimelineOverlayEvent, TimelineOverlayState>
@@ -50,10 +51,43 @@ void main() {
       ).thenReturn(const TimelineOverlayState());
     });
 
+    Widget buildOverlay({
+      NostrSessionReadiness? nostrSession,
+      bool isFeedPreviewVisible = true,
+      double targetAspectRatio = 9 / 16,
+      double? canvasAspectRatio,
+    }) => testProviderScope(
+      nostrSession: nostrSession,
+      mockProfileRepository: createMockProfileRepository(),
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => AdaptiveLayoutScope(child: child!),
+        home: Scaffold(
+          body: BlocProvider<TimelineOverlayBloc>.value(
+            value: timelineOverlayBloc,
+            // The source canvas can be taller than the final crop.
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: canvasAspectRatio ?? targetAspectRatio,
+                child: VideoEditorFeedPreviewOverlay(
+                  targetAspectRatio: targetAspectRatio,
+                  isFeedPreviewVisible: isFeedPreviewVisible,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     Future<void> pumpOverlay(
       WidgetTester tester, {
       Size screenSize = _screenSize,
-      bool largeScreenLayout = false,
+      NostrSessionReadiness? nostrSession,
+      bool isFeedPreviewVisible = true,
+      double targetAspectRatio = 9 / 16,
+      double? canvasAspectRatio,
     }) async {
       tester.view
         ..devicePixelRatio = _devicePixelRatio
@@ -64,48 +98,94 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        testProviderScope(
-          additionalOverrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(largeScreenLayout),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            builder: (context, child) => AdaptiveLayoutScope(child: child!),
-            home: Scaffold(
-              body: BlocProvider<TimelineOverlayBloc>.value(
-                value: timelineOverlayBloc,
-                // The editor canvas: a 9:16 video.
-                child: const Center(
-                  child: AspectRatio(
-                    aspectRatio: 9 / 16,
-                    child: VideoEditorFeedPreviewOverlay(
-                      targetAspectRatio: 9 / 16,
-                      isFeedPreviewVisible: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        buildOverlay(
+          targetAspectRatio: targetAspectRatio,
+          canvasAspectRatio: canvasAspectRatio,
+          nostrSession: nostrSession,
+          isFeedPreviewVisible: isFeedPreviewVisible,
         ),
       );
       await tester.pump();
     }
 
+    group('visibility', () {
+      testWidgets('builds no feed while the preview is hidden', (tester) async {
+        await pumpOverlay(tester, isFeedPreviewVisible: false);
+
+        expect(find.byType(VideoOverlayActions), findsNothing);
+      });
+
+      testWidgets('shows the feed once a layer is moved', (tester) async {
+        await pumpOverlay(tester, isFeedPreviewVisible: false);
+
+        await tester.pumpWidget(buildOverlay());
+        await tester.pump();
+
+        expect(find.byType(VideoOverlayActions), findsOneWidget);
+      });
+
+      testWidgets('keeps the feed while it fades out and drops it after', (
+        tester,
+      ) async {
+        await pumpOverlay(tester);
+
+        await tester.pumpWidget(buildOverlay(isFeedPreviewVisible: false));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(VideoOverlayActions), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoOverlayActions), findsNothing);
+      });
+
+      testWidgets('keeps the feed when a layer is moved again mid fade', (
+        tester,
+      ) async {
+        await pumpOverlay(tester);
+
+        await tester.pumpWidget(buildOverlay(isFeedPreviewVisible: false));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpWidget(buildOverlay());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoOverlayActions), findsOneWidget);
+      });
+    });
+
+    testWidgets('uses the session owner for the feed preview as soon as '
+        'the identity is known', (tester) async {
+      await pumpOverlay(
+        tester,
+        nostrSession: const NostrSessionReadiness.signedOut(),
+      );
+
+      final preview = find.byType(VideoOverlayActions);
+      expect(
+        tester.widget<VideoOverlayActions>(preview).video?.pubkey,
+        isEmpty,
+      );
+
+      final owner = testPubkeyFromSeed(1);
+      ProviderScope.containerOf(tester.element(preview))
+          .read(nostrSessionProvider.notifier)
+          .update(NostrSessionReadiness.identityKnown(pubkey: owner));
+      await tester.pump();
+
+      expect(tester.widget<VideoOverlayActions>(preview).video?.pubkey, owner);
+    });
+
     group('frame', () {
+      Finder feedFrame() => find
+          .descendant(
+            of: find.byType(FittedBox),
+            matching: find.byType(Stack),
+          )
+          .first;
+
       testWidgets('is the size the feed gives the video', (tester) async {
         await pumpOverlay(tester);
 
-        final frame = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.byType(Stack),
-        );
-
         expect(
-          tester.getSize(frame.first),
+          tester.getSize(feedFrame()),
           equals(
             Size(
               _screenSize.width,
@@ -115,44 +195,55 @@ void main() {
         );
       });
 
+      testWidgets('keeps the phone feed centered on a portrait video', (
+        tester,
+      ) async {
+        await pumpOverlay(tester);
+        final canvas = tester.getRect(
+          find.byType(VideoEditorFeedPreviewOverlay),
+        );
+        final frame = tester.getRect(feedFrame());
+        expect(frame.center, offsetMoreOrLessEquals(canvas.center));
+        expect(frame.height, closeTo(canvas.height, 0.001));
+      });
+
+      for (final sourceRatio in [1.0, 9 / 16]) {
+        testWidgets('maps the letterboxed square onto the visible crop '
+            'for a $sourceRatio source', (tester) async {
+          await pumpOverlay(
+            tester,
+            targetAspectRatio: 1,
+            canvasAspectRatio: sourceRatio,
+          );
+
+          final canvas = tester.getRect(
+            find.byType(VideoEditorFeedPreviewOverlay),
+          );
+          final frame = tester.getRect(feedFrame());
+          final square = Rect.fromCenter(
+            center: canvas.center,
+            width: canvas.shortestSide,
+            height: canvas.shortestSide,
+          );
+
+          // The feed leaves 37.5% of the spare height above the video.
+          expect(frame.left, closeTo(square.left, 0.001));
+          expect(frame.width, closeTo(square.width, 0.001));
+          expect(
+            frame.top + (frame.height - frame.width) * 0.375,
+            closeTo(square.top, 0.001),
+          );
+        });
+      }
+
       testWidgets('shows the feed of a phone held upright in a landscape '
           'window with the large-screen layouts', (tester) async {
-        await pumpOverlay(
-          tester,
-          screenSize: const Size(951, 669),
-          largeScreenLayout: true,
-        );
-
-        final frame = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.byType(Stack),
-        );
+        await pumpOverlay(tester, screenSize: const Size(951, 669));
 
         // A landscape frame would shrink to a strip across the 9:16 video.
         expect(
-          tester.getSize(frame.first),
+          tester.getSize(feedFrame()),
           equals(const Size(402, 874 - vineBottomNavBarHeight - _bottomInset)),
-        );
-      });
-
-      testWidgets('keeps the window-shaped frame in a landscape window with '
-          'the flag off', (tester) async {
-        const window = Size(951, 669);
-        await pumpOverlay(tester, screenSize: window);
-
-        final frame = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.byType(Stack),
-        );
-
-        expect(
-          tester.getSize(frame.first),
-          equals(
-            Size(
-              window.width,
-              window.height - vineBottomNavBarHeight - _bottomInset,
-            ),
-          ),
         );
       });
 

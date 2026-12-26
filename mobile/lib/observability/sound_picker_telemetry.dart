@@ -7,7 +7,7 @@ import 'package:analytics/analytics.dart';
 import 'package:openvine/observability/performance_operation.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:sounds_repository/sounds_repository.dart'
-    show SoundSearchRelays;
+    show SoundSearchRelays, SoundSearchSource;
 import 'package:unified_logger/unified_logger.dart';
 
 /// The sound picker's list tabs, as its load telemetry names them.
@@ -15,7 +15,7 @@ enum SoundPickerTab { forYou, popular, newest, mySounds }
 
 /// Where a picked sound came from: one of the picker's tabs, or a file the
 /// user imported.
-enum SoundPickSource { forYou, popular, newest, mySounds, imported }
+enum SoundPickSource { forYou, popular, newest, songs, mySounds, imported }
 
 /// How picking a sound ended.
 enum SoundPickOutcome {
@@ -40,10 +40,11 @@ enum SoundPickOutcome {
 ///
 /// * `surface_load` for [AnalyticsSurface.soundPicker], once per tab: the
 ///   time from the tab opening until its list first shows.
-/// * A `sound_search` Firebase Performance trace per relay search, from the
-///   debounced query until its results arrive. A search the relays did not
-///   answer, which the picker covers with cached matches, ends as
-///   `fallback`, so it never counts as a relay result.
+/// * A `sound_search` Firebase Performance trace per search, from the
+///   debounced query until its first page arrives, with the `source` that
+///   answered it: Funnelcake, or the relays it falls back to. A search the
+///   relays did not answer either, which the picker covers with cached
+///   matches, ends as `fallback`, so it never counts as a result.
 /// * A `sound_selected` Analytics event when a pick is attached, refused or
 ///   fails.
 ///
@@ -57,7 +58,7 @@ class SoundPickerTelemetry {
        _analytics = analytics,
        _performanceMonitor = performanceMonitor;
 
-  /// The Firebase Performance trace timing a relay search.
+  /// The Firebase Performance trace timing a search.
   static const searchTraceName = 'sound_search';
 
   /// The Analytics event reporting how a pick ended.
@@ -86,7 +87,7 @@ class SoundPickerTelemetry {
   /// Returns whether timing started.
   bool startTabLoad(SoundPickerTab tab, {required bool isFirstTab}) {
     if (_loadingTab == tab) return false;
-    _dismissTabLoad();
+    dismissTabLoad();
     if (_shownTabs.contains(tab)) return false;
     _loadingTab = tab;
     _surfaceTracker.startSurfaceLoad(
@@ -146,7 +147,7 @@ class SoundPickerTelemetry {
     );
   }
 
-  /// Starts timing a relay search. One still in flight is reported
+  /// Starts timing a search. One still in flight is reported
   /// abandoned: the user searched for something else before it answered.
   void startSearch() {
     abandonSearch();
@@ -156,20 +157,27 @@ class SoundPickerTelemetry {
       ..start();
   }
 
-  /// Reports that the search in flight answered with [resultCount] sounds,
-  /// and how the relays answered it.
+  /// Reports that the search in flight answered with [resultCount] sounds on
+  /// its first page, who answered it, and how the relays answered it.
   ///
-  /// Only an answer from the relays is `results` or `empty`. Otherwise the
-  /// sounds are cached matches standing in for one, and the search ends as
-  /// `fallback`, with [relays] as its `reason`.
-  void completeSearch(int resultCount, {required SoundSearchRelays relays}) {
-    final reason = _fallbackReason(relays);
+  /// An answer from Funnelcake or the relays is `results` or `empty`.
+  /// Otherwise the sounds are cached matches standing in for the relays, and
+  /// the search ends as `fallback`, with [relays] as its `reason`.
+  void completeSearch(
+    int resultCount, {
+    required SoundSearchSource source,
+    required SoundSearchRelays relays,
+  }) {
+    final reason = source == SoundSearchSource.funnelcake
+        ? null
+        : _fallbackReason(relays);
     _finishSearch(
       reason != null
           ? 'fallback'
           : resultCount == 0
           ? 'empty'
           : 'results',
+      source: source,
       reason: reason,
       resultCount: resultCount,
     );
@@ -205,11 +213,14 @@ class SoundPickerTelemetry {
   /// Ends whatever is still being timed: a loading tab as dismissed, a
   /// search in flight as abandoned.
   void dispose() {
-    _dismissTabLoad();
+    dismissTabLoad();
     abandonSearch();
   }
 
-  void _dismissTabLoad() {
+  /// Reports the tab being timed dismissed: the user left it before its list
+  /// showed. For leaving it for a tab that is not timed itself; [startTabLoad]
+  /// does this for one that is.
+  void dismissTabLoad() {
     if (_loadingTab == null) return;
     _loadingTab = null;
     unawaited(
@@ -220,14 +231,19 @@ class SoundPickerTelemetry {
     );
   }
 
-  void _finishSearch(String outcome, {String? reason, int? resultCount}) {
+  void _finishSearch(
+    String outcome, {
+    SoundSearchSource? source,
+    String? reason,
+    int? resultCount,
+  }) {
     final search = _search;
     if (search == null) return;
     _search = null;
     _searchStopwatch.stop();
     Log.info(
-      'Sound search: outcome=$outcome, reason=${reason ?? '-'}, '
-      'results=${resultCount ?? '-'}, '
+      'Sound search: outcome=$outcome, source=${source?.name ?? '-'}, '
+      'reason=${reason ?? '-'}, results=${resultCount ?? '-'}, '
       '${_searchStopwatch.elapsedMilliseconds}ms',
       name: 'SoundPickerTelemetry',
       category: LogCategory.ui,
@@ -235,6 +251,7 @@ class SoundPickerTelemetry {
     search.finish(
       attributes: {
         'outcome': outcome,
+        'source': ?source?.name,
         'reason': ?reason,
         if (resultCount != null) 'result_bucket': _resultBucket(resultCount),
       },
@@ -265,6 +282,7 @@ class SoundPickerTelemetry {
     SoundPickSource.forYou => 'for_you',
     SoundPickSource.popular => 'popular',
     SoundPickSource.newest => 'newest',
+    SoundPickSource.songs => 'songs',
     SoundPickSource.mySounds => 'my_sounds',
     SoundPickSource.imported => 'import',
   };

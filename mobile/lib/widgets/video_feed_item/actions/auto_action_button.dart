@@ -57,7 +57,8 @@ class AutoActionButton extends StatelessWidget {
                         Positioned(
                           left: 0,
                           top: 0,
-                          child: DivineIcon(
+                          child: ShadowedDivineIcon(
+                            shadows: const [],
                             icon: DivineIconName.play,
                             size: 20,
                             color: iconColor,
@@ -66,7 +67,8 @@ class AutoActionButton extends StatelessWidget {
                         Positioned(
                           left: 10,
                           top: 0,
-                          child: DivineIcon(
+                          child: ShadowedDivineIcon(
+                            shadows: const [],
                             icon: DivineIconName.play,
                             size: 20,
                             color: iconColor,

@@ -96,6 +96,7 @@ class RoomActivityRepository {
   final _summaries = <String, RoomActivitySummary>{};
   final _changes = StreamController<void>.broadcast();
   Timer? _activityTimer;
+  bool _foreground = true;
   bool _closed = false;
   Future<void>? _closing;
 
@@ -108,13 +109,45 @@ class RoomActivityRepository {
   // as current, allowing for a sender whose clock runs fast.
   static const int _maxFutureSkewSeconds = 15 * 60;
 
-  // How often summaries are rebuilt, so a quiet room's activity still ages
-  // out of the 24-hour window.
-  static const Duration _activityRefreshInterval = Duration(minutes: 1);
+  // A sender chooses its own created_at, and the web fires a wait longer
+  // than about 24 days at once, so a distant boundary is reached in steps.
+  static const int _maxDeadlineWaitSeconds = 7 * 24 * 60 * 60;
 
   Map<String, RoomActivitySummary> get summaries =>
       Map.unmodifiable(_summaries);
   Stream<void> get changes => _changes.stream;
+
+  /// Whether the last [setForeground] call put this in the foreground.
+  bool get foreground => _foreground;
+
+  /// Pauses deadline timers and change-driven refreshes in the background;
+  /// returning reconciles each started room. Never throws: a failure marks
+  /// only that room's summary.
+  Future<void> setForeground({required bool foreground}) async {
+    if (_closed || _foreground == foreground) return;
+    _foreground = foreground;
+    _activityTimer?.cancel();
+    _activityTimer = null;
+    await Future.wait<void>([
+      for (final source in _sources.values)
+        _setSourceForeground(source, foreground: foreground),
+    ]);
+  }
+
+  // Each room reconciles once its own purge settles, so a stalled room
+  // cannot hold back the other rooms' summaries.
+  Future<void> _setSourceForeground(
+    _ActivitySource source, {
+    required bool foreground,
+  }) async {
+    try {
+      await source.channel.repository.setForeground(foreground: foreground);
+      if (_closed || !foreground || !_foreground || !source.started) return;
+      await _refresh(source);
+    } on Object catch (error, stack) {
+      _failed(source, error, stack);
+    }
+  }
 
   /// Throws [ArgumentError] for a channel outside the catalog.
   ConcordRepository repositoryFor(String channelId) =>
@@ -155,11 +188,6 @@ class RoomActivityRepository {
     if (source.started) return Future.value();
     final starting = source.starting;
     if (starting != null) return starting;
-    _activityTimer ??= Timer.periodic(_activityRefreshInterval, (_) {
-      _sources.values
-          .where((source) => source.started)
-          .forEach(_refreshInBackground);
-    });
     return source.starting = _initialize(source).whenComplete(() {
       source.starting = null;
     });
@@ -168,11 +196,12 @@ class RoomActivityRepository {
   Future<void> _initialize(_ActivitySource source) async {
     source
       ..loading = true
-      ..loadFailed = false;
+      ..loadError = null;
     _publish(source);
     source.subscription ??= source.channel.repository.changes.listen(
       (_) => _refreshInBackground(source),
-      onError: (Object error, StackTrace stack) => _failed(source),
+      onError: (Object error, StackTrace stack) =>
+          _failed(source, error, stack),
     );
     try {
       final saved = await source.channel.store.get(source.readKey);
@@ -190,33 +219,33 @@ class RoomActivityRepository {
       );
       await source.channel.repository.waitForHistory();
       if (_closed) return;
-      if (source.loadFailed) {
-        throw StateError('Room history could not be loaded');
+      if (source.loadError case final failure?) {
+        Error.throwWithStackTrace(failure.error, failure.stackTrace);
       }
       source
         ..started = true
         ..loading = false;
       await _refresh(source);
-    } on Object {
-      _failed(source);
+    } on Object catch (error, stack) {
+      _failed(source, error, stack);
       rethrow;
     }
   }
 
-  void _failed(_ActivitySource source) {
+  void _failed(_ActivitySource source, Object error, StackTrace stack) {
     if (_closed) return;
     source
       ..started = false
       ..loading = false
-      ..loadFailed = true;
+      ..loadError ??= AsyncError(error, stack);
     _publish(source);
   }
 
   void _refreshInBackground(_ActivitySource source) {
-    if (_closed) return;
+    if (_closed || !_foreground) return;
     unawaited(
-      _refresh(source).catchError((Object _) {
-        _failed(source);
+      _refresh(source).catchError((Object error, StackTrace stack) {
+        _failed(source, error, stack);
       }),
     );
   }
@@ -256,6 +285,7 @@ class RoomActivityRepository {
               !pending.contains(message.id),
         )
         .toList();
+    source.nextBoundary = _nextBoundary(messages, now);
     // A sender chooses its own created_at, so a message dated further ahead
     // than clock drift explains cannot be the latest one or recent activity.
     final current = messages
@@ -281,9 +311,43 @@ class RoomActivityRepository {
       recentAuthors: List.unmodifiable(authors),
       historyLimited: source.historyLimited,
       loading: source.loading,
-      loadFailed: source.loadFailed,
+      loadFailed: source.loadError != null,
     );
     _notify();
+    _scheduleActivityRefresh();
+  }
+
+  // When a message next enters or ages out of _publish's windows.
+  static int? _nextBoundary(Iterable<ChatMessage> messages, int now) {
+    int? next;
+    for (final message in messages) {
+      final boundary = message.createdAt > now + _maxFutureSkewSeconds
+          ? message.createdAt - _maxFutureSkewSeconds
+          : message.createdAt + _recentWindowSeconds + 1;
+      if (boundary > now && (next == null || boundary < next)) {
+        next = boundary;
+      }
+    }
+    return next;
+  }
+
+  void _scheduleActivityRefresh() {
+    _activityTimer?.cancel();
+    _activityTimer = null;
+    if (_closed || !_foreground) return;
+    int? next;
+    for (final source in _sources.values.where((source) => source.started)) {
+      final boundary = source.nextBoundary;
+      if (boundary != null && (next == null || boundary < next)) {
+        next = boundary;
+      }
+    }
+    if (next == null) return;
+    final seconds = (next - _now()).clamp(0, _maxDeadlineWaitSeconds);
+    _activityTimer = Timer(Duration(seconds: seconds), () {
+      _activityTimer = null;
+      _sources.values.where((source) => source.started).forEach(_publish);
+    });
   }
 
   /// Durably records [messages] from others as read, starting the room first
@@ -352,8 +416,10 @@ class _ActivitySource {
   Set<String> readIds = {};
   bool started = false;
   bool loading = true;
-  bool loadFailed = false;
+  AsyncError? loadError;
   bool historyLimited = false;
+  // Computed by each publish so scheduling never re-folds a timeline.
+  int? nextBoundary;
   Future<void>? starting;
   Future<void> writes = Future.value();
   // Owned here and cancelled by RoomActivityRepository._closeSource.

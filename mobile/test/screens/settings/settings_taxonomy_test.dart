@@ -56,7 +56,10 @@ class _MockLanguagePreferenceService extends Mock
 class _MockAccountLabelService extends Mock implements AccountLabelService {}
 
 class _MockAgeVerificationService extends Mock
-    implements AgeVerificationService {}
+    implements AgeVerificationService {
+  @override
+  bool get isAwaitingAccountStatus => false;
+}
 
 class _MockContentFilterService extends Mock implements ContentFilterService {}
 
@@ -129,7 +132,8 @@ void main() {
     when(() => accountLabelService.accountLabels).thenReturn(<ContentLabel>{});
     when(() => accountLabelService.initialized).thenAnswer((_) async {});
     when(() => ageVerificationService.initialize()).thenAnswer((_) async {});
-    when(() => ageVerificationService.isAdultContentVerified).thenReturn(false);
+    when(() => ageVerificationService.isMatureContentVerified)
+        .thenReturn(false);
     when(() => contentFilterService.initialize()).thenAnswer((_) async {});
     for (final label in ContentLabel.values) {
       when(() => contentFilterService.getPreference(label))
@@ -159,6 +163,7 @@ void main() {
     authServiceProvider.overrideWithValue(authService),
     hasExpiredOAuthSessionProvider.overrideWithValue(false),
     currentAuthStateProvider.overrideWithValue(AuthState.unauthenticated),
+    registeredKeyConflictProvider.overrideWithValue(null),
     audioSharingPreferenceServiceProvider.overrideWithValue(
       audioSharingService,
     ),
@@ -251,9 +256,39 @@ void main() {
       await tester.scrollUntilVisible(
         updateAvailable,
         300,
-        scrollable: find.byType(Scrollable),
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(updateAvailable, findsOneWidget);
+    });
+
+    testWidgets('search indexes available controls only after typing', (
+      tester,
+    ) async {
+      await setStandardSurface(tester);
+      await tester.pumpWidget(wrap(const SettingsScreen()));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.enterText(
+        find.byType(TextField),
+        l10n.generalSettingsClosedCaptions,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(DivineListTile, l10n.generalSettingsClosedCaptions),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.settingsWhatYouSeeTitle), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField),
+        l10n.remixSettingAllowTitle,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsSearchNoResults), findsOneWidget);
     });
 
     testWidgets('Settings hub offers a Privacy & safety row', (tester) async {
@@ -267,7 +302,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(l10n.settingsPrivacySafetyTitle),
         120,
-        scrollable: find.byType(Scrollable),
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(find.text(l10n.settingsPrivacySafetyTitle), findsOneWidget);
     });

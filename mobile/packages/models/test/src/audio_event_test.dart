@@ -359,6 +359,82 @@ void main() {
       });
     });
 
+    group('isChangedFromOriginal', () {
+      AudioEvent described(String? description) => AudioEvent(
+        id: testHexId,
+        pubkey: testPubkey,
+        createdAt: 1700000000,
+        description: description,
+      );
+
+      test('is true when a line names what was edited', () {
+        expect(
+          described(
+            'Crypto\nCreated by Kevin MacLeod\n'
+            '${AudioEvent.editedLinePrefix}loudness normalized',
+          ).isChangedFromOriginal,
+          isTrue,
+        );
+      });
+
+      test('is true for an excerpt of a longer recording', () {
+        expect(
+          described(
+            'Elevator Music\n  ${AudioEvent.excerptLine}  ',
+          ).isChangedFromOriginal,
+          isTrue,
+        );
+      });
+
+      test('is false when no line says so', () {
+        expect(described(null).isChangedFromOriginal, isFalse);
+        expect(
+          described('Not Edited: just a caption').isChangedFromOriginal,
+          isFalse,
+        );
+      });
+    });
+
+    group('sourceForDisplay', () {
+      AudioEvent credited({String? source, String? creatorName}) => AudioEvent(
+        id: testHexId,
+        pubkey: testPubkey,
+        createdAt: 1700000000,
+        source: source,
+        creatorName: creatorName,
+      );
+
+      test('names the creator in place of a source link', () {
+        expect(
+          credited(
+            source: 'https://incompetech.com/music/royalty-free/',
+            creatorName: 'Kevin MacLeod (incompetech.com)',
+          ).sourceForDisplay,
+          equals('Kevin MacLeod (incompetech.com)'),
+        );
+      });
+
+      test('keeps a source that is not a link', () {
+        expect(
+          credited(
+            source: 'ThePauny via Freesound',
+            creatorName: 'ThePauny',
+          ).sourceForDisplay,
+          equals('ThePauny via Freesound'),
+        );
+      });
+
+      test('keeps a source link when no creator is named', () {
+        expect(
+          credited(
+            source: 'https://example.com/sound',
+            creatorName: ' ',
+          ).sourceForDisplay,
+          equals('https://example.com/sound'),
+        );
+      });
+    });
+
     group('fromBundledSound', () {
       test('creates AudioEvent from VineSound with correct fields', () {
         // Arrange
@@ -1415,6 +1491,199 @@ void main() {
         );
 
         expect(AudioEvent.fromJson(bundled.toJson()).linkedEventId, eventId);
+      });
+    });
+
+    group('a sound the app no longer ships', () {
+      final moved = movedBundledSounds['freesound_yay']!;
+      final listed = VineSound(
+        id: 'freesound_yay',
+        title: 'YAY!',
+        duration: const Duration(milliseconds: 4754),
+      );
+
+      /// The sound as a draft saved it while the app still shipped its file.
+      AudioEvent storedWithAsset({
+        String id = '${AudioEvent.bundledMarker}_freesound_yay',
+        String? url = 'asset://assets/sounds/yay.mp3',
+        String? originalUrl,
+        String? linkedEventId,
+        double duration = 4.762,
+        Duration startOffset = const Duration(milliseconds: 500),
+      }) => AudioEvent(
+        id: id,
+        pubkey: AudioEvent.bundledMarker,
+        createdAt: 0,
+        url: url,
+        mimeType: 'audio/mpeg',
+        originalUrl: originalUrl,
+        originalMimeType: originalUrl == null ? null : 'audio/mpeg',
+        linkedEventId: linkedEventId,
+        duration: duration,
+        startOffset: startOffset,
+        volume: 0.4,
+      );
+
+      /// "3, 2, 1, Fight!" as a draft saved it: the shipped file played
+      /// 5.662 s, its published copy 4.960 s.
+      AudioEvent storedFight({required Duration startOffset}) =>
+          storedWithAsset(
+            id: '${AudioEvent.bundledMarker}_freesound_321_fight',
+            url: 'asset://assets/sounds/three-two-one-fight.mp3',
+            duration: 5.662,
+            startOffset: startOffset,
+          );
+
+      test('plays its published copy from the manifest', () {
+        final sound = AudioEvent.fromBundledSound(listed);
+
+        expect(sound.isBundled, isTrue);
+        expect(sound.url, moved.url);
+        expect(sound.mimeType, 'audio/mp4');
+        expect(sound.assetPath, isNull);
+        expect(
+          sound.resolvedSource,
+          (kind: AudioSourceKind.network, path: moved.url),
+        );
+      });
+
+      test('references the event that publishes it', () {
+        final sound = AudioEvent.fromBundledSound(listed);
+
+        expect(sound.linkedEventId, moved.eventId);
+        expect(sound.attributionEventId, moved.eventId);
+      });
+
+      test('a stored asset address is read as the published copy', () {
+        final restored = AudioEvent.fromJson(storedWithAsset().toJson());
+
+        expect(restored.url, moved.url);
+        expect(restored.mimeType, 'audio/mp4');
+        expect(restored.attributionEventId, moved.eventId);
+        expect(restored.startOffset, const Duration(milliseconds: 500));
+        expect(restored.volume, 0.4);
+      });
+
+      test('a timeline copy of it is read as the published copy', () {
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(
+            id: '${AudioEvent.bundledMarker}_freesound_yay-1712345678_copy_9',
+          ).toJson(),
+        );
+
+        expect(restored.url, moved.url);
+        expect(restored.attributionEventId, moved.eventId);
+      });
+
+      test('a voice effect keeps its copy and is remade from the new one', () {
+        const processed = '/documents/voice_effect_audio/yay.m4a';
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(
+            // A placed track given a voice effect.
+            id:
+                '${AudioEvent.bundledMarker}_freesound_yay-1712345678'
+                '_fx1712345679000000',
+            url: processed,
+            originalUrl: 'asset://assets/sounds/yay.mp3',
+          ).toJson(),
+        );
+
+        expect(restored.url, processed);
+        expect(restored.originalUrl, moved.url);
+        expect(restored.originalMimeType, 'audio/mp4');
+        expect(restored.duration, 4.762);
+        expect(restored.attributionEventId, moved.eventId);
+        // Its effect can still be changed or removed.
+        expect(
+          restored.originalSource,
+          (kind: AudioSourceKind.network, path: moved.url),
+        );
+      });
+
+      test("takes the published copy's duration", () {
+        final restored = AudioEvent.fromJson(
+          storedFight(startOffset: const Duration(seconds: 1)).toJson(),
+        );
+
+        expect(restored.duration, 4.96);
+        expect(restored.startOffset, const Duration(seconds: 1));
+      });
+
+      test("pulls a start past the copy's latest start back to it", () {
+        final restored = AudioEvent.fromJson(
+          storedFight(startOffset: const Duration(milliseconds: 5100)).toJson(),
+        );
+
+        expect(restored.startOffset, const Duration(milliseconds: 4460));
+      });
+
+      test('keeps an event it was already tied to', () {
+        final other = 'c' * 64;
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(linkedEventId: other).toJson(),
+        );
+
+        expect(restored.url, moved.url);
+        expect(restored.linkedEventId, other);
+      });
+
+      test('leaves a sound the app still ships playing its file', () {
+        final stored = storedWithAsset(
+          id: '${AudioEvent.bundledMarker}_wednesday',
+          url: 'asset://assets/sounds/wednesday.mp3',
+        );
+
+        final restored = AudioEvent.fromJson(stored.toJson());
+
+        expect(restored.url, 'asset://assets/sounds/wednesday.mp3');
+        expect(restored.linkedEventId, isNull);
+      });
+
+      test('names no source for a bundled sound off the web', () {
+        expect(
+          storedWithAsset(url: 'content://media/yay.mp3').resolvedSource,
+          isNull,
+        );
+      });
+
+      test('names no source for a bundled sound at another web address', () {
+        expect(
+          storedWithAsset(url: 'https://example.com/yay.m4a').resolvedSource,
+          isNull,
+        );
+        expect(
+          storedWithAsset(
+            id: '${AudioEvent.bundledMarker}_wednesday',
+            url: 'https://example.com/wednesday.m4a',
+          ).resolvedSource,
+          isNull,
+        );
+      });
+
+      test('a stored web address other than its copy is read as the copy', () {
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(url: 'https://example.com/yay.m4a').toJson(),
+        );
+
+        expect(restored.url, moved.url);
+        expect(
+          restored.resolvedSource,
+          (kind: AudioSourceKind.network, path: moved.url),
+        );
+      });
+
+      test('a voice effect from another web address is remade from the '
+          'copy', () {
+        const processed = '/documents/voice_effect_audio/yay.m4a';
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(
+            url: processed,
+            originalUrl: 'https://example.com/yay.m4a',
+          ).toJson(),
+        );
+
+        expect(restored.url, processed);
+        expect(restored.originalUrl, moved.url);
       });
     });
 

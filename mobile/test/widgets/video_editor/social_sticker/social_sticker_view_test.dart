@@ -83,6 +83,78 @@ void main() {
       });
     });
 
+    group('crew', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      SocialStickerData crewOf(List<String> names) => SocialStickerData(
+        kind: SocialStickerKind.crew,
+        people: [
+          for (final (index, name) in names.indexed)
+            SocialStickerPerson(pubkey: '$index', name: name),
+        ],
+      );
+
+      Future<void> pumpCrew(
+        WidgetTester tester,
+        SocialStickerData data, {
+        double textScale = 1,
+      }) => tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+            child: Center(child: SocialStickerView(data: data)),
+          ),
+        ),
+      );
+
+      group('renders', () {
+        testWidgets('both names of a crew of two, on one line', (
+          tester,
+        ) async {
+          await pumpCrew(tester, crewOf(['Anna', 'Tom']));
+
+          expect(
+            find.text(l10n.videoEditorSocialStickerCrewNames('Anna', 'Tom')),
+            findsOneWidget,
+          );
+          expect(find.byType(StickerTextLine), findsOneWidget);
+        });
+
+        testWidgets('the first two names, and beneath them how many more', (
+          tester,
+        ) async {
+          await pumpCrew(tester, crewOf(['Anna', 'Tom', 'Lia', 'Max', 'Kim']));
+
+          final names = find.text(
+            l10n.videoEditorSocialStickerCrewNames('Anna', 'Tom'),
+          );
+          final others = find.text(l10n.videoEditorSocialStickerCrewOthers(3));
+          expect(names, findsOneWidget);
+          expect(others, findsOneWidget);
+          expect(
+            tester.getTopLeft(others).dy,
+            greaterThan(tester.getBottomLeft(names).dy - 1),
+          );
+        });
+
+        testWidgets('a pill the same size at any system font size', (
+          tester,
+        ) async {
+          final crew = crewOf(['Anna', 'Tom', 'Lia']);
+          await pumpCrew(tester, crew);
+          final regular = tester.getSize(find.byType(SocialStickerView));
+          await pumpCrew(tester, crew, textScale: 2);
+
+          expect(
+            tester.getSize(find.byType(SocialStickerView)),
+            equals(regular),
+          );
+        });
+      });
+    });
+
     group('countdown', () {
       late ValueNotifier<bool> layerCapture;
 

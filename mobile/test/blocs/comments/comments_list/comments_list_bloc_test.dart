@@ -29,6 +29,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(<Comment>[]);
+      registerFallbackValue(const Stream<Set<String>>.empty());
     });
 
     setUp(() {
@@ -40,20 +41,19 @@ void main() {
           rootAddressableId: any(named: 'rootAddressableId'),
           since: any(named: 'since'),
           onEose: any(named: 'onEose'),
+          includeVideoReplies: any(named: 'includeVideoReplies'),
         ),
       ).thenAnswer((_) => const Stream<Comment>.empty());
       when(
         () => mockCommentsRepository.watchCommentDeletions(
           rootEventId: any(named: 'rootEventId'),
+          commentAuthors: any(named: 'commentAuthors'),
           includeVideoReplies: any(named: 'includeVideoReplies'),
         ),
       ).thenAnswer((_) => const Stream<CommentDeletion>.empty());
       when(
         () => mockCommentsRepository.findAuthorDeletedComments(any()),
       ).thenAnswer((_) async => <String>{});
-      when(
-        () => mockCommentsRepository.stopWatchingComments(),
-      ).thenAnswer((_) async {});
     });
 
     Comment makeComment(
@@ -104,6 +104,181 @@ void main() {
       await bloc.close();
     });
 
+    group('CommentsRowsDisplayed', () {
+      final first = makeComment(validId('first'));
+      final second = makeComment(validId('second'));
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'backfill stays visible while Top can still rank once totals settle',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first},
+        ),
+        act: (bloc) async {
+          bloc.add(const CommentsRowsDisplayed());
+          await pumpEventQueue();
+          bloc.add(NewCommentsBatchReceived([second]));
+          await pumpEventQueue();
+          expect(
+            bloc.state.awaitsTopRanking(isLoadingVoteTotals: true),
+            isFalse,
+          );
+          expect(bloc.state.topOrder, isNull);
+          bloc.add(
+            CommentsTopOrderFrozen(
+              upvoteCounts: {first.id: 10},
+              downvoteCounts: const {},
+            ),
+          );
+        },
+        expect: () => [
+          isA<CommentsListState>().having(
+            (s) => s.hasDisplayedComments,
+            'exposed rows',
+            isTrue,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.commentsById.length,
+            'stream backfill',
+            2,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.topOrder,
+            'first settled ranking',
+            [first.id, second.id],
+          ),
+        ],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'switching sort after exposure does not reopen the initial loader',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first, second.id: second},
+          hasDisplayedComments: true,
+        ),
+        act: (bloc) async {
+          bloc.add(const CommentsSortModeChanged(CommentsSortMode.newest));
+          await pumpEventQueue();
+          bloc.add(
+            const CommentsSortModeChanged(CommentsSortMode.topEngagement),
+          );
+        },
+        expect: () => [
+          isA<CommentsListState>().having(
+            (s) => s.hasDisplayedComments,
+            'Recent retains exposure',
+            isTrue,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.awaitsTopRanking(isLoadingVoteTotals: true),
+            'Top remains visible',
+            isFalse,
+          ),
+        ],
+      );
+
+      for (final status in [
+        CommentsStatus.initial,
+        CommentsStatus.loading,
+        CommentsStatus.failure,
+      ]) {
+        blocTest<CommentsListBloc, CommentsListState>(
+          'ignores stale exposure while $status',
+          build: createBloc,
+          seed: () => CommentsListState(
+            status: status,
+            commentsById: {first.id: first},
+          ),
+          act: (bloc) => bloc.add(const CommentsRowsDisplayed()),
+          expect: () => <CommentsListState>[],
+        );
+      }
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'an empty result has not exposed rows',
+        build: createBloc,
+        seed: () => const CommentsListState(status: CommentsStatus.success),
+        act: (bloc) => bloc.add(const CommentsRowsDisplayed()),
+        expect: () => <CommentsListState>[],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'filtered-out rows do not count as exposed',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first},
+          moderation: CommentModeration(hiddenCommentIds: {first.id}),
+        ),
+        act: (bloc) => bloc.add(const CommentsRowsDisplayed()),
+        expect: () => <CommentsListState>[],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'revealing hidden rows keeps previously exposed comments visible',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first, second.id: second},
+          moderation: CommentModeration(hiddenCommentIds: {second.id}),
+          hasDisplayedComments: true,
+        ),
+        act: (bloc) => bloc.add(const HiddenCommentsVisibilityToggled()),
+        expect: () => [
+          isA<CommentsListState>()
+              .having((s) => s.shownCommentsById.length, 'revealed rows', 2)
+              .having(
+                (s) => s.awaitsTopRanking(isLoadingVoteTotals: true),
+                'no renewed loader',
+                isFalse,
+              ),
+        ],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'an explicit reload resets exposure until rows paint again',
+        setUp: () {
+          when(
+            () => mockCommentsRepository.loadComments(
+              rootEventId: any(named: 'rootEventId'),
+              rootEventKind: any(named: 'rootEventKind'),
+              rootAddressableId: any(named: 'rootAddressableId'),
+              limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
+            ),
+          ).thenAnswer(
+            (_) async => CommentThread(
+              rootEventId: validId('root'),
+              comments: [first, second],
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first},
+          hasDisplayedComments: true,
+        ),
+        act: (bloc) => bloc.add(const CommentsLoadRequested()),
+        expect: () => [
+          isA<CommentsListState>().having(
+            (s) => s.hasDisplayedComments,
+            'reload resets exposure',
+            isFalse,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.awaitsTopRanking(isLoadingVoteTotals: true),
+            'new load can await initial ranking',
+            isTrue,
+          ),
+        ],
+      );
+    });
+
     group('CommentsLoadRequested', () {
       blocTest<CommentsListBloc, CommentsListState>(
         'emits [loading, success] and threads rootAddressableId (#4478)',
@@ -121,6 +296,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) async => thread);
         },
@@ -143,6 +319,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: 'fake-addr',
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).called(1);
         },
@@ -157,6 +334,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenThrow(const LoadCommentsFailedException('boom'));
         },
@@ -184,6 +362,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenThrow(const LoadCommentsFailedException('boom'));
         },
@@ -226,7 +405,8 @@ void main() {
         'backfill comments',
         setUp: () {
           final liveController = StreamController<Comment>();
-          addTearDown(liveController.close);
+          // Not awaited: without a listener, close() never completes.
+          addTearDown(() => unawaited(liveController.close()));
           final loadCompleter = Completer<CommentThread>();
           final restComments = List.generate(
             50,
@@ -243,6 +423,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               since: any(named: 'since'),
               onEose: any(named: 'onEose'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) => liveController.stream);
           when(
@@ -251,6 +432,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) => loadCompleter.future);
 
@@ -271,14 +453,92 @@ void main() {
           });
         },
         build: createBloc,
-        act: (b) => b.add(const CommentsLoadRequested()),
-        // The live comment is handed over when the batch window closes.
-        wait: const Duration(milliseconds: 200),
+        act: (b) async {
+          // The live comment is handed over when the batch window closes.
+          final merged = b.stream.firstWhere(
+            (state) => state.commentsById.length == 51,
+          );
+          b.add(const CommentsLoadRequested());
+          await merged.timeout(const Duration(seconds: 10));
+        },
         verify: (b) {
           expect(b.state.commentsById.length, 51);
           expect(b.state.hasMoreContent, isTrue);
         },
       );
+
+      test('loads and watches video replies with the thread', () async {
+        final comment = makeComment(validId('c1'));
+        final videoReply = makeComment(
+          validId('video-reply'),
+          authorPubkey: validId('video-author'),
+          videoUrl: 'https://cdn.example.com/reply.mp4',
+        );
+        when(
+          () => mockCommentsRepository.loadComments(
+            rootEventId: any(named: 'rootEventId'),
+            rootEventKind: any(named: 'rootEventKind'),
+            rootAddressableId: any(named: 'rootAddressableId'),
+            limit: any(named: 'limit'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
+          ),
+        ).thenAnswer(
+          (_) async => CommentThread(
+            rootEventId: validId('root'),
+            comments: [comment, videoReply],
+            totalCount: 2,
+            commentCache: {comment.id: comment, videoReply.id: videoReply},
+          ),
+        );
+
+        final bloc = createBloc();
+        addTearDown(bloc.close);
+        bloc.add(const CommentsLoadRequested());
+        await expectLater(
+          bloc.stream,
+          emitsThrough(
+            isA<CommentsListState>().having(
+              (s) => s.status,
+              'status',
+              CommentsStatus.success,
+            ),
+          ),
+        );
+        await pumpEventQueue();
+
+        verify(
+          () => mockCommentsRepository.loadComments(
+            rootEventId: any(named: 'rootEventId'),
+            rootEventKind: any(named: 'rootEventKind'),
+            rootAddressableId: any(named: 'rootAddressableId'),
+            limit: any(named: 'limit'),
+            includeVideoReplies: true,
+          ),
+        ).called(1);
+        verify(
+          () => mockCommentsRepository.watchComments(
+            rootEventId: any(named: 'rootEventId'),
+            rootEventKind: any(named: 'rootEventKind'),
+            rootAddressableId: any(named: 'rootAddressableId'),
+            includeVideoReplies: true,
+            onEose: any(named: 'onEose'),
+          ),
+        ).called(1);
+        final deletionWatch = verify(
+          () => mockCommentsRepository.watchCommentDeletions(
+            rootEventId: any(named: 'rootEventId'),
+            commentAuthors: captureAny(named: 'commentAuthors'),
+            includeVideoReplies: true,
+          ),
+        );
+        deletionWatch.called(1);
+        final deletionAuthors =
+            deletionWatch.captured.single as Stream<Set<String>>;
+        expect(
+          await deletionAuthors.first,
+          unorderedEquals([comment.authorPubkey, videoReply.authorPubkey]),
+        );
+      });
 
       test('starts live watch after initial load populates comments', () async {
         final loadCompleter = Completer<CommentThread>();
@@ -289,6 +549,7 @@ void main() {
             rootEventKind: any(named: 'rootEventKind'),
             rootAddressableId: any(named: 'rootAddressableId'),
             limit: any(named: 'limit'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).thenAnswer((_) => loadCompleter.future);
 
@@ -313,6 +574,7 @@ void main() {
             rootAddressableId: any(named: 'rootAddressableId'),
             since: any(named: 'since'),
             onEose: any(named: 'onEose'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         );
 
@@ -340,6 +602,7 @@ void main() {
             rootAddressableId: any(named: 'rootAddressableId'),
             since: any(named: 'since'),
             onEose: any(named: 'onEose'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).called(1);
       });
@@ -382,6 +645,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) async => thread);
         },
@@ -400,6 +664,16 @@ void main() {
         verify: (b) {
           expect(b.state.commentsById.length, 2);
           expect(b.state.isLoadingMore, isFalse);
+          verify(
+            () => mockCommentsRepository.loadComments(
+              rootEventId: any(named: 'rootEventId'),
+              rootEventKind: any(named: 'rootEventKind'),
+              rootAddressableId: any(named: 'rootAddressableId'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).called(1);
         },
       );
 
@@ -438,6 +712,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenThrow(const LoadCommentsFailedException('boom'));
         },
@@ -466,6 +741,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) async => CommentThread.empty(validId('root')));
         },
@@ -496,6 +772,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) async => CommentThread.empty(validId('root')));
         },
@@ -539,6 +816,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: DateTime.fromMillisecondsSinceEpoch(1000),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).called(1);
         },
@@ -570,6 +848,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           );
         },
@@ -597,6 +876,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer(
             (_) async => CommentThread(
@@ -732,6 +1012,79 @@ void main() {
           );
           expect(b.state.scrollToCommentId, validId('confirmed'));
           // newCommentCount does NOT bump because this is a placeholder swap.
+          expect(b.state.newCommentCount, 0);
+        },
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'does not reconcile a sticker placeholder with a text-only echo',
+        build: createBloc,
+        seed: () {
+          final placeholder =
+              makeComment(
+                'pending_comment_999',
+                content: ':balloon_dog:',
+                authorPubkey: validId('me'),
+              ).copyWith(
+                emojiTags: [
+                  [
+                    'emoji',
+                    'balloon_dog',
+                    'https://example.com/balloon_dog.webp',
+                  ],
+                ],
+              );
+          return CommentsListState(
+            status: CommentsStatus.success,
+            commentsById: {placeholder.id: placeholder},
+          );
+        },
+        act: (b) => b.add(
+          NewCommentsBatchReceived([
+            makeComment(
+              validId('confirmed'),
+              content: ':balloon_dog:',
+              authorPubkey: validId('me'),
+            ),
+          ]),
+        ),
+        verify: (b) {
+          expect(
+            b.state.commentsById.keys,
+            containsAll([
+              'pending_comment_999',
+              validId('confirmed'),
+            ]),
+          );
+        },
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'fills missing emoji tags from the relay echo',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {
+            validId('c1'): makeComment(validId('c1'), content: ':balloon_dog:'),
+          },
+        ),
+        act: (b) => b.add(
+          NewCommentsBatchReceived([
+            makeComment(validId('c1'), content: ':balloon_dog:').copyWith(
+              emojiTags: [
+                [
+                  'emoji',
+                  'balloon_dog',
+                  'https://example.com/balloon_dog.webp',
+                ],
+              ],
+            ),
+          ]),
+        ),
+        verify: (b) {
+          expect(b.state.commentsById[validId('c1')]!.emojiTags, [
+            ['emoji', 'balloon_dog', 'https://example.com/balloon_dog.webp'],
+          ]);
           expect(b.state.newCommentCount, 0);
         },
       );
@@ -1239,6 +1592,7 @@ void main() {
             rootAddressableId: any(named: 'rootAddressableId'),
             since: any(named: 'since'),
             onEose: any(named: 'onEose'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).thenAnswer((_) => streamController.stream);
         when(
@@ -1247,6 +1601,7 @@ void main() {
             rootEventKind: any(named: 'rootEventKind'),
             rootAddressableId: any(named: 'rootAddressableId'),
             limit: any(named: 'limit'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).thenAnswer((_) async => CommentThread.empty(validId('root')));
 
@@ -1261,6 +1616,7 @@ void main() {
             rootAddressableId: any(named: 'rootAddressableId'),
             since: any(named: 'since'),
             onEose: any(named: 'onEose'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).called(1);
 
@@ -1268,23 +1624,36 @@ void main() {
         await bloc.close();
       });
 
-      test('stopWatchingComments is awaited in close()', () async {
+      test('stops watching comments when closed', () async {
+        final comments = StreamController<Comment>.broadcast();
+        addTearDown(comments.close);
+        when(
+          () => mockCommentsRepository.watchComments(
+            rootEventId: any(named: 'rootEventId'),
+            rootEventKind: any(named: 'rootEventKind'),
+            rootAddressableId: any(named: 'rootAddressableId'),
+            since: any(named: 'since'),
+            onEose: any(named: 'onEose'),
+            includeVideoReplies: true,
+          ),
+        ).thenAnswer((_) => comments.stream);
         when(
           () => mockCommentsRepository.loadComments(
             rootEventId: any(named: 'rootEventId'),
             rootEventKind: any(named: 'rootEventKind'),
             rootAddressableId: any(named: 'rootAddressableId'),
             limit: any(named: 'limit'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).thenAnswer((_) async => CommentThread.empty(validId('root')));
 
-        final bloc = createBloc();
-        bloc.add(const CommentsLoadRequested());
+        final bloc = createBloc()..add(const CommentsLoadRequested());
         await pumpEventQueue();
+        expect(comments.hasListener, isTrue);
 
         await bloc.close();
 
-        verify(() => mockCommentsRepository.stopWatchingComments()).called(1);
+        expect(comments.hasListener, isFalse);
       });
 
       test(
@@ -1298,6 +1667,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               since: any(named: 'since'),
               onEose: any(named: 'onEose'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) => streamController.stream);
           when(
@@ -1306,6 +1676,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((_) async => CommentThread.empty(validId('root')));
 
@@ -1415,6 +1786,7 @@ void main() {
         when(
           () => mockCommentsRepository.watchCommentDeletions(
             rootEventId: any(named: 'rootEventId'),
+            commentAuthors: any(named: 'commentAuthors'),
             includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).thenAnswer((_) => deletions.stream);
@@ -1424,6 +1796,7 @@ void main() {
             rootEventKind: any(named: 'rootEventKind'),
             rootAddressableId: any(named: 'rootAddressableId'),
             limit: any(named: 'limit'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
           ),
         ).thenAnswer(
           (_) async => CommentThread(
@@ -1461,6 +1834,38 @@ void main() {
 
         expect(deletions.hasListener, isFalse);
       });
+
+      test('watches requests by the authors of the listed comments', () async {
+        Stream<Set<String>>? commentAuthors;
+        when(
+          () => mockCommentsRepository.watchCommentDeletions(
+            rootEventId: any(named: 'rootEventId'),
+            commentAuthors: any(named: 'commentAuthors'),
+            includeVideoReplies: any(named: 'includeVideoReplies'),
+          ),
+        ).thenAnswer((invocation) {
+          commentAuthors =
+              invocation.namedArguments[#commentAuthors] as Stream<Set<String>>;
+          return deletions.stream;
+        });
+        final bloc = createBloc()..add(const CommentsLoadRequested());
+        addTearDown(bloc.close);
+        await pumpEventQueue();
+        final listed = <Set<String>>[];
+        final subscription = commentAuthors!.listen(listed.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(listed.last, equals({validId('a1')}));
+
+        bloc.add(
+          NewCommentsBatchReceived([
+            makeComment(validId('c2'), authorPubkey: validId('a2')),
+          ]),
+        );
+        await pumpEventQueue();
+
+        expect(listed.last, equals({validId('a1'), validId('a2')}));
+      });
     });
 
     group('author deletions found after loading', () {
@@ -1476,6 +1881,7 @@ void main() {
               rootEventKind: any(named: 'rootEventKind'),
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer(
             (_) async => CommentThread(
@@ -1522,6 +1928,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer(
             (_) async => CommentThread(
@@ -1662,6 +2069,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer(
             (_) async => CommentThread(
@@ -1742,6 +2150,7 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).thenAnswer((invocation) async {
             final page = invocation.namedArguments[#before] == null
@@ -1825,10 +2234,91 @@ void main() {
               rootAddressableId: any(named: 'rootAddressableId'),
               limit: any(named: 'limit'),
               before: any(named: 'before', that: isNotNull),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
             ),
           ).called(2);
         },
       );
+
+      group('asked for after the list opened', () {
+        CommentsListBloc opened() => CommentsListBloc(
+          commentsRepository: mockCommentsRepository,
+          rootEventId: validId('root'),
+          rootEventKind: 34236,
+          rootAuthorPubkey: validId('author'),
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'scrolls to a loaded comment and keeps what is loaded',
+          setUp: () => pages(olderPage: const [], totalCount: 1),
+          build: opened,
+          act: (b) async {
+            b.add(const CommentsLoadRequested());
+            await pumpEventQueue();
+            b.add(CommentsFocusRequested(newer.id));
+          },
+          verify: (b) {
+            expect(b.state.scrollToCommentId, equals(newer.id));
+            expect(b.state.pendingFocusCommentId, isNull);
+            expect(b.state.commentsById.keys, equals([newer.id]));
+            verify(
+              () => mockCommentsRepository.loadComments(
+                rootEventId: any(named: 'rootEventId'),
+                rootEventKind: any(named: 'rootEventKind'),
+                rootAddressableId: any(named: 'rootAddressableId'),
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                includeVideoReplies: any(named: 'includeVideoReplies'),
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'loads older comments until the comment is there',
+          setUp: () => pages(olderPage: [older], totalCount: 2),
+          build: opened,
+          act: (b) async {
+            b.add(const CommentsLoadRequested());
+            await pumpEventQueue();
+            b.add(CommentsFocusRequested(older.id));
+          },
+          verify: (b) {
+            expect(b.state.commentsById.keys, contains(older.id));
+            expect(b.state.scrollToCommentId, equals(older.id));
+            expect(b.state.pendingFocusCommentId, isNull);
+          },
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'stays where it is when the comment is gone',
+          setUp: () => pages(olderPage: const [], totalCount: 1),
+          build: opened,
+          act: (b) async {
+            b.add(const CommentsLoadRequested());
+            await pumpEventQueue();
+            b.add(CommentsFocusRequested(validId('deleted')));
+          },
+          verify: (b) {
+            expect(b.state.commentsById.keys, equals([newer.id]));
+            expect(b.state.scrollToCommentId, isNull);
+            expect(b.state.pendingFocusCommentId, isNull);
+          },
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'waits for the first load when asked before it ends',
+          setUp: () => pages(olderPage: const [], totalCount: 1),
+          build: opened,
+          act: (b) => b
+            ..add(const CommentsLoadRequested())
+            ..add(CommentsFocusRequested(newer.id)),
+          verify: (b) {
+            expect(b.state.scrollToCommentId, equals(newer.id));
+            expect(b.state.pendingFocusCommentId, isNull);
+          },
+        );
+      });
     });
   });
 }

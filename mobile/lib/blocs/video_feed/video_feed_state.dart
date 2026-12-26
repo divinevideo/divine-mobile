@@ -56,12 +56,11 @@ extension VideoFeedSourceTypeAnalytics on VideoFeedSourceType {
   /// ones.
   ///
   /// [VideoFeedSourceType.subscribedList] deliberately reports the bare `list`
-  /// rather than the list id, unlike the hashtag and search-query call sites
-  /// that pass their discriminating value. A list id is unbounded in
-  /// cardinality and closer to user data than a public hashtag is, and the
-  /// question this field answers — which of the home modes served the view —
-  /// is answered without it. [VideoFeedSourceType.peopleList] reports the bare
-  /// `peoplelist` for the same reason.
+  /// rather than the list id. A list id is unbounded in cardinality and close
+  /// to user data, and the question this field answers — which of the home
+  /// modes served the view — is answered without it.
+  /// [VideoFeedSourceType.peopleList] reports the bare `peoplelist` for the
+  /// same reason.
   String get analyticsTag => switch (this) {
     VideoFeedSourceType.forYou => 'foryou',
     VideoFeedSourceType.following => 'following',
@@ -320,6 +319,8 @@ final class VideoFeedBlocState extends Equatable {
     this.feedSessionRevision = 0,
     this.tuningActionSequence = 0,
     this.lastTuningAction,
+    this.seenVideosHidden = false,
+    this.includesSeenVideos = false,
     this.coordination = const VideoFeedCoordination(),
   }) : source =
            source ??
@@ -414,6 +415,17 @@ final class VideoFeedBlocState extends Equatable {
   /// stream while still letting identical consecutive swipes notify listeners.
   final int tuningActionSequence;
 
+  /// Whether the first page left out videos the viewer has already seen.
+  final bool seenVideosHidden;
+
+  /// Whether Following shows videos the viewer has already seen, as asked
+  /// from its caught-up state. Selecting another source turns it off.
+  final bool includesSeenVideos;
+
+  /// Whether the first page is empty only because every video it read had
+  /// been seen, not because nothing was posted or nobody is followed.
+  bool get isCaughtUp => isEmpty && seenVideosHidden && error == null;
+
   /// Whether data has been successfully loaded.
   bool get isLoaded => status == VideoFeedStatus.success;
 
@@ -477,6 +489,8 @@ final class VideoFeedBlocState extends Equatable {
     int? feedSessionRevision,
     int? tuningActionSequence,
     VideoFeedTuningAction? lastTuningAction,
+    bool? seenVideosHidden,
+    bool? includesSeenVideos,
     VideoFeedCoordination? coordination,
   }) {
     return VideoFeedBlocState(
@@ -503,6 +517,8 @@ final class VideoFeedBlocState extends Equatable {
       feedSessionRevision: feedSessionRevision ?? this.feedSessionRevision,
       tuningActionSequence: tuningActionSequence ?? this.tuningActionSequence,
       lastTuningAction: lastTuningAction ?? this.lastTuningAction,
+      seenVideosHidden: seenVideosHidden ?? this.seenVideosHidden,
+      includesSeenVideos: includesSeenVideos ?? this.includesSeenVideos,
     );
   }
 
@@ -526,6 +542,8 @@ final class VideoFeedBlocState extends Equatable {
     feedSessionRevision,
     tuningActionSequence,
     lastTuningAction,
+    seenVideosHidden,
+    includesSeenVideos,
     coordination,
   ];
 }
@@ -544,6 +562,7 @@ final class VideoFeedCoordination extends Equatable {
     this.paginationGeneration = 0,
     this.loadGeneration = 0,
     this.newVideosUntil,
+    this.classicsSliceFromSession = false,
   });
 
   final int sourceSelectionSequence;
@@ -566,6 +585,11 @@ final class VideoFeedCoordination extends Equatable {
   /// read was empty. Only meaningful while the source is New.
   final int? newVideosUntil;
 
+  /// Whether the Classics videos still on screen came from the adaptive
+  /// session that the account gate has since detached. Such a slice is
+  /// personalized, so it must not be persisted as the archive resume window.
+  final bool classicsSliceFromSession;
+
   VideoFeedCoordination copyWith({
     int? sourceSelectionSequence,
     Object? activeSourceSelection = _unchanged,
@@ -578,6 +602,7 @@ final class VideoFeedCoordination extends Equatable {
     int? paginationGeneration,
     int? loadGeneration,
     Object? newVideosUntil = _unchanged,
+    bool? classicsSliceFromSession,
   }) => VideoFeedCoordination(
     sourceSelectionSequence:
         sourceSelectionSequence ?? this.sourceSelectionSequence,
@@ -605,6 +630,8 @@ final class VideoFeedCoordination extends Equatable {
     newVideosUntil: identical(newVideosUntil, _unchanged)
         ? this.newVideosUntil
         : newVideosUntil as int?,
+    classicsSliceFromSession:
+        classicsSliceFromSession ?? this.classicsSliceFromSession,
   );
 
   static const _unchanged = Object();
@@ -622,5 +649,6 @@ final class VideoFeedCoordination extends Equatable {
     paginationGeneration,
     loadGeneration,
     newVideosUntil,
+    classicsSliceFromSession,
   ];
 }

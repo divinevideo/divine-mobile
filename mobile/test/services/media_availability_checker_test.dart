@@ -1,6 +1,8 @@
 // ABOUTME: Tests for MediaAvailabilityChecker — HEAD-based 404 confirmation
 // ABOUTME: used before permanently removing a video from all feeds.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -124,6 +126,21 @@ void main() {
 
         expect(result, isFalse);
         expect(calls, equals(0));
+      });
+
+      test('returns false when HEAD request times out', () async {
+        final neverCompletes = Completer<http.Response>();
+        final client = MockClient((_) => neverCompletes.future);
+        final checker = MediaAvailabilityChecker(
+          client: client,
+          timeout: const Duration(milliseconds: 20),
+        );
+
+        final result = await checker.isConfirmedMissing(
+          'https://example.com/stalled.mp4',
+        );
+
+        expect(result, isFalse);
       });
     });
   });

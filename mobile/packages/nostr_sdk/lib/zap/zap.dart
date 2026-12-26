@@ -33,14 +33,13 @@ class Zap {
 
   static String? getLnurlFromLud16(String lud16) {
     var link = getLud16LinkFromLud16(lud16);
-    List<int> data = utf8.encode(link!);
-    data = Nip19.convertBits(data, 8, 5, true);
+    return encodeLnurlLink(link!).toUpperCase();
+  }
 
-    var encoder = Bech32Encoder();
-    Bech32 input = Bech32("lnurl", data);
-    var lnurl = encoder.convert(input, 2000);
-
-    return lnurl.toUpperCase();
+  /// Encodes the resolved URL as the LNURL used in a zap request.
+  static String encodeLnurlLink(String url) {
+    final data = Nip19.convertBits(utf8.encode(url), 8, 5, true);
+    return Bech32Encoder().convert(Bech32("lnurl", data), 2000);
   }
 
   static Future<LnurlResponse?> getLnurlResponse(String link) async {

@@ -1,15 +1,18 @@
-// ABOUTME: Tests the social sticker cubit: who a mention may name, the typed
-// ABOUTME: hashtag and its limit, the link, the sound, countdown and poll.
+// ABOUTME: Tests the social sticker cubit: whom a mention or crew may name,
+// ABOUTME: the hashtag and its limit, the link, sound, countdown and poll.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show UserProfile;
+import 'package:models/models.dart'
+    show CuratedList, UserProfile, VideoStickerRegion;
 import 'package:openvine/blocs/video_editor/social_sticker/social_sticker_cubit.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+
+import '../../../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
@@ -17,13 +20,14 @@ class _MockContentBlocklistRepository extends Mock
 const _pubkey =
     'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
 
-UserProfile _profile({String pubkey = _pubkey}) => UserProfile(
-  pubkey: pubkey,
-  name: 'alice',
-  rawData: const {},
-  createdAt: DateTime(2026),
-  eventId: 'event',
-);
+UserProfile _profile({String pubkey = _pubkey, String name = 'alice'}) =>
+    UserProfile(
+      pubkey: pubkey,
+      name: name,
+      rawData: const {},
+      createdAt: DateTime(2026),
+      eventId: 'event',
+    );
 
 void main() {
   group(SocialStickerCubit, () {
@@ -98,6 +102,123 @@ void main() {
       );
     });
 
+    group('crew', () {
+      final anna = testPubkeyFromSeed(1);
+      final tom = testPubkeyFromSeed(2);
+      final lia = testPubkeyFromSeed(3);
+
+      SocialStickerData crewOf(List<String> pubkeys) => SocialStickerData(
+        kind: SocialStickerKind.crew,
+        people: [
+          for (final pubkey in pubkeys)
+            SocialStickerPerson(pubkey: pubkey, name: 'Someone'),
+        ],
+      );
+
+      List<String> pubkeysOf(SocialStickerState state) => [
+        for (final person in state.data.people) person.pubkey,
+      ];
+
+      test('starts without whoever on it the creator cannot mention', () {
+        when(() => blocklistRepository.hasBlockedUs(tom)).thenReturn(true);
+
+        final cubit = build(crewOf([anna, tom, lia]));
+        addTearDown(cubit.close);
+
+        expect(pubkeysOf(cubit.state), equals([anna, lia]));
+        expect(cubit.state.personBlocked, isTrue);
+      });
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'adds people after whoever is on it, and can be placed with two',
+        build: () => build(crewOf([anna])),
+        act: (cubit) => cubit.crewPersonAdded(_profile(pubkey: tom)),
+        expect: () => [
+          isA<SocialStickerState>()
+              .having(pubkeysOf, 'pubkeys', [anna, tom])
+              .having((s) => s.data.people.last.name, 'name', 'alice')
+              .having((s) => s.canConfirm, 'canConfirm', isTrue),
+        ],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'cannot be placed with one person',
+        build: () => build(crewOf([anna, tom])),
+        act: (cubit) => cubit.crewPersonRemoved(tom),
+        expect: () => [
+          isA<SocialStickerState>()
+              .having(pubkeysOf, 'pubkeys', [anna])
+              .having((s) => s.canConfirm, 'canConfirm', isFalse),
+        ],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'moves someone to another place on the crew',
+        build: () => build(crewOf([anna, tom, lia])),
+        act: (cubit) => cubit.crewPersonMoved(2, 0),
+        expect: () => [
+          isA<SocialStickerState>().having(pubkeysOf, 'pubkeys', [
+            lia,
+            anna,
+            tom,
+          ]),
+        ],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'stays as it is when someone is dropped back in their place',
+        build: () => build(crewOf([anna, tom])),
+        act: (cubit) => cubit.crewPersonMoved(1, 1),
+        expect: () => const <SocialStickerState>[],
+        verify: (cubit) => expect(pubkeysOf(cubit.state), equals([anna, tom])),
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'adds no one twice',
+        build: () => build(crewOf([anna, tom])),
+        act: (cubit) =>
+            cubit.crewPersonAdded(_profile(pubkey: anna.toUpperCase())),
+        expect: () => const <SocialStickerState>[],
+        verify: (cubit) => expect(pubkeysOf(cubit.state), equals([anna, tom])),
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'keeps the crew and flags a person who muted the creator',
+        setUp: () =>
+            when(() => blocklistRepository.hasMutedUs(lia)).thenReturn(true),
+        build: () => build(crewOf([anna, tom])),
+        act: (cubit) => cubit.crewPersonAdded(_profile(pubkey: lia)),
+        expect: () => [
+          isA<SocialStickerState>()
+              .having(pubkeysOf, 'pubkeys', [anna, tom])
+              .having((s) => s.personBlocked, 'personBlocked', isTrue),
+        ],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'adds no one past the most a crew can name',
+        build: () => build(
+          crewOf([
+            for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize; seed++)
+              testPubkeyFromSeed(seed),
+          ]),
+        ),
+        act: (cubit) => cubit.crewPersonAdded(
+          _profile(
+            pubkey: testPubkeyFromSeed(VideoStickerRegion.maxCrewSize + 1),
+          ),
+        ),
+        expect: () => const <SocialStickerState>[],
+        verify: (cubit) {
+          expect(cubit.state.isCrewFull, isTrue);
+          expect(
+            cubit.state.data.people,
+            hasLength(VideoStickerRegion.maxCrewSize),
+          );
+        },
+      );
+    });
+
     group('hashtagChanged', () {
       blocTest<SocialStickerCubit, SocialStickerState>(
         'keeps the hashtag the way it would be published',
@@ -157,6 +278,99 @@ void main() {
             build(const SocialStickerData(kind: SocialStickerKind.link)),
         act: (cubit) => cubit.linkChanged(url: 'not an address', title: 'x'),
         verify: (cubit) => expect(cubit.state.canConfirm, isFalse),
+      );
+    });
+
+    group('playlist', () {
+      final list = CuratedList(
+        id: 'recipes',
+        name: 'All my recipes',
+        videoEventIds: const [],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'points the playlist to the picked list, in the look it had',
+        build: () => build(
+          const SocialStickerData(
+            kind: SocialStickerKind.playlist,
+            style: InfoStickerStyle.brand,
+          ),
+        ),
+        act: (cubit) => cubit.playlistPicked(list, owner: _pubkey),
+        verify: (cubit) {
+          expect(
+            cubit.state.data.playlistAddress,
+            equals('30005:$_pubkey:recipes'),
+          );
+          expect(cubit.state.data.playlistTitle, equals('All my recipes'));
+          expect(cubit.state.data.style, equals(InfoStickerStyle.brand));
+          expect(cubit.state.canConfirm, isTrue);
+        },
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'points the playlist to the list just made',
+        build: () => build(
+          const SocialStickerData(kind: SocialStickerKind.playlist),
+        ),
+        act: (cubit) => cubit.playlistCreated(
+          before: [list],
+          after: [
+            list,
+            list.copyWith(id: 'soups', name: 'Soups'),
+          ],
+          owner: _pubkey,
+        ),
+        verify: (cubit) {
+          expect(
+            cubit.state.data.playlistAddress,
+            equals('30005:$_pubkey:soups'),
+          );
+          expect(cubit.state.data.playlistTitle, equals('Soups'));
+        },
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'leaves the playlist when no single public list was made',
+        build: () => build(
+          const SocialStickerData(kind: SocialStickerKind.playlist),
+        ),
+        act: (cubit) => cubit
+          ..playlistCreated(before: [list], after: [list], owner: _pubkey)
+          ..playlistCreated(
+            before: const [],
+            after: [
+              list,
+              list.copyWith(id: 'soups'),
+            ],
+            owner: _pubkey,
+          )
+          ..playlistCreated(
+            before: const [],
+            after: [list.copyWith(isPublic: false)],
+            owner: _pubkey,
+          ),
+        expect: () => const <SocialStickerState>[],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'shows the typed title, and cannot place a blank one',
+        build: () => build(
+          SocialStickerData.playlistOf(list, owner: _pubkey),
+        ),
+        act: (cubit) => cubit
+          ..playlistTitleChanged(' Soups ')
+          ..playlistTitleChanged('  '),
+        expect: () => [
+          isA<SocialStickerState>()
+              .having((s) => s.data.playlistTitle, 'title', 'Soups')
+              .having((s) => s.canConfirm, 'canConfirm', isTrue),
+          isA<SocialStickerState>()
+              .having((s) => s.data.playlistTitle, 'title', isEmpty)
+              .having((s) => s.canConfirm, 'canConfirm', isFalse),
+        ],
       );
     });
 

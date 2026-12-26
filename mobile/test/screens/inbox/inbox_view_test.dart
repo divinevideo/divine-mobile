@@ -27,6 +27,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
+import 'package:openvine/notifications/view/inbox_notifications_page.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -38,6 +39,8 @@ import 'package:openvine/screens/inbox/inbox_view.dart';
 import 'package:openvine/screens/inbox/message_requests/message_requests_page.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/message_requests_banner.dart';
 import 'package:openvine/screens/inbox/new_message_sheet.dart';
+import 'package:openvine/screens/inbox/widgets/conversation_action_tile.dart';
+import 'package:openvine/screens/inbox/widgets/conversation_actions_sheet.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_tile.dart';
 import 'package:openvine/screens/inbox/widgets/following_bar.dart';
 import 'package:openvine/screens/inbox/widgets/inbox_empty_state.dart';
@@ -50,6 +53,7 @@ import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/content_moderation_types.dart';
 import 'package:openvine/services/content_reporting_service.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
@@ -162,6 +166,8 @@ void main() {
       // no registered Scaffold silently queues SnackBars instead of showing
       // them. Opt in when the test asserts on one.
       bool wrapInScaffold = false,
+      bool isDesktopLayout = false,
+      VoidCallback? onLeaveMessages,
     }) {
       if (state != null) {
         whenListen(
@@ -208,12 +214,15 @@ void main() {
       );
 
       final baseInbox = textScaler == null
-          ? const InboxView()
+          ? InboxView(onLeaveMessages: onLeaveMessages)
           : MediaQuery(
               data: MediaQueryData(textScaler: textScaler),
-              child: const InboxView(),
+              child: InboxView(onLeaveMessages: onLeaveMessages),
             );
-      final inbox = wrapInScaffold ? Scaffold(body: baseInbox) : baseInbox;
+      final inbox = DesktopLayoutScope(
+        isActive: isDesktopLayout,
+        child: wrapInScaffold ? Scaffold(body: baseInbox) : baseInbox,
+      );
 
       return testMaterialApp(
         mockAuthService: mockAuthService,
@@ -245,6 +254,20 @@ void main() {
     }
 
     group('renders', () {
+      testWidgets(
+        'deliberately leaving the Messages pane cancels its pending tap',
+        (tester) async {
+          var exits = 0;
+          await tester.pumpWidget(buildSubject(onLeaveMessages: () => exits++));
+          await tester.pump();
+          await tester.tap(find.text('Messages').first);
+          await tester.pump();
+          await tester.tap(find.text('Notifications').first);
+          await tester.pump();
+          expect(exits, 1);
+        },
+      );
+
       testWidgets('renders $InboxSegmentedToggle', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pump();
@@ -522,6 +545,8 @@ void main() {
               lastMessageContent: null,
               lastMessageTimestamp: null,
               lastMessageSenderPubkey: null,
+              lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           },
@@ -1527,6 +1552,80 @@ void main() {
       });
     });
 
+    group('on the desktop layout', () {
+      final conversation = DmConversation(
+        id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+        participantPubkeys: const [currentPubkey, otherPubkey],
+        isGroup: false,
+        createdAt: nowUnix,
+        lastMessageContent: 'Hello',
+        lastMessageTimestamp: nowUnix,
+      );
+      final loaded = ConversationListState(
+        status: ConversationListStatus.loaded,
+        conversations: [conversation],
+        visibleConversations: [conversation],
+        hasMore: false,
+      );
+
+      testWidgets('opens on the conversations, with no toggle and no '
+          'notifications', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(state: loaded, isDesktopLayout: true),
+        );
+        await tester.pump();
+
+        expect(find.byType(ConversationTile), findsOneWidget);
+        expect(find.byType(InboxSegmentedToggle), findsNothing);
+        expect(
+          find.byType(InboxNotificationsPage, skipOffstage: false),
+          findsNothing,
+        );
+      });
+
+      testWidgets('stays on the conversations when the account changes', (
+        tester,
+      ) async {
+        final notifications = StreamController<int>();
+        addTearDown(notifications.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: loaded,
+            isDesktopLayout: true,
+            notificationStream: notifications.stream,
+          ),
+        );
+        await tester.pump();
+
+        mockAuthService.pubkey = otherPubkey;
+        notifications.add(1);
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          find.byKey(const ValueKey('messages-$otherPubkey')),
+          findsOneWidget,
+        );
+        expect(find.byType(ConversationTile), findsOneWidget);
+      });
+
+      testWidgets('keeps the conversations open when the window gets too '
+          'narrow for it', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(state: loaded, isDesktopLayout: true),
+        );
+        await tester.pump();
+        await tester.pumpWidget(buildSubject(state: loaded));
+        await tester.pump();
+
+        final toggle = tester.widget<InboxSegmentedToggle>(
+          find.byType(InboxSegmentedToggle),
+        );
+        expect(toggle.selected, InboxTab.messages);
+        expect(find.byType(ConversationTile), findsOneWidget);
+      });
+    });
+
     group('navigation', () {
       testWidgets('dispatches load more when conversation list scrolls', (
         tester,
@@ -2236,14 +2335,17 @@ void main() {
         String? lastMessageContent,
         bool isRead = true,
         bool isPersisted = false,
+        bool canDismiss = true,
       }) => PinnedSupport(
         isPersisted: isPersisted,
+        canDismiss: canDismiss,
         conversation: DmConversation(
           id: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
           participantPubkeys: const [currentPubkey, moderationPubkey],
           isGroup: false,
           createdAt: 0,
           lastMessageContent: lastMessageContent,
+          lastMessageTimestamp: lastMessageContent == null ? null : nowUnix,
           isRead: isRead,
         ),
       );
@@ -2546,18 +2648,17 @@ void main() {
           );
         });
 
-        testWidgets('names an untitled room for who is in it', (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
+        testWidgets("names an untitled room with its members' names", (
+          tester,
+        ) async {
           await openSheet(tester, groupConversation());
 
           expect(
             find.text(
-              l10n.inboxGroupConversationTitle(
-                UserProfile.defaultDisplayNameFor(peerA),
-                1,
-              ),
+              '${UserProfile.defaultDisplayNameFor(peerA)}, '
+              '${UserProfile.defaultDisplayNameFor(peerB)}',
             ),
-            findsWidgets,
+            findsOneWidget,
           );
         });
 
@@ -2959,6 +3060,44 @@ void main() {
         expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
       });
 
+      group('when its latest message is a file', () {
+        Widget searching(String query) => buildSubject(
+          state: ConversationListState(
+            status: ConversationListStatus.loaded,
+            conversations: [realConversation],
+            searchQuery: query,
+            hasMore: false,
+            pinnedSupport: supportPin(
+              lastMessageContent: DmFilePreview.audio.token,
+              isPersisted: true,
+            ),
+          ),
+        );
+
+        testWidgets('stays in a search for the words of its preview', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          const words = 'audio message';
+          expect(l10n.inboxFilePreviewAudio.toLowerCase(), contains(words));
+
+          await tester.pumpWidget(searching(words));
+          await openMessages(tester);
+
+          expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
+        });
+
+        testWidgets('leaves a search for the token its preview is stored '
+            'as', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await tester.pumpWidget(searching('dm-file-preview'));
+          await openMessages(tester);
+
+          expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
+        });
+      });
+
       testWidgets('stays in a search whose query matches the subtitle blurb '
           'it actually renders', (tester) async {
         final l10n = lookupAppLocalizations(const Locale('en'));
@@ -3170,7 +3309,7 @@ void main() {
           buildSubject(
             state: ConversationListState(
               status: ConversationListStatus.loaded,
-              pinnedSupport: supportPin(),
+              pinnedSupport: supportPin(canDismiss: false),
             ),
           ),
         );
@@ -3181,8 +3320,9 @@ void main() {
             .getSemanticsData();
         expect(data.label, contains(l10n.inboxSupportRowTitle));
         expect(data.flagsCollection.isButton, isTrue);
-        // Nothing is persisted yet, so there is no action sheet to open and
-        // the row must not advertise a long-press it cannot honour.
+        // Nothing is persisted yet and a protected minor may not dismiss the
+        // row, so there is no action sheet to open and the row must not
+        // advertise a long-press it cannot honour.
         expect(data.hasAction(SemanticsAction.longPress), isFalse);
       });
 
@@ -3205,6 +3345,300 @@ void main() {
           // The adopted thread carries the actions the ordinary row had before
           // the pin replaced it, so the affordance must be discoverable.
           expect(data.hasAction(SemanticsAction.longPress), isTrue);
+        },
+      );
+
+      for (final (name, peer, isPinned, isRead, isBlocked, isMinor, actions)
+          in [
+            (
+              'the empty support row',
+              moderationPubkey,
+              true,
+              null,
+              false,
+              false,
+              [ConversationAction.dismiss],
+            ),
+            (
+              'a read support chat',
+              moderationPubkey,
+              true,
+              true,
+              false,
+              false,
+              [ConversationAction.markRead, ConversationAction.dismiss],
+            ),
+            (
+              'an unread support chat',
+              moderationPubkey,
+              true,
+              false,
+              false,
+              false,
+              [ConversationAction.markRead],
+            ),
+            (
+              'a blocked support chat',
+              moderationPubkey,
+              false,
+              true,
+              true,
+              false,
+              [
+                ConversationAction.markRead,
+                ConversationAction.dismiss,
+                ConversationAction.block,
+              ],
+            ),
+            (
+              'a read chat with a retired moderation account',
+              kLegacyModerationPubkeys.first,
+              false,
+              true,
+              false,
+              false,
+              [
+                ConversationAction.markRead,
+                ConversationAction.dismiss,
+                ConversationAction.report,
+                ConversationAction.block,
+              ],
+            ),
+            (
+              'an unread chat with a retired moderation account',
+              kLegacyModerationPubkeys.first,
+              false,
+              false,
+              false,
+              false,
+              [
+                ConversationAction.markRead,
+                ConversationAction.report,
+                ConversationAction.block,
+              ],
+            ),
+            (
+              "a protected minor's chat with a retired moderation account",
+              kLegacyModerationPubkeys.first,
+              false,
+              true,
+              false,
+              true,
+              [
+                ConversationAction.markRead,
+                ConversationAction.report,
+                ConversationAction.block,
+              ],
+            ),
+            (
+              'an unread chat with anyone else',
+              otherPubkey,
+              false,
+              false,
+              false,
+              false,
+              ConversationAction.values,
+            ),
+          ]) {
+        testWidgets('$name has its own menu (#12038, #7381)', (tester) async {
+          final pin = supportPin(
+            isPersisted: isRead != null,
+            isRead: isRead ?? true,
+            canDismiss: isRead ?? true,
+            lastMessageContent: isRead == null ? null : 'Your video is back.',
+          );
+          final row = pin.conversation.copyWith(
+            participantPubkeys: [currentPubkey, peer],
+          );
+          final actionsCubit = _MockConversationActionsCubit();
+          final subject = buildSubject(
+            actionsCubit: actionsCubit,
+            state: ConversationListState(
+              status: ConversationListStatus.loaded,
+              pinnedSupport: isPinned ? pin : null,
+              conversations: [if (!isPinned) row],
+              visibleConversations: [if (!isPinned) row],
+              blockedConversations: [if (isBlocked) row],
+              filter: isBlocked ? InboxFilter.blocked : InboxFilter.all,
+              hasMore: false,
+            ),
+            additionalOverrides: [
+              isDmRestrictedProvider.overrideWithValue(isMinor),
+            ],
+          );
+          // After buildSubject, which stubs both to false.
+          when(() => actionsCubit.isBlocked(any())).thenReturn(isBlocked);
+          when(
+            () => actionsCubit.isRemovalProtected(any()),
+          ).thenReturn(isModerationAccount(peer));
+          await tester.pumpWidget(subject);
+          await openMessages(tester);
+
+          await tester.longPress(find.byType(ConversationTile));
+          await tester.pumpAndSettle();
+
+          expect(
+            tester
+                .widgetList<ConversationActionTile<ConversationAction>>(
+                  find.byType(ConversationActionTile<ConversationAction>),
+                )
+                .map((tile) => tile.result),
+            equals(actions),
+          );
+        });
+      }
+
+      testWidgets('offers Unblock by name on the empty support row of a '
+          'blocked account', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final actionsCubit = _MockConversationActionsCubit();
+        final subject = buildSubject(
+          actionsCubit: actionsCubit,
+          state: ConversationListState(
+            status: ConversationListStatus.loaded,
+            pinnedSupport: supportPin(),
+          ),
+        );
+        when(() => actionsCubit.isBlocked(moderationPubkey)).thenReturn(true);
+        await tester.pumpWidget(subject);
+        await openMessages(tester);
+
+        await tester.longPress(find.text(l10n.inboxSupportRowTitle));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.inboxRequestDismiss), findsOneWidget);
+        // The account's own profile would name it "Adjective Animal N".
+        expect(
+          find.text(l10n.inboxActionUnblock(l10n.inboxSupportRowTitle)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('dismisses the support row before there is a chat (#12038)', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final actionsCubit = _MockConversationActionsCubit();
+        final pin = supportPin();
+        Future<bool> dismiss() => actionsCubit.setDismissed(
+          pin.conversation.id,
+          dismissed: true,
+          participantPubkeys: const [currentPubkey, moderationPubkey],
+        );
+        when(dismiss).thenAnswer((_) async => true);
+        await tester.pumpWidget(
+          buildSubject(
+            wrapInScaffold: true,
+            actionsCubit: actionsCubit,
+            state: ConversationListState(
+              status: ConversationListStatus.loaded,
+              pinnedSupport: pin,
+            ),
+          ),
+        );
+        await openMessages(tester);
+
+        await tester.longPress(find.text(l10n.inboxSupportRowTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.inboxRequestDismiss));
+        await tester.pumpAndSettle();
+
+        verify(dismiss).called(1);
+      });
+
+      testWidgets('restores the support row from the Dismissed list (#12038)', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final actionsCubit = _MockConversationActionsCubit();
+        final row = supportPin().conversation.copyWith(isDismissed: true);
+        Future<bool> restore() => actionsCubit.setDismissed(
+          row.id,
+          dismissed: false,
+          participantPubkeys: const [currentPubkey, moderationPubkey],
+        );
+        when(restore).thenAnswer((_) async => true);
+        await tester.pumpWidget(
+          buildSubject(
+            wrapInScaffold: true,
+            actionsCubit: actionsCubit,
+            state: ConversationListState(
+              status: ConversationListStatus.loaded,
+              conversations: [row],
+              visibleConversations: [row],
+              filter: InboxFilter.dismissed,
+              hasMore: false,
+            ),
+          ),
+        );
+        await openMessages(tester);
+
+        expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
+        expect(find.text(l10n.inboxSupportRowSubtitle), findsOneWidget);
+        await tester.tap(find.text(l10n.inboxRequestRestore));
+        await tester.pumpAndSettle();
+
+        verify(restore).called(1);
+      });
+
+      testWidgets('a protected minor can restore an old moderation chat from '
+          'its menu (#12038)', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final actionsCubit = _MockConversationActionsCubit();
+        final row = supportPin(lastMessageContent: 'Your video is back.')
+            .conversation
+            .copyWith(
+              participantPubkeys: [
+                currentPubkey,
+                kLegacyModerationPubkeys.first,
+              ],
+              isDismissed: true,
+            );
+        final subject = buildSubject(
+          actionsCubit: actionsCubit,
+          state: ConversationListState(
+            status: ConversationListStatus.loaded,
+            conversations: [row],
+            visibleConversations: [row],
+            filter: InboxFilter.dismissed,
+            hasMore: false,
+          ),
+          additionalOverrides: [isDmRestrictedProvider.overrideWithValue(true)],
+        );
+        when(() => actionsCubit.isRemovalProtected(any())).thenReturn(true);
+        await tester.pumpWidget(subject);
+        await openMessages(tester);
+
+        await tester.longPress(find.byType(ConversationTile));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(ConversationActionTile<ConversationAction>),
+            matching: find.text(l10n.inboxRequestRestore),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets(
+        'keeps the filter buttons when every chat is dismissed (#12038)',
+        (tester) async {
+          await tester.pumpWidget(
+            buildSubject(
+              wrapInScaffold: true,
+              state: ConversationListState(
+                status: ConversationListStatus.loaded,
+                conversations: [
+                  supportPin().conversation.copyWith(isDismissed: true),
+                ],
+                hasMore: false,
+              ),
+            ),
+          );
+          await openMessages(tester);
+
+          expect(find.byType(InboxFilterChips), findsOneWidget);
         },
       );
 
@@ -3239,94 +3673,6 @@ void main() {
 
         expect(wordmarkFinder, findsNothing);
       });
-
-      testWidgets(
-        'long-press on an adopted thread opens the actions sheet labelled '
-        'Divine Moderation, never a generated profile name',
-        (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          await tester.pumpWidget(
-            buildSubject(
-              state: ConversationListState(
-                status: ConversationListStatus.loaded,
-                pinnedSupport: supportPin(
-                  isPersisted: true,
-                  lastMessageContent: 'We looked into your report',
-                ),
-              ),
-            ),
-          );
-          await openMessages(tester);
-
-          await tester.longPress(find.text(l10n.inboxSupportRowTitle));
-          await tester.pumpAndSettle();
-
-          // The pin replaced an ordinary row that had these actions; losing
-          // them on adoption is the regression this guards (#6388 review).
-          // Remove is the deliberate exception — see the sibling test below.
-          expect(
-            find.text(l10n.inboxActionBlock(l10n.inboxSupportRowTitle)),
-            findsOneWidget,
-          );
-          // Sourcing the sheet's name from kind-0 would label it with the
-          // deterministic "Adjective Animal N" fallback for this pubkey.
-          expect(
-            find.text(
-              l10n.inboxActionBlock(
-                UserProfile.defaultDisplayNameFor(moderationPubkey),
-              ),
-            ),
-            findsNothing,
-          );
-        },
-      );
-
-      // #8391: the arc #6971 -> #8302 made an enforcement notice unremovable
-      // in Message Requests, but the CURRENT-key notice never goes there — it
-      // is lifted into the pinned row, whose long-press offered "Remove
-      // conversation" through a cubit with no policy at all. Withdrawing the
-      // action is the deliberate reversal of the #6388-review expectation
-      // above: Report / Block still survive adoption, Remove does not,
-      // because removal is permanent and the notice is the user's only copy
-      // of why they were actioned.
-      testWidgets(
-        'withdraws Remove from the sheet for a protected moderation thread',
-        (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          final actionsCubit = _MockConversationActionsCubit();
-
-          await tester.pumpWidget(
-            buildSubject(
-              actionsCubit: actionsCubit,
-              state: ConversationListState(
-                status: ConversationListStatus.loaded,
-                pinnedSupport: supportPin(
-                  isPersisted: true,
-                  lastMessageContent: 'We looked into your report',
-                ),
-              ),
-            ),
-          );
-          when(
-            () => actionsCubit.isRemovalProtected(any()),
-          ).thenReturn(true);
-          await openMessages(tester);
-
-          await tester.longPress(find.text(l10n.inboxSupportRowTitle));
-          await tester.pumpAndSettle();
-
-          expect(find.text(l10n.inboxActionRemove), findsNothing);
-          // The safety actions the pin inherited are untouched.
-          expect(
-            find.text(l10n.inboxActionBlock(l10n.inboxSupportRowTitle)),
-            findsOneWidget,
-          );
-          expect(
-            find.text(l10n.inboxActionReport(l10n.inboxSupportRowTitle)),
-            findsOneWidget,
-          );
-        },
-      );
 
       // Defence in depth: if the action is reached anyway, the repository
       // still refuses, and a refusal must read as an explanation rather than
@@ -3416,17 +3762,20 @@ void main() {
         'keeps moderation safety actions named when the vanish lookup fails',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
+          final retiredPubkey = kLegacyModerationPubkeys.first;
+          final row = supportPin(lastMessageContent: 'We looked into it')
+              .conversation
+              .copyWith(participantPubkeys: [currentPubkey, retiredPubkey]);
           await tester.pumpWidget(
             buildSubject(
               state: ConversationListState(
                 status: ConversationListStatus.loaded,
-                pinnedSupport: supportPin(
-                  isPersisted: true,
-                  lastMessageContent: 'We looked into your report',
-                ),
+                conversations: [row],
+                visibleConversations: [row],
+                hasMore: false,
               ),
               additionalOverrides: [
-                profileVanishedSnapshotProvider(moderationPubkey).overrideWith(
+                profileVanishedSnapshotProvider(retiredPubkey).overrideWith(
                   (ref) => Future<bool>.error(StateError('database closed')),
                 ),
               ],

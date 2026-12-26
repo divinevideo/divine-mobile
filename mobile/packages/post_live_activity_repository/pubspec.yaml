@@ -13,7 +13,6 @@ dependencies:
   equatable: ^2.0.5
   nostr_sdk:
     path: ../nostr_sdk
-  shared_preferences: ^2.5.3
   unified_logger:
     path: ../unified_logger
 

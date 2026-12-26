@@ -3,7 +3,9 @@
 
 import 'dart:async';
 
+import 'package:divine_camera/divine_camera.dart' show DivineCamera;
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,8 @@ import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/sound_waveform/sound_waveform_bloc.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/collab_room/collab_room_providers.dart';
+import 'package:openvine/collab_room/view/collab_room_flow_scopes.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
@@ -19,6 +23,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/codec_heavy_surface_guard.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -30,20 +35,26 @@ import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/challenge_recording_gate.dart';
 import 'package:openvine/router/recorder_sound_selection.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/widgets/camera_permission_gate.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_shader.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_stop_motion_budget.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_stack.dart';
+import 'package:openvine/widgets/video_recorder/modes/sixty_seconds/video_recorder_sixty_seconds_explainer.dart';
+import 'package:openvine/widgets/video_recorder/modes/together/video_recorder_together_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/upload/video_recorder_upload_stack.dart';
+import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_bottom_bar.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -60,6 +71,8 @@ abstract final class CreationEntryPoint {
   static const quickAction = 'quick_action';
   static const postPublish = 'post_publish';
   static const editor = 'editor';
+  static const collabRoom = 'collab_room';
+  static const directMessage = 'direct_message';
 
   static String fromName(String? value) => switch (value) {
     direct ||
@@ -70,7 +83,9 @@ abstract final class CreationEntryPoint {
     addYours ||
     quickAction ||
     postPublish ||
-    editor => value!,
+    editor ||
+    collabRoom ||
+    directMessage => value!,
     _ => direct,
   };
 }
@@ -88,7 +103,9 @@ class VideoRecorderRoute extends ConsumerWidget {
     this.challengeRecordingId,
     this.fromEditor = false,
     this.cropGuideAspectRatio,
+    this.cropGuideShape = SplitScreenCellShape.rectangle,
     this.analyticsSession,
+    this.collabRoomId,
   });
 
   final String entryPoint;
@@ -99,21 +116,47 @@ class VideoRecorderRoute extends ConsumerWidget {
   /// Uses the return-to-caller controls for a library reaction capture.
   final bool fromEditor;
   final double? cropGuideAspectRatio;
+
+  /// The shape inside [cropGuideAspectRatio] the take is cut to.
+  final SplitScreenCellShape cropGuideShape;
   final CreationAnalyticsSession? analyticsSession;
+
+  /// The collaborative room whose part this recorder films, or `null`.
+  ///
+  /// The part's cell comes from [collabRoomPartProvider], which the room sets
+  /// before it opens the camera. Without it — a restored or hand-typed
+  /// location — the recorder opens as usual.
+  final String? collabRoomId;
 
   /// See [VideoRecorderView.autoRecord].
   final bool autoRecord;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final part = ref.watch(collabRoomPartProvider);
+    final collabPart = part != null && part.roomId == collabRoomId
+        ? part
+        : null;
     Widget view = VideoRecorderView(
       entryPoint: entryPoint,
       autoRecord: autoRecord,
       fromEditor: fromEditor,
       analyticsSession: analyticsSession,
+      collabPart: collabPart != null,
+      challengeRecording: challengeRecordingId != null,
     );
-    if (cropGuideAspectRatio case final ratio?) {
-      view = ClipCropGuide(aspectRatio: ratio, child: view);
+    if (collabPart != null) {
+      view = ClipCropGuide(
+        aspectRatio: collabPart.cellAspectRatio,
+        shape: collabPart.cellShape,
+        child: view,
+      );
+    } else if (cropGuideAspectRatio case final ratio?) {
+      view = ClipCropGuide(
+        aspectRatio: ratio,
+        shape: cropGuideShape,
+        child: view,
+      );
     }
     Widget recorder = _VideoRecorderBlocScope(
       analyticsSession: analyticsSession,
@@ -121,11 +164,24 @@ class VideoRecorderRoute extends ConsumerWidget {
           analyticsSession != null && entryPoint == CreationEntryPoint.library,
       child: CameraPermissionGate(child: view),
     );
+    // Wrapped as long as the part has its cell, finished or not, so ending
+    // the flow does not rebuild the recorder that is still animating out.
+    if (collabPart != null) {
+      recorder = CollabRoomPartFlowScope(part: collabPart, child: recorder);
+    }
     final recordingId = challengeRecordingId;
     {
       recorder = ChallengeRecordingGate(
         key: ValueKey(recordingId ?? 'unrelated-recording'),
         prepare: () async {
+          if (!fromEditor &&
+              (entryPoint == CreationEntryPoint.videoReply ||
+                  recordingId != null)) {
+            await ref
+                .read(videoEditorProvider.notifier)
+                .keepSeriesBeforeSingleVideo();
+            if (!ref.context.mounted) return;
+          }
           if (recordingId == null) {
             ref.read(videoEditorProvider.notifier).clearChallengeContext();
             return;
@@ -145,18 +201,23 @@ class VideoRecorderRoute extends ConsumerWidget {
       );
     }
     final selection = initialSound;
-    if (selection == null) return recorder;
-    return RecorderSoundSelectionGate(
-      selection: selection,
-      apply: (value) {
-        if (ref.read(authServiceProvider).currentPublicKeyHex !=
-            value.ownerPubkey) {
-          throw StateError('Recorder sound account changed');
-        }
-        ref
-            .read(videoEditorProvider.notifier)
-            .selectRecorderAudioTrack(value.sound);
-      },
+    if (selection != null) {
+      recorder = RecorderSoundSelectionGate(
+        selection: selection,
+        apply: (value) {
+          if (ref.read(authServiceProvider).currentPublicKeyHex !=
+              value.ownerPubkey) {
+            throw StateError('Recorder sound account changed');
+          }
+          ref
+              .read(videoEditorProvider.notifier)
+              .selectRecorderAudioTrack(value.sound);
+        },
+        child: recorder,
+      );
+    }
+    return ScreenFrameTraceScope(
+      screen: .recorder,
       child: recorder,
     );
   }
@@ -176,6 +237,7 @@ class VideoRecorderScreen extends ConsumerWidget {
     this.fromEditor = false,
     this.entryPoint = CreationEntryPoint.direct,
     this.cropGuideAspectRatio,
+    this.cropGuideShape = SplitScreenCellShape.rectangle,
   });
 
   /// Whether the screen is opened from the video editor.
@@ -190,6 +252,10 @@ class VideoRecorderScreen extends ConsumerWidget {
   /// split-screen cell's, when the editor records straight into one. `null`
   /// shows the whole frame.
   final double? cropGuideAspectRatio;
+
+  /// The shape inside [cropGuideAspectRatio] the take is cut to, such as the
+  /// circle of a round window.
+  final SplitScreenCellShape cropGuideShape;
 
   /// Route name for this screen.
   static const routeName = 'video-recorder';
@@ -209,6 +275,10 @@ class VideoRecorderScreen extends ConsumerWidget {
   /// Query parameter carrying the id of the challenge a take is recorded for.
   static const challengeRecordingQueryParameter = 'challenge_recording';
 
+  /// Query parameter carrying the id of the collaborative room whose part is
+  /// filmed.
+  static const collabRoomQueryParameter = 'collab_room';
+
   static String pathForEntryPoint(
     String entryPoint, {
     bool autoRecord = false,
@@ -227,14 +297,26 @@ class VideoRecorderScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final view = VideoRecorderView(
-      fromEditor: fromEditor,
-      entryPoint: entryPoint,
+    final part = fromEditor ? ref.watch(collabRoomPartProvider) : null;
+    final collabPart = part?.isActive ?? false;
+    final view = ScreenFrameTraceScope(
+      screen: .recorder,
+      child: VideoRecorderView(
+        fromEditor: fromEditor,
+        entryPoint: entryPoint,
+        collabPart: collabPart,
+      ),
     );
     return _VideoRecorderBlocScope(
       child: switch (cropGuideAspectRatio) {
         final aspectRatio? => ClipCropGuide(
           aspectRatio: aspectRatio,
+          shape: cropGuideShape,
+          child: view,
+        ),
+        null when collabPart => ClipCropGuide(
+          aspectRatio: part!.cellAspectRatio,
+          shape: part.cellShape,
           child: view,
         ),
         null => view,
@@ -332,6 +414,14 @@ class _VideoRecorderBlocScope extends ConsumerWidget {
             session: analyticsSession,
           ),
         ),
+        // The watch remotes that mirror the recorder: the Apple Watch app on
+        // iOS and the Wear OS app on Android.
+        publishRemoteRecorderState:
+            !kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.iOS ||
+                    defaultTargetPlatform == TargetPlatform.android)
+            ? DivineCamera.instance.updateRemoteRecorderState
+            : null,
         liveChromaKeySupported: ChromaKeyShader.isBackendSupported,
       ),
       child: child,
@@ -349,6 +439,8 @@ class VideoRecorderView extends ConsumerStatefulWidget {
     this.entryPoint = CreationEntryPoint.direct,
     this.autoRecord = false,
     this.analyticsSession,
+    this.collabPart = false,
+    this.challengeRecording = false,
   });
 
   /// Whether the screen is opened from the video editor.
@@ -356,6 +448,14 @@ class VideoRecorderView extends ConsumerStatefulWidget {
 
   final String entryPoint;
   final CreationAnalyticsSession? analyticsSession;
+
+  /// Whether the recorder films someone's part of a collaborative room: no
+  /// mode wheel, no autosaved session offered back, and the part capped at
+  /// the post length.
+  final bool collabPart;
+
+  /// A challenge entry is submitted for a single published video.
+  final bool challengeRecording;
 
   /// Opens in capture mode and starts recording as soon as the camera is
   /// ready — the bottom-nav hold-to-record shortcut.
@@ -391,7 +491,11 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
 
   void _onRecorderPop(bool didPop, Object? result) {
     if (didPop) {
-      if (!widget.fromEditor) discardRecorderSession(ref);
+      // A room part never autosaves, so the autosave slot holds the user's
+      // own unfinished work, whatever the editor's flag says: keep it.
+      if (!widget.fromEditor) {
+        discardRecorderSession(ref, keepAutosavedDraft: widget.collabPart);
+      }
       return;
     }
     if (!_isLibraryReaction || _reactionExitResult != null) return;
@@ -458,6 +562,15 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
   /// then show the one-time prompt and offer an autosaved session back.
   Future<void> _openRecorder() async {
     _pauseBackgroundPlayback();
+    // Hold remote input across startup, including the gaps before the
+    // education and recovery sheets have taken their own pause.
+    await showWithRemoteRecordPaused(
+      context.read<VideoRecorderBloc>(),
+      _initializeAndOfferRecovery,
+    );
+  }
+
+  Future<void> _initializeAndOfferRecovery() async {
     final autoStartRecording =
         widget.autoRecord && await _opensStraightToPreview();
     if (!mounted) return;
@@ -469,16 +582,41 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
     // next.
     AudioSelectionBottomSheet.preload(ref);
     await _maybeShowWhySixSeconds();
-    // An auto-recording open already found nothing to offer.
-    // A Library reaction has already retained the previous session.
-    if (!mounted || autoStartRecording || _isLibraryReaction) return;
-    await offerAutosavedSession(context, ref, openEditorOnRestore: true);
+    // A recorder that reopens on the 60s tab never reports a change to it.
+    if (mounted &&
+        context.read<VideoRecorderBloc>().state.recorderMode ==
+            VideoRecorderMode.sixtySeconds) {
+      await _explainSixtySeconds();
+    }
+    // An auto-recording open already found nothing to offer, a Library
+    // reaction has already retained the previous session, and a room part is
+    // a session of its own.
+    if (!mounted ||
+        autoStartRecording ||
+        _isLibraryReaction ||
+        widget.collabPart) {
+      return;
+    }
+    await offerAutosavedSession(
+      context,
+      ref,
+      openEditorOnRestore: true,
+      includeSeries: !widget.challengeRecording,
+    );
   }
 
   /// The mode the open asks the bloc for, or `null` to restore the
-  /// last-used one. The hold-to-record shortcut always opens in capture mode.
+  /// last-used one. The hold-to-record shortcut always opens in capture mode,
+  /// and so do a challenge and a video reply instead of 60s: neither can be a
+  /// series.
   VideoRecorderMode? get _requestedRecorderMode =>
-      widget.autoRecord ? VideoRecorderMode.capture : null;
+      widget.autoRecord ||
+          widget.collabPart ||
+          ((widget.challengeRecording ||
+                  ref.read(videoReplyContextProvider) != null) &&
+              _lastUsedRecorderMode == VideoRecorderMode.sixtySeconds)
+      ? VideoRecorderMode.capture
+      : null;
 
   /// The persisted last-used mode, which a plain open restores.
   VideoRecorderMode get _lastUsedRecorderMode => VideoRecorderMode.fromName(
@@ -528,15 +666,26 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
     if (!mounted) return;
 
     final navigator = Navigator.of(context);
-    await VineBottomSheetPrompt.show(
-      context: context,
-      sticker: .videoClapBoard,
-      title: context.l10n.videoRecorderWhySixSecondsTitle,
-      subtitle: context.l10n.videoRecorderWhySixSecondsSubtitle,
-      secondaryButtonText: context.l10n.videoRecorderWhySixSecondsButton,
-      onSecondaryPressed: navigator.pop,
+    await showWithRemoteRecordPaused(
+      context.read<VideoRecorderBloc>(),
+      () => VineBottomSheetPrompt.show<void>(
+        context: context,
+        sticker: .videoClapBoard,
+        title: context.l10n.videoRecorderWhySixSecondsTitle,
+        subtitle: context.l10n.videoRecorderWhySixSecondsSubtitle,
+        secondaryButtonText: context.l10n.videoRecorderWhySixSecondsButton,
+        onSecondaryPressed: navigator.pop,
+      ),
     );
   }
+
+  /// Explains the 60s mode the first time this device opens it.
+  Future<void> _explainSixtySeconds() =>
+      VideoRecorderSixtySecondsExplainer.maybeShow(
+        context,
+        prefs: ref.read(sharedPreferencesProvider),
+        bloc: context.read<VideoRecorderBloc>(),
+      );
 
   /// Initialize camera.
   ///
@@ -558,6 +707,7 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
         fromEditor: widget.fromEditor,
         recorderMode: recorderMode,
         autoStartRecording: autoStartRecording,
+        collabPart: widget.collabPart,
       ),
     );
   }
@@ -649,12 +799,6 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final bloc = context.read<VideoRecorderBloc>();
-    // The Upload tab keeps the camera paused; coming back to the app must not
-    // restart it behind the static explainer.
-    if (state == AppLifecycleState.resumed &&
-        bloc.state.recorderMode == VideoRecorderMode.upload) {
-      return;
-    }
     bloc.add(VideoRecorderAppLifecycleChanged(state));
   }
 
@@ -684,6 +828,27 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
         context.select(
           (VideoRecorderBloc bloc) => _reactionTakeInFlight(bloc.state),
         );
+    // The watch remote mirrors the clip budget, and clips are also added,
+    // deleted and restored without the recorder bloc changing state.
+    ref.listen(
+      clipManagerProvider.select(
+        (clips) => (
+          clips.totalDuration,
+          clips.activeRecordingDuration == Duration.zero,
+        ),
+      ),
+      (_, _) => context.read<VideoRecorderBloc>().addIfOpen(
+        const VideoRecorderRemoteStateRefreshRequested(),
+      ),
+    );
+    // A selected sound turns the remote off, and it can change without the
+    // recorder bloc changing state.
+    ref.listen(
+      videoEditorProvider.select((editor) => editor.selectedSound != null),
+      (_, _) => context.read<VideoRecorderBloc>().addIfOpen(
+        const VideoRecorderRemoteStateRefreshRequested(),
+      ),
+    );
     return BlocProvider<SoundWaveformBloc>(
       // Eager: the create factory installs the selected-sound listener that
       // drives waveform extraction. The only consumer (capture's audio
@@ -712,15 +877,27 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
             state.recorderMode,
             session: widget.analyticsSession,
           );
-          if (state.recorderMode == VideoRecorderMode.upload) {
-            context.read<VideoRecorderBloc>().add(
-              const VideoRecorderAppLifecycleChanged(AppLifecycleState.paused),
+          if (state.recorderMode == VideoRecorderMode.sixtySeconds) {
+            runDetached(
+              _explainSixtySeconds(),
+              'explain the 60s mode',
+              logName: 'VideoRecorderScreen',
+              category: LogCategory.video,
             );
-          } else if (previous == VideoRecorderMode.upload) {
+          }
+          if (!state.recorderMode.recordsVideo) {
+            context.read<VideoRecorderBloc>().add(
+              const VideoRecorderAppLifecycleChanged(
+                AppLifecycleState.paused,
+                isTabTransition: true,
+              ),
+            );
+          } else if (previous != null && !previous.recordsVideo) {
             if (state.isCameraInitialized) {
               context.read<VideoRecorderBloc>().add(
                 const VideoRecorderAppLifecycleChanged(
                   AppLifecycleState.resumed,
+                  isTabTransition: true,
                 ),
               );
             } else {
@@ -737,7 +914,11 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
             canPop: !reactionTakeInFlight,
             onPopInvokedWithResult: _onRecorderPop,
             child: _ScreenFlashTheme(
-              child: _VideoRecorderScaffold(fromEditor: widget.fromEditor),
+              child: _VideoRecorderScaffold(
+                fromEditor: widget.fromEditor,
+                lockedMode: widget.fromEditor || widget.collabPart,
+                allowSeries: !widget.challengeRecording,
+              ),
             ),
           ),
         ),
@@ -781,9 +962,18 @@ class _ScreenFlashTheme extends StatelessWidget {
 }
 
 class _VideoRecorderScaffold extends StatelessWidget {
-  const _VideoRecorderScaffold({required this.fromEditor});
+  const _VideoRecorderScaffold({
+    required this.fromEditor,
+    required this.lockedMode,
+    required this.allowSeries,
+  });
 
   final bool fromEditor;
+
+  /// Whether the mode wheel is hidden: the editor's camera and a room part
+  /// record in one mode only.
+  final bool lockedMode;
+  final bool allowSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -792,52 +982,73 @@ class _VideoRecorderScaffold extends StatelessWidget {
       child: Scaffold(
         backgroundColor: context.vineColors.surfaceContainerHigh,
         resizeToAvoidBottomInset: false,
-        body: Column(
+        body: Stack(
           children: [
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: switch (context.select(
-                  (VideoRecorderBloc b) => b.state.recorderMode,
-                )) {
-                  .upload => const VideoRecorderUploadStack(),
-                  .capture => VideoRecorderCaptureStack(fromEditor: fromEditor),
-                  // Stop-motion reuses the capture stack — each shutter
-                  // tap adds a still to the session, which joins the
-                  // clip list as one frames-based clip, so the capture
-                  // flow (clips, library, editor, ghost) applies
-                  // unchanged. It only fills the top bar's center slot,
-                  // where capture mode shows its sound chip, with the
-                  // session's remaining-shots budget.
-                  .stopMotion => VideoRecorderCaptureStack(
-                    fromEditor: fromEditor,
-                    topBarCenter: const VideoRecorderStopMotionBudget(),
+            Column(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: switch (context.select(
+                      (VideoRecorderBloc b) => b.state.recorderMode,
+                    )) {
+                      .upload => const VideoRecorderUploadStack(),
+                      // 60s films like capture against a minute's budget.
+                      .capture || .sixtySeconds => VideoRecorderCaptureStack(
+                        fromEditor: fromEditor,
+                      ),
+                      // Stop-motion reuses the capture stack — each shutter
+                      // tap adds a still to the session, which joins the
+                      // clip list as one frames-based clip, so the capture
+                      // flow (clips, library, editor, ghost) applies
+                      // unchanged. It only fills the top bar's center slot,
+                      // where capture mode shows its sound chip, with the
+                      // session's remaining-shots budget.
+                      .stopMotion => VideoRecorderCaptureStack(
+                        fromEditor: fromEditor,
+                        topBarCenter: const VideoRecorderStopMotionBudget(),
+                      ),
+                      .classic => const VideoRecorderClassicStack(),
+                      .together => const VideoRecorderTogetherStack(),
+                    },
                   ),
-                  .classic => const VideoRecorderClassicStack(),
-                },
-              ),
-            ),
+                ),
 
-            if (!fromEditor)
-              const Padding(
-                padding: .symmetric(vertical: 22),
-                child: VideoRecorderBottomBar(),
-              )
-            else
-              // Editor-hosted recorder: no mode wheel and no library
-              // navigation, but the library button still renders as a
-              // read-only capture counter (last still + count badge).
-              const Padding(
-                padding: .symmetric(vertical: 22),
-                child: SafeArea(
-                  top: false,
-                  child: Row(
-                    children: [
-                      VideoRecorderLibraryButton(interactive: false),
-                    ],
+                if (!lockedMode)
+                  Padding(
+                    padding: const .symmetric(vertical: 22),
+                    child: HiddenWhileCameraSettingsOpen(
+                      child: VideoRecorderBottomBar(allowSeries: allowSeries),
+                    ),
+                  )
+                else
+                  // Editor-hosted recorder: no mode wheel and no library
+                  // navigation, but the library button still renders as a
+                  // read-only capture counter (last still + count badge).
+                  const Padding(
+                    padding: .symmetric(vertical: 22),
+                    child: HiddenWhileCameraSettingsOpen(
+                      child: SafeArea(
+                        top: false,
+                        child: Row(
+                          children: [
+                            VideoRecorderLibraryButton(interactive: false),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Positioned.fill(
+              child: Consumer(
+                builder: (context, ref, _) => VideoRecorderCameraSettingsLayer(
+                  hasSound: ref.watch(
+                    videoEditorProvider.select((s) => s.selectedSound != null),
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),

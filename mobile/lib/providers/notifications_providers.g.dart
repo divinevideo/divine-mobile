@@ -79,4 +79,4 @@ final class PushNotificationSyncProvider
 }
 
 String _$pushNotificationSyncHash() =>
-    r'd5b21c5617365cffa7af161bf291d4619c045252';
+    r'63788183fd54f3cbc47dcf8f7603c766576d0e39';

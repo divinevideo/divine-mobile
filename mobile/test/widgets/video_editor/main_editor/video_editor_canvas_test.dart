@@ -35,6 +35,50 @@ import 'package:pro_video_editor/pro_video_editor.dart'
     show ClipTransition, ClipTransitionType, EditorVideo, SegmentKeyframe;
 
 void main() {
+  group('VideoEditorCanvas.seriesCutsAfterHistoryChange', () {
+    const cuts = [Duration(seconds: 4)];
+
+    test("puts back the entry's own cuts on any change", () {
+      for (final direction in ClipHistoryDirection.values) {
+        expect(
+          VideoEditorCanvas.seriesCutsAfterHistoryChange(
+            cuts,
+            direction: direction,
+          ),
+          cuts,
+          reason: direction.name,
+        );
+      }
+    });
+
+    test('goes back to the default cuts when undo or redo reaches an entry '
+        'from before the first cut edit', () {
+      for (final direction in [
+        ClipHistoryDirection.undo,
+        ClipHistoryDirection.redo,
+      ]) {
+        expect(
+          VideoEditorCanvas.seriesCutsAfterHistoryChange(
+            null,
+            direction: direction,
+          ),
+          isEmpty,
+          reason: direction.name,
+        );
+      }
+    });
+
+    test('leaves the cuts alone on another change of such an entry', () {
+      expect(
+        VideoEditorCanvas.seriesCutsAfterHistoryChange(
+          null,
+          direction: ClipHistoryDirection.none,
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('VideoEditorCanvas.overlayHistoryDuration', () {
     test('does not clamp restored overlays to an uncommitted preview trim', () {
       final original = DivineVideoClip(
@@ -195,6 +239,46 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('VideoEditorCanvas.clipMotionChanged', () {
+    test('sees a clip whose keyframes changed', () {
+      final clip = _createClip(id: 'a');
+
+      expect(
+        VideoEditorCanvas.clipMotionChanged(
+          [clip],
+          [
+            clip.copyWith(
+              keyframes: const [
+                SegmentKeyframe(time: Duration(seconds: 1), scale: 2),
+              ],
+            ),
+          ],
+        ),
+        isTrue,
+      );
+    });
+
+    test('ignores clips that move as they did', () {
+      final clip = _createClip(id: 'a');
+
+      expect(
+        VideoEditorCanvas.clipMotionChanged(
+          [clip],
+          [clip.copyWith(thumbnailPath: '/tmp/poster.jpg')],
+        ),
+        isFalse,
+      );
+    });
+
+    test('sees clips added, removed or reordered', () {
+      final a = _createClip(id: 'a');
+      final b = _createClip(id: 'b');
+
+      expect(VideoEditorCanvas.clipMotionChanged([a], [a, b]), isTrue);
+      expect(VideoEditorCanvas.clipMotionChanged([a, b], [b, a]), isTrue);
     });
   });
 

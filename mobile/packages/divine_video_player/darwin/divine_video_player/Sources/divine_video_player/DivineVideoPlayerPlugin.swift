@@ -21,6 +21,14 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
     /// creation at its own messenger. See #5397.
     private var registrar: FlutterPluginRegistrar?
 
+    #if os(macOS)
+    private var visibility: MacPlaybackVisibility?
+    private var sleeping = false
+    private var permitsMacPlayback: Bool {
+        !sleeping && NSApplication.shared.isActive && visibility?.isVisible == true
+    }
+    #endif
+
     private var globalChannel: FlutterMethodChannel?
 
     /// Identity of the engine this instance serves, keyed by its binary
@@ -121,6 +129,10 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         // stable across hot restart, not the plugin instance. See #5397.
         PlayerRegistry.shared.disposeForEngine(engineId)
 
+        // Here rather than with the first streamed clip: a feed served from
+        // the media cache streams nothing, and would keep them.
+        CachingAssetLoader.removeLeftoverDownloads()
+
         let globalChannel = FlutterMethodChannel(
             name: "divine_video_player",
             binaryMessenger: messenger
@@ -167,7 +179,28 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         )
         #endif
 
-        // Observe app lifecycle to pause/resume all players.
+        #if os(macOS)
+        plugin.visibility = MacPlaybackVisibility { [weak plugin] visible in
+            if visible {
+                plugin?.appDidBecomeActive()
+            } else {
+                plugin?.appWillResignActive()
+            }
+        }
+        // Sleep need not change which app owns the key window. Treat it as a
+        // background boundary even when no resign-active notification arrives.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            plugin, selector: #selector(willSleep),
+            name: NSWorkspace.willSleepNotification, object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            plugin, selector: #selector(didWake),
+            name: NSWorkspace.didWakeNotification, object: nil
+        )
+        #endif
+
+        // Observe app lifecycle to pause all players, and resume them off
+        // explicit-Play hosts.
         #if os(iOS)
         let willBackgroundNotification = UIApplication.willResignActiveNotification
         let didForegroundNotification = UIApplication.didBecomeActiveNotification
@@ -189,17 +222,40 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         )
     }
 
+    #if os(macOS)
+    @objc private func willSleep() {
+        sleeping = true
+        appWillResignActive()
+    }
+
+    @objc private func didWake() {
+        sleeping = false
+        appDidBecomeActive()
+    }
+    #endif
+
     /// Only this engine's players: the registry is process-wide, and after
     /// a scene reconnect the new engine's plugin instance must not re-arm
     /// frame delivery on players that belong to the torn-down engine.
     @objc private func appWillResignActive() {
-        guard let engineId else { return }
+        guard !isEngineTornDown, let engineId else { return }
         PlayerRegistry.shared.forEngine(engineId) { $0.onAppBackgrounded() }
+        if DivineVideoPlayerInstance.requiresExplicitPlayback {
+            globalChannel?.invokeMethod("onHostPlaybackForegroundChanged", arguments: false)
+        }
     }
 
     @objc private func appDidBecomeActive() {
-        guard let engineId else { return }
+        guard !isEngineTornDown, let engineId else { return }
+        #if os(macOS)
+        guard permitsMacPlayback else { return }
+        #else
+        guard UIApplication.shared.applicationState == .active else { return }
+        #endif
         PlayerRegistry.shared.forEngine(engineId) { $0.onAppForegrounded() }
+        if DivineVideoPlayerInstance.requiresExplicitPlayback {
+            globalChannel?.invokeMethod("onHostPlaybackForegroundChanged", arguments: true)
+        }
     }
 
     /// Runs inside `-[FlutterEngine dealloc]`, which the engine delivers
@@ -277,6 +333,10 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         guard !isEngineTornDown, let engineId else { return }
         isEngineTornDown = true
         NotificationCenter.default.removeObserver(self)
+        #if os(macOS)
+        visibility = nil
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        #endif
         DivineVideoPlayerLog.shared.info(
             "Engine tearing down — disposing this engine's players",
             name: "DivineVideoPlayer.Lifecycle"
@@ -300,6 +360,10 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         #if os(iOS)
         noteRenderingViewController()
         #endif
+        if call.method == "requiresExplicitPlayback" {
+            result(DivineVideoPlayerInstance.requiresExplicitPlayback)
+            return
+        }
         if call.method == "getDiagnostics" {
             result(PlayerRegistry.shared.diagnostics())
             return
@@ -358,11 +422,20 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
 
             let messenger = Self.messenger(for: registrar)
             let debugLabel = args["debugLabel"] as? String
+            let requiresExplicitPlayback = DivineVideoPlayerInstance.requiresExplicitPlayback &&
+                !(args["allowAutomaticPlayback"] as? Bool ?? false)
             let instance = DivineVideoPlayerInstance(
                 messenger: messenger,
                 playerId: id,
-                debugLabel: debugLabel
+                debugLabel: debugLabel,
+                bufferProfile: PlayerBufferProfile(wireValue: args["bufferProfile"] as? String),
+                requiresExplicitPlayback: requiresExplicitPlayback
             )
+            #if os(macOS)
+            // New players must use this engine's reconciled visibility too,
+            // even if they missed a sleep, occlusion or activation callback.
+            instance.hostAllowsPlayback = { [weak self] in self?.permitsMacPlayback == true }
+            #endif
             // Record the owning engine using the key captured at register,
             // not a second resolution through the registrar. The plugin
             // instance whose global channel received this `create` is the
@@ -394,9 +467,18 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
                 let textureId = instance.enableTextureOutput(
                     registry: textures
                 )
-                result(["textureId": textureId, "playbackTelemetrySupported": true])
+                result([
+                    "textureId": textureId,
+                    "playbackTelemetrySupported": true,
+                    "surfaceActivitySupported": true,
+                    "requiresExplicitPlayback": requiresExplicitPlayback,
+                ])
             } else {
-                result(["playbackTelemetrySupported": true])
+                result([
+                    "playbackTelemetrySupported": true,
+                    "surfaceActivitySupported": true,
+                    "requiresExplicitPlayback": requiresExplicitPlayback,
+                ])
             }
 
         case "dispose":

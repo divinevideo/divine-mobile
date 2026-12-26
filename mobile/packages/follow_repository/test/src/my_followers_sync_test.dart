@@ -17,6 +17,7 @@ import '../../../cache_sync/test/fake_cache_dao.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    registerFallbackValue(Duration.zero);
     // Existing event-list fixtures describe complete reads. Individual tests
     // override readEvents to model the real client's partial-result metadata.
     when(() => readEvents(any(), requireAllRelaysSettled: true)).thenAnswer(
@@ -27,6 +28,18 @@ class _MockNostrClient extends Mock implements NostrClient {
         endedBy: QueryEnd.complete,
         confirmedExhaustive: true,
       ),
+    );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
     );
   }
 }
@@ -230,6 +243,24 @@ class _CompleteFollowerIndexer extends _PartialRelay {
   }
 }
 
+/// An indexer that answers only once [answer] completes.
+class _SlowFollowerIndexer extends _CompleteFollowerIndexer {
+  _SlowFollowerIndexer(
+    super.url,
+    super.relayStatus,
+    super.follower,
+    this.answer,
+  );
+
+  final Future<void> answer;
+
+  @override
+  Future<bool> doConnect() async {
+    await answer;
+    return super.doConnect();
+  }
+}
+
 // Only transport is scripted: the production SDK verifies frames and computes
 // the outcome metadata from the exact filter emitted by FollowRepository.
 class _FollowerContractRelay extends Relay {
@@ -302,6 +333,7 @@ void main() {
       RelayFactory? relayFactory,
       bool withDao = true,
       ProfileStatsDao? statsDao,
+      Duration indexerTimeout = const Duration(milliseconds: 10),
     }) => FollowRepository(
       nostrClient: client,
       indexerRelayUrls: indexers,
@@ -313,8 +345,8 @@ void main() {
       isOnline: () => online && canSign,
       isConnected: () => online,
       relayFactory: relayFactory,
-      indexerQueryTimeout: const Duration(milliseconds: 10),
-      indexerOperationTimeout: const Duration(milliseconds: 20),
+      indexerQueryTimeout: indexerTimeout,
+      indexerOperationTimeout: indexerTimeout * 2,
     );
     Future<void> stamp({int? full, int? incremental}) async {
       final prefs = await SharedPreferences.getInstance();
@@ -340,6 +372,11 @@ void main() {
       api = _MockApi();
       when(() => client.publicKey).thenReturn(owner);
       when(() => client.hasKeys).thenReturn(true);
+      // Resolves what the cache holds, as the client does once it is filled.
+      when(() => client.resolvePublicKey()).thenAnswer((_) async {
+        final key = client.publicKey;
+        return key.isEmpty ? null : key;
+      });
       when(() => client.queryEvents(any())).thenAnswer((_) async => []);
       when(
         () => client.subscribe(
@@ -923,6 +960,149 @@ void main() {
       });
     });
 
+    group('watchMyFollowersCached while the indexers answer', () {
+      late Completer<void> indexersAnswer;
+
+      setUp(() async {
+        await CacheSync.init(dao: FakeCacheDao());
+        indexersAnswer = Completer<void>();
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getSocialCounts(owner)).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: owner,
+            followerCount: 2,
+            followingCount: 3,
+          ),
+        );
+        when(
+          () => api.getFollowers(pubkey: owner, limit: 5000),
+        ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: [first]));
+        await repository.dispose();
+        repository = build(
+          indexers: ['wss://slow.example'],
+          relayFactory: (url, status) =>
+              _SlowFollowerIndexer(url, status, second, indexersAnswer.future),
+          indexerTimeout: const Duration(seconds: 5),
+        );
+      });
+
+      test('shows the REST followers live, then adds the indexers', () async {
+        final results = <CacheResult<FollowersSnapshot>>[];
+        final done = repository
+            .watchMyFollowersCached()
+            .listen(results.add)
+            .asFuture<void>();
+        await pumpEventQueue();
+        expect(results, hasLength(1));
+        expect(results.single.isLive, isTrue);
+        expect(results.single.data.pubkeys, [first]);
+        expect(results.single.data.datedCount, 1);
+        expect(dao.rows[owner], isNull);
+
+        indexersAnswer.complete();
+        await done;
+
+        expect(results.last.isLive, isTrue);
+        expect(results.last.data.pubkeys, [second, first]);
+        expect(results.last.data.count, 2);
+        expect(dao.rows[owner], {first: null, second: 100});
+      });
+
+      test(
+        'adds followers new to the REST list above the stored ones',
+        () async {
+          dao.rows[owner] = {second: 100};
+          final results = <CacheResult<FollowersSnapshot>>[];
+          final done = repository
+              .watchMyFollowersCached()
+              .listen(results.add)
+              .asFuture<void>();
+          await pumpEventQueue();
+          expect(results, hasLength(2));
+          expect(results.first.isLive, isFalse);
+          expect(results.first.data.pubkeys, [second]);
+          expect(results.last.isLive, isTrue);
+          expect(results.last.data.pubkeys, [first, second]);
+          // The service lists followers newest first, so the added one joins
+          // the dated prefix ahead of the stored one.
+          expect(results.last.data.datedCount, 2);
+
+          indexersAnswer.complete();
+          await done;
+
+          expect(results.last.data.pubkeys, [second, first]);
+        },
+      );
+
+      test(
+        'skips the REST followers when the relays answer while the count '
+        'is still loading',
+        () async {
+          final countAnswer = Completer<SocialCounts>();
+          when(
+            () => api.getSocialCounts(owner),
+          ).thenAnswer((_) => countAnswer.future);
+
+          final results = <CacheResult<FollowersSnapshot>>[];
+          final done = repository
+              .watchMyFollowersCached()
+              .listen(results.add)
+              .asFuture<void>();
+          indexersAnswer.complete();
+          await pumpEventQueue();
+          expect(results, isEmpty);
+
+          countAnswer.complete(
+            SocialCounts(pubkey: owner, followerCount: 2, followingCount: 3),
+          );
+          await done;
+
+          expect(results, hasLength(1));
+          expect(results.single.data.pubkeys, [second, first]);
+        },
+      );
+
+      test('stores what the indexers add after the listener left', () async {
+        final early = await repository.watchMyFollowersCached().first;
+        expect(early.data.pubkeys, [first]);
+
+        indexersAnswer.complete();
+        await pumpEventQueue();
+
+        expect(dao.rows[owner], {first: null, second: 100});
+      });
+
+      test(
+        'keeps durable followers visible instead of shrinking to the early '
+        'REST list',
+        () async {
+          dao.rows[owner] = {first: null, second: 100};
+
+          final results = <CacheResult<FollowersSnapshot>>[];
+          final done = repository
+              .watchMyFollowersCached()
+              .listen(results.add)
+              .asFuture<void>();
+          await pumpEventQueue();
+
+          expect(results, hasLength(2));
+          expect(results.first.isLive, isFalse);
+          expect(results.first.data.pubkeys, [second, first]);
+          // The early REST list knows only `first`; the stored rows stay.
+          expect(results.last.isLive, isTrue);
+          expect(results.last.data.pubkeys, [second, first]);
+
+          indexersAnswer.complete();
+          await done;
+
+          expect(results, hasLength(3));
+          expect(results.last.isLive, isTrue);
+          expect(results.last.data.pubkeys, [second, first]);
+          expect(results.last.data.count, 2);
+        },
+      );
+    });
+
     group('watchMyFollowersCached mid-fetch boundary', () {
       Future<List<CacheResult<FollowersSnapshot>>> resultsAcross(
         Future<void> Function() midFetch,
@@ -1221,7 +1401,7 @@ void main() {
         );
         await repository.syncMyFollowers();
         final request = indexer.request;
-        expect((request[2] as Map<String, dynamic>)['limit'], 5000);
+        expect((request[2] as Map<String, dynamic>)['limit'], 500);
         expect(dao.rows[owner], {stale: 50, first: 100});
         expect(dao.replacements, 0);
         expect((await MyFollowersSyncState().read(owner)).full, isNull);
@@ -1284,12 +1464,12 @@ void main() {
             url,
             status,
             first,
-            count: 5000,
+            count: 500,
             maxLimit: null,
           ),
         );
         await repository.syncMyFollowers();
-        expect(dao.rows[owner], hasLength(5001));
+        expect(dao.rows[owner], hasLength(501));
         expect(dao.rows[owner]![stale], 50);
         expect(dao.replacements, 0);
         expect((await MyFollowersSyncState().read(owner)).full, isNull);
@@ -1452,6 +1632,59 @@ void main() {
         expect((await MyFollowersSyncState().read(owner)).full, isNull);
         await repository.syncMyFollowers();
         verify(() => client.queryEvents(any())).called(1);
+      },
+    );
+
+    test(
+      'an owner stopped before the client key cache filled stays stopped '
+      'once it fills',
+      () async {
+        // Account cleanup stops the departing owner while the old client may
+        // not have refreshed its key yet.
+        when(() => client.publicKey).thenReturn('');
+        when(() => client.hasKeys).thenReturn(false);
+        await repository.stopFollowerWrites(owner);
+        when(() => client.publicKey).thenReturn(owner);
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.queryEvents(any())).thenAnswer(
+          (_) async => [contact(first, 100)],
+        );
+
+        await repository.syncMyFollowers();
+
+        expect(dao.rows[owner], isNull);
+        final state = await MyFollowersSyncState().read(owner);
+        expect(state.fullAttempt, isNull);
+        expect(state.full, isNull);
+      },
+    );
+
+    test(
+      'a picker waiting on the owner key when its owner is stopped '
+      'persists nothing for that owner',
+      () async {
+        final resolved = Completer<String?>();
+        when(() => client.publicKey).thenReturn('');
+        when(() => client.hasKeys).thenReturn(false);
+        when(
+          () => client.resolvePublicKey(),
+        ).thenAnswer((_) => resolved.future);
+        when(() => client.queryEvents(any())).thenAnswer(
+          (_) async => [contact(first, 100)],
+        );
+        final collected = repository.streamMyFollowers().toList();
+        await pumpEventQueue();
+
+        await repository.stopFollowerWrites(owner);
+        when(() => client.publicKey).thenReturn(owner);
+        when(() => client.hasKeys).thenReturn(true);
+        resolved.complete(owner);
+        await collected;
+
+        expect(dao.rows[owner], isNull);
+        final state = await MyFollowersSyncState().read(owner);
+        expect(state.fullAttempt, isNull);
+        expect(state.full, isNull);
       },
     );
 

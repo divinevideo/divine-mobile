@@ -14,6 +14,53 @@ void main() {
       expect(prefs.campaignsEnabled, isFalse);
     });
 
+    group('deliveryMode', () {
+      test('is instant by default and for stored prefs that predate it', () {
+        expect(const NotificationPreferences().deliveryMode, 'instant');
+        expect(
+          NotificationPreferences.fromJson(const {
+            'likesEnabled': true,
+          }).deliveryMode,
+          'instant',
+        );
+      });
+
+      test('is summarized only when that choice was saved', () {
+        final summarized = NotificationPreferences.fromJson(const {
+          'summarizedDeliveryEnabled': true,
+        });
+        expect(summarized.summarizedDeliveryEnabled, isTrue);
+        expect(summarized.deliveryMode, 'summarized');
+        expect(
+          NotificationPreferences.fromJson(summarized.toJson()),
+          summarized,
+        );
+        expect(
+          summarized.copyWith(summarizedDeliveryEnabled: false).deliveryMode,
+          'instant',
+        );
+        expect(summarized, isNot(const NotificationPreferences()));
+      });
+    });
+
+    test('DM alerts require an explicit choice across JSON and kind 1059', () {
+      final legacy = NotificationPreferences.fromJson(const {
+        'likesEnabled': true,
+      });
+      expect(legacy.toKindsList(), isNot(contains(1059)));
+      final optedIn = NotificationPreferences.fromJson(const {
+        'directMessagesEnabled': true,
+      });
+      expect(optedIn.toKindsList(), contains(1059));
+      expect(
+        NotificationPreferences.fromKindsList(const [1059])
+            .toJson()['directMessagesEnabled'],
+        isTrue,
+      );
+      expect(NotificationPreferences.fromJson(optedIn.toJson()), optedIn);
+      expect(legacy, isNot(optedIn));
+    });
+
     group('toKindsList', () {
       test('returns all kinds when all enabled', () {
         const prefs = NotificationPreferences();

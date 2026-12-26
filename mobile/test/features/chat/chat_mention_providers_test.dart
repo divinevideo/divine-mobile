@@ -6,6 +6,8 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -55,6 +57,15 @@ final String _stranger = 'c' * 64;
 final String _mutedFriend = 'd' * 64;
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> setLifecycle(AppLifecycleState state) =>
+      binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.lifecycle.name,
+        SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+        (_) {},
+      );
+
   group('chatMentionRepositoryProvider', () {
     late AppDatabase database;
     late _Room room;
@@ -89,6 +100,8 @@ void main() {
         () => room.timeline(now: any(named: 'now')),
       ).thenAnswer((_) => FoldedThread(messages, {}));
       when(room.close).thenAnswer((_) async {});
+      when(() => room.setForeground(foreground: any(named: 'foreground')))
+          .thenAnswer((_) async {});
     });
 
     tearDown(() async {
@@ -260,6 +273,42 @@ void main() {
     });
 
     group('lifecycle', () {
+      test(
+        'new and restored observer rooms inherit background state',
+        () async {
+          final states = <bool>[];
+          when(() => room.setForeground(foreground: any(named: 'foreground')))
+              .thenAnswer((invocation) async {
+                states.add(invocation.namedArguments[#foreground] as bool);
+              });
+          final first = container();
+          addTearDown(binding.resetInternalState);
+          await setLifecycle(AppLifecycleState.paused);
+          final source = await openedRoom(first);
+          expect(states, [false]);
+          await setLifecycle(AppLifecycleState.resumed);
+          await first.pump();
+          expect(states, [false, true]);
+          await setLifecycle(AppLifecycleState.inactive);
+          await first.pump();
+          expect(states, [false, true]);
+          await setLifecycle(AppLifecycleState.hidden);
+          await first.pump();
+          expect(states, [false, true, false]);
+          final closed = expectLater(
+            source.watchSnapshot(),
+            emitsThrough(emitsDone),
+          );
+          first.dispose();
+          await closed;
+          states.clear();
+          final restored = container();
+          await restored.read(chatMentionRepositoryProvider)!.initialize();
+          await pumpEventQueue();
+          expect(states, [false]);
+        },
+      );
+
       test('disposing the account closes its observed rooms', () async {
         final owner = container();
         final repository = await openedRoom(owner);

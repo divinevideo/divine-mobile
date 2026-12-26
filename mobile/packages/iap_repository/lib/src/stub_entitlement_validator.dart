@@ -26,8 +26,13 @@ class StubEntitlementValidator implements EntitlementValidator {
       Future.value(const <SupporterTier>[]);
 
   @override
+  Future<List<SupporterTier>> fetchConfirmationProducts() =>
+      Future.value(const <SupporterTier>[]);
+
+  @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) => Future.error(const StoreUnavailableException());

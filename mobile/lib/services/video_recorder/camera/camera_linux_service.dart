@@ -4,10 +4,13 @@
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
-        PhotoCaptureResult;
+        PhotoCaptureResult,
+        RemoteRecordTrigger;
 import 'package:flutter/widgets.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
@@ -81,6 +84,13 @@ class CameraLinuxService extends CameraService {
   bool get isVideoStabilizationSupported => false;
 
   @override
+  CameraPictureSettings get pictureSettings => const CameraPictureSettings();
+
+  @override
+  CameraPictureCapabilities get pictureCapabilities =>
+      const CameraPictureCapabilities();
+
+  @override
   CameraLensMetadata? get currentLensMetadata => null;
 
   @override
@@ -127,6 +137,15 @@ class CameraLinuxService extends CameraService {
   ) async => false;
 
   @override
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async =>
+      false;
+
+  @override
+  Future<void> refreshPictureSettings() async {
+    // Intentional no-op: Linux cameras have no picture settings to read.
+  }
+
+  @override
   Future<bool> setLens(DivineCameraLens lens) async => false;
 
   @override
@@ -158,7 +177,7 @@ class CameraLinuxService extends CameraService {
   }
 
   @override
-  void setOnRemoteRecordTrigger(void Function()? callback) {
+  void setOnRemoteRecordTrigger(void Function(RemoteRecordTrigger)? callback) {
     // Remote record control is not supported on Linux.
   }
 

@@ -11,16 +11,27 @@ import 'package:models/models.dart';
 /// Returns `true` when content from [pubkey] should be hidden.
 typedef CategoryVideoBlockFilter = bool Function(String pubkey);
 
+/// Applies the viewer's content preferences to [video]: returns null to hide
+/// it, otherwise the video to show, carrying any warning labels.
+typedef CategoryVideoContentFilter = VideoEvent? Function(VideoEvent video);
+
 /// A page of category videos plus pagination metadata.
 final class CategoryVideosPage {
   /// Creates a [CategoryVideosPage].
-  const CategoryVideosPage({required this.videos, required this.hasMore});
+  const CategoryVideosPage({
+    required this.videos,
+    required this.hasMore,
+    this.nextCursor,
+  });
 
   /// The filtered videos for this page.
   final List<VideoEvent> videos;
 
-  /// Whether the API returned a full page and may have more results.
+  /// Whether the source may have more results.
   final bool hasMore;
+
+  /// Opaque continuation for recommendation pages.
+  final String? nextCursor;
 }
 
 /// Repository for fetching and caching video categories.
@@ -35,13 +46,18 @@ class CategoriesRepository {
   CategoriesRepository({
     required FunnelcakeApiClient funnelcakeApiClient,
     CategoryVideoBlockFilter? blockFilter,
+    CategoryVideoContentFilter? contentFilter,
     Duration cacheDuration = const Duration(minutes: 10),
   }) : _funnelcakeApiClient = funnelcakeApiClient,
        _blockFilter = blockFilter,
+       _contentFilter = contentFilter,
        _cacheDuration = cacheDuration;
 
   final FunnelcakeApiClient _funnelcakeApiClient;
   final CategoryVideoBlockFilter? _blockFilter;
+
+  /// The viewer's own preferences, applied here as the feeds apply them.
+  final CategoryVideoContentFilter? _contentFilter;
   final Duration _cacheDuration;
 
   List<VideoCategory>? _cache;
@@ -125,9 +141,9 @@ class CategoriesRepository {
   /// still fetches live data. Personalized recommendations deliberately use
   /// [getRecommendedVideos] instead of this cache.
   ///
-  /// The current block filter and NIP-40 expiry run again on every cached and
-  /// live emission. [CategoryVideosPage.hasMore] reflects the unfiltered API
-  /// page size.
+  /// The current block filter, content filter and NIP-40 expiry run again on
+  /// every cached and live emission. [CategoryVideosPage.hasMore] reflects
+  /// the unfiltered API page size.
   ///
   /// A failed live fetch arrives as a stream error after any snapshot, so a
   /// caller can keep the snapshot on screen. The error is whatever the live
@@ -163,7 +179,7 @@ class CategoriesRepository {
           .where((video) => !video.isExpired)
           .toList();
       final page = CategoryVideosPage(
-        videos: _filterVideos(unexpired),
+        videos: applyViewerFilters(unexpired),
         hasMore: result.data.hasMore,
       );
       return result.isLive ? CacheResult.live(page) : CacheResult.cached(page);
@@ -218,39 +234,61 @@ class CategoriesRepository {
     );
 
     return CategoryVideosPage(
-      videos: _filterVideos(videoStats.toVideoEvents()),
+      videos: applyViewerFilters(videoStats.toVideoEvents()),
       hasMore: videoStats.length >= 50,
     );
   }
 
-  /// Returns filtered personalized recommendations for [pubkey].
+  /// Returns a filtered personalized recommendations page for [pubkey].
   ///
   /// Recommendation responses can carry the same addressable video more than
   /// once in a single page: the server's emitted-id cursor dedupes by event
   /// id, so a republished coordinate (same kind:pubkey:d-tag, fresh event id)
   /// slips through. Dedupe by [VideoEvent.feedDedupKey] here so the category
   /// gallery never shows the same video twice.
-  Future<List<VideoEvent>> getRecommendedVideos({
+  Future<CategoryVideosPage> getRecommendedVideos({
     required String pubkey,
     String? category,
     int limit = 50,
+    String? cursor,
   }) async {
     if (category != null && DiscoveryCategoryPolicy.isDenied(category)) {
-      return const [];
+      return const CategoryVideosPage(videos: [], hasMore: false);
     }
 
     final response = await _funnelcakeApiClient.getRecommendations(
       pubkey: pubkey,
       category: category,
       limit: limit,
+      cursor: cursor,
     );
-    return _dedupeByFeedKey(_filterVideos(response.videos.toVideoEvents()));
+    final nextCursor = response.nextCursor;
+    final hasMore =
+        response.hasMore &&
+        nextCursor != null &&
+        nextCursor.isNotEmpty &&
+        nextCursor != cursor;
+    return CategoryVideosPage(
+      videos: _dedupeByFeedKey(
+        applyViewerFilters(response.videos.toVideoEvents()),
+      ),
+      hasMore: hasMore,
+      nextCursor: hasMore ? nextCursor : null,
+    );
   }
 
-  List<VideoEvent> _filterVideos(List<VideoEvent> videos) {
+  /// Applies the current block and content filters to [videos].
+  ///
+  /// Every read already does this; callers use it on videos they hold when
+  /// the viewer's preferences change.
+  List<VideoEvent> applyViewerFilters(List<VideoEvent> videos) {
     final blockFilter = _blockFilter;
-    if (blockFilter == null) return videos;
-    return videos.where((video) => !blockFilter(video.pubkey)).toList();
+    final contentFilter = _contentFilter;
+    return [
+      for (final video in videos)
+        if (blockFilter == null || !blockFilter(video.pubkey))
+          if (contentFilter == null) video else ?contentFilter(video),
+    ];
   }
 
   bool _isBrowsableCategory(VideoCategory category) {

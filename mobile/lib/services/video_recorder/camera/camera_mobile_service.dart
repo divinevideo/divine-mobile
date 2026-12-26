@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:divine_camera/divine_camera.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
@@ -16,7 +17,13 @@ import 'package:unified_logger/unified_logger.dart';
 /// Mobile implementation of [CameraService] using the `divine_camera` package.
 ///
 /// Manages camera initialization, recording, and switching between front/back cameras.
-class CameraMobileService extends CameraService implements DualCameraCapture {
+class CameraMobileService extends CameraService
+    implements
+        DualCameraCapture,
+        SlowMotionCapture,
+        CameraLevelSensor,
+        LowLightBoostControl,
+        AudioInputSelection {
   /// Creates a mobile camera service instance.
   CameraMobileService({
     required super.onUpdateState,
@@ -98,7 +105,14 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
         if (_cameraOwner?._retainedCapture case final capture?) {
           return identical(_cameraOwner, this) ? null : capture;
         }
-        _cameraOwner?._isInitialized = false;
+        // The recorder that held the camera — say the Together tab under a
+        // part's recorder — has to hear that it lost it, or it shows a dead
+        // preview when it comes back instead of opening the camera again.
+        final displaced = _cameraOwner;
+        if (displaced != null && !identical(displaced, this)) {
+          displaced._isInitialized = false;
+          displaced.onUpdateState();
+        }
         _cameraOwner = this;
         await _initializeCamera(
           videoQuality: videoQuality,
@@ -159,7 +173,7 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
             name: 'CameraMobileService',
             category: .video,
           );
-          callback();
+          callback(trigger);
         };
         Log.debug(
           '🎮 Remote record trigger callback re-applied after initialize',
@@ -169,7 +183,11 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
       }
       _isInitialized = true;
     } catch (e, stackTrace) {
-      _initializationError = CameraInitializationError.failed;
+      _initializationError =
+          e is PlatformException &&
+              e.code == DivineCameraErrorCode.noAllowedCamera
+          ? CameraInitializationError.noAllowedCamera
+          : CameraInitializationError.failed;
       Log.error(
         '📷 Failed to initialize camera: $e',
         name: 'CameraMobileService',
@@ -234,9 +252,7 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
         category: .video,
       );
 
-      await _camera.setFocusPoint(offset);
-
-      return true;
+      return await _camera.setFocusPoint(offset);
     } catch (e) {
       Log.error(
         '📷 Failed to set focus point (unexpected error): $e',
@@ -257,8 +273,7 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
         category: .video,
       );
 
-      await _camera.setExposurePoint(offset);
-      return true;
+      return await _camera.setExposurePoint(offset);
     } catch (e) {
       Log.error(
         '📷 Failed to set exposure point (unexpected error): $e',
@@ -275,7 +290,8 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
     // No per-call log: a pinch sends one request per pointer update.
     try {
       // DivineCamera clamps the request and returns what the camera
-      // actually applied (which iOS can silently cap below the request).
+      // actually applied: iOS can silently cap it, and an Android lens
+      // reports the nearest zoom it shows.
       final applied = await _camera.setZoomLevel(value);
       if (applied != null && (applied - value).abs() > 0.01) {
         Log.debug(
@@ -352,6 +368,35 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
         category: .video,
       );
       return false;
+    }
+  }
+
+  @override
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async {
+    if (!_isInitialized) return false;
+    try {
+      return await _camera.setPictureSettings(settings);
+    } catch (e) {
+      Log.error(
+        '📷 Failed to set picture settings (unexpected error): $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+      return false;
+    }
+  }
+
+  @override
+  Future<void> refreshPictureSettings() async {
+    if (!_isInitialized) return;
+    try {
+      await _camera.refreshPictureSettings();
+    } catch (e) {
+      Log.error(
+        '📷 Failed to refresh picture settings: $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
     }
   }
 
@@ -464,6 +509,60 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
   bool get isDualCameraSupported => _camera.isDualCameraSupported;
 
   @override
+  Future<List<CameraAudioInput>> getAudioInputs() async {
+    try {
+      return await _camera.getAudioInputs();
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to list the microphones: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return const [];
+    }
+  }
+
+  @override
+  Future<bool> setAudioInput(String? id) async {
+    try {
+      return await _camera.setAudioInput(id);
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to choose the microphone: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setLowLightBoostEnabled({required bool enabled}) async {
+    try {
+      return await _camera.setLowLightBoostEnabled(enabled: enabled);
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to set the low-light boost: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  @override
+  bool get isLevelSupported => _camera.isGravitySupported;
+
+  @override
+  Stream<DeviceGravity> get gravityUpdates => _camera.gravityUpdates;
+
+  @override
   bool get isDualCameraEnabled => _camera.isDualCameraEnabled;
 
   @override
@@ -484,6 +583,36 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
     } catch (e) {
       Log.error(
         '📷 Failed to change dual camera: $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+      onUpdateState(forceCameraRebuild: true);
+      return false;
+    }
+  }
+
+  @override
+  List<int> get slowMotionFrameRates => _camera.slowMotionFrameRates;
+
+  @override
+  int? get slowMotionFrameRate => _camera.slowMotionFrameRate;
+
+  @override
+  Future<bool> setSlowMotionFrameRate(int? frameRate) async {
+    if (!_isInitialized) return false;
+    try {
+      final applied = await _camera.setSlowMotionFrameRate(frameRate);
+      Log.info(
+        '📷 Slow motion ${frameRate == null ? 'off' : 'at $frameRate fps'}: '
+        'applied=$applied',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+      onUpdateState(forceCameraRebuild: true);
+      return applied;
+    } catch (e) {
+      Log.error(
+        '📷 Failed to change slow motion: $e',
         name: 'CameraMobileService',
         category: .video,
       );
@@ -655,16 +784,23 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
       _camera.state.isVideoStabilizationSupported;
 
   @override
+  CameraPictureSettings get pictureSettings => _camera.state.pictureSettings;
+
+  @override
+  CameraPictureCapabilities get pictureCapabilities =>
+      _camera.state.pictureCapabilities;
+
+  @override
   CameraLensMetadata? get currentLensMetadata =>
       _camera.state.currentLensMetadata;
 
   @override
   CameraInitializationError? get initializationError => _initializationError;
 
-  void Function()? _remoteRecordTriggerCallback;
+  void Function(RemoteRecordTrigger)? _remoteRecordTriggerCallback;
 
   @override
-  void setOnRemoteRecordTrigger(void Function()? callback) {
+  void setOnRemoteRecordTrigger(void Function(RemoteRecordTrigger)? callback) {
     _remoteRecordTriggerCallback = callback;
     if (!identical(_cameraOwner, this)) return;
     // Connect to native callback with logging
@@ -675,7 +811,7 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
               name: 'CameraMobileService',
               category: .video,
             );
-            callback();
+            callback(trigger);
           }
         : null;
     Log.debug(

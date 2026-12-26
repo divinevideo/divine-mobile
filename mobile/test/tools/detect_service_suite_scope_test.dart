@@ -123,6 +123,7 @@ fi
 
     test('runs both groups for every focused app dependency', () {
       const paths = [
+        'mobile/lib/models/environment_config.dart',
         'mobile/lib/observability/crash_reporter.dart',
         'mobile/lib/services/outgoing_dm_retry_service.dart',
         'mobile/lib/services/outgoing_dm_retry_service_reportable_sites.dart',
@@ -162,6 +163,7 @@ fi
         'mobile/dart_test.yaml',
         'mobile/linux/CMakeLists.txt',
         '.github/workflows/mobile_service_integration_tests.yaml',
+        '.github/scripts/use_ubuntu_archive_mirror.py',
         'mobile/scripts/ci/detect_service_suite_scope.sh',
         'mobile/scripts/ci/write_service_suite_bundle.sh',
         'mobile/scripts/check_service_suite_coverage.sh',

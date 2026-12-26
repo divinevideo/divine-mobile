@@ -34,6 +34,7 @@ jobs:
       app: ${{ steps.scope.outputs.app }}
       native: ${{ steps.scope.outputs.native }}
       ios_native: ${{ steps.scope.outputs.ios_native }}
+      android_native: ${{ steps.scope.outputs.android_native }}
       android: ${{ steps.scope.outputs.android }}
       ios: ${{ steps.scope.outputs.ios }}
       service: ${{ steps.scope.outputs.service }}
@@ -45,7 +46,7 @@ jobs:
       # Fetch only the test-backed detector. The changed-file list itself still
       # comes from the REST API, avoiding a full-history checkout on the
       # workflow's critical path (every other job `needs: changes`).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: mobile/scripts/ci/detect_mobile_ci_scope.sh
           sparse-checkout-cone-mode: false
@@ -64,7 +65,7 @@ jobs:
     name: Codex Configuration
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: Verify generated skills and lifecycle hooks
         run: bash .codex/scripts/test-config.sh
 
@@ -87,7 +88,7 @@ jobs:
     name: Codemagic Variable Groups
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🔑 Verify every Codemagic variable group is documented
         # Static — no simulator, no build, no credentials — so fork PRs get it
         # too. Codemagic validates the whole config before provisioning, so an
@@ -101,7 +102,7 @@ jobs:
     name: CI Configuration Tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           # Provenance tests verify the historical release baseline tree.
           fetch-depth: 0
@@ -109,7 +110,7 @@ jobs:
       - name: Setup Flutter for configuration tests
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: Install dependencies for configuration tests
@@ -129,11 +130,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: 📦 Install dependencies
@@ -185,7 +186,7 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🔀 Fetch origin/main for ratchet baselines
         # The ratchet scripts compare against origin/main. Fetch it once here
         # so each script is order-independent; a fetch failure fails the job
@@ -194,7 +195,7 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: 📦 Install dependencies
@@ -236,11 +237,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: 📦 Install dependencies
@@ -260,11 +261,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: 📦 Install dependencies
@@ -291,11 +292,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: 📦 Install dependencies
@@ -432,7 +433,7 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🏷️ Verify skip_very_good_optimization tag count does not increase
         # Guards #3137. The tag set drifts silently: a feature PR can add a
         # new `@Tags(['skip_very_good_optimization'])` opt-out without anyone
@@ -500,11 +501,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: 📦 Install dependencies
@@ -560,11 +561,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
       - name: Install dependencies
@@ -583,6 +584,8 @@ jobs:
             --dart-define=BACKEND_URL=https://api.divine.video \
             --dart-define-from-file=build/public_people_list_defines.json \
             --no-source-maps
+      - name: Version CanvasKit by engine revision
+        run: bash scripts/version_web_canvaskit.sh build/web
       - name: Check web bundle file sizes
         run: bash scripts/check_web_bundle_file_size.sh build/web
 
@@ -602,28 +605,23 @@ jobs:
     # verdict discarded by the gate below, so it must not pay for a macOS
     # runner.
     if: ${{ needs.changes.outputs.ios_native == 'true' && !inputs.update_goldens }}
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
-      - name: Select Xcode 26
-        # The image defaults to Xcode 16; divine_camera targets iOS 26 API
-        # behind `#available(iOS 26.0, *)`, which needs the iOS 26 SDK.
+      - uses: actions/checkout@v7.0.1
+      - name: Verify iOS SDK
         run: |
-          xcode="$(printf '%s\n' /Applications/Xcode_26*.app | sort -V | tail -1)"
-          if [ ! -d "$xcode" ]; then
-            echo "::error::No Xcode 26 on this runner image"
-            exit 1
-          fi
-          sudo xcode-select -s "$xcode"
           xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk"
+          [[ "$sdk" == 27.* ]]
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
       - name: Install dependencies
@@ -641,7 +639,32 @@ jobs:
           key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
           restore-keys: |
             ${{ runner.os }}-dart-hooks-
+      - name: Restore Swift package downloads
+        # Resolving the Swift packages (Firebase, the gRPC and C2PA binary
+        # frameworks, Google sign-in) took about 3.5 minutes of every run
+        # (run 49401297247). Flutter resolves them into
+        # build/ios/SourcePackages and leaves that directory alone between
+        # builds, so a restored copy replaces the download. The key is the
+        # committed lockfiles, which change about once a month. There are no
+        # restore-keys on purpose: Xcode does not prune old versions from
+        # this directory, so seeding a new key from an old one would carry
+        # every past version forward into a cache that is already about two
+        # gigabytes before compression.
+        id: swift-packages
+        uses: actions/cache/restore@v6
+        with:
+          path: mobile/build/ios/SourcePackages
+          key: ${{ runner.os }}-xcode-27-swift-packages-${{ hashFiles('mobile/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Restore the CocoaPods spec index of the last main run
+        # Used only if this run's own CDN lookup fails; see the next step.
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/cocoapods-trunk-fallback
+          key: ${{ runner.os }}-cocoapods-trunk-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-cocoapods-trunk-
       - name: Generate the iOS project and install pods
+        id: generate
         # --config-only writes the plugin Swift package and runs pod install
         # without compiling. Flutter raises the generated package's deployment
         # target itself, before the --config-only return, so this repair is
@@ -652,8 +675,52 @@ jobs:
         # at 16.0 makes every plugin that still declares iOS 12–15
         # unresolvable against it — run 35595153208 failed exactly that way.
         # --simulator already implies a debug build, so --debug is redundant.
+        #
+        # Podfile.lock is not checked in, so pod install looks every pod up
+        # on the CocoaPods CDN. On 2026-12-13 the CDN failed for at least
+        # eight minutes, and three merge-queue runs in a row stopped at pod
+        # install before any test ran, dropping their pull requests from the
+        # queue. It failed in two ways. In 49164437107 and 49164763102 the
+        # CDN did not answer its version check, so CocoaPods took the URL
+        # for a git repository, its clone failed, and it reported "Unable to
+        # add a source with url `https://cdn.cocoapods.org/` named `trunk`".
+        # In 49165245909 the CDN served an empty version list for
+        # LegacyUTType, reported as "specs repository is too out-of-date".
+        # A plain retry would have hit the same outage, so on those two
+        # errors alone the step retries with the spec index the last main
+        # run used, in which the lookup had succeeded. With that index in
+        # place the source already exists, and CocoaPods reads the index
+        # files it has without asking the CDN. If that index is missing or
+        # too old for a new pod, the last try fetches a fresh one. Any other
+        # failure fails the step at once.
         run: |
-          flutter build ios --config-only --simulator
+          trunk="${HOME}/.cocoapods/repos/trunk"
+          fallback="${HOME}/cocoapods-trunk-fallback"
+          for attempt in 1 2 3; do
+            set +e
+            flutter build ios --config-only --simulator 2>&1 \
+              | tee "${RUNNER_TEMP}/config-only-${attempt}.log"
+            status="${PIPESTATUS[0]}"
+            set -e
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -qF \
+              -e "specs repository is too out-of-date" \
+              -e "Unable to add a source with url \`https://cdn.cocoapods.org/\` named \`trunk\`" \
+              "${RUNNER_TEMP}/config-only-${attempt}.log"; then
+              exit "$status"
+            fi
+            rm -rf "$trunk"
+            if [ "$attempt" -eq 1 ] && [ -d "$fallback" ]; then
+              echo "::warning::The CocoaPods CDN failed; retrying with the spec index of the last main run"
+              mkdir -p "$(dirname "$trunk")"
+              cp -R "$fallback" "$trunk"
+            else
+              echo "::warning::The CocoaPods CDN failed; retrying with a fresh spec index"
+              sleep 30
+            fi
+          done
           ruby scripts/ensure_ios_swift_package_floor.rb \
             'ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift'
       - name: Pick a simulator
@@ -731,14 +798,108 @@ jobs:
         with:
           path: mobile/.dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
+      - name: Save Swift package downloads
+        # Only a push to main saves, and only on a miss. The repository's
+        # cache storage is close to its limit, and a pull request's copy
+        # would serve that pull request alone while pushing out caches that
+        # every job restores. The packages are resolved once the project is
+        # generated, so a failing test does not make them unusable.
+        if: >-
+          ${{ !cancelled() && steps.generate.outcome == 'success'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && steps.swift-packages.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: mobile/build/ios/SourcePackages
+          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
+      - name: Keep the CocoaPods spec index for later runs
+        # The index that just resolved every pod, kept for a later run whose
+        # own CDN lookup fails. It holds only the entries for this app's
+        # pods. Saved from main alone, for the same reason as the Swift
+        # packages; every main run saves a fresh copy, and later runs
+        # restore the newest.
+        if: >-
+          ${{ !cancelled() && steps.generate.outcome == 'success'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          if [ ! -d "${HOME}/.cocoapods/repos/trunk" ]; then
+            echo "::warning::No CocoaPods spec index to keep; later runs keep the previous one"
+            exit 0
+          fi
+          rm -rf "${HOME}/cocoapods-trunk-fallback"
+          cp -R "${HOME}/.cocoapods/repos/trunk" "${HOME}/cocoapods-trunk-fallback"
+      - name: Save the CocoaPods spec index
+        if: >-
+          ${{ !cancelled() && steps.generate.outcome == 'success'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/cocoapods-trunk-fallback
+          key: ${{ runner.os }}-cocoapods-trunk-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload test results
-        if: ${{ failure() }}
+        # The downstream wall-clock budget can fail after these tests pass.
+        # Keep the full Xcode log and result bundle for those runs too.
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: runner-tests-results
           path: |
             ${{ runner.temp }}/RunnerTests.xcresult
             ${{ runner.temp }}/xcodebuild-test-*.log
+          if-no-files-found: ignore
+
+  android-app-unit-tests:
+    name: Android App Unit Tests
+    # The Kotlin tests in mobile/android/app/src/test (#12359). The task also
+    # compiles the app and every plugin's Android sources, so a Kotlin error
+    # fails the pull request instead of the Codemagic build after merge.
+    needs: changes
+    # Not on a regeneration dispatch, whose verdict the gate below discards.
+    if: ${{ needs.changes.outputs.android_native == 'true' && !inputs.update_goldens }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile/
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: "stable"
+          cache: true
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          # Restore only. The app resolves the Flutter engine for every ABI,
+          # and saving that would push other jobs' caches out of the
+          # repository's limited cache storage.
+          cache-read-only: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Run the app's Android unit tests
+        working-directory: mobile/android
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes, from the job's first request on. The init
+        # script downloads from Google's mirror first.
+        run: >-
+          ./gradlew
+          --init-script gradle/maven_central_mirror.init.gradle.kts
+          :app:testDebugUnitTest
+      - name: Upload test report
+        # The console names a failed test but not what it expected.
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-app-unit-test-report
+          path: mobile/build/app/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
 
   mobile-ci:
@@ -757,6 +918,7 @@ jobs:
       - goldens
       - web-bundle-size
       - ios-native-tests
+      - android-app-unit-tests
     runs-on: ubuntu-24.04
     steps:
       - name: Verify upstream jobs
@@ -772,8 +934,10 @@ jobs:
           GOLDENS_RESULT: ${{ needs.goldens.result }}
           WEB_BUNDLE_SIZE_RESULT: ${{ needs.web-bundle-size.result }}
           IOS_NATIVE_TESTS_RESULT: ${{ needs.ios-native-tests.result }}
+          ANDROID_APP_UNIT_TESTS_RESULT: ${{ needs.android-app-unit-tests.result }}
           APP_CI_REQUIRED: ${{ needs.changes.outputs.app }}
           IOS_NATIVE_REQUIRED: ${{ needs.changes.outputs.ios_native }}
+          ANDROID_NATIVE_REQUIRED: ${{ needs.changes.outputs.android_native }}
           UPDATE_GOLDENS: ${{ inputs.update_goldens }}
         run: |
           echo "app-ci-required: ${APP_CI_REQUIRED}"
@@ -789,6 +953,8 @@ jobs:
           echo "web-bundle-size: ${WEB_BUNDLE_SIZE_RESULT}"
           echo "ios-native-required: ${IOS_NATIVE_REQUIRED}"
           echo "ios-native-tests: ${IOS_NATIVE_TESTS_RESULT}"
+          echo "android-native-required: ${ANDROID_NATIVE_REQUIRED}"
+          echo "android-app-unit-tests: ${ANDROID_APP_UNIT_TESTS_RESULT}"
 
           # A regeneration dispatch skips `golden.sh verify`, so this run
           # compared no pixels. It publishes a check run named "Mobile CI" on
@@ -843,6 +1009,16 @@ jobs:
             exit 1
           fi
 
+          # The Android unit tests follow their own scope for the same reason.
+          # Only an explicit "false" excuses a skip: a scope output that got
+          # lost would otherwise switch the tests off with every check green.
+          if [ "${ANDROID_NATIVE_REQUIRED}" != "false" ]; then
+            required_results+=("${ANDROID_APP_UNIT_TESTS_RESULT}")
+          elif [[ "${ANDROID_APP_UNIT_TESTS_RESULT}" != "success" && "${ANDROID_APP_UNIT_TESTS_RESULT}" != "skipped" ]]; then
+            echo "Android app unit tests failed or were cancelled despite not being required."
+            exit 1
+          fi
+
           if [ "${APP_CI_REQUIRED}" = "false" ]; then
             for result in "${required_results[@]}"; do
               if [[ "${result}" != "success" && "${result}" != "skipped" ]]; then
@@ -866,7 +1042,7 @@ jobs:
             exit 1
           fi
       - name: Checkout timing budget inputs
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         if: ${{ needs.changes.outputs.app == 'true' }}
         with:
           sparse-checkout: |

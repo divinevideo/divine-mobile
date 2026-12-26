@@ -1,8 +1,10 @@
-import 'dart:ui' as ui;
+import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Diffused colour cloud derived from a video's own first frame,
@@ -14,23 +16,19 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 /// When the video carries a [blurhash], the backdrop renders the decoded
 /// 32 × 32 blurhash bilinearly stretched — visually equivalent to a heavy
 /// gaussian blur of the poster at zero per-frame raster cost. The
-/// runtime-blur fallback ([ImageFiltered], sigma 30) only runs for videos
-/// without a blurhash; that fullscreen blur pass over the live video
-/// texture was a major raster-thread cost (on-device: Impeller janked
-/// every frame), so the blurhash path is strongly preferred.
+/// poster fallback bakes the cover crop, a [BakedPosterImage.blurSigma] blur
+/// and 50% opacity into a small bitmap on decode; bars of exactly the same
+/// size share one image-cache entry. On web the poster is dimmed but not
+/// baked (see [useRuntimeBlur]).
 ///
-/// When [videoAspectRatio] is known, the backdrop paints only in the letterbox
-/// bars — one `RepaintBoundary`-isolated fill per bar, from the screen edge up
-/// to the video — instead of a single fullscreen layer behind the (opaque)
-/// video. That occluded fullscreen fill, composited whole every frame, was the
-/// backdrop's per-frame overdraw cost on Skia; the per-bar layers are cached
-/// and never re-rastered by the video texture (PR #5957). When the aspect
-/// ratio is unknown the backdrop falls back to a fullscreen fill.
+/// When [videoAspectRatio] is known, the backdrop paints only the visible
+/// letterbox bars. Each bar has its own repaint boundary to isolate its
+/// painting from the video texture. With unknown dimensions it fills the box.
 class BlurredVideoBackdrop extends StatelessWidget {
   /// Creates a blurred backdrop for a video poster.
   ///
   /// [blurhash] is preferred when non-empty. [url] is the HTTPS poster
-  /// thumbnail used for the runtime-blur fallback, [filePath] the local
+  /// thumbnail used for the poster fallback, [filePath] the local
   /// poster of a clip that has not been published yet (the pre-publish
   /// preview). When none is available, or the image fails to load, the
   /// widget renders as empty ([SizedBox.shrink]) and lets the parent
@@ -41,7 +39,18 @@ class BlurredVideoBackdrop extends StatelessWidget {
     this.filePath,
     this.blurhash,
     this.videoAspectRatio,
+    this.videoAlignment = Alignment.center,
+    this.useRuntimeBlur = !kIsWeb,
   });
+
+  /// Largest width or height of the decoded poster and of its baked bitmap.
+  /// The heavy blur removes the detail a larger bitmap would carry, so this
+  /// saves decode time and image memory. The dimmed web fallback decodes at
+  /// this size too.
+  static const int maxBlurredPosterDecodePx = 96;
+
+  /// Opacity of the dimmed, unbaked web poster.
+  static const double webPosterOpacity = 0.25;
 
   final String? url;
 
@@ -55,6 +64,18 @@ class BlurredVideoBackdrop extends StatelessWidget {
   /// paints fullscreen — the safe fallback when dimensions are unknown.
   final double? videoAspectRatio;
 
+  /// Where the contained video sits in the box, which decides where its
+  /// letterbox bars are. Pass the player's alignment, so the bars line up
+  /// with the video.
+  final Alignment videoAlignment;
+
+  /// Whether to bake a blurred poster when there is no [blurhash].
+  ///
+  /// Defaults to `false` on web: a poster there can be a browser HTML image
+  /// with no pixels to bake, and compiling the blur shader stalls WebGL. The
+  /// poster is then dimmed but not blurred.
+  final bool useRuntimeBlur;
+
   @override
   Widget build(BuildContext context) {
     final aspectRatio = videoAspectRatio;
@@ -63,13 +84,15 @@ class BlurredVideoBackdrop extends StatelessWidget {
         url: url,
         filePath: filePath,
         blurhash: blurhash,
+        isolatePosterPaint: true,
+        useRuntimeBlur: useRuntimeBlur,
       );
     }
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         final bands = letterboxBands(
-          letterboxVideoRect(aspectRatio, size),
+          letterboxVideoRect(aspectRatio, size, alignment: videoAlignment),
           size,
         );
         return Stack(
@@ -77,16 +100,12 @@ class BlurredVideoBackdrop extends StatelessWidget {
             for (final band in bands)
               Positioned.fromRect(
                 rect: band,
-                // Its own RepaintBoundary per bar: the bar's fill is isolated
-                // from the video texture's per-frame markNeedsPaint, so it is
-                // rastered once and then only composited — and it never covers
-                // the video area, so there is no occluded fullscreen overdraw
-                // (PR #5957).
                 child: RepaintBoundary(
                   child: _BackdropContent(
                     url: url,
                     filePath: filePath,
                     blurhash: blurhash,
+                    useRuntimeBlur: useRuntimeBlur,
                   ),
                 ),
               ),
@@ -98,13 +117,22 @@ class BlurredVideoBackdrop extends StatelessWidget {
 }
 
 /// The blurred fill itself, without any letterbox clip. Prefers the cheap
-/// stretched-blurhash path and falls back to a runtime gaussian of the poster.
+/// stretched-blurhash path and falls back to the poster, blurred at decode
+/// when [useRuntimeBlur] is on.
 class _BackdropContent extends StatelessWidget {
-  const _BackdropContent({this.url, this.filePath, this.blurhash});
+  const _BackdropContent({
+    required this.useRuntimeBlur,
+    this.url,
+    this.filePath,
+    this.blurhash,
+    this.isolatePosterPaint = false,
+  });
 
   final String? url;
   final String? filePath;
   final String? blurhash;
+  final bool isolatePosterPaint;
+  final bool useRuntimeBlur;
 
   @override
   Widget build(BuildContext context) {
@@ -115,54 +143,136 @@ class _BackdropContent extends StatelessWidget {
     }
     final posterUrl = url;
     final posterPath = filePath;
-    if (posterUrl != null && posterUrl.isNotEmpty) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-          return _blurredPoster(
-            VineCachedImage(
+    final hasUrl = posterUrl != null && posterUrl.isNotEmpty;
+    if (!hasUrl && (posterPath == null || posterPath.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+    final content = LayoutBuilder(
+      builder: (context, constraints) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        const cap = BlurredVideoBackdrop.maxBlurredPosterDecodePx;
+        final layout = Size(
+          constraints.hasBoundedWidth ? constraints.maxWidth : cap / dpr,
+          constraints.hasBoundedHeight ? constraints.maxHeight : cap / dpr,
+        );
+        if (layout.isEmpty) return const SizedBox.shrink();
+        Widget posterFor(Size paintSize) {
+          final width = (paintSize.width * dpr).ceil().clamp(1, cap);
+          final height = (paintSize.height * dpr).ceil().clamp(1, cap);
+          ImageProvider<Object> bake(ImageProvider<Object> source) =>
+              BakedPosterImage(source, paintSize, width, height);
+
+          final Widget poster;
+          if (hasUrl) {
+            poster = VineCachedImage(
               imageUrl: posterUrl,
-              memCacheWidth:
-                  constraints.hasBoundedWidth && constraints.maxWidth > 0
-                  ? (constraints.maxWidth * pixelRatio).ceil()
-                  : null,
-              memCacheHeight:
-                  constraints.hasBoundedHeight && constraints.maxHeight > 0
-                  ? (constraints.maxHeight * pixelRatio).ceil()
-                  : null,
+              memCacheWidth: width,
+              memCacheHeight: height,
               resizePolicy: ResizeImagePolicy.fit,
-              // Fall back to nothing on error — the parent
-              // [ColoredBox(VineTheme.surfaceContainerHigh)] shows through.
+              retainOnResize: useRuntimeBlur,
+              imageProviderBuilder: useRuntimeBlur ? bake : null,
+              fit: useRuntimeBlur ? BoxFit.fill : BoxFit.cover,
               errorWidget: (_, _, _) => const SizedBox.shrink(),
-            ),
-          );
-        },
-      );
+            );
+          } else if (useRuntimeBlur) {
+            poster = Image(
+              image: bake(
+                ResizeImage(
+                  FileImage(File(posterPath!)),
+                  policy: ResizeImagePolicy.fit,
+                  width: width,
+                  height: height,
+                ),
+              ),
+              fit: BoxFit.fill,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            );
+          } else {
+            poster = ClipThumbnailImage(
+              path: posterPath!,
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              placeholder: const SizedBox.shrink(),
+            );
+          }
+          // The web fallback can be an HTML platform view without readable pixels.
+          return useRuntimeBlur
+              ? poster
+              : ClipRect(
+                  child: Opacity(
+                    opacity: BlurredVideoBackdrop.webPosterOpacity,
+                    child: poster,
+                  ),
+                );
+        }
+
+        if (!useRuntimeBlur) return posterFor(layout);
+        return _SettledPosterSize(
+          // Never carry a previous clip's pixels into the next attachment.
+          key: ValueKey((
+            url: hasUrl ? posterUrl : null,
+            path: hasUrl ? null : posterPath,
+          )),
+          size: layout,
+          builder: posterFor,
+        );
+      },
+    );
+    return isolatePosterPaint ? RepaintBoundary(child: content) : content;
+  }
+}
+
+/// Keeps the current crop during resize and bakes the exact size once it
+/// settles. A newly emerging letterbox band also refreshes as it gains opacity.
+class _SettledPosterSize extends StatefulWidget {
+  const _SettledPosterSize({
+    required super.key,
+    required this.size,
+    required this.builder,
+  });
+
+  final Size size;
+  final Widget Function(Size) builder;
+
+  @override
+  State<_SettledPosterSize> createState() => _SettledPosterSizeState();
+}
+
+class _SettledPosterSizeState extends State<_SettledPosterSize> {
+  late Size _size = widget.size;
+
+  @override
+  void didUpdateWidget(_SettledPosterSize oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final candidate = widget.size;
+    if (candidate == oldWidget.size || candidate == _size) return;
+
+    // A Hero can start at the clip's aspect ratio. Its first subpixel bar
+    // blurs almost entirely into transparency. Refresh after each half-sigma
+    // of growth until the centre is near its full opacity at three sigmas.
+    // This bounds a growing band's intermediate bakes to six at any frame rate.
+    const sigma = BakedPosterImage.blurSigma;
+    final thickness = _size.shortestSide;
+    if (thickness < 3 * sigma &&
+        candidate.shortestSide - thickness >= sigma / 2) {
+      _size = candidate;
+      return;
     }
-    if (posterPath != null && posterPath.isNotEmpty) {
-      return _blurredPoster(
-        ClipThumbnailImage(
-          path: posterPath,
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
-          placeholder: const SizedBox.shrink(),
-        ),
-      );
-    }
-    return const SizedBox.shrink();
+
+    final binding = WidgetsBinding.instance;
+    binding.scheduleFrameCallback((_) {
+      binding.addPostFrameCallback((_) {
+        if (mounted && widget.size == candidate && _size != candidate) {
+          setState(() => _size = candidate);
+        }
+      });
+    });
   }
 
-  Widget _blurredPoster(Widget poster) {
-    return ClipRect(
-      // `ImageFiltered` applies the blur on the GPU side; `ClipRect`
-      // keeps the bleeding edge of the blur kernel from leaking
-      // outside the widget's box and over the surrounding chrome.
-      child: ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-        child: Opacity(opacity: 0.5, child: poster),
-      ),
-    );
-  }
+  @override
+  Widget build(BuildContext context) => widget.builder(_size);
 }
 
 /// The letterbox bars a blurred fill covers — the full gap between each box
@@ -201,12 +311,51 @@ List<Rect> letterboxBands(Rect video, Size box) {
   return bands;
 }
 
-/// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted and
-/// centered in [box] — mirrors the player's `FittedBox(fit: contain)`. Locates
-/// the letterbox bars the blurred fill covers. Exposed for testing the
-/// letterbox geometry, which is the seam-risk load-bearing logic.
-@visibleForTesting
-Rect letterboxVideoRect(double aspectRatio, Size box) {
+/// Where the fullscreen feed places a video it letterboxes above and below:
+/// a square video, or any video that does not fill the viewport.
+///
+/// Moving the picture a quarter of the way from center toward the top leaves
+/// more room below for subtitles and metadata. On shorter viewports the
+/// header can overlap the picture. A video that fills the viewport is cropped
+/// evenly.
+const Alignment feedLetterboxAlignment = Alignment(0, -0.25);
+
+/// Where the feed below it places a video it letterboxes, in place of
+/// [feedLetterboxAlignment].
+///
+/// The desktop stage centers its videos: their details stand beside the
+/// video there, not over its lower edge.
+class FeedLetterboxAlignment extends InheritedWidget {
+  const FeedLetterboxAlignment({
+    required this.alignment,
+    required super.child,
+    super.key,
+  });
+
+  final Alignment alignment;
+
+  /// The alignment for [context]'s feed: [feedLetterboxAlignment] unless a
+  /// [FeedLetterboxAlignment] above it says otherwise.
+  static Alignment of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FeedLetterboxAlignment>()
+          ?.alignment ??
+      feedLetterboxAlignment;
+
+  @override
+  bool updateShouldNotify(FeedLetterboxAlignment oldWidget) =>
+      alignment != oldWidget.alignment;
+}
+
+/// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted in
+/// [box] at [alignment] — mirrors the player's `FittedBox(fit: contain)`.
+/// Locates the letterbox bars the blurred fill covers, and the frame a grid
+/// tile's picture flies to when it opens the video.
+Rect letterboxVideoRect(
+  double aspectRatio,
+  Size box, {
+  Alignment alignment = Alignment.center,
+}) {
   final boxAspect = box.width / box.height;
   final double width;
   final double height;
@@ -219,12 +368,7 @@ Rect letterboxVideoRect(double aspectRatio, Size box) {
     height = box.height;
     width = box.height * aspectRatio;
   }
-  return Rect.fromLTWH(
-    (box.width - width) / 2,
-    (box.height - height) / 2,
-    width,
-    height,
-  );
+  return alignment.inscribe(Size(width, height), Offset.zero & box);
 }
 
 /// The intrinsic aspect ratio (width / height) that drives the backdrop's
@@ -245,3 +389,18 @@ bool videoCoversFeedViewport({
   required double? aspectRatio,
   required bool shouldPortraitExpand,
 }) => shouldPortraitExpand && aspectRatio != null && aspectRatio != 1.0;
+
+/// The aspect ratio the fullscreen feed letterboxes a [width] by [height]
+/// video at, or null when the video fills the screen: it is cropped to cover
+/// it, or its dimensions are unknown.
+///
+/// The fullscreen feed expands portrait videos, so only a square video is
+/// letterboxed.
+double? fullscreenFeedLetterboxAspectRatio(int? width, int? height) {
+  final aspectRatio = backdropAspectRatio(width, height);
+  final covers = videoCoversFeedViewport(
+    aspectRatio: aspectRatio,
+    shouldPortraitExpand: true,
+  );
+  return covers ? null : aspectRatio;
+}

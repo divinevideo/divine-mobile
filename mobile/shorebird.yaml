@@ -14,3 +14,10 @@ app_id: 73254661-21d7-4df0-90f3-265c044d7c9a
 # automatic stable updates during startup, before runApp, while allowing a test
 # device to stay on staging across the validation relaunch.
 auto_update: false
+
+# Only Dart patches. The dry run rejects any excluded files before staging.
+# Keep the upload exclusion in effect even if a rebuild changes a generated font.
+assets:
+  ignore:
+    - "**"
+  max_size_bytes: 0

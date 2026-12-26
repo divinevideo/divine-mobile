@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -79,6 +81,23 @@ void main() {
 
       expect(generation.started, isFalse);
       expect(identical(generation.token, token), isTrue);
+    });
+
+    test('a replacement stops the old wait and keeps the new one', () async {
+      final first = RenderCancellationRegistry.start('export');
+      final download = Completer<void>();
+      final firstResult = expectLater(
+        first.waitFor(download.future),
+        throwsA(isA<RenderCanceledException>()),
+      );
+
+      final second = RenderCancellationRegistry.start('export');
+      final secondResult = second.waitFor(download.future);
+      await firstResult;
+
+      download.complete();
+      await secondResult;
+      RenderCancellationRegistry.finish('export', second);
     });
   });
 }

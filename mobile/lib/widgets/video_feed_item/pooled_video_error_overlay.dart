@@ -13,7 +13,11 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/extensions/video_event_content_type_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Error overlay for videos playing through the pooled video player.
@@ -34,6 +38,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
     required this.video,
     required this.onRetry,
     required this.errorType,
+    this.stageStyle,
     this.onSkip,
     this.onVerifyAge,
     this.isVerifying = false,
@@ -53,7 +58,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
   /// button's loading state (which also disables it, preventing double taps).
   final bool isVerifying;
 
-  /// Whether authenticated retry already failed for this video in this session.
+  /// Whether a signed retry got a 401 or 404 for this video in this session.
   final bool isAuthRetryExhausted;
 
   /// Whether the account is a protected minor and cannot unlock adult media.
@@ -70,6 +75,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
   /// [BoxFit.contain] to avoid stretching it across the full feed
   /// viewport.
   final bool isSquare;
+  final FeedStageStyle? stageStyle;
 
   @override
   ConsumerState<PooledVideoErrorOverlay> createState() =>
@@ -83,8 +89,8 @@ class _PooledVideoErrorOverlayState
     return widget.isSquare ? BoxFit.contain : BoxFit.cover;
   }
 
-  void _maybeAutoRetryAgeRestricted({required bool showVerifyAge}) {
-    if (!showVerifyAge || widget.isVerifying || widget.onVerifyAge == null) {
+  void _maybeAutoRetryAgeRestricted({required bool canAutoRetry}) {
+    if (!canAutoRetry || widget.isVerifying || widget.onVerifyAge == null) {
       return;
     }
 
@@ -93,7 +99,7 @@ class _PooledVideoErrorOverlayState
       final playbackStatusCubit = context.read<VideoPlaybackStatusCubit>();
       if (!await playbackStatusCubit.consumeAgeRestrictedAutoRetryIfEligible(
         widget.video.id,
-        isAgeRestricted: showVerifyAge,
+        isAgeRestricted: canAutoRetry,
         hasVerifyAction: widget.onVerifyAge != null,
         isConsumerActive: () => mounted,
       )) {
@@ -186,28 +192,35 @@ class _PooledVideoErrorOverlayState
     // so it may only wall off age-restricted media. An unrelated playback
     // error on any other video stays retryable for the same account.
     final isAdultContentWalled = isAgeRestricted && widget.isAdultContentLocked;
+    final isWebManagedAgeGate =
+        isAgeRestricted && !isAdultContentWalled && usesWebOnlyNsfwControls;
     final body = isUnavailableAfterAuthRetry
         ? context.l10n.videoErrorUnavailableBody
         : isAdultContentWalled
         ? context.l10n.videoErrorAdultContentLocked
+        : isWebManagedAgeGate
+        ? context.l10n.videoErrorAgeRestrictedWebOnlyBody
         : isAgeRestricted
         ? context.l10n.videoErrorVerifyAgeBody
         : isModerationRestricted
         ? context.l10n.videoErrorContentRestrictedBody
         : null;
-    final showVerifyAge =
+    final canAutoRetryAgeRestricted =
         isAgeRestricted && !isAdultContentWalled && widget.onVerifyAge != null;
+    final showVerifyAge = canAutoRetryAgeRestricted && !usesWebOnlyNsfwControls;
     final showSkip =
         (isUnavailableAfterAuthRetry ||
+            isWebManagedAgeGate ||
             (isModerationRestricted && !isAgeRestricted)) &&
         widget.onSkip != null;
     final showRetry =
         (!isModerationRestricted || (isAgeRestricted && !showVerifyAge)) &&
         !isUnavailableAfterAuthRetry &&
+        !isWebManagedAgeGate &&
         !showSkip &&
         !showVerifyAge &&
         !isAdultContentWalled;
-    _maybeAutoRetryAgeRestricted(showVerifyAge: showVerifyAge);
+    _maybeAutoRetryAgeRestricted(canAutoRetry: canAutoRetryAgeRestricted);
 
     // Hard-walled states (forbidden / moderation-blocked / age-restricted)
     // withhold the frame entirely. While a Divine notFound moderation lookup is
@@ -215,95 +228,188 @@ class _PooledVideoErrorOverlayState
     // blurhash and thumbnail so no frame-derived preview leaks before the
     // moderation result lands. Plain notFound / generic failures keep the event
     // blurhash and thumbnail fallback. #6242
+    final stageStyle = widget.stageStyle;
     final suppressPreviewMedia =
         isModerationStatusLoading ||
         isModerationRestricted ||
         isAgeRestricted ||
         isUnavailableAfterAuthRetry;
+    final posterFit = _resolveBoxFit();
 
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        DivineIcon(icon: icon, color: VineTheme.whiteText, size: 48),
+        Text(
+          message,
+          style: VineTheme.bodyMediumFont(color: VineTheme.whiteText),
+          textAlign: TextAlign.center,
+        ),
+        if (body != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Text(
+              body,
+              style: VineTheme.bodySmallFont(
+                color: VineTheme.whiteText,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        if (showVerifyAge)
+          DivineButton(
+            label: context.l10n.videoErrorVerifyAgeButton,
+            type: DivineButtonType.tertiary,
+            size: DivineButtonSize.small,
+            // Disabled while a retry is in flight so a second tap
+            // can't kick off a duplicate verification.
+            onPressed: widget.isVerifying ? null : widget.onVerifyAge,
+            isLoading: widget.isVerifying,
+          ),
+        if (showRetry)
+          DivineButton(
+            label: context.l10n.videoErrorRetry,
+            type: DivineButtonType.tertiary,
+            size: DivineButtonSize.small,
+            onPressed: widget.onRetry,
+          ),
+        if (showSkip)
+          DivineButton(
+            label: context.l10n.videoErrorSkip,
+            type: DivineButtonType.tertiary,
+            size: DivineButtonSize.small,
+            onPressed: widget.onSkip,
+          ),
+      ],
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(
-          color: context.vineColors.background,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Blurhash preview beneath the thumbnail so expired or missing
-              // media degrades to a soft placeholder instead of a bare color,
-              // matching the feed grid's fallback. #6242
-              BlurhashDisplay(
-                blurhash: suppressPreviewMedia ? null : widget.video.blurhash,
-                contentType: widget.video.blurhashContentType,
-              ),
-              if (!suppressPreviewMedia &&
-                  widget.video.thumbnailUrl != null &&
-                  widget.video.thumbnailUrl!.isNotEmpty)
-                VineCachedImage(
-                  imageUrl: widget.video.thumbnailUrl!,
-                  fit: _resolveBoxFit(),
-                  fadeInDuration: Duration.zero,
-                  fadeOutDuration: Duration.zero,
-                  // On a failed/expired thumbnail, reveal the blurhash beneath
-                  // rather than collapsing to a bare color.
-                  errorWidget: (_, _, _) => const SizedBox.shrink(),
-                ),
-            ],
+        if (stageStyle == null)
+          _ErrorPoster(
+            video: widget.video,
+            fit: posterFit,
+            suppressPreviewMedia: suppressPreviewMedia,
+          )
+        else if (suppressPreviewMedia)
+          _StageErrorPoster(
+            style: stageStyle,
+            video: widget.video,
+            fit: posterFit,
+            suppressPreviewMedia: true,
+          )
+        else
+          // This overlay covers the feed's content warning, so the media
+          // waits for a complete community label result.
+          CommunityWarningPreview(
+            video: widget.video,
+            placeholder: _StageErrorPoster(
+              style: stageStyle,
+              video: widget.video,
+              fit: posterFit,
+              suppressPreviewMedia: true,
+            ),
+            child: _StageErrorPoster(
+              style: stageStyle,
+              video: widget.video,
+              fit: posterFit,
+              suppressPreviewMedia: false,
+            ),
           ),
-        ),
+        // Only the media takes the video's shape. The message and buttons
+        // need the stage's full content area, including in a short window.
         ColoredBox(
           color: VineTheme.scrim50,
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 16,
-              children: [
-                DivineIcon(icon: icon, color: VineTheme.whiteText, size: 48),
-                Text(
-                  message,
-                  style: VineTheme.bodyMediumFont(color: VineTheme.whiteText),
-                  textAlign: TextAlign.center,
-                ),
-                if (body != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      body,
-                      style: VineTheme.bodySmallFont(
-                        color: VineTheme.whiteText,
-                      ),
-                      textAlign: TextAlign.center,
+          child: Padding(
+            padding: stageStyle?.videoInsets ?? EdgeInsets.zero,
+            child: Center(
+              child: stageStyle == null
+                  ? controls
+                  : SingleChildScrollView(
+                      primary: false,
+                      child: controls,
                     ),
-                  ),
-                if (showVerifyAge)
-                  DivineButton(
-                    label: context.l10n.videoErrorVerifyAgeButton,
-                    type: DivineButtonType.tertiary,
-                    size: DivineButtonSize.small,
-                    // Disabled while a retry is in flight so a second tap
-                    // can't kick off a duplicate verification.
-                    onPressed: widget.isVerifying ? null : widget.onVerifyAge,
-                    isLoading: widget.isVerifying,
-                  ),
-                if (showRetry)
-                  DivineButton(
-                    label: context.l10n.videoErrorRetry,
-                    type: DivineButtonType.tertiary,
-                    size: DivineButtonSize.small,
-                    onPressed: widget.onRetry,
-                  ),
-                if (showSkip)
-                  DivineButton(
-                    label: context.l10n.videoErrorSkip,
-                    type: DivineButtonType.tertiary,
-                    size: DivineButtonSize.small,
-                    onPressed: widget.onSkip,
-                  ),
-              ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The failed video's poster on the desktop stage, over its blurred backdrop.
+class _StageErrorPoster extends StatelessWidget {
+  const _StageErrorPoster({
+    required this.style,
+    required this.video,
+    required this.fit,
+    required this.suppressPreviewMedia,
+  });
+
+  final FeedStageStyle style;
+  final VideoEvent video;
+  final BoxFit fit;
+  final bool suppressPreviewMedia;
+
+  @override
+  Widget build(BuildContext context) => FeedStageOverlay(
+    style: style,
+    video: video,
+    suppressPreviewMedia: suppressPreviewMedia,
+    child: _ErrorPoster(
+      video: video,
+      fit: fit,
+      suppressPreviewMedia: suppressPreviewMedia,
+    ),
+  );
+}
+
+/// The failed video's poster, or a generic blurhash while
+/// [suppressPreviewMedia] withholds everything derived from its frames.
+class _ErrorPoster extends StatelessWidget {
+  const _ErrorPoster({
+    required this.video,
+    required this.fit,
+    required this.suppressPreviewMedia,
+  });
+
+  final VideoEvent video;
+  final BoxFit fit;
+  final bool suppressPreviewMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnailUrl = video.thumbnailUrl;
+    return ColoredBox(
+      color: context.vineColors.background,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Blurhash preview beneath the thumbnail so expired or missing
+          // media degrades to a soft placeholder instead of a bare color,
+          // matching the feed grid's fallback. #6242
+          BlurhashDisplay(
+            blurhash: suppressPreviewMedia ? null : video.blurhash,
+            contentType: video.blurhashContentType,
+          ),
+          if (!suppressPreviewMedia &&
+              thumbnailUrl != null &&
+              thumbnailUrl.isNotEmpty)
+            VineCachedImage(
+              imageUrl: thumbnailUrl,
+              fit: fit,
+              alignment: fit == BoxFit.contain
+                  ? FeedLetterboxAlignment.of(context)
+                  : Alignment.center,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              // On a failed/expired thumbnail, reveal the blurhash beneath
+              // rather than collapsing to a bare color.
+              errorWidget: (_, _, _) => const SizedBox.shrink(),
+            ),
+        ],
+      ),
     );
   }
 }

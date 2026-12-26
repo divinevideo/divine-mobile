@@ -7,7 +7,7 @@ packages, not as part of the framework (#8916). Import
 `package:material_ui/material_ui.dart` and
 `package:cupertino_ui/cupertino_ui.dart`; use `package:flutter/widgets.dart`
 for a file that touches no design-system widget.
-`package:flutter/material.dart` still resolves in Flutter 3.47.9 and is frozen
+`package:flutter/material.dart` still resolves in Flutter 3.50.3 and is frozen
 at zero by `mobile/scripts/check_legacy_design_imports.sh` — importing it gives
 you a second, incompatible `ThemeData` / `MaterialLocalizations`, and the type
 error lands somewhere other than the import.
@@ -772,7 +772,8 @@ compensating net is `AppShell` clearing the flag when the shell is uncovered,
 and that only fires for a route directly above the shell on the root
 navigator. So on a navigator the shell does not observe, give the
 presentation its own release path rather than relying on the returned future;
-a stranded owner means the home feed never autoplays again (#6239).
+a stranded owner means the home feed and the tab-hosted fullscreen feeds
+(Explore, Profile) never autoplay again (#6239).
 
 The public helpers acquire and release their own owners; do not coordinate
 `OverlayVisibility` owners directly when replacing overlays. Verify a reported

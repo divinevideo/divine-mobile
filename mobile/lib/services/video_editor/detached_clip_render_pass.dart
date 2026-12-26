@@ -42,7 +42,8 @@ class DetachedClipRenderPass {
     required this.finalOutputPath,
     required this.partitioned,
     required this.cacheDir,
-  });
+    required Size? bodySize,
+  }) : _bodySize = bodySize;
 
   /// Where the base track render must write.
   ///
@@ -53,6 +54,10 @@ class DetachedClipRenderPass {
   final String finalOutputPath;
   final PartitionedLayers partitioned;
   final Directory cacheDir;
+
+  /// The editor body the layers were laid out against; known whenever the
+  /// pass [isActive].
+  final Size? _bodySize;
 
   /// Whether a second pass will run.
   bool get isActive => partitioned.detached.isNotEmpty;
@@ -71,16 +76,36 @@ class DetachedClipRenderPass {
 
   /// Works out whether [capturedLayers] contains detached clips, and where the
   /// base track render should write as a result.
+  ///
+  /// Detached clips are left out when [bodySize] is `null` or empty: their
+  /// offsets are meaningless without the body they were laid out against, and
+  /// a guessed position is worse than none. The base render then writes the
+  /// export itself.
   static Future<DetachedClipRenderPass> prepare({
     required List<ExportedLayer> capturedLayers,
+    required Size? bodySize,
     required Directory cacheDir,
     required String finalOutputPath,
   }) async {
     final documentsPath = await getDocumentsPath();
-    final partitioned = partitionDetachedClipLayers(
+    var partitioned = partitionDetachedClipLayers(
       capturedLayers,
       documentsPath,
     );
+    if (partitioned.detached.isNotEmpty &&
+        (bodySize == null || bodySize.isEmpty)) {
+      Log.warning(
+        '⚠️ Skipping ${partitioned.detached.length} detached clip(s): the '
+        'editor body size is unknown, so their positions cannot be resolved',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      partitioned = (
+        below: [...partitioned.below, ...partitioned.above],
+        detached: const [],
+        above: const [],
+      );
+    }
     return DetachedClipRenderPass._(
       basePath: partitioned.detached.isEmpty
           ? finalOutputPath
@@ -91,6 +116,7 @@ class DetachedClipRenderPass {
       finalOutputPath: finalOutputPath,
       partitioned: partitioned,
       cacheDir: cacheDir,
+      bodySize: bodySize,
     );
   }
 
@@ -105,6 +131,9 @@ class DetachedClipRenderPass {
   /// Audio visualizers above the clips are drawn from [audioEnergies]; see
   /// [VideoEditorRenderService.buildImageLayers].
   ///
+  /// A mix louder than [maxLoudness], in LUFS, is turned down to it; the
+  /// base render leaves that to this pass, which writes the export.
+  ///
   /// Returns [basePath] unchanged when there is nothing to composite.
   ///
   /// Throws a [VideoRenderFailedException] with
@@ -113,28 +142,16 @@ class DetachedClipRenderPass {
   /// [RenderEncoderException], a starved encoder included, is rethrown as is.
   Future<String> composite({
     required List<DivineVideoClip> clips,
-    required Size? bodySize,
     required model.AspectRatio aspectRatio,
     required String taskId,
     required List<String> tempFilePaths,
     required Duration? maxOutputDuration,
     Float32List? audioEnergies,
+    double? maxLoudness,
   }) async {
     if (!isActive) return basePath;
-
-    if (bodySize == null || bodySize.isEmpty) {
-      // Layer offsets are meaningless without the body they were laid out
-      // against. Ship the base track rather than stacking clips at a guessed
-      // position — the same tolerance `buildImageLayers` applies.
-      Log.warning(
-        '⚠️ Skipping ${partitioned.detached.length} detached clip(s): the '
-        'editor body size is unknown, so their positions cannot be resolved',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      await File(basePath).rename(finalOutputPath);
-      return finalOutputPath;
-    }
+    // Set whenever the pass is active; see [prepare].
+    final bodySize = _bodySize!;
 
     final base = EditorVideo.file(File(basePath));
     final metadata = await ProVideoEditor.instance.getMetadata(base);
@@ -178,6 +195,7 @@ class DetachedClipRenderPass {
       id: taskId,
       shouldOptimizeForNetworkUse: true,
       endTime: maxOutputDuration,
+      maxLoudness: maxLoudness,
       composition: VideoComposition(canvasSize: videoSize, layers: layers),
       imageLayers: VideoEditorRenderService.buildImageLayers(
         capturedLayers: await withStickerFrames(
@@ -196,6 +214,9 @@ class DetachedClipRenderPass {
         audioEnergies: audioEnergies,
       ),
       imageBytesWithCropping: true,
+      // On the editor's grid, as the main export: the layers above the
+      // detached clips include drawings shown for a single frame.
+      constantFrameRate: VideoEditorConstants.editorFps,
       qualityConfig: VideoQualityConfig.custom(
         bitrate: VideoEditorConstants.quality.bitrate,
         resolution: VideoEditorConstants.quality.resolutionForAspectRatio(

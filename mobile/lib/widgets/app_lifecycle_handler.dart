@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,16 +42,59 @@ class AppLifecycleHandler extends ConsumerStatefulWidget {
 class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     with WidgetsBindingObserver {
   late final BackgroundActivityManager _backgroundManager;
+  late final _RelayBackgroundActivity _relayBackgroundActivity;
   // Read here rather than in dispose(), where ref is no longer usable.
   late final LogMessageBatcher _logMessageBatcher;
   bool _tickersEnabled = true;
+  late final StreamSubscription<bool> _hostForegroundSubscription;
+
+  /// Whether the app reached hidden or paused, or mounted outside the
+  /// foreground, since it was last resumed.
+  ///
+  /// A system alert, Control Center or the Android notification shade only
+  /// make the app inactive. Its relay sockets stay healthy, so the return to
+  /// resumed must not redial them (#9028).
+  late bool _backgroundedSinceResume;
 
   @override
   void initState() {
     super.initState();
     _backgroundManager = ref.read(backgroundActivityManagerProvider);
+    _relayBackgroundActivity = _RelayBackgroundActivity(() {
+      // A background launch or termination should never create a client
+      // merely to close spare connections.
+      if (ref.exists(nostrServiceProvider)) {
+        ref.read(nostrServiceProvider).suspendIdleRelayConnections();
+      }
+    });
+    _backgroundManager.registerService(_relayBackgroundActivity);
+    final initialLifecycle = WidgetsBinding.instance.lifecycleState;
+    if (initialLifecycle == AppLifecycleState.hidden ||
+        initialLifecycle == AppLifecycleState.paused) {
+      _backgroundManager.onAppLifecycleStateChanged(initialLifecycle!);
+    }
     _logMessageBatcher = ref.read(logMessageBatcherProvider);
+    final initialLifecycleState = WidgetsBinding.instance.lifecycleState;
+    _backgroundedSinceResume = _startsOutsideForeground(initialLifecycleState);
+    _tickersEnabled = appLifecycleStateIsForeground(
+      initialLifecycleState,
+      defaultTargetPlatform,
+    );
     WidgetsBinding.instance.addObserver(this);
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((focused) {
+          if (!mounted) return;
+          ref.read(playbackWindowFocusedProvider.notifier).setFocused(focused);
+        });
+
+    // Reconcile provider and background-manager state after this frame commits
+    // in case a lifecycle transition (e.g. hidden -> resumed) arrived while no
+    // AppLifecycleHandler was mounted.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reconcileCurrentLifecycleState();
+    });
 
     // Resume any pending publish drafts after first frame,
     // but only once the user is authenticated.
@@ -95,15 +139,29 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     });
   }
 
+  /// Runs one startup sweep and logs when it starts and how long it took, so
+  /// a sweep that never finishes still shows in a user's log.
   Future<void> _runStartupSweep(
     String label,
     Future<int> Function() sweep,
   ) async {
+    Log.info(
+      '🧹 $label sweep started',
+      name: 'AppLifecycleHandler',
+      category: LogCategory.video,
+    );
+    final stopwatch = Stopwatch()..start();
     try {
-      await sweep();
+      final count = await sweep();
+      Log.info(
+        '🧹 $label sweep finished: $count item(s) in '
+        '${stopwatch.elapsedMilliseconds} ms',
+        name: 'AppLifecycleHandler',
+        category: LogCategory.video,
+      );
     } catch (e, st) {
       Log.error(
-        '$label sweep failed: $e',
+        '$label sweep failed after ${stopwatch.elapsedMilliseconds} ms: $e',
         name: 'AppLifecycleHandler',
         category: LogCategory.video,
         error: e,
@@ -129,9 +187,60 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     category: LogCategory.video,
   );
 
+  void _reconcileCurrentLifecycleState() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null) return;
+
+    final shouldBeForeground = appLifecycleStateIsForeground(
+      state,
+      defaultTargetPlatform,
+    );
+    final shouldBeFocused = playbackWindowFocusedForLifecycleState(state);
+    final wasForeground = ref.read(appForegroundProvider);
+    final wasFocused = ref.read(playbackWindowFocusedProvider);
+
+    if (shouldBeForeground != wasForeground) {
+      Log.info(
+        '📱 Reconciling foreground gate ($wasForeground -> '
+        '$shouldBeForeground) with lifecycle state ${state.name}',
+        name: 'AppLifecycleHandler',
+        category: LogCategory.system,
+      );
+      ref
+          .read(appForegroundProvider.notifier)
+          .setForeground(shouldBeForeground);
+    }
+    if (shouldBeFocused != wasFocused) {
+      ref
+          .read(playbackWindowFocusedProvider.notifier)
+          .setFocused(
+            shouldBeFocused,
+          );
+    }
+    if (_tickersEnabled != shouldBeForeground) {
+      setState(() => _tickersEnabled = shouldBeForeground);
+    }
+    if (_backgroundManager.isAppInForeground != shouldBeForeground) {
+      _backgroundManager.onAppLifecycleStateChanged(state);
+    }
+    if (state == AppLifecycleState.resumed && !wasForeground) {
+      // A resume landed while no handler was mounted; restore post-resume
+      // relay connectivity that didChangeAppLifecycleState(resumed) missed.
+      _backgroundedSinceResume = false;
+      runDetached(
+        _reconnectRelays(),
+        'reconnect relays after reconciled app resume',
+        logName: 'AppLifecycleHandler',
+        category: LogCategory.system,
+      );
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _backgroundManager.unregisterService(_relayBackgroundActivity);
+    unawaited(_hostForegroundSubscription.cancel());
     // This widget is account-scoped while the batcher is device-scoped. Flush
     // pending summaries without cancelling the timer on account swaps.
     _logMessageBatcher.flush();
@@ -177,15 +286,18 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
           setState(() => _tickersEnabled = true);
         }
 
-        // Force reconnect relays - WebSocket connections are often silently
-        // dropped by iOS/Android when app is backgrounded. Without this,
-        // subscriptions sent to stale sockets will timeout (30s) with no response.
-        runDetached(
-          _reconnectRelays(),
-          'reconnect relays after app resume',
-          logName: 'AppLifecycleHandler',
-          category: LogCategory.system,
-        );
+        // iOS and Android can silently drop sockets while the app is in the
+        // background, so a real background redials every relay. Redialling
+        // after a transient inactive would only drop replies in flight.
+        if (_backgroundedSinceResume) {
+          runDetached(
+            _reconnectRelays(),
+            'reconnect relays after app resume',
+            logName: 'AppLifecycleHandler',
+            category: LogCategory.system,
+          );
+        }
+        _backgroundedSinceResume = false;
         unawaited(_clearAppBadge());
         // Coming back is often coming back online, so recordings waiting for
         // their signature may be backed up now.
@@ -199,7 +311,9 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
         // Refetch protected-minor account state so a server-side flip that
         // landed while idle-authenticated is picked up on resume, rather than
         // waiting for the next relaunch or re-auth. TTL-guarded internally so a
-        // frequent backgrounder doesn't hit Keycast on every foreground.
+        // frequent backgrounder doesn't hit Keycast on every foreground. An
+        // account with no answer yet is asked again by
+        // ProtectedMinorStatusRetry.
         ref
             .read(accountStateResumeRefresherProvider)
             .refreshOnResume(
@@ -240,15 +354,15 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
 
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
+        _backgroundedSinceResume = true;
         Log.info(
           '📱 App backgrounded - disabling foreground playback gates',
           name: 'AppLifecycleHandler',
           category: LogCategory.system,
         );
 
-        // Playback pause is handled by appForegroundProvider=false:
-        // - pooled FeedVideos forwards isActive=false to InfiniteVideoFeed
-        // - activeVideoIdProvider returns null for legacy video items.
+        // Playback pause is handled by appForegroundProvider=false: pooled
+        // FeedVideos forwards isActive=false to InfiniteVideoFeed.
         ref.read(appForegroundProvider.notifier).setForeground(false);
 
         if (_tickersEnabled) {
@@ -261,7 +375,8 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     }
   }
 
-  /// Reconnects relay WebSocket connections after app resume.
+  /// Reconnects relay WebSocket connections after the app returns from the
+  /// background.
   ///
   /// iOS/Android often silently drop WebSocket connections when apps are
   /// backgrounded. The connection status may still show "connected" but
@@ -270,6 +385,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   Future<void> _reconnectRelays() async {
     try {
       final nostrClient = ref.read(nostrServiceProvider);
+      nostrClient.resumeIdleRelayConnections();
       final outcome = await nostrClient.forceReconnectAll();
       final connected =
           '${nostrClient.connectedRelayCount} of '
@@ -312,5 +428,36 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
       TickerMode(enabled: _tickersEnabled, child: widget.child);
 }
 
+final class _RelayBackgroundActivity implements BackgroundAwareService {
+  const _RelayBackgroundActivity(this._suspend);
+
+  final VoidCallback _suspend;
+
+  @override
+  String get serviceName => 'RelayBackgroundActivity';
+
+  @override
+  void onExtendedBackground() => _suspend();
+
+  @override
+  void onAppBackgrounded() {
+    // Keep sockets through short background transitions.
+  }
+
+  @override
+  void onAppResumed() {
+    // The lifecycle handler releases suspension before its foreground redial.
+  }
+}
+
+/// Whether a handler mounting in [state] counts as coming from the background.
+///
+/// A silent push launches the app straight into the background, and it gets no
+/// hidden or paused transition before iOS suspends it; `null` is a foreground
+/// launch the engine has not reported yet (see
+/// `shouldSuspendDownloadsAtLaunch`).
+bool _startsOutsideForeground(AppLifecycleState? state) =>
+    state != null && state != AppLifecycleState.resumed;
+
 bool _inactiveDisablesForegroundPlayback(TargetPlatform platform) =>
-    platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    !appLifecycleStateIsForeground(AppLifecycleState.inactive, platform);

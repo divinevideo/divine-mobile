@@ -8,11 +8,13 @@ on:
     branches: [main]
     paths:
       - "mobile/packages/divine_camera/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/divine_camera.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/divine_camera/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/divine_camera.yaml"
 
 concurrency:
@@ -25,16 +27,19 @@ jobs:
     with:
       run_bloc_lint: true
       working_directory: "mobile/packages/divine_camera"
-      flutter_version: "3.47.9"
+      flutter_version: "3.50.3"
 
   android-unit-tests:
     name: Android Unit Tests
     runs-on: ubuntu-24.04
+    # A normal run takes under 10 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
@@ -43,16 +48,20 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.14.3"
           cache-provider: basic
       - name: Install dependencies
         run: flutter pub get
       - name: Run divine_camera Android unit tests
         working-directory: mobile/android
-        run: gradle :divine_camera:testDebugUnitTest
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
+        run: >-
+          ./gradlew
+          --init-script gradle/maven_central_mirror.init.gradle.kts
+          :divine_camera:testDebugUnitTest

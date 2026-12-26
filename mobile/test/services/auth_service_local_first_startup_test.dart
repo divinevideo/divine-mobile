@@ -35,6 +35,7 @@ void main() {
     late _MockUserDataCleanupService mockCleanupService;
     late _MockKeycastOAuth mockOAuthClient;
     late Map<String, String> secureStorage;
+    late int primaryReads;
 
     setUp(() {
       mockCleanupService = _MockUserDataCleanupService();
@@ -61,6 +62,7 @@ void main() {
       ).thenAnswer((_) async {});
 
       secureStorage = {};
+      primaryReads = 0;
 
       const channel = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -69,6 +71,7 @@ void main() {
         switch (call.method) {
           case 'read':
             final key = call.arguments['key'] as String?;
+            if (key == 'nostr_primary_key') primaryReads++;
             return secureStorage[key];
           case 'write':
             final key = call.arguments['key'] as String?;
@@ -338,6 +341,7 @@ void main() {
           // Ignore background errors
         },
       );
+      expect(primaryReads, 1);
       refresh.complete(null);
       await pumpEventQueue();
       expect(authService.isRpcUpgradeInProgress, isFalse);

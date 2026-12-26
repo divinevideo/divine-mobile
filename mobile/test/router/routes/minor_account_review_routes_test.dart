@@ -8,13 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/routes/minor_account_review_routes.dart';
-import 'package:openvine/screens/minor_account_review_parent_consent_screen.dart';
-import 'package:openvine/screens/minor_account_review_parent_contact_screen.dart';
-import 'package:openvine/screens/minor_account_review_record_consent_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_support_screen.dart';
-import 'package:openvine/ui/adaptive_layout.dart';
 
 class _FakeGoRouterState extends Fake implements GoRouterState {
   _FakeGoRouterState(String location)
@@ -52,18 +48,6 @@ const List<_Expected> _expectedInOrder = [
   (path: '/account-review/welcome', name: 'minor-account-review-welcome'),
   (path: '/account-review', name: 'minor-account-review'),
   (path: '/account-review/checking', name: 'minor-account-review-loading'),
-  (
-    path: '/account-review/parent-consent',
-    name: 'minor-account-review-parent-consent',
-  ),
-  (
-    path: '/account-review/parent-consent/record',
-    name: 'minor-account-review-record-consent',
-  ),
-  (
-    path: '/account-review/parent-contact',
-    name: 'minor-account-review-parent-contact',
-  ),
   (path: '/account-review/under-13', name: 'minor-account-review-under13'),
   (
     path: '/account-review/under-13-support',
@@ -104,9 +88,6 @@ void main() {
             const MinorAccountReviewWelcomeRouteData().location,
             const MinorAccountReviewRouteData().location,
             const MinorAccountReviewLoadingRouteData().location,
-            const MinorAccountReviewParentConsentRouteData().location,
-            const MinorAccountReviewRecordConsentRouteData().location,
-            const MinorAccountReviewParentContactRouteData().location,
             const MinorAccountReviewUnder13RouteData().location,
             const MinorAccountReviewUnder13SupportRouteData().location,
           ],
@@ -205,23 +186,6 @@ void main() {
         expect(
           build('/account-review/checking'),
           isA<MinorAccountReviewLoadingScreen>(),
-        );
-        expect(
-          build('/account-review/parent-consent'),
-          isA<MinorAccountReviewParentConsentScreen>(),
-        );
-        // The consent camera records in portrait.
-        expect(
-          build('/account-review/parent-consent/record'),
-          isA<PortraitOrientationLock>().having(
-            (lock) => lock.child,
-            'child',
-            isA<MinorAccountReviewRecordConsentScreen>(),
-          ),
-        );
-        expect(
-          build('/account-review/parent-contact'),
-          isA<MinorAccountReviewParentContactScreen>(),
         );
         expect(
           build('/account-review/under-13'),

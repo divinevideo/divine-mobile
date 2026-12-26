@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/post_live_activity_settings_store.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:post_live_activity_repository/post_live_activity_repository.dart';
@@ -129,9 +130,12 @@ void main() {
     required OnProgressChanged onProgress,
   }) async {
     final service = _MockVideoPublishService();
-    when(() => service.publishVideo(draft: any(named: 'draft'))).thenAnswer(
-      (_) async => const PublishError(PublishErrorKind.generic),
-    );
+    when(
+      () => service.publishVideo(
+        draft: any(named: 'draft'),
+        seriesControl: any(named: 'seriesControl'),
+      ),
+    ).thenAnswer((_) async => const PublishError(PublishErrorKind.generic));
     return service;
   }
 
@@ -381,7 +385,9 @@ void main() {
         final real = PostLiveActivityRepository(
           platform: platform,
           registrar: _SilentRegistrar(),
-          sharedPreferences: await SharedPreferences.getInstance(),
+          settings: SharedPreferencesPostLiveActivitySettingsStore(
+            await SharedPreferences.getInstance(),
+          ),
         );
         final bloc = build(liveActivity: real);
         addTearDown(bloc.close);

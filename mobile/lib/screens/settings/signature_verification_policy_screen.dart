@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/nostr_signature_verification_policy.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/settings/nostr_settings_screen.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class SignatureVerificationPolicyScreen extends ConsumerWidget {
   const SignatureVerificationPolicyScreen({super.key});
@@ -51,40 +52,42 @@ class _SignatureVerificationPolicyView extends StatelessWidget {
         onBackPressed: () =>
             context.safePop(fallback: NostrSettingsScreen.path),
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  context.l10n.nostrSettingsSignatureVerificationIntro,
-                  style: VineTheme.bodyMediumFont(
-                    color: context.vineColors.mutedText,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    context.l10n.nostrSettingsSignatureVerificationIntro,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.mutedText,
+                    ),
                   ),
                 ),
-              ),
-              for (final policy in NostrSignatureVerificationPolicy.values)
-                DivineSelectableRow(
-                  title: signatureVerificationPolicyTitle(context, policy),
-                  subtitle: signatureVerificationPolicySubtitle(
-                    context,
-                    policy,
+                for (final policy in NostrSignatureVerificationPolicy.values)
+                  DivineSelectableRow(
+                    title: signatureVerificationPolicyTitle(context, policy),
+                    subtitle: signatureVerificationPolicySubtitle(
+                      context,
+                      policy,
+                    ),
+                    isSelected: policy == current,
+                    onTap: () {
+                      if (policy == current) return;
+                      unawaited(
+                        context
+                            .read<SignatureVerificationPolicyCubit>()
+                            .setPolicy(policy),
+                      );
+                    },
                   ),
-                  isSelected: policy == current,
-                  onTap: () {
-                    if (policy == current) return;
-                    unawaited(
-                      context
-                          .read<SignatureVerificationPolicyCubit>()
-                          .setPolicy(policy),
-                    );
-                  },
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -49,6 +49,12 @@ void main() {
       mediaViewerAuthService: mockMediaViewerAuthService,
     );
     when(() => mockAgeVerificationService.initialized).thenAnswer((_) async {});
+    when(
+      () => mockAgeVerificationService.isAwaitingAccountStatus,
+    ).thenReturn(false);
+    when(
+      () => mockAgeVerificationService.isProtectedMinor,
+    ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
 
@@ -61,6 +67,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
 
         final realAgeVerificationService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -117,6 +124,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
 
         final realAgeVerificationService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -173,6 +181,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
 
         final realAgeVerificationService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );

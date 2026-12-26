@@ -2,6 +2,9 @@
 
 Date: 2026-08-22
 Status: Revised design, pending review
+Revised 2026-11-27: the series chip opens the series at the part it is on,
+and reads `Series name · Ep 3 of 10`, since the app calls each part an
+episode.
 
 ## Problem
 
@@ -10,8 +13,7 @@ part 1, part 2, and part 3 as unrelated videos. A viewer who meets part 3 in a
 feed cannot tell that earlier parts exist or watch the story in order.
 
 The first release needs one complete loop: a creator publishes a new video into
-a named series, and a viewer can identify the part and start the series from
-part 1.
+a named series, and a viewer can identify the part and open the series there.
 
 ## Scope
 
@@ -19,8 +21,8 @@ Version 1 includes:
 
 - Creating or selecting one of the creator's series while publishing a video.
 - Appending each successfully published video to that series.
-- Showing `Part 3 of 10 · Series name` on a series video.
-- Opening the existing curated-list feed at part 1 from that label.
+- Showing `Series name · Ep 3 of 10` on a series video.
+- Opening the existing curated-list feed at that part from that label.
 - Showing part numbers in the existing curated-list grid.
 - Swiping through the ordered parts with the existing fullscreen list player.
 
@@ -55,6 +57,28 @@ total count.
 Series created by Divine are non-collaborative and public. When reading a
 series, the app only accepts kind-34236 coordinates whose embedded author
 matches the list author. Malformed or foreign-author entries are ignored.
+
+#### Playing as one video
+
+Every series plays straight through in the series player, with no setting for
+it. Feeds still show each part on its own.
+
+Creators could briefly choose this per series, which added a
+`["playback", "continuous"]` tag to the list. The app no longer reads or writes
+that tag; a list that carries it keeps it through `preservedTags`.
+
+In the series player, every part becomes a clip of one native player, starting
+at the tapped part and looping the whole series. Each clip ends where both its
+picture and its sound end (`trimToCommonTrackEnd`), so the sound runs from one
+part into the next without a gap. The viewer can also swipe, use the arrow
+keys, or tap a part in the strip.
+
+A series plays page by page instead, each part advancing to the next when it
+ends, when any part needs a content warning first or has no playable URL, when
+the parts' shapes differ, when the player cannot load the parts, on web,
+whose player holds only one part, and on Linux, whose player cannot trim to
+common track ends. Reduced motion stops Auto in feeds that slide between
+videos. Page-by-page series still advance by replacing the episode in place.
 
 ### Video reference
 
@@ -185,13 +209,17 @@ At publish time:
    that makes publication happen.
 
    `createSeries` therefore has a series-specific confirmed-creation contract.
-   It returns an explicit result with `success(list)`, `unauthenticated`, and
-   `relayRejected` outcomes. It creates a public, non-collaborative manual list,
-   awaits the confirmed publish result, and returns `success` only when
-   `acceptedByAny` is true. On signing failure or relay rejection it removes the
-   provisional local list and persists that removal before returning
-   `relayRejected`. The publish flow continues to step 2 only for `success`;
-   both failure outcomes keep the metadata state and offer retry or cancel.
+   It creates a public, non-collaborative manual list with a fresh coordinate.
+   It saves the list locally only after `acceptedByAny` is true and returns
+   `SeriesCreated` once the local save succeeds. An absent account returns
+   `SeriesCreationUnauthenticated`. A signing failure or unconfirmed send returns
+   `SeriesCreationRejected` without saving a local series. A local failure or
+   account change returns `SeriesCreationFailed`. A relay-confirmed list that
+   could not be saved can be recovered by syncing with relays. The publish flow
+   continues to step 2 only for `SeriesCreated`. A failed result keeps the
+   metadata state. The publish flow must reconcile an indeterminate or confirmed
+   send before offering another attempt for the same request. If it resends
+   an indeterminate event, it reuses the original signed event and coordinate.
 2. Sign and publish the video with the marked series `a` tag.
 3. After the video publish succeeds, append its stable kind-34236 coordinate to
    the list through `CuratedListService`.
@@ -211,16 +239,19 @@ video.
 is localized. It renders only from a loaded `VideoSeriesCubit` state and reads:
 
 ```text
-Part 3 of 10 · Series name
+Series name · Ep 3 of 10
 ```
 
 Tapping it opens the existing author/list route and starts
-`CuratedListFeedScreen` playback at index 0. That screen cannot do this today,
+`CuratedListFeedScreen` playback at the part's position in the list. Inside
+the player of that same series the chip is not shown, since it would open the
+series again. That screen cannot do this today,
 so version 1 extends it — see [Playback entry contract](#playback-entry-contract).
 The series mode of that screen adds part numbers to grid items; playback remains
-`PooledFullscreenVideoFeedScreen`. Swipe and auto-advance behavior remain
-unchanged after the resolved videos have been restored to authoritative list
-order.
+`PooledFullscreenVideoFeedScreen` when the series cannot play as one video (see
+[Playing as one video](#playing-as-one-video)). It opens with auto-advance on,
+after the resolved videos have been restored to authoritative list order.
+Swipes are unchanged.
 
 #### Ordered resolution contract
 
@@ -228,16 +259,16 @@ order.
 cached event ids, then cached addressable coordinates, then relay results in
 arrival order, yielding again as each event arrives. The grid and fullscreen
 player render that emitted order verbatim. Reusing it without an ordering step
-would make `play=0`, displayed part numbers, and swipe order depend on cache and
+would make `play`, displayed part numbers, and swipe order depend on cache and
 relay timing rather than the series list.
 
 Every provider emission used for a curated list must therefore be projected
 back into the order of the requested `videoIds`. Matching uses the full event id
 for ordinary events and the full `34236:<pubkey>:<d-tag>` coordinate for
 addressable videos. Missing or blocked videos are omitted without collapsing
-the authoritative position: UI part numbers come from the matched coordinate's
-zero-based position in `videoIds`, plus one, while the total remains the count
-of valid same-author coordinates in the series list. The grid and player receive
+the authoritative position: a part's number is its place among the valid
+same-author coordinates in the series list, counting from one, and the total is
+the count of those coordinates. The grid and player receive
 the same ordered resolved list, so a late arrival inserts at its list position
 rather than at the end.
 
@@ -248,7 +279,7 @@ playback: its constructor takes `listId`, `listName`, `videoIds` and
 `authorPubkey` only, and `_activeVideoIndex` is initialized to `null`, which is
 exactly what selects the grid
 (`mobile/lib/screens/curated_list_feed_screen.dart:59-64`, `82`, `95`). The
-acceptance criterion "tapping the chip starts the ordered series at part 1"
+acceptance criterion "tapping the chip opens the ordered series at that part"
 therefore requires a screen change, not just navigation.
 
 Version 1 adds:
@@ -275,8 +306,11 @@ Version 1 adds:
   it with `int.tryParse`, and `CuratedListByAuthorScreen` only forwards the
   nullable parsed value; screen `pathFor` methods remain thin `RoutePaths`
   delegates.
-- **`SeriesChip` navigates through `RoutePaths` with `play: 0`.** This keeps the
-  entry point a plain deep link, so a shared series URL can also open at a part.
+- **`SeriesChip` navigates through the typed author/list route with `play` set
+  to the part's position in the list.** That position counts every list entry,
+  so it can differ from the part number when the list holds entries that are
+  not parts. This keeps the entry point a plain deep link, so a shared series
+  URL can also open at a part.
 
 The existing list route, deep link, sharing, loading, and missing-video behavior
 are otherwise reused. Version 1 adds no previous/next overlay buttons and no new series
@@ -300,14 +334,14 @@ updated list.
 ### Watch
 
 A viewer meets part 3 in any feed. Once the referenced list resolves, the chip
-reads `Part 3 of 10 · Series name`. Tapping it starts the existing list player at
-part 1; the viewer swipes or auto-advances through the remaining parts.
+reads `Series name · Ep 3 of 10`. Tapping it opens the existing list player at
+part 3; the viewer swipes back to earlier parts, or on through the rest.
 
 ## Failure handling
 
 | Failure | Behavior |
 |---|---|
-| Series creation is unauthenticated or no relay accepts it | `createSeries` returns the corresponding non-success result. Remove any provisional list, do not start the video publish, keep the metadata state, and offer retry or cancel. |
+| Series creation is unauthenticated, unconfirmed, or fails locally | Keep the metadata state. Reconcile a send that may have reached a relay before retrying the same request. A series without relay confirmation from the send is never saved by creation. |
 | Video publish fails | Do not append the part. The background retry retains the selected series coordinate. |
 | Video succeeds but list relay publish fails | Keep the locally appended part and the existing pending-republish state; remote viewers see no chip until the list update reaches a relay. |
 | Series list is missing or deleted | Render no chip. The video remains an ordinary playable video. |
@@ -326,15 +360,16 @@ part 1; the viewer swipes or auto-advances through the remaining parts.
   invalidation completes.
 - `CuratedListService`: `createSeries` invariants and append behavior using a
   full kind-34236 coordinate, including its explicit success,
-  unauthenticated, and relay-rejected outcomes, provisional-list rollback, and
-  the fact that generic `createList` retains its existing offline semantics.
+  unauthenticated, relay-rejected, and local-failure outcomes, including restart
+  during an unconfirmed send, recovery of an accepted series, and ordinary
+  `createList` keeping a list when no relay accepts it.
 - Publish: selected series is retained in the draft, the marked tag is signed,
   append happens only after successful video publication, and failed list
   publication retains retry state.
 - `VideoSeriesCubit`: absent/malformed coordinate, missing list, wrong owner,
   missing membership, and valid index.
 - Widget: chip copy, no chip for ordinary or invalid videos, numbered series
-  grid, and chip navigation starts playback at part 1. Cover mixed cache/relay
+  grid, and chip navigation starts playback at that part. Cover mixed cache/relay
   arrival, late insertion, and missing-video gaps to prove that grid numbering,
   playback start, and swipe order follow `videoIds`; also cover that
   `initialListIndex: null` still opens the grid, malformed/negative/out-of-range
@@ -352,7 +387,7 @@ part 1; the viewer swipes or auto-advances through the remaining parts.
 - A successfully published part appears once at the end of the series list.
 - A series video encountered outside the series resolves to the correct name,
   position, and total without scanning all lists.
-- Tapping the chip starts the ordered series at part 1.
+- Tapping the chip opens the ordered series at that part.
 - Ordinary videos and inconsistent or unavailable series data show no series
   UI and continue to play normally.
 - No reply/comment behavior, existing-video republish flow, editor duration

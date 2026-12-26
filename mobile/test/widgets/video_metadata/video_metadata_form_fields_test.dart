@@ -8,22 +8,39 @@ import 'package:models/models.dart'
         AudioExternalSource,
         AudioLicenseMetadata,
         ClipSourceCredit,
+        CuratedList,
         VineSound;
+import 'package:openvine/collab_room/collab_room_providers.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_caption_field.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_clip_credits.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_collaborators_input.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_content_warning_selector.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_expiration_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
+
+import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:publishing_suggestions/publishing_suggestions.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -31,15 +48,22 @@ void main() {
   group(VideoMetadataFormFields, () {
     Widget buildWidget({
       VideoEditorProviderState? state,
+      VideoEditorNotifier? editor,
       bool enableTags = true,
       bool enableExpiration = true,
       bool enableContentWarning = true,
       bool enableCollaborators = true,
       bool enableInspiredBy = true,
       bool enableSchedule = true,
+      bool enableSeries = true,
+      int seriesPartIndex = 0,
       bool enableIdeas = false,
       bool publishingIdeasEnabled = false,
+      bool videoSeriesEnabled = false,
+      bool seriesPlayerEnabled = true,
+      bool sixtySecondRecording = false,
       VideoReplyContext? replyContext,
+      String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
     }) {
       return ProviderScope(
@@ -48,16 +72,31 @@ void main() {
             createMockAuthService(currentPublicKeyHex: _viewer),
           ),
           videoEditorProvider.overrideWith(
-            () => _MockVideoEditorNotifier(
-              state ?? VideoEditorProviderState(),
-              clipCredits: clipCredits,
-            ),
+            () =>
+                editor ??
+                _MockVideoEditorNotifier(
+                  state ?? VideoEditorProviderState(),
+                  clipCredits: clipCredits,
+                ),
           ),
           isFeatureEnabledProvider(
             FeatureFlag.publishingIdeas,
           ).overrideWithValue(publishingIdeasEnabled),
+          clipManagerProvider.overrideWith(
+            () => _IdeasClipManager(sixtySeconds: sixtySecondRecording),
+          ),
+          isFeatureEnabledProvider(
+            FeatureFlag.videoSeries,
+          ).overrideWithValue(videoSeriesEnabled),
+          isFeatureEnabledProvider(
+            FeatureFlag.seriesPlayer,
+          ).overrideWithValue(seriesPlayerEnabled),
+          curatedListsStateProvider.overrideWith(_NoListsState.new),
           videoReplyContextProvider.overrideWith(
             () => _TestVideoReplyContextNotifier(replyContext),
+          ),
+          collabRoomPostProvider.overrideWith(
+            () => _TestCollabRoomPostNotifier(collabRoomId),
           ),
         ],
         child: MaterialApp(
@@ -72,6 +111,8 @@ void main() {
                 enableCollaborators: enableCollaborators,
                 enableInspiredBy: enableInspiredBy,
                 enableSchedule: enableSchedule,
+                enableSeries: enableSeries,
+                seriesPartIndex: seriesPartIndex,
                 enableIdeas: enableIdeas,
               ),
             ),
@@ -121,6 +162,9 @@ void main() {
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             videoEditorProvider.overrideWith(() => mockNotifier),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
           ],
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -154,6 +198,9 @@ void main() {
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             videoEditorProvider.overrideWith(() => mockNotifier),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
           ],
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -175,8 +222,155 @@ void main() {
       expect(mockNotifier.lastDescription, equals('A description'));
     });
 
+    group('series part', () {
+      final state = VideoEditorProviderState(
+        title: 'Summit day',
+        description: 'The whole climb',
+        seriesParts: const {
+          1: VideoSeriesPartDetails(title: 'The climb'),
+          2: VideoSeriesPartDetails(description: 'Made it'),
+        },
+      );
+
+      Future<_MockVideoEditorNotifier> pumpPart(
+        WidgetTester tester,
+        ValueNotifier<int> partIndex,
+      ) async {
+        final notifier = _MockVideoEditorNotifier(state);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(createMockAuthService()),
+              videoEditorProvider.overrideWith(() => notifier),
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(false),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: partIndex,
+                    builder: (_, index, _) =>
+                        VideoMetadataFormFields(seriesPartIndex: index),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return notifier;
+      }
+
+      Finder field(String label) => find.byWidgetPredicate(
+        (w) => w is DivineTextField && w.labelText == label,
+      );
+
+      String textOf(WidgetTester tester, String label) =>
+          tester.widget<DivineTextField>(field(label)).controller!.text;
+
+      testWidgets('undoing an idea leaves the next episode open', (
+        tester,
+      ) async {
+        final editor = _RealMetadataVideoEditorNotifier(state);
+        Widget episode(int index) => buildWidget(
+          editor: editor,
+          seriesPartIndex: index,
+          enableIdeas: true,
+          publishingIdeasEnabled: true,
+          sixtySecondRecording: true,
+        );
+        await tester.pumpWidget(episode(0));
+        await tester.pumpAndSettle();
+        tester
+            .widget<PublishingIdeas>(find.byType(PublishingIdeas))
+            .onApply(
+              const PublishingIdea(title: 'Peak', description: 'View'),
+              IdeaField.both,
+            );
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'Peak');
+        await tester.pumpWidget(episode(1));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'The climb');
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.ideasUndo));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'The climb');
+        expect(textOf(tester, 'Description'), isEmpty);
+        await tester.pumpWidget(episode(0));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'Summit day');
+        expect(textOf(tester, 'Description'), 'The whole climb');
+      });
+
+      testWidgets('shows the text of the open part', (tester) async {
+        final partIndex = ValueNotifier(1);
+        addTearDown(partIndex.dispose);
+        await pumpPart(tester, partIndex);
+
+        expect(textOf(tester, 'Title'), equals('The climb'));
+        expect(textOf(tester, 'Description'), isEmpty);
+
+        partIndex.value = 2;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), isEmpty);
+        expect(textOf(tester, 'Description'), equals('Made it'));
+
+        partIndex.value = 0;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), equals('Summit day'));
+        expect(textOf(tester, 'Description'), equals('The whole climb'));
+      });
+
+      testWidgets("leaves a later part's empty field empty", (tester) async {
+        final partIndex = ValueNotifier(2);
+        addTearDown(partIndex.dispose);
+        await pumpPart(tester, partIndex);
+
+        expect(textOf(tester, 'Title'), isEmpty);
+        expect(find.text('Summit day'), findsNothing);
+
+        partIndex.value = 1;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Description'), isEmpty);
+        expect(find.text('The whole climb'), findsNothing);
+      });
+
+      testWidgets('writes a later part, not the post', (tester) async {
+        final partIndex = ValueNotifier(1);
+        addTearDown(partIndex.dispose);
+        final notifier = await pumpPart(tester, partIndex);
+
+        await tester.enterText(field('Title'), 'The scramble');
+        await tester.enterText(field('Description'), 'Hands needed');
+        await tester.pumpAndSettle();
+
+        expect(
+          notifier.seriesPartEdits,
+          equals([(1, 'The scramble', null), (1, null, 'Hands needed')]),
+        );
+        expect(notifier.lastTitle, isNull);
+        expect(notifier.lastDescription, isNull);
+      });
+    });
+
     group('post time tile (#3538)', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
+
+      double gapBetweenExpirationAndCollaborators(WidgetTester tester) {
+        Rect boxOf(Finder child) => tester.getRect(
+          find.ancestor(of: child, matching: find.byType(ClipRRect)).first,
+        );
+        final expiration = boxOf(find.byType(VideoMetadataExpirationSelector));
+        final collaborators = boxOf(
+          find.byType(VideoMetadataCollaboratorsInput),
+        );
+        return collaborators.top - expiration.bottom;
+      }
 
       testWidgets('renders when scheduling is on', (tester) async {
         await tester.pumpWidget(buildWidget());
@@ -192,7 +386,9 @@ void main() {
         expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
       });
 
-      testWidgets('hides for a video reply', (tester) async {
+      testWidgets('hides for a video reply without leaving a gap', (
+        tester,
+      ) async {
         await tester.pumpWidget(
           buildWidget(
             replyContext: const VideoReplyContext(
@@ -205,6 +401,157 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+        expect(gapBetweenExpirationAndCollaborators(tester), equals(16));
+      });
+
+      testWidgets('hides for a Together post without leaving a gap', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(collabRoomId: 'f' * 32));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+        expect(gapBetweenExpirationAndCollaborators(tester), equals(16));
+      });
+
+      testWidgets('hides for a 60s recording, which keeps its series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, sixtySecondRecording: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
+      });
+
+      testWidgets('shows a post time a 60s draft already holds, so it can be '
+          'cleared', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            sixtySecondRecording: true,
+            state: VideoEditorProviderState(
+              scheduledAt: DateTime.utc(2030, 1, 1, 9),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
+      });
+    });
+
+    group('series tile (#8105)', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const series = ExistingVideoSeries(
+        '30005:$_viewer:series-d-tag',
+        name: 'Road trip',
+      );
+      const replyContext = VideoReplyContext(
+        rootEventId: 'root-id',
+        rootEventKind: 34236,
+        rootAuthorPubkey: 'root-author',
+      );
+
+      testWidgets('stays hidden while the feature is off', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('renders with the feature on', (tester) async {
+        await tester.pumpWidget(buildWidget(videoSeriesEnabled: true));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataSeriesLabel), findsOneWidget);
+      });
+
+      testWidgets('stays hidden while series playback is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, seriesPlayerEnabled: false),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('hides when enableSeries is false', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, enableSeries: false),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('hides for a video reply', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, replyContext: replyContext),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('hides for a Together post', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, collabRoomId: 'f' * 32),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('still offers a series once the post has a post time', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            state: VideoEditorProviderState(
+              scheduledAt: DateTime.utc(2030, 1, 1, 9),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+      });
+
+      testWidgets('still offers a post time once the post is in a series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            state: VideoEditorProviderState(seriesSelection: series),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('shows the post time but no series while series are '
+          'off', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(state: VideoEditorProviderState(seriesSelection: series)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
       });
     });
 
@@ -242,6 +589,46 @@ void main() {
       },
     );
 
+    testWidgets(
+      'explains why an idea that exceeds the byte budget was rejected',
+      (tester) async {
+        final description = 'x' * (VideoEditorConstants.maxMetadataBytes - 1);
+        final editor = _RealMetadataVideoEditorNotifier(
+          VideoEditorProviderState(title: 'a', description: description),
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            editor: editor,
+            enableIdeas: true,
+            publishingIdeasEnabled: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final idea = tester.widget<PublishingIdeas>(
+          find.byType(PublishingIdeas),
+        );
+        idea.onApply(
+          const PublishingIdea(title: 'too long', description: ''),
+          IdeaField.title,
+        );
+        await tester.pump();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          find.widgetWithText(SnackBar, l10n.videoMetadataLimitReachedWarning),
+          findsOneWidget,
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VideoMetadataFormFields)),
+        );
+        final state = container.read(videoEditorProvider);
+        expect(state.title, 'a');
+        expect(state.description, description);
+        expect(state.metadataLimitReached, isFalse);
+      },
+    );
+
     testWidgets('shows MetadataLimitWarningBanner when present', (
       tester,
     ) async {
@@ -270,6 +657,225 @@ void main() {
       );
     });
 
+    testWidgets(
+      'keeps warning visible and description synced when title changes after '
+      'an over-64KB caption paste',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: _viewer),
+            ),
+            videoEditorProvider.overrideWith(
+              _RealMetadataVideoEditorNotifier.new,
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
+            videoReplyContextProvider.overrideWith(
+              () => _TestVideoReplyContextNotifier(null),
+            ),
+            collabRoomPostProvider.overrideWith(
+              () => _TestCollabRoomPostNotifier(null),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: VideoMetadataFormFields(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final titleField = find.byType(TextField).at(0);
+        final descriptionField = find.byType(TextField).at(1);
+
+        await tester.enterText(descriptionField, 'old caption');
+        await tester.pump();
+        expect(
+          container.read(videoEditorProvider).description,
+          'old caption',
+        );
+
+        final overLimitCaption = 'x' * ((64 * 1024) + 50);
+        await tester.enterText(descriptionField, overLimitCaption);
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isTrue,
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          overLimitCaption,
+        );
+
+        // Editing the title must not falsely clear the 64KB warning or revert
+        // to the prior accepted caption.
+        await tester.enterText(titleField, 'updated title');
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isTrue,
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          overLimitCaption,
+        );
+
+        // Shortening back within 64KB clears the banner and keeps both fields
+        // synchronized.
+        await tester.enterText(descriptionField, 'trimmed caption');
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsNothing,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isFalse,
+        );
+        expect(
+          container.read(videoEditorProvider).title,
+          'updated title',
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          'trimmed caption',
+        );
+
+        // Flush autosave debounce timer.
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+
+    testWidgets(
+      'keeps warning visible and Post disabled for a restored over-64KB draft '
+      'until the description is shortened',
+      (tester) async {
+        final overLimitCaption =
+            'x' * (VideoEditorConstants.maxMetadataBytes + 64);
+        final restoredState = VideoEditorProviderState(
+          title: 'Restored draft',
+          description: overLimitCaption,
+          finalRenderedClip: DivineVideoClip(
+            id: 'rendered-clip',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .square,
+            originalAspectRatio: 9 / 16,
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: _viewer),
+            ),
+            videoEditorProvider.overrideWith(
+              () => _RealMetadataVideoEditorNotifier(restoredState),
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
+            videoReplyContextProvider.overrideWith(
+              () => _TestVideoReplyContextNotifier(null),
+            ),
+            collabRoomPostProvider.overrideWith(
+              () => _TestCollabRoomPostNotifier(null),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: VideoMetadataFormFields(),
+                ),
+                bottomNavigationBar: VideoMetadataClassicBottomBar(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(container.read(videoEditorProvider).isValidToPost, isFalse);
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find
+                    .descendant(
+                      of: find.byType(VideoMetadataClassicBottomBar),
+                      matching: find.byType(AnimatedOpacity),
+                    )
+                    .first,
+              )
+              .opacity,
+          lessThan(1),
+        );
+
+        final descriptionField = find.byType(TextField).at(1);
+        await tester.enterText(descriptionField, 'shortened caption');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsNothing,
+        );
+        expect(container.read(videoEditorProvider).isValidToPost, isTrue);
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find
+                    .descendant(
+                      of: find.byType(VideoMetadataClassicBottomBar),
+                      matching: find.byType(AnimatedOpacity),
+                    )
+                    .first,
+              )
+              .opacity,
+          equals(1.0),
+        );
+      },
+    );
+
     testWidgets('reply visibility toggle updates shareReplyToFeed', (
       tester,
     ) async {
@@ -280,6 +886,9 @@ void main() {
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             videoEditorProvider.overrideWith(() => mockNotifier),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
             videoReplyContextProvider.overrideWith(
               () => _TestVideoReplyContextNotifier(
                 const VideoReplyContext(
@@ -325,6 +934,17 @@ void main() {
 
       expect(mockNotifier.lastShareReplyToFeed, isTrue);
       expect(tester.widget<DivineSwitchTile>(tile).value, isTrue);
+    });
+
+    testWidgets('leaves out the reply visibility toggle when not a reply', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.pumpWidget(buildWidget());
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.videoMetadataShareReplyToFeedTitle), findsNothing);
     });
 
     testWidgets("audio reuse toggle is shown for the user's own audio", (
@@ -405,6 +1025,57 @@ void main() {
       );
     });
 
+    testWidgets('audio reuse is locked off by a later restricted track', (
+      tester,
+    ) async {
+      AudioEvent providerSound(bool allowsDerivatives) => AudioEvent(
+        id: 'external_provider_sound_$allowsDerivatives',
+        pubkey: AudioEvent.externalProviderMarker,
+        createdAt: 1700000000,
+        externalSource: AudioExternalSource(
+          provider: 'catalog',
+          providerSoundId: '$allowsDerivatives',
+          providerName: 'Catalog',
+          sourceUrl: 'https://example.com/sound',
+          previewUrl: 'https://example.com/preview.mp3',
+          license: AudioLicenseMetadata(
+            type: 'test',
+            name: 'Test',
+            url: 'https://example.com/terms',
+            allowsCommercialUse: false,
+            allowsDerivatives: allowsDerivatives,
+            requiresAttribution: false,
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            allowAudioReuse: true,
+            editorEditingParameters:
+                CompleteParameters.fromMap(<String, dynamic>{}).copyWith(
+                  meta: {
+                    VideoEditorConstants.audioStateHistoryKey: [
+                      providerSound(true).toJson(),
+                      providerSound(false).toJson(),
+                    ],
+                  },
+                ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(VideoMetadataFormFields)),
+      );
+      final tile = tester.widget<DivineSwitchTile>(
+        find.widgetWithText(DivineSwitchTile, l10n.soundAllowRemix),
+      );
+      expect(tile.value, isFalse);
+      expect(tile.onChanged, isNull);
+      expect(tile.subtitle, l10n.soundCreditOnly);
+    });
+
     group('clip credits', () {
       double gapBetweenInspiredByAndContentWarning(WidgetTester tester) {
         Rect boxOf(Finder child) => tester.getRect(
@@ -471,6 +1142,9 @@ void main() {
             overrides: [
               authServiceProvider.overrideWithValue(createMockAuthService()),
               videoEditorProvider.overrideWith(() => mockNotifier),
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(false),
             ],
             child: const MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -585,6 +1259,13 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     if (description != null) lastDescription = description;
   }
 
+  final seriesPartEdits = <(int, String?, String?)>[];
+
+  @override
+  void updateSeriesPart(int index, {String? title, String? description}) {
+    seriesPartEdits.add((index, title, description));
+  }
+
   @override
   void setShareReplyToFeed(bool shareReplyToFeed) {
     lastShareReplyToFeed = shareReplyToFeed;
@@ -596,6 +1277,48 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     lastAllowVideoReuse = allowVideoReuse;
     state = state.copyWith(allowVideoReuse: allowVideoReuse);
   }
+}
+
+class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
+  _RealMetadataVideoEditorNotifier([VideoEditorProviderState? initialState])
+    : _initialState = initialState ?? VideoEditorProviderState();
+
+  final VideoEditorProviderState _initialState;
+
+  @override
+  VideoEditorProviderState build() => _initialState;
+
+  @override
+  void triggerAutosave() {}
+}
+
+class _IdeasClipManager extends ClipManagerNotifier {
+  _IdeasClipManager({this.sixtySeconds = false});
+
+  /// Whether the clips are a 60s recording, posted as a series.
+  final bool sixtySeconds;
+
+  @override
+  ClipManagerState build() => sixtySeconds
+      ? ClipManagerState(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        )
+      : ClipManagerState();
+}
+
+/// The account's lists, loaded without a list service: no series to offer.
+class _NoListsState extends CuratedListsState {
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
+
+class _TestCollabRoomPostNotifier extends CollabRoomPostNotifier {
+  _TestCollabRoomPostNotifier(this._initialRoomId);
+
+  final String? _initialRoomId;
+
+  @override
+  String? build() => _initialRoomId;
 }
 
 class _TestVideoReplyContextNotifier extends VideoReplyContextNotifier {

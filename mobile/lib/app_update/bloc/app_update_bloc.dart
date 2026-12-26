@@ -1,4 +1,5 @@
 import 'package:app_update_repository/app_update_repository.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,6 +17,9 @@ class AppUpdateBloc extends Bloc<AppUpdateEvent, AppUpdateState> {
       super(const AppUpdateState()) {
     on<AppUpdateCheckRequested>(_onCheckRequested);
     on<AppUpdateDismissed>(_onDismissed);
+    // A second tap while the store's update screen opens is dropped, so it
+    // never starts twice.
+    on<AppUpdateStartRequested>(_onStartRequested, transformer: droppable());
   }
 
   final AppUpdateRepository _repository;
@@ -48,6 +52,11 @@ class AppUpdateBloc extends Bloc<AppUpdateEvent, AppUpdateState> {
       ),
     );
   }
+
+  Future<void> _onStartRequested(
+    AppUpdateStartRequested event,
+    Emitter<AppUpdateState> emit,
+  ) => _repository.startUpdate();
 
   Future<void> _onDismissed(
     AppUpdateDismissed event,

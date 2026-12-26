@@ -8,13 +8,19 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/background_publish/publish_foreground_session.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:path/path.dart' as p;
+import 'package:pro_video_editor/pro_video_editor.dart';
 
-class _MockVineDraft extends Mock implements DivineVideoDraft {}
+class _MockVineDraft extends Mock implements DivineVideoDraft {
+  @override
+  bool get postsAsSeries => false;
+}
 
 class _MockVideoPublishService extends Mock implements VideoPublishService {}
 
@@ -69,6 +75,10 @@ void main() {
     when(
       () => mockDraftStorageService.draftExists(any()),
     ).thenAnswer((_) async => true);
+    // Default: no saved copy carries series progress to move.
+    when(
+      () => mockDraftStorageService.getDraftById(any()),
+    ).thenAnswer((_) async => null);
   });
 
   group('BackgroundPublishState', () {
@@ -444,6 +454,65 @@ void main() {
           when(() => publishDraft.id).thenReturn(publishDraftId);
           when(() => publishDraft.sourceDraftId).thenReturn(sourceDraftId);
         });
+
+        for (final failure in [
+          sourceDraftId,
+          publishDraftId,
+          null,
+          VideoEditorConstants.autoSaveId,
+        ]) {
+          final recycled = failure == VideoEditorConstants.autoSaveId;
+          final source = recycled
+              ? VideoEditorConstants.autoSaveId
+              : sourceDraftId;
+          final writes = <String>[];
+          final rows = {source, publishDraftId};
+          final error = Exception('Delete interrupted');
+          final series = DivineVideoDraft.create(
+            id: publishDraftId,
+            clips: const [],
+            title: 'A minute',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'video',
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesPartsPublished: 2,
+          ).copyWith(sourceDraftId: source);
+
+          blocTest<BackgroundPublishBloc, BackgroundPublishState>(
+            'series cleanup protects the checkpoint (interruption: $failure)',
+            setUp: () {
+              when(() => mockDraftStorageService.deleteDraft(any()))
+                  .thenAnswer((call) async {
+                    final id = call.positionalArguments.single as String;
+                    writes.add(id);
+                    if (id == failure) throw error;
+                    rows.remove(id);
+                  });
+            },
+            build: () => BackgroundPublishBloc(
+              videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+              draftStorageService: mockDraftStorageService,
+            ),
+            act: (bloc) => bloc.add(
+              BackgroundPublishRequested(
+                draft: series,
+                publishmentProcess: Future.value(const PublishSuccess()),
+              ),
+            ),
+            errors: () => [if (failure != null && !recycled) error],
+            verify: (_) {
+              expect(writes, [
+                if (!recycled) sourceDraftId,
+                if (failure != sourceDraftId) publishDraftId,
+              ]);
+              expect(rows, {
+                if (recycled || failure == sourceDraftId) source,
+                if (!recycled && failure != null) publishDraftId,
+              });
+            },
+          );
+        }
 
         blocTest(
           'deletes the publish copy and the source draft',
@@ -988,6 +1057,170 @@ void main() {
         },
       );
 
+      group('a series with parts already out', () {
+        final existing = ExistingVideoSeries('30005:${'a' * 64}:travel');
+        DivineVideoDraft seriesDraft(String id, {int partsPublished = 0}) =>
+            DivineVideoDraft.create(
+              id: id,
+              clips: const [],
+              title: '',
+              description: '',
+              hashtags: {},
+              selectedApproach: 'video',
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesSelection: partsPublished > 0 ? existing : null,
+              seriesPartsPublished: partsPublished,
+              seriesPublishedUntil: partsPublished == 0
+                  ? null
+                  : Duration(seconds: 6 * partsPublished),
+            );
+
+        setUp(() {
+          registerFallbackValue(seriesDraft('fallback'));
+          when(() => draft.sourceDraftId).thenReturn('draft_source');
+          when(
+            () => mockDraftStorageService.getDraftById(draftId),
+          ).thenAnswer((_) async => seriesDraft(draftId, partsPublished: 2));
+          when(
+            () => mockDraftStorageService.saveDraft(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        blocTest(
+          'keeps edited series metadata when parking a retry from a named draft',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          setUp: () {
+            when(
+              () => mockDraftStorageService.getDraftById('draft_source'),
+            ).thenAnswer((_) async => seriesDraft('draft_source'));
+          },
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.saveDraft(any()));
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest(
+          'keeps edits saved on a parked series after a failed append',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          setUp: () {
+            DivineVideoClip clip(String id) => DivineVideoClip(
+              id: id,
+              video: EditorVideo.file('/tmp/$id.mp4'),
+              duration: const Duration(seconds: 6),
+              recordedAt: DateTime(2025),
+              originalAspectRatio: 9 / 16,
+              targetAspectRatio: .vertical,
+            );
+            final source = seriesDraft('draft_source').copyWith(
+              clips: [clip('first'), clip('second')],
+            );
+            final edited = source.copyWith(
+              id: draftId,
+              sourceDraftId: source.id,
+              clips: [...source.clips, clip('third')],
+              description: 'Saved after parking',
+              publishStatus: PublishStatus.failed,
+              seriesSelection: existing,
+              seriesEpisodeNotAdded: '34236:${'a' * 64}:first',
+              seriesPublishedUntil: const Duration(seconds: 6),
+            );
+            when(() => mockDraftStorageService.getDraftById(draftId))
+                .thenAnswer((_) async => edited);
+            when(() => mockDraftStorageService.getDraftById(source.id))
+                .thenAnswer((_) async => source);
+          },
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verifyNever(() => mockDraftStorageService.saveDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest(
+          'keeps the publish copy when its next episode has been saved',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          setUp: () {
+            when(
+              () => mockDraftStorageService.getDraftById('${draftId}_part3'),
+            ).thenAnswer((_) async => seriesDraft('${draftId}_part3'));
+            when(
+              () => mockDraftStorageService.getDraftById('draft_source'),
+            ).thenAnswer((_) async => seriesDraft('draft_source'));
+          },
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest(
+          "keeps the publish copy when that draft is not this account's",
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+      });
+
       blocTest(
         'parks the publish copy when the draft it was copied from is gone',
         build: () => BackgroundPublishBloc(
@@ -1143,6 +1376,58 @@ void main() {
           expect(bloc.state.uploads.map((upload) => upload.draft.id), [
             'finished',
           ]);
+        },
+      );
+
+      test(
+        'can publish the same draft after the parked attempt settles',
+        () async {
+          final bloc = BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          );
+          addTearDown(bloc.close);
+          final pending = Completer<PublishResult>();
+          final started = bloc.stream.firstWhere(
+            (state) => state.hasUploadInProgress,
+          );
+          bloc.add(
+            BackgroundPublishRequested(
+              draft: inFlight,
+              publishmentProcess: pending.future,
+            ),
+          );
+          await started;
+          final vanished = bloc.stream.firstWhere(
+            (state) => state.uploads.isEmpty,
+          );
+          await bloc.parkInFlight();
+          await vanished;
+          expect(bloc.state.uploads, isEmpty);
+          expect(bloc.isSeriesParked(inFlight.id), isTrue);
+
+          pending.complete(const PublishError(PublishErrorKind.accountChanged));
+          await pumpEventQueue();
+          expect(bloc.isSeriesParked(inFlight.id), isFalse);
+
+          final failed = bloc.stream.firstWhere(
+            (state) => state.uploads.any((upload) => upload.result != null),
+          );
+          bloc.add(
+            BackgroundPublishRequested(
+              draft: inFlight,
+              publishmentProcess: Future.value(
+                const PublishError(PublishErrorKind.serverUnreachable),
+              ),
+            ),
+          );
+          final retry = await failed;
+          expect(
+            retry.uploads.single.result,
+            const PublishError(
+              PublishErrorKind.serverUnreachable,
+            ),
+          );
         },
       );
 
@@ -1464,7 +1749,10 @@ void main() {
         ),
         setUp: () {
           when(
-            () => mockPublishService.publishVideo(draft: draft),
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: any(named: 'seriesControl'),
+            ),
           ).thenAnswer((_) => Future.value(const PublishSuccess()));
         },
         seed: () => BackgroundPublishState(
@@ -1493,8 +1781,13 @@ void main() {
             recentlyPublished: [PublishedVideo(draftId: draftId)],
           ),
         ],
-        verify: (_) {
-          verify(() => mockPublishService.publishVideo(draft: draft)).called(1);
+        verify: (bloc) {
+          verify(
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: bloc,
+            ),
+          ).called(1);
         },
       );
 
@@ -1524,7 +1817,12 @@ void main() {
           serviceCompleter.complete(mockPublishService);
 
           await expectLater(closeFuture, completes);
-          verifyNever(() => mockPublishService.publishVideo(draft: draft));
+          verifyNever(
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: any(named: 'seriesControl'),
+            ),
+          );
         },
       );
 
@@ -1548,7 +1846,10 @@ void main() {
         );
         await pumpEventQueue();
         when(
-          () => mockPublishService.publishVideo(draft: draft),
+          () => mockPublishService.publishVideo(
+            draft: draft,
+            seriesControl: any(named: 'seriesControl'),
+          ),
         ).thenAnswer((_) => publishCompleter.future);
 
         bloc.add(BackgroundPublishRetryRequested(draftId: draftId));

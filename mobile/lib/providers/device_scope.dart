@@ -14,13 +14,14 @@ import 'package:openvine/providers/container_swap_host.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/database_corruption_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
-import 'package:openvine/providers/db_cipher_key_provider.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/providers/feed_mode_persistence_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/log_message_batcher_provider.dart';
+import 'package:openvine/providers/pending_verification_storage_queue_provider.dart';
 import 'package:openvine/providers/player_cache_budget_provider.dart';
 import 'package:openvine/providers/post_live_activity_providers.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shorebird_availability_provider.dart';
 import 'package:openvine/providers/startup_performance_provider.dart';
@@ -28,8 +29,11 @@ import 'package:openvine/services/account_state_write_barrier.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/database_corruption_service.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
+import 'package:openvine/services/pending_verification_service.dart';
+import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/utils/log_message_batcher.dart';
+import 'package:profile_repository/profile_repository.dart';
 // Override lives in riverpod's misc barrel; flutter_riverpod does not
 // re-export the type name even though it accepts List<Override>.
 import 'package:riverpod/misc.dart' show Override;
@@ -71,7 +75,6 @@ class DeviceScope {
     required this.startupPerformance,
     required this.crashReporting,
     required this.logMessageBatcher,
-    this.dbCipherKey,
     this.databaseCorruptionService,
     this.installSource = InstallSource.sideload,
     this.shorebirdAvailable = false,
@@ -79,7 +82,13 @@ class DeviceScope {
     this.postLiveActivity,
     this.accountOverrides = const [],
     AccountStateWriteBarrier? accountStateWrites,
-  }) : accountStateWrites = accountStateWrites ?? AccountStateWriteBarrier();
+    PendingVerificationStorageQueue? pendingVerificationStorageQueue,
+    PerformanceMonitoringService? performanceMonitoring,
+  }) : accountStateWrites = accountStateWrites ?? AccountStateWriteBarrier(),
+       pendingVerificationStorageQueue =
+           pendingVerificationStorageQueue ?? PendingVerificationStorageQueue(),
+       performanceMonitoring =
+           performanceMonitoring ?? PerformanceMonitoringService();
 
   /// The single open database connection, shared across every container.
   ///
@@ -90,10 +99,16 @@ class DeviceScope {
   /// per-container instance is harmless.
   final AppDatabase database;
 
+  /// Erasure decisions follow the database across account container swaps.
+  final profileVanishState = ProfileVanishState();
+
   final SharedPreferences sharedPreferences;
 
   /// Retains local journal drains from disposed account containers.
   final AccountStateWriteBarrier accountStateWrites;
+
+  /// One native pending-verification keyspace survives all account containers.
+  final PendingVerificationStorageQueue pendingVerificationStorageQueue;
 
   /// Pending Home writes must share ownership across routes and account swaps.
   final FeedModePersistenceRegistry feedModePersistence;
@@ -118,6 +133,12 @@ class DeviceScope {
   /// times the bootstrap itself (#4743).
   final StartupPerformanceService startupPerformance;
 
+  /// Wraps Firebase Performance, a process-wide SDK that startup initializes
+  /// once. A per-container instance would never be initialized, so every
+  /// trace after an account switch would be dropped, and an analytics opt-out
+  /// made there would never reach the SDK flag (#11398).
+  final PerformanceMonitoringService performanceMonitoring;
+
   /// Reports crashes and non-fatals. Device-scoped because Crashlytics owns
   /// one process-wide handler chain; a per-container instance would reinstall
   /// `FlutterError.onError` on every account swap (#4743).
@@ -133,10 +154,6 @@ class DeviceScope {
   /// The app-lifetime handle the UI calls to switch accounts. Device-scoped so
   /// it outlives — and drives — every container swap.
   final AccountSwitchController switchController;
-
-  /// At-rest encryption key resolved by the startup bootstrap, or null on web /
-  /// tests / a deferred migration.
-  final String? dbCipherKey;
 
   /// Runtime corruption reporter, or null when the connection is
   /// uninstrumented (no cipher key).
@@ -171,13 +188,16 @@ class DeviceScope {
   /// instances. Spread into `ProviderContainer(overrides: [...])`.
   List<Override> get overrides => [
     databaseProvider.overrideWithValue(database),
+    profileVanishStateProvider.overrideWithValue(profileVanishState),
     sharedPreferencesProvider.overrideWithValue(sharedPreferences),
     accountStateWriteBarrierProvider.overrideWithValue(accountStateWrites),
+    pendingVerificationStorageQueueProvider.overrideWithValue(
+      pendingVerificationStorageQueue,
+    ),
     feedModePersistenceRegistryProvider.overrideWithValue(feedModePersistence),
     announcementSessionsProvider.overrideWithValue(announcementSessions),
     appVersionProvider.overrideWithValue(appVersion),
     documentsPathProvider.overrideWithValue(documentsPath),
-    dbCipherKeyProvider.overrideWithValue(dbCipherKey),
     databaseCorruptionServiceProvider.overrideWithValue(
       databaseCorruptionService,
     ),
@@ -185,6 +205,9 @@ class DeviceScope {
     shorebirdAvailableProvider.overrideWithValue(shorebirdAvailable),
     playerCacheBudgetBytesProvider.overrideWithValue(playerCacheBudgetBytes),
     startupPerformanceServiceProvider.overrideWithValue(startupPerformance),
+    performanceMonitoringServiceProvider.overrideWithValue(
+      performanceMonitoring,
+    ),
     crashReportingServiceProvider.overrideWithValue(crashReporting),
     logMessageBatcherProvider.overrideWithValue(logMessageBatcher),
     postLiveActivityRepositoryProvider.overrideWithValue(

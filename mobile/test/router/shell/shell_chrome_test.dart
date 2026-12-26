@@ -11,13 +11,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/dm/unread_count/dm_unread_count_cubit.dart';
 import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/router/shell/shell_chrome.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/vine_bottom_nav.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -69,8 +68,8 @@ void main() {
       bool showBackButton = false,
       VoidCallback? onBackPressed,
       int currentIndex = 1,
-      bool largeScreenLayout = false,
       Widget branch = const Text('branch content'),
+      bool desktopLayout = false,
     }) async {
       await tester.pumpWidget(
         MultiBlocProvider(
@@ -82,24 +81,22 @@ void main() {
           ],
           child: testProviderScope(
             mockAuthService: mockAuth,
-            additionalOverrides: [
-              isFeatureEnabledProvider(
-                FeatureFlag.largeScreenLayout,
-              ).overrideWithValue(largeScreenLayout),
-            ],
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: AdaptiveLayoutScope(
-                child: ShellChrome(
-                  currentIndex: currentIndex,
-                  title: title,
-                  routeContext: routeContext,
-                  suppressAppBar: suppressAppBar,
-                  showBackButton: showBackButton,
-                  resizeToAvoidBottomInset: true,
-                  onBackPressed: onBackPressed ?? () {},
-                  child: branch,
+              home: DesktopLayoutScope(
+                isActive: desktopLayout,
+                child: AdaptiveLayoutScope(
+                  child: ShellChrome(
+                    currentIndex: currentIndex,
+                    title: title,
+                    routeContext: routeContext,
+                    suppressAppBar: suppressAppBar,
+                    showBackButton: showBackButton,
+                    resizeToAvoidBottomInset: true,
+                    onBackPressed: onBackPressed ?? () {},
+                    child: branch,
+                  ),
                 ),
               ),
             ),
@@ -146,7 +143,7 @@ void main() {
           await pumpChrome(tester, suppressAppBar: true, currentIndex: index);
 
           expect(
-            find.text(l10n.updateGentleBanner),
+            find.text(l10n.updateGentleTitle),
             findsOneWidget,
           );
         }
@@ -204,7 +201,6 @@ void main() {
         await pumpChrome(
           tester,
           suppressAppBar: true,
-          largeScreenLayout: true,
         );
 
         expect(navDirection(tester), equals(Axis.vertical));
@@ -218,20 +214,30 @@ void main() {
         expect(home.dx, equals(explore.dx));
       });
 
+      testWidgets('draws no navigation of its own in the desktop layout, '
+          'whose rail stands beside every screen', (tester) async {
+        const window = Size(1352, 900);
+        const branchKey = ValueKey('branch');
+        setWindow(tester, window);
+        await pumpChrome(
+          tester,
+          suppressAppBar: true,
+          desktopLayout: true,
+          branch: const SizedBox.expand(key: branchKey),
+        );
+
+        expect(find.byType(VineBottomNav), findsNothing);
+        // The branch takes the window from edge to edge.
+        expect(tester.getTopLeft(find.byKey(branchKey)), equals(Offset.zero));
+        expect(tester.getSize(find.byKey(branchKey)).width, window.width);
+      });
+
       testWidgets('keeps the bottom bar in portrait', (tester) async {
         setWindow(tester, const Size(834, 1194));
         await pumpChrome(
           tester,
           suppressAppBar: true,
-          largeScreenLayout: true,
         );
-
-        expect(navDirection(tester), equals(Axis.horizontal));
-      });
-
-      testWidgets('keeps the bottom bar with the flag off', (tester) async {
-        setWindow(tester, const Size(1194, 834));
-        await pumpChrome(tester, suppressAppBar: true);
 
         expect(navDirection(tester), equals(Axis.horizontal));
       });
@@ -251,7 +257,6 @@ void main() {
           await pumpChrome(
             tester,
             suppressAppBar: true,
-            largeScreenLayout: true,
           );
 
           expect(navDirection(tester), equals(Axis.vertical));
@@ -278,7 +283,6 @@ void main() {
           await pumpChrome(
             tester,
             suppressAppBar: true,
-            largeScreenLayout: true,
             branch: Builder(
               builder: (context) {
                 branchInsets = MediaQuery.viewPaddingOf(context);
@@ -311,7 +315,6 @@ void main() {
           await pumpChrome(
             tester,
             suppressAppBar: true,
-            largeScreenLayout: true,
             branch: Builder(
               builder: (context) {
                 branchInsets = MediaQuery.viewPaddingOf(context);
@@ -333,7 +336,6 @@ void main() {
         await pumpChrome(
           tester,
           suppressAppBar: true,
-          largeScreenLayout: true,
           branch: const _TapCounter(),
         );
         await tester.tap(find.byType(_TapCounter));

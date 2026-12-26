@@ -7,7 +7,7 @@ set -euo pipefail
 changed_files="$(mktemp)"
 trap 'rm -f "$changed_files"' EXIT
 
-scope_names=(docs_only app native ios_native android ios service maestro_static smoke performance ci_config)
+scope_names=(docs_only app native ios_native android_native android ios service maestro_static smoke performance ci_config)
 
 write_all_true() {
   for scope in "${scope_names[@]}"; do
@@ -91,6 +91,7 @@ docs_only=true
 app=false
 native=false
 ios_native=false
+android_native=false
 android=false
 ios=false
 service=false
@@ -114,6 +115,7 @@ while IFS= read -r path; do
     .github/workflows/mobile_ci.yaml|mobile/scripts/ci/detect_mobile_ci_scope.sh)
       app=true; native=true; ios_native=true; android=true; ios=true
       service=true; maestro_static=true; smoke=true; performance=true
+      android_native=true
       ci_config=true ;;
     .github/workflows/*)
       # Four `guards`-job guards read workflow files as their only input
@@ -138,7 +140,7 @@ while IFS= read -r path; do
     # The guard manifest and its driver decide which native-gated guards run
     # and how, so editing either must schedule them the same way editing the
     # gated scripts does.
-    .gitattributes|mobile/android/*|mobile/ios/*|mobile/macos/*|mobile/scripts/check_native_transport_security.sh|mobile/scripts/check_ios_shipping_versions.sh|mobile/scripts/check_gradle_wrapper_checksum.sh|mobile/scripts/ci/detect_mobile_ci_scope.sh|mobile/scripts/ci/guards.tsv|mobile/scripts/ci/run_guards.sh)
+    .gitattributes|mobile/android/*|mobile/ios/*|mobile/macos/*|mobile/scripts/check_native_transport_security.sh|mobile/scripts/check_ios_shipping_versions.sh|mobile/scripts/check_ios_package_resolved_sync.sh|mobile/scripts/check_macos_app_store_config.sh|mobile/scripts/check_gradle_wrapper_checksum.sh|mobile/scripts/ci/detect_mobile_ci_scope.sh|mobile/scripts/ci/guards.tsv|mobile/scripts/ci/run_guards.sh)
       native=true ;;
   esac
 
@@ -169,6 +171,19 @@ while IFS= read -r path; do
   esac
 
   case "$path" in
+    # The Android App Unit Tests job compiles the app's Kotlin together with
+    # every plugin's Android sources (#12359). The `android` scope below also
+    # follows mobile/lib, which that job never compiles. A package's example
+    # app is excluded for the same reason as in the iOS arm above.
+    mobile/packages/*/example/*) ;;
+    mobile/android/*|mobile/packages/*/android/*)
+      android_native=true ;;
+    # The pubspecs decide which plugins, at which versions, join the build.
+    mobile/pubspec.lock|mobile/pubspec.yaml|mobile/packages/*/pubspec.yaml)
+      android_native=true ;;
+  esac
+
+  case "$path" in
     mobile/android/*) android=true; smoke=true ;;
     mobile/ios/*) ios=true; smoke=true ;;
     mobile/lib/*|mobile/assets/*|mobile/fonts/*|mobile/integration_test/*|mobile/pubspec.yaml|mobile/pubspec.lock)
@@ -190,6 +205,7 @@ while IFS= read -r path; do
     mobile/dart_test.yaml|\
     mobile/linux/*|\
     .github/workflows/mobile_service_integration_tests.yaml|\
+    .github/scripts/use_ubuntu_archive_mirror.py|\
     mobile/scripts/ci/detect_service_suite_scope.sh|\
     mobile/scripts/ci/write_service_suite_bundle.sh|\
     mobile/scripts/check_service_suite_coverage.sh)

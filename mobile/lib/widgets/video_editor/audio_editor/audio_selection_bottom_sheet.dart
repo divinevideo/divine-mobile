@@ -11,15 +11,18 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+import 'package:funnelcake_api_client/funnelcake_api_client.dart'
+    show SoundListSort;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart'
     show AudioEvent, AudioEventKind, SoundKind, VineSound, VineSoundKind;
 import 'package:openvine/blocs/saved_sounds/saved_sounds_bloc.dart';
+import 'package:openvine/blocs/song_catalog/song_catalog_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/divine_sound_extensions.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/models/paged_sounds.dart';
@@ -28,25 +31,33 @@ import 'package:openvine/models/sound_cover.dart';
 import 'package:openvine/observability/sound_picker_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/providers/song_catalog_providers.dart';
 import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
+import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/screens/video_editor/video_audio_editor_timing_screen.dart';
 import 'package:openvine/services/local_audio_import_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/audio/sound_list_tile.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/private_key_search_warning.dart';
+import 'package:openvine/widgets/search_clear_button.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_category_bar.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_editor_selection_overlay.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_kind_filter_pill.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_list_tile.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:sound_service/sound_service.dart';
 import 'package:sounds_repository/sounds_repository.dart'
     show
         SoundSearchResults,
+        SoundSearchSource,
         linkDivineSounds,
         rankForYouSounds,
         rankSearchMatches;
@@ -57,6 +68,8 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
     required this.scrollController,
     this.localAudioImportService,
     this.pickAudioFile,
+    this.videoSoundMatch,
+    this.enableLoopLength = false,
     @visibleForTesting this.audioService,
     @visibleForTesting this.telemetry,
     super.key,
@@ -67,12 +80,28 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
   final ScrollController scrollController;
   final LocalAudioImportService? localAudioImportService;
   final Future<XFile?> Function()? pickAudioFile;
+
+  /// The sounds that fit the video being edited, which For you lists first.
+  /// The editor finds them as it opens, so they are usually there before the
+  /// picker is; without a video, as in the camera, there is none.
+  final VideoSoundMatchCubit? videoSoundMatch;
+
+  /// Whether the timing screen a picked song opens lets its loop be shorter
+  /// than the longest video. Only the editor does: the camera records its
+  /// takes against the whole sound.
+  final bool enableLoopLength;
   final AudioPlaybackService? audioService;
   final SoundPickerTelemetry? telemetry;
 
   /// Presents the picker as a full-height sheet, closed by dragging it down.
   /// It has no title row, so the lists get the room.
-  static Future<AudioEvent?> show(BuildContext context) {
+  ///
+  /// [enableLoopLength] is passed on to the sheet.
+  static Future<AudioEvent?> show(
+    BuildContext context, {
+    VideoSoundMatchCubit? videoSoundMatch,
+    bool enableLoopLength = false,
+  }) {
     return VineBottomSheet.show<AudioEvent>(
       context: context,
       maxChildSize: 1,
@@ -88,8 +117,11 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
           body: sheet,
         ),
       ),
-      buildScrollBody: (scrollController) =>
-          AudioSelectionBottomSheet(scrollController: scrollController),
+      buildScrollBody: (scrollController) => AudioSelectionBottomSheet(
+        scrollController: scrollController,
+        videoSoundMatch: videoSoundMatch,
+        enableLoopLength: enableLoopLength,
+      ),
     );
   }
 
@@ -127,18 +159,46 @@ class _AudioSelectionBottomSheetState
 
   /// [_searchQuery] as it stood when the user last paused typing.
   ///
-  /// The relay tag query is keyed on this rather than on every keystroke: one
-  /// provider instance is created per distinct string, so an undebounced field
-  /// would open a relay round trip per character.
+  /// The search is keyed on this rather than on every keystroke: one provider
+  /// instance is created per distinct string, so an undebounced field would
+  /// send a search per character.
   String _debouncedQuery = '';
   Timer? _searchDebounce;
+
+  /// The search whose answer the community tabs show, once one has landed;
+  /// only the tabs that order their matches as it did show it.
+  ///
+  /// Kept while the next search is in flight, under a bar that says so, so
+  /// the list changes once, when the next answer lands. Narrowing the loaded
+  /// rows as typed meanwhile would show other rows first, which Funnelcake's
+  /// ranked, typo-tolerant answer then swaps out about a second later. A tab
+  /// that orders its matches another way shows rows standing in for its own
+  /// answer until that lands.
+  _SoundSearch? _shownSearch;
+
+  /// Who answered the last search, or `null` before any was answered.
+  ///
+  /// Once the relays have, because Funnelcake could not, a search shows the
+  /// rows that match as typed at once: what the relays find is appended to
+  /// them, so nothing swaps them out.
+  SoundSearchSource? _lastSearchSource;
+
+  /// The search [_answerListener] waits on.
+  _SoundSearch? _awaitedSearch;
+  ProviderSubscription<AsyncValue<PagedSounds>>? _answerListener;
   bool _isLoadingAudio = false;
+
+  /// Whether a sound's page is open over the picker, or the sound chosen
+  /// there is being attached. The page plays its own preview, and attaching
+  /// may open the segment screen, so a preview here that finishes loading
+  /// meanwhile stays paused.
+  bool _showsDetails = false;
 
   /// How tall the card of the picked sound is, so the lists can scroll
   /// their last rows clear of it.
   final _selectionCardHeight = ValueNotifier<double>(0);
 
-  /// How long the field must be quiet before the relay is asked.
+  /// How long the field must be quiet before the search is sent.
   static const _searchDebounceDelay = Duration(milliseconds: 350);
 
   /// The sound picked last and where it was picked, so how the pick ends is
@@ -149,21 +209,29 @@ class _AudioSelectionBottomSheetState
   ProviderSubscription<AsyncValue<PagedSounds>>? _tabLoadListener;
   StreamSubscription<SavedSoundsState>? _savedSoundsListener;
 
-  /// The relay search being timed: the query the Newest tab sends.
+  /// The search being timed: the query the open tab sends, the kind it is
+  /// narrowed to and the order of its equally good matches.
   String _timedSearchQuery = '';
+  SoundKind? _timedSearchKind;
+  SoundListSort? _timedSearchSort;
   ProviderSubscription<AsyncValue<SoundSearchResults>>? _searchListener;
 
+  /// The lists shown, in tab order: Songs only while the song catalog is
+  /// there.
+  List<AudioCategory> get _categories => AudioCategory.available(
+    songs: ref.read(songCatalogRepositoryProvider) != null,
+  );
+
   @override
-  int get tabCount => AudioCategory.values.length;
+  int get tabCount => _categories.length;
 
   @override
   void initState() {
     super.initState();
     _audioService = widget.audioService ?? AudioPlaybackService();
-    // A preview loops like the video it will play under. Played once, it
-    // would also leave its row animating: the player still counts as playing
-    // once it reaches the end.
-    _audioService.setLooping(looping: true);
+    // A preview plays once, then stops and goes back to its start, so its
+    // row and play button stop showing it as playing.
+    _audioService.setRewindsAtEnd(rewinds: true);
     _telemetry =
         widget.telemetry ??
         SoundPickerTelemetry(
@@ -193,6 +261,7 @@ class _AudioSelectionBottomSheetState
     _selectionCardHeight.dispose();
     _stopWatchingTabLoad();
     _searchListener?.close();
+    _answerListener?.close();
     _telemetry.dispose();
     super.dispose();
   }
@@ -200,7 +269,7 @@ class _AudioSelectionBottomSheetState
   @override
   void onTabChanged() {
     if (tabController.indexIsChanging) return;
-    final newCategory = AudioCategory.values[tabController.index];
+    final newCategory = _categories[tabController.index];
     if (_category != newCategory) {
       setState(() => _category = newCategory);
       _onCategoryOpened(newCategory);
@@ -211,16 +280,14 @@ class _AudioSelectionBottomSheetState
     final changed = _category != category;
     setState(() {
       _category = category;
-      tabController.animateTo(
-        AudioCategory.values.indexWhere((el) => el == category),
-      );
+      tabController.animateTo(_categories.indexOf(category));
     });
     if (changed) _onCategoryOpened(category);
   }
 
   void _onCategoryOpened(AudioCategory category) {
     _timeTabLoad(category, isFirstTab: false);
-    _syncSearchTiming();
+    _syncSearch();
   }
 
   /// Times [category] until its list first shows, if it has not shown yet.
@@ -230,20 +297,25 @@ class _AudioSelectionBottomSheetState
   void _timeTabLoad(AudioCategory category, {required bool isFirstTab}) {
     _stopWatchingTabLoad();
     final tab = _tabOf(category);
+    if (tab == null) {
+      // Whichever tab was being timed, the user has left it.
+      _telemetry.dismissTabLoad();
+      return;
+    }
     if (!_telemetry.startTabLoad(tab, isFirstTab: isFirstTab)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _telemetry.markTabVisible(tab);
     });
 
     final ProviderListenable<AsyncValue<PagedSounds>> list;
-    switch (category) {
-      case AudioCategory.forYou:
+    switch (tab) {
+      case SoundPickerTab.forYou:
         list = forYouSoundsProvider;
-      case AudioCategory.popular:
+      case SoundPickerTab.popular:
         list = popularSoundsProvider;
-      case AudioCategory.newest:
+      case SoundPickerTab.newest:
         list = trendingSoundsProvider;
-      case AudioCategory.mySounds:
+      case SoundPickerTab.mySounds:
         _timeSavedSoundsLoad();
         return;
     }
@@ -292,14 +364,93 @@ class _AudioSelectionBottomSheetState
     _savedSoundsListener = null;
   }
 
-  /// Times the relay search the Newest tab sends for the debounced query.
+  /// The debounced query the open tab sends out as a sound search: every
+  /// tab's but My sounds', whose query is often a private label, and Songs',
+  /// which asks the song catalog instead.
+  String get _sentSearchQuery => switch (_category) {
+    AudioCategory.forYou ||
+    AudioCategory.popular ||
+    AudioCategory.newest => _debouncedQuery,
+    AudioCategory.songs || AudioCategory.mySounds => '',
+  };
+
+  /// The search the open tab sends out, among every sound, with its equally
+  /// good matches in the tab's order ([_searchSortOf]).
+  _SoundSearch get _sentSearch => (
+    query: _sentSearchQuery,
+    kind: _kind,
+    sort: _searchSortOf(_category),
+  );
+
+  /// How [category] orders the sounds a search finds equally well: New the
+  /// newest first. Popular keeps Funnelcake's own order, which already ranks
+  /// them by use and trend and puts talking clips and later copies of an
+  /// audio file after the rest; For you searches as Popular does, as the
+  /// accounts the viewer follows have too few sounds to search on their own.
+  /// `null` for Popular, For you and the lists that send no search.
+  static SoundListSort? _searchSortOf(AudioCategory category) =>
+      switch (category) {
+        AudioCategory.newest => SoundListSort.recent,
+        AudioCategory.forYou ||
+        AudioCategory.popular ||
+        AudioCategory.songs ||
+        AudioCategory.mySounds => null,
+      };
+
+  /// Follows the search the open tab sends: times it, and shows its answer
+  /// once it lands.
+  void _syncSearch() {
+    _syncSearchTiming();
+    _awaitSearchAnswer();
+  }
+
+  /// Shows the answer to the search the open tab sends in place of the one
+  /// shown, once it has landed.
+  void _awaitSearchAnswer() {
+    final search = _sentSearch;
+    if (search == _awaitedSearch) return;
+    _awaitedSearch = search;
+    _answerListener?.close();
+    _answerListener = null;
+    if (!soundSearchSendsQuery(search.query)) return;
+
+    _answerListener = _listenUntilSettled(_searchPagesOf(search), (
+      pages, {
+      required wasSettled,
+    }) {
+      // A newer edit can still be debouncing when this answer lands.
+      if (search.query != _searchQuery) {
+        _awaitedSearch = null;
+        return;
+      }
+      // A failed search tells nothing about who would have answered it.
+      final source = pages.hasValue
+          ? ref.read(_searchResultsOf(search)).value?.source
+          : null;
+      setState(() {
+        _shownSearch = search;
+        _lastSearchSource = source ?? _lastSearchSource;
+      });
+    });
+  }
+
+  /// Times the search the open tab sends for the debounced query, the chosen
+  /// kind and the tab's order.
   ///
-  /// A search still in flight when the query or the tab changes is reported
-  /// abandoned: the picker stops listening to it.
+  /// A search still in flight when the query, the kind or the order changes
+  /// is reported abandoned: the picker stops listening to it. For you and
+  /// Popular send the same search, so moving between them abandons nothing.
   void _syncSearchTiming() {
-    final query = _category == AudioCategory.newest ? _debouncedQuery : '';
-    if (query == _timedSearchQuery) return;
+    final query = _sentSearchQuery;
+    final sort = _searchSortOf(_category);
+    if (query == _timedSearchQuery &&
+        _kind == _timedSearchKind &&
+        sort == _timedSearchSort) {
+      return;
+    }
     _timedSearchQuery = query;
+    _timedSearchKind = _kind;
+    _timedSearchSort = sort;
     _searchListener?.close();
     _searchListener = null;
     _telemetry.abandonSearch();
@@ -307,7 +458,7 @@ class _AudioSelectionBottomSheetState
 
     _telemetry.startSearch();
     _searchListener = _listenUntilSettled(
-      soundSearchResultsProvider(query),
+      soundSearchResultsProvider(query, kind: _kind, sort: sort),
       (results, {required wasSettled}) {
         final answer = results.value;
         if (answer == null) {
@@ -315,6 +466,7 @@ class _AudioSelectionBottomSheetState
         } else {
           _telemetry.completeSearch(
             answer.sounds.length,
+            source: answer.source,
             relays: answer.relays,
           );
         }
@@ -345,23 +497,42 @@ class _AudioSelectionBottomSheetState
   }
 
   void _onSearchChanged(String query) {
-    setState(() {
-      _searchQuery = query.toLowerCase().trim();
-    });
     _searchDebounce?.cancel();
-    if (_searchQuery == _debouncedQuery) return;
+    final typed = query.toLowerCase().trim();
+    if (typed.isEmpty) {
+      // Nothing is searched, so the lists show unsearched at once, and the
+      // next search starts afresh rather than under this one's answer.
+      setState(() {
+        _searchQuery = '';
+        _debouncedQuery = '';
+        _shownSearch = null;
+      });
+      _syncSearch();
+      return;
+    }
+    setState(() => _searchQuery = typed);
+    if (_searchQuery == _debouncedQuery) {
+      // An edit back to the dispatched query can use its settled answer.
+      _awaitSearchAnswer();
+      return;
+    }
     _searchDebounce = Timer(_searchDebounceDelay, () {
       if (!mounted) return;
       setState(() => _debouncedQuery = _searchQuery);
-      _syncSearchTiming();
+      _syncSearch();
     });
   }
 
+  /// The community [sounds] of a list that match the search.
+  ///
+  /// Not narrowed by kind here: with a kind chosen, every community list
+  /// comes from Funnelcake's sound index narrowed to it already
+  /// ([soundsOfKindProvider]), by the sounds' audio rather than by tags
+  /// almost no sound carries.
   List<AudioEvent> _filterAudioEvents(List<AudioEvent> sounds) {
-    if (_searchQuery.isEmpty && _kind == null) return sounds;
+    if (_searchQuery.isEmpty) return sounds;
     return sounds
         .where((sound) => sound.matchesSearch(_searchQuery))
-        .where(_isOfKind)
         .toList(growable: false);
   }
 
@@ -369,12 +540,14 @@ class _AudioSelectionBottomSheetState
   /// shows while no kind is chosen.
   bool _isOfKind(AudioEvent sound) => _kind == null || sound.soundKind == _kind;
 
-  /// The newest community sounds to show for the current query.
+  /// The newest community sounds to show for the current query while the
+  /// search shows the rows that match as typed ([_SearchView.typed]).
   ///
   /// The loaded page is filtered first, so the list narrows on the first
   /// keystroke instead of blanking while a debounced query is in flight. Once
-  /// [searchResults] has answered for exactly what is typed, the sounds it
-  /// reached that the page did not hold are appended.
+  /// the relays' [searchResults] have answered for exactly what is typed, the
+  /// sounds they reached that the page did not hold are appended; the search
+  /// was narrowed to the chosen kind already.
   ///
   /// Appended rather than swapped in, for two reasons: rows the user can
   /// already see stay where they are when the answer lands, and the list
@@ -392,28 +565,59 @@ class _AudioSelectionBottomSheetState
     final listed = matches.map((sound) => sound.id).toSet();
     return [
       ...matches,
-      ...reached.where(_isOfKind).where((sound) => listed.add(sound.id)),
+      ...reached.where((sound) => listed.add(sound.id)),
     ];
   }
 
-  /// [matches] by how well their title fits the search, Divine's first among
-  /// equals; as given while nothing is searched.
+  static SoundSearchResultsProvider _searchResultsOf(_SoundSearch search) =>
+      soundSearchResultsProvider(
+        search.query,
+        kind: search.kind,
+        sort: search.sort,
+      );
+
+  static SoundSearchPagesProvider _searchPagesOf(_SoundSearch search) =>
+      soundSearchPagesProvider(
+        search.query,
+        kind: search.kind,
+        sort: search.sort,
+      );
+
+  static SoundSearchCoversProvider _searchCoversOf(_SoundSearch search) =>
+      soundSearchCoversProvider(
+        search.query,
+        kind: search.kind,
+        sort: search.sort,
+      );
+
+  /// [matches] by how well their title fits [query], the search typed when
+  /// none is given, Divine's first among equals; as given while nothing is
+  /// searched.
   List<T> _bySearchFit<T>(
     List<T> matches, {
     required String? Function(T item) titleOf,
     required AudioEvent Function(T item) audioOf,
+    String? query,
   }) {
-    if (_searchQuery.isEmpty) return matches;
+    final searched = query ?? _searchQuery;
+    if (searched.isEmpty) return matches;
     return rankSearchMatches(
       matches,
-      _searchQuery,
+      searched,
       titleOf: titleOf,
       isDivine: (item) => audioOf(item).isDivine,
     );
   }
 
-  List<AudioEvent> _soundsBySearchFit(List<AudioEvent> matches) =>
-      _bySearchFit(matches, titleOf: (sound) => sound.title, audioOf: (s) => s);
+  List<AudioEvent> _soundsBySearchFit(
+    List<AudioEvent> matches, {
+    String? query,
+  }) => _bySearchFit(
+    matches,
+    titleOf: (sound) => sound.title,
+    audioOf: (s) => s,
+    query: query,
+  );
 
   /// The "For you" list unsearched: the first page of followed sounds ranked
   /// in among Divine's own, and each later page ranked on its own after it.
@@ -446,6 +650,7 @@ class _AudioSelectionBottomSheetState
     final selected = _selectedItem;
     if (selected == null) return null;
     if (SoundCover.publishedWith(selected) case final cover?) return cover;
+    if (_songCover(selected) case final cover?) return cover;
     for (final saved in savedSounds) {
       if (saved.id != selected.id) continue;
       final cover = SoundCover.forSavedSound(
@@ -484,10 +689,13 @@ class _AudioSelectionBottomSheetState
     // From here the player no longer holds the sound it held, so a sound
     // picked while this loads is loaded anew rather than played from it.
     _loadedSoundId = null;
-    await _audioService.stop();
+    // Paused rather than stopped: stopping releases the platform player, and
+    // building the next one adds about a tenth of a second to every preview.
+    await _audioService.pause();
     final loadedDuration = sound.isLocalImport && sound.localFilePath != null
         ? await _audioService.loadAudioFromFile(sound.localFilePath!)
-        : await _audioService.loadAudio(sound.url!);
+        // Streamed, so a long song starts without waiting for all of it.
+        : await _audioService.loadAudio(sound.url!, streamUnlessCached: true);
     _loadedSoundId = sound.id;
     if (sound.duration == null && loadedDuration != null) {
       return sound.copyWith(duration: loadedDuration.inMilliseconds / 1000.0);
@@ -526,7 +734,10 @@ class _AudioSelectionBottomSheetState
     );
 
     try {
-      await _audioService.seek(.zero);
+      // A sound just loaded, or played to its end, is at its start already,
+      // and seeking there anyway holds the preview up while the player
+      // buffers again.
+      if (_audioService.position > .zero) await _audioService.seek(.zero);
       var resolvedSound = sound;
       if (shouldReload) {
         if (mounted) setState(() => _isLoadingAudio = true);
@@ -546,6 +757,7 @@ class _AudioSelectionBottomSheetState
       setState(() {
         _selectedItem = resolvedSound;
       });
+      if (_showsDetails) return;
       // Blocks here for the entire duration of playback — only
       // releases once the song finishes playing to the end or was paused.
       await _audioService.play();
@@ -577,12 +789,8 @@ class _AudioSelectionBottomSheetState
     // never reach the resolver. Everything else — including the creator's own
     // sounds — is decided by `audioReuseConsentProvider`, which owns the owner
     // exception this call site used to be missing.
-    final needsConsent =
-        !sound.isBundled &&
-        !sound.isLocalImport &&
-        !sound.isExternalProviderSound;
     var preview = sound;
-    if (needsConsent) {
+    if (_needsReuseConsent(sound)) {
       // A sound the check refuses must not play, so the preview waits for it,
       // with the row picked and the overlay loading. The file loads
       // meanwhile, and a sound picked from a list hands the check the source
@@ -618,6 +826,63 @@ class _AudioSelectionBottomSheetState
       _selectedItem = preview;
     });
     await _togglePlayPause(enforcePlay: true);
+  }
+
+  /// Whether reusing [sound] needs its creator's consent, which
+  /// `audioReuseConsentProvider` decides, including the owner exception.
+  /// Bundled, imported and provider-catalog sounds carry their own terms.
+  static bool _needsReuseConsent(AudioEvent sound) =>
+      !sound.isBundled &&
+      !sound.isLocalImport &&
+      !sound.isExternalProviderSound;
+
+  /// Opens [sound]'s page over the picker, with the preview paused, and
+  /// attaches the sound if Use Sound is tapped there.
+  ///
+  /// The picker stays underneath, so its tab, search and pick are as they
+  /// were on coming back.
+  Future<void> _showDetails(AudioEvent sound) async {
+    if (_showsDetails) return;
+    _showsDetails = true;
+    // Coming back would otherwise focus the search again and raise the
+    // keyboard over the list.
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      await _audioService.pause();
+      if (!mounted) return;
+      final chosen = await SoundDetailRouteData(
+        id: sound.id,
+        purpose: SoundDetailScreen.chooseForVideoPurpose,
+        $extra: sound,
+      ).push<bool>(context);
+      if (chosen == true && mounted) await _chooseSound(sound);
+    } finally {
+      _showsDetails = false;
+    }
+  }
+
+  /// Attaches [sound], chosen on its page, as Use does for the picked sound.
+  Future<void> _chooseSound(AudioEvent sound) async {
+    // A long-pressed row, or the card tapped while it fades out after an
+    // unpick, can be a sound other than the picked one.
+    if (_selectedItem?.id != sound.id) {
+      _pick = _Pick(
+        soundId: sound.id,
+        source: _pickSourceOf(_category),
+        searched: _searchQuery.isNotEmpty,
+      );
+      setState(() {
+        _selectedItem = sound;
+        _isLoadingAudio = false;
+      });
+    }
+    if (_needsReuseConsent(sound)) {
+      // Decided already for the page's Use Sound, so this answers at once.
+      final canReuse = await ref.read(audioReuseConsentProvider(sound).future);
+      if (!mounted || _selectedItem?.id != sound.id) return;
+      if (!canReuse) return _refuseReuse(sound);
+    }
+    await _handleDoneSelection();
   }
 
   /// Leaves no sound picked and stops the preview. A reuse check or a file
@@ -745,9 +1010,10 @@ class _AudioSelectionBottomSheetState
       }
     }
 
+    // A 60s recording plays up to a minute of the sound.
+    final maxDuration = ref.read(clipManagerProvider).maxOutputDuration;
     if (sound.duration == null ||
-        sound.duration! >
-            (VideoEditorConstants.maxDuration.inMilliseconds / 1000.0)) {
+        sound.duration! > (maxDuration.inMilliseconds / 1000.0)) {
       final timingResult = await Navigator.of(context).push<AudioTimingResult>(
         PageRouteBuilder(
           settings: const RouteSettings(name: 'audio_timing'),
@@ -758,6 +1024,8 @@ class _AudioSelectionBottomSheetState
           pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
             sound: sound,
             enableDeleteButton: false,
+            enableLoopLength: widget.enableLoopLength,
+            maxDuration: maxDuration,
           ),
         ),
       );
@@ -818,10 +1086,13 @@ class _AudioSelectionBottomSheetState
     searched: _searchQuery.isNotEmpty,
   );
 
-  static SoundPickerTab _tabOf(AudioCategory category) => switch (category) {
+  /// The tab [category] is timed as, or `null` for Songs: its list comes from
+  /// the song catalog, which the load telemetry of the sound lists leaves out.
+  static SoundPickerTab? _tabOf(AudioCategory category) => switch (category) {
     AudioCategory.forYou => SoundPickerTab.forYou,
     AudioCategory.popular => SoundPickerTab.popular,
     AudioCategory.newest => SoundPickerTab.newest,
+    AudioCategory.songs => null,
     AudioCategory.mySounds => SoundPickerTab.mySounds,
   };
 
@@ -830,6 +1101,7 @@ class _AudioSelectionBottomSheetState
         AudioCategory.forYou => SoundPickSource.forYou,
         AudioCategory.popular => SoundPickSource.popular,
         AudioCategory.newest => SoundPickSource.newest,
+        AudioCategory.songs => SoundPickSource.songs,
         AudioCategory.mySounds => SoundPickSource.mySounds,
       };
 
@@ -868,6 +1140,12 @@ class _AudioSelectionBottomSheetState
   Widget build(BuildContext context) {
     // The owner exemption follows account changes just as the tap check does.
     ref.watch(currentAuthStateProvider);
+    // The Songs list comes and goes with its flag. Watching the catalog
+    // rebuilds the picker when it does, and the tabs follow here: the open
+    // one keeps its place, so it is read back from the controller.
+    final songCatalog = ref.watch(songCatalogRepositoryProvider);
+    final categories = AudioCategory.available(songs: songCatalog != null);
+    if (syncTabController()) _category = categories[tabController.index];
     final bundledSoundsAsync = ref.watch(soundLibraryServiceProvider);
     // Batched like the counts below and just as supplementary: a row whose
     // cover comes from its source video shows its colour tile until its
@@ -881,45 +1159,66 @@ class _AudioSelectionBottomSheetState
     // The open list loads first and the others once its covers are in, so
     // their relay queries do not hold it up: with all three loading at once,
     // For you's covers took 0.71-0.87 s against 0.43-0.57 s alone.
-    final openCovers = switch (_category) {
-      AudioCategory.forYou => settled(ref.watch(forYouSoundCoversProvider)),
-      AudioCategory.popular => settled(ref.watch(popularSoundCoversProvider)),
-      AudioCategory.newest => settled(ref.watch(trendingSoundCoversProvider)),
+    // With a kind chosen, the community lists come from Funnelcake's sound
+    // index narrowed to it, as the tags that would tell are almost never set.
+    final kind = _kind;
+    final forYouList = kind == null
+        ? forYouSoundsProvider
+        : soundsOfKindProvider(kind, SoundListOfKind.followed);
+    final popularList = kind == null
+        ? popularSoundsProvider
+        : soundsOfKindProvider(kind, SoundListOfKind.popular);
+    final newestList = kind == null
+        ? trendingSoundsProvider
+        : soundsOfKindProvider(kind, SoundListOfKind.newest);
+    final forYouCoverList = kind == null
+        ? forYouSoundCoversProvider
+        : soundsOfKindCoversProvider(kind, SoundListOfKind.followed);
+    final popularCoverList = kind == null
+        ? popularSoundCoversProvider
+        : soundsOfKindCoversProvider(kind, SoundListOfKind.popular);
+    final newestCoverList = kind == null
+        ? trendingSoundCoversProvider
+        : soundsOfKindCoversProvider(kind, SoundListOfKind.newest);
+    // The list the open tab shows: For you shows Popular's while a query is
+    // typed, so a search there does not wait on For you's own covers.
+    final shownList =
+        _category == AudioCategory.forYou && _searchQuery.isNotEmpty
+        ? AudioCategory.popular
+        : _category;
+    final openCovers = switch (shownList) {
+      AudioCategory.forYou => settled(ref.watch(forYouCoverList)),
+      AudioCategory.popular => settled(ref.watch(popularCoverList)),
+      AudioCategory.newest => settled(ref.watch(newestCoverList)),
+      AudioCategory.songs ||
       AudioCategory.mySounds => const <String, SoundCover?>{},
     };
     bool loads(AudioCategory category) =>
-        category == _category || openCovers != null;
+        category == shownList || openCovers != null;
     final forYouAsync = loads(.forYou)
-        ? ref.watch(forYouSoundsProvider)
+        ? ref.watch(forYouList)
         : const AsyncLoading<PagedSounds>();
     final divineSoundsAsync = loads(.forYou)
         ? ref.watch(divineSoundsProvider)
         : null;
     final popularAsync = loads(.popular)
-        ? ref.watch(popularSoundsProvider)
+        ? ref.watch(popularList)
         : const AsyncLoading<PagedSounds>();
     final nostrSoundsAsync = loads(.newest)
-        ? ref.watch(trendingSoundsProvider)
+        ? ref.watch(newestList)
         : const AsyncLoading<PagedSounds>();
-    final forYouLookup = loads(.forYou)
-        ? ref.watch(forYouSoundCoversProvider)
-        : null;
-    final popularLookup = loads(.popular)
-        ? ref.watch(popularSoundCoversProvider)
-        : null;
-    final trendingLookup = loads(.newest)
-        ? ref.watch(trendingSoundCoversProvider)
-        : null;
+    final forYouLookup = loads(.forYou) ? ref.watch(forYouCoverList) : null;
+    final popularLookup = loads(.popular) ? ref.watch(popularCoverList) : null;
+    final trendingLookup = loads(.newest) ? ref.watch(newestCoverList) : null;
     final forYouCovers = forYouLookup == null ? null : settled(forYouLookup);
     final popularCovers = popularLookup == null ? null : settled(popularLookup);
     final trendingCovers = trendingLookup == null
         ? null
         : settled(trendingLookup);
-    // One batched query for the whole newest list rather than a count
-    // provider per row. Absent while it resolves, and absent for good if it
-    // fails: the counts are supplementary, so the list never waits on them.
+    // The newest list comes with Funnelcake's counts; read from the relays
+    // instead, it has none, and its rows show no count.
     final usageCounts = loads(.newest)
-        ? ref.watch(trendingSoundUsageCountsProvider).value
+        ? nostrSoundsAsync.value?.usageCounts
         : null;
     final savedSoundsState = context.watch<SavedSoundsBloc>().state;
     final savedSourcesLookup = loads(.mySounds)
@@ -947,46 +1246,125 @@ class _AudioSelectionBottomSheetState
       titleOf: (sound) => sound.personalLabel ?? sound.audio.title,
       audioOf: (sound) => sound.audio,
     );
-    // Only the Newest tab shows relay results. The field is shared, so on
-    // any other tab the query stays local: on My sounds it is often a
-    // private label, which must not go out as a `#t` filter.
-    final newestQuery = _category == AudioCategory.newest
-        ? _debouncedQuery
-        : '';
-    final searchResults = ref.watch(soundSearchResultsProvider(newestQuery));
-    final searchLookup = ref.watch(soundSearchCoversProvider(newestQuery));
+    // The open tab sends the search out, among every sound, with equally good
+    // matches in its own order: New the newest first, For you and Popular in
+    // Funnelcake's. My sounds keeps its query local, as there it is often a
+    // private label, which must not go out as a search.
+    final sent = _sentSearch;
+    final searchResults = ref.watch(_searchResultsOf(sent));
+    // Watched while the answer before stays on screen, so what this one
+    // finds, and its covers, load meanwhile.
+    ref.watch(_searchPagesOf(sent));
+    final searchLookup = ref.watch(_searchCoversOf(sent));
     final searchCovers = settled(searchLookup);
+    // The same holds for the song catalog, which is asked from the device:
+    // it only hears what is searched while its own list is open.
+    final songsQuery = _category == AudioCategory.songs ? _debouncedQuery : '';
+
+    // The answer the community tabs show for the typed query: the last one
+    // that landed, until the next one does. A tab that orders its matches
+    // another way waits for its own instead.
+    final shown = _shownSearch;
+    final shownResults = shown == null
+        ? null
+        : ref.watch(_searchResultsOf(shown));
+    final shownPages = shown == null ? null : ref.watch(_searchPagesOf(shown));
+    final shownLookup = shown == null
+        ? null
+        : ref.watch(_searchCoversOf(shown));
+    final shownCovers = shownLookup == null ? null : settled(shownLookup);
+    // Funnelcake's answer, which a tab lists in its order in place of its own
+    // list narrowed to the words as typed: Funnelcake finds sounds despite
+    // typos, ranks them, and narrows them to the kind by their audio rather
+    // than by tags most sounds lack.
+    final _FoundSounds? foundAnswer = switch ((
+      shown,
+      shownResults?.value?.source,
+      shownPages?.value,
+    )) {
+      (final search?, SoundSearchSource.funnelcake, final pages?) => (
+        search: search,
+        pages: pages,
+      ),
+      _ => null,
+    };
+    final shownWasAnswered =
+        shownPages != null && (shownPages.hasValue || shownPages.hasError);
+    // Where Funnelcake does not answer, the rows that match as typed show at
+    // once, and what the relays find is appended to them. A search not sent
+    // shows them too.
+    final searchesAsTyped =
+        !soundSearchSendsQuery(_searchQuery) ||
+        (shownWasAnswered
+            ? foundAnswer == null
+            : _lastSearchSource == SoundSearchSource.relays);
+    _SearchView searchViewIn(AudioCategory tab) {
+      if (_searchQuery.isEmpty) return _SearchView.none;
+      if (searchesAsTyped) return _SearchView.typed;
+      // An answer in another tab's order is no answer for this one.
+      return foundAnswer != null &&
+              foundAnswer.search.sort == _searchSortOf(tab)
+          ? _SearchView.found
+          : _SearchView.pending;
+    }
+
+    // The answer shown is to a search typed earlier; the next one's is on
+    // its way.
+    final foundIsStale =
+        foundAnswer != null &&
+        (foundAnswer.search.query != _searchQuery ||
+            foundAnswer.search.kind != _kind);
+    final loadMoreFound = shown == null
+        ? null
+        : ref.read(_searchPagesOf(shown).notifier).loadMore;
+    // The search whose answer the open tab shows, which a screen reader
+    // hears how many sounds it found as it lands.
+    final answeredSearch = switch (searchViewIn(_category)) {
+      _SearchView.found when !foundIsStale => (_category, foundAnswer?.search),
+      _SearchView.typed
+          when _debouncedQuery == _searchQuery &&
+              soundSearchSendsQuery(_searchQuery) &&
+              searchResults.hasValue =>
+        (_category, sent),
+      _ => null,
+    };
+    Object? answeredIn(AudioCategory tab) =>
+        tab == _category ? answeredSearch : null;
 
     final bundledVineSounds =
         bundledSoundsAsync.whenOrNull(data: (service) => service.sounds) ??
         <VineSound>[];
-    // Divine's own sounds are matched as their manifest entries, whose tags
-    // the converted sounds below do not carry.
-    final filteredBundledVineSounds = bundledVineSounds
-        .where((sound) => sound.matchesSearch(_searchQuery))
-        .where((sound) => _kind == null || sound.soundKind == _kind)
-        .toList();
-    final shownBundledIds = {
-      for (final sound in filteredBundledVineSounds)
-        '${AudioEvent.bundledMarker}_${sound.id}',
-    };
     // Divine's sounds: the ones the app ships, each tied to the event Divine
     // published for it, then the published ones it does not ship. Tied before
     // they are narrowed, so a shipped sound a search leaves out cannot let
     // its published event back in as a sound of its own.
-    final divineSounds = [
-      for (final sound in linkDivineSounds(
-        shipped: [
-          for (final (index, sound) in bundledVineSounds.indexed)
-            AudioEvent.fromBundledSound(sound, index: index),
-        ],
-        published: divineSoundsAsync?.value ?? const [],
-      ))
-        if (sound.isBundled
-            ? shownBundledIds.contains(sound.id)
-            : sound.matchesSearch(_searchQuery) && _isOfKind(sound))
+    final linkedDivineSounds = linkDivineSounds(
+      shipped: [
+        for (final (index, sound) in bundledVineSounds.indexed)
+          AudioEvent.fromBundledSound(sound, index: index),
+      ],
+      published: divineSoundsAsync?.value ?? const [],
+    );
+    // Shipped sounds are matched as their manifest entries, whose tags the
+    // converted sounds do not carry.
+    final shippedSounds = {
+      for (final sound in bundledVineSounds)
+        '${AudioEvent.bundledMarker}_${sound.id}': sound,
+    };
+    List<AudioEvent> divineSoundsMatching(String query, SoundKind? kind) => [
+      for (final sound in linkedDivineSounds)
+        if (switch (shippedSounds[sound.id]) {
+          final shipped? when sound.isBundled =>
+            shipped.matchesSearch(query) &&
+                (kind == null || shipped.soundKind == kind),
+          _ =>
+            !sound.isBundled &&
+                sound.matchesSearch(query) &&
+                (kind == null || sound.soundKind == kind),
+        })
           sound,
     ];
+    final divineSounds = divineSoundsMatching(_searchQuery, _kind);
     // Outside My sounds, importing is offered where a search came up empty:
     // the sound the user wanted is not here, so it may be on their device.
     final searchEmptyState = _SearchEmptyState(
@@ -997,6 +1375,7 @@ class _AudioSelectionBottomSheetState
 
     final categoryBar = AudioCategoryBar(
       controller: tabController,
+      categories: categories,
       onSelect: _selectCategory,
     );
     final searchInput = _PickerSearchInput(
@@ -1006,7 +1385,10 @@ class _AudioSelectionBottomSheetState
       // search field.
       suffix: AudioKindFilterPill(
         selected: _kind,
-        onChanged: (kind) => setState(() => _kind = kind),
+        onChanged: (kind) {
+          setState(() => _kind = kind);
+          _syncSearch();
+        },
       ),
     );
     // A kind narrows a list the way a search does, so an empty result
@@ -1014,110 +1396,247 @@ class _AudioSelectionBottomSheetState
     final isNarrowed = _searchQuery.isNotEmpty || _kind != null;
     final emptyState = isNarrowed ? searchEmptyState : const _EmptyState();
     const loadingState = Center(child: BrandedLoadingIndicator());
+    const searchLoadingState = _SearchLoadingState();
+    // Ranked search has its own data and covers, so browse readiness only
+    // controls the unsearched and as-typed views.
+    Widget searchOrBrowse({
+      required AudioCategory tab,
+      required AsyncValue<PagedSounds> browse,
+      required Widget Function(PagedSounds?, _FoundSounds?) content,
+      required VoidCallback retryBrowse,
+    }) => switch (searchViewIn(tab)) {
+      _SearchView.pending => searchLoadingState,
+      _SearchView.found => content(browse.value, foundAnswer),
+      _SearchView.none || _SearchView.typed => browse.when(
+        data: (list) => content(list, null),
+        loading: () => loadingState,
+        error: (error, _) => _ErrorState(error: error, onRetry: retryBrowse),
+      ),
+    };
+
     // A list loads its next page when scrolled to its end, but not while a
-    // search or a kind narrows it. A search orders it by fit, which changes
-    // with every page. A kind may match nothing a page brings, so the end
-    // would stay in reach and ask on through the whole list: Popular's 1070
-    // sounds held not one effect.
-    final loadsMoreOnScroll = !isNarrowed;
+    // search narrows it: a search orders it by fit, which changes with every
+    // page, and may match nothing a page brings, so the end would stay in
+    // reach and ask on through the whole list. A kind no longer stops it,
+    // since the lists of a kind come narrowed to it by the server; neither
+    // does Funnelcake's search, which the server ranks and pages itself.
+    final loadsMoreOnScroll = _searchQuery.isEmpty;
     final followedPages = [
       for (final page in forYouAsync.value?.pages ?? const <List<AudioEvent>>[])
-        _filterAudioEvents(
-          page,
-        ).where((sound) => !_cannotBeReused(sound, forYouLookup)).toList(),
+        page.where((sound) => !_cannotBeReused(sound, forYouLookup)).toList(),
     ];
+    // Popular, as it shows in [tab]: For you shows it too while a query is
+    // typed, as the accounts the viewer follows have too few sounds to search
+    // on their own.
+    Widget popularListIn(AudioCategory tab) => searchOrBrowse(
+      tab: tab,
+      browse: popularAsync,
+      retryBrowse: () => ref.invalidate(popularList),
+      content: (popular, found) {
+        final popularSounds = popular?.sounds ?? const <AudioEvent>[];
+        final listed = {for (final sound in popularSounds) sound.id};
+        // A search result's video is looked up with the search.
+        bool canBeReused(AudioEvent sound) => !_cannotBeReused(
+          sound,
+          listed.contains(sound.id) ? popularLookup : shownLookup,
+        );
+        return _PendingAnswerBar(
+          isPending: found != null && foundIsStale,
+          child: _SoundsContent(
+            scrollController: listScrollController,
+            selectionCardHeight: _selectionCardHeight,
+            sounds: found != null
+                ? found.pages.sounds.where(canBeReused).toList()
+                : _soundsBySearchFit(
+                    _filterAudioEvents(popularSounds)
+                        .where(canBeReused)
+                        .toList(),
+                  ),
+            selectedSound: _selectedItem,
+            audioService: _audioService,
+            onSelect: _selectSound,
+            onShowDetails: _showDetails,
+            usageCounts: {
+              ...?popular?.usageCounts,
+              ...?found?.pages.usageCounts,
+            },
+            coversBySourceVideo: found == null
+                ? popularCovers
+                : {...?popularCovers, ...?shownCovers},
+            paging: found?.pages ?? (loadsMoreOnScroll ? popular : null),
+            onLoadMore: found != null
+                ? loadMoreFound
+                : kind == null
+                ? ref.read(popularSoundsProvider.notifier).loadMore
+                : ref
+                      .read(
+                        soundsOfKindProvider(
+                          kind,
+                          SoundListOfKind.popular,
+                        ).notifier,
+                      )
+                      .loadMore,
+            emptyState: emptyState,
+            answeredSearch: answeredIn(tab),
+          ),
+        );
+      },
+    );
+
+    // For you, led by the sounds that fit the video in [match], once it has
+    // found them, as one list; [matchCovers] are their covers.
+    Widget forYouContent(
+      VideoSoundMatchState? match,
+      AsyncValue<Map<String, SoundCover?>>? matchCovers,
+    ) {
+      final matched = [
+        for (final sound in match?.sounds ?? const <AudioEvent>[])
+          if (_isOfKind(sound) && !_cannotBeReused(sound, matchCovers)) sound,
+      ];
+      final matchedIds = {for (final sound in matched) sound.id};
+      // A match may be the library's copy of a sound For you lists as
+      // shipped, which is tied to it rather than sharing its id.
+      bool isMatched(AudioEvent sound) =>
+          matchedIds.contains(sound.id) ||
+          matchedIds.contains(sound.linkedEventId);
+      return _SoundsContent(
+        scrollController: listScrollController,
+        selectionCardHeight: _selectionCardHeight,
+        // Rows that stand in for the matches still being found, so they
+        // take their place rather than push the list down when they land.
+        leading: match?.status == VideoSoundMatchStatus.loading
+            ? const _MatchingRows()
+            : null,
+        sounds: [
+          ...matched,
+          for (final sound in _rankedForYou(followedPages, divineSounds))
+            if (!isMatched(sound)) sound,
+        ],
+        selectedSound: _selectedItem,
+        audioService: _audioService,
+        onSelect: _selectSound,
+        onShowDetails: _showDetails,
+        usageCounts: {
+          ...?match?.usageCounts,
+          ...?forYouAsync.value?.usageCounts,
+        },
+        coversBySourceVideo: matchCovers?.value == null
+            ? forYouCovers
+            : {...?forYouCovers, ...?matchCovers?.value},
+        paging: forYouAsync.value,
+        onLoadMore: kind == null
+            ? ref.read(forYouSoundsProvider.notifier).loadMore
+            : ref
+                  .read(
+                    soundsOfKindProvider(
+                      kind,
+                      SoundListOfKind.followed,
+                    ).notifier,
+                  )
+                  .loadMore,
+        emptyState: emptyState,
+      );
+    }
+
     // Its own Material, so the rows' ink shows over the sheet's background.
     final lists = Material(
       type: MaterialType.transparency,
       child: TabBarView(
         controller: tabController,
         children: [
-          // Sounds from people the viewer follows, ranked in among Divine's own
-          // by how new they are. Divine's are always there, so a failed or empty
-          // lookup still leaves a list rather than an error.
-          if (forYouAsync.hasValue || forYouAsync.hasError)
-            _SoundsContent(
-              scrollController: listScrollController,
-              selectionCardHeight: _selectionCardHeight,
-              // A search orders by fit instead, with no daily mix.
-              sounds: _searchQuery.isEmpty
-                  ? _rankedForYou(followedPages, divineSounds)
-                  : _soundsBySearchFit([
-                      for (final page in followedPages) ...page,
-                      ...divineSounds,
-                    ]),
-              selectedSound: _selectedItem,
-              audioService: _audioService,
-              onSelect: _selectSound,
-              coversBySourceVideo: forYouCovers,
-              paging: loadsMoreOnScroll ? forYouAsync.value : null,
-              onLoadMore: ref.read(forYouSoundsProvider.notifier).loadMore,
-              emptyState: emptyState,
-            )
+          if (_searchQuery.isNotEmpty)
+            popularListIn(AudioCategory.forYou)
+          // Sounds from people the viewer follows, ranked in among Divine's
+          // own by how new they are. Divine's are always there, so a failed or
+          // empty lookup still leaves a list rather than an error.
+          else if (!forYouAsync.hasValue && !forYouAsync.hasError)
+            loadingState
+          else if (widget.videoSoundMatch != null)
+            _VideoMatchBuilder(builder: forYouContent)
           else
-            loadingState,
-          popularAsync.when(
-            data: (popular) => _SoundsContent(
-              scrollController: listScrollController,
-              selectionCardHeight: _selectionCardHeight,
-              sounds: _soundsBySearchFit(
-                _filterAudioEvents(popular.sounds)
-                    .where((sound) => !_cannotBeReused(sound, popularLookup))
-                    .toList(),
-              ),
-              selectedSound: _selectedItem,
-              audioService: _audioService,
-              onSelect: _selectSound,
-              usageCounts: popular.usageCounts,
-              coversBySourceVideo: popularCovers,
-              paging: loadsMoreOnScroll ? popular : null,
-              onLoadMore: ref.read(popularSoundsProvider.notifier).loadMore,
-              emptyState: emptyState,
-            ),
-            loading: () => loadingState,
-            error: (error, stack) => _ErrorState(
-              error: error,
-              onRetry: () => ref.invalidate(popularSoundsProvider),
-            ),
-          ),
-          nostrSoundsAsync.when(
-            data: (newestList) {
-              final nostrSounds = newestList.sounds;
+            forYouContent(null, null),
+          popularListIn(AudioCategory.popular),
+          searchOrBrowse(
+            tab: AudioCategory.newest,
+            browse: nostrSoundsAsync,
+            retryBrowse: () => ref.invalidate(newestList),
+            content: (newestList, found) {
+              final nostrSounds = newestList?.sounds ?? const <AudioEvent>[];
               final newest = {for (final sound in nostrSounds) sound.id};
-              return _SoundsContent(
-                scrollController: listScrollController,
-                selectionCardHeight: _selectionCardHeight,
-                // A search result's video is looked up with the search.
-                sounds: _soundsBySearchFit(
-                  _communitySounds(nostrSounds, searchResults)
-                      .where(
-                        (sound) => !_cannotBeReused(
-                          sound,
-                          newest.contains(sound.id)
-                              ? trendingLookup
-                              : searchLookup,
+              // A search result's video is looked up with the search.
+              bool canBeReused(AudioEvent sound) => !_cannotBeReused(
+                sound,
+                newest.contains(sound.id)
+                    ? trendingLookup
+                    : found != null
+                    ? shownLookup
+                    : searchLookup,
+              );
+              return _PendingAnswerBar(
+                isPending: found != null && foundIsStale,
+                child: _SoundsContent(
+                  scrollController: listScrollController,
+                  selectionCardHeight: _selectionCardHeight,
+                  // Funnelcake ranked its results and narrowed them to the
+                  // kind, so they keep its order and skip the tag filter.
+                  sounds: found != null
+                      ? found.pages.sounds.where(canBeReused).toList()
+                      : _soundsBySearchFit(
+                          _communitySounds(
+                            nostrSounds,
+                            _category == AudioCategory.newest
+                                ? searchResults
+                                : const AsyncLoading<SoundSearchResults>(),
+                          ).where(canBeReused).toList(),
                         ),
-                      )
-                      .toList(),
+                  selectedSound: _selectedItem,
+                  audioService: _audioService,
+                  onSelect: _selectSound,
+                  onShowDetails: _showDetails,
+                  usageCounts: found == null
+                      ? usageCounts
+                      : {...?usageCounts, ...found.pages.usageCounts},
+                  coversBySourceVideo: found != null
+                      ? {...?trendingCovers, ...?shownCovers}
+                      : trendingCovers == null
+                      ? null
+                      : {...trendingCovers, ...?searchCovers},
+                  paging:
+                      found?.pages ?? (loadsMoreOnScroll ? newestList : null),
+                  onLoadMore: found != null
+                      ? loadMoreFound
+                      : kind == null
+                      ? ref.read(trendingSoundsProvider.notifier).loadMore
+                      : ref
+                            .read(
+                              soundsOfKindProvider(
+                                kind,
+                                SoundListOfKind.newest,
+                              ).notifier,
+                            )
+                            .loadMore,
+                  emptyState: emptyState,
+                  answeredSearch: answeredIn(AudioCategory.newest),
                 ),
-                selectedSound: _selectedItem,
-                audioService: _audioService,
-                onSelect: _selectSound,
-                usageCounts: usageCounts,
-                coversBySourceVideo: trendingCovers == null
-                    ? null
-                    : {...trendingCovers, ...?searchCovers},
-                paging: loadsMoreOnScroll ? newestList : null,
-                onLoadMore: ref.read(trendingSoundsProvider.notifier).loadMore,
-                emptyState: emptyState,
               );
             },
-            loading: () => loadingState,
-            error: (error, stack) => _ErrorState(
-              error: error,
-              onRetry: () => ref.invalidate(trendingSoundsProvider),
-            ),
           ),
+          if (categories.contains(AudioCategory.songs))
+            _SongsTab(
+              query: songsQuery,
+              // Typed but not asked for yet: the field has to stay quiet a
+              // moment first.
+              isQueryPending:
+                  _category == AudioCategory.songs &&
+                  _searchQuery != _debouncedQuery,
+              kind: _kind,
+              scrollController: listScrollController,
+              selectionCardHeight: _selectionCardHeight,
+              selectedSound: _selectedItem,
+              audioService: _audioService,
+              onSelect: _selectSound,
+              onShowDetails: _showDetails,
+            ),
           // My sounds is where the user's own files live, so importing one
           // stays its first row.
           _SoundsContent(
@@ -1143,6 +1662,7 @@ class _AudioSelectionBottomSheetState
             selectedSound: _selectedItem,
             audioService: _audioService,
             onSelect: _selectSound,
+            onShowDetails: _showDetails,
             // A saved entry whose file is gone stays listed but
             // cannot be chosen: selecting it would attach a source
             // that plays nothing to the draft (#8023).
@@ -1200,6 +1720,7 @@ class _AudioSelectionBottomSheetState
               child: _selectedItem != null
                   ? AudioEditorSelectionOverlay(
                       audio: _selectedItem!,
+                      kind: _selectedItem!.kindIn(bundledSoundsAsync.value),
                       cover: _selectedCover(
                         savedSounds: savedSoundsState.sounds,
                         savedSourceCovers: savedSourceCovers,
@@ -1207,6 +1728,7 @@ class _AudioSelectionBottomSheetState
                           forYouCovers,
                           popularCovers,
                           trendingCovers,
+                          shownCovers,
                           searchCovers,
                         ],
                       ),
@@ -1214,6 +1736,13 @@ class _AudioSelectionBottomSheetState
                       isLoading: _isLoadingAudio,
                       onTapDone: _handleDoneSelection,
                       onTogglePlayState: _togglePlayPause,
+                      onShowDetails: switch (_selectedItem!) {
+                        // Bound now: the card stays tappable while it fades
+                        // out after the sound is unpicked.
+                        final selected when _hasDetailsPage(selected) =>
+                          () => _showDetails(selected),
+                        _ => null,
+                      },
                     )
                   : const SizedBox.shrink(),
             ),
@@ -1222,8 +1751,219 @@ class _AudioSelectionBottomSheetState
       ],
     );
 
-    return _KeyboardClearance(child: picker);
+    Widget providedPicker = _KeyboardClearance(child: picker);
+    if (widget.videoSoundMatch case final videoSoundMatch?) {
+      // The editor owns it: the matches outlive the picker, so reopening it
+      // shows them at once.
+      providedPicker = BlocProvider<VideoSoundMatchCubit>.value(
+        value: videoSoundMatch,
+        child: providedPicker,
+      );
+    }
+    if (songCatalog == null) return providedPicker;
+    // Above the lists rather than inside the Songs one, which is built only
+    // while it shows: the songs it loaded are still there on coming back.
+    return BlocProvider<SongCatalogCubit>(
+      key: ValueKey(songCatalog),
+      create: (_) => SongCatalogCubit(repository: songCatalog),
+      child: providedPicker,
+    );
   }
+}
+
+/// Builds For you with the sounds [VideoSoundMatchCubit] found for the
+/// video, and their covers.
+class _VideoMatchBuilder extends ConsumerWidget {
+  const _VideoMatchBuilder({required this.builder});
+
+  final Widget Function(
+    VideoSoundMatchState match,
+    AsyncValue<Map<String, SoundCover?>> covers,
+  )
+  builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final match = context.select((VideoSoundMatchCubit cubit) => cubit.state);
+    final covers = ref.watch(
+      savedSoundSourcesProvider(SoundSourceReferences(match.sounds)),
+    );
+    return builder(match, covers);
+  }
+}
+
+/// Placeholder rows at the top of For you while the sounds that fit the
+/// video are still being found.
+class _MatchingRows extends StatelessWidget {
+  const _MatchingRows();
+
+  static const _rowCount = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: context.l10n.commonLoading,
+      child: ExcludeSemantics(
+        child: Skeletonizer(
+          effect: vineSkeletonEffectOf(context),
+          child: Column(
+            children: [
+              for (var index = 0; index < _rowCount; index++)
+                SoundListTile(
+                  title: BoneMock.title,
+                  duration: 5,
+                  details: [BoneMock.words(2)],
+                  colorSeed: 'match$index',
+                  onTap: null,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Whether [sound] has a page to open from the picker: not a file imported
+/// from the device, which has no credit to show, nor a provider's sound whose
+/// terms forbid changes, such as a song preview from the catalog. Its page
+/// would call it credit only, with no Use Sound, although the picker
+/// attaches it.
+bool _hasDetailsPage(AudioEvent sound) =>
+    !sound.isLocalImport &&
+    sound.externalSource?.license.allowsDerivatives != false;
+
+/// The cover of a song from the catalog: the artwork the catalog lists it
+/// with, or `null` for any other sound.
+///
+/// Not on Divine's media server like a published sound's cover, but it comes
+/// from the catalog itself, never from an event anyone can publish.
+SoundCover? _songCover(AudioEvent sound) {
+  final imageUrl = sound.imageUrl;
+  return sound.isExternalProviderSound && imageUrl != null
+      ? SoundCover(imageUrl: imageUrl)
+      : null;
+}
+
+/// The Songs list: the catalog's most played songs, or the ones matching the
+/// search once the field has been quiet a moment.
+class _SongsTab extends StatefulWidget {
+  const _SongsTab({
+    required this.query,
+    required this.isQueryPending,
+    required this.kind,
+    required this.scrollController,
+    required this.selectionCardHeight,
+    required this.selectedSound,
+    required this.audioService,
+    required this.onSelect,
+    required this.onShowDetails,
+  });
+
+  /// What to search the catalog for; blank lists the most played songs.
+  final String query;
+
+  /// Whether the field holds a search that [query] does not carry yet.
+  final bool isQueryPending;
+
+  /// The kind every list is narrowed to, or `null` for all sounds.
+  final SoundKind? kind;
+  final ScrollController scrollController;
+  final ValueListenable<double> selectionCardHeight;
+  final AudioEvent? selectedSound;
+  final AudioPlaybackService audioService;
+  final ValueChanged<AudioEvent> onSelect;
+
+  /// See [_SoundsContent.onShowDetails].
+  final ValueChanged<AudioEvent> onShowDetails;
+
+  @override
+  State<_SongsTab> createState() => _SongsTabState();
+}
+
+class _SongsTabState extends State<_SongsTab> {
+  @override
+  void initState() {
+    super.initState();
+    _showSongs();
+  }
+
+  @override
+  void didUpdateWidget(_SongsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.query != oldWidget.query) _showSongs();
+  }
+
+  void _showSongs() => runDetached(
+    context.read<SongCatalogCubit>().showSongsFor(widget.query),
+    'load songs',
+    logName: 'AudioSelectionBottomSheet',
+    category: LogCategory.ui,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    // Every song is music, so narrowing to effects leaves none.
+    if (widget.kind == SoundKind.effect) {
+      return const _SearchEmptyState(hasQuery: false);
+    }
+    return BlocBuilder<SongCatalogCubit, SongCatalogState>(
+      builder: (context, state) {
+        final isLoading =
+            widget.isQueryPending ||
+            state.query != widget.query ||
+            state.status == SongCatalogStatus.initial ||
+            state.status == SongCatalogStatus.loading;
+        if (isLoading) return const Center(child: BrandedLoadingIndicator());
+        if (state.status == SongCatalogStatus.failure) {
+          return _ErrorState(
+            onRetry: () => runDetached(
+              context.read<SongCatalogCubit>().retry(),
+              'reload songs',
+              logName: 'AudioSelectionBottomSheet',
+              category: LogCategory.ui,
+            ),
+          );
+        }
+        final songs = state.songs;
+        return _SoundsContent(
+          scrollController: widget.scrollController,
+          selectionCardHeight: widget.selectionCardHeight,
+          sounds: songs,
+          covers: {for (final song in songs) song.id: ?_songCover(song)},
+          selectedSound: widget.selectedSound,
+          audioService: widget.audioService,
+          onSelect: widget.onSelect,
+          onShowDetails: widget.onShowDetails,
+          emptyState: _SearchEmptyState(hasQuery: state.query.isNotEmpty),
+        );
+      },
+    );
+  }
+}
+
+/// A search a community tab sends: the words, the kind it is narrowed to and
+/// the order of its equally good matches.
+typedef _SoundSearch = ({String query, SoundKind? kind, SoundListSort? sort});
+
+/// What Funnelcake found for [search].
+typedef _FoundSounds = ({_SoundSearch search, PagedSounds pages});
+
+/// What a community tab shows while a query is typed.
+enum _SearchView {
+  /// No query: the tab's own list.
+  none,
+
+  /// The tab's own list narrowed to the words as typed, with what the relays
+  /// found appended on New: how a search shows when Funnelcake does not
+  /// answer it, or when nothing could be sent.
+  typed,
+
+  /// Rows standing in for what Funnelcake has not answered yet.
+  pending,
+
+  /// What Funnelcake found, in its order.
+  found,
 }
 
 /// A sound the user picked, where they picked it, and whether its failure
@@ -1328,7 +2068,8 @@ class _PickerSearchInput extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
-  /// Sits at the field's end, inside it.
+  /// Sits at the field's end, inside it, after the button that clears the
+  /// search.
   final Widget suffix;
 
   @override
@@ -1356,7 +2097,16 @@ class _PickerSearchInput extends StatelessWidget {
                 ),
                 prefixIconConstraints: const BoxConstraints(),
                 suffixIconConstraints: const BoxConstraints(),
-                suffixIcon: suffix,
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SearchClearButton(
+                      controller: controller,
+                      onCleared: () => onChanged(''),
+                    ),
+                    suffix,
+                  ],
+                ),
                 prefixIcon: Padding(
                   padding: const EdgeInsetsDirectional.only(
                     start: 12,
@@ -1401,6 +2151,7 @@ class _SoundsContent extends ConsumerWidget {
     required this.selectedSound,
     required this.audioService,
     required this.onSelect,
+    required this.onShowDetails,
     this.displayTitles = const {},
     this.covers = const {},
     this.coversBySourceVideo = const {},
@@ -1410,6 +2161,7 @@ class _SoundsContent extends ConsumerWidget {
     this.onLoadMore,
     this.emptyState = const _EmptyState(),
     this.leading,
+    this.answeredSearch,
   });
 
   /// Drives the list, or `null` to use the primary scroll controller, as
@@ -1422,6 +2174,9 @@ class _SoundsContent extends ConsumerWidget {
   final AudioEvent? selectedSound;
   final AudioPlaybackService audioService;
   final ValueChanged<AudioEvent> onSelect;
+
+  /// Opens a sound's page, on a long press of its row.
+  final ValueChanged<AudioEvent> onShowDetails;
 
   /// Row titles that override the sound's own, keyed by `AudioEvent.id`.
   ///
@@ -1459,6 +2214,10 @@ class _SoundsContent extends ConsumerWidget {
   /// Scrolls with the list above its first row, and stays above [emptyState].
   final Widget? leading;
 
+  /// The search whose answer this list shows, or `null` while it shows none.
+  /// Each time it changes, a screen reader hears how many sounds it found.
+  final Object? answeredSearch;
+
   int? _videoCountFor(AudioEvent audio) {
     final id = audio.attributionEventId;
     return id == null ? null : usageCounts?[id];
@@ -1475,6 +2234,7 @@ class _SoundsContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isBlocked = ref.watch(soundAuthorFilterProvider);
+    final library = ref.watch(soundLibraryServiceProvider).value;
     final sounds = this.sounds
         .where((sound) => !isBlocked(sound.pubkey))
         .toList(growable: false);
@@ -1484,71 +2244,140 @@ class _SoundsContent extends ConsumerWidget {
     final loadsMore = paging != null && onLoadMore != null && paging.hasMore;
     // Nothing to show yet may only mean the pages so far held nothing that
     // fits, so a list with more to load goes on loading.
+    final Widget content;
     if (sounds.isEmpty && !loadsMore) {
-      return _LeadingAbove(leading: leading, child: emptyState);
-    }
-
-    return CustomScrollView(
-      controller: scrollController,
-      slivers: [
-        if (leading != null) SliverToBoxAdapter(child: leading),
-        SliverList.builder(
-          // While more can load, one row after the sounds asks for them. A
-          // list builds its rows only as they near the screen, so it asks
-          // once the list is scrolled to its end.
-          itemCount: sounds.length + (loadsMore ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index == sounds.length) {
-              return _LoadMoreRow(
-                isLoading: paging!.isLoadingMore,
-                loadedPages: paging.pages.length,
-                onLoadMore: onLoadMore!,
-              );
-            }
-            final audio = sounds[index];
-            final isUnavailable = unavailableSoundIds.contains(audio.id);
-            final isSelected = !isUnavailable && audio.id == selectedSound?.id;
-            if (!isSelected) {
-              return AudioListTile(
-                audio: audio,
-                displayTitle: displayTitles[audio.id],
-                cover: _coverFor(audio),
-                isSelected: false,
-                isUnavailable: isUnavailable,
-                videoCount: _videoCountFor(audio),
-                semanticIdentifier: SemanticIds.audioSoundTile(index),
-                onTap: () => onSelect(audio),
-              );
-            }
-            // Use selectedSound for the selected entry so any duration
-            // backfilled after loading the preview shows up in the
-            // subtitle.
-            final displayAudio = selectedSound ?? audio;
-            return StreamBuilder<bool>(
-              stream: audioService.playingStream,
-              initialData: audioService.isPlaying,
-              builder: (context, snapshot) {
-                return AudioListTile(
-                  audio: displayAudio,
-                  displayTitle: displayTitles[displayAudio.id],
-                  cover: _coverFor(displayAudio),
-                  isSelected: true,
-                  isPlaying: snapshot.data ?? false,
-                  videoCount: _videoCountFor(displayAudio),
-                  semanticIdentifier: SemanticIds.audioSoundTile(index),
-                  onTap: () => onSelect(displayAudio),
+      content = _LeadingAbove(leading: leading, child: emptyState);
+    } else {
+      content = _LoadsAhead(
+        paging: paging,
+        onLoadMore: loadsMore ? onLoadMore : null,
+        child: CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            if (leading != null) SliverToBoxAdapter(child: leading),
+            SliverList.builder(
+              // While more can load, one row after the sounds spins while the
+              // next page loads.
+              itemCount: sounds.length + (loadsMore ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == sounds.length) {
+                  return _LoadMoreRow(isLoading: paging!.isLoadingMore);
+                }
+                final audio = sounds[index];
+                final isUnavailable = unavailableSoundIds.contains(audio.id);
+                final isSelected =
+                    !isUnavailable && audio.id == selectedSound?.id;
+                // Use selectedSound for the selected entry so any duration
+                // backfilled after loading the preview shows up in the
+                // subtitle.
+                final displayAudio = isSelected
+                    ? selectedSound ?? audio
+                    : audio;
+                return _PrefetchedRow(
+                  sound: audio,
+                  audioService: audioService,
+                  child: isSelected
+                      ? StreamBuilder<bool>(
+                          stream: audioService.playingStream,
+                          initialData: audioService.isPlaying,
+                          builder: (context, snapshot) {
+                            return AudioListTile(
+                              audio: displayAudio,
+                              displayTitle: displayTitles[displayAudio.id],
+                              cover: _coverFor(displayAudio),
+                              kind: displayAudio.kindIn(library),
+                              isSelected: true,
+                              isPlaying: snapshot.data ?? false,
+                              videoCount: _videoCountFor(displayAudio),
+                              semanticIdentifier: SemanticIds.audioSoundTile(
+                                index,
+                              ),
+                              onTap: () => onSelect(displayAudio),
+                              onShowDetails: _hasDetailsPage(displayAudio)
+                                  ? () => onShowDetails(displayAudio)
+                                  : null,
+                            );
+                          },
+                        )
+                      : AudioListTile(
+                          audio: audio,
+                          displayTitle: displayTitles[audio.id],
+                          cover: _coverFor(audio),
+                          kind: audio.kindIn(library),
+                          isSelected: false,
+                          isUnavailable: isUnavailable,
+                          videoCount: _videoCountFor(audio),
+                          semanticIdentifier: SemanticIds.audioSoundTile(index),
+                          onTap: () => onSelect(audio),
+                          onShowDetails: _hasDetailsPage(audio)
+                              ? () => onShowDetails(audio)
+                              : null,
+                        ),
                 );
               },
-            );
-          },
+            ),
+            SliverToBoxAdapter(
+              child: _ListEndSpace(selectionCardHeight: selectionCardHeight),
+            ),
+            const SliverBottomSafeArea(),
+          ],
         ),
-        SliverToBoxAdapter(
-          child: _ListEndSpace(selectionCardHeight: selectionCardHeight),
-        ),
-        const SliverBottomSafeArea(),
-      ],
+      );
+    }
+    return _SearchAnswerAnnouncer(
+      search: answeredSearch,
+      count: sounds.length,
+      child: content,
     );
   }
+}
+
+/// A sound's row that readies the sound for its preview when the list first
+/// builds it, which it does as the row nears the screen, so a tap on it
+/// plays without waiting for the network.
+class _PrefetchedRow extends StatefulWidget {
+  const _PrefetchedRow({
+    required this.sound,
+    required this.audioService,
+    required this.child,
+  });
+
+  final AudioEvent sound;
+  final AudioPlaybackService audioService;
+  final Widget child;
+
+  @override
+  State<_PrefetchedRow> createState() => _PrefetchedRowState();
+}
+
+class _PrefetchedRowState extends State<_PrefetchedRow> {
+  @override
+  void initState() {
+    super.initState();
+    _prefetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PrefetchedRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sound.url != widget.sound.url) _prefetch();
+  }
+
+  void _prefetch() {
+    final sound = widget.sound;
+    final url = sound.url;
+    if (url == null || sound.isLocalImport) return;
+    // Like a cover, a sound is fetched before a tap only from Divine's
+    // servers or the song catalog: another host would learn who scrolled
+    // past it.
+    if (!SoundCover.isScreenedHost(url) && !sound.isExternalProviderSound) {
+      return;
+    }
+    widget.audioService.prefetch(url, sizeBytes: sound.fileSize);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// The space after a list's last row, so it scrolls clear of the card of the
@@ -1614,50 +2443,18 @@ class _RenderHeightReporter extends RenderProxyBox {
   }
 }
 
-/// The row after a list's last sound while more can load. Built once the
-/// list nears its end, it asks for the next page, and again each time a page
-/// lands without pushing it out of reach; it spins while one loads.
-class _LoadMoreRow extends StatefulWidget {
-  const _LoadMoreRow({
-    required this.isLoading,
-    required this.loadedPages,
-    required this.onLoadMore,
-  });
+/// The row after a list's last sound while more can load, spinning while a
+/// page loads. [_LoadsAhead] asks for the pages.
+class _LoadMoreRow extends StatelessWidget {
+  const _LoadMoreRow({required this.isLoading});
 
   final bool isLoading;
-
-  /// How many pages the list has loaded.
-  final int loadedPages;
-
-  final VoidCallback onLoadMore;
-
-  @override
-  State<_LoadMoreRow> createState() => _LoadMoreRowState();
-}
-
-class _LoadMoreRowState extends State<_LoadMoreRow> {
-  @override
-  void initState() {
-    super.initState();
-    _ask();
-  }
-
-  @override
-  void didUpdateWidget(_LoadMoreRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // A page whose sounds were all left out adds no rows, so this row stays
-    // where it is, still in reach.
-    if (widget.loadedPages != oldWidget.loadedPages) _ask();
-  }
-
-  // Asked as the list builds, when a provider may not change yet.
-  void _ask() => scheduleMicrotask(widget.onLoadMore);
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 64,
-      child: widget.isLoading
+      child: isLoading
           ? Center(
               child: DivineCircularProgressIndicator(
                 color: context.vineColors.accentPositive,
@@ -1667,6 +2464,204 @@ class _LoadMoreRowState extends State<_LoadMoreRow> {
           : null,
     );
   }
+}
+
+/// Asks for a list's next page through [onLoadMore] while less than
+/// [_screensAhead] screens of it are left below what shows, so the next
+/// sounds have landed before they are scrolled to.
+///
+/// It checks when the list first lays out, as it scrolls and grows, and after
+/// each page lands. So a first page that does not fill the screen, or leaves
+/// little to scroll, asks for the next one at once.
+class _LoadsAhead extends StatefulWidget {
+  const _LoadsAhead({
+    required this.paging,
+    required this.onLoadMore,
+    required this.child,
+  });
+
+  /// How far the list has loaded, or `null` for a list that shows all it
+  /// has.
+  final PagedSounds? paging;
+
+  /// Loads the next page, or `null` while the list has no more to load.
+  final VoidCallback? onLoadMore;
+
+  /// The list, a vertical scroll view.
+  final Widget child;
+
+  /// How far ahead of the screen the list loads, in screen heights. A fling
+  /// covers a screen in less time than a page takes to arrive.
+  static const _screensAhead = 2;
+
+  @override
+  State<_LoadsAhead> createState() => _LoadsAheadState();
+}
+
+class _LoadsAheadState extends State<_LoadsAhead> {
+  /// The list's scroll metrics as last laid out.
+  ScrollMetrics? _metrics;
+
+  @override
+  void didUpdateWidget(_LoadsAhead oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A page whose sounds were all left out leaves the list as long as it
+    // was, and so can another list taking its place, a search's answer in
+    // place of a tab's sounds: no new metrics arrive to ask for the next
+    // page. Checked after the frame's own metrics notification, which a
+    // list that changed length sends first.
+    if (widget.paging != oldWidget.paging ||
+        widget.onLoadMore != oldWidget.onLoadMore) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => scheduleMicrotask(_loadIfNearEnd),
+      );
+    }
+  }
+
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth == 0) {
+      _metrics = notification.metrics;
+      _loadIfNearEnd();
+    }
+    return false;
+  }
+
+  void _loadIfNearEnd() {
+    final metrics = _metrics;
+    final onLoadMore = widget.onLoadMore;
+    if (!mounted || metrics == null || onLoadMore == null) return;
+    if (metrics.extentAfter <
+        metrics.viewportDimension * _LoadsAhead._screensAhead) {
+      onLoadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetrics,
+      child: widget.child,
+    );
+  }
+}
+
+/// Rows standing in for the sounds a search has not found yet, shaped like
+/// the rows that will take their place.
+class _SearchLoadingState extends StatelessWidget {
+  const _SearchLoadingState();
+
+  /// About a screen of rows.
+  static const _rowCount = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: context.l10n.commonLoading,
+      child: ExcludeSemantics(
+        child: Skeletonizer(
+          effect: vineSkeletonEffectOf(context),
+          child: ListView.builder(
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _rowCount,
+            itemBuilder: (context, index) => SoundListTile(
+              title: BoneMock.title,
+              duration: 5,
+              details: [BoneMock.words(2)],
+              colorSeed: '$index',
+              onTap: null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [child] with a thin bar along its top while [isPending]: the list shows
+/// the answer to a search typed earlier while the answer to the one typed
+/// since is on its way.
+///
+/// Laid over the list rather than above it, so its rows stay where they are
+/// when the bar comes and goes.
+class _PendingAnswerBar extends StatelessWidget {
+  const _PendingAnswerBar({required this.isPending, required this.child});
+
+  final bool isPending;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (isPending)
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: DivineLinearProgressIndicator(
+              minHeight: 2,
+              semanticsLabel: context.l10n.commonLoading,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Tells a screen reader how many sounds a search found as its answer lands
+/// in [child], which changes the list while focus stays in the search field.
+class _SearchAnswerAnnouncer extends StatefulWidget {
+  const _SearchAnswerAnnouncer({
+    required this.search,
+    required this.count,
+    required this.child,
+  });
+
+  /// The search whose answer [child] shows, or `null` while it shows none.
+  final Object? search;
+
+  /// How many sounds [child] lists.
+  final int count;
+
+  final Widget child;
+
+  @override
+  State<_SearchAnswerAnnouncer> createState() => _SearchAnswerAnnouncerState();
+}
+
+class _SearchAnswerAnnouncerState extends State<_SearchAnswerAnnouncer> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.search != null) _announce();
+  }
+
+  @override
+  void didUpdateWidget(_SearchAnswerAnnouncer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.search != null && widget.search != oldWidget.search) {
+      _announce();
+    }
+  }
+
+  /// Announces once the frame showing the answer is drawn.
+  void _announce() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      announceDetached(
+        context,
+        context.l10n.soundsSearchResultCount(widget.count),
+        description: 'announce sound search results',
+        logName: 'AudioSelectionBottomSheet',
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _EmptyState extends StatelessWidget {
@@ -1814,9 +2809,10 @@ class _LeadingAbove extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.error, required this.onRetry});
+  const _ErrorState({required this.onRetry, this.error});
 
-  final Object error;
+  /// Printed under the title, or `null` to show the title alone.
+  final Object? error;
 
   /// Loads the list that failed again.
   final VoidCallback onRetry;
@@ -1841,16 +2837,18 @@ class _ErrorState extends StatelessWidget {
                 color: context.vineColors.primaryText,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              error.toString(),
-              style: VineTheme.bodySmallFont(
-                color: context.vineColors.secondaryText,
+            if (error case final error?) ...[
+              const SizedBox(height: 8),
+              Text(
+                error.toString(),
+                style: VineTheme.bodySmallFont(
+                  color: context.vineColors.secondaryText,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
               ),
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
+            ],
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: onRetry,

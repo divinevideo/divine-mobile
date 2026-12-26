@@ -11,16 +11,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
+import 'package:openvine/router/navigation/hashtag_feed_navigation.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/video_link_preview_cubit.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -30,21 +36,6 @@ import 'package:openvine/widgets/linkified_text/linkified_text_support.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/markdown/markdown.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
-
-/// Matches a single line whose entire content is a straight-quoted
-/// string — the shape `VideoSharingService` uses to embed the title in
-/// the share-message body (`"<title>"`). The bubble drops this line so
-/// the title isn't duplicated alongside the overlay-footer rendering.
-final _quotedTitleRegex = RegExp(r'^".*"$');
-
-/// Matches a line that is just a NIP-21 `nostr:` citation (or bare entity).
-/// The share body carries a `nostr:naddr…`/`nevent…` reference for other
-/// clients to resolve, but in-app it duplicates the tappable video card, so
-/// the bubble drops it rather than rendering a redundant "View video" link.
-final _nostrRefLineRegex = RegExp(
-  r'^(?:nostr:)?(?:naddr|nevent|note|npub|nprofile)1[0-9a-z]+$',
-  caseSensitive: false,
-);
 
 class _DmBubbleContent {
   const _DmBubbleContent({
@@ -93,7 +84,7 @@ class _DmBubbleContent {
           .split('\n')
           .map((line) => line.trim())
           .where((line) => line.isNotEmpty)
-          .where((line) => !_nostrRefLineRegex.hasMatch(line))
+          .where((line) => !dmVideoCitationLine.hasMatch(line))
           .toList();
       textAfterUrl = afterLines.isEmpty ? null : afterLines.join('\n');
 
@@ -102,8 +93,8 @@ class _DmBubbleContent {
           .split('\n')
           .map((line) => line.trim())
           .where((line) => line.isNotEmpty)
-          .where((line) => !_quotedTitleRegex.hasMatch(line))
-          .where((line) => !_nostrRefLineRegex.hasMatch(line))
+          .where((line) => !dmVideoQuotedTitleLine.hasMatch(line))
+          .where((line) => !dmVideoCitationLine.hasMatch(line))
           .toList();
       personalMessage = beforeLines.isEmpty ? null : beforeLines.join('\n');
     } else if (videoTarget != null) {
@@ -115,7 +106,7 @@ class _DmBubbleContent {
           .split('\n')
           .map((line) => line.trim())
           .where((line) => line.isNotEmpty)
-          .where((line) => !_nostrRefLineRegex.hasMatch(line))
+          .where((line) => !dmVideoCitationLine.hasMatch(line))
           .toList();
       personalMessage = lines.isEmpty ? null : lines.join('\n');
       textAfterUrl = null;
@@ -129,7 +120,7 @@ class _DmBubbleContent {
     final quotedReplyText = hasQuotedVideo
         ? safeMessage
               .split('\n')
-              .where((line) => !_nostrRefLineRegex.hasMatch(line.trim()))
+              .where((line) => !dmVideoCitationLine.hasMatch(line.trim()))
               .join('\n')
               .trim()
         : safeMessage;
@@ -153,6 +144,10 @@ class _DmBubbleContent {
 /// than the card when a personal note wraps below it).
 const double _videoCardWidth = 248;
 
+/// The size a sticker message is drawn at, the size of a cell in the sticker
+/// sheet it was picked from.
+const double _stickerSize = 140;
+
 /// Height of the video share card thumbnail.
 const double _videoCardHeight = 350;
 
@@ -161,15 +156,23 @@ const double _videoCardHeight = 350;
 /// `part/video thumbnail` component's radius/16.
 const double _videoCardRadius = 16;
 
-/// Text on a sent bubble's fixed [VineTheme.primaryAccessible] fill: 5.95:1 in
-/// both appearances, where white measures 3.17:1.
-const Color _sentBubbleInk = VineTheme.onPrimary;
+/// Text on a sent bubble's fixed [VineTheme.primaryBubble] fill, as Figma
+/// draws it: 4.54:1 in both appearances. Anything laid over that fill darkens
+/// it rather than lightens it, so the text keeps the 4.5:1 bar there too.
+const Color _sentBubbleInk = VineTheme.whiteText;
+
+/// The time on a sent bubble: Figma's `fg/on-surface-muted`, white at 55%.
+final Color _sentBubbleTimeInk = _sentBubbleInk.withValues(alpha: 0x8C / 0xFF);
+
+/// A wash over the sent fill for a chip or quote, darker so white text on it
+/// stays readable.
+final Color _sentFillWash = VineTheme.onPrimary.withValues(alpha: 0.25);
 
 /// A single chat message bubble.
 ///
-/// Text bubbles — sent (right-aligned): primaryAccessible background;
-/// received (left-aligned): surfaceContainer background. Shared-video
-/// bubbles use a neutral themed frame (mediaCard) in both directions so the
+/// Sent bubbles (right-aligned), media included: primaryBubble background.
+/// Received text bubbles (left-aligned): surfaceContainer background.
+/// Received media bubbles use a neutral themed frame (mediaCard) so the
 /// thumbnail reads as a media card, matching the Figma
 /// `part/video thumbnail` share bubble.
 ///
@@ -193,13 +196,17 @@ class MessageBubble extends StatefulWidget {
     this.onDoubleTap,
     this.onTap,
     this.onOpenEncryptedVideo,
+    this.voicePlayback,
+    this.onToggleVoiceMessage,
+    this.onSeekVoiceMessage,
     this.deliveryStatus = DmDeliveryStatus.delivered,
     this.retractionStatus = DmRetractionStatus.none,
     this.dmReplyContext,
     this.sharedVideoRef,
     this.quotedVideoRef,
     this.fileMetadata,
-    this.isClip = false,
+    this.draftAttachment,
+    this.sticker,
     this.encryptedVideoFramePath,
     this.encryptedVideoHold,
     this.encryptedVideoFrameBlurhash,
@@ -244,13 +251,27 @@ class MessageBubble extends StatefulWidget {
   /// keeps the outer resend affordance and ignores this.
   final VoidCallback? onOpenEncryptedVideo;
 
+  /// Playback of this bubble's voice message: null, like an idle state,
+  /// unless it is the one loaded. Read only when [fileMetadata] is audio.
+  final DmVoicePlaybackState? voicePlayback;
+
+  /// Called when the user plays, pauses or resumes this bubble's voice
+  /// message. Null when no player is wired; a failed own send keeps the
+  /// outer resend affordance and ignores this.
+  final VoidCallback? onToggleVoiceMessage;
+
+  /// Called when the user moves playback of this bubble's voice message.
+  final ValueChanged<Duration>? onSeekVoiceMessage;
+
   /// Per-bubble delivery state. Only rendered for sent messages; received
   /// bubbles ignore it. Defaults to [DmDeliveryStatus.delivered] so test
   /// fixtures and call sites that don't track outgoing-queue state work
   /// without churn.
   final DmDeliveryStatus deliveryStatus;
 
-  /// State of this own message's delete-for-everyone delivery.
+  /// State of this own message's delete-for-everyone delivery. Only a failed
+  /// one shows: the conversation collapses the message while its deletion is
+  /// pending.
   final DmRetractionStatus retractionStatus;
 
   /// Context for the in-player reply/reaction bar, used when this bubble's
@@ -270,12 +291,17 @@ class MessageBubble extends StatefulWidget {
 
   /// File metadata for a received kind 15 message. When
   /// [DmFileMetadata.isVideo] is true the bubble renders an
-  /// [EncryptedVideoCard] instead of text. Null for text messages.
+  /// [EncryptedVideoCard] instead of text, and when
+  /// [DmFileMetadata.isAudio] is true a [VoiceMessageCard]. Null for text
+  /// messages.
   final DmFileMetadata? fileMetadata;
 
-  /// Whether the encrypted video is a clip the sender shared from their
-  /// library. Labels the [EncryptedVideoCard].
-  final bool isClip;
+  /// The card for an encrypted editing project.
+  final Widget? draftAttachment;
+
+  /// The Divine sticker this message is, drawn large without a bubble; null
+  /// for any other message.
+  final DmStickerContent? sticker;
 
   /// Path of the frame this device read from the encrypted video it keeps,
   /// shown on the [EncryptedVideoCard]. Null until there is one.
@@ -377,9 +403,7 @@ class _MessageBubbleState extends State<MessageBubble> {
 
   @override
   Widget build(BuildContext context) {
-    final videoStableId = _content.videoTarget?.stableId;
-    final videoAuthorPubkey = _content.videoTarget?.authorPubkey;
-    final videoKind = _content.videoTarget?.videoKind;
+    final videoTarget = _content.videoTarget;
     final personalMessage = _content.personalMessage;
     final textAfterUrl = _content.textAfterUrl;
     final senderName = widget.senderName;
@@ -389,19 +413,27 @@ class _MessageBubbleState extends State<MessageBubble> {
     // bubble from the same sender. Force first-and-last-in-group so
     // they get their own timestamp header, the tail corner on the
     // sender's side, and the full 8 px outer padding above and below.
-    final hasVideo = videoStableId != null;
+    final hasVideo = videoTarget != null;
     // A received (or own) kind 15 video DM renders an encrypted card. Its
     // content on the wire is the ciphertext URL, so it must never fall through
     // to the text renderer.
     final hasEncryptedVideo = fileMetadata?.isVideo == true;
+    // A voice message's content on the wire is its ciphertext URL too. Its
+    // card sits in the text bubble's own frame rather than the media one.
+    final hasVoiceMessage = fileMetadata?.isAudio == true;
     // Both media cards share the neutral frame, the card-width cap, and the
     // standalone grouping.
-    final hasMediaCard = hasVideo || hasEncryptedVideo;
-    // A sent media card sits on the neutral frame, so being sent does not say
-    // what is behind the text.
-    final isOnSentFill = isSent && !hasMediaCard;
-    final effectiveIsFirstInGroup = hasMediaCard || isFirstInGroup;
-    final effectiveIsLastInGroup = hasMediaCard || isLastInGroup;
+    final hasMediaCard =
+        hasVideo || hasEncryptedVideo || widget.draftAttachment != null;
+    // A sticker stands on its own, on the page rather than in a bubble.
+    final sticker = hasMediaCard ? null : widget.sticker;
+    final hasSticker = sticker != null;
+    // Every message of your own sits on the sent fill, media included; only a
+    // received media card keeps the neutral frame.
+    final isOnSentFill = isSent && !hasSticker;
+    final effectiveIsFirstInGroup =
+        hasMediaCard || hasSticker || isFirstInGroup;
+    final effectiveIsLastInGroup = hasMediaCard || hasSticker || isLastInGroup;
     // Shared by the bubble itself and the failed/blocked status line below
     // it, so both stay capped to the same width instead of the status line
     // duplicating this expression and drifting from it.
@@ -416,10 +448,11 @@ class _MessageBubbleState extends State<MessageBubble> {
     final hasQuotedVideo = quotedVideoRef != null && !hasMediaCard;
     final quotedReplyText = _content.quotedReplyText;
     // The ciphertext URL is not user-visible copy, so an encrypted video card
-    // suppresses the text expansion controls that a long body would otherwise
-    // grow.
+    // or a voice message suppresses the text expansion controls that a long
+    // body would otherwise grow.
     final hasExpansionControls =
         !hasEncryptedVideo &&
+        !hasVoiceMessage &&
         (_displaySlice.hasMore ||
             _visibleCodeUnitLimit > dmInitialDisplayCodeUnits);
 
@@ -434,8 +467,9 @@ class _MessageBubbleState extends State<MessageBubble> {
         isSent && deliveryStatus == DmDeliveryStatus.blocked;
     final isNotSentToEveryone =
         isSent && deliveryStatus == DmDeliveryStatus.notSentToEveryone;
-    final hasUnconfirmedRetraction =
-        isSent && retractionStatus != DmRetractionStatus.none;
+    final isNotSent = isSent && deliveryStatus == DmDeliveryStatus.notSent;
+    final hasFailedRetraction =
+        isSent && retractionStatus == DmRetractionStatus.failed;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -456,14 +490,13 @@ class _MessageBubbleState extends State<MessageBubble> {
               : context.l10n.dmMessageBubbleReceivedHint,
           // The tap affordance is otherwise invisible to assistive tech, so
           // key the button semantics off it. Two different sheets hang off
-          // this one callback: any unconfirmed retraction — pending or
-          // failed — opens the retraction sheet, whose action is Try again,
-          // while every other wired case opens resend/delete. The hint has
-          // to say which.
+          // this one callback: a failed retraction opens the retraction
+          // sheet, whose action is Try again, while every other wired case
+          // opens resend/delete. The hint has to say which.
           button: onTap != null,
           onTapHint: onTap == null
               ? null
-              : retractionStatus != DmRetractionStatus.none
+              : retractionStatus == DmRetractionStatus.failed
               ? context.l10n.authTryAgain
               : context.l10n.dmMessageBubbleFailedTapHint,
           onLongPressHint: onLongPress != null
@@ -479,9 +512,14 @@ class _MessageBubbleState extends State<MessageBubble> {
             // ~kDoubleTapTimeout after the first tap, so the inner onTap only
             // fires once that window elapses (~300 ms delay to tap-to-open).
             // A truncated bubble gives it up for the same reason: its Show
-            // more / Show less links must open on the first tap. Plain text
-            // bubbles keep double-tap-to-like.
-            onDoubleTap: hasMediaCard || hasQuotedVideo || hasExpansionControls
+            // more / Show less links must open on the first tap, and so does
+            // a voice message, whose play button must not wait either. Plain
+            // text bubbles keep double-tap-to-like.
+            onDoubleTap:
+                hasMediaCard ||
+                    hasVoiceMessage ||
+                    hasQuotedVideo ||
+                    hasExpansionControls
                 ? null
                 : onDoubleTap,
             child: Row(
@@ -489,13 +527,13 @@ class _MessageBubbleState extends State<MessageBubble> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Flexible(
-                  // Deliberately NOT dimmed for an unconfirmed retraction.
+                  // Deliberately NOT dimmed for a failed retraction.
                   // `Opacity` here composites the text and its own fill toward
                   // the page together, so the ratio between them collapses:
-                  // the sent ink on primaryAccessible measures 5.95:1 at full
-                  // opacity and 2.27:1 at 0.55 over the light message list.
+                  // the sent ink on its fill reads at full opacity and fails
+                  // far below the bar at 0.55 over the light message list.
                   // Dimming that far fails the bar, so the state is carried by
-                  // [_RetractionIndicator] and its semantics instead of by
+                  // [_RetractionWarning] and its semantics instead of by
                   // contrast.
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -523,25 +561,33 @@ class _MessageBubbleState extends State<MessageBubble> {
                         // 12 px vertical padding (Figma spacing/16 +
                         // spacing/12) so the thumbnail and text sit in the
                         // same frame rhythm.
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          // Shared-video bubbles sit on a neutral frame in
-                          // both directions so the thumbnail reads as a media
-                          // card rather than a bright accent pill — matching
-                          // the Figma `part/video thumbnail` share bubble.
-                          // Text bubbles keep the sent/received accent split.
-                          color: hasMediaCard
-                              ? context.vineColors.mediaCard
-                              : isSent
-                              ? VineTheme.primaryAccessible
-                              : context.vineColors.surfaceContainer,
-                          borderRadius: _borderRadiusFor(
-                            effectiveIsLastInGroup,
-                          ),
-                        ),
+                        // A sent media card leaves 16 below the card, as much
+                        // as there is below the buttons of one still sending.
+                        padding: hasSticker
+                            ? EdgeInsets.zero
+                            : EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                hasMediaCard && isSent ? 16 : 12,
+                              ),
+                        decoration: hasSticker
+                            ? null
+                            : BoxDecoration(
+                                // A received media card sits on a neutral frame
+                                // so the thumbnail reads as a media card rather
+                                // than a bright accent pill, matching the Figma
+                                // `part/video thumbnail` share bubble. Your own
+                                // messages are all on the sent fill.
+                                color: isSent
+                                    ? VineTheme.primaryBubble
+                                    : hasMediaCard
+                                    ? context.vineColors.mediaCard
+                                    : context.vineColors.surfaceContainer,
+                                borderRadius: _borderRadiusFor(
+                                  effectiveIsLastInGroup,
+                                ),
+                              ),
                         child: Column(
                           crossAxisAlignment: isSent
                               ? CrossAxisAlignment.end
@@ -558,22 +604,23 @@ class _MessageBubbleState extends State<MessageBubble> {
                                 child: Text(
                                   timestamp,
                                   style: VineTheme.labelSmallFont(
-                                    color: hasMediaCard
+                                    color: isOnSentFill
+                                        ? _sentBubbleTimeInk
+                                        : hasMediaCard || hasSticker
                                         ? context.vineColors.secondaryText
-                                        : isSent
-                                        ? _sentBubbleInk
                                         : context.vineColors.onSurfaceMuted,
                                   ),
                                 ),
                               ),
-                            if (hasEncryptedVideo) ...[
+                            if (widget.draftAttachment case final attachment?)
+                              attachment
+                            else if (hasEncryptedVideo) ...[
                               // Tap opens the decrypt-and-play page; a failed
                               // own send keeps the outer resend affordance as
                               // the only tap target.
                               EncryptedVideoCard(
                                 fileMetadata: fileMetadata!,
                                 isSent: isSent,
-                                isClip: widget.isClip,
                                 framePath: widget.encryptedVideoFramePath,
                                 hold: widget.encryptedVideoHold,
                                 frameBlurhash:
@@ -582,11 +629,45 @@ class _MessageBubbleState extends State<MessageBubble> {
                                     ? null
                                     : onOpenEncryptedVideo,
                               ),
-                            ] else if (videoStableId != null) ...[
+                            ] else if (hasVoiceMessage) ...[
+                              // A failed own send keeps the outer resend
+                              // affordance as the only tap target.
+                              VoiceMessageCard(
+                                playback:
+                                    widget.voicePlayback ??
+                                    const DmVoicePlaybackState(),
+                                isOnSentFill: isOnSentFill,
+                                onToggle: isFailedOwnSend
+                                    ? null
+                                    : widget.onToggleVoiceMessage,
+                                onSeek: widget.onSeekVoiceMessage,
+                              ),
+                            ] else if (sticker != null)
+                              Semantics(
+                                image: true,
+                                label: context.l10n.dmSticker,
+                                child: ExcludeSemantics(
+                                  // Your own sticker is where the one sent
+                                  // from the field lands.
+                                  child: isSent
+                                      ? DmSendFlightTarget(
+                                          flightKey: DmSendFlightKeys.sticker(
+                                            sticker.name.fileName,
+                                          ),
+                                          child: DmStickerImage(
+                                            sticker: sticker,
+                                            size: _stickerSize,
+                                          ),
+                                        )
+                                      : DmStickerImage(
+                                          sticker: sticker,
+                                          size: _stickerSize,
+                                        ),
+                                ),
+                              )
+                            else if (videoTarget != null) ...[
                               _VideoLinkPreview(
-                                videoStableId: videoStableId,
-                                authorPubkey: videoAuthorPubkey,
-                                videoKind: videoKind,
+                                target: videoTarget,
                                 isSent: isSent,
                                 enableTap: !isFailedOwnSend,
                                 dmReplyContext: dmReplyContext,
@@ -691,16 +772,24 @@ class _MessageBubbleState extends State<MessageBubble> {
                             maxWidth: bubbleMaxWidth,
                           ),
                         ),
+                      // A 1:1 message to someone the sender then blocked or
+                      // muted: it never reaches them, and there is nothing to
+                      // retry (#8353).
+                      if (isNotSent)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: _DeliveryStatusLine(
+                            label: context.l10n.dmStatusNotSent,
+                            maxWidth: bubbleMaxWidth,
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (hasUnconfirmedRetraction)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 6,
-                      bottom: 8,
-                    ),
-                    child: _RetractionIndicator(status: retractionStatus),
+                if (hasFailedRetraction)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 6, bottom: 8),
+                    child: _RetractionWarning(),
                   ),
               ],
             ),
@@ -781,8 +870,8 @@ class _MessageExpansionControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The sent bubble keeps the fixed primaryAccessible green, where the
-    // accent green measures 1.4:1 — invisible. Mirror [_MessageText]'s link
+    // The sent bubble keeps the fixed primaryBubble green, where the accent
+    // green is all but invisible. Mirror [_MessageText]'s link
     // rule: the fixed ink on sent bubbles, the palette accent elsewhere.
     final actionStyle = VineTheme.bodySmallFont(
       color: isOnSentFill ? _sentBubbleInk : context.vineColors.accentPositive,
@@ -857,34 +946,20 @@ class _MessageExpansionAction extends StatelessWidget {
   }
 }
 
-/// Compact status beside an own bubble whose retraction is not confirmed.
-class _RetractionIndicator extends StatelessWidget {
-  const _RetractionIndicator({required this.status});
-
-  final DmRetractionStatus status;
+/// Warning beside an own bubble whose retraction did not reach everyone.
+class _RetractionWarning extends StatelessWidget {
+  const _RetractionWarning();
 
   @override
   Widget build(BuildContext context) {
-    return switch (status) {
-      DmRetractionStatus.none => const SizedBox.shrink(),
-      // The spinner is the only visual signal that a retraction is in flight,
-      // so without a label the state is conveyed to sighted users alone.
-      DmRetractionStatus.pending => SizedBox.square(
-        dimension: 16,
-        child: DivineCircularProgressIndicator(
-          strokeWidth: 2,
-          semanticsLabel: context.l10n.dmDeletePendingLabel,
-        ),
+    return Semantics(
+      label: context.l10n.dmDeleteRefusedMessage,
+      child: const DivineIcon(
+        icon: DivineIconName.warningCircle,
+        size: 18,
+        color: VineTheme.error,
       ),
-      DmRetractionStatus.failed => Semantics(
-        label: context.l10n.dmDeleteRefusedMessage,
-        child: const DivineIcon(
-          icon: DivineIconName.warningCircle,
-          size: 18,
-          color: VineTheme.error,
-        ),
-      ),
-    };
+    );
   }
 }
 
@@ -916,7 +991,7 @@ class _MessageTextState extends ConsumerState<_MessageText> {
 
   @override
   Widget build(BuildContext context) {
-    // Sent bubbles keep the fixed primaryAccessible green in both appearance
+    // Sent bubbles keep the fixed primaryBubble green in both appearance
     // modes, so their text takes the fixed ink; received bubbles and media
     // cards sit on themed fills and follow the palette.
     final defaultStyle = VineTheme.bodyMediumFont(
@@ -934,11 +1009,11 @@ class _MessageTextState extends ConsumerState<_MessageText> {
       decoration: TextDecoration.underline,
       decorationColor: linkColor,
     );
-    // The sent bubble keeps the fixed green, so a translucent white wash
-    // reads there; themed fills follow the palette and take an
-    // on-surface wash so the code chip stays visible in both modes.
+    // The sent bubble keeps the fixed green, so a dark wash marks the chip
+    // there; themed fills follow the palette and take an on-surface wash so
+    // the code chip stays visible in both modes.
     final codeBackground = widget.isOnSentFill
-        ? VineTheme.whiteText.withValues(alpha: 0.18)
+        ? _sentFillWash
         : context.vineColors.onSurface.withValues(alpha: 0.10);
     final codeStyle = VineTheme.codeFont(color: defaultStyle.color);
 
@@ -1025,11 +1100,11 @@ class _MessageTextState extends ConsumerState<_MessageText> {
   }
 
   void _navigateToHashtag(String hashtag) {
-    runDetached(
-      HashtagRouteData(tag: hashtag).push<void>(context),
-      'open hashtag from DM',
+    openHashtagFeed(
+      context,
+      hashtag,
       logName: 'MessageBubble',
-      category: LogCategory.ui,
+      description: 'open hashtag from DM',
     );
   }
 
@@ -1042,9 +1117,10 @@ class _MessageTextState extends ConsumerState<_MessageText> {
     runDetached(
       VideoDetailRouteData(
         id: routeReference,
-        $extra: dmReplyContext != null
-            ? VideoDetailRouteExtra(dmReplyContext: dmReplyContext)
-            : null,
+        $extra: VideoDetailRouteExtra(
+          dmReplyContext: dmReplyContext,
+          fromMessage: true,
+        ),
       ).push<void>(context),
       'open video from DM',
       logName: 'MessageBubble',
@@ -1079,72 +1155,131 @@ class _MessageTextState extends ConsumerState<_MessageText> {
 
 /// Inline video preview card for `divine.video/video/{stableId}` links.
 ///
-/// Creates a [VideoLinkPreviewCubit] via [BlocProvider] to resolve the video
-/// and renders state via [BlocBuilder]. Falls back to a tappable link when
-/// the video cannot be resolved.
+/// Creates a [VideoLinkPreviewCubit] via [BlocProvider] to resolve the video;
+/// [_VideoLinkPreviewBody] renders its state and opens the clip.
 class _VideoLinkPreview extends ConsumerWidget {
   const _VideoLinkPreview({
-    required this.videoStableId,
+    required this.target,
     required this.isSent,
     required this.enableTap,
-    this.authorPubkey,
-    this.videoKind,
     this.dmReplyContext,
   });
 
-  final String videoStableId;
+  final DmVideoTarget target;
   final bool isSent;
 
   /// Whether the resolved [_VideoCard] opens the reel on tap. False on a
   /// failed own send so the outer bubble's resend affordance owns the tap.
   final bool enableTap;
-  final String? authorPubkey;
-  final int? videoKind;
   final DmReplyContext? dmReplyContext;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Re-key on the repository identity: videosRepositoryProvider yields a
+    // Re-key on the dependencies' identity: videosRepositoryProvider yields a
     // fresh instance when filter/aspect/host preferences change, and a bare
     // ref.read inside create: would keep the stale one for the cubit's life.
+    // The blocklist and deletion versions rebuild the card so a newly hidden
+    // or deleted video updates in place.
+    ref.watch(blocklistVersionProvider);
+    ref.watch(videoDeletionVersionProvider);
+    final videoService = ref.watch(videoEventServiceProvider);
+    final authService = ref.watch(authServiceProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     return BlocProvider(
-      key: ValueKey(videosRepository),
+      key: ValueKey((videosRepository, videoService, authService, target)),
       create: (_) => VideoLinkPreviewCubit(
-        videoStableId: videoStableId,
+        target: target,
         videosRepository: videosRepository,
-        authorPubkey: authorPubkey,
-        videoKind: videoKind,
+        isHidden: (video) =>
+            videoService.shouldHideVideo(video) ||
+            videoService.isVideoEventKnownDeleted(video),
+        currentAccount: () => authService.currentPublicKeyHex,
       ),
-      child: BlocBuilder<VideoLinkPreviewCubit, VideoLinkPreviewState>(
-        builder: (context, state) => switch (state) {
-          VideoLinkPreviewLoading() => _buildLoadingPlaceholder(context),
-          VideoLinkPreviewNotFound() => const _VideoUnavailableCard(),
-          VideoLinkPreviewResolved(:final video) => _VideoCard(
-            video: video,
-            enableTap: enableTap,
-            dmReplyContext: dmReplyContext,
-          ),
-        },
+      child: _VideoLinkPreviewBody(
+        enableTap: enableTap,
+        dmReplyContext: dmReplyContext,
       ),
     );
   }
+}
 
-  static Widget _buildLoadingPlaceholder(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(_videoCardRadius),
-      child: Container(
-        width: _videoCardWidth,
-        height: _videoCardHeight,
-        color: context.vineColors.card,
-        child: Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: DivineCircularProgressIndicator(
-              strokeWidth: 2,
-              color: context.vineColors.accentPositive,
-            ),
+class _VideoLinkPreviewBody extends StatefulWidget {
+  const _VideoLinkPreviewBody({required this.enableTap, this.dmReplyContext});
+
+  final bool enableTap;
+  final DmReplyContext? dmReplyContext;
+
+  @override
+  State<_VideoLinkPreviewBody> createState() => _VideoLinkPreviewBodyState();
+}
+
+class _VideoLinkPreviewBodyState extends State<_VideoLinkPreviewBody> {
+  // Held for the whole push, so a second tap during the lookup or the route
+  // transition cannot open the clip twice.
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      final route = ModalRoute.of(context);
+      final video = await context.read<VideoLinkPreviewCubit>().videoToOpen();
+      if (video == null || !mounted || route?.isCurrent != true) return;
+      await VideoDetailRouteData(
+        id: video.id,
+        $extra: VideoDetailRouteExtra(
+          initialVideo: video,
+          fromMessage: true,
+          dmReplyContext: widget.dmReplyContext,
+        ),
+      ).push<void>(context);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = widget.enableTap ? _open : null;
+    return BlocBuilder<VideoLinkPreviewCubit, VideoLinkPreviewState>(
+      builder: (context, state) => switch (state) {
+        VideoLinkPreviewLoading() => _VideoLinkLoadingCard(onTap: onTap),
+        VideoLinkPreviewNotFound() => const _VideoUnavailableCard(),
+        VideoLinkPreviewResolved(:final video)
+            when context.read<VideoLinkPreviewCubit>().hides(video) =>
+          const _VideoUnavailableCard(),
+        VideoLinkPreviewResolved(:final video) => _VideoCard(
+          video: video,
+          onTap: onTap,
+        ),
+      },
+    );
+  }
+}
+
+/// The card a shared video shows while it resolves. It already offers Play,
+/// which waits for the lookup, when [onTap] is set.
+class _VideoLinkLoadingCard extends StatelessWidget {
+  const _VideoLinkLoadingCard({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enableTap = onTap != null;
+    return Semantics(
+      label: enableTap ? context.l10n.videoPlayerPlayVideo : null,
+      button: enableTap,
+      child: GestureDetector(
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_videoCardRadius),
+          child: Container(
+            width: _videoCardWidth,
+            height: _videoCardHeight,
+            color: context.vineColors.card,
+            alignment: Alignment.center,
+            child: enableTap ? const _VideoPlayBadge() : null,
           ),
         ),
       ),
@@ -1176,6 +1311,12 @@ const double _quotedPlayBadgeSize = 22;
 /// triangle keeps visible padding within the chip.
 const double _quotedPlayGlyphSize = 11;
 
+/// Diameter of the Play badge centred on a full shared-video card.
+const double _cardPlayBadgeSize = 48;
+
+/// Play-glyph diameter inside the full card's badge.
+const double _cardPlayGlyphSize = 24;
+
 /// Compact WhatsApp-style quoted preview of the video a reply references.
 ///
 /// Reuses the [VideoLinkPreviewCubit] resolve harness so it can render even
@@ -1205,19 +1346,26 @@ class _QuotedVideoPreview extends ConsumerWidget {
       sharedVideoRef: quotedVideoRef,
     );
     if (target == null) return const SizedBox.shrink();
+    ref.watch(blocklistVersionProvider);
+    ref.watch(videoDeletionVersionProvider);
+    final videoService = ref.watch(videoEventServiceProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     return BlocProvider(
-      key: ValueKey(videosRepository),
+      key: ValueKey((videosRepository, videoService, target)),
       create: (_) => VideoLinkPreviewCubit(
-        videoStableId: target.stableId,
+        target: target,
         videosRepository: videosRepository,
-        authorPubkey: target.authorPubkey,
-        videoKind: target.videoKind,
+        isHidden: (video) =>
+            videoService.shouldHideVideo(video) ||
+            videoService.isVideoEventKnownDeleted(video),
       ),
       child: BlocBuilder<VideoLinkPreviewCubit, VideoLinkPreviewState>(
         builder: (context, state) => switch (state) {
           VideoLinkPreviewLoading() => _QuotedVideoLoading(isSent: isSent),
           VideoLinkPreviewNotFound() => _QuotedVideoUnavailable(isSent: isSent),
+          VideoLinkPreviewResolved(:final video)
+              when context.read<VideoLinkPreviewCubit>().hides(video) =>
+            _QuotedVideoUnavailable(isSent: isSent),
           VideoLinkPreviewResolved(:final video) => _QuotedVideoCard(
             video: video,
             isSent: isSent,
@@ -1256,7 +1404,7 @@ class _QuotedVideoFrame extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: isSent
-              ? VineTheme.whiteText.withValues(alpha: 0.14)
+              ? _sentFillWash
               : context.vineColors.onSurface.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(8),
           border: Border(left: BorderSide(color: accent, width: 3)),
@@ -1401,6 +1549,7 @@ class _QuotedVideoCard extends ConsumerWidget {
               id: video.id,
               $extra: VideoDetailRouteExtra(
                 initialVideo: video,
+                fromMessage: true,
                 dmReplyContext: dmReplyContext,
               ),
             ).push<void>(context)
@@ -1422,7 +1571,7 @@ class _QuotedVideoCard extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [
                   VideoThumbnailWidget(video: video),
-                  const Center(child: _QuotedPlayBadge()),
+                  const Center(child: _VideoPlayBadge(compact: true)),
                 ],
               ),
             ),
@@ -1458,14 +1607,16 @@ class _QuotedVideoCard extends ConsumerWidget {
 /// dark disc reads on light thumbnails; the hairline light ring keeps the chip
 /// visible on dark thumbnails, where a translucent-black disc would otherwise
 /// vanish into the content.
-class _QuotedPlayBadge extends StatelessWidget {
-  const _QuotedPlayBadge();
+class _VideoPlayBadge extends StatelessWidget {
+  const _VideoPlayBadge({this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: _quotedPlayBadgeSize,
-      height: _quotedPlayBadgeSize,
+      width: compact ? _quotedPlayBadgeSize : _cardPlayBadgeSize,
+      height: compact ? _quotedPlayBadgeSize : _cardPlayBadgeSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: VineTheme.backgroundColor.withValues(alpha: 0.6),
@@ -1475,10 +1626,12 @@ class _QuotedPlayBadge extends StatelessWidget {
           width: 1.5,
         ),
       ),
-      child: const DivineIcon(
-        icon: DivineIconName.play,
-        color: VineTheme.primaryText,
-        size: _quotedPlayGlyphSize,
+      child: ExcludeSemantics(
+        child: DivineIcon(
+          icon: DivineIconName.play,
+          color: VineTheme.primaryText,
+          size: compact ? _quotedPlayGlyphSize : _cardPlayGlyphSize,
+        ),
       ),
     );
   }
@@ -1560,8 +1713,7 @@ class _VideoUnavailableCard extends StatelessWidget {
 class _VideoCard extends ConsumerWidget {
   const _VideoCard({
     required this.video,
-    required this.enableTap,
-    this.dmReplyContext,
+    required this.onTap,
   });
 
   final VideoEvent video;
@@ -1570,8 +1722,8 @@ class _VideoCard extends ConsumerWidget {
   /// no button semantics, so the outer bubble's resend/delete tap wins the
   /// gesture arena and assistive tech stops announcing a dead "open video"
   /// action.
-  final bool enableTap;
-  final DmReplyContext? dmReplyContext;
+  final VoidCallback? onTap;
+  bool get enableTap => onTap != null;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1594,15 +1746,7 @@ class _VideoCard extends ConsumerWidget {
       button: enableTap,
       label: enableTap ? context.l10n.videoPlayerPlayVideo : null,
       child: GestureDetector(
-        onTap: enableTap
-            ? () => VideoDetailRouteData(
-                id: video.id,
-                $extra: VideoDetailRouteExtra(
-                  initialVideo: video,
-                  dmReplyContext: dmReplyContext,
-                ),
-              ).push<void>(context)
-            : null,
+        onTap: onTap,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(_videoCardRadius),
           child: SizedBox(
@@ -1614,6 +1758,7 @@ class _VideoCard extends ConsumerWidget {
                 // Unlabeled, so it would only turn the button into an image
                 // for assistive tech (#9621).
                 ExcludeSemantics(child: VideoThumbnailWidget(video: video)),
+                if (enableTap) const Center(child: _VideoPlayBadge()),
                 if (hasAuthor || hasTitle || hasLoops)
                   Positioned(
                     left: 0,

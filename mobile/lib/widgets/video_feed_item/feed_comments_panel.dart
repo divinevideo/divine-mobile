@@ -35,11 +35,17 @@ const Duration _slideDuration = Duration(milliseconds: 280);
 class FeedCommentsPanelHost extends StatefulWidget {
   const FeedCommentsPanelHost({
     required this.child,
+    this.layoutWhenClosed,
     this.panelBuilder = _commentsPanel,
     super.key,
   });
 
   final Widget child;
+
+  /// An alternative layout with its own comment controls, such as the
+  /// desktop stage. Wait for dismissal before switching to it so a resize
+  /// cannot unmount an open composer, even while its panel is hidden.
+  final Widget? layoutWhenClosed;
 
   /// Builds the panel's content for a request: the comments, which tests
   /// stand in for.
@@ -132,10 +138,10 @@ class _FeedCommentsPanelHostState extends State<FeedCommentsPanelHost>
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final padding = MediaQuery.paddingOf(context);
     // The panel sits against the trailing edge. A side inset still left there
-    // (a camera cutout, or a navigation bar on the side in landscape; the
-    // iPhone Duo's status bar column is already taken off by the shell and
-    // the page frame) is padded inside the panel, and the feed beside it no
-    // longer needs to keep clear of it.
+    // (a camera cutout, a navigation bar on the side in landscape, or the
+    // iPhone Duo's status bar column where no page frame took it off) is
+    // padded inside the panel, and the feed beside it no longer needs to keep
+    // clear of it.
     final trailingInset = isRtl ? padding.left : padding.right;
     final panelWidth =
         math.min(
@@ -146,52 +152,85 @@ class _FeedCommentsPanelHostState extends State<FeedCommentsPanelHost>
     final shown = _shown;
     // Takes the feed's trailing inset only while it is on screen.
     final panelOnScreen = shown != null && available;
+    // The feed ends before a status bar column, which the panel slides over
+    // instead: the feed narrows only once the panel is past the column, and
+    // keeps its inset all along. Taking the inset off for the slide widened
+    // the feed over the column and let it jump back at the end.
+    final column = layout.statusBarColumn(MediaQuery.viewPaddingOf(context));
+    final trailingColumn = column != null && column.onRight != isRtl
+        ? column.width
+        : 0.0;
+    final removeTrailing = panelOnScreen && trailingColumn == 0;
     return CommentsPanelScope(
       cubit: _cubit,
       canOpen: available,
+      slide: available ? _slideCurve : kAlwaysDismissedAnimation,
       child: BlocListener<CommentsPanelCubit, CommentsPanelRequest?>(
         bloc: _cubit,
         listener: _onRequestChanged,
-        child: Row(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
-              key: const ValueKey('feed'),
+            AnimatedBuilder(
+              animation: _slideCurve,
+              builder: (context, child) => Padding(
+                padding: EdgeInsetsDirectional.only(
+                  end: panelOnScreen
+                      ? math.max(
+                          0,
+                          panelWidth * _slideCurve.value - trailingColumn,
+                        )
+                      : 0,
+                ),
+                child: child,
+              ),
               child: MediaQuery.removePadding(
+                key: const ValueKey('feed'),
                 context: context,
-                removeLeft: panelOnScreen && isRtl,
-                removeRight: panelOnScreen && !isRtl,
-                child: widget.child,
+                removeLeft: removeTrailing && isRtl,
+                removeRight: removeTrailing && !isRtl,
+                child: shown == null
+                    ? widget.layoutWhenClosed ?? widget.child
+                    : widget.child,
               ),
             ),
             if (shown != null)
-              // Hidden while the window is not wide landscape, keeping its
-              // state; the keyboard lets go of a field in it meanwhile.
-              Offstage(
-                offstage: !available,
-                child: ExcludeFocus(
-                  excluding: !available,
-                  // Slides in from the trailing edge, the feed narrowing
-                  // beside it, and back out on close.
-                  child: SizeTransition(
-                    axis: Axis.horizontal,
-                    sizeFactor: _slideCurve,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SizedBox(
-                      width: panelWidth,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: context.vineColors.surface,
-                          border: BorderDirectional(
-                            start: BorderSide(
-                              color: context.vineColors.surfaceContainer,
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                end: 0,
+                // Hidden while the window is not wide landscape, keeping its
+                // state; the keyboard lets go of a field in it meanwhile.
+                child: Offstage(
+                  offstage: !available,
+                  child: TickerMode(
+                    enabled: available,
+                    child: ExcludeFocus(
+                      excluding: !available,
+                      // Slides in from the trailing edge, the feed narrowing
+                      // beside it, and back out on close.
+                      child: SizeTransition(
+                        axis: Axis.horizontal,
+                        sizeFactor: _slideCurve,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SizedBox(
+                          width: panelWidth,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: context.vineColors.surface,
+                              border: BorderDirectional(
+                                start: BorderSide(
+                                  color: context.vineColors.surfaceContainer,
+                                ),
+                              ),
+                            ),
+                            child: SafeArea(
+                              left: isRtl,
+                              right: !isRtl,
+                              bottom: false,
+                              child: widget.panelBuilder(shown, _cubit.dismiss),
                             ),
                           ),
-                        ),
-                        child: SafeArea(
-                          left: isRtl,
-                          right: !isRtl,
-                          bottom: false,
-                          child: widget.panelBuilder(shown, _cubit.dismiss),
                         ),
                       ),
                     ),

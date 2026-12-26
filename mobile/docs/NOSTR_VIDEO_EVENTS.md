@@ -135,8 +135,21 @@ unreadable value does not. Audio reuse needs an explicit `true`. Archived Vines 
 and the viewer's own videos can be remixed whatever the tag says, unless the
 author's kind 0 sets `divine_allow_video_reuse` to `false` (see
 [`NOSTR_EVENT_TYPES.md`](../../docs/NOSTR_EVENT_TYPES.md#kind-0---user-profiles-nip-01)),
-which overrides the tag for everyone but the author. A post
-that uses such a clip credits its source with the `clip-source` markers above.
+which overrides the tag for everyone but the author.
+
+A missing tag only means "allowed" on a full event. Compact REST lists, such as
+Popular, Trending and hashtags, return videos without any tags, so a decline is
+invisible there. The app therefore asks the server for the video's current
+answer when someone taps **Add to clips** or **Remix this video**, and before it
+imports a published post from a message or the gallery:
+`POST /api/videos/audio-reuse/bulk` returns `allow_video_reuse` beside the
+sound's decision. If the server cannot answer, the tags at hand decide, and a
+video without any is refused with a retry message
+(`RemixConsentRepository.consentForVideo`).
+
+A post that uses such a clip credits its source with the `clip-source` markers
+above. That credit is the attribution: the editor burns no watermark into reused
+footage, and the watermark on downloads is separate.
 Publishing lives in `mobile/lib/services/video_event_publisher.dart` and
 `mobile/lib/services/video_metadata_update_service.dart`; parsing in
 `mobile/packages/models/lib/src/video_event.dart`.
@@ -150,19 +163,24 @@ conventions.
 | Tag | Format | Description |
 |-----|--------|-------------|
 | `t` | `["t", "summer"]` | A hashtag sticker's hashtag, written with the post's own hashtags. |
-| `p` | `["p", "<pubkey>", "<relay>", "mention"]` | A mention sticker's profile, written like a caption mention. |
+| `p` | `["p", "<pubkey>", "<relay>", "mention"]` | A mention sticker's profile, and each person on a crew sticker, written like a caption mention. |
 | `r` | `["r", "https://example.com/page", "link"]` | The web page of a link sticker. The `link` marker is required: an unmarked `r` tag on a video event is read as one of the video's own media URLs. |
-| `sticker` | `["sticker", "<kind>", "<target>", "<cx> <cy> <w> <h>", "<degrees>", "<start ms>", "<end ms>", "<style>", "<label>"]` | Where a tappable sticker stands on the video and how it looks, so a viewer can tap it and, for most kinds, draw it again. |
+| `sticker` | `["sticker", "<kind>", "<target>", "<cx> <cy> <w> <h>", "<degrees>", "<start ms>", "<end ms>", "<style>", "<label>", "<audience>"]` | Where a tappable sticker stands on the video and how it looks, so a viewer can tap it and, for most kinds, draw it again. |
 
 The `sticker` tag's fields:
 
-- `kind` is `link`, `mention`, `hashtag`, `sound`, `place`, `countdown`,
-  `reply`, `poll`, `quiz`, `slider`, `question`, `prompt` or `replies`.
+- `kind` is `link`, `mention`, `crew`, `hashtag`, `playlist`, `challenge`,
+  `sound`, `place`, `countdown`, `reply`, `poll`, `quiz`, `slider`,
+  `question`, `prompt`, `replies` or `rsvp`.
 - `target` is the full `http`/`https` address of a named host, the full hex
   pubkey, or the hashtag. A reader strips one leading `#` from a hashtag and
-  lowercases it, as it does a pubkey. For `sound` it is the id the credited
-  sound's page opens it by: `bundled_<id>` for a sound from Divine's library,
-  or the event id of a sound published on Nostr. It is empty for a sound only
+  lowercases it, as it does a pubkey. For `playlist` it is the address of a
+  NIP-51 video list, `30005:<pubkey>:<d>`, whose pubkey a reader lowercases.
+  For `challenge` it is the address of a Divine challenge's definition,
+  `31923:<pubkey>:<d>`, whose pubkey a reader lowercases.
+  For `sound` it is the id the credited sound's page opens it by:
+  `bundled_<id>` for a sound from Divine's library, or the event id of a
+  sound published on Nostr. It is empty for a sound only
   the video carries (an imported file, a provider sound, a video's original
   sound), and the sticker then opens the video's own sound, the one its audio
   reference names; such a sticker is only published when it credits that
@@ -176,7 +194,13 @@ The `sticker` tag's fields:
   other target as empty, and a sticker without its poll takes no vote. For
   `prompt` (an Add yours) it is the address of the chain's first video,
   `34236:<pubkey>:<d>`, or empty on that first video itself. For `question`
-  and `replies` it is always empty: they act on the video they are on.
+  and `replies` it is always empty: they act on the video they are on. For
+  `rsvp` it is the address of its NIP-52 calendar event,
+  `31923:<pubkey>:<d>`; a reader takes any other target as empty, and a
+  sticker without its event takes no answer. For `crew` it is the full hex
+  pubkeys of its two to ten people, separated by a single space, in the order
+  the sticker shows them; a reader lowercases them and accepts any whitespace
+  between them.
 - The area gives the sticker's centre and its size before it is turned, as
   fractions of the video frame's width (`cx`, `w`) and height (`cy`, `h`).
 - `degrees` is how far it is turned clockwise around its centre.
@@ -192,8 +216,18 @@ The `sticker` tag's fields:
   comment, one per line; for a poll or a quiz, its question and then its
   answers, and for a slider its question and then its emoji, one per line; a
   question's question; for a `prompt`, its prompt and then the hashtag its
-  answers share, without `#`, one per line; a replies sticker's title. A
-  `question`, `prompt` or `replies` tag without that text is dropped.
+  answers share, without `#`, one per line; a replies sticker's, a
+  playlist's or a challenge's title; for an `rsvp`, its event's title and then
+  the Unix time in seconds it starts at, one per line; for a `crew`, the name
+  it shows for each person, one per line, in the order of its target. A
+  `question`, `prompt`, `replies`, `playlist`, `challenge`, `rsvp` or `crew`
+  tag without that text is dropped, and so is a `replies`, `playlist` or
+  `challenge` tag whose text runs over more than one line.
+- `audience`, on a `prompt` or `replies` sticker only, says who may answer it
+  with a video: `following` (the creator and the people they follow) or
+  `creator` (the creator alone). It is left out when anyone may, and a reader
+  ignores it on any other kind. See
+  [Who may answer](#who-may-answer).
 
 A reader drops the whole tag when:
 
@@ -203,18 +237,28 @@ A reader drops the whole tag when:
 - a pubkey is not 64 hex characters;
 - a hashtag is empty, longer than 100 characters, or contains whitespace, `#`,
   `/` or `?`;
+- a playlist target is not `30005:`, a 64-character hex pubkey and a d-tag
+  without control characters, or is longer than 300 characters;
+- a challenge target is not `31923:`, a 64-character hex pubkey and a d-tag
+  without control characters, or is longer than 300 characters;
 - a place is empty, longer than 200 characters, or contains a control
   character such as a line break;
 - a countdown is not a whole number of seconds after 1970 and before the year
   10000;
 - a reply target is not 64 hex characters;
+- a crew names fewer than two or more than ten people, the same pubkey twice,
+  or anyone by anything but 64 hex characters, or its label does not give
+  each of them a name on a line of its own within 300 characters;
 - a poll or a quiz has no question and two to four answers in its label, or
   a slider no question and emoji, each on a line of its own;
 - the area is not four finite numbers, a size is not above 0 and at most 4, or
   no part of the turned sticker can reach the frame;
 - the angle is not a finite number;
 - a time is not a whole number of milliseconds of zero or more, or the end is
-  not after the start.
+  not after the start;
+- a `prompt` or `replies` sticker names an `audience` other than `everyone`,
+  `following` or `creator`, since it may be meant for fewer people than a
+  reader would show it to.
 
 A label longer than 300 characters is dropped and the button kept; a poll,
 quiz or slider whose label is that long is dropped as a whole, as its label
@@ -234,8 +278,8 @@ frames show through the copy, so its text has to come out the same on the
 creator's and the viewer's phone. Divine draws sticker text in its bundled
 font, Bricolage Grotesque, and emoji in Noto Color Emoji, which it downloads
 from Google Fonts (`fonts.gstatic.com`, about 24 MB, kept on the device) the
-first time a sticker needs it. The link and note marks are drawn from vector
-paths, not emoji. A viewer's copy of a see-through look waits until Noto
+first time a sticker needs it. The link, list and note marks are drawn from
+vector paths, not emoji. A viewer's copy of a see-through look waits until Noto
 Color Emoji has loaded when its text has an emoji, and is never drawn for
 text in a script the bundled font lacks; until then the sticker shows as it
 is in the frames, with its button.
@@ -264,7 +308,11 @@ frames:
   unless every such character is an emoji and the creator's app drew it in
   Noto Color Emoji, as a viewer's phone could draw it differently;
 - a sticker with another layer over it at the same time, as a copy would hide
-  that layer.
+  that layer;
+- a `prompt` or `replies` sticker only some may answer, which is in no frame:
+  a client that does not know `audience` would otherwise show it to everyone,
+  and without a style it draws nothing. Divine draws it in its kind's only
+  look, the white card.
 
 A sticker drawn fully transparent gets no tag. A sticker that moves across the
 video (keyframes, tracking or an animation) is never published with an area,
@@ -276,6 +324,29 @@ The newer kinds:
   its flag or globe is not in the tag, so the viewer gets only the button. A
   location sticker placed before the full name was kept publishes its name
   alone as the target.
+- `playlist` shows the title of one of the creator's video lists, beside a
+  list mark, as a pill like a link's. The editor offers only the creator's
+  public lists, whose videos a viewer can see, and starts the title as the
+  list's name; the creator can change it. A tap opens the list by its author
+  and d-tag, so a renamed or edited list still opens. Divine's player opens
+  only a list whose pubkey is the video's author: the title is free text, so
+  a list of anyone else's could pass for the creator's own. A playlist that
+  names someone else's list still shows in the frames, without a button. It
+  adds no other tag to the post.
+- `challenge` shows the title of the Divine challenge the video is recorded
+  for, beside a trophy mark, as a pill like a link's. The editor offers it
+  only on a video recorded for a challenge, from the challenge's page, and
+  only in a build that offers challenges and for a challenge whose d-tag
+  survives this tag and fits an `naddr`, 255 bytes; the title is the
+  challenge's, on one line and cut to 40 characters, or fewer when they would
+  not fit the label, as its signed definition had it when the video was
+  recorded. A tap opens the challenge by its organizer and d-tag,
+  as an `naddr` without relay hints, where its current definition is read and
+  checked before anything shows; the pill's title is not trusted. Divine's
+  player gives it a button only in a build that offers challenges and when an
+  `naddr` can hold its d-tag; elsewhere, and in older versions, it shows only
+  as it is in the frames. It adds no
+  other tag to the post: the video joins the challenge through its entry.
 - `countdown` shows its title over the date and time it ends, which stay
   true in every client. Divine's player draws it again with the time left in
   place of the date, ticking each second, and its date again once it is over;
@@ -284,6 +355,15 @@ The newer kinds:
   is no button. The editor offers a countdown in only the
   solid `light`, `brand` and `highlight` looks, so the copy hides the date in
   the frames.
+- `crew` names several people at once on one pill: the avatars of the first
+  three, one over the next, beside the first two names ("Anna & Tom") and,
+  on a quieter line beneath, how many more it names ("+2 more"). Each of
+  them is also mentioned in the post with a `p` tag, like a mention
+  sticker's profile. It is never published with `style`, as its avatars are
+  not in the tag. A tap lists everyone on it, each with a follow button, and
+  a tap on one opens their profile; the list leaves out anyone the viewer
+  blocked or muted, or who blocked or muted the viewer, as comments do. A
+  video can carry several.
 - `reply` shows the avatar, name and comment the video replies to, as they
   were when the reply camera was opened, or the thumbnail and creator of the
   video. It is never published with `style`, as its picture is not in the tag.
@@ -299,9 +379,9 @@ The newer kinds:
   playing, and shows the votes after the viewer voted; the creator sees them
   straight away and does not vote.
 
-- `question`, `prompt` and `replies` are cards viewers act on, drawn like a
-  poll on one white card, and like a poll a video carries one of all these:
-  a poll, quiz, slider, question, Add yours or replies sticker. The editor
+- `question`, `prompt`, `replies` and `rsvp` are cards viewers act on, drawn
+  like a poll on one white card, and like a poll a video carries one of all
+  these: a poll, quiz, slider, question, Add yours, replies or RSVP sticker. The editor
   keeps it inside the part of the video the feed leaves clear and above every
   other layer. The player reads who joined or replied only once the video is
   the one playing, and draws the count, avatars and thumbnails over the card,
@@ -376,6 +456,38 @@ stopped at its result-size limit.
 Reading lives in `mobile/packages/video_responses_repository`; the player's
 copy is `mobile/lib/widgets/video_feed_item/interactive_sticker_overlay.dart`.
 
+#### Who may answer
+
+The creator of an Add yours or replies sticker picks who may answer it with a
+video: everyone (the default), the people they follow, or only themselves. A
+sticker only some may answer is left out of the video's frames and published
+with its `audience` and no `style` (see above). Nostr cannot stop anyone from
+publishing an answer, so the Divine player holds to it:
+
+- It shows the sticker to whoever may answer straight away, and to everyone
+  else only once someone who may has answered. Until the video plays and that
+  is read, it shows nothing.
+- It counts and shows only the answers of whoever may answer, and from those
+  read only: the count is then a floor.
+- Only whoever may answer gets the Add yours button. Anyone else sees the
+  latest answers' thumbnails and "Watch the series" in place of who joined and
+  the button, and a tap opens the answers. On a video with a replies sticker,
+  only whoever may answer is offered a video reply in the comments. A video
+  reply posted from an older version or another client still shows in the
+  comments, so the editor says which replies the sticker shows, not who can
+  reply.
+- In the series a tap on an Add yours opens, the answers' copies of a sticker
+  only some may answer are left out: each answer carries the same sticker,
+  and the viewer is watching the series already. It shows in every other
+  feed.
+- Who the creator follows is read from their kind 3 contact list. For an Add
+  yours, the creator is whoever started the chain the sticker counts, and an
+  answer carries the chain's `audience` on to its own sticker. The player
+  reads the chain's first video too and goes by the stricter of the two, so
+  an answer published without that `audience` does not open the chain to
+  anyone the first video does not let answer. When the first video cannot be
+  read, the answer's own `audience` holds.
+
 #### Polls
 
 A poll, quiz or slider sticker publishes a NIP-88 `kind:1068` poll event,
@@ -418,6 +530,59 @@ points to and takes no vote.
 Building and reading the events lives in `mobile/packages/poll_repository`;
 the player's copy is `mobile/lib/widgets/video_feed_item/poll_sticker_overlay.dart`.
 
+#### RSVPs
+
+An RSVP sticker publishes a NIP-52 time-based calendar event
+(`kind:31923`), sent in the video's publish step just before the video, like
+a poll: when it cannot be published, the video is not published either. Its
+`d` tag is chosen when the sticker is made and kept in the draft, so
+publishing the video again, as an edit does, replaces the event and keeps the
+RSVPs on it. Both the event and each RSVP are addressable, so each is
+published only after the version it replaces was read from every relay with
+`NostrClient.readCurrentVersion`; a read that does not hear every relay stops
+the publish.
+
+| Tag | Format | Description |
+|-----|--------|-------------|
+| `d` | `["d", "<uuid>"]` | Chosen once by the creator's device. |
+| `title` | `["title", "Skate session"]` | What the event is called. |
+| `start` | `["start", "1796479200"]` | When it starts, in Unix seconds. |
+| `D` | `["D", "20792"]` | The day it starts on, in days since 1970, as NIP-52 requires. |
+
+The content is empty. A viewer answers with a `kind:31925` RSVP:
+`["a", "<event address>"]`, `["d", "<event address>"]`,
+`["status", "accepted" | "declined"]` and `["p", "<creator pubkey>"]`. Its
+`d` tag is the event's address, so each viewer has one RSVP per event and a
+new answer replaces the last. RSVPs are public. Divine counts one per pubkey,
+the latest, read in one relay request of at most 5000; there is no Funnelcake
+count yet. An answer sent from this device counts as the viewer's for ten
+minutes while the relays do not return it. Saying "I'm in" also sets a local
+reminder for when the event starts, and taking it back removes it. The player
+shows an RSVP only when the event's address names the video's creator, and
+leaves out of who is coming, and the count, the accounts the viewer blocked or
+muted and those that blocked them. A block or mute made while the card is on
+screen applies at once, from what the card already read, so an answer on its
+way is not dropped.
+Deleting the video deletes its calendar
+event in the same `kind:5`, with an `a` tag for the event's address and a
+`["k", "31923"]`; the RSVPs are other accounts' events and stay. The `a` tag
+deletes the versions stamped up to the deletion's own `created_at`
+(NIP-09), so a revision of the event stamped later, as a re-edit within the
+same second can be, survives it. Naming the event's id too would need a read
+before deleting; this is a known limit.
+
+Protected minors are kept out of events, as they are out of messages: the
+editor does not offer them the RSVP sticker, a draft carrying one is refused
+when it posts, and a tap on "I'm in" tells them joining isn't available. They
+can still take back an answer given before the restriction. `RsvpRepository`
+asks again right before it signs a calendar event, or an RSVP saying the
+account comes, and once more right before it sends it, so a verdict that
+arrives during an upload, an answer or an external signer's approval still
+stops it.
+
+Building and reading the events lives in `mobile/packages/rsvp_repository`;
+the player's copy is `mobile/lib/widgets/video_feed_item/rsvp_sticker_overlay.dart`.
+
 Before a link to a host outside `divine.video` and its subdomains opens, the
 app shows its whole domain and its address, cut after three lines, in a sheet.
 
@@ -435,6 +600,7 @@ drawn over the feed are in
 | `d` | `["d", "unique-identifier"]` | Replaceable event identifier (required for kind 34236) | **Required** |
 | `published_at` | `["published_at", "1234567890"]` | Publication timestamp | Optional |
 | `h` | `["h", "group-id"]` | Group/community identifier | Optional |
+| `version` | `["version", "1.0.45"]` | Version of the Divine app that first signed the post (`PackageInfo.version`), with or without the `client` tag. A later edit keeps the tag as it is and never adds one. Posts from apps before this tag have none. The author writes it, so it says which app a post claims to come from and proves nothing | Optional |
 
 ## Divine-Specific Tags
 
@@ -460,10 +626,44 @@ drawn over the feed are in
 
 | Tag | Format | Description |
 |-----|--------|-------------|
-| `proofmode` | `["proofmode", "{\"videoHash\":\"...\"}"]` | JSON-serialized `NativeProofData`, including optional creator-binding and verifier identity payloads |
-| `device_attestation` | `["device_attestation", "ATTESTATION_TOKEN"]` | Device attestation token from secure hardware |
-| `pgp_fingerprint` | `["pgp_fingerprint", "ABCD1234EFGH5678"]` | PGP public key fingerprint for signature verification |
+| `proofmode` | `["proofmode", "{\"videoHash\":\"...\"}"]` | JSON-serialized `NativeProofData`, including optional creator-binding and verifier identity payloads, without its PGP proof (see below) |
+| `device_attestation` | `["device_attestation", "ATTESTATION_TOKEN"]` | Device attestation from secure hardware; the payload differs between iOS and Android, see below |
 | `c2pa_manifest_id` | `["c2pa_manifest_id", "<manifest-id>"]` | Active C2PA manifest identifier when available |
+
+#### The PGP proof stays on the device
+
+libProofMode also signs each video with a PGP key. The app uses that signature to work out the `verification` level, but publishes neither the signature nor the public key: without a published key, nobody else could check the signature anyway.
+
+Videos published by earlier app versions carry the signature as `pgpSignature` in the `proofmode` JSON. `SignerFactory.createAndSignEvent` removes it, along with any `publicKey` field or `pgp_fingerprint` tag, whenever the app signs such a video again, for example after an edit. The `verification` tag stays as it was. The upload headers leave the PGP proof out too.
+
+#### Why a video has no C2PA manifest
+
+When a video is published without a manifest, the `proofmode` JSON names the reason in `missingC2paReason`: words from a fixed set, joined by dots from general to specific. It never holds an error message or a path.
+
+| Value starts with | Meaning |
+|---|---|
+| `network`, `tls`, `signingCredential`, `other` | Signing the finished video failed. `network.timeout` means it hit the 20-second limit; otherwise the plugin's error code can follow |
+| `sourceUnverifiable` | The footage's signer could not be checked, for example because the trust anchors did not load (`sourceUnverifiable.unavailable`) |
+| `sourceUnattested` | Some footage carries no valid ProofSign manifest. The next word is about the first such file, see below |
+| `missingToken`, `disabled` | The build cannot sign |
+| `inputMissing`, `outputMissing` | The file to sign was gone, or signing wrote no usable file |
+| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof. Nobody knows then what it was made from, so it is `basic_proof` at most |
+
+The words after `sourceUnattested`:
+
+| Word | The footage |
+|---|---|
+| `recordingUnsigned.<reason>` | is our own recording and could not be signed later either, for example `recordingUnsigned.network.timeout` |
+| `recordingChanged` | is our own recording, but the file is no longer the one the camera wrote |
+| `notARecording` | was not recorded in this app, such as an import |
+| `fileMissing` | no longer exists on the device |
+| `unnamedMedia` | belongs to a clip that has no file to name |
+| `noManifest` | has no manifest, for a reason the app does not know |
+| `noSourceVideo` | is no video, so there is nothing to derive the edit from |
+| `untrustedSigner` | carries a manifest that no ProofSign signer made |
+| `brokenManifest`, `invalid`, `noCredentials` | carries a manifest that cannot be used, does not validate, or was not found by the second check |
+
+A video published by an older app has no `missingC2paReason`, and its `unattestedSources: true` cannot be relied on: when those versions refreshed the proof with the creator's identity at publish, they set it on every unsigned video.
 
 #### `device_attestation` payload (iOS)
 
@@ -528,9 +728,88 @@ account's publishes. That correlates only videos the account already signed with
 its own pubkey, so it exposes nothing the event does not already carry. It also
 follows Apple's guidance against sharing one App Attest key among several users
 of a device — switching accounts provisions a separate key rather than reusing
-one across identities. Caches are wiped on uninstall and on a
-`DCError.invalidKey` recovery (device restore, OS reset). Nothing consumes these
-fields yet.
+one across identities. The cached key is dropped on uninstall, and replaced as
+soon as it fails to sign, whatever the error: a key does not survive a move to
+another device, for example. An account's `keyID` can therefore change at any
+time.
+
+#### `device_attestation` payload (Android)
+
+On Android the tag value is the certificate chain of an
+[Android key attestation](https://developer.android.com/privacy-and-security/security-key-attestation),
+as PEM text:
+
+```
+-----BEGIN CERTIFICATE-----
+<base64 of the DER certificate, 64 characters per line>
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+...
+-----END CERTIFICATE-----
+```
+
+- **Encoding.** Each certificate is the unmodified DER the keystore returned,
+  wrapped as PEM (RFC 7468) with `\n` line endings. The blocks follow each
+  other directly, and nothing else is in the value.
+- **Order.** The attested key's certificate comes first and the root last, so
+  each certificate is signed by the next one. A value holds exactly one chain,
+  usually of four or five certificates and 4.5 to 6 KB.
+- **Copies.** `deviceAttestation` in the `proofmode` JSON carries the same text.
+
+The payload is made when the app finishes a file, not when it publishes it: the
+app creates a one-time P-256 key in the Android Keystore, reads its
+certificates, and deletes the key. The key signs nothing. The value is absent
+when the keystore could not attest. The app tries again when it publishes the
+file, so the key can be newer than the file. Versions before that also left the
+value out whenever the device was offline.
+
+**What the challenge binds.** `attestationChallenge` is the UTF-8 text of the
+file's SHA-256, 64 lowercase hex characters, not the 32 raw bytes:
+
+```
+attestationChallenge = UTF-8("<videoHash>")
+```
+
+`videoHash` is the string in the `proofmode` JSON. It names the finished file,
+C2PA manifest included, so it equals the `x` value of the `imeta` tag. The
+challenge binds that file and nothing else. In particular it does not name the
+account: unlike the iOS payload, it holds no pubkey, so it says nothing about
+who published the event.
+
+**What to verify.**
+
+1. Every certificate is signed by the next, and the last one is one of the
+   [roots Google publishes](https://android.googleapis.com/attestation/root).
+2. No certificate is on Google's
+   [revocation list](https://android.googleapis.com/attestation/status).
+3. Read the attestation extension (OID `1.3.6.1.4.1.11129.2.1.17`) from the
+   certificate nearest the root that has one, and ignore any other.
+4. `attestationChallenge` equals the `videoHash` text, and `videoHash` equals
+   the SHA-256 of the published file.
+5. `attestationSecurityLevel` is `TrustedEnvironment` or `StrongBox`. A chain
+   with level `Software`, as emulators produce, proves nothing.
+6. `rootOfTrust` reports a locked device with a verified system. The system
+   fills in the next field, so that field is only as good as the system. A
+   locked device with another operating system reports `SelfSigned`; whether to
+   accept it is the verifier's choice.
+7. `attestationApplicationId` names a Divine package and the digest of a
+   certificate Divine signs releases with.
+
+Google's guide linked above has the rules for expired certificates: chains of
+older devices stay valid past their expiry, remotely provisioned ones do not.
+Those expire long before the video does, so check them against the time the key
+was made, not the time of the check.
+
+**What it proves.** A genuine Divine install on a genuine Android device handled
+this exact file. It does not prove that the footage was shot with a camera, nor
+who made it. The C2PA manifest is what describes the capture and its edits.
+
+**Older events.** Videos recorded by earlier app versions carry a text rendering
+of the certificates that starts with `Certificate:` and lost part of their
+bytes. It cannot be checked. Treat a value that does not start with
+`-----BEGIN CERTIFICATE-----` as not checkable rather than invalid. Such values
+still appear in new events, because clips and drafts keep the attestation they
+were recorded with.
 
 ### Creator Identity Hints
 
@@ -554,10 +833,12 @@ source of truth for authorship.
 
 ### Verification Levels Explained
 
-- **verified_mobile**: Highest level - includes device attestation + manifest + PGP signature
-- **verified_web**: Medium level - includes manifest + PGP signature (no hardware attestation)
+- **verified_mobile**: Highest level - includes device attestation + manifest + PGP signature (kept on the device)
+- **verified_web**: Medium level - includes manifest + PGP signature (kept on the device), no hardware attestation
 - **basic_proof**: Low level - has some proof data but doesn't meet higher criteria
 - **unverified**: No ProofMode data present
+
+An edit whose proof reports `unattestedSources` and has no C2PA manifest never gets a verified level: it is `basic_proof` at most. The signature and the device attestation only show that the app rendered the video, not that anyone recorded the footage in it. Older app versions still published such edits as `verified_mobile`.
 
 ## NIP-92 imeta Tag Structure
 
@@ -632,7 +913,6 @@ All tags are stored in `VideoEvent.rawTags` as a `Map<String, String>` for:
     ["verification", "verified_mobile"],
     ["proofmode", "{\"videoHash\":\"abc123\",\"creatorBindingAssertionLabel\":\"video.divine.nostr.creator_binding\"}"],
     ["device_attestation", "ATTESTATION_TOKEN_HERE"],
-    ["pgp_fingerprint", "ABCD1234EFGH5678"],
     ["identity_binding", "nostr_creator"],
     ["identity_verifier", "verifier.divine.video"],
     ["identity_portable", "cawg"]
@@ -648,12 +928,13 @@ Kind 22236 is an **ephemeral event** for tracking video views for analytics purp
 
 The schema below is the contract emitted by current Divine mobile. Two-phase
 counting landed relay-side in
-[divine-funnelcake#922](https://github.com/divinevideo/divine-funnelcake/pull/922).
-Fractional `loops` from the client did not: #922 derives loops from the
-`viewed` seconds itself and never reads the `loops` tag. The earlier proposal
-to read it,
-[divine-funnelcake#921](https://github.com/divinevideo/divine-funnelcake/pull/921),
-was closed unmerged.
+[divine-funnelcake#922](https://github.com/divinevideo/divine-funnelcake/pull/922),
+which derived loops from the `viewed` seconds. Funnelcake reads the client's
+`loops` tag on `end` events as of
+[divine-funnelcake#1641](https://github.com/divinevideo/divine-funnelcake/pull/1641),
+bounded to one loop per watched second plus one, and treats an explicit `0` as
+no loops as of
+[divine-funnelcake#1674](https://github.com/divinevideo/divine-funnelcake/pull/1674).
 
 ### Purpose
 
@@ -676,7 +957,7 @@ The `.content` field is optional and could contain a free-form note.
 | `e` | `["e", "<event-id>", "<relay-url>"]` | Event ID reference (specific version viewed) | **Required** |
 | `phase` | `["phase", "start"\|"end"]` | Two-phase session marker: `start` counts the view, `end` carries watch time and loops. Absent = legacy single-shot event | Optional |
 | `viewed` | `["viewed", "0", "<whole-seconds-watched>"]` | Elapsed whole playback seconds for this segment | **Required on `end` and legacy events; omitted on `start`** |
-| `loops` | `["loops", "<playthrough-fraction>"]` | Exact finite, non-negative playthrough count emitted by mobile, including partial loops. Funnelcake does not read this tag — it derives loops from `viewed` — so it is informational for other consumers | Optional |
+| `loops` | `["loops", "<loop-credit>"]` | Loop credit for this segment, a finite non-negative fraction. Mobile credits at most three loops per viewing session. An `end` segment carries `0` when it adds no credit: the budget is spent, the session's credit is already ahead of its watch time, or the player never reported the clip length. Its watch time then adds no loops. Never sent on `start`; on a legacy event without a phase, only a positive value is sent. Without the tag, Funnelcake derives loops from `viewed` | Optional |
 | `source` | `["source", "<source-type>"]` | Traffic source: `home`, `discovery`, `profile`, `share`, `search` | Optional |
 | `client` | `["client", "<name>", "31990:<app-pubkey>:<d-identifier>", "<relay-url>"]` | NIP-89 client attribution for Divine | Optional |
 | `version` | `["version", "<app-version>"]` | Version of the build that recorded the view (`PackageInfo.version`, e.g. `1.0.23`), so a view-reporting regression attributes to a release. A queued row replayed after an app update keeps the version stored when it was recorded; a row queued before that column existed replays without the tag. Kept separate from `client`, whose exact value keys Funnelcake's view-volume detector | Optional |
@@ -736,8 +1017,9 @@ with no new playback emits nothing. An app kill mid-session still leaves the
   lifts still belongs to it. Scrolling away ends the session, and scrolling back
   starts a new one that reports its own `start`.
 - Funnelcake counts these phases as of divine-funnelcake#922: a `start` counts
-  the view and contributes zero loops, each `end` contributes
-  `viewed` seconds ÷ video duration as loops, and an event with no `phase` keeps
+  the view and contributes zero loops, each `end` contributes its `loops`
+  credit (bounded as above, divine-funnelcake#1641 and #1674) or, without the
+  tag, `viewed` seconds ÷ video duration, and an event with no `phase` keeps
   the legacy single-shot behaviour (`viewed` floored at one second)
 
 ---
@@ -794,13 +1076,19 @@ clients ignore them. Mobile (`ProfilePinsRepository`) therefore:
 The profile grid (`ProfileFeedCubit`) leads with the pinned videos in stored
 order — resolving a pin outside the loaded feed window by coordinate — and
 follows with the rest of the feed in its usual order. The fullscreen feed
-launched from the grid derives the same sequence.
+launched from the grid derives the same sequence. Funnelcake's
+`GET /api/users/{pubkey}/pinned-videos` can show the pinned videos while the
+relay read is in flight. Its pin list stands in only until the cache or the
+relays provide one (#11941).
 
 ### Recovering unavailable pins (#9443)
 
-When the signed-in creator's profile contains pinned coordinates that do not
-resolve to visible videos, the Videos tab shows **Review unavailable pins**
-above the grid. The owner-only, URL-addressable **Unavailable pinned videos**
+The signed-in creator's Videos tab shows **Review unavailable pins** when the
+device knows a pinned video was deleted, or when a complete relay lookup for
+a pin from the cache or relay list finds no video. A pin missing only from a
+partial lookup leaves the check incomplete. A relay connecting, the network
+or the app coming back, pull-to-refresh or the page's **Retry** checks it
+again (#11941). The owner-only, URL-addressable **Unavailable pinned videos**
 page lists each coordinate as **Unavailable** and offers **Remove pin**. It
 removes only the selected coordinate through the same authoritative
 read-modify-write path as normal unpinning, including every duplicate while

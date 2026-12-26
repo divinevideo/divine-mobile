@@ -93,6 +93,56 @@ void main() {
       });
     });
 
+    group('platformCardEntries', () {
+      test('leaves out the platform the benefit card pitches', () {
+        final state = CrosspostingSettingsState(
+          entries: [
+            _settings(CrosspostingPlatform.youtube),
+            _settings(CrosspostingPlatform.instagram),
+          ],
+        );
+
+        expect(
+          state.platformCardEntries.map((entry) => entry.platform),
+          [CrosspostingPlatform.instagram],
+        );
+      });
+
+      test('keeps an expired connection the benefit card pitches', () {
+        final state = CrosspostingSettingsState(
+          entries: [
+            _settings(
+              CrosspostingPlatform.youtube,
+              status: CrosspostingConnectionStatus.needsReauth,
+            ),
+            _settings(CrosspostingPlatform.instagram),
+          ],
+        );
+
+        expect(
+          state.platformCardEntries.map((entry) => entry.platform),
+          [CrosspostingPlatform.youtube, CrosspostingPlatform.instagram],
+        );
+      });
+
+      test('lists every platform once one is connected', () {
+        final state = CrosspostingSettingsState(
+          entries: [
+            _settings(CrosspostingPlatform.youtube),
+            _settings(
+              CrosspostingPlatform.instagram,
+              status: CrosspostingConnectionStatus.connected,
+            ),
+          ],
+        );
+
+        expect(
+          state.platformCardEntries.map((entry) => entry.platform),
+          [CrosspostingPlatform.youtube, CrosspostingPlatform.instagram],
+        );
+      });
+    });
+
     group('automaticModeCardPlatform', () {
       test('is the first connected platform not yet automatic', () {
         final state = CrosspostingSettingsState(

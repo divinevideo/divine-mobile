@@ -17,6 +17,7 @@ import 'package:openvine/constants/clip_library_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
@@ -54,6 +55,25 @@ class _RecordingFrameExtractor extends ProVideoEditor {
   }) async {
     videoPaths.add(value.video.file?.path);
     return Uint8List(1);
+  }
+}
+
+/// Counts the draft reference lookups that reach the database.
+class _CountingDraftsDao extends DraftsDao {
+  _CountingDraftsDao(super.attachedDatabase);
+
+  int referenceLookups = 0;
+
+  @override
+  Future<Set<String>> referencedDraftFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) {
+    referenceLookups++;
+    return super.referencedDraftFilenames(
+      filenames,
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
   }
 }
 
@@ -774,6 +794,229 @@ void main() {
           ]);
         },
       );
+
+      group('files', () {
+        late Directory documentsDir;
+        late PathProviderPlatform originalPathProvider;
+        late _CountingDraftsDao draftsDao;
+
+        setUp(() {
+          documentsDir = Directory.systemTemp.createTempSync('clip_trash_');
+          originalPathProvider = PathProviderPlatform.instance;
+          PathProviderPlatform.instance = MockPathProviderPlatform()
+            ..setApplicationDocumentsPath(documentsDir.path);
+          draftsDao = _CountingDraftsDao(database);
+          service = ClipLibraryService(
+            clipsDao: database.clipsDao,
+            draftsDao: draftsDao,
+            clipCategoriesDao: database.clipCategoriesDao,
+          );
+        });
+
+        tearDown(() {
+          PathProviderPlatform.instance = originalPathProvider;
+          if (documentsDir.existsSync()) {
+            documentsDir.deleteSync(recursive: true);
+          }
+        });
+
+        File writeMedia(String name) =>
+            File(p.join(documentsDir.path, name))
+              ..writeAsBytesSync(const [0, 1, 2, 3]);
+
+        DivineVideoClip recording(String id, {required File video}) =>
+            DivineVideoClip(
+              id: id,
+              video: EditorVideo.file(video.path),
+              thumbnailPath: writeMedia('thumb_$id.jpg').path,
+              duration: const Duration(seconds: 2),
+              recordedAt: DateTime(2026, 6, 14),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            );
+
+        Future<void> trashLongAgo(String id) async {
+          await service.softDelete(id);
+          await database.customStatement(
+            'UPDATE clips SET deleted_at = ? WHERE id = ?',
+            [
+              DateTime.now()
+                      .subtract(const Duration(days: 31))
+                      .millisecondsSinceEpoch ~/
+                  1000,
+              id,
+            ],
+          );
+        }
+
+        test('deletes the files of every expired clip without checking '
+            'references for each, keeping a recording a library clip still '
+            'plays', () async {
+          final shared = writeMedia('VID_shared.mp4');
+          final orphanGhost = writeMedia('ghost_expired.jpg');
+          final sharedGhost = writeMedia('ghost_shared.jpg');
+          final expired = [
+            recording(
+              'expired_1',
+              video: writeMedia('VID_expired_1.mp4'),
+            ).copyWith(ghostFramePath: orphanGhost.path),
+            recording(
+              'expired_2',
+              video: writeMedia('VID_expired_2.mp4'),
+            ).copyWith(ghostFramePath: sharedGhost.path),
+            recording('expired_3', video: shared),
+          ];
+          final kept = recording(
+            'kept',
+            video: shared,
+          ).copyWith(ghostFramePath: sharedGhost.path);
+          for (final clip in [...expired, kept]) {
+            await service.saveClip(clip);
+          }
+          for (final clip in expired) {
+            await trashLongAgo(clip.id);
+          }
+          draftsDao.referenceLookups = 0;
+
+          expect(await service.purgeExpiredTrash(), 3);
+
+          for (final clip in expired.take(2)) {
+            expect(File(clip.video!.file!.path).existsSync(), isFalse);
+            expect(File(clip.thumbnailPath!).existsSync(), isFalse);
+          }
+          expect(File(expired.last.thumbnailPath!).existsSync(), isFalse);
+          expect(orphanGhost.existsSync(), isFalse);
+          expect(sharedGhost.existsSync(), isTrue);
+          expect(
+            shared.existsSync(),
+            isTrue,
+            reason: 'the library clip kept still plays this recording',
+          );
+          expect(
+            draftsDao.referenceLookups,
+            2,
+            reason:
+                'once to find the files and once right before deleting them; '
+                'checking per file rescans every draft for each one',
+          );
+        });
+      });
+    });
+
+    group('trash of every account', () {
+      late Directory documentsDir;
+      late PathProviderPlatform originalPathProvider;
+      late ClipLibraryService serviceA;
+      late ClipLibraryService serviceB;
+
+      ClipLibraryService libraryOf(String pubkey) => ClipLibraryService(
+        clipsDao: database.clipsDao,
+        draftsDao: database.draftsDao,
+        clipCategoriesDao: database.clipCategoriesDao,
+        ownerPubkey: pubkey,
+      );
+
+      setUp(() {
+        documentsDir = Directory.systemTemp.createTempSync('clip_all_trash_');
+        originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = MockPathProviderPlatform()
+          ..setApplicationDocumentsPath(documentsDir.path);
+        serviceA = libraryOf('a' * 64);
+        serviceB = libraryOf('d' * 64);
+      });
+
+      tearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        documentsDir.deleteSync(recursive: true);
+      });
+
+      File media(String name, int bytes) =>
+          File(p.join(documentsDir.path, name))
+            ..writeAsBytesSync(List.filled(bytes, 0));
+
+      DivineVideoClip clip(String id, {required File video}) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file(video.path),
+        duration: const Duration(seconds: 2),
+        recordedAt: DateTime(2026, 6, 14),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      );
+
+      test('counts what every account deleted, and only what emptying the '
+          'trash frees', () async {
+        final own = media('VID_own.mp4', 10);
+        final other = media('VID_other.mp4', 200);
+        final shared = media('VID_shared.mp4', 3000);
+        await serviceA.saveClip(clip('own', video: own));
+        await serviceB.saveClip(clip('other', video: other));
+        await serviceB.saveClip(clip('other_shared', video: shared));
+        await serviceA.saveClip(clip('kept', video: shared));
+
+        expect(await serviceA.trashUsage(), ClipTrashUsage.empty);
+
+        await serviceA.softDelete('own');
+        expect(
+          await serviceA.trashUsage(),
+          const ClipTrashUsage(clipCount: 1, bytes: 10),
+        );
+
+        await serviceB.softDelete('other');
+        await serviceB.softDelete('other_shared');
+        expect(
+          await serviceA.trashUsage(),
+          const ClipTrashUsage(
+            clipCount: 3,
+            bytes: 210,
+            includesOtherAccounts: true,
+          ),
+        );
+      });
+
+      test('counts a clip with an autosave copy once', () async {
+        final edited = clip('edited', video: media('VID_edited.mp4', 10));
+        await serviceA.saveClip(edited);
+        await database.clipsDao.upsertClip(
+          id: '${VideoEditorConstants.autoSaveId}:edited',
+          draftId: VideoEditorConstants.autoSaveId,
+          orderIndex: 0,
+          durationMs: edited.duration.inMilliseconds,
+          recordedAt: edited.recordedAt,
+          data: jsonEncode(edited.toJson()),
+          filePath: 'VID_edited.mp4',
+          thumbnailPath: null,
+          ownerPubkey: 'a' * 64,
+        );
+        await serviceA.softDelete('edited');
+
+        expect(
+          await serviceA.trashUsage(),
+          const ClipTrashUsage(clipCount: 1, bytes: 10),
+        );
+      });
+
+      test('empties the trash of every account and keeps what a clip outside '
+          'it uses', () async {
+        final own = media('VID_own.mp4', 10);
+        final other = media('VID_other.mp4', 200);
+        final shared = media('VID_shared.mp4', 3000);
+        await serviceA.saveClip(clip('own', video: own));
+        await serviceB.saveClip(clip('other', video: other));
+        await serviceB.saveClip(clip('other_shared', video: shared));
+        await serviceA.saveClip(clip('kept', video: shared));
+        await serviceA.softDelete('own');
+        await serviceB.softDelete('other');
+        await serviceB.softDelete('other_shared');
+
+        expect(await serviceA.emptyTrashOfAllAccounts(), 3);
+
+        expect(own.existsSync(), isFalse);
+        expect(other.existsSync(), isFalse);
+        expect(shared.existsSync(), isTrue);
+        expect(await serviceB.getTrashedClips(), isEmpty);
+        expect((await serviceA.getAllClips()).map((c) => c.id), ['kept']);
+        expect(await serviceA.trashUsage(), ClipTrashUsage.empty);
+      });
     });
 
     group('purgeOrphanedDraftClips', () {
@@ -908,6 +1151,21 @@ void main() {
             targetAspectRatio: .vertical,
             originalAspectRatio: 9 / 16,
           );
+
+      test(
+        'skips an empty source without spending any decoder calls',
+        () async {
+          final empty = clipWithoutAssets('empty');
+          File(empty.video!.file!.path).createSync();
+          await service.saveClip(empty);
+          await service.recoverMissingAssets(await service.getAllClips());
+          expect(extractor.videoPaths, isEmpty);
+          final remaining = (await service.getAllClips()).single;
+          expect(remaining.assetRecoveryAttempts, 1);
+          expect(remaining.ghostFramePath, isNull);
+          expect(remaining.thumbnailPath, isNull);
+        },
+      );
 
       test(
         'skips a clip whose video file is gone and recovers the rest',
@@ -1129,6 +1387,12 @@ void main() {
 
         final clips = await service.getAllClips();
         expect(clips.map((c) => c.id), ['valid_clip']);
+      });
+
+      test('throws when the library cannot be read', () async {
+        await database.customStatement('DROP TABLE clips');
+
+        await expectLater(service.getAllClips(), throwsA(isA<Exception>()));
       });
     });
 
@@ -2120,6 +2384,12 @@ void main() {
       test('createCategory rejects a blank name', () async {
         expect(await service.createCategory('   '), isNull);
         expect(await service.getCategories(), isEmpty);
+      });
+
+      test('getCategories throws when they cannot be read', () async {
+        await database.customStatement('DROP TABLE clip_categories');
+
+        await expectLater(service.getCategories(), throwsA(isA<Exception>()));
       });
 
       test('renameCategory rejects a blank name', () async {

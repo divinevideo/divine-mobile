@@ -1,6 +1,5 @@
-// ABOUTME: Unit tests for DmVideoSendService orchestration.
-// ABOUTME: Verifies encrypt -> upload -> sendFileMessage order, exact
-// ABOUTME: DmFileMetadata fields, and ciphertext temp-file cleanup.
+// ABOUTME: Unit tests for DmVideoSendService: the upload step (encrypt, upload,
+// ABOUTME: exact DmFileMetadata, ciphertext cleanup) and the publish step.
 
 import 'dart:async';
 import 'dart:io';
@@ -12,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_send_cancellation.dart';
@@ -73,6 +73,10 @@ void main() {
     blossom = _MockBlossomUploadService();
     encryption = _MockDmVideoEncryption();
     tempDir = Directory.systemTemp.createTempSync('dm_video_send_service_test');
+    registerFallbackValue((int _) {});
+    registerFallbackValue((String _) {});
+    registerFallbackValue(<String>[]);
+    registerFallbackValue(<String>{});
     registerFallbackValue(
       const DmFileMetadata(
         fileType: '',
@@ -154,6 +158,33 @@ void main() {
     return sent;
   }
 
+  /// Uploads [videoFile], then publishes the upload to the recipient, the
+  /// way the outbox runs a send that has no kept upload.
+  Future<NIP17SendResult> uploadThenPublish(
+    DmVideoSendService service, {
+    required File videoFile,
+    String? blurhash,
+    String? dimensions,
+    List<List<String>> extraTags = const [],
+    void Function(DmVideoSendPhase phase)? onPhase,
+    void Function(double fraction)? onUploadProgress,
+  }) async {
+    final uploaded = await service.uploadVideo(
+      videoFile: videoFile,
+      mimeType: 'video/mp4',
+      blurhash: blurhash,
+      dimensions: dimensions,
+      onPhase: onPhase,
+      onUploadProgress: onUploadProgress,
+    );
+    return service.publishVideo(
+      recipientPubkey: _recipientPubkey,
+      uploaded: uploaded,
+      extraTags: extraTags,
+      onPhase: onPhase,
+    );
+  }
+
   group(DmVideoSendService, () {
     test(
       'encrypts, uploads, then sends kind 15 with exact metadata and '
@@ -196,11 +227,9 @@ void main() {
           return success;
         });
 
-        final service = createService();
-        final result = await service.sendVideo(
-          recipientPubkey: _recipientPubkey,
+        final result = await uploadThenPublish(
+          createService(),
           videoFile: videoFile,
-          mimeType: 'video/mp4',
           blurhash: 'LEHV6nWB2yk8',
           dimensions: '1080x1920',
         );
@@ -229,16 +258,15 @@ void main() {
         expect(sentMetadata!.blurhash, 'LEHV6nWB2yk8');
         expect(sentMetadata!.thumbnailUrl, isNull);
 
-        // Cleanup is detached from the sent flip; wait for actual file I/O.
+        // The delete is detached from the upload's return; wait for the I/O.
         await ciphertext.deleted.future;
         expect(ciphertext.existsSync(), isFalse);
       },
     );
 
     test(
-      'returns the send result without waiting for the ciphertext delete, so '
-      'the persisted row and the pending bubble cannot render together at '
-      'the handoff',
+      'returns the upload without waiting for the ciphertext delete, so '
+      'publication never waits on file I/O',
       () async {
         final videoFile = File('${tempDir.path}/clip.mp4')
           ..writeAsBytesSync(const [9, 9, 9]);
@@ -268,33 +296,13 @@ void main() {
             url: _fileUrl,
           ),
         );
-        when(
-          () => dmRepository.sendFileMessage(
-            recipientPubkey: any(named: 'recipientPubkey'),
-            fileUrl: any(named: 'fileUrl'),
-            fileMetadata: any(named: 'fileMetadata'),
-            extraTags: any(named: 'extraTags'),
-          ),
-        ).thenAnswer(
-          (_) async => NIP17SendResult.success(
-            rumorEventId: 'rumor-1',
-            messageEventId: 'wrap-1',
-            recipientPubkey: _recipientPubkey,
-          ),
-        );
 
-        final result = await createService()
-            .sendVideo(
-              recipientPubkey: _recipientPubkey,
-              videoFile: videoFile,
-              mimeType: 'video/mp4',
-            )
+        final uploaded = await createService()
+            .uploadVideo(videoFile: videoFile, mimeType: 'video/mp4')
             .timeout(const Duration(seconds: 10));
 
-        expect(result.success, isTrue);
-        // The result came back while the delete is still open: `sendFileMessage`
-        // has committed the message row, and the outbox's sent flip (which
-        // drops the pending bubble) now follows without file I/O in between.
+        expect(uploaded.fileUrl, _fileUrl);
+        // The upload came back while the delete is still open.
         await deleteCalled.future;
         expect(deleteGate.isCompleted, isFalse);
 
@@ -333,10 +341,9 @@ void main() {
         ),
       );
 
-      final result = await createService().sendVideo(
-        recipientPubkey: _recipientPubkey,
+      final result = await uploadThenPublish(
+        createService(),
         videoFile: videoFile,
-        mimeType: 'video/mp4',
         extraTags: const [
           ['divine-clip', 'vertical'],
         ],
@@ -370,20 +377,18 @@ void main() {
           final sent = stubSuccessfulSend(videoFile);
           final readFrom = <String>[];
 
-          final result =
-              await createService(
-                readPreview: (file) async {
-                  readFrom.add(file.path);
-                  return (
-                    blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH',
-                    dimensions: '1080x1920',
-                  );
-                },
-              ).sendVideo(
-                recipientPubkey: _recipientPubkey,
-                videoFile: videoFile,
-                mimeType: 'video/mp4',
-              );
+          final result = await uploadThenPublish(
+            createService(
+              readPreview: (file) async {
+                readFrom.add(file.path);
+                return (
+                  blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH',
+                  dimensions: '1080x1920',
+                );
+              },
+            ),
+            videoFile: videoFile,
+          );
 
           expect(result.success, isTrue);
           expect(readFrom, equals([videoFile.path]));
@@ -402,17 +407,15 @@ void main() {
             onEncrypt: () => order.add('encrypt'),
           );
 
-          final result =
-              await createService(
-                readPreview: (_) async {
-                  order.add('preview');
-                  return (blurhash: null, dimensions: null);
-                },
-              ).sendVideo(
-                recipientPubkey: _recipientPubkey,
-                videoFile: videoFile,
-                mimeType: 'video/mp4',
-              );
+          final result = await uploadThenPublish(
+            createService(
+              readPreview: (_) async {
+                order.add('preview');
+                return (blurhash: null, dimensions: null);
+              },
+            ),
+            videoFile: videoFile,
+          );
 
           expect(result.success, isTrue);
           expect(sent, hasLength(1));
@@ -423,17 +426,15 @@ void main() {
       test('keeps a blurhash and size the caller already has', () async {
         final sent = stubSuccessfulSend(videoFile);
 
-        final result =
-            await createService(
-              readPreview: (_) async =>
-                  (blurhash: 'L00000fQfQfQfQfQfQfQfQfQfQfQ', dimensions: '1x1'),
-            ).sendVideo(
-              recipientPubkey: _recipientPubkey,
-              videoFile: videoFile,
-              mimeType: 'video/mp4',
-              blurhash: 'LEHV6nWB2yk8',
-              dimensions: '1080x1080',
-            );
+        final result = await uploadThenPublish(
+          createService(
+            readPreview: (_) async =>
+                (blurhash: 'L00000fQfQfQfQfQfQfQfQfQfQfQ', dimensions: '1x1'),
+          ),
+          videoFile: videoFile,
+          blurhash: 'LEHV6nWB2yk8',
+          dimensions: '1080x1080',
+        );
 
         expect(result.success, isTrue);
         expect(sent.single.blurhash, 'LEHV6nWB2yk8');
@@ -466,16 +467,14 @@ void main() {
               .setMockMethodCallHandler(channel, null);
         });
 
-        final result =
-            await DmVideoSendService(
-              dmRepository: dmRepository,
-              blossom: blossom,
-              encryption: encryption,
-            ).sendVideo(
-              recipientPubkey: _recipientPubkey,
-              videoFile: videoFile,
-              mimeType: 'video/mp4',
-            );
+        final result = await uploadThenPublish(
+          DmVideoSendService(
+            dmRepository: dmRepository,
+            blossom: blossom,
+            encryption: encryption,
+          ),
+          videoFile: videoFile,
+        );
 
         expect(result.success, isTrue);
         expect(sent.single.blurhash, isNotNull);
@@ -492,8 +491,7 @@ void main() {
             .thenAnswer((_) => encrypted.future);
         final attempt = DmVideoSendCancellation();
         addTearDown(attempt.finish);
-        final result = createService().sendVideo(
-          recipientPubkey: _recipientPubkey,
+        final result = createService().uploadVideo(
           videoFile: video,
           mimeType: 'video/mp4',
           cancellation: attempt,
@@ -514,7 +512,7 @@ void main() {
     );
 
     test(
-      'account loss after upload prevents publication and cleans ciphertext',
+      'account loss during upload ends the upload and cleans ciphertext',
       () async {
         final video = File('${tempDir.path}/switch.mp4');
         final ciphertext = ciphertextFile();
@@ -541,8 +539,7 @@ void main() {
         );
         addTearDown(attempt.finish);
         await expectLater(
-          createService().sendVideo(
-            recipientPubkey: _recipientPubkey,
+          createService().uploadVideo(
             videoFile: video,
             mimeType: 'video/mp4',
             cancellation: attempt,
@@ -578,8 +575,7 @@ void main() {
         });
         final attempt = DmVideoSendCancellation();
         addTearDown(attempt.finish);
-        final result = createService().sendVideo(
-          recipientPubkey: _recipientPubkey,
+        final result = createService().uploadVideo(
           videoFile: video,
           mimeType: 'video/mp4',
           cancellation: attempt,
@@ -614,7 +610,7 @@ void main() {
       },
     );
 
-    test('upload failure skips sendFileMessage and still cleans up', () async {
+    test('upload failure throws, publishes nothing and cleans up', () async {
       final videoFile = File('${tempDir.path}/clip.mp4')
         ..writeAsBytesSync(const [9, 9, 9]);
       final ciphertext = ciphertextFile();
@@ -631,15 +627,15 @@ void main() {
         ),
       );
 
-      final service = createService();
-      final result = await service.sendVideo(
-        recipientPubkey: _recipientPubkey,
-        videoFile: videoFile,
-        mimeType: 'video/mp4',
+      await expectLater(
+        createService().uploadVideo(
+          videoFile: videoFile,
+          mimeType: 'video/mp4',
+        ),
+        throwsA(
+          isA<DmVideoUploadFailed>().having((e) => e.reason, 'reason', 'boom'),
+        ),
       );
-
-      expect(result.success, isFalse);
-      expect(result.error, 'boom');
       verifyNever(
         () => dmRepository.sendFileMessage(
           recipientPubkey: any(named: 'recipientPubkey'),
@@ -651,8 +647,57 @@ void main() {
       expect(ciphertext.existsSync(), isFalse);
     });
 
+    for (final (reason, cause) in [
+      (
+        BlossomUploadFailureReason.network,
+        DmVideoUploadFailureCause.connection,
+      ),
+      (BlossomUploadFailureReason.server, DmVideoUploadFailureCause.server),
+      (
+        BlossomUploadFailureReason.fileTooLarge,
+        DmVideoUploadFailureCause.other,
+      ),
+      (null, DmVideoUploadFailureCause.other),
+    ]) {
+      test('a ${reason?.name ?? 'unclassified'} upload failure has the '
+          '${cause.name} cause', () async {
+        final videoFile = File('${tempDir.path}/clip.mp4')
+          ..writeAsBytesSync(const [9, 9, 9]);
+        final ciphertext = ciphertextFile();
+        final enc = encryptedVideo(ciphertext);
+
+        when(
+          () => encryption.encryptFile(videoFile),
+        ).thenAnswer((_) async => enc);
+        when(
+          () => blossom.uploadEncryptedFile(ciphertextFile: ciphertext),
+        ).thenAnswer(
+          (_) async => BlossomUploadResult(
+            success: false,
+            errorMessage: 'boom',
+            failureReason: reason,
+          ),
+        );
+
+        await expectLater(
+          createService().uploadVideo(
+            videoFile: videoFile,
+            mimeType: 'video/mp4',
+          ),
+          throwsA(
+            isA<DmVideoUploadFailed>().having(
+              (e) => e.cause,
+              'cause',
+              cause,
+            ),
+          ),
+        );
+        await ciphertext.deleted.future;
+      });
+    }
+
     test(
-      'upload reporting success without a videoId fails before sendFileMessage',
+      'upload reporting success without a videoId fails and publishes nothing',
       () async {
         final videoFile = File('${tempDir.path}/clip.mp4')
           ..writeAsBytesSync(const [9, 9, 9]);
@@ -666,15 +711,19 @@ void main() {
           () => blossom.uploadEncryptedFile(ciphertextFile: ciphertext),
         ).thenAnswer((_) async => const BlossomUploadResult(success: true));
 
-        final service = createService();
-        final result = await service.sendVideo(
-          recipientPubkey: _recipientPubkey,
-          videoFile: videoFile,
-          mimeType: 'video/mp4',
+        await expectLater(
+          createService().uploadVideo(
+            videoFile: videoFile,
+            mimeType: 'video/mp4',
+          ),
+          throwsA(
+            isA<DmVideoUploadFailed>().having(
+              (e) => e.reason,
+              'reason',
+              'Encrypted upload failed',
+            ),
+          ),
         );
-
-        expect(result.success, isFalse);
-        expect(result.error, 'Encrypted upload failed');
         verifyNever(
           () => dmRepository.sendFileMessage(
             recipientPubkey: any(named: 'recipientPubkey'),
@@ -721,11 +770,9 @@ void main() {
           );
         });
 
-        final service = createService();
-        final result = await service.sendVideo(
-          recipientPubkey: _recipientPubkey,
+        final result = await uploadThenPublish(
+          createService(),
           videoFile: videoFile,
-          mimeType: 'video/mp4',
         );
 
         expect(result.success, isTrue);
@@ -777,10 +824,9 @@ void main() {
       );
 
       final fractions = <double>[];
-      final result = await createService().sendVideo(
-        recipientPubkey: _recipientPubkey,
+      final result = await uploadThenPublish(
+        createService(),
         videoFile: videoFile,
-        mimeType: 'video/mp4',
         onUploadProgress: fractions.add,
       );
 
@@ -788,7 +834,7 @@ void main() {
       expect(fractions, equals([0.1, 0.55, 1.0]));
     });
 
-    test('reports encrypt, upload, then send phases in order', () async {
+    test('reports encrypt and upload, then send phases in order', () async {
       final videoFile = File('${tempDir.path}/clip.mp4')
         ..writeAsBytesSync(const [9, 9, 9]);
       final ciphertext = ciphertextFile();
@@ -821,15 +867,387 @@ void main() {
 
       final phases = <DmVideoSendPhase>[];
       final service = createService();
-      final result = await service.sendVideo(
-        recipientPubkey: _recipientPubkey,
+      final uploaded = await service.uploadVideo(
         videoFile: videoFile,
         mimeType: 'video/mp4',
         onPhase: phases.add,
       );
 
+      expect(phases, [DmVideoSendPhase.encrypting, DmVideoSendPhase.uploading]);
+      final result = await service.publishVideo(
+        recipientPubkey: _recipientPubkey,
+        uploaded: uploaded,
+        onPhase: phases.add,
+      );
+
       expect(result.success, isTrue);
       expect(phases, DmVideoSendPhase.values);
+    });
+
+    group('uploadVideo', () {
+      test(
+        'returns the file URL and exact metadata without publishing',
+        () async {
+          final videoFile = File('${tempDir.path}/clip.mp4')
+            ..writeAsBytesSync(const [9, 9, 9]);
+          final ciphertext = ciphertextFile();
+          final ciphertextSize = ciphertext.lengthSync();
+          when(
+            () => encryption.encryptFile(videoFile),
+          ).thenAnswer((_) async => encryptedVideo(ciphertext));
+          when(
+            () => blossom.uploadEncryptedFile(ciphertextFile: ciphertext),
+          ).thenAnswer(
+            (_) async => const BlossomUploadResult(
+              success: true,
+              videoId: _ciphertextHash,
+              url: _fileUrl,
+            ),
+          );
+
+          final uploaded = await createService().uploadVideo(
+            videoFile: videoFile,
+            mimeType: 'video/mp4',
+            blurhash: 'LEHV6nWB2yk8',
+            dimensions: '1080x1920',
+          );
+
+          expect(uploaded.fileUrl, _fileUrl);
+          expect(
+            uploaded.fileMetadata,
+            DmFileMetadata(
+              fileType: 'video/mp4',
+              encryptionAlgorithm: 'aes-gcm',
+              decryptionKey: _key,
+              decryptionNonce: _nonce,
+              fileHash: _ciphertextHash,
+              originalFileHash: _plaintextHash,
+              fileSize: ciphertextSize,
+              dimensions: '1080x1920',
+              blurhash: 'LEHV6nWB2yk8',
+            ),
+          );
+          verifyZeroInteractions(dmRepository);
+          await ciphertext.deleted.future;
+        },
+      );
+    });
+
+    group('publishVideo', () {
+      const uploaded = DmVideoUpload(
+        fileUrl: _fileUrl,
+        fileMetadata: DmFileMetadata(
+          fileType: 'video/mp4',
+          encryptionAlgorithm: 'aes-gcm',
+          decryptionKey: _key,
+          decryptionNonce: _nonce,
+          fileHash: _ciphertextHash,
+        ),
+      );
+
+      void stubPublish(NIP17SendResult result) => when(
+        () => dmRepository.sendFileMessage(
+          recipientPubkey: any(named: 'recipientPubkey'),
+          fileUrl: any(named: 'fileUrl'),
+          fileMetadata: any(named: 'fileMetadata'),
+          extraTags: any(named: 'extraTags'),
+        ),
+      ).thenAnswer((_) async => result);
+
+      test(
+        'replays the complete original rumor through the send adapter',
+        () async {
+          final initial = Event(
+            'a' * 64,
+            15,
+            [
+              ['p', _recipientPubkey],
+              ['dm_push_ticket', '1' * 64],
+            ],
+            _fileUrl,
+            createdAt: 1700000000,
+          );
+          final reported = <Event>[];
+          when(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: any(named: 'recipientPubkey'),
+              fileUrl: any(named: 'fileUrl'),
+              fileMetadata: any(named: 'fileMetadata'),
+              extraTags: any(named: 'extraTags'),
+              rumor: any(named: 'rumor'),
+              onRumorCreated: any(named: 'onRumorCreated'),
+            ),
+          ).thenAnswer((invocation) async {
+            final rumor = invocation.namedArguments[#rumor] as Event?;
+            if (rumor != null) {
+              (invocation.namedArguments[#onRumorCreated]
+                      as void Function(Event)?)
+                  ?.call(rumor);
+            }
+            return const NIP17SendResult.failure('relay disconnected');
+          });
+
+          final result = await createService().publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            rumor: initial,
+            onRumorCreated: reported.add,
+          );
+
+          expect(result.error, 'relay disconnected');
+          expect(reported, hasLength(1));
+          expect(reported.single, same(initial));
+        },
+      );
+
+      test(
+        'builds the rumor with the given created_at and reports the one it '
+        'was built with',
+        () async {
+          when(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: any(named: 'recipientPubkey'),
+              fileUrl: any(named: 'fileUrl'),
+              fileMetadata: any(named: 'fileMetadata'),
+              extraTags: any(named: 'extraTags'),
+              createdAt: any(named: 'createdAt'),
+              onRumorCreatedAt: any(named: 'onRumorCreatedAt'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#onRumorCreatedAt]
+                    as void Function(int)?)
+                ?.call(invocation.namedArguments[#createdAt] as int);
+            return const NIP17SendResult.failure('relay rejected');
+          });
+          final reported = <int>[];
+
+          final result = await createService().publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            createdAt: 1700000000,
+            onRumorCreatedAt: reported.add,
+          );
+
+          verify(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: _recipientPubkey,
+              fileUrl: _fileUrl,
+              fileMetadata: uploaded.fileMetadata,
+              createdAt: 1700000000,
+              onRumorCreatedAt: any(named: 'onRumorCreatedAt'),
+            ),
+          ).called(1);
+          expect(result.error, equals('relay rejected'));
+          expect(reported, equals([1700000000]));
+        },
+      );
+
+      test(
+        'publishes a finished upload again without encrypting or uploading',
+        () async {
+          stubPublish(const NIP17SendResult.failure('inbox unreadable'));
+          final service = createService();
+
+          final first = await service.publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+          );
+          final second = await service.publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            extraTags: const [
+              ['divine-clip', 'square'],
+            ],
+          );
+
+          expect(first.success, isFalse);
+          expect(second.success, isFalse);
+          verify(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: _recipientPubkey,
+              fileUrl: _fileUrl,
+              fileMetadata: uploaded.fileMetadata,
+            ),
+          ).called(1);
+          verify(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: _recipientPubkey,
+              fileUrl: _fileUrl,
+              fileMetadata: uploaded.fileMetadata,
+              extraTags: const [
+                ['divine-clip', 'square'],
+              ],
+            ),
+          ).called(1);
+          verifyZeroInteractions(encryption);
+          verifyZeroInteractions(blossom);
+        },
+      );
+
+      test('publishes nothing for an attempt that was cancelled', () async {
+        stubPublish(
+          NIP17SendResult.success(
+            rumorEventId: 'rumor-1',
+            messageEventId: 'wrap-1',
+            recipientPubkey: _recipientPubkey,
+          ),
+        );
+        final attempt = DmVideoSendCancellation()..cancel('expired');
+        addTearDown(attempt.finish);
+        final phases = <DmVideoSendPhase>[];
+
+        await expectLater(
+          createService().publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            onPhase: phases.add,
+            cancellation: attempt,
+          ),
+          throwsA(isA<DmVideoSendCancelled>()),
+        );
+
+        expect(phases, isEmpty);
+        verifyZeroInteractions(dmRepository);
+      });
+
+      test(
+        'starts publication, so a later cancel cannot interrupt it',
+        () async {
+          final published = Completer<NIP17SendResult>();
+          when(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: any(named: 'recipientPubkey'),
+              fileUrl: any(named: 'fileUrl'),
+              fileMetadata: any(named: 'fileMetadata'),
+              extraTags: any(named: 'extraTags'),
+            ),
+          ).thenAnswer((_) => published.future);
+          final attempt = DmVideoSendCancellation();
+          addTearDown(attempt.finish);
+
+          final result = createService().publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            cancellation: attempt,
+          );
+          attempt.cancel('session ended');
+
+          expect(attempt.uploadCancelToken.isCancelled, isFalse);
+          published.complete(
+            NIP17SendResult.success(
+              rumorEventId: 'rumor-1',
+              messageEventId: 'wrap-1',
+              recipientPubkey: _recipientPubkey,
+            ),
+          );
+          expect((await result).success, isTrue);
+        },
+      );
+    });
+
+    group('publishGroupVideo', () {
+      const uploaded = DmVideoUpload(
+        fileUrl: _fileUrl,
+        fileMetadata: DmFileMetadata(
+          fileType: 'video/mp4',
+          encryptionAlgorithm: 'aes-gcm',
+          decryptionKey: _key,
+          decryptionNonce: _nonce,
+          fileHash: _ciphertextHash,
+        ),
+      );
+      const secondMember =
+          '2222222222222222222222222222222222222222222222222222222222222222';
+
+      test('forwards the members that already have it and reports each new '
+          'one', () async {
+        when(
+          () => dmRepository.sendGroupFileMessage(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            fileUrl: any(named: 'fileUrl'),
+            fileMetadata: any(named: 'fileMetadata'),
+            extraTags: any(named: 'extraTags'),
+            createdAt: any(named: 'createdAt'),
+            deliveredPubkeys: any(named: 'deliveredPubkeys'),
+            onDelivered: any(named: 'onDelivered'),
+          ),
+        ).thenAnswer((invocation) async {
+          (invocation.namedArguments[#onDelivered] as void Function(String)?)
+              ?.call(secondMember);
+          return const NIP17SendResult.failure('relay rejected');
+        });
+        final delivered = <String>[];
+        final phases = <DmVideoSendPhase>[];
+
+        final result = await createService().publishGroupVideo(
+          recipientPubkeys: const [_recipientPubkey, secondMember],
+          uploaded: uploaded,
+          createdAt: 1700000000,
+          deliveredPubkeys: const {_recipientPubkey},
+          onDelivered: delivered.add,
+          onPhase: phases.add,
+        );
+
+        verify(
+          () => dmRepository.sendGroupFileMessage(
+            recipientPubkeys: const [_recipientPubkey, secondMember],
+            fileUrl: _fileUrl,
+            fileMetadata: uploaded.fileMetadata,
+            createdAt: 1700000000,
+            deliveredPubkeys: const {_recipientPubkey},
+            onDelivered: any(named: 'onDelivered'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => dmRepository.sendFileMessage(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            fileUrl: any(named: 'fileUrl'),
+            fileMetadata: any(named: 'fileMetadata'),
+          ),
+        );
+        expect(result.error, equals('relay rejected'));
+        expect(delivered, equals([secondMember]));
+        expect(phases, equals([DmVideoSendPhase.sending]));
+      });
+
+      test('does not publish once the attempt was cancelled', () async {
+        final cancellation = DmVideoSendCancellation()..cancel('expired');
+
+        await expectLater(
+          createService().publishGroupVideo(
+            recipientPubkeys: const [_recipientPubkey, secondMember],
+            uploaded: uploaded,
+            cancellation: cancellation,
+          ),
+          throwsA(isA<DmVideoSendCancelled>()),
+        );
+        verifyNever(
+          () => dmRepository.sendGroupFileMessage(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            fileUrl: any(named: 'fileUrl'),
+            fileMetadata: any(named: 'fileMetadata'),
+          ),
+        );
+      });
+    });
+
+    group(DmVideoUpload, () {
+      test('leaves the decryption key and nonce out of toString', () {
+        const uploaded = DmVideoUpload(
+          fileUrl: _fileUrl,
+          fileMetadata: DmFileMetadata(
+            fileType: 'video/mp4',
+            encryptionAlgorithm: 'aes-gcm',
+            decryptionKey: _key,
+            decryptionNonce: _nonce,
+            fileHash: _ciphertextHash,
+          ),
+        );
+
+        expect(uploaded.toString(), contains(_fileUrl));
+        expect(uploaded.toString(), isNot(contains(_key)));
+        expect(uploaded.toString(), isNot(contains(_nonce)));
+      });
     });
   });
 }

@@ -15,13 +15,11 @@ class CommentsList extends StatefulWidget {
   const CommentsList({
     required this.showClassicVineNotice,
     required this.scrollController,
-    this.showVideoReplies = true,
     super.key,
   });
 
   final bool showClassicVineNotice;
   final ScrollController scrollController;
-  final bool showVideoReplies;
 
   @override
   State<CommentsList> createState() => _CommentsListState();
@@ -171,11 +169,11 @@ class _CommentsListState extends State<CommentsList> {
         child: BlocBuilder<CommentsListBloc, CommentsListState>(
           builder: (context, state) {
             if (state.status == CommentsStatus.loading) {
-              return const _LoadingState();
+              return _LoadingState(scrollController: widget.scrollController);
             }
 
             if (state.status == CommentsStatus.failure) {
-              return const _ErrorState();
+              return _ErrorState(scrollController: widget.scrollController);
             }
 
             return BlocSelector<
@@ -204,20 +202,26 @@ class _CommentsListState extends State<CommentsList> {
                     state.awaitsTopRanking(
                       isLoadingVoteTotals: votes.isLoading,
                     )) {
-                  return const _LoadingState();
+                  return _LoadingState(
+                    scrollController: widget.scrollController,
+                  );
                 }
-                final all = state.displayCommentsWith(
+                final displayed = state.displayCommentsWith(
                   upvoteCounts: votes.upvotes,
                   downvoteCounts: votes.downvotes,
                 );
-                final displayed = widget.showVideoReplies
-                    ? all
-                    : all.where((node) => !node.comment.hasVideo).toList();
 
                 _shownIds = [for (final node in displayed) node.comment.id];
                 if (displayed.isEmpty) {
                   return CommentsEmptyState(
                     isClassicVine: widget.showClassicVineNotice,
+                    scrollController: widget.scrollController,
+                  );
+                }
+
+                if (!state.hasDisplayedComments) {
+                  context.read<CommentsListBloc>().add(
+                    const CommentsRowsDisplayed(),
                   );
                 }
 
@@ -332,20 +336,36 @@ class _LoadingMoreIndicator extends StatelessWidget {
 }
 
 class _LoadingState extends StatelessWidget {
-  const _LoadingState();
+  const _LoadingState({required this.scrollController});
+
+  final ScrollController scrollController;
 
   @override
-  Widget build(BuildContext context) => const CommentsSkeletonLoader();
+  Widget build(BuildContext context) =>
+      CommentsSkeletonLoader(scrollController: scrollController);
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState();
+  const _ErrorState({required this.scrollController});
 
+  final ScrollController scrollController;
+
+  // A scroll view on the sheet's controller, filling the area, keeps the
+  // sheet draggable and lets it grow when the composer takes focus.
   @override
-  Widget build(BuildContext context) => Center(
-    child: Text(
-      context.l10n.commentsErrorLoadFailed,
-      style: VineTheme.bodyMediumFont(color: VineTheme.error),
-    ),
+  Widget build(BuildContext context) => CustomScrollView(
+    controller: scrollController,
+    physics: const AlwaysScrollableScrollPhysics(),
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Text(
+            context.l10n.commentsErrorLoadFailed,
+            style: VineTheme.bodyMediumFont(color: VineTheme.error),
+          ),
+        ),
+      ),
+    ],
   );
 }

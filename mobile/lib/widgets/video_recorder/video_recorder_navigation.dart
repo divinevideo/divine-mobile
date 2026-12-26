@@ -13,19 +13,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/collab_room/call/collab_room_call_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/library_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Closes the video recorder.
@@ -68,12 +73,18 @@ void closeVideoRecorder(BuildContext context, WidgetRef ref) {
 /// whose only payload is the clip selection that pinned the aspect ratio in
 /// the first place. An OS kill still leaves the draft intact, which is the
 /// case recovery is for.
-void discardRecorderSession(WidgetRef ref) {
+///
+/// [keepAutosavedDraft] keeps it regardless, for a session that never wrote
+/// to it.
+void discardRecorderSession(
+  WidgetRef ref, {
+  bool keepAutosavedDraft = false,
+}) {
   final isAutosavedDraft = ref.read(videoEditorProvider).isAutosavedDraft;
   runDetached(
     ref
         .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: !isAutosavedDraft),
+        .clearAll(keepAutosavedDraft: keepAutosavedDraft || !isAutosavedDraft),
     'discard recorder session',
     logName: 'VideoRecorderNavigation',
     category: LogCategory.video,
@@ -100,9 +111,12 @@ Future<void> openVideoEditorFromRecorder(
   // handles the event within this tap's microtasks, before the next tap is
   // delivered.
   if (bloc.isClosed || bloc.state.editorNavigationInProgress) return;
+  // Started at the tap, so the editor's `editor_ready` trace also covers the
+  // awaits below.
+  final openRequest = EditorOpenRequest();
   bloc.add(const VideoRecorderEditorNavigationStarted());
   try {
-    await _openVideoEditorFromRecorder(context, ref, bloc);
+    await _openVideoEditorFromRecorder(context, ref, bloc, openRequest);
   } finally {
     bloc.addIfOpen(const VideoRecorderEditorNavigationEnded());
   }
@@ -112,6 +126,7 @@ Future<void> _openVideoEditorFromRecorder(
   BuildContext context,
   WidgetRef ref,
   VideoRecorderBloc bloc,
+  EditorOpenRequest openRequest,
 ) async {
   if (!await _ensureAuthenticatedForRecorderExit(context, ref)) return;
   if (!context.mounted) return;
@@ -175,7 +190,7 @@ Future<void> _openVideoEditorFromRecorder(
   bloc.add(const VideoRecorderRecordingLockedForNavigation());
 
   final navigation = recorderMode.hasVideoEditor
-      ? const VideoEditorRouteData().push<void>(context)
+      ? VideoEditorRouteData($extra: openRequest).push<void>(context)
       : const VideoMetadataRouteData().push<void>(context);
 
   // A route popped during its entrance animation never covers the recorder, so
@@ -193,6 +208,10 @@ Future<void> _openVideoEditorFromRecorder(
 
   await navigation;
   if (!context.mounted || bloc.isClosed) return;
+  // A room part's editor brought the room's call back, which holds the
+  // microphone the camera is about to open.
+  await stepAsideCollabRoomPartCall(ref);
+  if (!context.mounted || bloc.isClosed) return;
   bloc.add(const VideoRecorderInitializeRequested());
 }
 
@@ -203,6 +222,11 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return;
 
   final bloc = context.read<VideoRecorderBloc>();
+
+  // Remember the entry restrictions even if the Library resets the editor.
+  final includeSeries =
+      ref.read(videoReplyContextProvider) == null &&
+      ref.read(videoEditorProvider.notifier).challengeContext == null;
 
   // Scope the library to the current mode's clip type. A recording session is
   // one mode from the moment it starts, and a clip of the other kind pulled in
@@ -238,7 +262,12 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
   // offer it back here — the recorder stays mounted throughout, so its own
   // check never re-runs and the session would otherwise only resurface on the
   // next app start.
-  await offerAutosavedSession(context, ref, openEditorOnRestore: false);
+  await offerAutosavedSession(
+    context,
+    ref,
+    openEditorOnRestore: false,
+    includeSeries: includeSeries,
+  );
 }
 
 /// Offers the autosaved session back when the recorder is holding no clips.
@@ -256,9 +285,18 @@ Future<void> offerAutosavedSession(
   BuildContext context,
   WidgetRef ref, {
   required bool openEditorOnRestore,
+  bool includeSeries = true,
 }) async {
   final draft = await findOfferableAutosavedDraft(ref);
-  if (draft == null || !context.mounted) return;
+  // A 60s recording that is a reply cannot be posted, so it is not offered.
+  if (draft == null ||
+      !context.mounted ||
+      (draft.postsAsSeries &&
+          (!includeSeries ||
+              draft.videoReplyContext != null ||
+              ref.read(videoReplyContextProvider) != null))) {
+    return;
+  }
 
   Log.info(
     '📹 Found valid autosaved draft',
@@ -270,6 +308,7 @@ Future<void> offerAutosavedSession(
   // restore or discard runs, and a pop after that would close the recorder.
   var offerOpen = true;
   var actionStarted = false;
+  final recorder = context.read<VideoRecorderBloc>();
   void closeOffer() {
     if (offerOpen && context.mounted) context.pop();
   }
@@ -278,58 +317,83 @@ Future<void> offerAutosavedSession(
     if (actionStarted) return;
     actionStarted = true;
     runDetached(
-      action(),
+      showWithRemoteRecordPaused(recorder, action),
       description,
       logName: 'VideoRecorderNavigation',
       category: LogCategory.video,
     );
   }
 
-  await VineBottomSheetPrompt.show(
-    context: context,
-    sticker: .videoClapBoard,
-    title: context.l10n.videoRecorderAutosaveFoundTitle,
-    subtitle: context.l10n.videoRecorderAutosaveFoundSubtitle,
-    primaryButtonText: context.l10n.videoRecorderAutosaveContinueButton,
-    onPrimaryPressed: () => runOnce(() async {
-      final restoreSuccessful = await ref
-          .read(videoEditorProvider.notifier)
-          .restoreDraft();
+  // The offer opens over the live preview, often while the camera is still
+  // starting, so a volume key press would otherwise start a take behind it.
+  await showWithRemoteRecordPaused(
+    recorder,
+    () => VineBottomSheetPrompt.show<void>(
+      context: context,
+      sticker: .videoClapBoard,
+      title: context.l10n.videoRecorderAutosaveFoundTitle,
+      subtitle: context.l10n.videoRecorderAutosaveFoundSubtitle,
+      primaryButtonText: context.l10n.videoRecorderAutosaveContinueButton,
+      onPrimaryPressed: () => runOnce(() async {
+        final restoreSuccessful = await ref
+            .read(videoEditorProvider.notifier)
+            .restoreDraft();
 
-      if (!context.mounted) return;
-      // Dismissing the offer while it restored leaves the user on the recorder
-      // with the restored clips, rather than carrying them into the editor.
-      final continueToEditor = openEditorOnRestore && offerOpen;
-      closeOffer();
+        if (!context.mounted) return;
+        // Dismissing the offer while it restored leaves the user on the
+        // recorder with the restored clips, rather than carrying them into
+        // the editor.
+        final continueToEditor = openEditorOnRestore && offerOpen;
+        closeOffer();
 
-      if (!restoreSuccessful) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            context.l10n.videoRecorderAutosaveRestoreFailure,
-            error: true,
-          ),
-        );
-        return;
-      }
+        if (!restoreSuccessful) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            DivineSnackbarContainer.snackBar(
+              context.l10n.videoRecorderAutosaveRestoreFailure,
+              error: true,
+            ),
+          );
+          return;
+        }
 
-      // Match the restored clips' aspect ratio so the user can't mix ratios on
-      // subsequent recordings. The legacy restoreDraft set this on the recorder
-      // directly; with the bloc the View owns the cross-feature dispatch.
-      final clips = ref.read(clipManagerProvider).clips;
-      if (clips.isNotEmpty) {
-        context.read<VideoRecorderBloc>().add(
-          VideoRecorderAspectRatioSet(clips.first.targetAspectRatio),
-        );
-      }
+        // Match the restored clips' aspect ratio so the user can't mix ratios
+        // on subsequent recordings. The legacy restoreDraft set this on the
+        // recorder directly; with the bloc the View owns the cross-feature
+        // dispatch.
+        final clipState = ref.read(clipManagerProvider);
+        final clips = clipState.clips;
+        if (clips.isNotEmpty) {
+          context.read<VideoRecorderBloc>().add(
+            VideoRecorderAspectRatioSet(clips.first.targetAspectRatio),
+          );
+        }
+        // A saved camera preference must not change how the recovered
+        // draft posts when the camera reinitializes after the editor.
+        if (clipState.postsAsSeries ||
+            recorder.state.recorderMode == VideoRecorderMode.sixtySeconds) {
+          recorder.add(
+            VideoRecorderSessionModeRestored(
+              clipState.postsAsSeries
+                  ? VideoRecorderMode.sixtySeconds
+                  : VideoRecorderMode.capture,
+            ),
+          );
+        }
 
-      if (!continueToEditor) return;
-      await openVideoEditorFromRecorder(context, ref);
-    }, 'restore autosaved recorder draft'),
-    secondaryButtonText: context.l10n.videoRecorderAutosaveDiscardButton,
-    onSecondaryPressed: () => runOnce(() async {
-      await ref.read(videoEditorProvider.notifier).removeAutosavedDraft();
-      closeOffer();
-    }, 'discard autosaved recorder draft'),
+        if (!continueToEditor) return;
+        await openVideoEditorFromRecorder(context, ref);
+      }, 'restore autosaved recorder draft'),
+      secondaryButtonText: context.l10n.videoRecorderAutosaveDiscardButton,
+      onSecondaryPressed: () => runOnce(() async {
+        await ref.read(videoEditorProvider.notifier).removeAutosavedDraft();
+        // The library lists the autosaved session's clips, and the discard
+        // deleted the ones only it held, files included. The library button
+        // loaded its preview before the offer opened, possibly from one of
+        // them.
+        recorder.addIfOpen(const VideoRecorderLibraryChanged());
+        closeOffer();
+      }, 'discard autosaved recorder draft'),
+    ),
   );
   offerOpen = false;
 }

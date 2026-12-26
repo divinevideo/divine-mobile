@@ -2,10 +2,14 @@ package co.openvine.publishing_suggestions
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.google.android.gms.tasks.Task
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.Content
 import com.google.mlkit.genai.prompt.generateContentRequest
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -16,8 +20,46 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** At most this many frames are labeled in one request. */
+private const val MAX_LABELED_FRAMES = 6
+
+/** Labels below this confidence are left out. */
+private const val MIN_LABEL_CONFIDENCE = 0.3f
+
+/** At most this many labels per frame, most confident first. */
+private const val MAX_LABELS_PER_FRAME = 10
+
+/**
+ * Each frame's labels from ML Kit's on-device image classifier, as channel
+ * maps with `label` and `confidence`. The model comes from Google Play
+ * services, so a device without them labels nothing.
+ */
+internal suspend fun deviceFrameLabels(frames: List<Bitmap>): List<Map<String, Any>> {
+    val labeler = ImageLabeling.getClient(
+        ImageLabelerOptions.Builder().setConfidenceThreshold(MIN_LABEL_CONFIDENCE).build(),
+    )
+    try {
+        return frames.flatMap { bitmap ->
+            labeler.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
+                .sortedByDescending { it.confidence }
+                .take(MAX_LABELS_PER_FRAME)
+                .map { mapOf("label" to it.text, "confidence" to it.confidence.toDouble()) }
+        }
+    } finally {
+        labeler.close()
+    }
+}
+
+private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+    addOnSuccessListener { continuation.resume(it) }
+    addOnFailureListener { continuation.resumeWithException(it) }
+}
 
 /** Device model lifetime is independent of the Flutter method channel. */
 internal interface PublishingModel : AutoCloseable {
@@ -44,9 +86,10 @@ private class DevicePublishingModel : PublishingModel {
 
 /** Each instance owns its cancellable on-device model session. */
 class PublishingSuggestionsPlugin internal constructor(
+    private val labelFrames: suspend (List<Bitmap>) -> List<Map<String, Any>> = ::deviceFrameLabels,
     private val createModel: () -> PublishingModel,
 ) : FlutterPlugin, MethodChannel.MethodCallHandler {
-    constructor() : this({ DevicePublishingModel() })
+    constructor() : this(createModel = { DevicePublishingModel() })
 
     private lateinit var channel: MethodChannel
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -68,6 +111,11 @@ class PublishingSuggestionsPlugin internal constructor(
             generation?.cancel()
             generation = null
             result.success(null)
+            return
+        }
+        // The image classifier needs neither the language model nor English.
+        if (call.method == "labels") {
+            label(call.argument<List<ByteArray>>("frames").orEmpty(), ReplyOnce(result))
             return
         }
         if (call.method !in setOf("capabilities", "prepare", "generate")) {
@@ -132,6 +180,24 @@ class PublishingSuggestionsPlugin internal constructor(
         // Complete that original channel call too; the gate prevents two replies.
         job.invokeOnCompletion { if (it != null) reply.unavailable() }
         if (call.method == "generate" || call.method == "prepare") generation = job
+    }
+
+    private fun label(frames: List<ByteArray>, reply: ReplyOnce) {
+        scope.launch {
+            val bitmaps = mutableListOf<Bitmap>()
+            try {
+                // Decoded like generate's frames: a few small JPEGs.
+                frames.take(MAX_LABELED_FRAMES).forEach { bytes ->
+                    bitmaps.add(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: error("Invalid frame"))
+                }
+                reply.success(labelFrames(bitmaps))
+            } catch (_: Exception) {
+                reply.unavailable()
+            } finally {
+                bitmaps.forEach { it.recycle() }
+            }
+        }
     }
 
     private class ReplyOnce(private val result: MethodChannel.Result) {

@@ -4,9 +4,8 @@
 import 'dart:async';
 
 import 'package:analytics/analytics.dart';
-import 'package:bloc_test/bloc_test.dart';
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -14,6 +13,8 @@ import 'package:openvine/blocs/user_search/user_search_bloc.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:user_ranking/user_ranking.dart';
+
+import '../../helpers/fake_clock.dart';
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
@@ -67,8 +68,10 @@ void main() {
       Duration? searchTimeout = const Duration(seconds: 20),
       String? excludedPubkey,
       UserRankingSignalsLoader? rankingSignalsLoader,
+      bool clearResultsOnNewQuery = false,
     }) => UserSearchBloc(
       profileRepository: mockProfileRepository,
+      clearResultsOnNewQuery: clearResultsOnNewQuery,
       searchTimeout: searchTimeout,
       excludedPubkey: excludedPubkey,
       rankingSignalsLoader: rankingSignalsLoader,
@@ -1599,8 +1602,13 @@ void main() {
         },
         build: () =>
             createBloc(searchTimeout: const Duration(milliseconds: 10)),
-        act: (bloc) => bloc.add(const UserSearchQueryChanged('slow')),
-        wait: const Duration(milliseconds: 500),
+        act: (bloc) async {
+          final completed = bloc.stream.firstWhere(
+            (state) => state.status == UserSearchStatus.success,
+          );
+          bloc.add(const UserSearchQueryChanged('slow'));
+          await completed;
+        },
         expect: () => [
           const UserSearchState(
             status: UserSearchStatus.loading,
@@ -1991,39 +1999,23 @@ void main() {
           });
         });
 
-        // Not on the fake clock: `asyncMap` finishes cancelling on the real
-        // microtask queue, so under `fakeAsync` the failure never gets through.
-        test('drops a failure that arrives after the clear', () async {
-          final started = Completer<void>();
-          final bloc = UserSearchBloc(
-            profileRepository: mockProfileRepository,
-            searchTimeout: null,
-            searchRunner:
-                ({
-                  required query,
-                  required limit,
-                  required sortBy,
-                  required hasVideos,
-                  required boostPubkeys,
-                  required cancellationToken,
-                }) {
-                  started.complete();
-                  return (streams[query] =
-                          StreamController<ProgressiveSearchResult>())
-                      .stream;
-                },
-          );
-          addTearDown(bloc.close);
-          bloc.add(const UserSearchQueryChanged('zz'));
-          await started.future.timeout(const Duration(seconds: 5));
-
-          bloc.add(const UserSearchCleared());
-          await pumpEventQueue();
-          streams['zz']!.addError(Exception('offline'));
-          await pumpEventQueue();
-
-          expect(bloc.state, const UserSearchState());
-        });
+        blocTest<UserSearchBloc, UserSearchState>(
+          'drops a failure that arrives after the clear',
+          build: createHeldBloc,
+          act: (bloc) async {
+            bloc.add(const UserSearchQueryChanged('zz'));
+            await bloc.stream.firstWhere((state) => state.query == 'zz');
+            bloc.add(const UserSearchCleared());
+            await bloc.stream.firstWhere((state) => state.query.isEmpty);
+            streams['zz']!.addError(Exception('offline'));
+          },
+          // Without a wait the test ends before the failure reaches the bloc.
+          wait: const Duration(milliseconds: 400),
+          expect: () => [
+            isA<UserSearchState>().having((s) => s.query, 'query', 'zz'),
+            const UserSearchState(),
+          ],
+        );
 
         test('starts no search when cleared before the debounce ends', () {
           fakeAsync((async) {
@@ -2401,6 +2393,91 @@ void main() {
                 'stale results still in state',
                 hasLength(1),
               ),
+        ],
+      );
+    });
+
+    group('clearResultsOnNewQuery', () {
+      const debounceDuration = Duration(milliseconds: 400);
+
+      void stubAlice() {
+        when(
+          () => mockProfileRepository.searchUsersProgressive(
+            query: 'alice',
+            limit: any(named: 'limit'),
+            sortBy: any(named: 'sortBy'),
+            hasVideos: any(named: 'hasVideos'),
+          ),
+        ).thenAnswer(
+          (_) => progressive([createTestProfile('a' * 64, 'Alice')]),
+        );
+      }
+
+      Future<void> searchAlice(UserSearchBloc bloc) async {
+        final first = bloc.stream.firstWhere(
+          (s) => s.query == 'alice' && s.status == UserSearchStatus.success,
+        );
+        bloc.add(const UserSearchQueryChanged('alice'));
+        await first.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => fail('search for alice never succeeded'),
+        );
+      }
+
+      blocTest<UserSearchBloc, UserSearchState>(
+        'drops previous results while a new query loads and fails with none',
+        setUp: () {
+          stubAlice();
+          when(
+            () => mockProfileRepository.searchUsersProgressive(
+              query: 'error',
+              limit: any(named: 'limit'),
+              sortBy: any(named: 'sortBy'),
+              hasVideos: any(named: 'hasVideos'),
+            ),
+          ).thenAnswer(
+            (_) => Stream<ProgressiveSearchResult>.error(
+              Exception('Network error'),
+            ),
+          );
+        },
+        build: () => createBloc(clearResultsOnNewQuery: true),
+        act: (bloc) async {
+          await searchAlice(bloc);
+          bloc.add(const UserSearchQueryChanged('error'));
+        },
+        skip: 3,
+        wait: debounceDuration,
+        expect: () => [
+          isA<UserSearchState>()
+              .having((s) => s.status, 'status', UserSearchStatus.loading)
+              .having((s) => s.query, 'query', 'error')
+              .having((s) => s.results, 'results', isEmpty)
+              .having((s) => s.resultCount, 'resultCount', isNull),
+          isA<UserSearchState>()
+              .having((s) => s.status, 'status', UserSearchStatus.failure)
+              .having((s) => s.results, 'results', isEmpty),
+        ],
+        errors: () => [isA<Exception>()],
+      );
+
+      blocTest<UserSearchBloc, UserSearchState>(
+        'keeps results when the same query runs again',
+        setUp: stubAlice,
+        build: () => createBloc(clearResultsOnNewQuery: true),
+        act: (bloc) async {
+          await searchAlice(bloc);
+          bloc.add(const UserSearchQueryChanged('alice'));
+        },
+        skip: 3,
+        wait: debounceDuration,
+        expect: () => [
+          isA<UserSearchState>()
+              .having((s) => s.status, 'status', UserSearchStatus.loading)
+              .having((s) => s.results, 'results', hasLength(1)),
+          isA<UserSearchState>()
+              .having((s) => s.status, 'status', UserSearchStatus.success)
+              .having((s) => s.results, 'results', hasLength(1)),
         ],
       );
     });
@@ -2887,8 +2964,13 @@ void main() {
         },
         build: () =>
             createBloc(searchTimeout: const Duration(milliseconds: 10)),
-        act: (bloc) => bloc.add(const UserSearchQueryChanged('unreachable')),
-        wait: const Duration(milliseconds: 500),
+        act: (bloc) async {
+          final completed = bloc.stream.firstWhere(
+            (state) => state.status == UserSearchStatus.success,
+          );
+          bloc.add(const UserSearchQueryChanged('unreachable'));
+          await completed;
+        },
         verify: (bloc) {
           expect(bloc.state.status, UserSearchStatus.success);
           expect(bloc.state.results, isEmpty);

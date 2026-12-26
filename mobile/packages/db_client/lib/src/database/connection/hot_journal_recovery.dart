@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:db_client/src/database/connection/database_integrity.dart';
 import 'package:db_client/src/database/connection/database_sidecars.dart';
 import 'package:db_client/src/database/connection/hot_journal_recovery_models.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/common.dart' show CommonDatabase;
 import 'package:sqlite3/sqlite3.dart';
@@ -22,10 +23,14 @@ const _snapshotDirectorySuffix = '.hot_journal_snapshot';
 // The directory beside a database that holds the copy a failed replay is
 // being put back from. It is there from the moment that restore begins until
 // both files are back, so a copy found in it means a restore is unfinished.
-const _restoreDirectorySuffix = '.hot_journal_restore';
+@visibleForTesting
+const hotJournalRestoreDirectorySuffix = '.hot_journal_restore';
 
-const _snapshotDatabaseName = 'database';
-const _snapshotJournalName = 'journal';
+@visibleForTesting
+const hotJournalSnapshotDatabaseName = 'database';
+
+@visibleForTesting
+const hotJournalSnapshotJournalName = 'journal';
 
 // TODO(any): Stop reading the temp directory once no supported build makes
 // its copy there. This prefix, [_restoreMarkerName], [_restoreMarker],
@@ -182,7 +187,12 @@ Directory _snapshotDirectory(String databasePath) =>
 
 /// Where the copy of [databasePath] sits while it is being put back.
 Directory _restoreDirectory(String databasePath) =>
-    Directory('$databasePath$_restoreDirectorySuffix');
+    Directory('$databasePath$hotJournalRestoreDirectorySuffix');
+
+/// Whether an unfinished restore holds the database at [databasePath].
+bool hasUnfinishedHotJournalDatabaseRestore(String databasePath) => File(
+  p.join(_restoreDirectory(databasePath).path, hotJournalSnapshotDatabaseName),
+).existsSync();
 
 /// Puts back whatever is left in the restore directory of [databasePath],
 /// then removes the directory. Returns whether anything was left in it.
@@ -206,14 +216,14 @@ bool _finishRestore(String databasePath) {
       for (final entry in directory.listSync(followLinks: false))
         p.basename(entry.path),
     };
-    if (left.contains(_snapshotJournalName)) {
+    if (left.contains(hotJournalSnapshotJournalName)) {
       File(
-        p.join(directory.path, _snapshotJournalName),
+        p.join(directory.path, hotJournalSnapshotJournalName),
       ).renameSync('$databasePath$rollbackJournalSuffix');
     }
-    if (left.contains(_snapshotDatabaseName)) {
+    if (left.contains(hotJournalSnapshotDatabaseName)) {
       File(
-        p.join(directory.path, _snapshotDatabaseName),
+        p.join(directory.path, hotJournalSnapshotDatabaseName),
       ).renameSync(databasePath);
     }
   } on FileSystemException catch (error) {
@@ -223,8 +233,8 @@ bool _finishRestore(String databasePath) {
     );
   }
   _deleteCopyDirectory(directory);
-  return left.contains(_snapshotJournalName) ||
-      left.contains(_snapshotDatabaseName);
+  return left.contains(hotJournalSnapshotJournalName) ||
+      left.contains(hotJournalSnapshotDatabaseName);
 }
 
 /// Deletes the copies that interrupted recoveries left behind.
@@ -448,8 +458,10 @@ class _HotJournalSnapshot {
         }
         final snapshot = _HotJournalSnapshot._(
           directory: directory,
-          database: File(p.join(directory.path, _snapshotDatabaseName)),
-          journal: File(p.join(directory.path, _snapshotJournalName)),
+          database: File(
+            p.join(directory.path, hotJournalSnapshotDatabaseName),
+          ),
+          journal: File(p.join(directory.path, hotJournalSnapshotJournalName)),
         );
         // The system may clear files out of the temp directory. A snapshot
         // that lost one cannot be put back, and must not stop every launch.
@@ -478,10 +490,10 @@ class _HotJournalSnapshot {
         directory: directory,
         database: File(
           databasePath,
-        ).copySync(p.join(directory.path, _snapshotDatabaseName)),
+        ).copySync(p.join(directory.path, hotJournalSnapshotDatabaseName)),
         journal: File(
           '$databasePath$rollbackJournalSuffix',
-        ).copySync(p.join(directory.path, _snapshotJournalName)),
+        ).copySync(p.join(directory.path, hotJournalSnapshotJournalName)),
       );
     } on Object {
       _deleteCopyDirectory(directory);

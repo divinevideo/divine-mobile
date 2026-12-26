@@ -37,16 +37,26 @@ class OthersFollowersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
     final profileRepository = ref.watch(profileRepositoryProvider);
 
     return MultiBlocProvider(
       providers: [
+        // Re-created when the viewer changes, so a viewer that arrives after
+        // mount still reaches the bloc that filters by it.
         BlocProvider(
+          key: ValueKey((
+            followRepository,
+            blocklistRepository,
+            currentUserPubkey,
+            pubkey,
+          )),
           create: (_) => OthersFollowersBloc(
             followRepository: followRepository,
             contentBlocklistRepository: blocklistRepository,
-            currentUserPubkey: nostrClient.publicKey,
+            currentUserPubkey: currentUserPubkey,
           )..add(OthersFollowersListLoadRequested(pubkey)),
         ),
         BlocProvider(
@@ -134,22 +144,18 @@ class _OthersFollowersView extends ConsumerWidget {
                 child: BrandedLoadingIndicator(),
               ),
               OthersFollowersStatus.loading when showFollowersList =>
-                LoadingOverlay(
-                  isLoading: state.isRefreshing,
-                  child: _FollowersListBody(
-                    followers: state.followersPubkeys,
-                    targetPubkey: pubkey,
-                  ),
+                _FollowersListBody(
+                  followers: state.followersPubkeys,
+                  targetPubkey: pubkey,
+                  isRefreshing: state.isRefreshing,
                 ),
               OthersFollowersStatus.loading => const Center(
                 child: BrandedLoadingIndicator(),
               ),
-              OthersFollowersStatus.success => LoadingOverlay(
-                isLoading: state.isRefreshing,
-                child: _FollowersListBody(
-                  followers: state.followersPubkeys,
-                  targetPubkey: pubkey,
-                ),
+              OthersFollowersStatus.success => _FollowersListBody(
+                followers: state.followersPubkeys,
+                targetPubkey: pubkey,
+                isRefreshing: state.isRefreshing,
               ),
               OthersFollowersStatus.failure => _FollowersErrorBody(
                 onRetry: () {
@@ -176,19 +182,28 @@ class _FollowersListBody extends StatelessWidget {
   const _FollowersListBody({
     required this.followers,
     required this.targetPubkey,
+    required this.isRefreshing,
   });
 
   final List<String> followers;
   final String targetPubkey;
 
+  /// Whether the list is being refreshed in the background. The list draws
+  /// one progress bar for this and for a running search.
+  final bool isRefreshing;
+
   @override
   Widget build(BuildContext context) {
     if (followers.isEmpty) {
-      return const _FollowersEmptyState();
+      return LoadingOverlay(
+        isLoading: isRefreshing,
+        child: const _FollowersEmptyState(),
+      );
     }
 
     return SearchableFollowList(
       pubkeys: followers,
+      isRefreshing: isRefreshing,
       onRefresh: () async {
         context.read<OthersFollowersBloc>().add(
           OthersFollowersListLoadRequested(targetPubkey, forceRefresh: true),

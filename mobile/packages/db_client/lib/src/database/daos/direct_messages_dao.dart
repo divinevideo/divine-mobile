@@ -5,6 +5,7 @@
 
 import 'package:db_client/db_client.dart';
 import 'package:db_client/src/database/daos/held_pool_wraps.dart';
+import 'package:db_client/src/database/daos/outgoing_wrap_status_parser.dart';
 import 'package:drift/drift.dart';
 
 part 'direct_messages_dao.g.dart';
@@ -32,10 +33,187 @@ enum DmDedupCounterpart {
   unconstrained,
 }
 
+/// What the local outbox and verified recipient acknowledgment establish.
+enum DmDeliveryState {
+  /// Queued or retrying, including after a failure caused by being offline.
+  queued,
+
+  /// A fallback-pool relay holds the wrap while the recipient's inbox is
+  /// unreadable.
+  held,
+
+  /// The recipient's route accepted the wrap in this environment.
+  accepted,
+
+  /// The last attempt failed and may be retried.
+  failed,
+
+  /// Stopped, blocked, or neither a live outbox row nor an acceptance mark.
+  cancelled,
+}
+
+/// Minimal routing evidence read atomically for a single account and wrap.
+typedef DmWrapRecord = ({
+  bool hasLedger,
+  bool hasAlias,
+  String? messageId,
+  String? conversationId,
+  String? sender,
+  String? participantsJson,
+  bool isDeleted,
+  bool isHidden,
+  bool hasSent,
+});
+
 @DriftAccessor(tables: [DirectMessages])
 class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     with _$DirectMessagesDaoMixin {
   DirectMessagesDao(super.attachedDatabase);
+
+  /// Records that the recipient's route accepted [rumorId] in [environment].
+  ///
+  /// Marks the sender's own row for the rumor, including a self-copy that
+  /// history sync inserted before this device's publish settled.
+  Future<void> markRecipientAccepted({
+    required String ownerPubkey,
+    required String rumorId,
+    required String environment,
+  }) async {
+    await (update(directMessages)..where(
+          (row) =>
+              row.ownerPubkey.equals(ownerPubkey) &
+              row.senderPubkey.equals(ownerPubkey) &
+              row.id.equals(rumorId),
+        ))
+        .write(
+          DirectMessagesCompanion(
+            recipientAcceptedEnvironment: Value(environment),
+          ),
+        );
+  }
+
+  /// Emits the [DmDeliveryState] of [rumorId] for [ownerPubkey] in
+  /// [environment], and again each time it changes.
+  ///
+  /// Reads both tables in one SQLite snapshot, so the transition that removes
+  /// a completed 1:1 outbox row and marks its local message is seen at once.
+  ///
+  /// Emits an [UnknownOutgoingWrapStatusException] error when the outbox row
+  /// carries a recipient status this build does not know, rather than
+  /// guessing a state for it.
+  Stream<DmDeliveryState> watchDeliveryState({
+    required String ownerPubkey,
+    required String rumorId,
+    required String? environment,
+  }) {
+    final query = customSelect(
+      '''
+      SELECT o.recipient_wrap_status AS status, o.recipient_wrap_event_id AS held,
+             o.recipient_wrap_last_error AS error,
+             EXISTS (SELECT 1 FROM direct_messages m
+                      WHERE m.owner_pubkey = ?1 AND m.id = ?2 AND m.sender_pubkey = ?1
+                        AND m.is_deleted = 0 AND m.recipient_accepted_environment = ?3) AS accepted
+        FROM (SELECT 1)
+        LEFT JOIN outgoing_dms o ON o.owner_pubkey = ?1 AND o.id = ?2
+              AND (o.environment IS NULL OR o.environment = ?3)
+      ''',
+      variables: [
+        Variable.withString(ownerPubkey),
+        Variable.withString(rumorId),
+        Variable.withString(environment ?? ''),
+      ],
+      readsFrom: {directMessages, attachedDatabase.outgoingDms},
+    );
+    return query.watchSingle().map((row) {
+      final rawStatus = row.readNullable<String>('status');
+      final status = rawStatus == null
+          ? null
+          : parseOutgoingWrapStatus(rawStatus);
+      final accepted = row.read<bool>('accepted');
+      final held = row.readNullable<String>('held') != null;
+      return switch (status) {
+        null => accepted ? DmDeliveryState.accepted : DmDeliveryState.cancelled,
+        OutgoingWrapStatus.blocked ||
+        OutgoingWrapStatus.cancelled ||
+        OutgoingWrapStatus.withheld => DmDeliveryState.cancelled,
+        OutgoingWrapStatus.sent => DmDeliveryState.accepted,
+        OutgoingWrapStatus.pending ||
+        OutgoingWrapStatus.failed when accepted => DmDeliveryState.accepted,
+        OutgoingWrapStatus.pending ||
+        OutgoingWrapStatus.failed when held => DmDeliveryState.held,
+        OutgoingWrapStatus.pending => DmDeliveryState.queued,
+        // Matches the exact stored text of `outgoingDmOfflineError`: that
+        // failure is still queued, waiting for a relay route.
+        OutgoingWrapStatus.failed
+            when row.readNullable<String>('error') == outgoingDmOfflineError =>
+          DmDeliveryState.queued,
+        OutgoingWrapStatus.failed => DmDeliveryState.failed,
+      };
+    }).distinct();
+  }
+
+  /// Reads the message, verified alias, and room eligibility in one snapshot.
+  /// A legacy ledger row settles the wait but never resolves a target.
+  Stream<DmWrapRecord> watchWrapTarget({
+    required String ownerPubkey,
+    required String giftWrapId,
+  }) {
+    if (ownerPubkey.isEmpty) {
+      throw ArgumentError.value(ownerPubkey, 'ownerPubkey');
+    }
+    final db = attachedDatabase;
+    return customSelect(
+          '''
+      WITH ledger AS (
+        SELECT verified_message_id FROM processed_gift_wraps
+        WHERE owner_pubkey = ?1 AND gift_wrap_id = ?2
+      ), target AS (
+        SELECT id FROM direct_messages WHERE owner_pubkey = ?1 AND gift_wrap_id = ?2
+        UNION ALL SELECT verified_message_id FROM ledger
+      )
+      SELECT EXISTS(SELECT 1 FROM processed_gift_wraps WHERE owner_pubkey IN (?1, '')
+                    AND gift_wrap_id = ?2) AS has_ledger,
+             EXISTS(SELECT 1 FROM ledger WHERE verified_message_id IS NOT NULL) AS has_alias,
+             m.id, m.conversation_id, m.sender_pubkey, m.is_deleted,
+             c.participant_pubkeys, c.current_user_has_sent,
+             (c.id IS NULL OR c.is_dismissed OR m.id = m.gift_wrap_id OR m.message_kind NOT IN (14, 15)
+              OR r.removed_at >= m.created_at OR (c.is_group AND r.removed_at IS NOT NULL
+                AND (r.rejoined_at IS NULL OR r.rejoined_at > m.created_at))
+              OR EXISTS(SELECT 1 FROM removed_message_ids WHERE owner_pubkey = ?1 AND rumor_id = m.id)
+             ) AS hidden
+      FROM (SELECT 1)
+      LEFT JOIN direct_messages m ON m.owner_pubkey = ?1 AND m.id = (SELECT id FROM target LIMIT 1)
+      LEFT JOIN conversations c ON c.owner_pubkey = ?1 AND c.id = m.conversation_id
+      LEFT JOIN removed_conversations r ON r.owner_pubkey = ?1 AND r.conversation_id = m.conversation_id
+      ''',
+          variables: [
+            Variable.withString(ownerPubkey),
+            Variable.withString(giftWrapId),
+          ],
+          readsFrom: {
+            directMessages,
+            db.conversations,
+            db.processedGiftWraps,
+            db.removedMessageIds,
+            db.removedConversations,
+          },
+        )
+        .watchSingle()
+        .map(
+          (row) => (
+            hasLedger: row.read<bool>('has_ledger'),
+            hasAlias: row.read<bool>('has_alias'),
+            messageId: row.readNullable<String>('id'),
+            conversationId: row.readNullable<String>('conversation_id'),
+            sender: row.readNullable<String>('sender_pubkey'),
+            participantsJson: row.readNullable<String>('participant_pubkeys'),
+            isDeleted: row.readNullable<bool>('is_deleted') ?? false,
+            isHidden: row.readNullable<bool>('hidden') ?? false,
+            hasSent: row.readNullable<bool>('current_user_has_sent') ?? false,
+          ),
+        )
+        .distinct();
+  }
 
   /// Soft-deleted locally; the kind-5 wrap still needs a confirmed delivery.
   static const String deletionPending = 'deletion_pending';
@@ -61,6 +239,17 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
   /// is confirmed for every recipient yet.
   static const List<String> retractionsShownToSender = [
     deletionPending,
+    deletionBlocked,
+    deletionUnconfirmed,
+  ];
+
+  /// Own retractions whose message still previews its conversation: the ones
+  /// that did not reach every recipient and wait on the sender's Try again.
+  ///
+  /// A [deletionPending] one is left out. The conversation screen shows it as
+  /// gone already and brings it back only when it ends in one of these, so the
+  /// conversation list follows suit.
+  static const List<String> retractionsPreviewedToSender = [
     deletionBlocked,
     deletionUnconfirmed,
   ];
@@ -105,21 +294,37 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
 
   /// Rows the sender must still be able to recognize in the conversation.
   ///
-  /// An own retraction in [retractionsShownToSender] is deliberately visible
-  /// even though `is_deleted` is already true. The message disappears only
-  /// after every recipient confirms the deletion.
+  /// An own retraction in [retractionsShownToSender] is deliberately kept
+  /// even though `is_deleted` is already true, until every recipient confirms
+  /// the deletion. The conversation screen collapses a pending one and shows
+  /// it again only if the retraction fails, so the row has to stay until then.
   ///
   /// Never NULL, so [isRetracted] can negate it: a status that is NULL makes
   /// `IN` NULL, and NOT NULL is NULL too.
   Expression<bool> _visibleInThread(
     $DirectMessagesTable t,
     String? ownerPubkey,
+  ) => _keptForSender(t, ownerPubkey, retractionsShownToSender);
+
+  /// Rows that may preview the conversation: as [_visibleInThread], without
+  /// the sender's own pending retraction ([retractionsPreviewedToSender]).
+  Expression<bool> _previewedInConversation(
+    $DirectMessagesTable t,
+    String? ownerPubkey,
+  ) => _keptForSender(t, ownerPubkey, retractionsPreviewedToSender);
+
+  /// Rows not deleted, or [ownerPubkey]'s own retraction in one of
+  /// [retractions]. Never NULL.
+  Expression<bool> _keptForSender(
+    $DirectMessagesTable t,
+    String? ownerPubkey,
+    List<String> retractions,
   ) {
     final uncertainOwnRetraction = ownerPubkey == null
         ? const Constant(false)
         : t.senderPubkey.equals(ownerPubkey) &
               t.deletionPublishStatus.isNotNull() &
-              t.deletionPublishStatus.isIn(retractionsShownToSender);
+              t.deletionPublishStatus.isIn(retractions);
     return t.isDeleted.equals(false) | uncertainOwnRetraction;
   }
 
@@ -313,6 +518,29 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  /// The message that previews [conversationId] in the conversation list:
+  /// the newest one [getMessagesForConversation] returns, other than the
+  /// sender's own pending retraction ([retractionsPreviewedToSender]). Null
+  /// when there is none.
+  Future<DirectMessageRow?> latestPreviewedMessage(
+    String conversationId, {
+    String? ownerPubkey,
+  }) {
+    return (select(directMessages)
+          ..where(
+            (t) =>
+                t.conversationId.equals(conversationId) &
+                _previewedInConversation(t, ownerPubkey) &
+                _visibleToOwner(t, ownerPubkey),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   /// Watch messages for a conversation (reactive stream), newest first.
   ///
   /// Excludes confirmed soft-deleted messages while retaining own messages
@@ -391,7 +619,7 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// One write, so a crash between recording the user's intent and storing
   /// the rumor cannot lose the retraction. The sender's conversation query
-  /// keeps the row visible with pending styling, while
+  /// keeps the row, which the conversation screen collapses, while
   /// `deletion_publish_status = 'deletion_pending'` keeps it on the retry
   /// worklist until every recipient confirms the wrap. Mirrors
   /// `DmReactionsDao.markOwnDeletionPending`.
@@ -926,6 +1154,78 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     final result = await query.getSingleOrNull();
     return result != null;
   }
+
+  /// The subject of [conversationId]'s newest message that carries one, for
+  /// [ownerPubkey], trimmed, or null when no message does.
+  ///
+  /// NIP-17: the newest `subject` in a room is the room's name. Messages
+  /// arrive out of order, so the newest by `created_at` decides, not the one
+  /// stored last. A name is eligible while its message is visible in the
+  /// thread, including during the sender's unconfirmed retraction. Legacy
+  /// whitespace-only subjects do not count. Ties on `created_at` go to the
+  /// larger id.
+  Future<String?> newestSubject({
+    required String conversationId,
+    required String ownerPubkey,
+  }) async {
+    final query = selectOnly(directMessages)
+      ..where(
+        directMessages.conversationId.equals(conversationId) &
+            directMessages.ownerPubkey.equals(ownerPubkey) &
+            _visibleInThread(directMessages, ownerPubkey) &
+            // SQLite's one-argument TRIM strips spaces only.
+            FunctionCallExpression<String>('TRIM', [
+              directMessages.subject,
+              const Variable(_subjectWhitespace),
+            ]).equals('').not(),
+      )
+      ..addColumns([directMessages.subject])
+      ..orderBy([
+        OrderingTerm.desc(directMessages.createdAt),
+        OrderingTerm.desc(directMessages.id),
+      ])
+      ..limit(1);
+    final result = await query.getSingleOrNull();
+    final subject = result?.read(directMessages.subject)?.trim();
+    return subject == null || subject.isEmpty ? null : subject;
+  }
+
+  /// Watches the newest message [senderPubkey] sent in [conversationId] for
+  /// [ownerPubkey], among rows whose inner kind is in [kinds]. Emits null when
+  /// there is none.
+  ///
+  /// Rows the sender later deleted count: a deletion takes back the content,
+  /// not what the sender chose when they wrote it, and the row keeps its tags.
+  ///
+  /// Ordered like [newestSubject]: newest `created_at` first, a tie going to
+  /// the larger id.
+  Stream<DirectMessageRow?> watchNewestMessageFromSender({
+    required String conversationId,
+    required String senderPubkey,
+    required String ownerPubkey,
+    required Set<int> kinds,
+  }) {
+    return (select(directMessages)
+          ..where(
+            (t) =>
+                t.conversationId.equals(conversationId) &
+                t.senderPubkey.equals(senderPubkey) &
+                t.messageKind.isIn(kinds) &
+                _visibleToOwner(t, ownerPubkey),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(1))
+        .watchSingleOrNull();
+  }
+
+  /// The characters [String.trim] removes, so [newestSubject] skips every
+  /// subject it would otherwise return empty.
+  static const _subjectWhitespace =
+      '\t\n\v\f\r\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005 '
+      '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
 
   /// Ids of every message, deleted ones included, that
   /// [deleteConversationMessages] would remove from [conversationIds] for

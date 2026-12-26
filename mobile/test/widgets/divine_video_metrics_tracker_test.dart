@@ -14,14 +14,23 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/router/route_extra_codec.dart';
+import 'package:openvine/screens/video_detail_screen.dart';
+import 'package:openvine/services/account_state_write_barrier.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
+
+import '../helpers/test_provider_overrides.dart' show MockSharedPreferences;
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -253,6 +262,8 @@ class _RecordedPlaybackSession {
   final ProductAnalyticsV2PlaybackEndReason endReason;
 }
 
+late SharedPreferences _prefs;
+
 void main() {
   group(DivineVideoMetricsTracker, () {
     late _MockAuthService authService;
@@ -260,13 +271,386 @@ void main() {
     late _RecordingSeenVideosService seenVideosService;
     late DateTime now;
 
-    setUp(() {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      _prefs = await SharedPreferences.getInstance();
       authService = _MockAuthService();
       analyticsService = _RecordingAnalyticsService();
       seenVideosService = _RecordingSeenVideosService();
       now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
 
       when(() => authService.currentPublicKeyHex).thenReturn('viewer_pubkey');
+    });
+
+    const subSecondClip = Duration(milliseconds: 67);
+
+    /// Plays a 67 ms clip through [wraps] restarts, one every 70 ms of
+    /// playback, advancing the test clock as it goes.
+    Future<void> playSubSecondClip(
+      WidgetTester tester,
+      void Function(DivineVideoPlayerState state) setState, {
+      required int wraps,
+    }) async {
+      for (var wrap = 0; wrap < wraps; wrap++) {
+        for (final position in const [
+          Duration(milliseconds: 60),
+          Duration(milliseconds: 5),
+        ]) {
+          now = now.add(const Duration(milliseconds: 35));
+          setState(
+            DivineVideoPlayerState(
+              status: PlaybackStatus.playing,
+              duration: subSecondClip,
+              position: position,
+              isFirstFrameRendered: true,
+            ),
+          );
+          await tester.pump();
+        }
+      }
+    }
+
+    testWidgets('records qualified watch progress for the playback viewer', (
+      tester,
+    ) async {
+      final viewer = authService.currentPublicKeyHex!;
+      await ClassicsWarmup.enroll(_prefs, viewer);
+      final controller = _stubController(isPlaying: true);
+      addTearDown(controller.close);
+
+      await tester.pumpWidget(
+        _buildTracker(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          isActive: true,
+          clock: () => now,
+        ),
+      );
+      final key = ClassicsWarmup.storageKey(viewer);
+      expect(_prefs.getStringList(key), isEmpty);
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(_prefs.getStringList(key), [_video.id]);
+    });
+
+    testWidgets('completes Classics warmup when a qualifying clip pauses', (
+      tester,
+    ) async {
+      final viewer = authService.currentPublicKeyHex!;
+      await _prefs.setStringList(
+        ClassicsWarmup.storageKey(viewer),
+        List.generate(99, (index) => 'watched-$index'),
+      );
+      final controller = _stubController(isPlaying: true);
+      addTearDown(controller.close);
+      await tester.pumpWidget(
+        _buildTracker(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          isActive: true,
+          clock: () => now,
+        ),
+      );
+      expect(ClassicsWarmup.startsInClassics(_prefs, viewer), isTrue);
+
+      now = now.add(const Duration(seconds: 1));
+      controller.setState(
+        const DivineVideoPlayerState(status: PlaybackStatus.paused),
+      );
+      await tester.pump();
+
+      expect(ClassicsWarmup.startsInClassics(_prefs, viewer), isFalse);
+    });
+
+    testWidgets('counts a republished video once toward Classics warmup', (
+      tester,
+    ) async {
+      final viewer = authService.currentPublicKeyHex!;
+      await ClassicsWarmup.enroll(_prefs, viewer);
+      final first = _video.copyWith(addressableDTag: 'same-clip');
+      final revised = first.copyWith(id: _secondVideo.id);
+      expect(first.id, isNot(revised.id));
+      expect(first.feedDedupKey, revised.feedDedupKey);
+
+      final controller = _stubController(isPlaying: true);
+      addTearDown(controller.close);
+      for (final video in [first, revised]) {
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clock: () => now,
+            video: video,
+          ),
+        );
+        now = now.add(const Duration(seconds: 1));
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+
+      expect(
+        _prefs.getStringList(ClassicsWarmup.storageKey(viewer)),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('account cleanup drains warmup writes and stops the writer', (
+      tester,
+    ) async {
+      final viewer = authService.currentPublicKeyHex!;
+      final key = ClassicsWarmup.storageKey(viewer);
+      final prefs = MockSharedPreferences();
+      when(() => prefs.getStringList(key)).thenReturn(const []);
+      final nativeWrite = Completer<bool>();
+      when(() => prefs.setStringList(key, any())).thenAnswer(
+        (_) => nativeWrite.future,
+      );
+      _prefs = prefs;
+      final barrier = AccountStateWriteBarrier();
+      final controller = _stubController(isPlaying: true);
+      addTearDown(controller.close);
+      addTearDown(() {
+        if (!nativeWrite.isCompleted) nativeWrite.complete(true);
+      });
+
+      Future<void> watch(VideoEvent video) async {
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clock: () => now,
+            video: video,
+            writeBarrier: barrier,
+          ),
+        );
+        now = now.add(const Duration(seconds: 16));
+        await tester.pump(const Duration(seconds: 16));
+      }
+
+      await watch(_video);
+      verify(() => prefs.setStringList(key, [_video.id])).called(1);
+      var drained = false;
+      final stopping = barrier.stop(viewer).then((_) => drained = true);
+      await tester.pump();
+      expect(drained, isFalse);
+      nativeWrite.complete(true);
+      await stopping;
+      expect(drained, isTrue);
+
+      await watch(_secondVideo);
+      verifyNever(() => prefs.setStringList(key, [_secondVideo.id]));
+    });
+
+    group('in a player of several clips', () {
+      DivineVideoPlayerState clipState(int index) => DivineVideoPlayerState(
+        status: PlaybackStatus.playing,
+        duration: const Duration(seconds: 15),
+        position: Duration(seconds: index * 5 + 1),
+        currentClipIndex: index,
+        clipCount: 3,
+        clipPosition: const Duration(seconds: 1),
+        clipDuration: const Duration(seconds: 5),
+        isFirstFrameRendered: true,
+      );
+
+      testWidgets('starts the view only once its own clip plays', (
+        tester,
+      ) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(0));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+
+        expect(
+          analyticsService.events.map((event) => event.eventType),
+          isNot(contains('view_start')),
+        );
+
+        controller.setState(clipState(1));
+        await tester.pump();
+
+        expect(
+          analyticsService.events.map((event) => event.eventType),
+          contains('view_start'),
+        );
+      });
+
+      testWidgets('measures the view by its own clip, not the whole player', (
+        tester,
+      ) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(1));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+        now = now.add(const Duration(seconds: 3));
+        // The player moves on to the next clip: this one stops playing.
+        controller.setState(clipState(2));
+        await tester.pump();
+        now = now.add(const Duration(seconds: 4));
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        final end = _viewEndEvents(analyticsService).single;
+        expect(end.totalDuration, const Duration(seconds: 5));
+        expect(end.watchDuration, const Duration(seconds: 3));
+      });
+
+      group('coming back to its clip', () {
+        late VideoLoopsCubit counts;
+
+        setUp(() {
+          final repository = _MockVideosRepository();
+          when(
+            () => repository.fetchLoopCount(_video),
+          ).thenAnswer((_) async => 10);
+          counts = VideoLoopsCubit(
+            video: _video,
+            videosRepository: repository,
+            clock: () => now,
+          );
+        });
+
+        tearDown(() => counts.close());
+
+        DivineVideoPlayerState at(int index, int clipPositionMs) => clipState(
+          index,
+        ).copyWith(clipPosition: Duration(milliseconds: clipPositionMs));
+
+        /// Plays clip 1 to [endMs] and then the others, until clip 1 starts
+        /// again, as a series that starts over does.
+        Future<void> playAround(
+          WidgetTester tester,
+          void Function(DivineVideoPlayerState state) setState, {
+          int endMs = 4600,
+        }) async {
+          now = now.add(const Duration(seconds: 5));
+          for (final state in [at(1, endMs), at(2, 0), at(0, 0), at(1, 0)]) {
+            setState(state);
+            await tester.pump();
+          }
+        }
+
+        testWidgets(
+          'after playing it to the end counts a loop, three at most',
+          (
+            tester,
+          ) async {
+            final controller = _stubController(isPlaying: true);
+            addTearDown(controller.close);
+            controller.setStateSilently(at(1, 0));
+            await tester.pumpWidget(
+              _buildTracker(
+                authService: authService,
+                analyticsService: analyticsService,
+                seenVideosService: seenVideosService,
+                controller: controller.controller,
+                isActive: true,
+                clipIndex: 1,
+                loopCounts: counts,
+                clock: () => now,
+              ),
+            );
+            await tester.pump();
+            expect(counts.state.count, 10);
+
+            for (var pass = 0; pass < 5; pass++) {
+              await playAround(tester, controller.setState);
+            }
+
+            expect(counts.state.count, 13);
+            expect(
+              analyticsService.events.where(
+                (event) => event.eventType == 'view_start',
+              ),
+              hasLength(1),
+            );
+          },
+        );
+
+        testWidgets('after leaving it early counts no loop', (tester) async {
+          final controller = _stubController(isPlaying: true);
+          addTearDown(controller.close);
+          controller.setStateSilently(at(1, 0));
+          await tester.pumpWidget(
+            _buildTracker(
+              authService: authService,
+              analyticsService: analyticsService,
+              seenVideosService: seenVideosService,
+              controller: controller.controller,
+              isActive: true,
+              clipIndex: 1,
+              loopCounts: counts,
+              clock: () => now,
+            ),
+          );
+          await tester.pump();
+          expect(counts.state.count, 10);
+
+          await playAround(tester, controller.setState, endMs: 2000);
+
+          expect(counts.state.count, 10);
+        });
+      });
+
+      testWidgets('keeps its own length once a shorter clip plays', (
+        tester,
+      ) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(1));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+        now = now.add(const Duration(seconds: 5));
+        controller.setState(
+          clipState(2).copyWith(clipDuration: const Duration(seconds: 2)),
+        );
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        final end = _viewEndEvents(analyticsService).single;
+        expect(end.totalDuration, const Duration(seconds: 5));
+      });
     });
 
     testWidgets('active tracker sends view_start once playback starts', (
@@ -294,7 +678,7 @@ void main() {
     });
 
     testWidgets(
-      'increments completed loops and refreshes only while visible and playing',
+      'counts completed loops and refreshes on stale reactivation without watch-tick polling',
       (tester) async {
         final controller = _stubController(
           isPlaying: true,
@@ -306,6 +690,7 @@ void main() {
         final counts = VideoLoopsCubit(
           video: _video,
           videosRepository: repository,
+          clock: () => now,
         );
         addTearDown(counts.close);
         final active = ValueNotifier(true);
@@ -356,7 +741,8 @@ void main() {
         expect(counts.state.count, 11);
         now = now.add(const Duration(seconds: 15));
         await tester.pump(const Duration(seconds: 15));
-        verify(() => repository.fetchLoopCount(_video)).called(2);
+        // Only the initial unseeded activation fetches; the 15s watch tick does not.
+        verify(() => repository.fetchLoopCount(_video)).called(1);
         visible.value = false;
         await tester.pump();
         now = now.add(const Duration(seconds: 30));
@@ -387,8 +773,8 @@ void main() {
           ),
         );
         await tester.pump();
-        verify(() => repository.fetchLoopCount(_video)).called(1);
-        now = now.add(const Duration(seconds: 30));
+        verifyNever(() => repository.fetchLoopCount(_video));
+        now = now.add(const Duration(minutes: 6));
         await tester.pump(const Duration(seconds: 30));
         verifyNever(() => repository.fetchLoopCount(_video));
         expect(counts.state.count, 11);
@@ -401,6 +787,8 @@ void main() {
           ),
         );
         await tester.pump();
+        // Re-activating after the 5-minute staleness threshold refreshes once.
+        verify(() => repository.fetchLoopCount(_video)).called(1);
         expect(counts.state.count, 11);
         await tester.pumpWidget(const SizedBox.shrink());
         await controller.close();
@@ -444,6 +832,66 @@ void main() {
         );
         await tester.pumpWidget(const SizedBox.shrink());
         expect(_viewEndEvents(analyticsService), hasLength(2));
+        await controller.close();
+      },
+    );
+
+    testWidgets(
+      'restored message playback emits no clip, viewer or impression analytics',
+      (tester) async {
+        final viewer = authService.currentPublicKeyHex!;
+        await ClassicsWarmup.enroll(_prefs, viewer);
+        final controller = _stubController(isPlaying: true);
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clock: () => now,
+            trafficSource: ViewTrafficSource.share,
+            fromMessage: _restoreVideoOrigin(fromMessage: true),
+          ),
+        );
+        now = now.add(const Duration(seconds: 16));
+        await tester.pump(const Duration(seconds: 16));
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(
+          _prefs.getStringList(ClassicsWarmup.storageKey(viewer)),
+          isEmpty,
+        );
+        expect(analyticsService.events, isEmpty);
+        expect(analyticsService.impressions, isEmpty);
+        expect(analyticsService.playbackSessions, isEmpty);
+        expect(seenVideosService.records.single.videoId, _video.id);
+        await controller.close();
+      },
+    );
+
+    testWidgets(
+      'public video detail retains playback telemetry under share attribution',
+      (tester) async {
+        final controller = _stubController(isPlaying: true);
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clock: () => now,
+            trafficSource: ViewTrafficSource.share,
+            fromMessage: _restoreVideoOrigin(fromMessage: false),
+          ),
+        );
+        now = now.add(const Duration(seconds: 16));
+        await tester.pump(const Duration(seconds: 16));
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(analyticsService.events, isNotEmpty);
+        expect(analyticsService.impressions, isNotEmpty);
+        expect(analyticsService.playbackSessions, isNotEmpty);
+        expect(seenVideosService.records.single.videoId, _video.id);
         await controller.close();
       },
     );
@@ -1124,6 +1572,557 @@ void main() {
     );
 
     testWidgets(
+      'credits a sub-second clip at most once per second and three times per session',
+      (tester) async {
+        final controller = _stubController(
+          isPlaying: true,
+          duration: subSecondClip,
+        );
+        final repository = _MockVideosRepository();
+        when(
+          () => repository.fetchLoopCount(_video),
+        ).thenAnswer((_) async => 488);
+        final counts = VideoLoopsCubit(
+          video: _video,
+          videosRepository: repository,
+          clock: () => now,
+        );
+        addTearDown(counts.close);
+        final active = ValueNotifier(true);
+        final video = ValueNotifier(_video);
+        addTearDown(active.dispose);
+        addTearDown(video.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+        expect(counts.state.count, 488);
+
+        // 42 wraps in 2.94 s of playback, which holds only two full seconds.
+        await playSubSecondClip(tester, controller.setState, wraps: 42);
+
+        expect(counts.state.count, 490);
+
+        await playSubSecondClip(tester, controller.setState, wraps: 70);
+        expect(counts.state.count, 491);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await controller.close();
+      },
+    );
+
+    testWidgets('caps all recorded loops for a sub-second clip at three', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+
+      now = now.add(const Duration(seconds: 5));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final end = _viewEndEvents(analyticsService).single;
+      expect(end.watchDuration, const Duration(seconds: 5));
+      // 5 s / 67 ms would be 74.6 loops, and the one-second floor still
+      // allows 5; the cap holds it at 3.
+      expect(end.loopCount, 3.0);
+      expect(seenVideosService.records.single.loopCount, 3);
+      expect(analyticsService.playbackSessions.single.loopCount, 3);
+
+      await controller.close();
+    });
+
+    testWidgets('seen history counts whole watched seconds for a short clip', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(video.dispose);
+      addTearDown(controller.close);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          clock: () => now,
+        ),
+      );
+
+      now = now.add(const Duration(milliseconds: 600));
+      active.value = false;
+      await tester.pump();
+      expect(seenVideosService.records.single.loopCount, 0);
+
+      active.value = true;
+      await tester.pump();
+      now = now.add(const Duration(milliseconds: 1600));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final seen = seenVideosService.records.single;
+      expect(seen.loopCount, 1);
+      expect(seen.watchDuration, const Duration(milliseconds: 2200));
+    });
+
+    testWidgets(
+      'a pause does not count toward the second between sub-second loops',
+      (tester) async {
+        final controller = _stubController(
+          isPlaying: true,
+          duration: subSecondClip,
+        );
+        final repository = _MockVideosRepository();
+        when(
+          () => repository.fetchLoopCount(_video),
+        ).thenAnswer((_) async => 488);
+        final counts = VideoLoopsCubit(
+          video: _video,
+          videosRepository: repository,
+          clock: () => now,
+        );
+        addTearDown(counts.close);
+        final active = ValueNotifier(true);
+        final video = ValueNotifier(_video);
+        addTearDown(active.dispose);
+        addTearDown(video.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+
+        // 1.05 s of playback: the first loop counts.
+        await playSubSecondClip(tester, controller.setState, wraps: 15);
+        expect(counts.state.count, 489);
+
+        controller.setState(
+          const DivineVideoPlayerState(
+            status: PlaybackStatus.paused,
+            duration: subSecondClip,
+            position: Duration(milliseconds: 30),
+            isFirstFrameRendered: true,
+          ),
+        );
+        await tester.pump();
+        now = now.add(const Duration(seconds: 10));
+        controller.setState(
+          const DivineVideoPlayerState(
+            status: PlaybackStatus.playing,
+            duration: subSecondClip,
+            isFirstFrameRendered: true,
+          ),
+        );
+        await tester.pump();
+
+        // 0.35 s of playback after a 10 s pause is still within the second.
+        await playSubSecondClip(tester, controller.setState, wraps: 5);
+        expect(counts.state.count, 489);
+
+        // 1.05 s of playback since the counted loop: the next one counts.
+        await playSubSecondClip(tester, controller.setState, wraps: 10);
+        expect(counts.state.count, 490);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await controller.close();
+      },
+    );
+
+    testWidgets(
+      'scrolling back to a sub-second clip starts a fresh second for its loops',
+      (tester) async {
+        final controller = _stubController(
+          isPlaying: true,
+          duration: subSecondClip,
+        );
+        final repository = _MockVideosRepository();
+        when(
+          () => repository.fetchLoopCount(_video),
+        ).thenAnswer((_) async => 488);
+        final counts = VideoLoopsCubit(
+          video: _video,
+          videosRepository: repository,
+          clock: () => now,
+        );
+        addTearDown(counts.close);
+        final active = ValueNotifier(true);
+        final video = ValueNotifier(_video);
+        addTearDown(active.dispose);
+        addTearDown(video.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+
+        await playSubSecondClip(tester, controller.setState, wraps: 15);
+        expect(counts.state.count, 489);
+
+        active.value = false;
+        await tester.pump();
+        active.value = true;
+        await tester.pump();
+
+        // The new session's first second of playback holds a loop of its own,
+        // even though the previous session counted one at the same mark.
+        await playSubSecondClip(tester, controller.setState, wraps: 15);
+        expect(counts.state.count, 490);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await controller.close();
+      },
+    );
+
+    testWidgets('reconciled credit at the cap stops local loop increments', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final repository = _MockVideosRepository();
+      var serverCount = 488;
+      when(
+        () => repository.fetchLoopCount(_video),
+      ).thenAnswer((_) async => serverCount);
+      final counts = VideoLoopsCubit(
+        video: _video,
+        videosRepository: repository,
+        clock: () => now,
+      );
+      addTearDown(counts.close);
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+          loopCounts: counts,
+        ),
+      );
+      await tester.pump();
+      expect(counts.state.count, 488);
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+      serverCount = 491;
+      now = now.add(const Duration(minutes: 6));
+      visible.value = true;
+      await tester.pump();
+      expect(counts.state.count, 491);
+
+      await playSubSecondClip(tester, controller.setState, wraps: 60);
+      expect(counts.state.count, 491);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await controller.close();
+    });
+
+    testWidgets(
+      'raises loop count on same-ID video metadata update while mounted',
+      (tester) async {
+        final now = DateTime.utc(2026, 6, 1, 12);
+        final controller = _stubController(isPlaying: true);
+        final initialVideo = _video.copyWith(rawTags: const {'views': '80'});
+        final repository = _MockVideosRepository();
+        when(
+          () => repository.fetchLoopCount(initialVideo),
+        ).thenAnswer((_) async => 80);
+        final counts = VideoLoopsCubit(
+          video: initialVideo,
+          videosRepository: repository,
+          clock: () => now,
+        );
+        addTearDown(counts.close);
+        final active = ValueNotifier(true);
+        final visible = ValueNotifier(true);
+        final video = ValueNotifier(initialVideo);
+        addTearDown(active.dispose);
+        addTearDown(visible.dispose);
+        addTearDown(video.dispose);
+
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            isFeedVisible: visible,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+        expect(counts.state.count, 80);
+
+        counts.loopCompleted();
+        expect(counts.state.count, 81);
+
+        // Same-ID metadata update with higher liveLoops raises the count.
+        final updatedVideo = ValueNotifier(
+          initialVideo.copyWith(liveLoops: 119),
+        );
+        addTearDown(updatedVideo.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: updatedVideo,
+            isActive: active,
+            isFeedVisible: visible,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+        expect(counts.state.count, 119);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await controller.close();
+      },
+    );
+
+    testWidgets('leaving the clip while covered resets its loop budget', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+
+      active.value = false;
+      await tester.pump();
+      active.value = true;
+      visible.value = true;
+      await tester.pump();
+      now = now.add(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final starts = analyticsService.events.where(
+        (event) => event.eventType == 'view_start',
+      );
+      expect(starts, hasLength(2));
+      expect(_viewEndEvents(analyticsService).last.loopCount, 1.0);
+      await controller.close();
+    });
+
+    testWidgets('a longer corrected duration keeps loop credit already sent', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+
+      // 6 s of a 6 s clip is one loop, below the three already reported.
+      controller.setStateSilently(
+        const DivineVideoPlayerState(
+          status: PlaybackStatus.playing,
+          duration: Duration(seconds: 6),
+          isFirstFrameRendered: true,
+        ),
+      );
+      visible.value = true;
+      await tester.pump();
+      now = now.add(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final last = _viewEndEvents(analyticsService).last;
+      expect(last.watchDuration, const Duration(seconds: 1));
+      expect(last.loopCount, 0.0);
+      expect(seenVideosService.records.single.loopCount, 3);
+      await controller.close();
+    });
+
+    testWidgets(
+      'periodic reports share the three-loop budget and still report watch time',
+      (tester) async {
+        final controller = _stubController(
+          isPlaying: true,
+          duration: subSecondClip,
+        );
+        final active = ValueNotifier(true);
+        final video = ValueNotifier(_video);
+        addTearDown(active.dispose);
+        addTearDown(video.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            clock: () => now,
+          ),
+        );
+        await tester.pump();
+
+        now = now.add(const Duration(seconds: 15));
+        await tester.pump(const Duration(seconds: 15));
+        now = now.add(const Duration(milliseconds: 5500));
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        final ends = _viewEndEvents(analyticsService);
+        expect(ends, hasLength(2));
+        expect(ends.first.loopCount, 3.0);
+        expect(ends.last.loopCount, 0.0);
+        expect(ends.last.watchDuration, const Duration(seconds: 5));
+
+        await controller.close();
+      },
+    );
+
+    testWidgets(
+      'credits zero loops when the player never reports a clip length',
+      (tester) async {
+        final controller = _stubController(
+          isPlaying: true,
+          duration: Duration.zero,
+        );
+        final active = ValueNotifier(true);
+        final video = ValueNotifier(_video);
+        addTearDown(active.dispose);
+        addTearDown(video.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            clock: () => now,
+          ),
+        );
+        await tester.pump();
+
+        now = now.add(const Duration(seconds: 5));
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        // Without a clip length the session credits nothing, which keeps the
+        // relay from estimating loops for time a later segment may credit.
+        final end = _viewEndEvents(analyticsService).single;
+        expect(end.watchDuration, const Duration(seconds: 5));
+        expect(end.loopCount, 0.0);
+
+        await controller.close();
+      },
+    );
+
+    testWidgets(
       'an interrupted session reports the same loops as an uninterrupted one',
       (tester) async {
         final isActive = ValueNotifier(true);
@@ -1164,9 +2163,8 @@ void main() {
           }
         }
 
-        // 15s watched, two wrap-arounds seen.
-        now = now.add(const Duration(seconds: 15));
-        await wrapOnce();
+        // 7s watched, one wrap-around seen.
+        now = now.add(const Duration(seconds: 7));
         await wrapOnce();
 
         isFeedVisible.value = false;
@@ -1174,22 +2172,19 @@ void main() {
         isFeedVisible.value = true;
         await tester.pump();
 
-        // 15s more, three further wrap-arounds.
-        now = now.add(const Duration(seconds: 15));
-        await wrapOnce();
-        await wrapOnce();
+        // 5s more, one further wrap-around.
+        now = now.add(const Duration(seconds: 5));
         await wrapOnce();
 
         await tester.pumpWidget(const SizedBox.shrink());
 
+        // 12s of a 6s clip is 2 loops however the session is split, and stays
+        // under the cap. Taking the larger of wraps and watch ratio per
+        // segment instead reports 7/6 + 1 = 2.17.
         final total = _viewEndEvents(
           analyticsService,
         ).fold<double>(0, (sum, event) => sum + (event.loopCount ?? 0));
-
-        // 30s of a 6s video is 5 loops however the session is split. Taking
-        // the larger of wraps and watch-ratio *per segment* instead of
-        // splitting the cumulative figure reports 2.5 + 3.0 = 5.5.
-        expect(total, closeTo(5, 0.001));
+        expect(total, closeTo(2, 0.001));
 
         isActive.dispose();
         isFeedVisible.dispose();
@@ -1286,6 +2281,14 @@ void main() {
   });
 }
 
+bool _restoreVideoOrigin({required bool fromMessage}) {
+  final before = RouteExtraCodec().encode(
+    VideoDetailRouteExtra(fromMessage: fromMessage),
+  );
+  final after = RouteExtraCodec().decode(before) as VideoDetailRouteExtra?;
+  return after?.fromMessage ?? false;
+}
+
 Widget _buildTracker({
   required AuthService authService,
   required AnalyticsService analyticsService,
@@ -1293,11 +2296,19 @@ Widget _buildTracker({
   required DivineVideoPlayerController controller,
   required bool isActive,
   required DateTime Function() clock,
+  ViewTrafficSource trafficSource = ViewTrafficSource.home,
+  bool fromMessage = false,
   AnalyticsEventSink? legacyAnalytics,
   VideoLoopsCubit? loopCounts,
+  VideoEvent? video,
+  AccountStateWriteBarrier? writeBarrier,
+  int? clipIndex,
 }) {
   return ProviderScope(
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(_prefs),
+      if (writeBarrier != null)
+        accountStateWriteBarrierProvider.overrideWithValue(writeBarrier),
       authServiceProvider.overrideWithValue(authService),
       analyticsServiceProvider.overrideWithValue(analyticsService),
       seenVideosServiceProvider.overrideWithValue(seenVideosService),
@@ -1308,11 +2319,13 @@ Widget _buildTracker({
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: DivineVideoMetricsTracker(
-        video: _video,
+        video: video ?? _video,
         loopCounts: loopCounts,
         controller: controller,
         isActive: isActive,
-        trafficSource: ViewTrafficSource.home,
+        trafficSource: trafficSource,
+        fromMessage: fromMessage,
+        clipIndex: clipIndex,
         clock: clock,
         child: const SizedBox.shrink(),
       ),
@@ -1337,6 +2350,7 @@ Widget _buildTrackerHarness({
 }) {
   return ProviderScope(
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(_prefs),
       authServiceProvider.overrideWithValue(authService),
       analyticsServiceProvider.overrideWithValue(analyticsService),
       seenVideosServiceProvider.overrideWithValue(seenVideosService),

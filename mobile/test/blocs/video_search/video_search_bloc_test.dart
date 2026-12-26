@@ -4,12 +4,17 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_search/video_search_bloc.dart';
+import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:videos_repository/videos_repository.dart';
+
+import '../../helpers/screen_load_recorder.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -26,6 +31,7 @@ void main() {
     late Completer<void> loadMoreStarted;
 
     const debounceDuration = Duration(milliseconds: 400);
+    const rejection = ProofVerificationSummary(status: 'invalid', version: 1);
 
     final now = DateTime.now();
     final timestamp = now.millisecondsSinceEpoch ~/ 1000;
@@ -74,6 +80,7 @@ void main() {
           limit: any(named: 'limit'),
           offset: any(named: 'offset'),
           sort: any(named: 'sort'),
+          onContentFiltered: any(named: 'onContentFiltered'),
         ),
       ).thenAnswer(
         (_) async => (videos: <VideoEvent>[], totalCount: 0, hasMore: false),
@@ -236,6 +243,62 @@ void main() {
               .having((s) => s.videos, 'videos', hasLength(2)),
         ],
       );
+
+      for (final archiveVerdict in [
+        (
+          name: 'archive verification',
+          replace: (VideoEvent video) =>
+              video.copyWith(isVerifiedArchive: true),
+          read: (VideoEvent video) => video.isVerifiedArchive,
+        ),
+        (
+          name: 'archive verification availability',
+          replace: (VideoEvent video) =>
+              video.copyWith(isArchiveVerificationUnknown: true),
+          read: (VideoEvent video) => video.isArchiveVerificationUnknown,
+        ),
+        (
+          name: 'archive audio reuse policy',
+          replace: (VideoEvent video) =>
+              video.copyWith(archiveAudioReuseEnabled: true),
+          read: (VideoEvent video) => video.archiveAudioReuseEnabled,
+        ),
+        (
+          name: 'proof verdict',
+          replace: (VideoEvent video) =>
+              video.copyWith(proofSummary: rejection),
+          read: (VideoEvent video) => video.proofSummary == rejection,
+        ),
+      ]) {
+        test(
+          'retains same-ID ${archiveVerdict.name} hydration on completion',
+          () async {
+            final cached = createVideo(id: 'same-video');
+            when(
+              () => mockVideosRepository.searchVideos(
+                query: 'flutter',
+                sort: any(named: 'sort'),
+              ),
+            ).thenAnswer(
+              (_) => Stream.fromIterable([
+                [cached],
+                [archiveVerdict.replace(cached)],
+              ]),
+            );
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            final completed = bloc.stream.firstWhere(
+              (state) => state.status == VideoSearchStatus.success,
+            );
+            bloc.add(const VideoSearchQueryChanged('flutter'));
+
+            final result = await completed;
+
+            expect(result.videos.single.id, 'same-video');
+            expect(archiveVerdict.read(result.videos.single), isTrue);
+          },
+        );
+      }
 
       blocTest<VideoSearchBloc, VideoSearchState>(
         'stays searching when local cache is empty '
@@ -450,6 +513,53 @@ void main() {
           ).called(1);
         },
       );
+
+      // #10644: a repeat used to cancel the search it repeated.
+      group('with the text of the search under way', () {
+        for (final (edit, texts) in [
+          ('a letter is typed and deleted', ['flutters', 'flutter']),
+          ('a space is added', ['flutter ']),
+        ]) {
+          test('finishes that search when $edit', () {
+            fakeAsync((async) {
+              final results = StreamController<List<VideoEvent>>();
+              when(
+                () => mockVideosRepository.searchVideos(
+                  query: 'flutter',
+                  sort: any(named: 'sort'),
+                ),
+              ).thenAnswer((_) => results.stream);
+              final bloc = createBloc()
+                ..add(const VideoSearchQueryChanged('flutter'));
+              async.elapse(debounceDuration);
+              results.add([createVideo(id: 'v1')]);
+              async.flushMicrotasks();
+              expect(bloc.state.status, VideoSearchStatus.searching);
+              expect(bloc.state.videos, hasLength(1));
+
+              for (final text in texts) {
+                bloc.add(VideoSearchQueryChanged(text));
+                async.elapse(const Duration(milliseconds: 100));
+              }
+              async.elapse(debounceDuration);
+              results.add([createVideo(id: 'v1'), createVideo(id: 'v2')]);
+              unawaited(results.close());
+              async.flushMicrotasks();
+
+              expect(bloc.state.status, VideoSearchStatus.success);
+              expect(bloc.state.videos.map((video) => video.id), ['v1', 'v2']);
+              verify(
+                () => mockVideosRepository.searchVideos(
+                  query: any(named: 'query'),
+                  sort: any(named: 'sort'),
+                ),
+              ).called(1);
+              unawaited(bloc.close());
+              async.flushMicrotasks();
+            });
+          });
+        }
+      });
     });
 
     group('VideoSearchBlocklistChanged', () {
@@ -556,6 +666,14 @@ void main() {
           VideoSearchStatus.success,
           'test',
           videos,
+          [
+            (
+              verified: false,
+              verificationUnknown: false,
+              audioReuse: false,
+              proof: null,
+            ),
+          ],
           -1,
           0,
           -1,
@@ -739,6 +857,41 @@ void main() {
           expect(bloc.state.videos.map((video) => video.id), ['recent-1']);
         },
       );
+
+      // #10644: a repeat used to cancel the search it repeated.
+      test('finishes the search when its sort is picked again', () {
+        fakeAsync((async) {
+          final results = StreamController<List<VideoEvent>>();
+          when(
+            () => mockVideosRepository.searchVideos(
+              query: 'flutter',
+              sort: VideoSearchSort.recent,
+            ),
+          ).thenAnswer((_) => results.stream);
+          final bloc = createBloc()
+            ..add(const VideoSearchQueryChanged('flutter'));
+          async.elapse(debounceDuration);
+
+          for (var pick = 0; pick < 2; pick++) {
+            bloc.add(const VideoSearchSortChanged(VideoSearchSort.recent));
+            async.flushMicrotasks();
+          }
+          results.add([createVideo(id: 'recent-1')]);
+          unawaited(results.close());
+          async.flushMicrotasks();
+
+          expect(bloc.state.status, VideoSearchStatus.success);
+          expect(bloc.state.videos.map((video) => video.id), ['recent-1']);
+          verify(
+            () => mockVideosRepository.searchVideos(
+              query: 'flutter',
+              sort: VideoSearchSort.recent,
+            ),
+          ).called(1);
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
     });
 
     group('VideoSearchLoadMore', () {
@@ -750,6 +903,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: VideoSearchSort.recent,
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -789,9 +943,173 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: VideoSearchSort.recent,
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).called(1);
         },
+      );
+
+      for (final archiveVerdict in [
+        (
+          name: 'archive verification',
+          replace: (VideoEvent video) =>
+              video.copyWith(isVerifiedArchive: true),
+          read: (VideoEvent video) => video.isVerifiedArchive,
+        ),
+        (
+          name: 'archive verification availability',
+          replace: (VideoEvent video) =>
+              video.copyWith(isArchiveVerificationUnknown: true),
+          read: (VideoEvent video) => video.isArchiveVerificationUnknown,
+        ),
+        (
+          name: 'archive audio reuse policy',
+          replace: (VideoEvent video) =>
+              video.copyWith(archiveAudioReuseEnabled: true),
+          read: (VideoEvent video) => video.archiveAudioReuseEnabled,
+        ),
+        (
+          name: 'proof verdict',
+          replace: (VideoEvent video) =>
+              video.copyWith(proofSummary: rejection),
+          read: (VideoEvent video) => video.proofSummary == rejection,
+        ),
+      ]) {
+        blocTest<VideoSearchBloc, VideoSearchState>(
+          'takes the ${archiveVerdict.name} of a result found again on the '
+          'next page',
+          setUp: () {
+            when(
+              () => mockVideosRepository.searchVideosViaApi(
+                query: 'flutter',
+                offset: 50,
+                sort: any(named: 'sort'),
+                onContentFiltered: any(named: 'onContentFiltered'),
+              ),
+            ).thenAnswer(
+              (_) async => (
+                videos: [archiveVerdict.replace(createVideo(id: 'same'))],
+                totalCount: 1,
+                hasMore: false,
+              ),
+            );
+          },
+          build: createBloc,
+          seed: () => VideoSearchState(
+            status: VideoSearchStatus.success,
+            query: 'flutter',
+            videos: [createVideo(id: 'same')],
+            apiOffset: 50,
+            hasMore: true,
+          ),
+          act: (bloc) => bloc.add(const VideoSearchLoadMore()),
+          skip: 1,
+          expect: () => [
+            isA<VideoSearchState>().having(
+              (s) => archiveVerdict.read(s.videos.single),
+              archiveVerdict.name,
+              isTrue,
+            ),
+          ],
+        );
+      }
+
+      blocTest<VideoSearchBloc, VideoSearchState>(
+        'drops the cached copy of a result the next page hides',
+        setUp: () {
+          when(
+            () => mockVideosRepository.searchVideosViaApi(
+              query: 'flutter',
+              offset: 50,
+              sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#onContentFiltered]
+                    as void Function(VideoEvent))
+                .call(createVideo(id: 'hidden'));
+            return (videos: <VideoEvent>[], totalCount: 1, hasMore: false);
+          });
+        },
+        build: createBloc,
+        seed: () => VideoSearchState(
+          status: VideoSearchStatus.success,
+          query: 'flutter',
+          videos: [
+            createVideo(id: 'hidden'),
+            createVideo(id: 'kept'),
+          ],
+          apiOffset: 50,
+          hasMore: true,
+        ),
+        act: (bloc) => bloc.add(const VideoSearchLoadMore()),
+        skip: 1,
+        expect: () => [
+          isA<VideoSearchState>()
+              .having((s) => s.videos.map((v) => v.id), 'videos', ['kept'])
+              .having((s) => s.resultCount, 'resultCount', 1),
+        ],
+      );
+
+      blocTest<VideoSearchBloc, VideoSearchState>(
+        'replaces a cached revision with the complete API revision',
+        setUp: () {
+          when(
+            () => mockVideosRepository.deduplicateVideosPreservingOrder(any()),
+          ).thenAnswer((inv) {
+            final seen = <String>{};
+            return (inv.positionalArguments.first as List<VideoEvent>)
+                .where((video) => seen.add(video.feedDedupKey))
+                .toList();
+          });
+          when(
+            () => mockVideosRepository.searchVideosViaApi(
+              query: 'flutter',
+              offset: 50,
+              sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              videos: [
+                createVideo(
+                  id: '2' * 64,
+                ).copyWith(
+                  addressableDTag: 'clip',
+                  isVerifiedArchive: true,
+                  audioEventId: 'd' * 64,
+                ),
+              ],
+              totalCount: 1,
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => VideoSearchState(
+          status: VideoSearchStatus.success,
+          query: 'flutter',
+          videos: [
+            createVideo(id: '1' * 64).copyWith(
+              addressableDTag: 'clip',
+              audioEventId: 'e' * 64,
+            ),
+          ],
+          apiOffset: 50,
+          hasMore: true,
+        ),
+        act: (bloc) => bloc.add(const VideoSearchLoadMore()),
+        skip: 1,
+        expect: () => [
+          isA<VideoSearchState>()
+              .having((s) => s.videos.single.id, 'id', '2' * 64)
+              .having((s) => s.videos.single.audioEventId, 'audio', 'd' * 64)
+              .having(
+                (s) => s.videos.single.isVerifiedArchive,
+                'isVerifiedArchive',
+                isTrue,
+              ),
+        ],
       );
 
       blocTest<VideoSearchBloc, VideoSearchState>(
@@ -809,6 +1127,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenAnswer((_) {
             loadMoreStarted.complete();
@@ -908,6 +1227,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenThrow(Exception('network error'));
         },
@@ -933,6 +1253,139 @@ void main() {
         ],
         errors: () => [isA<Exception>()],
       );
+    });
+
+    group('load telemetry', () {
+      late ScreenLoadRecorder recorder;
+      late StreamController<List<VideoEvent>> results;
+
+      setUp(() {
+        recorder = ScreenLoadRecorder();
+        results = StreamController<List<VideoEvent>>();
+        when(
+          () => mockVideosRepository.searchVideos(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+            sort: any(named: 'sort'),
+          ),
+        ).thenAnswer((_) => results.stream);
+      });
+
+      VideoSearchBloc createTimedBloc() => VideoSearchBloc(
+        videosRepository: mockVideosRepository,
+        loadTelemetry: recorder.telemetry(
+          AnalyticsSurface.searchResults,
+          entryPoint: ScreenLoadEntryPoint.query,
+        ),
+      );
+
+      /// Runs [body] against a timed bloc under fake time, then closes it.
+      void searching(
+        void Function(VideoSearchBloc bloc, FakeAsync async) body,
+      ) {
+        fakeAsync((async) {
+          final bloc = createTimedBloc();
+          body(bloc, async);
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      }
+
+      void typeQuery(VideoSearchBloc bloc, FakeAsync async, String query) {
+        bloc.add(VideoSearchQueryChanged(query));
+        async
+          ..elapse(debounceDuration)
+          ..flushMicrotasks();
+      }
+
+      test('completes when the first results show', () {
+        searching((bloc, async) {
+          typeQuery(bloc, async, 'cats');
+          expect(recorder.loads, isEmpty);
+
+          results.add([createVideo(id: 'v1'), createVideo(id: 'v2')]);
+          async.flushMicrotasks();
+
+          expect(recorder.results, [SurfaceLoadResult.success]);
+          expect(
+            recorder.loads.single,
+            allOf(
+              containsPair(AnalyticsParam.itemCount, 2),
+              containsPair(
+                AnalyticsParam.entryPoint,
+                ScreenLoadEntryPoint.query,
+              ),
+              containsPair(AnalyticsParam.sortMode, 'trending'),
+            ),
+          );
+          expect(
+            recorder.loads.single.values,
+            isNot(contains('cats')),
+            reason: 'the search text never reaches analytics',
+          );
+        });
+      });
+
+      test('waits for the new query while the old results still show', () {
+        searching((bloc, async) {
+          typeQuery(bloc, async, 'cats');
+          results.add([createVideo(id: 'v1')]);
+          async.flushMicrotasks();
+          results = StreamController<List<VideoEvent>>();
+
+          typeQuery(bloc, async, 'dogs');
+          expect(bloc.state.videos, isNotEmpty);
+          expect(recorder.results, [SurfaceLoadResult.success]);
+
+          results.add([createVideo(id: 'v2'), createVideo(id: 'v3')]);
+          async.flushMicrotasks();
+
+          expect(recorder.results, [
+            SurfaceLoadResult.success,
+            SurfaceLoadResult.success,
+          ]);
+          expect(
+            recorder.loads.last,
+            containsPair(AnalyticsParam.itemCount, 2),
+          );
+        });
+      });
+
+      test('reports empty when the search finds nothing', () {
+        searching((bloc, async) {
+          typeQuery(bloc, async, 'cats');
+
+          results.add(const []);
+          unawaited(results.close());
+          async.flushMicrotasks();
+
+          expect(bloc.state.status, VideoSearchStatus.success);
+          expect(recorder.results, [SurfaceLoadResult.empty]);
+        });
+      });
+
+      test('reports failure when the search fails', () {
+        searching((bloc, async) {
+          typeQuery(bloc, async, 'cats');
+
+          results.addError(Exception('offline'));
+          async.flushMicrotasks();
+
+          expect(bloc.state.status, VideoSearchStatus.failure);
+          expect(recorder.results, [SurfaceLoadResult.failure]);
+        });
+      });
+
+      test('reports dismissed when the query is cleared first', () {
+        searching((bloc, async) {
+          typeQuery(bloc, async, 'cats');
+
+          bloc.add(const VideoSearchCleared());
+          async.flushMicrotasks();
+
+          expect(recorder.results, [SurfaceLoadResult.dismissed]);
+        });
+      });
     });
   });
 }

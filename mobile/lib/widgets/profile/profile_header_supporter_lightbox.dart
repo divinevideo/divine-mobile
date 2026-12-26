@@ -239,7 +239,7 @@ class _SupporterDetails extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        const _SupporterBenefits(),
+        const SupporterBenefits(),
       ],
     );
   }
@@ -271,7 +271,7 @@ class _OwnSupporterDetails extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              const _SupporterIconBadge(DivineIconName.heart),
+              const SupporterIconBadge(DivineIconName.heart),
               Expanded(
                 child: Text(
                   l10n.supporterActiveBadge,
@@ -378,82 +378,6 @@ class _SupporterLightboxHeadline extends StatelessWidget {
       TextSpan(children: spans),
       textAlign: TextAlign.center,
       style: style,
-    );
-  }
-}
-
-class _SupporterBenefits extends StatelessWidget {
-  const _SupporterBenefits();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        _SupporterBenefit(
-          icon: DivineIconName.heart,
-          label: l10n.supporterLightboxBenefitIndependent,
-        ),
-        _SupporterBenefit(
-          icon: DivineIconName.users,
-          label: l10n.supporterLightboxBenefitFeatures,
-        ),
-        _SupporterBenefit(
-          icon: DivineIconName.paintBrush,
-          label: l10n.supporterLightboxBenefitCommunity,
-        ),
-      ],
-    );
-  }
-}
-
-class _SupporterBenefit extends StatelessWidget {
-  const _SupporterBenefit({required this.icon, required this.label});
-
-  final DivineIconName icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.vineColors;
-    return Expanded(
-      child: MergeSemantics(
-        child: Column(
-          spacing: 12,
-          children: [
-            _SupporterIconBadge(icon),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: VineTheme.bodyMediumFont(color: colors.primaryText),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// An icon in the filled circle the supporter view's benefits share.
-class _SupporterIconBadge extends StatelessWidget {
-  const _SupporterIconBadge(this.icon);
-
-  final DivineIconName icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.vineColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.iconButton,
-        shape: BoxShape.circle,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: DivineIcon(icon: icon, color: colors.accentBrand),
-      ),
     );
   }
 }

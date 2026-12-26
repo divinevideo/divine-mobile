@@ -9,7 +9,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:models/models.dart' show UserProfile;
 import 'package:nostr_key_manager/nostr_key_manager.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/models/known_account.dart';
@@ -21,6 +23,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/pending_verification_storage_queue_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -29,6 +32,7 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/services/account_deletion_service.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/following_prefetch_marker.dart';
+import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/cawg_verifier_client.dart';
@@ -36,6 +40,7 @@ import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/secure_storage_options.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/web_auth_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -90,7 +95,11 @@ SecureKeycastStorage secureKeycastStorage(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 PendingVerificationService pendingVerificationService(Ref ref) =>
-    PendingVerificationService(ref.watch(flutterSecureStorageProvider));
+    PendingVerificationService(
+      ref.watch(flutterSecureStorageProvider),
+      ref.watch(sharedPreferencesProvider),
+      storageQueue: ref.watch(pendingVerificationStorageQueueProvider),
+    );
 
 @Riverpod(keepAlive: true)
 KeycastOAuth oauthClient(Ref ref) {
@@ -153,6 +162,7 @@ AuthService authService(Ref ref) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
       return true;
     },
+    onExistingProfileDiscovered: existingProfileDiscoveredCallback(ref),
     preFetchFollowing: (pubkeyHex) async {
       // Pre-fetch following from the Funnelcake REST API after authentication
       // is published. This may seed SharedPreferences for a later startup, but
@@ -192,6 +202,24 @@ AuthService authService(Ref ref) {
   );
   ref.onDispose(() => unawaited(authService.dispose()));
   return authService;
+}
+
+/// Builds the callback that caches a verified kind-0 found by the post-sign-in
+/// profile check.
+///
+/// It writes through `UserProfilesDao.upsertProfile`, which keeps the newer
+/// kind-0 and honours vanish tombstones. It must not read
+/// `profileRepositoryProvider`: that provider depends on [authServiceProvider]
+/// through `nostrSessionProvider`, so reading it from this [ref] is a circular
+/// dependency that Riverpod rejects in debug builds.
+ExistingProfileDiscoveredCallback existingProfileDiscoveredCallback(Ref ref) {
+  return (event) async {
+    if (!ref.mounted) return;
+    await ref
+        .read(databaseProvider)
+        .userProfilesDao
+        .upsertProfile(UserProfile.fromNostrEvent(event));
+  };
 }
 
 /// Persists a successful following response for synchronous route decisions.
@@ -276,6 +304,45 @@ class CurrentAccountActivationReceipt
     return authService.committedAccountActivationReceipt;
   }
 }
+
+/// Current active-key conflict and its sign-in recovery context.
+final registeredKeyConflictStoreProvider = Provider<RegisteredKeyConflictStore>(
+  (ref) {
+    final store = RegisteredKeyConflictStore(ref.watch(authServiceProvider));
+    ref.onDispose(store.dispose);
+    return store;
+  },
+);
+
+final _registeredKeyConflictStateProvider =
+    NotifierProvider<RegisteredKeyConflictNotifier, RegisteredKeyConflict?>(
+      RegisteredKeyConflictNotifier.new,
+    );
+
+class RegisteredKeyConflictNotifier extends Notifier<RegisteredKeyConflict?> {
+  @override
+  RegisteredKeyConflict? build() {
+    ref.watch(currentAccountActivationReceiptProvider);
+    final authState = ref.watch(currentAuthStateProvider);
+    final authService = ref.watch(authServiceProvider);
+    final store = ref.watch(registeredKeyConflictStoreProvider);
+    store.syncAuthState(authState);
+    final storeSubscription = store.stream.listen((_) {
+      state = store.current;
+    });
+    final authSubscription = authService.authStateStream.listen(
+      store.syncAuthState,
+    );
+    ref.onDispose(storeSubscription.cancel);
+    ref.onDispose(authSubscription.cancel);
+    return store.current;
+  }
+}
+
+/// Read-only recovery context; callers can override this boundary in UI tests.
+final registeredKeyConflictProvider = Provider<RegisteredKeyConflict?>(
+  (ref) => ref.watch(_registeredKeyConflictStateProvider),
+);
 
 /// Boundary-safe auth helper for recorder exits.
 ///
@@ -396,6 +463,9 @@ final cawgVerifierBaseUriProvider = Provider<Uri>((ref) {
 });
 
 /// Provider for the optional CAWG identity verifier client.
+///
+/// Nothing asks it yet, because the verifier has no route for it.
+// TODO(#9966): Ask it for the NIP-05 of a posted video, or remove it.
 final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
   final baseUri = ref.watch(cawgVerifierBaseUriProvider);
   // The client's own dispose() only closes a client it created, so the
@@ -406,6 +476,50 @@ final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
   ref.onDispose(httpClient.close);
   return client;
 });
+
+/// Adds the identity of the account posting a video to the video's proof.
+///
+/// The binding and the NIP-05 it names are read for each video rather than
+/// when this provider is built, so neither is watched here.
+final creatorIdentityProofProvider = Provider<CreatorIdentityProof>(
+  (ref) => CreatorIdentityProof(
+    createBinding: (filePath) async {
+      final owner = ref.read(authServiceProvider).currentPublicKeyHex;
+      if (owner == null) return null;
+      bool current() =>
+          ref.mounted &&
+          ref.read(authServiceProvider).currentPublicKeyHex == owner;
+
+      // The sign-in profile is minimal. Only use the local public profile
+      // belonging to this signer. A cache miss still permits a file binding.
+      String? nip05;
+      try {
+        final profile = await ref
+            .read(profileRepositoryProvider)
+            ?.getCachedProfile(pubkey: owner);
+        if (profile != null && profile.pubkey == owner) {
+          final claim = profile.nip05?.trim();
+          if (claim != null && claim.isNotEmpty) nip05 = claim;
+        }
+      } on Exception {
+        Log.warning(
+          'Creator profile cache unavailable',
+          name: 'CreatorIdentityProof',
+          category: LogCategory.video,
+        );
+      }
+      if (!current()) return null;
+      final binding = await ref
+          .read(c2paCreatorBindingFactoryProvider)
+          .create(
+            filePath,
+            claims: CreatorBindingClaims(nip05: nip05),
+          );
+      if (!current() || binding == null || binding.pubkey != owner) return null;
+      return binding;
+    },
+  ),
+);
 
 /// Provider that sets Zendesk user identity when auth state changes.
 ///
@@ -490,65 +604,47 @@ Future<void> _setZendeskIdentity(
 ) async {
   try {
     final npub = NostrKeyUtils.encodePubKey(pubkeyHex);
-    final profile = await profileRepository?.getCachedProfile(
-      pubkey: pubkeyHex,
-    );
 
-    // 1. Store user info locally (for REST API fallback)
-    ZendeskSupportService.setUserIdentity(
-      displayName: profile?.bestDisplayName,
-      nip05: profile?.nip05,
-      npub: npub,
-    );
+    // 1. Store the account before anything is awaited, so a form the previous
+    // account is still sending sees the change. Its name follows below.
+    if (ZendeskSupportService.userNpub != npub) {
+      ZendeskSupportService.setUserIdentity(npub: npub);
+    }
 
-    // 2. Set anonymous identity on native SDK immediately (no network call)
-    // This ensures createTicket() works for content reports right away
-    await ZendeskSupportService.setAnonymousIdentityWithUserInfo();
-
-    // 3. Upgrade to JWT identity asynchronously (network call)
-    // If this fails, anonymous identity remains and tickets still work
+    // 2. Store auth context so the first real support/reporting action lazily
+    // initializes the native SDK and fetches a fresh pre-auth JWT (5-minute
+    // TTL) without blocking startup on native SDK init or a network call.
     try {
       final nip98Service = ref.read(nip98AuthServiceProvider);
       final relayManagerUrl = ref
           .read(currentEnvironmentProvider)
           .relayManagerApiUrl;
 
-      // Store auth context so the service can refresh JWT before each SDK action.
-      // The pre-auth token has a 5-minute TTL, so any delay between login and
-      // ticket creation would fail without a refresh.
       ZendeskSupportService.storeAuthContext(
         nip98Service: nip98Service,
         relayManagerUrl: relayManagerUrl,
       );
-
-      final jwtSet = await ZendeskSupportService.setJwtIdentity(
-        nip98Service: nip98Service,
-        relayManagerUrl: relayManagerUrl,
-      );
-
-      if (jwtSet) {
-        Log.info(
-          'Zendesk JWT identity set for user',
-          name: 'ZendeskIdentitySync',
-          category: LogCategory.system,
-        );
-      } else {
-        Log.warning(
-          'Zendesk JWT upgrade failed, anonymous identity active',
-          name: 'ZendeskIdentitySync',
-          category: LogCategory.system,
-        );
-      }
     } catch (e) {
       Log.warning(
-        'Zendesk JWT upgrade failed ($e), anonymous identity active',
+        'Failed to store Zendesk auth context: $e',
         name: 'ZendeskIdentitySync',
         category: LogCategory.system,
       );
     }
 
+    // 3. Add the cached name, unless the account changed during the read.
+    final profile = await profileRepository?.getCachedProfile(
+      pubkey: pubkeyHex,
+    );
+    if (ZendeskSupportService.userNpub != npub) return;
+    ZendeskSupportService.setUserIdentity(
+      displayName: profile?.bestDisplayName,
+      nip05: profile?.nip05,
+      npub: npub,
+    );
+
     Log.info(
-      'Zendesk identity set for authenticated user',
+      'Zendesk identity staged for authenticated user',
       name: 'ZendeskIdentitySync',
       category: LogCategory.system,
     );
@@ -589,6 +685,15 @@ IdentityClaimsRepository identityClaimsRepository(Ref ref) {
     identityVerificationsDao: database.identityVerificationsDao,
     nostrClient: ref.watch(nostrServiceProvider),
     signEvent: authService.createAndSignEvent,
+    // Checks that run on screen open must not launch an external signer
+    // (NIP-55) or a bunker prompt over the app.
+    signPassively: ({required content, required tags}) =>
+        authService.createAndSignEvent(
+          kind: EventKind.httpAuth,
+          content: content,
+          tags: tags,
+          allowUserInteraction: false,
+        ),
     identityEventsDao: database.identityEventsDao,
   );
 }

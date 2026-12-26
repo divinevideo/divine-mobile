@@ -34,6 +34,30 @@ void main() {
     });
   });
 
+  group('supportsVideoRecording', () {
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    ]) {
+      test('is true on $platform, which has a recorder', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(supportsVideoRecording, isTrue);
+      });
+    }
+
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      test('is false on $platform, which has none yet', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(supportsVideoRecording, isFalse);
+      });
+    }
+  });
+
   group('hasNativeVideoPlayer', () {
     tearDown(() {
       debugDefaultTargetPlatformOverride = null;
@@ -59,9 +83,9 @@ void main() {
       expect(hasNativeVideoPlayer, isFalse);
     });
 
-    test('is false on Windows', () {
+    test('is true on Windows', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      expect(hasNativeVideoPlayer, isFalse);
+      expect(hasNativeVideoPlayer, isTrue);
     });
   });
 }

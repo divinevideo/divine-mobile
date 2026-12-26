@@ -15,7 +15,10 @@ enum PlaybackStatus {
   /// Paused by user.
   paused,
 
-  /// Temporarily buffering.
+  /// Temporarily waiting for data.
+  ///
+  /// On iOS and macOS this includes a streamed clip whose picture fell behind
+  /// a clock that kept running, since AVPlayer does not wait for its data.
   buffering,
 
   /// Reached the end of all clips.
@@ -59,7 +62,10 @@ class DivineVideoPlayerState {
     this.bufferedPosition = Duration.zero,
     this.currentClipIndex = 0,
     this.clipCount = 0,
+    Duration? clipPosition,
+    Duration? clipDuration,
     this.isLooping = false,
+    this.didCompleteLoop = false,
     this.volume = 1.0,
     this.playbackSpeed = 1.0,
     this.isFirstFrameRendered = false,
@@ -72,7 +78,9 @@ class DivineVideoPlayerState {
     this.errorMessage,
     this.errorCode,
   }) : _isPictureAdvancing = isPictureAdvancing,
-       _shownPosition = shownPosition;
+       _shownPosition = shownPosition,
+       _clipPosition = clipPosition,
+       _clipDuration = clipDuration;
 
   /// Current playback status.
   final PlaybackStatus status;
@@ -113,8 +121,33 @@ class DivineVideoPlayerState {
   /// Total number of clips.
   final int clipCount;
 
+  final Duration? _clipPosition;
+
+  /// Where playback is within the clip at [currentClipIndex], or `null` where
+  /// the platform does not say and more than one clip is loaded.
+  ///
+  /// Unlike [position], this is known while earlier clips have not loaded yet:
+  /// Android places a clip on the global timeline only once it knows the
+  /// duration of every clip before it.
+  Duration? get clipPosition =>
+      _clipPosition ?? (clipCount <= 1 ? position : null);
+
+  final Duration? _clipDuration;
+
+  /// How long the clip at [currentClipIndex] plays, or `null` while that is
+  /// unknown, or where the platform does not say and more than one clip is
+  /// loaded.
+  Duration? get clipDuration =>
+      _clipDuration ?? (clipCount <= 1 ? duration : null);
+
   /// Whether the player loops back to the start after completion.
   final bool isLooping;
+
+  /// Whether this stream update signals the native player completed a lap.
+  ///
+  /// Set only on the update for the completion. The latest controller
+  /// snapshot and copies omit the pulse.
+  final bool didCompleteLoop;
 
   /// Current volume (0.0 to 1.0).
   final double volume;
@@ -205,6 +238,8 @@ class DivineVideoPlayerState {
 
   /// Creates a copy with the given fields replaced.
   ///
+  /// [didCompleteLoop] describes the original update and is cleared.
+  ///
   /// Pass `clearError: true` to reset [errorMessage] and [errorCode] to
   /// `null` (e.g. when transitioning out of [PlaybackStatus.error] back
   /// to [PlaybackStatus.idle] or [PlaybackStatus.ready]). Without it,
@@ -218,6 +253,8 @@ class DivineVideoPlayerState {
     Duration? bufferedPosition,
     int? currentClipIndex,
     int? clipCount,
+    Duration? clipPosition,
+    Duration? clipDuration,
     bool? isLooping,
     double? volume,
     double? playbackSpeed,
@@ -241,6 +278,8 @@ class DivineVideoPlayerState {
       bufferedPosition: bufferedPosition ?? this.bufferedPosition,
       currentClipIndex: currentClipIndex ?? this.currentClipIndex,
       clipCount: clipCount ?? this.clipCount,
+      clipPosition: clipPosition ?? _clipPosition,
+      clipDuration: clipDuration ?? _clipDuration,
       isLooping: isLooping ?? this.isLooping,
       volume: volume ?? this.volume,
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
@@ -278,7 +317,16 @@ class DivineVideoPlayerState {
       ),
       currentClipIndex: (map['currentClipIndex'] as int?) ?? 0,
       clipCount: (map['clipCount'] as int?) ?? 0,
+      clipPosition: switch (map['clipPositionMs']) {
+        final int ms => Duration(milliseconds: ms),
+        _ => null,
+      },
+      clipDuration: switch (map['clipDurationMs']) {
+        final int ms => Duration(milliseconds: ms),
+        _ => null,
+      },
       isLooping: (map['isLooping'] as bool?) ?? false,
+      didCompleteLoop: map['didCompleteLoop'] == true,
       volume: (map['volume'] as double?) ?? 1.0,
       playbackSpeed: (map['playbackSpeed'] as double?) ?? 1.0,
       isFirstFrameRendered: (map['isFirstFrameRendered'] as bool?) ?? false,
@@ -333,7 +381,10 @@ class DivineVideoPlayerState {
           bufferedPosition == other.bufferedPosition &&
           currentClipIndex == other.currentClipIndex &&
           clipCount == other.clipCount &&
+          _clipPosition == other._clipPosition &&
+          _clipDuration == other._clipDuration &&
           isLooping == other.isLooping &&
+          didCompleteLoop == other.didCompleteLoop &&
           volume == other.volume &&
           playbackSpeed == other.playbackSpeed &&
           isFirstFrameRendered == other.isFirstFrameRendered &&
@@ -355,8 +406,8 @@ class DivineVideoPlayerState {
     duration,
     bufferedPosition,
     currentClipIndex,
-    clipCount,
-    isLooping,
+    Object.hash(clipCount, _clipPosition, _clipDuration),
+    Object.hash(isLooping, didCompleteLoop),
     volume,
     playbackSpeed,
     isFirstFrameRendered,
@@ -377,6 +428,8 @@ class DivineVideoPlayerState {
       '${shownAt != null ? 'shownAt: $shownAt, ' : ''}'
       'duration: $duration, buffered: $bufferedPosition, '
       'clipIndex: $currentClipIndex/$clipCount, '
+      '${_clipPosition != null ? 'clipPosition: $_clipPosition, ' : ''}'
+      '${_clipDuration != null ? 'clipDuration: $_clipDuration, ' : ''}'
       'size: ${videoWidth}x$videoHeight, '
       'pixelRatio: $pixelWidthHeightRatio, '
       'firstFrame: $isFirstFrameRendered, '

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
@@ -57,12 +58,15 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
   EmailVerificationCubit({
     required KeycastOAuth oauthClient,
     required AuthService authService,
+    required AuthAnalyticsTracker analyticsTracker,
   }) : _oauthClient = oauthClient,
        _authService = authService,
+       _analyticsTracker = analyticsTracker,
        super(const EmailVerificationState());
 
   final KeycastOAuth _oauthClient;
   final AuthService _authService;
+  final AuthAnalyticsTracker _analyticsTracker;
 
   /// Tracks the device code that was already successfully exchanged.
   ///
@@ -80,6 +84,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
   String? _pendingVerifier;
   String? _pendingVerificationToken;
   bool _isVerifyingEmailToken = false;
+  bool _newlyRegistered = true;
   int _verificationGeneration = 0;
 
   /// True once a terminal completion has been claimed for the current
@@ -163,6 +168,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
     required String deviceCode,
     required String verifier,
     required String email,
+    bool newlyRegistered = true,
   }) {
     Log.info(
       'startPolling called for ${redactEmailForLogs(email)} '
@@ -175,6 +181,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
     _verificationGeneration++;
     _pendingDeviceCode = deviceCode;
     _pendingVerifier = verifier;
+    _newlyRegistered = newlyRegistered;
 
     emit(
       EmailVerificationState(
@@ -520,6 +527,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
       deviceCode: deviceCode,
       verifier: verifier,
       email: state.pendingEmail ?? '',
+      newlyRegistered: _newlyRegistered,
     );
   }
 
@@ -1034,10 +1042,25 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
     _completionClaimed = true;
     final exchangeGeneration = _verificationGeneration;
     final claimedDeviceCode = _pendingDeviceCode;
+    final newlyRegistered = _newlyRegistered;
     _pendingDeviceCode = null;
     _pendingVerifier = null;
 
     bool isStaleExchange() => exchangeGeneration != _verificationGeneration;
+
+    // Pending verifications owned by an existing account are email upgrades.
+    void recordRegistrationResult([Enum? failureReason]) {
+      if (!newlyRegistered) return;
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signUp,
+        outcome: failureReason == null
+            ? AuthAnalyticsOutcome.success
+            : AuthAnalyticsOutcome.failure,
+        newlyRegistered: true,
+        failureReason: failureReason,
+      );
+    }
 
     for (var attempt = 1; attempt <= _maxExchangeRetries; attempt++) {
       try {
@@ -1047,9 +1070,11 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           category: LogCategory.auth,
         );
 
+        // AuthService saves the bound credentials under the activation lease.
         final tokenResponse = await _oauthClient.exchangeCode(
           code: code,
           verifier: verifier,
+          persistSession: false,
         );
         if (isStaleExchange()) {
           return;
@@ -1083,8 +1108,12 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
 
         // Now sign in — this triggers GoRouter redirect to home
         try {
-          await _authService.signInWithDivineOAuth(session);
+          await _authService.signInWithDivineOAuth(
+            session,
+            newlyRegistered: newlyRegistered,
+          );
         } on UserDataCleanupException {
+          recordRegistrationResult(AuthFailureReason.accountCleanupFailed);
           // The code is already redeemed and `_cleanup()` made this exchange
           // stale, so the generic handler below would drop the failure.
           Log.error(
@@ -1100,6 +1129,12 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           );
           return;
         }
+
+        recordRegistrationResult(
+          _authService.isAuthenticated
+              ? null
+              : AuthAnalyticsFailureReason.sessionActivationFailed,
+        );
 
         // Verify sign-in actually succeeded (signInWithDivineOAuth catches
         // errors internally and sets state to unauthenticated without throwing)
@@ -1123,6 +1158,9 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           return;
         }
         // OAuth errors are not retryable (e.g., invalid code, expired code)
+        recordRegistrationResult(
+          AuthAnalyticsFailureReason.oauthExchangeFailed,
+        );
         Log.error(
           'OAuth exchange failed: ${e.message}',
           name: 'EmailVerificationCubit',
@@ -1149,6 +1187,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
         );
 
         if (isLastAttempt) {
+          recordRegistrationResult(EmailVerificationError.networkExchange);
           Log.error(
             'Token exchange failed after $_maxExchangeRetries attempts',
             name: 'EmailVerificationCubit',

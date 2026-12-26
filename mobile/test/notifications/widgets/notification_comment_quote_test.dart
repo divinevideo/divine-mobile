@@ -5,12 +5,17 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/widgets/notification_comment_quote.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+import '../../helpers/test_pubkeys.dart';
+import '../../helpers/url_launcher_test_double.dart';
 
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -59,8 +64,7 @@ TextSpan? _findSpan(
 
 void main() {
   group(NotificationCommentQuote, () {
-    const profileHex =
-        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const profileHex = syntheticTestPubkey;
 
     testWidgets('wraps text in curly quotes', (tester) async {
       await _pump(tester, text: 'Hello world');
@@ -86,6 +90,20 @@ void main() {
       await _pump(tester, text: 'Hello world', timestamp: '');
 
       expect(find.text('“Hello world”'), findsOneWidget);
+    });
+
+    testWidgets('shows a sticker comment as its sticker', (tester) async {
+      await _pump(tester, text: ':balloon_dog:', timestamp: '2d');
+
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DivineSticker && w.sticker == DivineStickerName.balloonDog,
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('balloon_dog'), findsNothing);
+      expect(find.text('2d'), findsOneWidget);
     });
 
     testWidgets('caps at two lines for long quotes', (tester) async {
@@ -247,6 +265,57 @@ void main() {
       );
       expect(profileSpan, isNotNull);
       expect(profileSpan!.recognizer, isA<TapGestureRecognizer>());
+    });
+
+    testWidgets('routes divine.video links in-app instead of opening browser', (
+      tester,
+    ) async {
+      final originalPlatform = UrlLauncherPlatform.instance;
+      final launcher = UrlLauncherTestDouble();
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = originalPlatform);
+
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(
+              body: NotificationCommentQuote(
+                text: 'check https://divine.video/video/clip99',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/video/:id',
+            builder: (_, state) =>
+                Scaffold(body: Text('video:${state.pathParameters['id']}')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final richText = tester.widget<RichText>(find.byType(RichText));
+      final urlSpan = _findSpan(
+        richText.text as TextSpan,
+        matching: (span) => span.text == 'https://divine.video/video/clip99',
+      );
+      expect(urlSpan, isNotNull);
+      (urlSpan!.recognizer! as TapGestureRecognizer).onTap!();
+      await tester.pumpAndSettle();
+
+      expect(find.text('video:clip99'), findsOneWidget);
+      expect(launcher.launched, isEmpty);
     });
   });
 }

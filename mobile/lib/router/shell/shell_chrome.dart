@@ -3,17 +3,16 @@
 // ABOUTME: takes decided values so it can be pumped without the shell's wiring
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/environment_indicator.dart';
 import 'package:openvine/widgets/environment_indicator_line.dart';
 import 'package:openvine/widgets/vine_bottom_nav.dart';
-import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// App bar + bottom nav wrapped around the active [StatefulShellRoute] branch.
@@ -76,25 +75,27 @@ class ShellChrome extends StatelessWidget {
     // Other wide landscape windows (tablets) move the tabs into a rail along
     // the leading edge, so the feed keeps the height.
     final usesRail = !navInColumn && layout.isWideLandscape;
+    // The desktop layout draws its own rail beside every screen, so the tabs
+    // draw no navigation of their own.
+    final desktopLayout = DesktopLayoutScope.isActiveOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final navOnLeft = navInColumn
-        ? !statusBarColumn.onRight
-        : usesRail && !isRtl;
-    final navOnRight = navInColumn
-        ? statusBarColumn.onRight
-        : usesRail && isRtl;
-    final navAtBottom = !navOnLeft && !navOnRight;
-    final navigation = PointerInterceptor(
-      intercepting: kIsWeb,
-      child: VineBottomNav(
-        currentIndex: currentIndex,
-        // `/following/new` renders inside the home branch, so Home reads
-        // as active even though it is not the home feed. The nav needs
-        // that distinction to give the tap an escape back to Home.
-        isCampaignLanding: routeContext?.isCampaignFollowing ?? false,
-        direction: navOnLeft || navOnRight ? Axis.vertical : Axis.horizontal,
-        statusBarColumnWidth: navInColumn ? statusBarColumn.width : null,
-      ),
+    final navOnLeft =
+        !desktopLayout &&
+        (navInColumn ? !statusBarColumn.onRight : usesRail && !isRtl);
+    final navOnRight =
+        !desktopLayout &&
+        (navInColumn ? statusBarColumn.onRight : usesRail && isRtl);
+    final navAtBottom = !desktopLayout && !navOnLeft && !navOnRight;
+    // web/index.html sets `pointer-events: none` on every platform view
+    // (videos included), so taps reach this nav without a PointerInterceptor.
+    final navigation = VineBottomNav(
+      currentIndex: currentIndex,
+      // `/following/new` renders inside the home branch, so Home reads
+      // as active even though it is not the home feed. The nav needs
+      // that distinction to give the tap an escape back to Home.
+      isCampaignLanding: routeContext?.isCampaignFollowing ?? false,
+      direction: navOnLeft || navOnRight ? Axis.vertical : Axis.horizontal,
+      statusBarColumnWidth: navInColumn ? statusBarColumn.width : null,
     );
     return Scaffold(
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
@@ -131,8 +132,20 @@ class ShellChrome extends StatelessWidget {
               right: columnOnRight,
               child: Column(
                 children: [
-                  Expanded(child: child),
-                  const UpdateBanner(),
+                  // The update card floats over the content, so it never
+                  // resizes the branches when it comes and goes.
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        child,
+                        const Align(
+                          alignment: Alignment.bottomCenter,
+                          child: UpdateBanner(),
+                        ),
+                      ],
+                    ),
+                  ),
                   if (!navAtBottom) const EnvironmentIndicatorLine(),
                 ],
               ),
@@ -144,8 +157,6 @@ class ShellChrome extends StatelessWidget {
             _StatusBarColumnFill(width: columnFillWidth),
         ],
       ),
-      // PointerInterceptor ensures the bottom nav receives taps on web even
-      // when HTML platform views (video elements) overlap the area.
       // Only a bottom bar takes the slot: the Scaffold drops the content's
       // bottom inset whenever the slot is filled, so with the nav at a side
       // the content would run under the home indicator.

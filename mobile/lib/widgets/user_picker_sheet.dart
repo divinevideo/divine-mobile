@@ -54,6 +54,7 @@ Future<List<UserProfile>?> showUserPickerSheet(
   int? maxCount,
   Set<String> excludePubkeys = const {},
   String? excludeViewerPubkey,
+  bool includeViewer = false,
   List<UserProfile> initialSelectedProfiles = const [],
 }) {
   return VineBottomSheet.show<List<UserProfile>?>(
@@ -73,6 +74,7 @@ Future<List<UserProfile>?> showUserPickerSheet(
       maxCount: maxCount,
       excludePubkeys: excludePubkeys,
       excludeViewerPubkey: excludeViewerPubkey,
+      includeViewer: includeViewer,
       searchHint: searchHint,
       onUserToggled: onUserToggled,
       initialSelectedProfiles: initialSelectedProfiles,
@@ -93,6 +95,7 @@ class UserPickerSheet extends ConsumerStatefulWidget {
     this.maxCount,
     this.excludePubkeys = const {},
     this.excludeViewerPubkey,
+    this.includeViewer = false,
     this.searchHint,
     this.onUserToggled,
     this.initialSelectedProfiles = const [],
@@ -118,6 +121,8 @@ class UserPickerSheet extends ConsumerStatefulWidget {
   final bool autoFocus;
 
   /// Keeps existing picks removable even when the mutual search does not offer them.
+  // TODO(#8198): Only the hidden list-collaborator picker set this (#10501).
+  // Kept so the collaboration work can let owners choose them again.
   final bool showSelectedProfiles;
 
   /// Pubkeys the caller already tracks as selected. Their rows render in
@@ -131,6 +136,13 @@ class UserPickerSheet extends ConsumerStatefulWidget {
   /// contact list written by another client can follow itself, which would
   /// otherwise make the viewer their own mutual.
   final String? excludeViewerPubkey;
+
+  /// Whether the network search offers the signed-in account itself.
+  ///
+  /// Ranking never scores the viewer, so without this the search silently
+  /// drops them. Set it where picking yourself is meaningful, such as
+  /// awarding your own badge. [excludeViewerPubkey] still wins over it.
+  final bool includeViewer;
 
   /// Optional override for the search field hint text.
   final String? searchHint;
@@ -182,6 +194,7 @@ class _UserPickerScopeState extends ConsumerState<UserPickerSheet> {
       configuration: widget,
       profileRepository: profileRepository,
       factory: factory,
+      viewerPubkey: widget.includeViewer ? _owner : null,
       canSelect: () => _canSelect,
     );
   }
@@ -193,12 +206,17 @@ class _UserPickerSheetView extends ConsumerStatefulWidget {
     required this.factory,
     required this.profileRepository,
     required this.canSelect,
+    this.viewerPubkey,
   });
 
   final UserPickerSheet configuration;
   final UserPickerCubitFactory factory;
   final ProfileRepository? profileRepository;
   final bool Function() canSelect;
+
+  /// The signed-in account the network search keeps listing, or null to let
+  /// ranking drop it.
+  final String? viewerPubkey;
 
   @override
   ConsumerState<_UserPickerSheetView> createState() => _UserPickerSheetState();
@@ -317,6 +335,7 @@ class _UserPickerSheetState extends ConsumerState<_UserPickerSheetView> {
     _profileRepoMissing = profileRepo == null;
     _searchBloc = widget.factory.createSearch(
       excludedPubkey: widget.configuration.excludeViewerPubkey,
+      viewerPubkey: widget.viewerPubkey,
       initialState: snapshot,
     );
     if (!_useLocalSearch &&
@@ -599,7 +618,7 @@ class _UserPickerSheetState extends ConsumerState<_UserPickerSheetView> {
                     bloc: _localCubit,
                     builder: (context, state) => _LocalResults(
                       scrollController: widget.configuration.scrollController,
-                      followListLoaded: state.loaded,
+                      status: state.status,
                       rankingSignals: state.rankingSignals,
                       followProfiles: state.profiles,
                       filteredFollowProfiles: state.visibleProfiles,
@@ -867,10 +886,14 @@ class _ErrorState extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
-        child: Text(
-          context.l10n.userPickerSearchFailedTryAgain,
-          style: VineTheme.bodyMediumFont(
-            color: context.vineColors.onSurfaceMuted,
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            context.l10n.userPickerSearchFailedTryAgain,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.onSurfaceMuted,
+            ),
           ),
         ),
       ),
@@ -1069,7 +1092,7 @@ class _NetworkResults extends StatelessWidget {
 class _LocalResults extends StatelessWidget {
   const _LocalResults({
     required this.scrollController,
-    required this.followListLoaded,
+    required this.status,
     required this.followProfiles,
     required this.filteredFollowProfiles,
     required this.onUserSelected,
@@ -1080,7 +1103,7 @@ class _LocalResults extends StatelessWidget {
   });
 
   final ScrollController? scrollController;
-  final bool followListLoaded;
+  final LocalUserPickerStatus status;
   final List<UserProfile> followProfiles;
   final List<UserProfile> filteredFollowProfiles;
   final ValueChanged<UserProfile> onUserSelected;
@@ -1091,21 +1114,23 @@ class _LocalResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!followListLoaded) {
+    final visible = filteredFollowProfiles
+        .where((p) => !hidePubkeys.contains(p.pubkey))
+        .toList(growable: false);
+
+    if (visible.isEmpty && status == LocalUserPickerStatus.loading) {
       return const Center(child: BrandedLoadingIndicator());
     }
 
     if (followProfiles.isEmpty) {
-      return const _EmptyFollowList();
+      return status == LocalUserPickerStatus.failure
+          ? const _ErrorState()
+          : const _EmptyFollowList();
     }
 
     if (filteredFollowProfiles.isEmpty) {
       return const _NoResults();
     }
-
-    final visible = filteredFollowProfiles
-        .where((p) => !hidePubkeys.contains(p.pubkey))
-        .toList(growable: false);
 
     return ListView.separated(
       controller: scrollController,

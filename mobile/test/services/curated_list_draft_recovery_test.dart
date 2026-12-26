@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -12,6 +13,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:openvine/blocs/curated_list_info/curated_list_info_cubit.dart';
+import 'package:openvine/blocs/select_list/select_list_cubit.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_relay_evidence.dart';
@@ -37,6 +39,8 @@ class _ControlledDecryptSigner extends LocalNostrSigner {
       : super.nip44Decrypt(pubkey, ciphertext);
 }
 
+enum _RenameOrigin { current, legacyDraft, preDraft }
+
 typedef _Read = ({List<Event> events, bool timedOut, bool noRelays});
 
 void main() {
@@ -53,13 +57,13 @@ void main() {
 
   void answer(Future<_Read> Function() read) {
     when(
-      () => client.queryEventsDetailed(
-        any(),
-        useCache: false,
-        requireAllRelaysSettled: true,
+      () => client.readCurrentVersion(
+        kind: 30005,
+        pubkey: any(named: 'pubkey'),
+        dTag: any(named: 'dTag'),
         timeout: const Duration(seconds: 10),
       ),
-    ).thenAnswer((_) => read());
+    ).thenAnswer((i) async => currentVersionFromRelays(await read(), i));
   }
 
   List<String> publishedVideos() => published.single.tags
@@ -450,6 +454,114 @@ void main() {
       });
     });
 
+    group('a relay still answering with the revision this device replaced', () {
+      late Event replaced;
+
+      List<String> lastPublishedVideos() => published.last.tags
+          .where((tag) => tag.isNotEmpty && tag.first == 'e')
+          .map((tag) => tag[1])
+          .toList();
+
+      setUp(() async {
+        final held = cached.copyWith(
+          videoEventIds: [firstVideo, remoteVideo, addedVideo],
+        );
+        replaced = await signedCuratedListFixture(
+          held,
+          LocalNostrSigner('1'.padLeft(64, '0')),
+        );
+        await reopen(held.copyWith(nostrEventId: replaced.id));
+        // A relay serves the previous revision for a moment after accepting
+        // its replacement.
+        answer(
+          () async => (events: [replaced], timedOut: false, noRelays: false),
+        );
+      });
+
+      test('lets the next edit build on the replacement', () async {
+        expect(
+          await service.removeVideoFromList(cached.id, addedVideo),
+          isTrue,
+        );
+        expect(lastPublishedVideos(), [firstVideo, remoteVideo]);
+
+        expect(
+          await service.removeVideoFromList(cached.id, remoteVideo),
+          isTrue,
+        );
+
+        expect(service.getListById(cached.id)!.hasRelayConflict, isFalse);
+        expect(published, hasLength(2));
+        expect(lastPublishedVideos(), [firstVideo]);
+
+        expect(
+          await service.removeVideoFromList(cached.id, firstVideo),
+          isTrue,
+        );
+        expect(service.getListById(cached.id)!.hasRelayConflict, isFalse);
+        expect(published, hasLength(3));
+        expect(lastPublishedVideos(), isEmpty);
+      });
+
+      test(
+        'detects an unseen conflicting revision during the grace period',
+        () async {
+          expect(
+            await service.removeVideoFromList(cached.id, addedVideo),
+            isTrue,
+          );
+          final competing = await signedCuratedListFixture(
+            cached.copyWith(
+              name: 'Edited elsewhere',
+              videoEventIds: [firstVideo, remoteVideo, addedVideo],
+              updatedAt: replaced.createdAtDateTime.add(
+                const Duration(seconds: 1),
+              ),
+            ),
+            LocalNostrSigner('1'.padLeft(64, '0')),
+          );
+          answer(
+            () async => (events: [competing], timedOut: false, noRelays: false),
+          );
+
+          expect(
+            await service.removeVideoFromList(cached.id, remoteVideo),
+            isFalse,
+          );
+
+          expect(service.getListById(cached.id)!.hasRelayConflict, isTrue);
+          expect(published, hasLength(1));
+          expect(lastPublishedVideos(), [firstVideo, remoteVideo]);
+        },
+      );
+
+      test('treats it as a conflict once the replacement is no longer '
+          'recent', () async {
+        var now = clock.now();
+        await withClock(Clock(() => now), () async {
+          expect(
+            await service.removeVideoFromList(cached.id, addedVideo),
+            isTrue,
+          );
+          expect(published, hasLength(1));
+
+          // A relay still serving the replaced revision this long after may
+          // have refused the replacement.
+          now = now.add(
+            CuratedListRelayEvidence.replacedRevisionGrace +
+                const Duration(seconds: 1),
+          );
+
+          expect(
+            await service.removeVideoFromList(cached.id, remoteVideo),
+            isFalse,
+          );
+          expect(service.getListById(cached.id)!.hasRelayConflict, isTrue);
+          expect(published, hasLength(1));
+        });
+      });
+    });
+
     test('an incomplete recovery read keeps both conflicting copies', () async {
       await reopen(cached.copyWith(name: 'Local edit', pendingRepublish: true));
       expect(await service.retryListSync(cached.id), isFalse);
@@ -572,35 +684,274 @@ void main() {
       },
     );
 
-    test('offline description edits accept the original relay echo', () async {
-      remote = await signedCuratedListFixture(
-        cached,
-        LocalNostrSigner('1'.padLeft(64, '0')),
-      );
-      cached = cached.copyWith(nostrEventId: remote.id);
-      await reopen(cached);
-      answer(() async => (events: <Event>[], timedOut: true, noRelays: false));
-      expect(
-        await service.updateList(
-          listId: cached.id,
-          description: 'Owner description',
-        ),
-        isFalse,
-      );
-      restart();
-      answer(() async => (events: [remote], timedOut: false, noRelays: false));
-      expect(await service.retryListSync(cached.id), isTrue);
-      expect(service.getListById(cached.id)!.description, 'Owner description');
+    group('pre-draft pending description', () {
+      const local = 'Curated video list: Local title';
+      const generated = 'Curated video list: My videos';
+
+      Future<void> restorePending(
+        String? signed,
+        String? queued, {
+        List<List<String>> extraTags = const [],
+      }) async {
+        remote = await signedCuratedListFixture(
+          cached.copyWith(description: signed, preservedTags: extraTags),
+          LocalNostrSigner('1'.padLeft(64, '0')),
+          olderBuildContent: true,
+        );
+        await reopen(
+          CuratedList.fromJson(
+            cached
+                .copyWith(
+                  nostrEventId: remote.id,
+                  pendingRepublish: true,
+                )
+                .toJson()
+              ..['description'] = queued,
+          ),
+        );
+        answer(
+          () async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+      }
+
+      for (final renamed in [false, true]) {
+        test('empty signed tag proves the matching body is a local edit '
+            '(renamed: $renamed)', () async {
+          await restorePending(
+            null,
+            generated,
+            extraTags: const [
+              ['description', ''],
+            ],
+          );
+          expect(remote.content, generated);
+          expect(remote.tags, contains(equals(['description', ''])));
+          if (renamed) {
+            await service.updateList(listId: cached.id, name: 'Renamed');
+            restart();
+          }
+          final pending = service.getListById(cached.id)!;
+          expect(pending.localEditDraft, renamed ? isNotNull : isNull);
+          expect(pending.unresolvedDescription, generated);
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+          expect(await service.retryListSync(cached.id), isTrue);
+          expect(published.single.content, generated);
+          expect(
+            published.single.tags,
+            contains(equals(['description', generated])),
+          );
+          restart();
+          final accepted = service.getListById(cached.id)!;
+          expect(accepted.name, renamed ? 'Renamed' : cached.name);
+          expect(accepted.description, generated);
+          expect(accepted.unresolvedDescription, isNull);
+        });
+
+        test('background refresh keeps a newer empty revision in conflict '
+            '(renamed: $renamed)', () async {
+          await restorePending('Previous text', local);
+          if (renamed) {
+            await service.updateList(listId: cached.id, name: 'Renamed');
+            restart();
+          }
+          final pending = service.getListById(cached.id)!;
+          expect(pending.unresolvedDescription, local);
+          expect(pending.localEditDraft, renamed ? isNotNull : isNull);
+          expect(pending.name, renamed ? 'Renamed' : cached.name);
+          final newer = await signedCuratedListFixture(
+            cached.copyWith(
+              updatedAt: DateTime.now().add(const Duration(minutes: 1)),
+            ),
+            LocalNostrSigner('1'.padLeft(64, '0')),
+          );
+          when(
+            () => client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer((i) => completedOwnedListSnapshot(i, [newer]));
+          await service.fetchUserListsFromRelays(force: true);
+          restart();
+          final conflict = service.getListById(cached.id)!;
+          expect(conflict, pending.copyWith(hasRelayConflict: true));
+          expect(conflict.needsSync, isTrue);
+          expect(published, isEmpty);
+        });
+      }
+
+      for (final (signed, queued, expected) in <(String?, String?, String?)>[
+        ('Previous text', local, local),
+        ('Previous text', null, null),
+        ('Previous text', 'Plain edit', 'Plain edit'),
+        (null, local, local),
+        (null, generated, null),
+        (generated, generated, generated),
+      ]) {
+        test('matching revision after offline renames preserves '
+            '$queued over $signed', () async {
+          await restorePending(signed, queued);
+          for (final name in ['Renamed', 'Final name']) {
+            expect(
+              await service.updateList(listId: cached.id, name: name),
+              isFalse,
+            );
+            restart();
+            expect(service.getListById(cached.id)!.name, name);
+          }
+          expect(published, isEmpty);
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+          expect(await service.retryListSync(cached.id), isTrue);
+          expect(
+            published.single.tags,
+            contains(equals(['title', 'Final name'])),
+          );
+          expect(published.single.content, expected ?? '');
+          expect(
+            published.single.tags.where((tag) => tag.first == 'description'),
+            expected == null
+                ? isEmpty
+                : [
+                    ['description', expected],
+                  ],
+          );
+          final accepted = service.getListById(cached.id)!;
+          expect(accepted.unresolvedDescription, isNull);
+          expect(accepted.description, expected);
+        });
+      }
     });
 
-    for (final initiallyPublic in [true, false]) {
+    for (final origin in _RenameOrigin.values) {
+      for (final tagged in [false, true]) {
+        test(
+          'empty read keeps a legacy rename pending until the signed '
+          'description is known (tagged: $tagged, ${origin.name})',
+          () async {
+            const text = 'Curated video list: My videos';
+            remote = await signedCuratedListFixture(
+              cached.copyWith(description: tagged ? text : null),
+              LocalNostrSigner('1'.padLeft(64, '0')),
+              olderBuildContent: true,
+            );
+            expect(remote.content, text);
+            // Both versions used to produce the same cached description.
+            final oldRow = cached.copyWith(nostrEventId: remote.id).toJson()
+              ..['description'] = text;
+            answer(
+              () async => (events: <Event>[], timedOut: false, noRelays: false),
+            );
+            if (origin != _RenameOrigin.current) {
+              final desired = {...oldRow, 'name': 'Renamed'};
+              await prefs.setString(
+                CuratedListService.listsStorageKey,
+                jsonEncode([
+                  {
+                    ...desired,
+                    'pendingRepublish': true,
+                    if (origin == _RenameOrigin.legacyDraft)
+                      'localEditDraft': {
+                        'version': 1,
+                        'baseline': oldRow,
+                        'desired': desired,
+                      },
+                  },
+                ]),
+              );
+              restart();
+              expect(await service.retryListSync(cached.id), isFalse);
+            } else {
+              await reopen(CuratedList.fromJson(oldRow));
+              expect(service.getListById(cached.id)!.description, isNull);
+              final saved = await service.updateList(
+                listId: cached.id,
+                name: 'Renamed',
+              );
+              expect(saved, isFalse);
+            }
+            expect(published, isEmpty);
+            restart();
+            expect(service.getListById(cached.id)!.name, 'Renamed');
+            expect(await service.retryListSync(cached.id), isFalse);
+            expect(published, isEmpty);
+
+            answer(
+              () async => (events: [remote], timedOut: false, noRelays: false),
+            );
+            expect(await service.retryListSync(cached.id), isTrue);
+            expect(
+              published.single.tags,
+              contains(equals(['title', 'Renamed'])),
+            );
+            expect(published.single.content, tagged ? text : '');
+            expect(
+              published.single.tags.where((tag) => tag.first == 'description'),
+              tagged
+                  ? [
+                      ['description', text],
+                    ]
+                  : isEmpty,
+            );
+            expect(service.getListById(cached.id)!.name, 'Renamed');
+          },
+        );
+      }
+    }
+
+    for (final olderBuildContent in [false, true]) {
       test(
-        'an outgoing permission echo before ACK stays recoverable (public=$initiallyPublic)',
+        'offline description edits accept the original relay echo (older build: $olderBuildContent)',
+        () async {
+          remote = await signedCuratedListFixture(
+            cached,
+            LocalNostrSigner('1'.padLeft(64, '0')),
+            olderBuildContent: olderBuildContent,
+          );
+          cached = cached.copyWith(nostrEventId: remote.id);
+          await reopen(cached);
+          answer(
+            () async => (events: <Event>[], timedOut: true, noRelays: false),
+          );
+          expect(
+            await service.updateList(
+              listId: cached.id,
+              description: 'Owner description',
+            ),
+            isFalse,
+          );
+          restart();
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+          expect(await service.retryListSync(cached.id), isTrue);
+          expect(
+            service.getListById(cached.id)!.description,
+            'Owner description',
+          );
+        },
+      );
+    }
+
+    for (final (initiallyPublic, pending) in [
+      (true, false),
+      (false, false),
+      (true, true),
+    ]) {
+      test(
+        'an outgoing permission echo before ACK stays recoverable '
+        '(public=$initiallyPublic, pending=$pending)',
         () async {
           final signer = LocalNostrSigner('1'.padLeft(64, '0'));
           cached = cached.copyWith(isPublic: initiallyPublic);
           remote = await signedCuratedListFixture(cached, signer);
-          cached = cached.copyWith(nostrEventId: remote.id);
+          cached = cached.copyWith(
+            nostrEventId: remote.id,
+            pendingRepublish: pending,
+          );
           await reopen(cached);
           when(
             () => auth.createAndSignEvent(
@@ -768,6 +1119,275 @@ void main() {
         isTrue,
       );
       expect(publishedVideos(), [firstVideo, remoteVideo]);
+    });
+
+    for (final isPublic in [true, false]) {
+      test(
+        'renaming a cached ${isPublic ? 'public' : 'private'} list '
+        'recovers tags from the same relay revision',
+        () async {
+          final signer = LocalNostrSigner('1'.padLeft(64, '0'));
+          const marker = ['series', 'true'];
+          final person = ['p', 'e' * 64];
+          final legacy = cached.copyWith(isPublic: isPublic);
+          remote = await signedCuratedListFixture(
+            legacy.copyWith(
+              preservedTags: [marker],
+              preservedPrivateTags: [if (!isPublic) person],
+            ),
+            signer,
+          );
+          await reopen(legacy.copyWith(nostrEventId: remote.id));
+
+          expect(
+            await service.updateList(listId: cached.id, name: 'New name'),
+            isTrue,
+          );
+
+          final event = published.single;
+          expect(event.tags, anyElement(equals(marker)));
+          if (!isPublic) {
+            expect(event.tags, isNot(anyElement(equals(person))));
+            final sealed = await signer.nip44Decrypt(
+              signedListFixtureOwner,
+              event.content,
+            );
+            expect(jsonDecode(sealed!), anyElement(equals(person)));
+          }
+        },
+      );
+    }
+
+    group('picker selections made before a list becomes a series', () {
+      late SelectListCubit picker;
+
+      setUp(() async {
+        remote = await signedCuratedListFixture(
+          cached.copyWith(
+            updatedAt: cached.updatedAt.add(const Duration(seconds: 10)),
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+          LocalNostrSigner('1'.padLeft(64, '0')),
+        );
+        picker = SelectListCubit(
+          service: service,
+          videoEventId: addedVideo,
+          currentOwnerPubkey: () => signedListFixtureOwner,
+        );
+        addTearDown(picker.close);
+        expect(picker.state.lists.map((list) => list.id), contains(cached.id));
+        picker.toggled(cached.id);
+        expect(picker.state.listIdsToAdd, contains(cached.id));
+      });
+
+      test(
+        'a fresh series revision prevents the add from publishing',
+        () async {
+          expect(await picker.submitted(), SelectListStatus.failure);
+          expect(service.getListById(cached.id)!.isSeries, isTrue);
+          expect(published, isEmpty);
+        },
+      );
+
+      test(
+        'retry holds an offline add when the list became a series',
+        () async {
+          answer(
+            () async => (events: <Event>[], timedOut: true, noRelays: false),
+          );
+
+          await picker.submitted();
+
+          final draft = service.getListById(cached.id)!;
+          expect(
+            draft.localEditDraft?.desired.videoEventIds,
+            contains(addedVideo),
+          );
+          expect(published, isEmpty);
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+
+          expect(await service.retryListSync(cached.id), isFalse);
+          expect(service.getListById(cached.id)!.hasRelayConflict, isTrue);
+          expect(published, isEmpty);
+        },
+      );
+    });
+
+    test(
+      'a removal through Add to list is refused once the list is a series',
+      () async {
+        remote = await signedCuratedListFixture(
+          cached.copyWith(
+            updatedAt: cached.updatedAt.add(const Duration(seconds: 10)),
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+          LocalNostrSigner('1'.padLeft(64, '0')),
+        );
+
+        expect(
+          await service.removeVideoFromList(
+            cached.id,
+            firstVideo,
+            allowSeries: false,
+          ),
+          isFalse,
+        );
+        expect(service.getListById(cached.id)!.videoEventIds, [firstVideo]);
+        expect(published, isEmpty);
+      },
+    );
+
+    group('a list whose d tag is empty', () {
+      setUp(() async {
+        await reopen(cached.copyWith(id: ''));
+        // As the real client does: readCurrentVersion refuses an empty d tag.
+        when(
+          () => client.readCurrentVersion(
+            kind: 30005,
+            pubkey: any(named: 'pubkey'),
+            dTag: '',
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenThrow(ArgumentError.value('', 'dTag'));
+      });
+
+      test(
+        'retains its saved draft without stopping other startup backups',
+        () async {
+          final baseline = cached.copyWith(id: '');
+          final edited = baseline.copyWith(name: 'Saved edit');
+          final pending = edited.copyWith(
+            pendingRepublish: true,
+            localEditDraft: CuratedListEditDraft(
+              baseline: baseline,
+              desired: edited,
+            ),
+          );
+          final unpublished = cached.copyWith(clearNostrEventId: true);
+          await prefs.setString(
+            CuratedListService.listsStorageKey,
+            jsonEncode([pending.toJson(), unpublished.toJson()]),
+          );
+          restart();
+          when(
+            () => client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer((i) => completedOwnedListSnapshot(i, []));
+          answer(
+            () async => (events: <Event>[], timedOut: false, noRelays: false),
+          );
+
+          await service.fetchUserListsFromRelays(force: true);
+
+          expect(
+            published.single.tags,
+            contains(equals(['d', unpublished.id])),
+          );
+          expect(service.getListById(baseline.authorScopedId), pending);
+        },
+      );
+
+      test('an edit is refused before the read and keeps no draft', () async {
+        expect(await service.addVideoToList('', addedVideo), isFalse);
+
+        final row = service.getListById('')!;
+        expect(row.videoEventIds, [firstVideo]);
+        expect(row.localEditDraft, isNull);
+        expect(published, isEmpty);
+        verifyNever(
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: '',
+            timeout: any(named: 'timeout'),
+          ),
+        );
+      });
+    });
+
+    group('tags only the relay copy has', () {
+      const preserved = [
+        ['series', 'true'],
+        ['L', 'video.divine'],
+        ['l', 'series', 'video.divine'],
+      ];
+      final person = 'e' * 64;
+
+      setUp(() async {
+        remote = await signedCuratedListFixture(
+          cached.copyWith(
+            videoEventIds: [firstVideo, remoteVideo],
+            updatedAt: cached.updatedAt.add(const Duration(seconds: 10)),
+            preservedTags: [
+              ...preserved,
+              ['p', person],
+            ],
+          ),
+          LocalNostrSigner('1'.padLeft(64, '0')),
+        );
+      });
+
+      final edits = <String, Future<bool> Function(CuratedListService)>{
+        'renaming': (service) =>
+            service.updateList(listId: 'playlist', name: 'New name'),
+        'describing': (service) =>
+            service.updateList(listId: 'playlist', description: 'Episodes'),
+        'adding': (service) => service.addVideoToList('playlist', addedVideo),
+        'removing': (service) =>
+            service.removeVideoFromList('playlist', firstVideo),
+        'reordering': (service) =>
+            service.reorderVideos('playlist', [remoteVideo, firstVideo]),
+      };
+      for (final MapEntry(key: name, value: edit) in edits.entries) {
+        test('survive $name', () async {
+          expect(await edit(service), isTrue);
+
+          final tags = published.single.tags;
+          expect(
+            tags,
+            containsAllInOrder([
+              ...preserved,
+              ['p', person],
+            ]),
+          );
+          expect(tags.where((tag) => tag.first == 'series'), hasLength(1));
+          expect(
+            tags.indexWhere((tag) => tag.first == 'series'),
+            greaterThan(tags.indexWhere((tag) => tag.first == 'playorder')),
+          );
+        });
+      }
+
+      test(
+        'stay public when the list is made private, people sealed',
+        () async {
+          expect(
+            await service.updateList(listId: cached.id, isPublic: false),
+            isTrue,
+          );
+
+          final event = published.firstWhere((event) => event.kind == 30005);
+          expect(event.tags, containsAllInOrder(preserved));
+          expect(event.tags.any((tag) => tag.first == 'p'), isFalse);
+          final sealed = await LocalNostrSigner(
+            '1'.padLeft(64, '0'),
+          ).nip44Decrypt(signedListFixtureOwner, event.content);
+          expect(jsonDecode(sealed!), [
+            ['e', firstVideo],
+            ['e', remoteVideo],
+            ['p', person],
+          ]);
+        },
+      );
     });
 
     test(
@@ -1092,5 +1712,78 @@ void main() {
         },
       );
     }
+  });
+  group('a series cover picked offline and replayed by a retry', () {
+    late String first;
+    late String second;
+    late CuratedList series;
+    late LocalNostrSigner signer;
+
+    setUp(() async {
+      first = '34236:$signedListFixtureOwner:first';
+      second = '34236:$signedListFixtureOwner:second';
+      signer = LocalNostrSigner('1'.padLeft(64, '0'));
+      series = cached.copyWith(
+        videoEventIds: [first, second],
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      await reopen(series);
+      answer(() async => (events: <Event>[], timedOut: true, noRelays: false));
+      expect(
+        await service.updateList(
+          listId: series.id,
+          thumbnailEventId: second,
+          imageUrl: '',
+        ),
+        isFalse,
+      );
+      expect(service.getListById(series.id)!.thumbnailEventId, second);
+      expect(published, isEmpty);
+    });
+
+    Future<void> retryAgainst(CuratedList remoteSeries) async {
+      final event = await signedCuratedListFixture(
+        remoteSeries.copyWith(updatedAt: remote.createdAtDateTime),
+        signer,
+      );
+      answer(() async => (events: [event], timedOut: false, noRelays: false));
+      expect(await service.retryListSync(series.id), isTrue);
+    }
+
+    test('drops it when another copy removed its episode', () async {
+      await retryAgainst(series.copyWith(videoEventIds: [first]));
+
+      expect(
+        published.single.tags.where((tag) => tag.first == 'thumbnail'),
+        isEmpty,
+      );
+      final saved = service.getListById(series.id)!;
+      expect(saved.videoEventIds, [first]);
+      expect(saved.thumbnailEventId, isNull);
+      expect(saved.localEditDraft, isNull);
+    });
+
+    test('drops it when another copy made the series private', () async {
+      await retryAgainst(series.copyWith(isPublic: false));
+
+      final saved = service.getListById(series.id)!;
+      expect(saved.isPublic, isFalse);
+      expect(saved.thumbnailEventId, isNull);
+      expect(saved.localEditDraft?.desired.thumbnailEventId, isNull);
+    });
+
+    test('keeps it when its episode is still in the series', () async {
+      await retryAgainst(series.copyWith(name: 'Renamed elsewhere'));
+
+      expect(
+        published.single.tags.where((tag) => tag.first == 'thumbnail'),
+        [
+          ['thumbnail', second],
+        ],
+      );
+      expect(service.getListById(series.id)!.thumbnailEventId, second);
+    });
   });
 }

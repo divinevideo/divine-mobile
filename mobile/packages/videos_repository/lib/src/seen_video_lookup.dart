@@ -3,12 +3,12 @@
 
 import 'package:models/models.dart';
 
-/// How long a video the viewer has seen stays out of feeds.
+/// How long a video the viewer has seen stays out of feeds that hide seen
+/// videos.
 ///
-/// Matches how long the app keeps seen history, so a feed never shows a video
-/// the viewer has already seen while that history remembers it. Profiles and
-/// search do not apply it: a seen video is always findable there. Videos by the
-/// viewer are also kept, so creators can still find their own posts.
+/// Matches how long the app keeps seen history. New, profiles and search
+/// keep watched videos visible. Feeds that apply the exclusion also keep
+/// the viewer's own videos so creators can still find their posts.
 const Duration seenVideoExclusionWindow = Duration(days: 365);
 
 /// Consecutive pages a feed reads past when every video on them was seen.
@@ -30,13 +30,24 @@ typedef InitializeSeenVideoLookup = Future<void> Function();
 /// persisted seen-video service implementation.
 class SeenVideoLookup {
   /// Creates a lookup from a recently-seen predicate.
-  const SeenVideoLookup({required this.wasSeenRecently, this.initialize});
+  const SeenVideoLookup({
+    required this.wasSeenRecently,
+    this.initialize,
+    this.initializePage,
+  });
 
   /// Returns whether a video ID was seen within the supplied recency window.
   final WasVideoSeenRecently wasSeenRecently;
 
   /// Loads any persisted seen-video state needed by [wasSeenRecently].
   final InitializeSeenVideoLookup? initialize;
+
+  /// Loads persisted history for only the supplied page's video IDs.
+  final Future<void> Function(Iterable<String> ids)? initializePage;
+
+  /// Waits only for the candidates about to be filtered when supported.
+  Future<void> ensurePage(Iterable<String> ids) =>
+      initializePage?.call(ids) ?? ensureInitialized();
 
   /// Waits for [initialize] when the app layer provides one.
   Future<void> ensureInitialized() => initialize?.call() ?? Future.value();

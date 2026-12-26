@@ -297,6 +297,10 @@ class _CreatorAnalyticsScreenState
                           },
                         ),
                       ],
+                      if (summary.isMissingOlderVideos) ...[
+                        const SizedBox(height: 16),
+                        const _OlderVideosMissingNotice(),
+                      ],
                       const SizedBox(height: 16),
                       ..._buildOverviewSection(summary, data),
                       const SizedBox(height: 12),
@@ -323,6 +327,33 @@ class _CreatorAnalyticsScreenState
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OlderVideosMissingNotice extends StatelessWidget {
+  const _OlderVideosMissingNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        DivineIcon(
+          icon: DivineIconName.warningCircle,
+          color: context.vineColors.onSurfaceMuted,
+          size: 20,
+        ),
+        Expanded(
+          child: Text(
+            context.l10n.analyticsOlderVideosMissing,
+            style: VineTheme.bodySmallFont(
+              color: context.vineColors.onSurfaceMuted,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -435,6 +466,7 @@ class _DiagnosticsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     String sourceLabel(AnalyticsDataSource source) {
       return switch (source) {
+        AnalyticsDataSource.videoStats => 'video-stats',
         AnalyticsDataSource.authorVideos => 'author-videos',
         AnalyticsDataSource.bulkVideoStats => 'bulk-video-stats',
         AnalyticsDataSource.videoViewsEndpoint => 'video-views-endpoint',
@@ -1629,6 +1661,7 @@ class _CreatorAnalyticsData {
 class _CreatorAnalyticsSummary {
   const _CreatorAnalyticsSummary({
     required this.videoCount,
+    required this.isMissingOlderVideos,
     required this.totalViews,
     required this.hasViewData,
     required this.hasEngagementData,
@@ -1646,6 +1679,10 @@ class _CreatorAnalyticsSummary {
   });
 
   final int videoCount;
+
+  /// Whether videos inside the selected window were never loaded. A window
+  /// that starts after the oldest loaded video is complete either way.
+  final bool isMissingOlderVideos;
   final int totalViews;
   final bool hasViewData;
   final bool hasEngagementData;
@@ -1762,6 +1799,9 @@ class _CreatorAnalyticsSummary {
 
     return _CreatorAnalyticsSummary(
       videoCount: performance.length,
+      isMissingOlderVideos:
+          data.diagnostics.videoCatalogTruncated &&
+          videos.length == data.videos.length,
       totalViews: views,
       hasViewData: hasViewData,
       hasEngagementData: hasEngagementData,

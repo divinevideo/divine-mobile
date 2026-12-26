@@ -1,11 +1,12 @@
 // ABOUTME: Explore view — owns the tab bar/controller and delegates tab
 // ABOUTME: configuration to ExploreTabsCubit and content to tab widgets.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tabs_cubit.dart';
@@ -14,15 +15,17 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
+import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/featured_tabs_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
-import 'package:openvine/providers/tab_visibility_provider.dart';
 import 'package:openvine/router/router.dart';
+import 'package:openvine/router/routes/find_people_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
-import 'package:openvine/screens/explore/widgets/explore_feed_content.dart';
 import 'package:openvine/screens/explore/widgets/explore_tab_bar.dart';
 import 'package:openvine/screens/explore/widgets/explore_tab_view.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
@@ -30,6 +33,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_apps_platform_support.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// The explore screen body. Provided an [ExploreTabsCubit] by [ExploreScreen].
@@ -50,8 +54,6 @@ class ExploreView extends ConsumerStatefulWidget {
 
 class _ExploreViewState extends ConsumerState<ExploreView>
     with TickerProviderStateMixin, ReducedMotionTabControllerMixin {
-  // Feed mode and videos are derived from URL + providers - no internal state.
-
   /// Launch slug that matched no compiled tab name; kept until the featured
   /// configuration arrives so a deep link can still land on it.
   String? _pendingFeaturedSlug;
@@ -70,7 +72,7 @@ class _ExploreViewState extends ConsumerState<ExploreView>
   /// Refetches the featured configuration on foreground so a backend kill
   /// switch lands without waiting out the poll interval.
   late final AppLifecycleListener _lifecycleListener;
-  ProviderSubscription<bool>? _featuredTabAgeGateSubscription;
+  ProviderSubscription<FeaturedTabAudience>? _featuredTabAgeGateSubscription;
 
   ExploreTabsCubit get _tabs => context.read<ExploreTabsCubit>();
   ExploreTabsState get _tabsState => _tabs.state;
@@ -135,10 +137,10 @@ class _ExploreViewState extends ConsumerState<ExploreView>
         category: LogCategory.ui,
       ),
     );
-    _featuredTabAgeGateSubscription = ref.listenManual<bool>(
+    _featuredTabAgeGateSubscription = ref.listenManual(
       featuredTabAgeGateProvider,
       (previous, next) {
-        if (previous != null && previous != next) {
+        if (previous != next) {
           runDetached(
             context.read<FeaturedTabsCubit>().refresh(),
             'refresh featured tabs after age gate change',
@@ -149,8 +151,14 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       },
     );
 
-    // Track Explore-specific data load completion from child tabs.
-    _tabs.trackScreenLoad();
+    // Track Explore-specific data load completion from child tabs. A
+    // featured-tab link opens on a tab whose configuration is still loading,
+    // so its launch tab is not known yet.
+    _tabs.trackScreenLoad(
+      initialTabName: _pendingFeaturedSlug != null
+          ? null
+          : _pendingInitialTabName ?? ref.read(exploreTabNameProvider),
+    );
 
     // Load top hashtags for trending navigation
     runDetached(
@@ -159,22 +167,6 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       logName: 'ExploreView',
       category: LogCategory.ui,
     );
-
-    // Listen for tab changes - no need to clear active video (router-driven).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return; // Don't use ref if widget is disposed
-
-      ref.listenManual(tabVisibilityProvider, (prev, next) {
-        if (next != 2) {
-          // This tab (Explore = tab 2) is no longer visible
-          Log.info(
-            '🔄 Tab 2 (Explore) hidden',
-            name: 'ExploreScreen',
-            category: LogCategory.ui,
-          );
-        }
-      });
-    });
   }
 
   /// Returns the featured tab name when the launch URL named its configured
@@ -259,37 +251,36 @@ class _ExploreViewState extends ConsumerState<ExploreView>
 
     // Track tab change
     _tabs.trackTabChange(tabName);
-
-    // Exit feed or hashtag mode when user switches tabs
-    _resetToDefaultState();
-  }
-
-  void _resetToDefaultState() {
-    if (!mounted) return;
-
-    final pageContext = ref.read(pageContextProvider);
-    final shouldReset =
-        pageContext.whenOrNull(data: (ctx) => ctx.videoIndex != null) ?? false;
-
-    if (shouldReset) {
-      // Navigate back to grid mode (no videoIndex) — URL drives UI state.
-      // TabController's index persists across route changes.
-      context.go(ExploreScreen.path);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(exploreTabVideoUpdateListenerProvider);
-
-    // Watch tab availability and rebuild the controller when it changes.
+    // Keep optional tabs in the list while their last availability is
+    // rechecked.
     final classicsAvailable =
-        ref.watch(classicVinesAvailableProvider).asData?.value ?? false;
+        ref.watch(classicVinesAvailableProvider).value ?? false;
+    // Production serves creators=new. Other deployments must opt in after
+    // verification because older APIs ignore the filter.
+    final usesProductionApi = ref.watch(
+      currentEnvironmentProvider.select(
+        (config) => config.apiBaseUrl == productionApiBaseUrl,
+      ),
+    );
+    final newCreatorsAvailable =
+        (usesProductionApi ||
+            ref.watch(buildConfigurationProvider).newDivinersBackendVerified) &&
+        (ref.watch(funnelcakeAvailableProvider).value ?? false);
     final forYouAvailable = ref.watch(forYouAvailableProvider);
     final appsAvailable =
         nostrAppsSandboxSupported &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.integratedApps));
+    final seriesAvailable = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.seriesPlayer),
+    );
 
+    // The audience listener clears the cubit's tab synchronously. Rebuild in
+    // that same frame rather than waiting for its asynchronous stream event.
+    ref.watch(featuredTabAgeGateProvider);
     final featuredTab = context.select(
       (FeaturedTabsCubit cubit) => cubit.state.tab,
     );
@@ -297,8 +288,10 @@ class _ExploreViewState extends ConsumerState<ExploreView>
     final previousState = _tabsState;
     _tabs.updateAvailability(
       classicsAvailable: classicsAvailable,
+      newCreatorsAvailable: newCreatorsAvailable,
       forYouAvailable: forYouAvailable,
       appsAvailable: appsAvailable,
+      seriesAvailable: seriesAvailable,
       featuredTab: featuredTab,
     );
 
@@ -324,33 +317,18 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       });
     }
 
-    // Derive feed mode from URL
-    final isInFeedMode =
-        ref
-            .watch(pageContextProvider)
-            .whenOrNull(
-              data: (ctx) =>
-                  ctx.type == RouteType.explore && ctx.videoIndex != null,
-            ) ??
-        false;
-
-    // Hide tabs when in feed mode (watching a video)
-    if (isInFeedMode) {
-      return _buildContent();
-    }
-
-    return NavRoundedShell(
+    final grid = NavRoundedShell(
       child: Column(
         children: [
           SafeArea(
             bottom: false,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: DivineSearchBar(
-                hintText: context.l10n.exploreSearchHint,
-                readOnly: true,
-                onTap: _openSearchPage,
-                semanticIdentifier: SemanticIds.exploreSearchBar,
+              child: _ExploreSearchHeader(
+                showFindPeople: ref.watch(
+                  isFeatureEnabledProvider(FeatureFlag.findPeople),
+                ),
+                onSearch: _openSearchPage,
               ),
             ),
           ),
@@ -382,50 +360,25 @@ class _ExploreViewState extends ConsumerState<ExploreView>
         ],
       ),
     );
+    return ScreenFrameTraceScope(screen: .explore, child: grid);
   }
 
   void _onTabTap(int index) {
     // Covers tapping the already-active tab, which changes no index and so
     // never reaches onTabChanged.
     _spendLaunchIntent();
-
-    // Tapping the active tab exits feed/hashtag mode; otherwise switching tabs
-    // resets to grid mode if needed.
-    if (index == tabController.index) {
-      final isInFeedMode =
-          ref
-              .read(pageContextProvider)
-              .whenOrNull(data: (ctx) => ctx.videoIndex != null) ??
-          false;
-      if (isInFeedMode) {
-        _resetToDefaultState();
-      }
-    } else {
-      _resetToDefaultState();
-    }
   }
 
   Widget _buildContent() {
-    // Derive mode from URL (single source of truth) instead of internal state.
+    // Wait for pageContextProvider before mounting tabs so deep links to
+    // optional tabs do not eagerly mount the default tab on frame 1.
     return ref
         .watch(pageContextProvider)
         .when(
-          data: (ctx) {
-            final isInFeedMode =
-                ctx.type == RouteType.explore && ctx.videoIndex != null;
-
-            if (isInFeedMode) {
-              return ExploreFeedContent(
-                key: const Key('explore-feed'),
-                startIndex: ctx.videoIndex ?? 0,
-              );
-            }
-
-            return ExploreTabView(
-              controller: tabController,
-              tabsState: _tabsState,
-            );
-          },
+          data: (_) => ExploreTabView(
+            controller: tabController,
+            tabsState: _tabsState,
+          ),
           loading: () => const Center(child: BrandedLoadingIndicator()),
           error: (_, _) => Center(
             child: Text(
@@ -434,5 +387,58 @@ class _ExploreViewState extends ConsumerState<ExploreView>
             ),
           ),
         );
+  }
+}
+
+/// Keeps discovery alongside search, stacking only when space or text needs it.
+class _ExploreSearchHeader extends StatelessWidget {
+  const _ExploreSearchHeader({
+    required this.showFindPeople,
+    required this.onSearch,
+  });
+
+  final bool showFindPeople;
+  final VoidCallback onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final search = DivineSearchBar(
+      hintText: context.l10n.exploreSearchHint,
+      readOnly: true,
+      onTap: onSearch,
+      semanticIdentifier: SemanticIds.exploreSearchBar,
+    );
+    if (!showFindPeople) return search;
+    final people = DivineButton(
+      label: context.l10n.findPeopleTitle,
+      leadingIcon: DivineIconName.userPlus,
+      type: DivineButtonType.secondary,
+      size: DivineButtonSize.small,
+      maxLines: 2,
+      onPressed: () =>
+          unawaited(const FindPeopleRouteData().push<void>(context)),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final largeText = MediaQuery.textScalerOf(context).scale(16) > 24;
+        if (constraints.maxWidth < 480 || largeText) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              search,
+              Align(alignment: AlignmentDirectional.centerEnd, child: people),
+            ],
+          );
+        }
+        return Row(
+          spacing: 12,
+          children: [
+            Expanded(child: search),
+            people,
+          ],
+        );
+      },
+    );
   }
 }

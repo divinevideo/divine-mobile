@@ -16,8 +16,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -160,7 +158,7 @@ void main() {
     when(
       () => videosRepository.getAuthorFeed(
         authorPubkey: any(named: 'authorPubkey'),
-        offset: any(named: 'offset'),
+        before: any(named: 'before'),
         relaySeed: any(named: 'relaySeed'),
         skipCache: any(named: 'skipCache'),
       ),
@@ -191,9 +189,6 @@ void main() {
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
     when(
-      () => videoEventService.isVideoEventLocallyDeleted(any()),
-    ).thenReturn(false);
-    when(
       () => videoEventService.subscribeToUserVideos(any()),
     ).thenAnswer((_) async {});
     when(() => videoEventService.addListener(any())).thenReturn(null);
@@ -219,6 +214,14 @@ void main() {
 
     when(() => profileRepository.isVanished(any())).thenReturn(false);
     when(
+      () => profileRepository.fetchRawProfileForDisplay(
+        pubkey: any(named: 'pubkey'),
+      ),
+    ).thenAnswer(
+      (invocation) async =>
+          profileFor(invocation.namedArguments[#pubkey] as String),
+    );
+    when(
       () => profileRepository.getCachedProfile(pubkey: any(named: 'pubkey')),
     ).thenAnswer((_) async => null);
     when(
@@ -227,6 +230,10 @@ void main() {
     when(
       () => profileRepository.watchProfileStats(pubkey: any(named: 'pubkey')),
     ).thenAnswer((_) => const Stream<ProfileStats?>.empty());
+    // The own-profile header watches for a failed profile save (#8389).
+    when(
+      () => profileRepository.watchPendingSave(any()),
+    ).thenAnswer((_) => const Stream.empty());
     when(
       () => profileRepository.fetchFreshProfile(pubkey: any(named: 'pubkey')),
     ).thenAnswer(
@@ -277,12 +284,6 @@ void main() {
     repostsRepositoryProvider.overrideWithValue(repostsRepository),
     commentsRepositoryProvider.overrideWithValue(commentsRepository),
     isDmRestrictedProvider.overrideWith((ref) => false),
-    isFeatureEnabledProvider(
-      FeatureFlag.videoReplies,
-    ).overrideWith((ref) => false),
-    isFeatureEnabledProvider(
-      FeatureFlag.profileMonetizationLinks,
-    ).overrideWith((ref) => false),
   ];
 
   /// The routes every scenario below needs: the two shapes of the in-shell

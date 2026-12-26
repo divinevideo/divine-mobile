@@ -15,14 +15,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/blocs/email_verification/email_verification_cubit.dart';
 import 'package:openvine/l10n/email_verification_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/classics_warmup.dart';
+import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pending_verification_restore_policy.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
@@ -38,6 +42,7 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
 
   const EmailVerificationScreen({
     super.key,
+    this.attemptId,
     this.token,
     this.deviceCode,
     this.verifier,
@@ -47,6 +52,9 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
 
   /// Token from deep link (token mode)
   final String? token;
+
+  /// Non-secret immutable identity selected before this screen was opened.
+  final String? attemptId;
 
   /// Device code from registration (polling mode)
   final String? deviceCode;
@@ -91,6 +99,7 @@ class _EmailVerificationScreenState
   bool _isTokenMode = false;
   StreamSubscription<AuthState>? _authSubscription;
   late final EmailVerificationCubit _cubit;
+  late final Future<PendingVerification?> _pendingAtEntry;
 
   /// True once this screen has committed to leaving verification.
   ///
@@ -117,6 +126,32 @@ class _EmailVerificationScreenState
   void initState() {
     super.initState();
     _cubit = context.read<EmailVerificationCubit>();
+    // Keep the attempt this screen opened with. Reloading on completion or
+    // cancellation can adopt and erase a newer tab's registration.
+    final pendingService = ref.read(pendingVerificationServiceProvider);
+    final attemptId = widget.attemptId;
+    if (attemptId != null) {
+      _pendingAtEntry = pendingService.loadAttempt(attemptId);
+    } else if (widget.restored ||
+        (!widget.isPollingMode && !widget.isTokenMode)) {
+      // An old restored URL has no immutable identity, even if it names an
+      // email. It cannot authorize adopting whichever attempt is current.
+      _pendingAtEntry = Future.value();
+    } else {
+      // A token-only external intent explicitly selects the device's latest
+      // pending attempt once. Legacy polling URLs must match both credentials;
+      // they may never fall back to a different registration.
+      final polling = widget.isPollingMode;
+      final deviceCode = widget.deviceCode;
+      final verifier = widget.verifier;
+      _pendingAtEntry = pendingService.load().then((pending) {
+        if (!polling) return pending;
+        return pending?.deviceCode == deviceCode &&
+                pending?.verifier == verifier
+            ? pending
+            : null;
+      });
+    }
 
     // Clear any stale state from a previous verification (e.g., User A
     // verified successfully, now User B's deep link opens this screen).
@@ -162,31 +197,45 @@ class _EmailVerificationScreenState
   Future<void> _handleAuthenticated() async {
     if (!_claimLeavingVerification()) return;
     Log.info(
-      'Auth state became authenticated, navigating to explore '
+      'Auth state became authenticated, leaving verification '
       '(cubit=${_cubit.hashCode})',
       name: 'EmailVerificationScreen',
       category: LogCategory.auth,
     );
     _cubit.stopPolling();
-    await _clearPendingVerification();
+    final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
+    final prefs = ref.read(sharedPreferencesProvider);
+    final enrolled = ClassicsWarmup.isEnrolled(prefs, viewer);
+    final pendingService = ref.read(pendingVerificationServiceProvider);
+    final pending = enrolled && !widget.isPollingMode
+        ? await _pendingAtEntry
+        : null;
     if (!mounted) return;
-    context.go(ExploreScreen.pathForTab('popular'));
+    final newRegistration =
+        widget.isPollingMode ||
+        (pending != null && pending.ownerPublicKeyHex == null);
+    context.go(
+      enrolled && newRegistration
+          ? RoutePaths.videoFeedForIndex(0)
+          : ExploreScreen.pathForTab('popular'),
+    );
+    final completedAttempt = pending ?? await _pendingAtEntry;
+    if (completedAttempt != null) {
+      await pendingService.clearAttempt(completedAttempt);
+    }
   }
 
   void _initializeVerification() {
     // Start the appropriate verification mode
     if (widget.isPollingMode) {
-      Log.info(
-        'Starting polling mode verification (cubit=${_cubit.hashCode})',
-        name: 'EmailVerificationScreen',
+      runDetached(
+        _pollSavedRegistration(),
+        'start polling verification',
+        logName: 'EmailVerificationScreen',
         category: LogCategory.auth,
       );
-      _cubit.startPolling(
-        deviceCode: widget.deviceCode!,
-        verifier: widget.verifier!,
-        email: widget.email ?? '',
-      );
-    } else if (widget.restored) {
+    } else if (!widget.isTokenMode &&
+        (widget.restored || widget.attemptId != null)) {
       // Cold-start restore: the URL deliberately carries no deviceCode /
       // verifier (they are secrets), so rehydrate the full context from the
       // persisted record.
@@ -202,14 +251,7 @@ class _EmailVerificationScreenState
         category: LogCategory.auth,
       );
     } else if (widget.isTokenMode) {
-      // Token mode - check for persisted verification data for auto-login
-      _isTokenMode = true;
-      runDetached(
-        _initTokenModeWithPersistenceCheck(),
-        'initialize token verification',
-        logName: 'EmailVerificationScreen',
-        category: LogCategory.auth,
-      );
+      _startTokenMode();
     } else {
       Log.warning(
         'EmailVerificationScreen opened without token or deviceCode',
@@ -219,12 +261,78 @@ class _EmailVerificationScreenState
     }
   }
 
+  /// Token mode - check for persisted verification data for auto-login.
+  void _startTokenMode() {
+    _isTokenMode = true;
+    runDetached(
+      _initTokenModeWithPersistenceCheck(),
+      'initialize token verification',
+      logName: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
+  }
+
+  /// Polls only for the codes this device saved when it registered, since a
+  /// location can carry any codes (#10936). Every in-app entry saves the
+  /// record before it navigates here. Codes that do not match fall back to
+  /// the location's token, then to this device's own registration, and
+  /// otherwise to the expired-link error.
+  Future<void> _pollSavedRegistration() async {
+    final deviceCode = widget.deviceCode;
+    final verifier = widget.verifier;
+    final hasToken = widget.isTokenMode;
+    final pending = await _pendingAtEntry;
+    if (!mounted || _hasLeftVerification) return;
+    if (pending != null &&
+        pending.deviceCode == deviceCode &&
+        pending.verifier == verifier) {
+      _startPollingSaved(pending);
+      return;
+    }
+    Log.warning(
+      'Polling codes do not match the saved registration',
+      name: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
+    if (hasToken) {
+      _startTokenMode();
+      return;
+    }
+    final authService = ref.read(authServiceProvider);
+    if (pending != null &&
+        canRestorePendingEmailVerification(
+          pending: pending,
+          authState: authService.authState,
+          isAnonymous: authService.isAnonymous,
+          currentPublicKeyHex: authService.currentPublicKeyHex,
+        )) {
+      _startPollingSaved(pending);
+      return;
+    }
+    _cubit.emitFailure(EmailVerificationError.verificationLinkExpired);
+  }
+
+  void _startPollingSaved(PendingVerification pending) {
+    if (!mounted || _hasLeftVerification) return;
+    Log.info(
+      'Starting polling mode verification (cubit=${_cubit.hashCode})',
+      name: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
+    _cubit.startPolling(
+      deviceCode: pending.deviceCode,
+      verifier: pending.verifier,
+      email: pending.email,
+      newlyRegistered: pending.ownerPublicKeyHex == null,
+    );
+  }
+
   /// Rehydrates the full verification context from the persisted record and
   /// starts polling, for the cold-start restore path whose URL carries no
   /// secrets (deviceCode / verifier). If no record survives, there is nothing
   /// to restore — leave the screen so the user can use the escape hatch.
   Future<void> _restoreFromPersistedRecord() async {
-    final pending = await ref.read(pendingVerificationServiceProvider).load();
+    final pending = await _pendingAtEntry;
     if (!mounted) return;
     if (pending == null) {
       Log.warning(
@@ -232,6 +340,7 @@ class _EmailVerificationScreenState
         name: 'EmailVerificationScreen',
         category: LogCategory.auth,
       );
+      _cubit.emitFailure(EmailVerificationError.verificationLinkExpired);
       return;
     }
     final authService = ref.read(authServiceProvider);
@@ -248,11 +357,7 @@ class _EmailVerificationScreenState
       );
       return;
     }
-    _cubit.startPolling(
-      deviceCode: pending.deviceCode,
-      verifier: pending.verifier,
-      email: pending.email,
-    );
+    _startPollingSaved(pending);
   }
 
   /// Initialize token mode, checking for persisted data for auto-login.
@@ -261,8 +366,7 @@ class _EmailVerificationScreenState
   /// we can verify the email and then complete the OAuth flow automatically
   /// instead of requiring the user to log in manually.
   Future<void> _initTokenModeWithPersistenceCheck() async {
-    final pendingService = ref.read(pendingVerificationServiceProvider);
-    final pending = await pendingService.load();
+    final pending = await _pendingAtEntry;
     if (!mounted) {
       return;
     }
@@ -285,11 +389,9 @@ class _EmailVerificationScreenState
         return;
       }
 
-      _cubit.startPolling(
-        deviceCode: pending.deviceCode,
-        verifier: pending.verifier,
-        email: pending.email,
-      );
+      // This route now completes via the auth listener, like restored polling.
+      _isTokenMode = false;
+      _startPollingSaved(pending);
     } else {
       Log.info(
         'No persisted verification data, using standard token mode',
@@ -350,9 +452,12 @@ class _EmailVerificationScreenState
       return;
     }
 
+    final pending = await _pendingAtEntry;
+    if (!mounted || _hasLeftVerification) return;
+
     final result = await _verifyEmailToken(
       token,
-      pendingEmail: widget.email ?? _cubit.state.pendingEmail,
+      pendingEmail: pending?.email ?? widget.email ?? _cubit.state.pendingEmail,
       keepPollingOnTransient: true,
     );
     if (!mounted || !result.isSuccess) {
@@ -418,29 +523,67 @@ class _EmailVerificationScreenState
       await _handleAuthenticated();
       return;
     }
-    // Clear persisted verification data on successful login
-    await _clearPendingVerification();
-    if (!mounted) return;
-
-    if (!_isTokenMode) {
-      // Email verification can finish before sign-in. The listener handles
-      // the remaining transition once authentication completes.
-      Log.info(
-        'Email verification succeeded, waiting for sign-in',
-        name: 'EmailVerificationScreen',
-        category: LogCategory.auth,
-      );
-    } else {
-      // Token mode: redirect to login screen
-      await _handleTokenModeSuccess(clearPending: false);
+    if (_isTokenMode) {
+      await _handleTokenModeSuccess();
+      return;
     }
+    // Keep the signup or upgrade record until the auth listener handles
+    // sign-in. Polling can report verification success before activating it.
+    Log.info(
+      'Email verification succeeded, waiting for sign-in',
+      name: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
   }
 
-  Future<void> _handleTokenModeSuccess({bool clearPending = true}) async {
+  /// Says what the link did once the signed-in account has been re-checked.
+  ///
+  /// The link names no account, and it may have confirmed someone else's
+  /// address, so announce an unlock only if the same account moves from
+  /// unconfirmed to confirmed.
+  static Future<void> _announceLinkConfirmation(
+    EmailConfirmationCubit? confirmation,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+  ) async {
+    final before = confirmation?.state;
+    await confirmation?.refresh();
+    if (!messenger.mounted) return;
+    final after = confirmation?.state;
+    final unlocked =
+        before?.isUnconfirmed == true &&
+        before?.account != null &&
+        before?.account == after?.account &&
+        after?.status == EmailConfirmationStatus.confirmed;
+    messenger.showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        unlocked
+            ? l10n.emailConfirmationDone
+            : l10n.emailConfirmationLinkConfirmed,
+      ),
+    );
+  }
+
+  Future<void> _handleTokenModeSuccess() async {
     if (!_claimLeavingVerification()) return;
-    if (clearPending) {
-      await _clearPendingVerification();
-      if (!mounted) return;
+    await _clearPendingVerification();
+    if (!mounted) return;
+    // An account that signed in before confirming is already in: confirming
+    // only unlocks what was waiting on it, so stay signed in.
+    final authService = ref.read(authServiceProvider);
+    if (authService.authState == AuthState.authenticated &&
+        !authService.isAnonymous) {
+      final confirmation = context.read<EmailConfirmationCubit?>();
+      final messenger = ScaffoldMessenger.of(context);
+      final l10n = context.l10n;
+      context.go(ExploreScreen.pathForTab('popular'));
+      runDetached(
+        _announceLinkConfirmation(confirmation, messenger, l10n),
+        'announce email confirmation after link',
+        logName: 'EmailVerificationScreen',
+        category: LogCategory.auth,
+      );
+      return;
     }
     // Show feedback message before redirecting to login
     ScaffoldMessenger.of(context).showSnackBar(
@@ -505,12 +648,13 @@ class _EmailVerificationScreenState
     await _clearPendingVerification();
   }
 
-  /// [PendingVerificationService.clear] is itself best-effort and never
-  /// rethrows; a failure here only ever means the `ref` lookup broke, which
-  /// surfaces through this call's own [runDetached] wrapper like everything
-  /// else in this screen.
-  Future<void> _clearPendingVerification() =>
-      ref.read(pendingVerificationServiceProvider).clear();
+  /// Clearing this screen's attempt is best-effort and never changes the
+  /// shared pointer, which may already name another tab's registration.
+  Future<void> _clearPendingVerification() async {
+    final service = ref.read(pendingVerificationServiceProvider);
+    final pending = await _pendingAtEntry;
+    if (pending != null) await service.clearAttempt(pending);
+  }
 
   @override
   Widget build(BuildContext context) {

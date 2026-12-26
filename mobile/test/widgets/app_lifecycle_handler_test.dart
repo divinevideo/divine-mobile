@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +84,10 @@ class _FlushTrackingVideoEditorNotifier extends VideoEditorNotifier {
   }
 }
 
-Future<ProviderContainer> _pumpHandler(WidgetTester tester) async {
+Future<ProviderContainer> _pumpHandler(
+  WidgetTester tester, {
+  NostrClient? nostrClient,
+}) async {
   final authService = _MockAuthService();
   when(() => authService.isAuthenticated).thenReturn(true);
   when(
@@ -97,16 +101,18 @@ Future<ProviderContainer> _pumpHandler(WidgetTester tester) async {
   ).thenAnswer((_) async => 0);
   final draftStorageService = _MockDraftStorageService();
   when(draftStorageService.migrateOldDrafts).thenAnswer((_) async {});
-  final nostrClient = _MockNostrClient();
-  when(
-    nostrClient.forceReconnectAll,
-  ).thenAnswer((_) async => ForceReconnectOutcome.completed);
-  when(() => nostrClient.connectedRelayCount).thenReturn(0);
-  when(() => nostrClient.configuredRelayCount).thenReturn(0);
+  final client = nostrClient ?? _MockNostrClient();
+  if (nostrClient == null) {
+    when(
+      client.forceReconnectAll,
+    ).thenAnswer((_) async => ForceReconnectOutcome.completed);
+    when(() => client.connectedRelayCount).thenReturn(0);
+    when(() => client.configuredRelayCount).thenReturn(0);
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        nostrServiceProvider.overrideWithValue(nostrClient),
+        nostrServiceProvider.overrideWithValue(client),
         notificationRefreshCoordinatorProvider.overrideWithValue(null),
         authServiceProvider.overrideWithValue(authService),
         videoPublishProvider.overrideWith(_NoopVideoPublishNotifier.new),
@@ -518,6 +524,32 @@ void main() {
       await tester.pump(const Duration(seconds: 31));
       debugDefaultTargetPlatformOverride = null;
     });
+
+    testWidgets('pauses playback while the Mac sleeps', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final container = await _pumpHandler(tester);
+      expect(container.read(playbackEligibleProvider), isTrue);
+
+      Future<void> hostForeground({required bool foreground}) async {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'divine_video_player',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('onHostPlaybackForegroundChanged', foreground),
+          ),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
+      // A sleep reports no Flutter lifecycle change, only the native signal.
+      await hostForeground(foreground: false);
+      expect(container.read(playbackEligibleProvider), isFalse);
+
+      await hostForeground(foreground: true);
+      expect(container.read(playbackEligibleProvider), isTrue);
+      await tester.pump(const Duration(seconds: 31));
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 
   group('desktop window focus outside macOS', () {
@@ -762,5 +794,256 @@ void main() {
         isNot(contains('📱 Relay connections restored after app resume')),
       );
     });
+
+    Future<_MockNostrClient> pumpWithClient(WidgetTester tester) async {
+      final nostrClient = _MockNostrClient();
+      when(
+        nostrClient.forceReconnectAll,
+      ).thenAnswer((_) async => ForceReconnectOutcome.completed);
+      when(() => nostrClient.connectedRelayCount).thenReturn(1);
+      when(() => nostrClient.configuredRelayCount).thenReturn(1);
+      await _pumpHandler(tester, nostrClient: nostrClient);
+      await tester.pump();
+      return nostrClient;
+    }
+
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    ]) {
+      testWidgets('keeps relay sockets when an alert closes on $platform, '
+          'and reconnects after a real background', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        final nostrClient = await pumpWithClient(tester);
+
+        // A system alert, the notification shade or a window losing focus
+        // takes the app to inactive and back, nothing more.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        verifyNever(nostrClient.forceReconnectAll);
+
+        // The framework walks a real background through hidden and paused.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        verify(nostrClient.forceReconnectAll).called(1);
+
+        // That resume cleared the background, so the next alert is inert.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        verifyNever(nostrClient.forceReconnectAll);
+        await tester.pump(const Duration(seconds: 31));
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    testWidgets('suspends idle relay sockets only after extended background', (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final nostrClient = await pumpWithClient(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppLifecycleHandler)),
+      );
+      expect(container.read(nostrServiceProvider), same(nostrClient));
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 29));
+      verifyNever(nostrClient.suspendIdleRelayConnections);
+      await tester.pump(const Duration(seconds: 1));
+      verify(nostrClient.suspendIdleRelayConnections).called(1);
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      verifyInOrder([
+        nostrClient.resumeIdleRelayConnections,
+        nostrClient.forceReconnectAll,
+      ]);
+    });
+
+    testWidgets('reconnects when a hidden window comes back without '
+        'pausing', (tester) async {
+      final nostrClient = await pumpWithClient(tester);
+
+      // A macOS window unlocked behind another app is hidden, never paused.
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      verify(nostrClient.forceReconnectAll).called(1);
+      await tester.pump(const Duration(seconds: 31));
+    });
+
+    testWidgets('reconnects on the first resume when it mounts outside the '
+        'foreground', (tester) async {
+      // A silent push launches the app straight into the background: it
+      // mounts while inactive and never sees hidden or paused before iOS
+      // suspends it, so the first resume is all there is to go on.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      final nostrClient = await pumpWithClient(tester);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      verify(nostrClient.forceReconnectAll).called(1);
+      await tester.pump(const Duration(seconds: 31));
+    });
+  });
+
+  group('reconciliation on mount', () {
+    testWidgets(
+      'restores foreground and focus gates when remounting after a missed '
+      'resume on macOS',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          BackgroundActivityManager().onAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+
+        final authService = _MockAuthService();
+        when(() => authService.isAuthenticated).thenReturn(true);
+        when(
+          () => authService.authStateStream,
+        ).thenAnswer((_) => const Stream<AuthState>.empty());
+        final clipLibraryService = _MockClipLibraryService();
+        when(clipLibraryService.migrateOldClips).thenAnswer((_) async {});
+        when(clipLibraryService.purgeExpiredTrash).thenAnswer((_) async => 0);
+        when(
+          clipLibraryService.purgeOrphanedDraftClips,
+        ).thenAnswer((_) async => 0);
+        final draftStorageService = _MockDraftStorageService();
+        when(draftStorageService.migrateOldDrafts).thenAnswer((_) async {});
+        final nostrClient = _MockNostrClient();
+        when(
+          nostrClient.forceReconnectAll,
+        ).thenAnswer((_) async => ForceReconnectOutcome.completed);
+        when(() => nostrClient.connectedRelayCount).thenReturn(1);
+        when(() => nostrClient.configuredRelayCount).thenReturn(1);
+
+        final showHandler = ValueNotifier<bool>(true);
+        addTearDown(showHandler.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              nostrServiceProvider.overrideWithValue(nostrClient),
+              notificationRefreshCoordinatorProvider.overrideWithValue(null),
+              authServiceProvider.overrideWithValue(authService),
+              videoPublishProvider.overrideWith(_NoopVideoPublishNotifier.new),
+              clipLibraryServiceProvider.overrideWithValue(clipLibraryService),
+              draftStorageServiceProvider.overrideWithValue(
+                draftStorageService,
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ValueListenableBuilder<bool>(
+                valueListenable: showHandler,
+                builder: (_, mounted, _) => mounted
+                    ? const AppLifecycleHandler(child: SizedBox.shrink())
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp)),
+        );
+        expect(container.read(appForegroundProvider), isTrue);
+        expect(container.read(playbackEligibleProvider), isTrue);
+
+        // Background the app so appForegroundProvider and focus go false.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump();
+        expect(container.read(appForegroundProvider), isFalse);
+        expect(container.read(playbackEligibleProvider), isFalse);
+
+        // Return to inactive (still not resumed, frames re-enabled) and unmount
+        // AppLifecycleHandler (e.g. ancestor rekey or gate spinner).
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        showHandler.value = false;
+        await tester.pump();
+        expect(find.byType(AppLifecycleHandler), findsNothing);
+        expect(container.read(appForegroundProvider), isFalse);
+
+        // Resume arrives while AppLifecycleHandler is unmounted.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+
+        // Remount AppLifecycleHandler after resume has already happened.
+        showHandler.value = true;
+        await tester.pump();
+        await tester.pump();
+
+        expect(container.read(appForegroundProvider), isTrue);
+        expect(container.read(playbackWindowFocusedProvider), isTrue);
+        expect(container.read(playbackEligibleProvider), isTrue);
+        verify(nostrClient.forceReconnectAll).called(1);
+        await tester.pump(const Duration(seconds: 31));
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+
+    testWidgets(
+      'disables foreground gates and tickers when mounting while inactive on '
+      'iOS',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          BackgroundActivityManager().onAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        final container = await _pumpHandler(tester);
+        await tester.pump();
+
+        expect(container.read(appForegroundProvider), isFalse);
+        expect(container.read(playbackEligibleProvider), isFalse);
+        expect(
+          TickerMode.valuesOf(tester.element(find.byType(SizedBox).last))
+              .enabled,
+          isFalse,
+        );
+        await tester.pump(const Duration(seconds: 31));
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
 }

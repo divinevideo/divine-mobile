@@ -12,6 +12,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/settings/remix_setting.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -44,9 +46,16 @@ void main() {
     setUp(() {
       repository = _MockProfileRepository();
       when(
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          retryDelays: any(named: 'retryDelays'),
+        ),
+      ).thenAnswer((_) async => (profile: _profile(), conclusive: true));
+      when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
           requireRawKind0: true,
+          rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
         ),
       ).thenAnswer((_) async => (profile: _profile(), conclusive: true));
     });
@@ -54,6 +63,8 @@ void main() {
     void stubSave(Future<UserProfile> Function() answer) {
       when(
         () => repository.saveProfileEvent(
+          useLatestProfileFields: true,
+          shouldPublish: any(named: 'shouldPublish'),
           displayName: any(named: 'displayName'),
           about: any(named: 'about'),
           website: any(named: 'website'),
@@ -65,11 +76,19 @@ void main() {
       ).thenAnswer((_) => answer());
     }
 
+    /// Answers the load's read and each save's seed read from [answer].
     void stubRead(Future<FreshProfileRead> Function() answer) {
+      when(
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          retryDelays: any(named: 'retryDelays'),
+        ),
+      ).thenAnswer((_) => answer());
       when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
           requireRawKind0: true,
+          rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
         ),
       ).thenAnswer((_) => answer());
     }
@@ -112,10 +131,7 @@ void main() {
 
       testWidgets('reflects a blocked account', (tester) async {
         when(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).thenAnswer(
           (_) async =>
               (profile: _profile(allowVideoReuse: false), conclusive: true),
@@ -131,10 +147,7 @@ void main() {
         tester,
       ) async {
         when(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).thenAnswer((_) async => (profile: null, conclusive: true));
 
         await pumpSetting(tester);
@@ -184,9 +197,8 @@ void main() {
         expect(find.byType(DivineCircularProgressIndicator), findsNothing);
         expect(find.byType(DivineSwitch), findsNothing);
         verifyNever(
-          () => repository.readFreshProfile(
+          () => repository.readProfileForSettingsSave(
             pubkey: any(named: 'pubkey'),
-            requireRawKind0: any(named: 'requireRawKind0'),
           ),
         );
       });
@@ -207,6 +219,29 @@ void main() {
       });
     });
 
+    group('search', () {
+      testWidgets('is one search target from loading to loaded', (
+        tester,
+      ) async {
+        final read = Completer<FreshProfileRead>();
+        stubRead(() => read.future);
+        final target = find.byWidgetPredicate(
+          (widget) =>
+              widget is SettingsSearchTarget &&
+              widget.id == SettingsSearchItem.remixSettingAllowTitle.name,
+        );
+
+        await pumpSetting(tester, settle: false);
+        expect(target, findsOneWidget);
+        final loading = tester.state(target);
+
+        read.complete((profile: _profile(), conclusive: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSwitch), findsOneWidget);
+        expect(tester.state(target), same(loading));
+      });
+    });
+
     group('interactions', () {
       testWidgets('retry reads the profile again and shows the switch', (
         tester,
@@ -223,10 +258,7 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).called(2);
         expect(remixSwitch(tester).value, isFalse);
         expect(find.text(l10n.commonSomethingWentWrong), findsNothing);
@@ -242,6 +274,8 @@ void main() {
 
         verify(
           () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
             displayName: 'Creator',
             about: any(named: 'about'),
             website: any(named: 'website'),
@@ -266,7 +300,34 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(remixSwitch(tester).value, isTrue);
-        expect(find.text(l10n.profileSetupPublishFailed), findsOneWidget);
+        expect(find.text(l10n.remixSettingSaveFailed), findsOneWidget);
+      });
+
+      testWidgets('an inconclusive save read reverts and shows setting copy', (
+        tester,
+      ) async {
+        await pumpSetting(tester);
+        stubRead(() async => (profile: null, conclusive: false));
+
+        await tester.tap(find.byType(DivineSwitch));
+        await tester.pumpAndSettle();
+
+        expect(remixSwitch(tester).value, isTrue);
+        expect(find.text(l10n.remixSettingSaveFailed), findsOneWidget);
+        expect(find.text(l10n.profileSetupPublishFailed), findsNothing);
+        verifyNever(
+          () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
+            displayName: any(named: 'displayName'),
+            about: any(named: 'about'),
+            website: any(named: 'website'),
+            picture: any(named: 'picture'),
+            banner: any(named: 'banner'),
+            allowVideoReuse: any(named: 'allowVideoReuse'),
+            currentProfile: any(named: 'currentProfile'),
+          ),
+        );
       });
 
       testWidgets('an offline save names the network', (tester) async {

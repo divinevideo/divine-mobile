@@ -109,6 +109,16 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
     return await query.getSingleOrNull() != null;
   }
 
+  // A persisted erasure remains authoritative if its subsequent row deletion
+  // was interrupted or the repository has not finished hydrating its state.
+  Expression<bool> _notVanished(GeneratedColumn<String> pubkey) {
+    return notExistsQuery(
+      selectOnly(vanishedProfiles)
+        ..addColumns([vanishedProfiles.pubkey])
+        ..where(vanishedProfiles.pubkey.equalsExp(pubkey)),
+    );
+  }
+
   /// [profiles] minus any pubkey carrying a vanish tombstone.
   ///
   /// Reads the whole tombstone table rather than an `IN (...)` over the batch:
@@ -150,7 +160,8 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// Returns UserProfile domain model or null if not found.
   Future<UserProfile?> getProfile(String pubkey) async {
-    final query = select(userProfiles)..where((t) => t.pubkey.equals(pubkey));
+    final query = select(userProfiles)
+      ..where((t) => t.pubkey.equals(pubkey) & _notVanished(t.pubkey));
     final row = await query.getSingleOrNull();
     if (row == null) return null;
     return _rowToUserProfile(row);
@@ -245,10 +256,9 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// It is a reasonable proxy here: a profile that is still relevant keeps
   /// getting refreshed (re-viewed, re-mentioned, re-fetched), which advances
   /// its `last_fetched` and protects it from eviction, including the
-  /// signed-in user's own row. An evicted pubkey still on screen renders as
-  /// a blank author until the next relay/API refetch lands — a cache miss,
-  /// not data loss. Called from [AppDatabase.runStartupCleanup]. Returns
-  /// the number of rows deleted.
+  /// signed-in user's own row. [AppDatabase.runStartupCleanup] runs the
+  /// cap before profile watchers subscribe so evicted profiles trigger
+  /// their initial cache-miss fetch. Returns the number of rows deleted.
   Future<int> enforceRowCap({int maxRows = 5000}) async {
     // SQLite treats a negative LIMIT as unlimited, matching the previous
     // eviction query. Do not turn a disabled cap into an overflow scan.
@@ -301,7 +311,8 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// advances — keeps a real update flowing through while still collapsing the
   /// no-op re-emissions.
   Stream<UserProfile?> watchProfile(String pubkey) {
-    final query = select(userProfiles)..where((t) => t.pubkey.equals(pubkey));
+    final query = select(userProfiles)
+      ..where((t) => t.pubkey.equals(pubkey) & _notVanished(t.pubkey));
     return query
         .watchSingleOrNull()
         .map((row) => row == null ? null : _rowToUserProfile(row))
@@ -324,50 +335,69 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// Profiles not found in the database are omitted from the result.
   Future<List<UserProfile>> getProfilesByPubkeys(List<String> pubkeys) async {
     if (pubkeys.isEmpty) return [];
-    final query = select(userProfiles)..where((t) => t.pubkey.isIn(pubkeys));
+    final query = select(userProfiles)
+      ..where((t) => t.pubkey.isIn(pubkeys) & _notVanished(t.pubkey));
     final rows = await query.get();
     return rows.map(_rowToUserProfile).toList();
   }
 
-  /// Batch upsert profiles from domain models.
+  /// Batch upsert profiles with the same freshness rules as [upsertProfile].
   ///
-  /// Inserts or updates all given profiles in a single batch operation.
-  /// Uses a Drift batch for efficiency when writing many profiles at once.
-  ///
-  /// This is intentionally a blind batch write for uncached bulk imports.
-  /// Use [upsertProfile] when writing an already-cached pubkey where
-  /// newest-wins clobber protection matters.
-  ///
-  /// Pubkeys carrying a `vanished_profiles` tombstone are dropped from the
-  /// batch — see [_isVanished].
-  Future<void> upsertProfiles(List<UserProfile> profiles) async {
-    if (profiles.isEmpty) return;
-    final writable = await _dropVanished(profiles);
-    if (writable.isEmpty) return;
-    await batch((b) {
+  /// [overwriteExisting] is for versioned seed imports that intentionally
+  /// replace their existing rows. Both paths respect durable vanish markers.
+  /// Returns the winning profiles, including any newer cached rows that were
+  /// kept, so callers can use the same result without a second cache read.
+  Future<Map<String, UserProfile>> upsertProfiles(
+    List<UserProfile> profiles, {
+    bool overwriteExisting = false,
+  }) async {
+    if (profiles.isEmpty) return {};
+
+    return transaction(() async {
+      final writable = await _dropVanished(profiles);
+      if (writable.isEmpty) return <String, UserProfile>{};
+
+      final byPubkey = <String, UserProfile>{};
       for (final profile in writable) {
-        b.insert(
+        final previous = byPubkey[profile.pubkey];
+        if (overwriteExisting ||
+            previous == null ||
+            _incomingWins(profile, previous)) {
+          byPubkey[profile.pubkey] = profile;
+        }
+      }
+
+      final retained = <String, UserProfile>{};
+      if (!overwriteExisting) {
+        // Keep the decision and the write on the same SQLite snapshot. Split
+        // the lookup to stay within SQLite's bound-variable limit.
+        const lookupSize = 250;
+        final pubkeys = byPubkey.keys.toList();
+        for (var start = 0; start < pubkeys.length; start += lookupSize) {
+          final end = (start + lookupSize).clamp(0, pubkeys.length);
+          final existing = await getProfilesByPubkeys(
+            pubkeys.sublist(start, end),
+          );
+          for (final profile in existing) {
+            final incoming = byPubkey[profile.pubkey]!;
+            final hasUnknownAge =
+                incoming.isRestProjection &&
+                !incoming.hasAuthoritativeTimestamp;
+            if (hasUnknownAge || !_incomingWins(incoming, profile)) {
+              byPubkey.remove(profile.pubkey);
+              retained[profile.pubkey] = profile;
+            }
+          }
+        }
+      }
+
+      final now = DateTime.now();
+      await batch((b) {
+        b.insertAllOnConflictUpdate(
           userProfiles,
-          UserProfilesCompanion.insert(
-            pubkey: profile.pubkey,
-            displayName: Value(profile.displayName),
-            name: Value(profile.name),
-            about: Value(profile.about),
-            picture: Value(profile.picture),
-            banner: Value(profile.banner),
-            website: Value(profile.website),
-            nip05: Value(profile.nip05),
-            lud16: Value(profile.lud16),
-            lud06: Value(profile.lud06),
-            rawData: Value(
-              profile.rawData.isNotEmpty ? jsonEncode(profile.rawData) : null,
-            ),
-            createdAt: profile.createdAt,
-            eventId: profile.eventId,
-            lastFetched: DateTime.now(),
-          ),
-          onConflict: DoUpdate(
-            (_) => UserProfilesCompanion(
+          byPubkey.values.map(
+            (profile) => UserProfilesCompanion.insert(
+              pubkey: profile.pubkey,
               displayName: Value(profile.displayName),
               name: Value(profile.name),
               about: Value(profile.about),
@@ -380,13 +410,14 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
               rawData: Value(
                 profile.rawData.isNotEmpty ? jsonEncode(profile.rawData) : null,
               ),
-              createdAt: Value(profile.createdAt),
-              eventId: Value(profile.eventId),
-              lastFetched: Value(DateTime.now()),
+              createdAt: profile.createdAt,
+              eventId: profile.eventId,
+              lastFetched: now,
             ),
           ),
         );
-      }
+      });
+      return {...byPubkey, ...retained};
     });
   }
 

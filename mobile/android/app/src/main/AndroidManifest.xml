@@ -8,6 +8,9 @@
     <!-- Camera and Microphone Permissions for Video Recording -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The Together room call (flutter_webrtc) routes audio to the speaker
+         and into communication mode; Android ignores both without this. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Media/Storage Permissions for Profile Picture Selection -->
@@ -28,6 +31,9 @@
 
     <!-- The camera activity requests portrait. Devices with other display orientations can still install Divine. -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+
+    <!-- Without this, Play treats a touchscreen as required and hides Divine from Chromebooks and other devices driven by mouse and keyboard. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!-- Force override camera.any and wifi to NOT be required (dependencies set them to required=true) -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" tools:replace="android:required" />
@@ -231,6 +237,7 @@
                 <data android:scheme="https" android:host="login.divine.video" />
 
                 <data android:pathPrefix="/video"/>
+                <data android:pathPattern="/v/.*"/>
                 <data android:pathPattern="/l/.*"/>
                 <data android:pathPrefix="/profile"/>
                 <data android:pathPrefix="/hashtag"/>
@@ -242,6 +249,8 @@
                 <!-- Shared people lists: /people-lists/{pubkey}/{listId}, the web
                      address Share sends, and the in-app /people-lists/{listId}?owner= -->
                 <data android:pathPattern="/people-lists/.*"/>
+                <!-- Creator's series grid: /series/{pubkey} -->
+                <data android:pathPattern="/series/.*"/>
                 <data android:pathPrefix="/reset-password"/>
                 <data android:pathPrefix="/verify-email"/>
             </intent-filter>
@@ -271,6 +280,18 @@
                     android:path="/app/callback" />
             </intent-filter>
         </activity>
+        <!-- Sign in with Apple on Android: Keycast's return URL redirects to
+             intent://callback with this package, which opens this activity. -->
+        <activity
+            android:name="com.aboutyou.dart_packages.sign_in_with_apple.SignInWithAppleCallback"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="signinwithapple" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="zendesk.support.request.RequestActivity"
             android:theme="@style/ZendeskTheme" />
@@ -297,6 +318,17 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Serves the copy of a video made for each share to Instagram's
+             story composer; see InstagramStorySharePlugin. -->
+        <provider
+            android:name=".InstagramStoryShareFileProvider"
+            android:authorities="${applicationId}.instagram_story_share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/instagram_story_share_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -321,5 +353,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.APP_EMAIL" />
         </intent>
+
+        <!-- Instagram, to offer sharing a video to its stories only when
+             it is installed. -->
+        <package android:name="com.instagram.android" />
     </queries>
 </manifest>

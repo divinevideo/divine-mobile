@@ -1,5 +1,5 @@
-// ABOUTME: Tests for BlossomUploadService.uploadEncryptedFile verifying the
-// ABOUTME: ciphertext is uploaded as octet-stream with t=upload / x auth tags.
+// ABOUTME: Tests for BlossomUploadService.uploadEncryptedFile: octet-stream
+// ABOUTME: ciphertext, direct PUT or resumable chunks, fallback, cancellation.
 
 import 'dart:async';
 import 'dart:convert';
@@ -18,7 +18,8 @@ class _MockDio extends Mock implements Dio {}
 
 class _MockResponse extends Mock implements Response<dynamic> {}
 
-/// Keeps an actual Dio request pending until its transport cancellation fires.
+/// Keeps an actual Dio PUT pending until its transport cancellation fires.
+/// The capability probe is answered without resumable sessions.
 class _PendingAdapter implements HttpClientAdapter {
   final started = Completer<void>();
   final cancelled = Completer<void>();
@@ -29,7 +30,8 @@ class _PendingAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? body,
     Future<void>? cancelFuture,
-  ) {
+  ) async {
+    if (options.method == 'HEAD') return ResponseBody.fromString('', 200);
     started.complete();
     unawaited(cancelFuture!.then((_) => cancelled.complete()));
     return response.future;
@@ -40,6 +42,7 @@ class _PendingAdapter implements HttpClientAdapter {
 }
 
 /// Exercises the actual Dio request path across custom-to-default fallback.
+/// Neither server advertises resumable sessions.
 class _FallbackAdapter implements HttpClientAdapter {
   _FallbackAdapter({required this.events, required this.hash});
 
@@ -52,11 +55,172 @@ class _FallbackAdapter implements HttpClientAdapter {
     Stream<Uint8List>? body,
     Future<void>? cancelFuture,
   ) async {
+    if (options.method == 'HEAD') return ResponseBody.fromString('', 200);
     events.add(('put', options.uri.host));
     options.onSendProgress?.call(16, 32);
     return ResponseBody.fromString(
       jsonEncode({'sha256': hash, 'url': 'https://fallback.example/$hash'}),
       options.uri.host == 'custom.example' ? 500 : 201,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// A Divine upload origin over a real Dio transport.
+///
+/// Hosts in [resumableHosts] advertise resumable sessions with [chunkSize]
+/// chunks. A direct PUT gets [directPutStatus], by default the 413 production
+/// returns for a body over 16 MiB. [hold] keeps the request of that step
+/// (`init`, `chunk` or `complete`) pending until it is cancelled.
+/// [abortRange] drops the first PUT of that chunk the way a network switch
+/// does on Android, before the server stores it; [lostReplyRange] drops it
+/// after. Like the server, a chunk that does not start at the stored offset
+/// gets 416. Completion answers [completeStatus].
+class _UploadOriginAdapter implements HttpClientAdapter {
+  _UploadOriginAdapter({
+    required this.hash,
+    this.resumableHosts = const {'media.divine.video'},
+    this.initStatus = 200,
+    this.directPutStatus = 413,
+    this.completeStatus = 200,
+    this.hold,
+    this.abortRange,
+    this.lostReplyRange,
+  });
+
+  static const chunkSize = 16;
+
+  final String hash;
+  final Set<String> resumableHosts;
+  final int initStatus;
+  final int directPutStatus;
+  final int completeStatus;
+  final String? hold;
+  final String? abortRange;
+  final String? lostReplyRange;
+  var _aborted = false;
+  var _replyLost = false;
+  var _storedOffset = 0;
+
+  /// Every request but the capability probe, as `<step> <host> <detail>`.
+  final requests = <String>[];
+  final initBodies = <Object?>[];
+  final held = Completer<void>();
+  final cancelled = Completer<void>();
+  final _heldResponse = Completer<ResponseBody>();
+
+  /// Settles the held request the cancellation left pending.
+  void release() {
+    if (!_heldResponse.isCompleted) {
+      _heldResponse.complete(ResponseBody.fromString('{}', 200));
+    }
+  }
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? body,
+    Future<void>? cancelFuture,
+  ) async {
+    final host = options.uri.host;
+    final step = switch ((options.method, options.uri.path)) {
+      ('HEAD', '/upload') => 'head',
+      ('POST', '/upload/init') => 'init',
+      ('HEAD', '/sessions/s1') => 'status',
+      ('PUT', '/sessions/s1') => 'chunk',
+      ('POST', '/upload/s1/complete') => 'complete',
+      ('PUT', '/upload') => 'direct',
+      _ => throw StateError('unexpected ${options.method} ${options.uri}'),
+    };
+    if (step == 'head') {
+      return ResponseBody.fromString(
+        '',
+        200,
+        headers: {
+          if (resumableHosts.contains(host))
+            DivineUploadHeaders.extensions: [
+              DivineUploadExtensions.resumableSessions,
+            ],
+        },
+      );
+    }
+
+    final detail = switch (step) {
+      'chunk' => ' ${options.headers['Content-Range']}',
+      'direct' => ' ${options.headers['Content-Type']}',
+      _ => '',
+    };
+    requests.add('$step $host$detail');
+    if (step == 'init') initBodies.add(options.data);
+    if (step == 'status') {
+      return ResponseBody.fromString(
+        '',
+        200,
+        headers: {
+          DivineUploadHeaders.uploadOffset: ['$_storedOffset'],
+        },
+      );
+    }
+    if (step == 'chunk') {
+      final range = options.headers['Content-Range'] as String;
+      if (range == abortRange && !_aborted) {
+        _aborted = true;
+        throw HttpException(
+          'Software caused connection abort',
+          uri: options.uri,
+        );
+      }
+      final bounds = RegExp(r'bytes (\d+)-(\d+)/').firstMatch(range)!;
+      if (int.parse(bounds[1]!) != _storedOffset) {
+        return _json({'error': 'Expected next offset $_storedOffset'}, 416);
+      }
+      _storedOffset = int.parse(bounds[2]!) + 1;
+      if (range == lostReplyRange && !_replyLost) {
+        _replyLost = true;
+        throw HttpException(
+          'Software caused connection abort',
+          uri: options.uri,
+        );
+      }
+    }
+
+    if (step == hold) {
+      held.complete();
+      unawaited(cancelFuture!.then((_) => cancelled.complete()));
+      return _heldResponse.future;
+    }
+
+    return switch (step) {
+      'init' => _json({
+        'uploadId': 's1',
+        'uploadUrl': 'https://upload.divine.video/sessions/s1',
+        'chunkSize': chunkSize,
+      }, initStatus),
+      'chunk' => ResponseBody.fromString('', 204),
+      'direct' => _json(
+        directPutStatus < 300
+            ? {'url': 'https://$host/$hash', 'sha256': hash}
+            : {'message': 'Payload Too Large'},
+        directPutStatus,
+      ),
+      _ => _json(
+        completeStatus < 300
+            ? {'url': 'https://$host/$hash', 'sha256': hash}
+            : {'error': 'Upload incomplete'},
+        completeStatus,
+      ),
+    };
+  }
+
+  ResponseBody _json(Map<String, Object> body, int status) {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
       },
@@ -90,6 +254,22 @@ BlossomSignedEvent _signedEvent(
   );
 }
 
+/// Answers the capability probe without resumable sessions.
+void _stubNoResumableSessions(_MockDio dio) {
+  final response = _MockResponse();
+  when(() => response.headers).thenReturn(Headers());
+  when(
+    () => dio.head<dynamic>(any(), options: any(named: 'options')),
+  ).thenAnswer((_) async => response);
+}
+
+/// Writes [bytes] to a temporary ciphertext file removed after the test.
+File _ciphertextFile(List<int> bytes) {
+  final directory = Directory.systemTemp.createTempSync('encrypted-upload');
+  addTearDown(() => directory.delete(recursive: true));
+  return File('${directory.path}/ciphertext')..writeAsBytesSync(bytes);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -107,9 +287,11 @@ void main() {
 
     group('uploadEncryptedFile', () {
       test(
-        'uploads ciphertext as octet-stream with t=upload / x auth tags',
+        'sends one direct octet-stream PUT with t=upload / x auth tags '
+        'when the server has no resumable sessions',
         () async {
           final mockDio = _MockDio();
+          _stubNoResumableSessions(mockDio);
           final file = File('${Directory.systemTemp.path}/ct.bin');
           final bytes = List<int>.filled(32, 7);
           await file.writeAsBytes(bytes);
@@ -334,6 +516,7 @@ void main() {
         'returns the server failure when the ciphertext PUT is rejected',
         () async {
           final mockDio = _MockDio();
+          _stubNoResumableSessions(mockDio);
           final file = File('${Directory.systemTemp.path}/ct-rejected.bin');
           await file.writeAsBytes(List<int>.filled(16, 3));
           addTearDown(() async {
@@ -403,6 +586,287 @@ void main() {
           result.failureReason,
           equals(BlossomUploadFailureReason.unknown),
         );
+      });
+
+      group('when the server advertises resumable sessions', () {
+        // Spans three 16-byte chunks, the last one short.
+        final bytes = List<int>.generate(40, (index) => index);
+        final hash = HashUtil.sha256Hash(bytes);
+        late List<String> signedContents;
+        late int attempts;
+
+        setUp(() {
+          signedContents = [];
+          attempts = 0;
+          when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+          when(
+            () => mockAuthProvider.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer((invocation) async {
+            final tags = invocation.namedArguments[#tags] as List<List<String>>;
+            expect(
+              tags,
+              containsAll([
+                ['t', 'upload'],
+                ['x', hash],
+              ]),
+            );
+            final content = invocation.namedArguments[#content] as String;
+            signedContents.add(content);
+            return _signedEvent(_testPublicKey, 24242, tags, content);
+          });
+        });
+
+        BlossomUploadService serviceFor(
+          _UploadOriginAdapter adapter, {
+          Future<void> Function()? betweenChunks,
+        }) {
+          final dio = Dio()..httpClientAdapter = adapter;
+          addTearDown(dio.close);
+          return BlossomUploadService(
+            authProvider: mockAuthProvider,
+            dio: dio,
+            defaultServerUrl: 'https://media.divine.video',
+            betweenChunks: betweenChunks,
+          );
+        }
+
+        test(
+          'sends a ciphertext the direct PUT would reject in chunks',
+          () async {
+            final adapter = _UploadOriginAdapter(hash: hash);
+            final progress = <double>[];
+
+            final result = await serviceFor(adapter).uploadEncryptedFile(
+              ciphertextFile: _ciphertextFile(bytes),
+              onProgress: progress.add,
+              onUploadAttempt: () => attempts++,
+            );
+
+            expect(adapter.requests, [
+              'init media.divine.video',
+              'chunk upload.divine.video bytes 0-15/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 32-39/40',
+              'complete media.divine.video',
+            ]);
+            expect(adapter.initBodies.single, {
+              'sha256': hash,
+              'size': 40,
+              'contentType': 'application/octet-stream',
+              'fileName': 'ciphertext',
+            });
+            expect(signedContents, [
+              'Initialize resumable Blossom upload',
+              'Complete resumable Blossom upload',
+            ]);
+            expect(result.success, isTrue);
+            expect(result.videoId, hash);
+            expect(result.url, 'https://media.divine.video/$hash');
+            expect(result.fallbackUrl, 'https://media.divine.video/$hash');
+            expect(progress, [0.1, 1.0]);
+            expect(attempts, 1);
+          },
+        );
+
+        test(
+          'resends a chunk the network dropped instead of falling back',
+          () async {
+            final adapter = _UploadOriginAdapter(
+              hash: hash,
+              abortRange: 'bytes 16-31/40',
+            );
+
+            final result = await serviceFor(adapter).uploadEncryptedFile(
+              ciphertextFile: _ciphertextFile(bytes),
+              onUploadAttempt: () => attempts++,
+            );
+
+            expect(adapter.requests, [
+              'init media.divine.video',
+              'chunk upload.divine.video bytes 0-15/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 32-39/40',
+              'complete media.divine.video',
+            ]);
+            expect(result.success, isTrue);
+            expect(attempts, 1);
+          },
+        );
+
+        test(
+          'goes on after a chunk the server stored but whose reply was lost',
+          () async {
+            final adapter = _UploadOriginAdapter(
+              hash: hash,
+              lostReplyRange: 'bytes 16-31/40',
+            );
+            var yields = 0;
+
+            final result =
+                await serviceFor(
+                  adapter,
+                  betweenChunks: () async => yields++,
+                ).uploadEncryptedFile(
+                  ciphertextFile: _ciphertextFile(bytes),
+                  onUploadAttempt: () => attempts++,
+                );
+
+            expect(adapter.requests, [
+              'init media.divine.video',
+              'chunk upload.divine.video bytes 0-15/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'status upload.divine.video',
+              'chunk upload.divine.video bytes 32-39/40',
+              'complete media.divine.video',
+            ]);
+            // The recovered chunk counts like any stored one: after it too.
+            expect(yields, 2);
+            expect(result.success, isTrue);
+            expect(attempts, 1);
+          },
+        );
+
+        test('fails when completion reports missing bytes', () async {
+          final adapter = _UploadOriginAdapter(hash: hash, completeStatus: 409);
+
+          final result = await serviceFor(adapter).uploadEncryptedFile(
+            ciphertextFile: _ciphertextFile(bytes),
+          );
+
+          expect(adapter.requests.sublist(4), [
+            'complete media.divine.video',
+            'direct media.divine.video application/octet-stream',
+          ]);
+          expect(result.success, isFalse);
+          expect(result.url, isNull);
+        });
+
+        test(
+          'falls back to one direct PUT, announced as a new attempt, '
+          'when the resumable upload fails',
+          () async {
+            final adapter = _UploadOriginAdapter(
+              hash: hash,
+              initStatus: 500,
+              directPutStatus: 201,
+            );
+
+            final result = await serviceFor(adapter).uploadEncryptedFile(
+              ciphertextFile: _ciphertextFile(bytes),
+              onUploadAttempt: () => attempts++,
+            );
+
+            expect(adapter.requests, [
+              'init media.divine.video',
+              'direct media.divine.video application/octet-stream',
+            ]);
+            expect(
+              signedContents.last,
+              'Upload encrypted file to Blossom server',
+            );
+            expect(result.success, isTrue);
+            expect(result.url, 'https://media.divine.video/$hash');
+            expect(attempts, 2);
+          },
+        );
+
+        test(
+          'tries the next server when a non-Divine resumable host fails',
+          () async {
+            SharedPreferences.setMockInitialValues({
+              'blossom_server_url': 'https://custom.example',
+              'use_blossom_upload': true,
+            });
+            final adapter = _UploadOriginAdapter(
+              hash: hash,
+              resumableHosts: const {'custom.example'},
+              initStatus: 500,
+              directPutStatus: 201,
+            );
+            final dio = Dio()..httpClientAdapter = adapter;
+            addTearDown(dio.close);
+
+            final result =
+                await BlossomUploadService(
+                  authProvider: mockAuthProvider,
+                  dio: dio,
+                  defaultServerUrl: 'https://fallback.example',
+                ).uploadEncryptedFile(
+                  ciphertextFile: _ciphertextFile(bytes),
+                  onUploadAttempt: () => attempts++,
+                );
+
+            expect(adapter.requests, [
+              'init custom.example',
+              'direct fallback.example application/octet-stream',
+            ]);
+            expect(result.success, isTrue);
+            expect(result.url, 'https://fallback.example/$hash');
+            expect(attempts, 2);
+          },
+        );
+
+        for (final step in ['init', 'chunk', 'complete']) {
+          test(
+            'cancelling during $step stops that request and never falls back',
+            () async {
+              final adapter = _UploadOriginAdapter(
+                hash: hash,
+                directPutStatus: 201,
+                hold: step,
+              );
+              addTearDown(adapter.release);
+              final cancellation = CancelToken();
+
+              final upload = serviceFor(adapter).uploadEncryptedFile(
+                ciphertextFile: _ciphertextFile(bytes),
+                cancelToken: cancellation,
+                onUploadAttempt: () => attempts++,
+              );
+              await adapter.held.future;
+              cancellation.cancel('upload stalled');
+              final result = await upload;
+              await adapter.cancelled.future;
+
+              expect(result.success, isFalse);
+              expect(adapter.requests.last, startsWith('$step '));
+              expect(
+                adapter.requests,
+                isNot(contains(startsWith('direct '))),
+              );
+              expect(attempts, 1);
+            },
+          );
+        }
+
+        test('cancelling between chunks sends no further chunk', () async {
+          final adapter = _UploadOriginAdapter(
+            hash: hash,
+            directPutStatus: 201,
+          );
+          final cancellation = CancelToken();
+
+          final result =
+              await serviceFor(
+                adapter,
+                betweenChunks: () async => cancellation.cancel('stalled'),
+              ).uploadEncryptedFile(
+                ciphertextFile: _ciphertextFile(bytes),
+                cancelToken: cancellation,
+              );
+
+          expect(adapter.requests, [
+            'init media.divine.video',
+            'chunk upload.divine.video bytes 0-15/40',
+          ]);
+          expect(result.success, isFalse);
+        });
       });
     });
   });

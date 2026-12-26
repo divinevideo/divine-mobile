@@ -27,17 +27,19 @@ ProofMode data publishes to Nostr as event tags:
 ```json
 [
   ["proof-verification-level", "verified_mobile"],
-  ["proofmode", "{\"videoHash\":\"abc123...\",\"sensorDataCsv\":\"timestamp,lat,lon...\",\"pgpSignature\":\"-----BEGIN PGP SIGNATURE-----...\"}"],
-  ["proof-device-attestation", "attestation_token_here"],
-  ["proof-pgp-fingerprint", "ABCD1234..."]
+  ["proofmode", "{\"videoHash\":\"abc123...\",\"sensorDataCsv\":\"timestamp,lat,lon...\"}"],
+  ["proof-device-attestation", "attestation_token_here"]
 ]
 ```
+
+The PGP signature and public key are not published. See
+[NOSTR_VIDEO_EVENTS.md](NOSTR_VIDEO_EVENTS.md#the-pgp-proof-stays-on-the-device).
 
 ## Verification Levels
 
 - **verified_mobile**: Has device attestation + PGP signature + sensor data
 - **verified_web**: Has PGP signature + sensor data (no hardware attestation)
-- **basic_proof**: Has sensor data but no signature
+- **basic_proof**: Has sensor data but no signature, or was edited from footage without a camera proof
 - **unverified**: No meaningful proof data
 
 ## What We DON'T Track
@@ -60,7 +62,7 @@ class NativeProofData {
   final String? sensorDataCsv;      // Optional: Device sensors
   final String? pgpSignature;       // Optional: OpenPGP signature
   final String? publicKey;          // Optional: PGP public key
-  final String? deviceAttestation;  // Optional: Android SafetyNet
+  final String? deviceAttestation;  // Optional: App Attest or key attestation
   final String? timestamp;          // Optional: Proof generation time
 }
 ```

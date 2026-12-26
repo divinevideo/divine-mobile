@@ -170,8 +170,11 @@ Future<QueryResult> readEvents(
 ```
 Read events matching `filters` and report how the read ended — see
 `QueryResult`. The read stops at `deadline` (`timeout` from now when
-`deadline` is not given) and returns whatever events had arrived by then,
-whether or not the read finished.
+`deadline` is not given) and returns the events that had arrived and passed
+their signature check by then, whether or not the read finished. An event
+that arrived in time but was still being checked when the read ended is
+dropped, and the pool files one `inFlightEventDrop` debug diagnostic naming
+it.
 
 **Parameters:**
 - `filters`: Nostr filters
@@ -369,6 +372,8 @@ class QueryResult {
   final bool possiblyCapped;       // defaults to false
   final bool confirmedExhaustive;  // defaults to false
   final int answeredNetworkRelayCount;  // defaults to 0
+  final List<String> answeredRelays;    // defaults to []
+  final List<String> moreRelays;        // defaults to []
   final int unansweredRelayCount;       // defaults to 0
   final int rateLimitedRelayCount;      // defaults to 0
   final Map<String, String> closedRelayReasons;  // defaults to {}
@@ -393,6 +398,9 @@ class QueryResult {
 - `confirmedExhaustive`: `true` only when every relay that answered
   explicitly confirmed it had no further matching events (NIP-67 `finish`).
 - `answeredNetworkRelayCount`: how many non-cache relays sent `EOSE`.
+- `answeredRelays`: the urls of those relays, as the pool spells them.
+- `moreRelays`: the urls of non-cache relays that sent a NIP-67 `more` hint,
+  even when they returned no events.
 - `unansweredRelayCount`: how many relays sent no terminal frame and could
   still have answered. A dropped relay, or one behind a shut NIP-42 gate, is
   not counted.
@@ -811,35 +819,6 @@ contacts.add(Contact(
 
 // Send to network
 await nostr.sendContactList(contacts, 'My follow list');
-```
-
-### NIP-29 (Relay-based Groups)
-
-```dart
-class NIP29 {
-  static Future<void> addMember(Nostr nostr, GroupIdentifier group, String pubkey);
-  static Future<void> removeMember(Nostr nostr, GroupIdentifier group, String pubkey);
-  static Future<void> deleteEvent(Nostr nostr, GroupIdentifier group, String eventId);
-  static Future<void> editStatus(Nostr nostr, GroupIdentifier group, bool? public, bool? open);
-}
-
-class GroupIdentifier {
-  final String groupId;
-  final String host;
-  
-  GroupIdentifier(this.groupId, this.host);
-}
-```
-
-**Example:**
-```dart
-final group = GroupIdentifier('my-group', 'wss://groups.relay.com');
-
-// Add member to group
-await NIP29.addMember(nostr, group, memberPubkey);
-
-// Change group visibility
-await NIP29.editStatus(nostr, group, public: false, open: true);
 ```
 
 ### NIP-44 (Versioned Encryption)

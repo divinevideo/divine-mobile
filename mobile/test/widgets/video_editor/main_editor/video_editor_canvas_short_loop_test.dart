@@ -1,4 +1,4 @@
-// ABOUTME: Pins how the canvas drives the timeline position on a short loop,
+// ABOUTME: Pins how the canvas steps the timeline position during playback,
 // ABOUTME: and which clips and frame effects it hands the player on a load.
 
 import 'dart:async';
@@ -22,20 +22,24 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/adjust_video_effect.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TuneAdjustmentMatrix;
+    show ProImageEditorState, TuneAdjustmentMatrix;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show CustomVideoEffect, EditorVideo;
 import 'package:pro_video_editor/pro_video_editor.dart' as editor;
@@ -44,6 +48,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../helpers/divine_video_player_channel.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/video_editor/loop_repair.dart';
+import '../../../helpers/video_editor/pro_video_editor_streams.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -153,15 +158,11 @@ class _PlayerReports extends MockStreamHandler {
   }
 }
 
-/// The streams the real `pro_video_editor` plugin listens on when the first
-/// read of `ProVideoEditor.instance` constructs it, except on Linux and
-/// Windows, where it never listens.
-const _proVideoEditorStreams = [
-  EventChannel('pro_video_editor_progress'),
-  EventChannel('pro_video_editor_logs'),
-];
-
 void main() {
+  // Frame 1 of the editor's 30 fps grid, where playback first moves the
+  // playhead after a report at the start.
+  const frame1 = Duration(microseconds: 33334);
+
   late Directory tempDir;
   late _PlayerReports reports;
   late VideoEditorMainBloc mainBloc;
@@ -184,16 +185,7 @@ void main() {
           const MethodChannel('divine_video_player'),
           (call) async => call.method == 'create' ? {'textureId': 1} : null,
         );
-    // Unmocked, the listen fails whichever test is running when the reply
-    // arrives: on macOS when this file is the first to build the plugin. On
-    // Linux, where Mobile CI runs, the plugin never listens.
-    for (final stream in _proVideoEditorStreams) {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockStreamHandler(
-            stream,
-            MockStreamHandler.inline(onListen: (_, _) {}),
-          );
-    }
+    installMockProVideoEditorStreams();
     clipBloc = _MockClipEditorBloc();
     overlayBloc = _MockTimelineOverlayBloc();
     whenListen(
@@ -209,10 +201,6 @@ void main() {
           const MethodChannel('divine_video_player'),
           null,
         );
-    for (final stream in _proVideoEditorStreams) {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockStreamHandler(stream, null);
-    }
     await mainBloc.close();
     await effectsCubit.close();
     await tuneBloc.close();
@@ -338,7 +326,7 @@ void main() {
   }
 
   /// Hands the canvas a native report and lets it land, without advancing
-  /// fake time — the playhead ticker stands still meanwhile.
+  /// fake time — the playhead steps stand still meanwhile.
   Future<void> report(
     WidgetTester tester, {
     required int positionMs,
@@ -348,16 +336,100 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
-  /// Lets the main bloc work through the position events the ticks queued,
+  /// Lets the main bloc work through the position events the steps queued,
   /// without advancing fake time.
   Future<void> settleBloc(WidgetTester tester) => tester.pump(Duration.zero);
 
-  /// Unmounts the canvas so its player and tickers are released before the
-  /// binding's pending-timer check.
+  /// Unmounts the canvas so its player and step timers are released before
+  /// the binding's pending-timer check.
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   }
+
+  group('recorded looks', () {
+    const loop = Duration(seconds: 2);
+    const look = CaptureLook(contrast: 0.2);
+
+    ProImageEditorState editorOf(WidgetTester tester) => VideoEditorScope.of(
+      tester.element(find.byType(VideoEditorCanvas)),
+    ).editor!;
+
+    Map<String, dynamic> storedHistory(WidgetTester tester) =>
+        ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(videoEditorProvider).editorStateHistory;
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+    }
+
+    testWidgets('places the look a take opens with and stores no history', (
+      tester,
+    ) async {
+      await pumpCanvas(
+        tester,
+        loop,
+        clips: [clipOf(loop).copyWith(captureLook: look)],
+      );
+      await settle(tester);
+
+      expect(editorOf(tester).stateManager.activeTuneAdjustments, isNotEmpty);
+      // Placing is no edit: an untouched draft keeps its rendered video.
+      expect(storedHistory(tester), isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('gives a take that joins with a look its set once its entry '
+        'lands', (tester) async {
+      final first = clipOf(loop);
+      await pumpCanvas(tester, loop, clips: [first]);
+      await settle(tester);
+      final editor = editorOf(tester);
+
+      editor.addHistory(
+        meta: {
+          ...editor.stateManager.activeMeta,
+          VideoEditorConstants.clipsStateHistoryKey: [
+            first.toJson(),
+            clipOf(loop, name: 'take').copyWith(captureLook: look).toJson(),
+          ],
+        },
+      );
+      await settle(tester);
+
+      final history = editor.stateManager.stateHistory;
+      expect(history.last.tuneAdjustments.first.startTime, loop);
+      // Undo takes the take away, and its look with it.
+      expect(history.first.tuneAdjustments, isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('stores the emptied history once every edit is undone', (
+      tester,
+    ) async {
+      // Undo only lands on an entry whose clip files are found.
+      final originalPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _OwnedPaths(tempDir.path);
+      addTearDown(() => PathProviderPlatform.instance = originalPaths);
+      await pumpCanvas(tester, loop);
+      await settle(tester);
+      final editor = editorOf(tester)
+        ..addHistory(meta: {...editorOf(tester).stateManager.activeMeta});
+      await settle(tester);
+      expect(editorHistoryHasEntries(storedHistory(tester)), isTrue);
+
+      editor.undoAction();
+      await settle(tester);
+
+      // A draft reopened now starts where the undo left it.
+      expect(storedHistory(tester), isNotEmpty);
+      expect(editorHistoryHasEntries(storedHistory(tester)), isFalse);
+      await unmount(tester);
+    });
+  });
 
   group('clip detach', () {
     testWidgets('reloads the player with the clips left on the timeline', (
@@ -603,36 +675,20 @@ void main() {
 
     const loop = Duration(milliseconds: 130);
 
-    testWidgets('drives the timeline position from the playhead ticker', (
-      tester,
-    ) async {
-      await pumpCanvas(tester, loop);
-      await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
-
-      // 45ms of frames: one throttled emit past the 40ms interval.
-      await tester.pump(const Duration(milliseconds: 45));
-      await settleBloc(tester);
-
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
-      await unmount(tester);
-    });
-
     testWidgets('wraps at the loop end instead of parking there', (
       tester,
     ) async {
       await pumpCanvas(tester, loop);
       await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
 
-      await tester.pump(const Duration(milliseconds: 45));
-      await tester.pump(const Duration(milliseconds: 45));
-      // 135ms since the report: 5ms into the second pass.
-      await tester.pump(const Duration(milliseconds: 45));
+      // One step per frame of the grid: 34, 67 and 100ms, then at the loop
+      // end, 130ms, and the first frame of the second pass, 164ms.
+      for (final ms in const [34, 33, 33, 30, 34]) {
+        await tester.pump(Duration(milliseconds: ms));
+      }
       await settleBloc(tester);
 
-      expect(mainBloc.state.currentPosition, const Duration(milliseconds: 5));
+      expect(mainBloc.state.currentPosition, frame1);
       await unmount(tester);
     });
 
@@ -640,62 +696,65 @@ void main() {
       tester,
     ) async {
       // A rendered transition seam can make the native composite 130ms while
-      // the editor still draws a 600ms timeline. The native loop is what makes
-      // coarse reports unusable, so it must choose the tick path.
+      // the editor still draws a 600ms timeline. The native loop is the one
+      // the picture repeats, so the playhead must wrap at its end.
       await pumpCanvas(tester, const Duration(milliseconds: 600));
       await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
 
-      await tester.pump(const Duration(milliseconds: 45));
+      for (final ms in const [34, 33, 33, 30, 34]) {
+        await tester.pump(Duration(milliseconds: ms));
+      }
       await settleBloc(tester);
 
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
+      expect(mainBloc.state.currentPosition, frame1);
       expect(mainBloc.state.isShortLoop, isTrue);
-      await unmount(tester);
-    });
-
-    testWidgets('keeps a native report off the timeline', (tester) async {
-      await pumpCanvas(tester, loop);
-      await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
-      await tester.pump(const Duration(milliseconds: 45));
-      await settleBloc(tester);
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
-
-      // A report 20ms past the last emit re-anchors the ticker but does not
-      // reach the timeline itself: the tick it re-anchors is under the
-      // throttle.
-      await report(tester, positionMs: 65, durationMs: loop.inMilliseconds);
-      await settleBloc(tester);
-
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
       await unmount(tester);
     });
   });
 
-  group('long loop', () {
+  group('playhead steps', () {
     const loop = Duration(seconds: 6);
 
-    testWidgets('keeps following the native reports, not the ticker', (
+    testWidgets('move the timeline position once per frame of the grid', (
       tester,
     ) async {
       await pumpCanvas(tester, loop);
       await report(tester, positionMs: 1000, durationMs: loop.inMilliseconds);
       await settleBloc(tester);
 
-      expect(mainBloc.state.currentPosition, const Duration(seconds: 1));
+      // The report only anchors the steps; the timeline waits for the first.
+      expect(mainBloc.state.currentPosition, Duration.zero);
 
-      await tester.pump(const Duration(milliseconds: 45));
+      await tester.pump(const Duration(milliseconds: 34));
       await settleBloc(tester);
 
-      expect(mainBloc.state.currentPosition, const Duration(seconds: 1));
+      expect(
+        mainBloc.state.currentPosition,
+        const Duration(microseconds: 1033334),
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('keep a native report off the timeline', (tester) async {
+      await pumpCanvas(tester, loop);
+      await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
+      await tester.pump(const Duration(milliseconds: 34));
+      await settleBloc(tester);
+      expect(mainBloc.state.currentPosition, frame1);
+
+      // A report in the middle of frame 1 re-anchors the steps but does not
+      // reach the timeline itself: that would cost a frame of its own.
+      await report(tester, positionMs: 65, durationMs: loop.inMilliseconds);
+      await settleBloc(tester);
+      expect(mainBloc.state.currentPosition, frame1);
+
+      // The next step comes due from the report, 2ms later.
+      await tester.pump(const Duration(milliseconds: 2));
+      await settleBloc(tester);
+      expect(
+        mainBloc.state.currentPosition,
+        const Duration(microseconds: 66667),
+      );
       await unmount(tester);
     });
   });

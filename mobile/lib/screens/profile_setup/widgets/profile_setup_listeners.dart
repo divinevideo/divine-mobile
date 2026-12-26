@@ -9,11 +9,14 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/my_profile/my_profile_bloc.dart';
 import 'package:openvine/blocs/profile_editor/profile_editor_bloc.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/find_people_routes.dart';
 import 'package:openvine/screens/profile_setup/widgets/profile_setup_upload_errors.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/profile_editor/username_status_indicator.dart';
@@ -96,6 +99,15 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     MyProfileUpdated(:final profile) => profile,
     _ => null,
   };
+
+  /// Whether [a] and [b] are the same version of a profile.
+  ///
+  /// Profiles compare equal by event ID, and every REST copy of an account
+  /// carries the same stand-in ID, so the timestamps have to match as well.
+  static bool _isSameVersion(UserProfile? a, UserProfile? b) =>
+      a == b &&
+      a?.createdAt.microsecondsSinceEpoch ==
+          b?.createdAt.microsecondsSinceEpoch;
 
   /// Fills the form from the first snapshot that carries a profile, then keeps
   /// untouched fields in step as fresher data lands.
@@ -212,6 +224,18 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
           ..add(ExternalNip05Changed(externalNip05));
       }
     }
+    // A settled read is the newest Kind 0. When it carries no NIP-05, the one
+    // an older copy seeded was removed since, so Save must not publish it back.
+    final settled = state is MyProfileLoaded && state.isFresh;
+    if (settled &&
+        extractedUsername == null &&
+        externalNip05 == null &&
+        usernameUntouched) {
+      _seededUsername = null;
+      _seededExternalNip05 = null;
+      widget.nip05Controller.clear();
+      editorBloc.add(const InitialNip05Cleared());
+    }
   }
 
   bool get _usernameFieldIsUntouched {
@@ -265,7 +289,8 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     return MultiBlocListener(
       listeners: [
         BlocListener<MyProfileBloc, MyProfileState>(
-          listenWhen: (prev, curr) => _profileOf(prev) != _profileOf(curr),
+          listenWhen: (prev, curr) =>
+              !_isSameVersion(_profileOf(prev), _profileOf(curr)),
           listener: (context, myProfileState) => _seedFrom(myProfileState),
         ),
         BlocListener<ProfileEditorBloc, ProfileEditorState>(
@@ -298,10 +323,25 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
                 ),
               );
               if (isNewUser) {
-                Navigator.of(context).popUntil((route) => route.isFirst);
+                if (ref.read(
+                  isFeatureEnabledProvider(FeatureFlag.findPeople),
+                )) {
+                  const FindPeopleRouteData(source: 'onboarding').go(context);
+                } else {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
               } else {
+                final editorRoute = ModalRoute.of(context);
+                if (editorRoute == null || !editorRoute.isActive) return;
+                // Pop cancels each overlay with its own nullable result type.
+                // Only the editor may receive the successful-save boolean.
+                final navigator = editorRoute.navigator!;
+                navigator.popUntil(
+                  (route) =>
+                      route == editorRoute && !route.willHandlePopInternally,
+                );
                 if (context.canPop()) {
-                  context.pop(true);
+                  navigator.pop(true);
                 } else {
                   context.go(RoutePaths.root);
                 }

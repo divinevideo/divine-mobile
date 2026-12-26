@@ -61,12 +61,14 @@ sealed class NIP17SendResult {
     required String recipientPubkey,
     bool selfWrapPublished = true,
     String? queuedRumorId,
+    Event? unconfirmedSelfWrap,
   }) => NIP17SendSuccess(
     rumorEventId: rumorEventId,
     messageEventId: messageEventId,
     recipientPubkey: recipientPubkey,
     selfWrapPublished: selfWrapPublished,
     queuedRumorId: queuedRumorId,
+    unconfirmedSelfWrap: unconfirmedSelfWrap,
     timestamp: DateTime.now(),
   );
 
@@ -88,7 +90,9 @@ sealed class NIP17SendResult {
   /// signed recipient wrap an unconfirmed attempt wrote to a relay — see
   /// [NIP17SendFailure.unconfirmedRecipientWrap]. [recipientWrapRefused] marks
   /// a refusal that sending the same wrap again cannot get past — see
-  /// [NIP17SendResult.recipientWrapRefused].
+  /// [NIP17SendResult.recipientWrapRefused]. [unconfirmedSelfWrap] is the
+  /// sender's own copy no relay accepted, to send again — see
+  /// [NIP17SendResult.unconfirmedSelfWrap].
   const factory NIP17SendResult.failure(
     String error, {
     bool retryablePending,
@@ -96,6 +100,7 @@ sealed class NIP17SendResult {
     bool reachedNoRelay,
     Event? unconfirmedRecipientWrap,
     bool recipientWrapRefused,
+    Event? unconfirmedSelfWrap,
   }) = NIP17SendFailure;
 
   /// Build a blocked result: a send that is refused for good, such as a policy
@@ -195,8 +200,8 @@ sealed class NIP17SendResult {
   /// When the result was constructed. `null` on the failure branch.
   DateTime? get timestamp;
 
-  /// Whether the **self-addressed** gift wrap (kind 1059, encrypted
-  /// to the sender's own pubkey) reached at least one relay.
+  /// Whether a relay accepted the **self-addressed** gift wrap (kind 1059,
+  /// encrypted to the sender's own pubkey) with an `OK true` (#11524).
   ///
   /// - `true` on [NIP17SendSuccess] when the self-wrap was published.
   ///   The recipient sees the message, and the sender's other devices
@@ -211,6 +216,13 @@ sealed class NIP17SendResult {
   /// - `null` on [NIP17SendFailure] — the self-wrap is not attempted
   ///   when the recipient publish fails.
   bool? get selfWrapPublished;
+
+  /// The signed self-addressed gift wrap of an attempt whose own copy no relay
+  /// accepted (#11524). A relay may still hold it, so the next attempt sends
+  /// this same event again rather than a new copy. `null` when a relay
+  /// accepted the copy, when one refused it for a reason sending it again
+  /// cannot get past, or when the attempt has no copy to hand back.
+  Event? get unconfirmedSelfWrap => null;
 }
 
 /// Recipient gift wrap was published to at least one relay.
@@ -223,6 +235,7 @@ final class NIP17SendSuccess extends NIP17SendResult {
     required this.selfWrapPublished,
     this.queuedRumorId,
     this.timestamp,
+    this.unconfirmedSelfWrap,
   });
 
   @override
@@ -244,6 +257,9 @@ final class NIP17SendSuccess extends NIP17SendResult {
   final DateTime? timestamp;
 
   @override
+  final Event? unconfirmedSelfWrap;
+
+  @override
   String? get error => null;
 
   @override
@@ -255,7 +271,8 @@ final class NIP17SendSuccess extends NIP17SendResult {
         other.recipientPubkey == recipientPubkey &&
         other.selfWrapPublished == selfWrapPublished &&
         other.queuedRumorId == queuedRumorId &&
-        other.timestamp == timestamp;
+        other.timestamp == timestamp &&
+        other.unconfirmedSelfWrap?.id == unconfirmedSelfWrap?.id;
   }
 
   @override
@@ -266,6 +283,7 @@ final class NIP17SendSuccess extends NIP17SendResult {
     selfWrapPublished,
     queuedRumorId,
     timestamp,
+    unconfirmedSelfWrap?.id,
   );
 
   @override
@@ -274,7 +292,8 @@ final class NIP17SendSuccess extends NIP17SendResult {
       'messageEventId: $messageEventId, '
       'recipient: $recipientPubkey, '
       'selfWrapPublished: $selfWrapPublished, '
-      'queuedRumorId: $queuedRumorId)';
+      'queuedRumorId: $queuedRumorId, '
+      'unconfirmedSelfWrap: ${unconfirmedSelfWrap?.id})';
 }
 
 /// Recipient gift wrap was not published — the message did not reach
@@ -288,6 +307,7 @@ final class NIP17SendFailure extends NIP17SendResult {
     this.reachedNoRelay = false,
     this.unconfirmedRecipientWrap,
     this.recipientWrapRefused = false,
+    this.unconfirmedSelfWrap,
   }) : blocked = false,
        _blockedDisposition = null,
        tooLong = false;
@@ -308,7 +328,8 @@ final class NIP17SendFailure extends NIP17SendResult {
        queuedRumorId = null,
        reachedNoRelay = false,
        unconfirmedRecipientWrap = null,
-       recipientWrapRefused = false;
+       recipientWrapRefused = false,
+       unconfirmedSelfWrap = null;
 
   /// An oversized message (#7331): refused before any wrap build.
   ///
@@ -324,7 +345,8 @@ final class NIP17SendFailure extends NIP17SendResult {
       queuedRumorId = null,
       reachedNoRelay = false,
       unconfirmedRecipientWrap = null,
-      recipientWrapRefused = false;
+      recipientWrapRefused = false,
+      unconfirmedSelfWrap = null;
 
   @override
   final String error;
@@ -361,6 +383,9 @@ final class NIP17SendFailure extends NIP17SendResult {
   final bool recipientWrapRefused;
 
   @override
+  final Event? unconfirmedSelfWrap;
+
+  @override
   String? get rumorEventId => null;
 
   @override
@@ -387,7 +412,8 @@ final class NIP17SendFailure extends NIP17SendResult {
         other.queuedRumorId == queuedRumorId &&
         other.reachedNoRelay == reachedNoRelay &&
         other.unconfirmedRecipientWrap?.id == unconfirmedRecipientWrap?.id &&
-        other.recipientWrapRefused == recipientWrapRefused;
+        other.recipientWrapRefused == recipientWrapRefused &&
+        other.unconfirmedSelfWrap?.id == unconfirmedSelfWrap?.id;
   }
 
   @override
@@ -401,6 +427,7 @@ final class NIP17SendFailure extends NIP17SendResult {
     reachedNoRelay,
     unconfirmedRecipientWrap?.id,
     recipientWrapRefused,
+    unconfirmedSelfWrap?.id,
   );
 
   @override
@@ -412,5 +439,6 @@ final class NIP17SendFailure extends NIP17SendResult {
       'queuedRumorId: $queuedRumorId, '
       'reachedNoRelay: $reachedNoRelay, '
       'unconfirmedRecipientWrap: ${unconfirmedRecipientWrap?.id}, '
-      'recipientWrapRefused: $recipientWrapRefused)';
+      'recipientWrapRefused: $recipientWrapRefused, '
+      'unconfirmedSelfWrap: ${unconfirmedSelfWrap?.id})';
 }

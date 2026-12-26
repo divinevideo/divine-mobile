@@ -34,16 +34,16 @@ const double followButtonTapTargetSize =
 const double followButtonPadding =
     (followButtonTapTargetSize - followButtonVisualSize) / 2;
 
-/// Page widget that creates the [MyFollowingBloc] and provides it to the view.
+/// Shows the follow badge for a video, never on the viewer's own video.
 ///
-/// Uses ConsumerStatefulWidget to avoid unnecessary rebuilds - the follow
-/// repository and nostr client are read once during initState, not on every
-/// build. The BLoC is created once and reused.
+/// Own-ness comes from the watched session owner rather than
+/// `NostrClient.publicKey`, which stays empty until the client's key refresh
+/// and rebuilds nothing when it fills (#8321).
 ///
 /// The button is only shown for videos authored by someone the viewer does
 /// not yet follow. Once the viewer follows the author, the button hides for
 /// good.
-class VideoFollowButton extends ConsumerStatefulWidget {
+class VideoFollowButton extends ConsumerWidget {
   const VideoFollowButton({
     required this.pubkey,
     required this.videoId,
@@ -57,12 +57,44 @@ class VideoFollowButton extends ConsumerStatefulWidget {
   final String videoId;
 
   @override
-  ConsumerState<VideoFollowButton> createState() => _VideoFollowButtonState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewerPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    if (viewerPubkey == pubkey) return const SizedBox.shrink();
+
+    // Keyed on the viewer so an account switch rebuilds the bloc against the
+    // incoming account's follow list.
+    return _VideoFollowButtonBody(
+      key: ValueKey(viewerPubkey),
+      pubkey: pubkey,
+      videoId: videoId,
+    );
+  }
 }
 
-class _VideoFollowButtonState extends ConsumerState<VideoFollowButton> {
+/// Creates the [MyFollowingBloc] once and provides it to the view.
+///
+/// The follow repository is read once during initState, not on every build,
+/// so feed scrolling does not rebuild the badge.
+class _VideoFollowButtonBody extends ConsumerStatefulWidget {
+  const _VideoFollowButtonBody({
+    required this.pubkey,
+    required this.videoId,
+    super.key,
+  });
+
+  final String pubkey;
+  final String videoId;
+
+  @override
+  ConsumerState<_VideoFollowButtonBody> createState() =>
+      _VideoFollowButtonBodyState();
+}
+
+class _VideoFollowButtonBodyState
+    extends ConsumerState<_VideoFollowButtonBody> {
   MyFollowingBloc? _bloc;
-  bool _isOwnVideo = false;
   bool _isInitialized = false;
 
   @override
@@ -74,15 +106,11 @@ class _VideoFollowButtonState extends ConsumerState<VideoFollowButton> {
   void _initializeButton() {
     // Use read() to get values once, not watch() which causes rebuilds
     final followRepository = ref.read(followRepositoryProvider);
-    final nostrClient = ref.read(nostrServiceProvider);
     final blocklistRepository = ref.read(contentBlocklistRepositoryProvider);
 
-    // Check if this is the user's own video (read once, never changes)
-    _isOwnVideo = nostrClient.publicKey == widget.pubkey;
-
-    // Only create the BLoC when we might need to show the button: neither
-    // the viewer's own video nor an author they already follow.
-    if (!_isOwnVideo && !followRepository.isFollowing(widget.pubkey)) {
+    // Only create the BLoC when we might need to show the button: an author
+    // the viewer does not already follow.
+    if (!followRepository.isFollowing(widget.pubkey)) {
       _bloc = MyFollowingBloc(
         followRepository: followRepository,
         contentBlocklistRepository: blocklistRepository,
@@ -108,9 +136,9 @@ class _VideoFollowButtonState extends ConsumerState<VideoFollowButton> {
 
   @override
   Widget build(BuildContext context) {
-    // Fast path: not initialized yet, viewer's own video, or already
-    // following — never render the button.
-    if (!_isInitialized || _isOwnVideo || _bloc == null) {
+    // Fast path: not initialized yet or already following — never render the
+    // button.
+    if (!_isInitialized || _bloc == null) {
       return const SizedBox.shrink();
     }
 

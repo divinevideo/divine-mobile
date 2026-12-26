@@ -756,7 +756,10 @@ void main() {
 
     /// Pumps the screen with mocked blocs. The bloc state is owned by the
     /// caller (drive `mockEditorBloc.state` before / after `pumpScreen`).
-    Future<void> pumpScreen(WidgetTester tester) async {
+    Future<void> pumpScreen(
+      WidgetTester tester, {
+      bool isNewUser = false,
+    }) async {
       await tester.pumpWidget(
         testProviderScope(
           additionalOverrides: [
@@ -783,7 +786,7 @@ void main() {
                 BlocProvider<ProfileEditorBloc>.value(value: mockEditorBloc),
                 BlocProvider<MyProfileBloc>.value(value: mockMyProfileBloc),
               ],
-              child: const ProfileSetupScreenView(isNewUser: false),
+              child: ProfileSetupScreenView(isNewUser: isNewUser),
             ),
           ),
         ),
@@ -856,6 +859,7 @@ void main() {
       String? banner,
       String eventId =
           'event111111111111111111111111111111111111111111111111111111111111',
+      DateTime? createdAt,
     }) => models.UserProfile(
       pubkey: testPubkeyHex,
       displayName: displayName,
@@ -863,7 +867,7 @@ void main() {
       picture: picture,
       banner: banner,
       rawData: const {},
-      createdAt: DateTime(2024),
+      createdAt: createdAt ?? DateTime(2024),
       eventId: eventId,
     );
 
@@ -882,6 +886,31 @@ void main() {
 
         expect(find.byType(NostrInfoSheetContent), findsOneWidget);
       });
+
+      testWidgets('the explainer uses the term NIP-05, as the form does', (
+        tester,
+      ) async {
+        await pumpScreen(tester);
+
+        await tester.tap(findByTooltip(l10n.profileSetupAboutNostr));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(NostrInfoSheetContent),
+            matching: find.textContaining('NIP-05', findRichText: true),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
+    group('signing up', () {
+      testWidgets('the form explains the NIP-05 row', (tester) async {
+        await pumpScreen(tester, isNewUser: true);
+
+        expect(find.text(l10n.profileSetupUseOwnNip05Helper), findsOneWidget);
+      });
     });
 
     group('seeding the form', () {
@@ -889,7 +918,7 @@ void main() {
         tester,
       ) async {
         // MyProfileLoading is what carries the cache; MyProfileLoaded only
-        // arrives once fetchFreshProfile returns. Waiting for the latter left
+        // arrives once the strict profile read returns. Waiting for it left
         // the form blank for the whole round trip.
         whenListen(
           mockMyProfileBloc,
@@ -975,6 +1004,41 @@ void main() {
         await tester.pump();
 
         expect(find.text('Relay Name'), findsOneWidget);
+      });
+
+      testWidgets('a newer REST copy refreshes a field an older one seeded', (
+        tester,
+      ) async {
+        final controller = StreamController<MyProfileState>();
+        addTearDown(controller.close);
+        whenListen(
+          mockMyProfileBloc,
+          controller.stream,
+          initialState: const MyProfileInitial(),
+        );
+        // Every REST copy of an account carries the same stand-in event ID.
+        const restEventId = 'rest-$testPubkeyHex';
+
+        await pumpScreen(tester);
+        controller.add(
+          MyProfileLoading(profile: cachedProfile(eventId: restEventId)),
+        );
+        await tester.pump();
+        expect(find.text('Cached Name'), findsOneWidget);
+
+        controller.add(
+          MyProfileLoaded(
+            profile: cachedProfile(
+              displayName: 'REST Name',
+              eventId: restEventId,
+              createdAt: DateTime(2025),
+            ),
+            isFresh: false,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('REST Name'), findsOneWidget);
       });
 
       testWidgets('seeds a NIP-05 the cached snapshot did not carry', (
@@ -1153,6 +1217,242 @@ void main() {
         },
       );
 
+      group('removing a NIP-05 the settled profile no longer carries', () {
+        late StreamController<MyProfileState> controller;
+
+        setUp(() {
+          controller = StreamController<MyProfileState>();
+          whenListen(
+            mockMyProfileBloc,
+            controller.stream,
+            initialState: const MyProfileInitial(),
+          );
+        });
+
+        tearDown(() => controller.close());
+
+        Iterable<InitialNip05Cleared> clears() => verify(
+          () => mockEditorBloc.add(captureAny()),
+        ).captured.whereType<InitialNip05Cleared>();
+
+        testWidgets('clears an untouched cached Divine handle', (
+          tester,
+        ) async {
+          // Removed on another device: Save must not publish it back.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsNothing);
+          expect(clears(), hasLength(1));
+        });
+
+        testWidgets('clears an untouched cached external address', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(clears(), hasLength(1));
+        });
+
+        testWidgets('keeps the handle when the load did not settle', (
+          tester,
+        ) async {
+          // A fallback copy can predate the handle, so it proves no removal.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: false,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+
+        testWidgets('keeps a Divine handle the settled profile carries', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+              extractedUsername: 'bob',
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'bob'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+
+        testWidgets('keeps an external address the settled profile carries', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+              externalNip05: 'bob@example.com',
+            ),
+          );
+          await tester.pump();
+
+          expect(clears(), isEmpty);
+        });
+
+        testWidgets('seeds a Divine handle again when it comes back', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileUpdated(
+              profile: cachedProfile(
+                eventId: 'event333333333333333333333333333333333333333333333333333333333333',
+              ),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+        });
+
+        testWidgets('seeds an external address again when it comes back', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileUpdated(
+              profile: cachedProfile(
+                eventId: 'event333333333333333333333333333333333333333333333333333333333333',
+              ),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+
+          final seeded = verify(
+            () => mockEditorBloc.add(captureAny()),
+          ).captured.whereType<InitialExternalNip05Set>();
+          expect(seeded, hasLength(2));
+        });
+
+        testWidgets('keeps a handle the user typed', (tester) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          await tester.enterText(
+            find.widgetWithText(TextField, 'alice'),
+            'alicia',
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alicia'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+      });
+
       testWidgets('seeds the NIP-05 once, not on every snapshot', (
         tester,
       ) async {
@@ -1207,6 +1507,28 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.profileSetupUploadStaged), findsOneWidget);
       expect(find.text('Banner updated'), findsNothing);
+    });
+
+    group('with the keyboard up', () {
+      const keyboardHeight = 300.0;
+
+      testWidgets('keeps $SaveButton above the keyboard', (tester) async {
+        await pumpScreen(tester);
+        await tester.pumpAndSettle();
+
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboardHeight * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        final screenHeight =
+            tester.view.physicalSize.height / tester.view.devicePixelRatio;
+        expect(
+          tester.getRect(find.byType(SaveButton)).bottom,
+          lessThanOrEqualTo(screenHeight - keyboardHeight),
+        );
+      });
     });
 
     group('unsaved edit guard', () {

@@ -55,6 +55,7 @@ class DivineAuthTextField extends StatefulWidget {
     this.hintText,
     this.errorText,
     this.autofillHints,
+    this.fillColor,
     this.showPasswordSemanticLabel = 'Show password',
     this.hidePasswordSemanticLabel = 'Hide password',
   });
@@ -131,6 +132,7 @@ class DivineAuthTextField extends StatefulWidget {
   ///
   /// The label floats out of the way on focus, so this shows once the user is
   /// in the field and it is still empty — a format hint, not a second label.
+  /// Without a [label], it shows whenever the field is empty.
   final String? hintText;
 
   /// Error message to display below the field.
@@ -145,6 +147,12 @@ class DivineAuthTextField extends StatefulWidget {
   /// Common values include [AutofillHints.email], [AutofillHints.password],
   /// and [AutofillHints.newPassword].
   final Iterable<String>? autofillHints;
+
+  /// Background of the field, in place of the default surface container.
+  ///
+  /// For a field on a card of that same color, where the default would make
+  /// its edges disappear. An error still shows its own background.
+  final Color? fillColor;
 
   /// Semantic label for the visibility toggle when password is obscured.
   ///
@@ -251,6 +259,9 @@ class _DivineAuthTextFieldState extends State<DivineAuthTextField> {
   Widget build(BuildContext context) {
     final label = widget.label;
     final hasLabel = label != null && label.isNotEmpty;
+    // A label at rest sits where the hint goes. Material can't tell, because
+    // the label is drawn outside its decoration.
+    final hintText = hasLabel && !_isFloating ? null : widget.hintText;
 
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
@@ -263,7 +274,7 @@ class _DivineAuthTextFieldState extends State<DivineAuthTextField> {
             decoration: BoxDecoration(
               color: _hasError
                   ? VineTheme.errorOverlay
-                  : context.vineColors.surfaceContainer,
+                  : widget.fillColor ?? context.vineColors.surfaceContainer,
               borderRadius: BorderRadius.circular(24),
               border: _hasError
                   ? Border.all(color: VineTheme.error, width: 2)
@@ -303,7 +314,7 @@ class _DivineAuthTextFieldState extends State<DivineAuthTextField> {
                         contentPadding: widget.contentPadding,
                         prefixText: widget.prefixText,
                         suffixText: widget.suffixText,
-                        hintText: widget.hintText,
+                        hintText: hintText,
                         hasError: _hasError,
                         autofillHints: widget.autofillHints,
                       ),

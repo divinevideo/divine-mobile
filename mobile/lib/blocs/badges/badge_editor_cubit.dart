@@ -46,8 +46,7 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
 
     emit(state.copyWith(status: BadgeEditorStatus.loading));
     try {
-      final detail = await _repository.loadBadgeDetail(coordinate);
-      final definition = detail.definition;
+      final definition = await _repository.loadDetailDefinition(coordinate);
       if (definition == null) {
         emitIfOpen(state.copyWith(status: BadgeEditorStatus.loadFailure));
         return;
@@ -59,9 +58,7 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
           identifier: definition.dTag,
           description: definition.description ?? '',
           imageUrl: definition.imageUrl ?? '',
-          thumbnailUrl: definition.thumbnails.isEmpty
-              ? ''
-              : definition.thumbnails.first,
+          opened: definition,
         ),
       );
     } catch (error, stackTrace) {
@@ -70,17 +67,20 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
     }
   }
 
-  /// Loads the identifiers already in use, so a new badge cannot silently
-  /// replace an existing one.
+  /// Loads the identifiers already in use, to warn while the user is typing.
   ///
-  /// A failure here is not fatal and deliberately does not surface: without
-  /// the list the editor just cannot warn, and refusing to create a badge
-  /// because a relay was unreachable would be the worse outcome.
+  /// A failure deliberately does not surface: the repository asks every relay
+  /// again before it publishes, so all that is lost here is the early hint.
   Future<void> _loadTakenIdentifiers() async {
     try {
       final takenIdentifiers = await _repository.loadCreatedIdentifiers();
-      // Read state only now: the user may have typed while the lookup ran.
-      emitIfOpen(state.copyWith(takenIdentifiers: takenIdentifiers));
+      // Read state only now: while the lookup ran, the user may have typed,
+      // or pressed Publish and been told about an identifier it missed.
+      emitIfOpen(
+        state.copyWith(
+          takenIdentifiers: {...state.takenIdentifiers, ...takenIdentifiers},
+        ),
+      );
     } catch (error, stackTrace) {
       addError(error, stackTrace);
     }
@@ -152,9 +152,6 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
       state.copyWith(
         artworkStatus: BadgeArtworkStatus.idle,
         imageUrl: url,
-        // A staged image replaces any web-authored custom thumbnail, which
-        // would otherwise keep showing the old artwork in list views.
-        thumbnailUrl: '',
       ),
     );
   }
@@ -164,16 +161,16 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
     emit(
       state.copyWith(
         imageUrl: '',
-        thumbnailUrl: '',
         artworkStatus: BadgeArtworkStatus.idle,
       ),
     );
   }
 
-  /// Publishes the badge definition.
+  /// Publishes the new badge, or the changes made to an existing one.
   ///
   /// An incomplete form does not publish; it records the attempt so the view
-  /// can point at what is still missing.
+  /// can point at what is still missing. Nor does one whose current version
+  /// the relays could not settle: the status then says why.
   Future<void> save() async {
     if (state.status == BadgeEditorStatus.saving) return;
     if (!state.isValid) {
@@ -182,16 +179,19 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
     }
 
     emit(state.copyWith(status: BadgeEditorStatus.saving));
+    final opened = state.opened;
+    final draft = BadgeDefinitionDraft(
+      name: state.name,
+      description: state.description,
+      imageUrl: state.imageUrl,
+    );
     try {
-      final definition = await _repository.saveDefinition(
-        BadgeDefinitionDraft(
-          identifier: state.identifier,
-          name: state.name,
-          description: state.description,
-          imageUrl: state.imageUrl,
-          thumbnailUrl: state.thumbnailUrl,
-        ),
-      );
+      final definition = opened == null
+          ? await _repository.createDefinition(
+              identifier: state.identifier,
+              draft: draft,
+            )
+          : await _repository.updateDefinition(opened: opened, draft: draft);
       emitIfOpen(
         state.copyWith(
           status: BadgeEditorStatus.saved,
@@ -201,9 +201,36 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
           ),
         ),
       );
+    } on BadgeDefinitionRefusedException catch (refusal, stackTrace) {
+      // Classification: Network/IO and ownership — not reportable. The view
+      // says what stood in the way.
+      addError(refusal, stackTrace);
+      emitIfOpen(_refused(refusal));
     } catch (error, stackTrace) {
       addError(error, stackTrace);
       emitIfOpen(state.copyWith(status: BadgeEditorStatus.saveFailure));
     }
   }
+
+  BadgeEditorState _refused(BadgeDefinitionRefusedException refusal) =>
+      switch (refusal) {
+        // Back to the form: the identifier field carries this message.
+        BadgeIdentifierTakenException(:final identifier) => state.copyWith(
+          status: BadgeEditorStatus.ready,
+          takenIdentifiers: {...state.takenIdentifiers, identifier},
+        ),
+        BadgeRelaysUnansweredException(:final relays) => state.copyWith(
+          status: BadgeEditorStatus.relaysUnanswered,
+          unansweredRelays: relays,
+        ),
+        BadgePrimaryRelayUnansweredException() => state.copyWith(
+          status: BadgeEditorStatus.primaryRelayUnanswered,
+        ),
+        BadgeRelaysUnreachableException() => state.copyWith(
+          status: BadgeEditorStatus.relaysUnreachable,
+        ),
+        BadgeDefinitionMissingException() => state.copyWith(
+          status: BadgeEditorStatus.definitionMissing,
+        ),
+      };
 }

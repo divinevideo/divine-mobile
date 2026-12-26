@@ -220,6 +220,14 @@ State management:
   child via `BlocProvider`-keyed-on-identity (the existing rule
   then covers the parent). See
   [`state_management.md`](state_management.md#stateful-widgets-that-hold-the-captured-dep-bloc-directly).
+- [ ] "Is this mine" is decided from
+  `ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))`, never
+  from `NostrClient.publicKey` read through `nostrServiceProvider`: that
+  cache is `''` until the client's key refresh and filling it rebuilds
+  nothing. A repository resolves its owner with `resolvePublicKey()` at use.
+  Guarded by `check_nostr_client_public_key_reads.sh` (#8321); a new read is
+  fixed, not baselined. See
+  [`state_management.md`](state_management.md#is-this-mine-comes-from-the-session-not-the-client).
 - [ ] Anything that signs or publishes through the app-wide `NostrClient`
   waits on `nostrSessionProvider` reaching `nostrReady`; relay-free
   signing such as REST NIP-98 watches a signer-capability signal such as
@@ -338,9 +346,10 @@ Then:
   `Mobile CI`, `Format`, `Generated Files`, `Guards` all green before requesting
   review — plus `iOS Native Tests` whenever the change touches `mobile/ios`,
   a package's `ios/` or `darwin/` directory, a `pubspec.yaml`/`pubspec.lock`
-  that decides plugin registration, or the workflow and detector themselves.
-  It also runs on any fail-open path — an API failure, a PR at the 300-file
-  compare cap or over 3000 changed files. A red `Goldens` on a UI change is usually a real visual
+  that decides plugin registration, or the workflow and detector themselves,
+  and `Android App Unit Tests` on the same terms for `mobile/android` and a
+  package's `android/` directory. Both also run on any fail-open path — an API
+  failure, a PR at the 300-file compare cap or over 3000 changed files. A red `Goldens` on a UI change is usually a real visual
   regression — download its `golden-failures` artifact and look at the
   diff before assuming drift.
 - [ ] **Checks watched to completion after the push**

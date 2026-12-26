@@ -12,6 +12,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_credentials_providers.dart';
 import 'package:openvine/screens/settings/general_settings_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/account/password_setup_prompt.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Page layer: reads the repository from Riverpod and hands it to the cubit.
@@ -107,27 +109,29 @@ class _ChangeEmailViewState extends State<ChangeEmailView> {
         onBackPressed: () =>
             context.safePop(fallback: GeneralSettingsScreen.path),
       ),
-      backgroundColor: context.vineColors.background,
-      body: BlocConsumer<ChangeEmailCubit, ChangeEmailState>(
-        listener: _onChanged,
-        builder: (context, state) {
-          return Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: state.status == ChangeEmailStatus.requestSent
-                    ? _RequestSent(newEmail: state.newEmail.trim())
-                    : _Form(
-                        state: state,
-                        newEmailController: _newEmailController,
-                        passwordController: _passwordController,
-                      ),
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: BlocConsumer<ChangeEmailCubit, ChangeEmailState>(
+          listener: _onChanged,
+          builder: (context, state) {
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: state.status == ChangeEmailStatus.requestSent
+                      ? _RequestSent(newEmail: state.newEmail.trim())
+                      : _Form(
+                          state: state,
+                          newEmailController: _newEmailController,
+                          passwordController: _passwordController,
+                        ),
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -239,8 +243,8 @@ class _Form extends StatelessWidget {
       };
 }
 
-/// What is true after Keycast accepts the request: two links are in flight and
-/// nothing has changed yet.
+/// Confirmation instructions after Keycast accepts an email change request.
+/// Only accounts that already have an address need a second link.
 class _RequestSent extends StatelessWidget {
   const _RequestSent({required this.newEmail});
 
@@ -305,6 +309,8 @@ String changeEmailFailureMessage(
     ChangeEmailFailureReason.wrongPassword => l10n.changeEmailWrongPassword,
     ChangeEmailFailureReason.invalidEmail => l10n.authEmailInvalid,
     ChangeEmailFailureReason.needsSignIn => l10n.accountCredentialsNeedsSignIn,
+    ChangeEmailFailureReason.passwordNotSet =>
+      l10n.accountCredentialsPasswordNotSet,
     ChangeEmailFailureReason.rateLimited => l10n.accountCredentialsRateLimited,
     ChangeEmailFailureReason.network => l10n.accountCredentialsNetwork,
     ChangeEmailFailureReason.unknown => l10n.accountCredentialsUnknown,
@@ -312,6 +318,9 @@ String changeEmailFailureMessage(
 }
 
 /// Why the change was refused, in copy the user can act on.
+///
+/// An account without a password gets the way to set one instead: "Forgot
+/// password" cannot start that for an account created with Google or Apple.
 class _FailureMessage extends StatelessWidget {
   const _FailureMessage({required this.reason});
 
@@ -319,6 +328,9 @@ class _FailureMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (reason == ChangeEmailFailureReason.passwordNotSet) {
+      return const PasswordSetupPrompt();
+    }
     return Text(
       changeEmailFailureMessage(context, reason),
       style: VineTheme.bodyMediumFont(color: VineTheme.error),

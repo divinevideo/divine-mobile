@@ -24,7 +24,11 @@ import 'package:openvine/services/audio_sharing_preference_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/widgets/settings/settings_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/contrast.dart';
+import '../../helpers/scroll.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -77,7 +81,7 @@ void main() {
 
     tearDown(() => VineThemeColors.debugFallbackCount = 0);
 
-    testWidgets('SettingsScreen paints the light palette', (tester) async {
+    testWidgets('SettingsScreen has legible light colors', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -86,6 +90,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(preferences),
             authServiceProvider.overrideWithValue(authService),
             currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            registeredKeyConflictProvider.overrideWithValue(null),
           ],
           child: MaterialApp(
             theme: VineTheme.lightTheme,
@@ -101,7 +106,42 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, VineTheme.lightColors.surface);
+      expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
+
+      final l10n = tester.element(find.byType(SettingsScreen)).l10n;
+      final discordTitle = find.text(l10n.settingsDiscordTitle);
+      await scrollUntilTappable(
+        tester,
+        discordTitle,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      final discordTile = find.widgetWithText(
+        DivineListTile,
+        l10n.settingsDiscordTitle,
+      );
+      final externalLinkIcon = tester.widget<DivineIcon>(
+        find.descendant(
+          of: discordTile,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.arrowUpRight,
+          ),
+        ),
+      );
+      expect(
+        contrastRatio(
+          externalLinkIcon.color!,
+          VineTheme.lightColors.surfaceContainerHigh,
+        ),
+        greaterThanOrEqualTo(3),
+      );
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, VineTheme.lightColors.nav);
@@ -179,7 +219,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, VineTheme.lightColors.background);
+      expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, VineTheme.lightColors.nav);
@@ -193,7 +233,7 @@ void main() {
       final subtitle = tester.widget<Text>(
         find.text(l10n.settingsCrosspostingSubtitle),
       );
-      expect(subtitle.style?.color, VineTheme.lightColors.mutedText);
+      expect(subtitle.style?.color, VineTheme.lightColors.onSurfaceVariant);
 
       expect(VineThemeColors.debugFallbackCount, 0);
     });
@@ -224,7 +264,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, VineTheme.lightColors.background);
+      expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, VineTheme.lightColors.nav);
@@ -239,38 +279,43 @@ void main() {
       final disconnectedStatus = tester.widget<Text>(
         find.text(l10n.crosspostingNotConnected),
       );
-      expect(disconnectedStatus.style?.color, VineTheme.lightColors.mutedText);
+      expect(
+        disconnectedStatus.style?.color,
+        VineTheme.lightColors.secondaryText,
+      );
 
       final modeSubtitle = tester.widget<Text>(
         find.text(l10n.crosspostingModeManualSubtitle),
       );
-      expect(modeSubtitle.style?.color, VineTheme.lightColors.mutedText);
+      expect(modeSubtitle.style?.color, VineTheme.lightColors.secondaryText);
 
-      final divider = tester.widget<Divider>(find.byType(Divider).first);
-      expect(divider.color, VineTheme.lightColors.outlineMuted);
+      final card = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(SettingsCard),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(card.color, VineTheme.lightColors.groupedCard);
 
       final reconnect = tester.widget<Text>(
         find.text(l10n.crosspostingNeedsReconnect),
       );
       expect(reconnect.style?.color, VineTheme.lightColors.accentWarning);
 
-      // One per platform row, in `entries` order: connected, disconnected,
-      // needs-reauth. Typed on the icon name so the app bar's own icons — a
-      // plain `find.byType(DivineIcon).first` picks up the back arrow — stay
-      // out of it.
-      final platformIcons = tester
-          .widgetList<DivineIcon>(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is DivineIcon &&
-                  widget.icon == DivineIconName.shareNetwork,
-            ),
-          )
-          .toList();
-      expect(platformIcons, hasLength(3));
-      expect(platformIcons.first.color, VineTheme.lightColors.accentPositive);
-      expect(platformIcons[1].color, VineTheme.lightColors.mutedText);
-      expect(platformIcons.last.color, VineTheme.lightColors.accentWarning);
+      for (final logo in const [
+        DivineIconName.instagramLogoFill,
+        DivineIconName.xLogo,
+        DivineIconName.tiktokLogo,
+      ]) {
+        final icon = tester.widget<DivineIcon>(
+          find.byWidgetPredicate(
+            (widget) => widget is DivineIcon && widget.icon == logo,
+          ),
+        );
+        expect(icon.color, VineTheme.lightColors.primaryText, reason: '$logo');
+      }
 
       final refresh = tester.widget<RefreshIndicator>(
         find.byType(RefreshIndicator),
@@ -309,7 +354,7 @@ void main() {
       expect(copy.style?.color, VineTheme.lightColors.mutedText);
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        VineTheme.lightColors.background,
+        VineTheme.lightColors.nav,
       );
       expect(VineThemeColors.debugFallbackCount, 0);
     });

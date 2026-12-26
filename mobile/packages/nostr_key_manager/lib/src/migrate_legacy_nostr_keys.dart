@@ -25,23 +25,26 @@ const String _legacyKeyVersionKey = 'nostr_key_version';
 ///
 /// This must run once at startup, before the auth layer reads the primary key.
 ///
-/// No-ops when [storage] already holds a primary key (so it can never clobber a
+/// No-ops without touching [storage] when no legacy key is present, which is
+/// every start of an install made after the cutover. Also no-ops when
+/// [storage] already holds a primary key, so it can never clobber a
 /// legitimately-present key — [SecureKeyStorage.importFromNsec] archives and
-/// overwrites the primary slot) or when no legacy key is present. Migration
-/// failures are logged and swallowed so the user can regenerate or re-import
-/// rather than being blocked at startup.
+/// overwrites the primary slot. Migration failures are logged and swallowed so
+/// the user can regenerate or re-import rather than being blocked at startup.
 Future<void> migrateLegacyNostrKeys(SecureKeyStorage storage) async {
   try {
+    // A SharedPreferences lookup is far cheaper than a secure storage read
+    // (#11992), so rule out the common case before touching storage.
+    final prefs = await SharedPreferences.getInstance();
+    final existingKeyData = prefs.getString(_legacyKeyPairKey);
+    if (existingKeyData == null) {
+      return;
+    }
+
     await storage.initialize();
 
     // Guard: never migrate over an existing primary key.
     if (await storage.hasKeys()) {
-      return;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final existingKeyData = prefs.getString(_legacyKeyPairKey);
-    if (existingKeyData == null) {
       return;
     }
 

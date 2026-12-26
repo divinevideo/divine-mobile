@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/router_guards.dart';
+import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -128,8 +128,26 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       // Use authService.exportNsec() which accesses keys from secure storage
       // This works for both auto-generated and imported keys
       final authService = ref.read(authServiceProvider);
+      final ownerActivation = authService.committedAccountActivationReceipt;
+      bool isCurrentActivation() =>
+          ownerActivation?.isCurrent == true &&
+          identical(
+            ownerActivation,
+            authService.committedAccountActivationReceipt,
+          );
+      final registeredKeyConflictStore = ref.read(
+        registeredKeyConflictStoreProvider,
+      );
+      void recordRegisteredKeyConflict({
+        required String expectedPubkeyHex,
+      }) => registeredKeyConflictStore.record(
+        expectedPubkeyHex: expectedPubkeyHex,
+        expectedActivation: ownerActivation,
+      );
+      final ownerPublicKeyHex = authService.currentPublicKeyHex;
       final nsec = await authService.exportNsec();
 
+      if (!isCurrentActivation()) return;
       if (nsec == null) {
         _setGeneralError(l10n.authUnableToAccessKeys);
         return;
@@ -140,7 +158,9 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
         email: email,
         password: password,
         nsec: nsec,
-        ownerPublicKeyHex: authService.currentPublicKeyHex,
+        ownerPublicKeyHex: ownerPublicKeyHex,
+        isCurrentActivation: isCurrentActivation,
+        recordRegisteredKeyConflict: recordRegisteredKeyConflict,
       );
     } catch (e) {
       Log.error(
@@ -162,6 +182,11 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
     required String password,
     required String nsec,
     required String? ownerPublicKeyHex,
+    required bool Function() isCurrentActivation,
+    required void Function({
+      required String expectedPubkeyHex,
+    })
+    recordRegisteredKeyConflict,
   }) async {
     final (result, verifier) = await oauth.headlessRegister(
       email: email,
@@ -170,13 +195,21 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       scope: 'policy:full',
     );
 
+    // The same key can be reactivated after logout. Only the activation that
+    // started this request may consume its response.
+    if (!isCurrentActivation()) return;
+
     if (!result.success) {
-      // A registration conflict means the key or entered email already has an
-      // account (commonly a registered key forgotten after anonymous fallback).
-      // Show recovery choices in place instead of dead-ending on raw server
-      // text: sign in for the recoverable case, or contact support for duplicate
-      // or credential-less accounts.
+      // Keycast distinguishes a BYOK key collision from an email collision.
+      // Only the former changes future Secure account entry points; an email
+      // collision can still be retried here with another address.
+      final isRegisteredKey = result.errorCode == 'CONFLICT';
       if (result.failure == KeycastRegisterFailure.emailAlreadyRegistered) {
+        if (isRegisteredKey && ownerPublicKeyHex != null) {
+          recordRegisteredKeyConflict(
+            expectedPubkeyHex: ownerPublicKeyHex,
+          );
+        }
         if (!mounted) return;
         setState(() {
           _hasConflict = true;
@@ -204,18 +237,21 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
 
     final deviceCode = result.deviceCode;
     if (result.verificationRequired && deviceCode != null) {
-      await ref
+      final pending = await ref
           .read(pendingVerificationServiceProvider)
           .save(
             deviceCode: deviceCode,
             verifier: verifier,
             email: email,
             ownerPublicKeyHex: ownerPublicKeyHex,
+            isCurrentActivation: () => mounted && isCurrentActivation(),
           );
-      if (!mounted) return;
+      if (!mounted || !isCurrentActivation() || pending?.attemptId == null) {
+        return;
+      }
 
       TextInput.finishAutofillContext();
-      context.go(pendingEmailVerificationLocation(email: email));
+      EmailVerificationRouteData(attempt: pending!.attemptId).go(context);
     } else {
       _setGeneralError(context.l10n.authRegistrationComplete);
     }

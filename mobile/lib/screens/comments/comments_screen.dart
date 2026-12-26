@@ -18,18 +18,20 @@ import 'package:openvine/blocs/comments/comment_reactions/comment_reactions_bloc
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart';
 import 'package:openvine/blocs/comments/comments_surface_performance_telemetry.dart';
+import 'package:openvine/blocs/video_reply_gate/video_reply_gate_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/comments/widgets/widgets.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
@@ -76,8 +78,9 @@ String _normalizeCommentText(String text) =>
 
 /// Returns true only for the resend window #5854 needs to suppress: an
 /// in-flight optimistic reply by the same author, to the same parent, with the
-/// same normalized text. Top-level comments and confirmed comments are allowed
-/// so intentional repeated reactions are not silently dropped.
+/// same normalized text. Sticker placeholders represent a different comment
+/// even if their shortcode equals the text. Top-level and confirmed comments
+/// are allowed so intentional repeated reactions are not silently dropped.
 bool isDuplicatePendingReplySubmission({
   required Iterable<Comment> comments,
   required String content,
@@ -92,6 +95,7 @@ bool isDuplicatePendingReplySubmission({
         c.id.startsWith(commentPlaceholderIdPrefix) &&
         c.authorPubkey == authorPubkey &&
         c.replyToEventId == parentCommentId &&
+        c.emojiTags.isEmpty &&
         _normalizeCommentText(c.content) == normalized,
   );
 }
@@ -212,7 +216,6 @@ abstract final class CommentsScreen {
         CommentsSurfacePerformanceTelemetry.withTracker(
           container.read(surfacePerformanceTrackerProvider),
         )..start(
-          videoRepliesEnabled: dependencies.showVideoReplies,
           initialCount: seedCommentCount,
         );
 
@@ -224,6 +227,8 @@ abstract final class CommentsScreen {
     return context
         .showVideoPausingVineBottomSheet<void>(
           snap: true,
+          // The composer draws its own top edge.
+          showBottomInputDivider: false,
           snapSizes: _CommentsSheetSizing.snapSizes,
           initialChildSize: _CommentsSheetSizing.initial,
           minChildSize: _CommentsSheetSizing.min,
@@ -303,9 +308,6 @@ class _CommentsDependencies {
       commentModerationRepository = container.read(
         commentModerationRepositoryProvider,
       ),
-      showVideoReplies = container.read(
-        isFeatureEnabledProvider(FeatureFlag.videoReplies),
-      ),
       viewerPubkey = container.read(authServiceProvider).currentPublicKeyHex;
 
   final ProviderContainer container;
@@ -315,7 +317,6 @@ class _CommentsDependencies {
   final ProfileRepository? profileRepository;
   final FollowRepository followRepository;
   final CommentModerationRepository commentModerationRepository;
-  final bool showVideoReplies;
 
   /// The signed-in account as the comments opened.
   final String? viewerPubkey;
@@ -360,7 +361,6 @@ class _CommentsBlocScope extends StatelessWidget {
             rootAuthorPubkey: video.pubkey,
             rootAddressableId: video.addressableId,
             initialTotalCount: seedCommentCount,
-            includeVideoReplies: dependencies.showVideoReplies,
             focusCommentId: focusCommentId,
             commentModerationRepository:
                 dependencies.commentModerationRepository,
@@ -457,15 +457,23 @@ class _CommentsBlocScope extends StatelessWidget {
 class CommentsPanel extends StatefulWidget {
   const CommentsPanel({
     required this.request,
-    required this.onClose,
+    this.focusRequest,
+    this.onClose,
     super.key,
   });
 
   /// The comments to show.
   final CommentsPanelRequest request;
 
-  /// Closes the panel.
-  final VoidCallback onClose;
+  /// A later request for the same video that names a comment. The panel
+  /// moves to that comment and keeps everything else, so a comment being
+  /// written stays. Compared by identity: asking for the same comment again
+  /// moves to it again.
+  final CommentsPanelRequest? focusRequest;
+
+  /// Closes the panel. Null where the panel stays beside the video, as on
+  /// the desktop stage: it then offers no close button.
+  final VoidCallback? onClose;
 
   @override
   State<CommentsPanel> createState() => _CommentsPanelState();
@@ -507,49 +515,94 @@ class _CommentsPanelState extends State<CommentsPanel> {
       seedCommentCount: seedCommentCount,
       focusCommentId: request.focusCommentId,
       onCommentCountChanged: request.onCommentCountChanged,
-      child: VineBottomSheet(
-        showDragHandle: false,
-        title: CommentsTitle(
-          initialCount: seedCommentCount ?? 0,
-          onNewCommentsPillTap: () {
-            if (!_scrollController.hasClients) return;
-            _scrollController.animateTo(
-              0,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-            );
-          },
-        ),
-        // Close at the start, sort at the end: the title is centered on the
-        // full width and kept clear of both, so splitting the controls keeps
-        // it readable in the narrow panel.
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            DivineIconButton(
-              icon: .x,
-              size: .small,
-              type: .ghost,
-              semanticLabel: context.l10n.commonClose,
-              onPressed: widget.onClose,
-            ),
-            const HiddenCommentsToggle(),
-          ],
-        ),
-        trailing: const CommentsSortToggle(),
-        bottomInput: MainCommentInput(
-          draggableController: _sheetController,
-          video: video,
-        ),
-        scrollController: _scrollController,
-        buildScrollBody: (scrollController) => _CommentsScreenBody(
-          videoEvent: video,
-          sheetScrollController: scrollController,
+      child: CommentsFocusRelay(
+        request: widget.focusRequest,
+        child: VineBottomSheet(
+          showDragHandle: false,
+          // The composer draws its own top edge.
+          showBottomInputDivider: false,
+          title: CommentsTitle(
+            initialCount: seedCommentCount ?? 0,
+            onNewCommentsPillTap: () {
+              if (!_scrollController.hasClients) return;
+              _scrollController.animateTo(
+                0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+              );
+            },
+          ),
+          // Close at the start, sort at the end: the title is centered on the
+          // full width and kept clear of both, so splitting the controls keeps
+          // it readable in the narrow panel.
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              if (widget.onClose case final onClose?)
+                DivineIconButton(
+                  icon: .x,
+                  size: .small,
+                  type: .ghost,
+                  semanticLabel: context.l10n.commonClose,
+                  onPressed: onClose,
+                ),
+              const HiddenCommentsToggle(),
+            ],
+          ),
+          trailing: const CommentsSortToggle(),
+          bottomInput: MainCommentInput(
+            draggableController: _sheetController,
+            video: video,
+          ),
+          scrollController: _scrollController,
+          buildScrollBody: (scrollController) => _CommentsScreenBody(
+            videoEvent: video,
+            sheetScrollController: scrollController,
+          ),
         ),
       ),
     );
   }
+}
+
+/// Moves the thread of the [CommentsListBloc] above it to the comment
+/// [request] names, each time [request] becomes another request.
+///
+/// A request already there when this is first built moves nothing: the bloc
+/// was opened on its own comment.
+///
+/// Public-by-test only: [CommentsPanel] is its one caller.
+@visibleForTesting
+class CommentsFocusRelay extends StatefulWidget {
+  const CommentsFocusRelay({
+    required this.request,
+    required this.child,
+    super.key,
+  });
+
+  /// The latest request that names a comment, or null when there is none.
+  final CommentsPanelRequest? request;
+
+  final Widget child;
+
+  @override
+  State<CommentsFocusRelay> createState() => _CommentsFocusRelayState();
+}
+
+class _CommentsFocusRelayState extends State<CommentsFocusRelay> {
+  @override
+  void didUpdateWidget(covariant CommentsFocusRelay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final request = widget.request;
+    if (identical(request, oldWidget.request)) return;
+    final commentId = request?.focusCommentId;
+    if (commentId == null) return;
+    context.read<CommentsListBloc>().add(CommentsFocusRequested(commentId));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Disposes the comments sheet's [DraggableScrollableController] safely.
@@ -643,16 +696,29 @@ class OutboxBridges extends StatelessWidget {
             // Video replies are addressable; their votes are only reachable by
             // coordinate once the reply has been edited (#6124).
             final addressableIds = <String, String>{};
+            final initialUpvotes = <String, int>{};
+            final initialDownvotes = <String, int>{};
             for (final id in newIds) {
-              final coordinate = state.commentsById[id]?.addressableId;
+              final comment = state.commentsById[id];
+              final coordinate = comment?.addressableId;
               if (coordinate != null && coordinate.isNotEmpty) {
                 addressableIds[id] = coordinate;
+              }
+              // REST counts by event id only; an edited reply also needs
+              // votes on its earlier revisions, reached by coordinate.
+              if ((coordinate == null || coordinate.isEmpty) &&
+                  comment?.upvotes != null &&
+                  comment?.downvotes != null) {
+                initialUpvotes[id] = comment!.upvotes!;
+                initialDownvotes[id] = comment.downvotes!;
               }
             }
             ctx.read<CommentReactionsBloc>().add(
               CommentVoteCountsFetchRequested(
                 newIds,
                 addressableIdsByCommentId: addressableIds,
+                initialUpvoteCounts: initialUpvotes,
+                initialDownvoteCounts: initialDownvotes,
               ),
             );
           },
@@ -665,7 +731,7 @@ class OutboxBridges extends StatelessWidget {
               next.sortMode == CommentsSortMode.topEngagement,
           listener: (ctx, _) {
             final votes = ctx.read<CommentReactionsBloc>().state;
-            if (votes.isLoadingVoteCounts) return;
+            if (votes.isLoadingFirstVoteTotals) return;
             ctx.read<CommentsListBloc>().add(
               CommentsTopOrderFrozen(
                 upvoteCounts: votes.commentUpvoteCounts,
@@ -674,11 +740,11 @@ class OutboxBridges extends StatelessWidget {
             );
           },
         ),
-        // Top holds its order once the vote totals of the loaded comments
-        // are in, whether the reads loaded them or failed.
+        // Freeze the first aggregate totals independently of viewer arrows,
+        // so a later arrow read cannot move rows that already painted.
         BlocListener<CommentReactionsBloc, CommentReactionsState>(
           listenWhen: (prev, next) =>
-              prev.isLoadingVoteCounts && !next.isLoadingVoteCounts,
+              prev.isLoadingFirstVoteTotals && !next.isLoadingFirstVoteTotals,
           listener: (ctx, state) => ctx.read<CommentsListBloc>().add(
             CommentsTopOrderFrozen(
               upvoteCounts: state.commentUpvoteCounts,
@@ -1014,53 +1080,87 @@ class _CommentsScreenBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final showVideoReplies = ref.watch(
-          isFeatureEnabledProvider(FeatureFlag.videoReplies),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<CommentsListBloc, CommentsListState>(
+          listenWhen: (prev, next) =>
+              prev.error != next.error && next.error != null,
+          listener: (ctx, state) {
+            _snack(ctx, _listErrorToString(ctx.l10n, state.error!));
+            ctx.read<CommentsListBloc>().add(
+              const CommentsListErrorCleared(),
+            );
+          },
+        ),
+        BlocListener<CommentComposerBloc, CommentComposerState>(
+          listenWhen: (prev, next) =>
+              prev.error != next.error && next.error != null,
+          listener: (ctx, state) {
+            _snack(ctx, _composerErrorToString(ctx.l10n, state.error!));
+            ctx.read<CommentComposerBloc>().add(
+              const CommentComposerErrorCleared(),
+            );
+          },
+        ),
+        BlocListener<CommentReactionsBloc, CommentReactionsState>(
+          listenWhen: (prev, next) =>
+              prev.error != next.error && next.error != null,
+          listener: (ctx, state) {
+            _snack(ctx, _reactionsErrorToString(ctx.l10n, state.error!));
+            ctx.read<CommentReactionsBloc>().add(
+              const CommentReactionsErrorCleared(),
+            );
+          },
+        ),
+      ],
+      child: SizedBox(
+        child: CommentsList(
+          showClassicVineNotice: videoEvent.isOriginalVine,
+          scrollController: sheetScrollController,
+        ),
+      ),
+    );
+  }
+}
+
+/// Whether the viewer may reply to [video] with a video, passed to
+/// [builder]: anyone may, unless its replies sticker lets only some answer.
+/// Who may is read only then.
+class _VideoReplyGateScope extends ConsumerWidget {
+  const _VideoReplyGateScope({required this.video, required this.builder});
+
+  final VideoEvent? video;
+  final Widget Function(BuildContext context, bool mayReplyWithVideo) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final video = this.video;
+    if (video == null || !VideoReplyGateCubit.isGated(video)) {
+      return builder(context, true);
+    }
+    final followRepository = ref.watch(followRepositoryProvider);
+    final viewer = ref.watch(nostrSessionProvider).pubkey;
+    return BlocProvider(
+      // Another account may answer or not.
+      key: ValueKey((followRepository, viewer, video.id)),
+      create: (_) {
+        final cubit = VideoReplyGateCubit(
+          followRepository: followRepository,
+          video: video,
+          viewer: viewer,
         );
-        return MultiBlocListener(
-          listeners: [
-            BlocListener<CommentsListBloc, CommentsListState>(
-              listenWhen: (prev, next) =>
-                  prev.error != next.error && next.error != null,
-              listener: (ctx, state) {
-                _snack(ctx, _listErrorToString(ctx.l10n, state.error!));
-                ctx.read<CommentsListBloc>().add(
-                  const CommentsListErrorCleared(),
-                );
-              },
-            ),
-            BlocListener<CommentComposerBloc, CommentComposerState>(
-              listenWhen: (prev, next) =>
-                  prev.error != next.error && next.error != null,
-              listener: (ctx, state) {
-                _snack(ctx, _composerErrorToString(ctx.l10n, state.error!));
-                ctx.read<CommentComposerBloc>().add(
-                  const CommentComposerErrorCleared(),
-                );
-              },
-            ),
-            BlocListener<CommentReactionsBloc, CommentReactionsState>(
-              listenWhen: (prev, next) =>
-                  prev.error != next.error && next.error != null,
-              listener: (ctx, state) {
-                _snack(ctx, _reactionsErrorToString(ctx.l10n, state.error!));
-                ctx.read<CommentReactionsBloc>().add(
-                  const CommentReactionsErrorCleared(),
-                );
-              },
-            ),
-          ],
-          child: SizedBox(
-            child: CommentsList(
-              showClassicVineNotice: videoEvent.isOriginalVine,
-              scrollController: sheetScrollController,
-              showVideoReplies: showVideoReplies,
-            ),
-          ),
+        runDetached(
+          cubit.check(),
+          'read who may reply with a video',
+          logName: 'CommentsScreen',
+          category: LogCategory.ui,
         );
+        return cubit;
       },
+      child: BlocBuilder<VideoReplyGateCubit, VideoReplyGate>(
+        builder: (context, gate) =>
+            builder(context, gate == VideoReplyGate.allowed),
+      ),
     );
   }
 }
@@ -1101,7 +1201,7 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
   void initState() {
     super.initState();
     final state = context.read<CommentComposerBloc>().state;
-    _controller = TextEditingController(text: state.mainInputText);
+    _controller = TextEditingController(text: state.activeInputText);
     _focusNode = FocusNode();
     _focusNode.addListener(_handleFocusChanged);
     widget.draggableController.addListener(_handleSheetSizeChanged);
@@ -1169,134 +1269,187 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<CommentComposerBloc, CommentComposerState>(
-      listenWhen: (prev, next) =>
-          prev.activeReplyCommentId != next.activeReplyCommentId ||
-          prev.activeEditCommentId != next.activeEditCommentId,
-      listener: (context, state) {
-        // Focus input when reply or edit is activated.
-        if (state.activeReplyCommentId != null ||
-            state.activeEditCommentId != null) {
-          _focusNode.requestFocus();
-        }
-      },
-      buildWhen: (prev, next) =>
-          prev.mainInputText != next.mainInputText ||
-          prev.replyInputText != next.replyInputText ||
-          prev.activeReplyCommentId != next.activeReplyCommentId ||
-          prev.activeEditCommentId != next.activeEditCommentId ||
-          prev.editInputText != next.editInputText ||
-          prev.mentionSuggestions != next.mentionSuggestions,
-      builder: (context, state) {
-        final isReplyMode = state.activeReplyCommentId != null;
-        final isEditMode = state.activeEditCommentId != null;
-        final inputText = isEditMode
-            ? state.editInputText
-            : isReplyMode
-            ? state.replyInputText
-            : state.mainInputText;
-
-        // Sync controller with state.
-        if (_controller.text != inputText) {
-          _controller.text = inputText;
-          _controller.selection = TextSelection.collapsed(
-            offset: inputText.length,
-          );
-        }
-
-        // Get display name of user being replied to.
-        String? replyToDisplayName;
-        String? replyToAuthorPubkey;
-        if (isReplyMode) {
-          final listState = context.read<CommentsListBloc>().state;
-          final replyComment =
-              listState.commentsById[state.activeReplyCommentId!];
-          if (replyComment != null) {
-            replyToAuthorPubkey = replyComment.authorPubkey;
-            final profile = ref
-                .watch(userProfileReactiveProvider(replyToAuthorPubkey))
-                .value;
-            replyToDisplayName =
-                profile?.bestDisplayName ??
-                UserProfile.generatedNameFor(replyToAuthorPubkey);
-          }
-        }
-
-        return CommentInput(
-          controller: _controller,
-          focusNode: _focusNode,
-          replyToDisplayName: replyToDisplayName,
-          isEditing: isEditMode,
-          mentionSuggestions: state.mentionSuggestions,
-          onMentionQuery: (query) {
-            if (query.isEmpty) {
-              context.read<CommentComposerBloc>().add(
-                const MentionSuggestionsCleared(),
-              );
-            } else {
-              context.read<CommentComposerBloc>().add(
-                MentionSearchRequested(query),
-              );
-            }
-          },
-          onMentionSelected: (pubkey, displayName, start, end) {
-            context.read<CommentComposerBloc>()
-              ..add(
-                MentionRegistered(
-                  displayName: displayName,
-                  pubkey: pubkey,
-                  start: start,
-                  end: end,
-                ),
-              )
-              ..add(const MentionSuggestionsCleared());
-          },
-          onVideoReplyPressed:
-              ref.watch(isFeatureEnabledProvider(FeatureFlag.videoReplies))
-              ? () => _openVideoReplyCamera(context, state, replyToAuthorPubkey)
-              : null,
-          onChanged: (text) {
-            context.read<CommentComposerBloc>().add(
-              CommentTextChanged(text, commentId: state.activeReplyCommentId),
-            );
-          },
-          onSubmit: () {
-            final composer = context.read<CommentComposerBloc>();
-            if (isEditMode) {
-              composer.add(const CommentEditSubmitted());
-            } else if (isReplyMode) {
-              // Guard against the parent comment having been removed from the
-              // store between reply-mode entry and submit (block-by-author
-              // cleanup, kind-5 delete, or list still loading). Submitting
-              // with parentAuthorPubkey=null produces a malformed NIP-22
-              // reply (E tag without matching P tag). Cancel reply mode
-              // instead so the user can re-target a still-visible comment.
-              if (replyToAuthorPubkey == null) {
-                composer.add(CommentReplyToggled(state.activeReplyCommentId!));
-                return;
+    return _VideoReplyGateScope(
+      video: widget.video,
+      builder: (context, mayReplyWithVideo) =>
+          BlocConsumer<CommentComposerBloc, CommentComposerState>(
+            listenWhen: (prev, next) =>
+                prev.activeReplyCommentId != next.activeReplyCommentId ||
+                prev.activeEditCommentId != next.activeEditCommentId ||
+                (prev.draftRevision != next.draftRevision &&
+                    prev.activeInputText != next.activeInputText),
+            listener: (context, state) {
+              final text = state.activeInputText;
+              if (_controller.text != text) {
+                _controller.value = TextEditingValue(
+                  text: text,
+                  selection: TextSelection.collapsed(offset: text.length),
+                );
               }
-              composer.add(
-                CommentSubmitted(
-                  parentCommentId: state.activeReplyCommentId,
-                  parentAuthorPubkey: replyToAuthorPubkey,
+
+              // Focus input when reply or edit is activated.
+              if (state.activeReplyCommentId != null ||
+                  state.activeEditCommentId != null) {
+                _focusNode.requestFocus();
+              }
+            },
+            buildWhen: (prev, next) =>
+                prev.activeReplyCommentId != next.activeReplyCommentId ||
+                prev.activeEditCommentId != next.activeEditCommentId ||
+                prev.mentionSuggestions != next.mentionSuggestions ||
+                prev.pendingSticker != next.pendingSticker,
+            builder: (context, state) {
+              final isReplyMode = state.activeReplyCommentId != null;
+              final isEditMode = state.activeEditCommentId != null;
+
+              // Get display name of user being replied to.
+              String? replyToDisplayName;
+              String? replyToAuthorPubkey;
+              if (isReplyMode) {
+                final listState = context.read<CommentsListBloc>().state;
+                final replyComment =
+                    listState.commentsById[state.activeReplyCommentId!];
+                if (replyComment != null) {
+                  replyToAuthorPubkey = replyComment.authorPubkey;
+                  final profile = ref
+                      .watch(userProfileReactiveProvider(replyToAuthorPubkey))
+                      .value;
+                  replyToDisplayName =
+                      profile?.bestDisplayName ??
+                      UserProfile.generatedNameFor(replyToAuthorPubkey);
+                }
+              }
+
+              return CommentInput(
+                controller: _controller,
+                focusNode: _focusNode,
+                replyToDisplayName: replyToDisplayName,
+                isEditing: isEditMode,
+                mentionSuggestions: state.mentionSuggestions,
+                onMentionQuery: (query) {
+                  if (query.isEmpty) {
+                    context.read<CommentComposerBloc>().add(
+                      const MentionSuggestionsCleared(),
+                    );
+                  } else {
+                    context.read<CommentComposerBloc>().add(
+                      MentionSearchRequested(query),
+                    );
+                  }
+                },
+                onMentionSelected: (pubkey, displayName, start, end) {
+                  context.read<CommentComposerBloc>()
+                    ..add(
+                      MentionRegistered(
+                        displayName: displayName,
+                        pubkey: pubkey,
+                        start: start,
+                        end: end,
+                      ),
+                    )
+                    ..add(const MentionSuggestionsCleared());
+                },
+                onVideoReplyPressed: mayReplyWithVideo
+                    ? () => _openVideoReplyCamera(
+                        context,
+                        state,
+                        replyToAuthorPubkey,
+                      )
+                    : null,
+                onStickerPressed: () => runDetached(
+                  _pickSticker(context),
+                  'pick a sticker to comment with',
+                  logName: 'CommentsScreen',
+                  category: LogCategory.ui,
                 ),
+                pendingSticker: switch (state.pendingSticker) {
+                  final pending? => DmSticker.ofContent(pending.content, [
+                    pending.emojiTag,
+                  ]),
+                  null => null,
+                },
+                onRemoveSticker: () => context.read<CommentComposerBloc>().add(
+                  const CommentStickerRemoved(),
+                ),
+                onChanged: (text) {
+                  context.read<CommentComposerBloc>().add(
+                    CommentTextChanged(
+                      text,
+                      commentId: state.activeReplyCommentId,
+                    ),
+                  );
+                },
+                onSubmit: () {
+                  final composer = context.read<CommentComposerBloc>();
+                  if (isEditMode) {
+                    composer.add(const CommentEditSubmitted());
+                  } else if (isReplyMode) {
+                    // Guard against the parent comment having been removed from the
+                    // store between reply-mode entry and submit (block-by-author
+                    // cleanup, kind-5 delete, or list still loading). Submitting
+                    // with parentAuthorPubkey=null produces a malformed NIP-22
+                    // reply (E tag without matching P tag). Cancel reply mode
+                    // instead so the user can re-target a still-visible comment.
+                    // Read at send time: list changes never rebuild this
+                    // builder, so a value captured at build can be stale.
+                    final parentAuthorPubkey = context
+                        .read<CommentsListBloc>()
+                        .state
+                        .commentsById[state.activeReplyCommentId]
+                        ?.authorPubkey;
+                    if (parentAuthorPubkey == null) {
+                      composer.add(
+                        CommentReplyToggled(state.activeReplyCommentId!),
+                      );
+                      return;
+                    }
+                    composer.add(
+                      CommentSubmitted(
+                        parentCommentId: state.activeReplyCommentId,
+                        parentAuthorPubkey: parentAuthorPubkey,
+                      ),
+                    );
+                  } else {
+                    composer.add(const CommentSubmitted());
+                  }
+                },
+                onCancelReply: () {
+                  context.read<CommentComposerBloc>().add(
+                    CommentReplyToggled(state.activeReplyCommentId!),
+                  );
+                },
+                onCancelEdit: () {
+                  context.read<CommentComposerBloc>().add(
+                    const CommentEditModeCancelled(),
+                  );
+                },
               );
-            } else {
-              composer.add(const CommentSubmitted());
-            }
-          },
-          onCancelReply: () {
-            context.read<CommentComposerBloc>().add(
-              CommentReplyToggled(state.activeReplyCommentId!),
-            );
-          },
-          onCancelEdit: () {
-            context.read<CommentComposerBloc>().add(
-              const CommentEditModeCancelled(),
-            );
-          },
-        );
-      },
+            },
+          ),
+    );
+  }
+
+  /// Lets the user pick a Divine sticker, which waits in the field until
+  /// sent.
+  Future<void> _pickSticker(BuildContext context) async {
+    final composer = context.read<CommentComposerBloc>();
+    final parentId = composer.state.activeReplyCommentId;
+    final picked = await ref.read(dmStickerPickerProvider)(context);
+    final sticker = picked == null ? null : DmSticker.fromStickerData(picked);
+    if (sticker == null ||
+        !context.mounted ||
+        composer.state.activeReplyCommentId != parentId ||
+        composer.state.activeEditCommentId != null) {
+      return;
+    }
+    composer.add(
+      CommentStickerPicked(
+        content: DmSticker.contentFor(sticker.name),
+        emojiTag: DmSticker.emojiTagFor(
+          sticker.name,
+          animated: sticker.animated,
+        ),
+      ),
     );
   }
 

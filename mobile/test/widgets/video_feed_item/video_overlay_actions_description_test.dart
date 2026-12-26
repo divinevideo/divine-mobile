@@ -38,7 +38,7 @@ AppLocalizations _l10n(WidgetTester tester) =>
 const _layoutTolerance = 0.01;
 
 Finder _specialCheckmark() => find.byWidgetPredicate(
-  (w) => w is DivineIcon && w.icon == DivineIconName.check,
+  (w) => w is ShadowedDivineIcon && w.icon == DivineIconName.check,
 );
 
 class _MockVideoInteractionsBloc extends Mock

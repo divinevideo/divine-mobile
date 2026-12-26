@@ -1,4 +1,5 @@
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/list_tile/divine_list_item.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -107,6 +108,27 @@ class DivineSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final isEnabled = onChanged != null;
+    if (DivineListStyle.layoutOf(context) == .spacious) {
+      return MergeSemantics(
+        child: DivineListItem(
+          title: title,
+          subtitle: subtitle,
+          enabled: isEnabled,
+          // Settings rows keep their glyphs neutral, so the switch is the
+          // one coloured thing on the row.
+          leading:
+              leading ??
+              (leadingIcon == null
+                  ? null
+                  : DivineIcon(
+                      icon: leadingIcon!,
+                      color: colors.onSurfaceVariant,
+                    )),
+          trailing: DivineSwitch(value: value, onChanged: onChanged),
+          onTap: isEnabled ? () => onChanged!(!value) : null,
+        ),
+      );
+    }
     // The disabled look is an opacity pass over stable text styles rather than
     // a second set of colours. Recolouring the subtitle when `onChanged` flips
     // (a row gated on an async provider does exactly that on its first frame)

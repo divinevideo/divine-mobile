@@ -1,7 +1,9 @@
 // ABOUTME: One captured still in a stop-motion clip (image path + hold time)
 // ABOUTME: Source-of-truth frame for a frames-based DivineVideoClip
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
 
@@ -19,6 +21,7 @@ class StopMotionClipFrame {
     required this.path,
     required this.duration,
     this.holdOverridden = false,
+    this.derivedFrom,
   });
 
   /// Absolute path to the captured JPEG still.
@@ -32,14 +35,30 @@ class StopMotionClipFrame {
   /// frame follows the global default.
   final bool holdOverridden;
 
+  /// The files this still was made from, when it is not a photo the camera
+  /// took: the video it was taken out of, or the still a crop, turn or flip
+  /// was applied to.
+  ///
+  /// The still is signed as an edit of these before it leaves the app, so
+  /// they live as long as it does. `null` means [path] is a photo the camera
+  /// took.
+  final List<C2paEditSource>? derivedFrom;
+
+  /// What a still made from this one is derived from: [derivedFrom], or
+  /// else this still as a photo.
+  List<C2paEditSource> get signingSources =>
+      derivedFrom ?? [C2paEditSource(path: path, kind: C2paSourceKind.image)];
+
   StopMotionClipFrame copyWith({
     String? path,
     Duration? duration,
     bool? holdOverridden,
+    List<C2paEditSource>? derivedFrom,
   }) => StopMotionClipFrame(
     path: path ?? this.path,
     duration: duration ?? this.duration,
     holdOverridden: holdOverridden ?? this.holdOverridden,
+    derivedFrom: derivedFrom ?? this.derivedFrom,
   );
 
   /// Serializes to JSON, storing only the basename for iOS path stability
@@ -53,6 +72,8 @@ class StopMotionClipFrame {
     'path': p.basename(path),
     'durationUs': duration.inMicroseconds,
     'holdOverridden': holdOverridden,
+    if (derivedFrom case final sources?)
+      'derivedFrom': [for (final source in sources) source.toJson()],
   };
 
   /// Restores a frame, resolving [path] against [documentsPath] the same way
@@ -88,6 +109,11 @@ class StopMotionClipFrame {
           : Duration(milliseconds: durationMs!),
       // Absent for clips saved before per-frame holds existed → follows global.
       holdOverridden: json['holdOverridden'] as bool? ?? false,
+      derivedFrom: C2paEditSource.listFromJson(
+        json['derivedFrom'],
+        documentsPath,
+        useOriginalPath: useOriginalPath,
+      ),
     );
   }
 
@@ -96,10 +122,16 @@ class StopMotionClipFrame {
       other is StopMotionClipFrame &&
       other.path == path &&
       other.duration == duration &&
-      other.holdOverridden == holdOverridden;
+      other.holdOverridden == holdOverridden &&
+      listEquals(other.derivedFrom, derivedFrom);
 
   @override
-  int get hashCode => Object.hash(path, duration, holdOverridden);
+  int get hashCode => Object.hash(
+    path,
+    duration,
+    holdOverridden,
+    derivedFrom == null ? null : Object.hashAll(derivedFrom!),
+  );
 
   @override
   String toString() =>

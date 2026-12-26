@@ -512,5 +512,136 @@ class ReleaseNotesTests(unittest.TestCase):
             )
 
 
+class AppleProductionReaderTests(unittest.TestCase):
+    def setUp(self):
+        from release_train import release_notes
+        from release_train_fakes import MemoryLedgerStore
+
+        self.notes = release_notes
+        self.ledger = MemoryLedgerStore({
+            "releases/ios/1.0.10+102.json": {
+                "platform": "ios", "release_version": "1.0.10+102",
+                "build_source_commit": "a" * 40, "record_hmac": "synthetic-hmac",
+            },
+        })
+        self.versions = [
+            {"id": "older", "attributes": {"versionString": "1.0.9", "appStoreState": "READY_FOR_SALE"}},
+            {"id": "current", "attributes": {"versionString": "1.0.10", "appVersionState": "READY_FOR_DISTRIBUTION"}},
+            {"id": "beta", "attributes": {"versionString": "1.0.11", "appStoreState": "PREPARE_FOR_SUBMISSION"}},
+        ]
+        self.builds = {
+            "older": {"id": "old-build", "attributes": {"version": "101"}},
+            "current": {"id": "live-build", "attributes": {"version": "102"}},
+        }
+        self.marketing = {"old-build": "1.0.9", "live-build": "1.0.10"}
+
+    def read(self, platform="ios"):
+        owner = self
+
+        class AppleReader:
+            def pages(self, path):
+                return owner.versions
+
+            def call(self, method, path):
+                _, kind, identifier, relation = path.split("/")
+                if (method, kind, relation) == ("GET", "builds", "preReleaseVersion"):
+                    version = owner.marketing.get(identifier)
+                    return {"data": version and {"attributes": {"version": version}}}
+                assert (method, kind, relation) == ("GET", "appStoreVersions", "build")
+                return {"data": owner.builds[identifier]}
+
+        with patch.object(self.notes, "_apple", return_value=AppleReader()):
+            return self.notes._production_data(platform, {}, self.ledger)
+
+    def test_historical_release_without_provenance_does_not_block_current_baseline(self):
+        data = self.read()
+        self.assertEqual(
+            self.notes.production_baseline("ios", data),
+            {"version": "1.0.10", "sha": "a" * 40},
+        )
+        self.assertEqual([b["id"] for b in data["builds"]], ["live-build"])
+        self.assertEqual(self.ledger.creates, [])
+
+    def test_missing_current_provenance_cannot_fall_back_to_an_older_release(self):
+        self.ledger.files.clear()
+        self.ledger.files["releases/ios/1.0.9+101.json"] = {
+            "platform": "ios", "release_version": "1.0.9+101",
+            "build_source_commit": "b" * 40, "record_hmac": "synthetic-hmac",
+        }
+        with self.assertRaisesRegex(ValueError, "missing unique source provenance"):
+            self.read()
+
+    def test_ambiguous_current_provenance_still_stops_release_notes(self):
+        self.ledger.files["releases/ios/1.0.11+102.json"] = {}
+        with self.assertRaisesRegex(ValueError, "missing unique source provenance"):
+            self.read()
+
+    def test_current_version_without_a_build_still_stops_release_notes(self):
+        self.builds["current"] = None
+        with self.assertRaisesRegex(ValueError, "Live App Store version has no build"):
+            self.read()
+
+    def test_beta_only_inventory_cannot_supply_a_production_baseline(self):
+        self.versions = self.versions[2:]
+        with self.assertRaisesRegex(ValueError, "No numbered production App Store release"):
+            self.notes.production_baseline("ios", self.read())
+
+    def test_macos_replacement_requires_production_and_unique_build_id(self):
+        record = {
+            "platform": "macos", "release_version": "1.0.11+102",
+            "build_source_commit": "b" * 40, "default_env": "PRODUCTION",
+            "patchable": False, "pkg_sha256": "c" * 64,
+        }
+        self.ledger.files["releases/macos/1.0.11+102.json"] = record
+        self.marketing["live-build"] = "1.0.11"
+        data = self.read("macos")
+        self.assertEqual(self.notes.production_baseline("macos", data),
+                         {"version": "1.0.11", "sha": "b" * 40})
+        data["builds"].append(data["builds"][0] | {"version": "1.0.10"})
+        with self.assertRaisesRegex(ValueError, "missing verified source"):
+            self.notes.production_build("macos", data)
+        record["default_env"] = "STAGING"
+        with self.assertRaisesRegex(ValueError, "conflicts with provider identity"):
+            self.read("macos")
+
+    def test_live_app_store_version_with_newer_provenanced_build_resolves_baseline(self):
+        self.ledger.files["releases/ios/1.0.39+103.json"] = {
+            "platform": "ios",
+            "release_version": "1.0.39+103",
+            "build_source_commit": "c" * 40,
+            "record_hmac": "synthetic-hmac",
+        }
+        self.versions = [
+            {
+                "id": "current",
+                "attributes": {
+                    "versionString": "1.0.38",
+                    "appVersionState": "READY_FOR_SALE",
+                },
+            }
+        ]
+        self.builds = {"current": {"id": "live-build-103", "attributes": {"version": "103"}}}
+        self.marketing = {"live-build-103": "1.0.39"}
+        data = self.read()
+        self.assertEqual(
+            self.notes.production_baseline("ios", data),
+            {"version": "1.0.39", "sha": "c" * 40},
+        )
+        self.assertEqual(
+            self.notes.production_build("ios", data)["number"],
+            103,
+        )
+
+    def test_ledger_version_must_match_the_live_builds_own_marketing_version(self):
+        self.marketing["live-build"] = "1.0.11"
+        with self.assertRaisesRegex(ValueError, "conflicts with provider identity"):
+            self.read()
+
+    def test_live_build_without_a_marketing_version_stops_release_notes(self):
+        del self.marketing["live-build"]
+        with self.assertRaisesRegex(ValueError, "Live App Store build has no marketing version"):
+            self.read()
+
+
 if __name__ == "__main__":
     unittest.main()

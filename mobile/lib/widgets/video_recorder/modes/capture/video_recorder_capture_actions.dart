@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:divine_camera/divine_camera.dart'
     show DivineCameraLens, DivineVideoStabilizationMode;
 import 'package:divine_ui/divine_ui.dart';
@@ -12,7 +14,10 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_timer_duration.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/widgets/aspect_ratio_icon_stretch.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_chroma_key_settings.dart';
+import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_ghost_frame_menu.dart';
 
 /// Width of the pill behind the rail's icons: each icon is 24 wide with 8 of
 /// padding around it, and the pill leaves 4 on either side.
@@ -21,20 +26,22 @@ const double _railPillWidth = 4 + 8 + 24 + 8 + 4;
 /// How long the rail takes to unfold or fold, and its names to fade in.
 const Duration _railAnimationDuration = Duration(milliseconds: 220);
 
-// Screen readers read the rail top to bottom, except that the controls an
-// unfolded rail reveals come right after the button that revealed them, where
-// a swipe on from it lands, although they are drawn above it. Every control
-// has its own key: the framework does not keep equal keys in drawn order.
+// Screen readers read the rail top to bottom, the order it is drawn in, so
+// VoiceOver's focus box moves down the rail and the options button comes last.
+// After unfolding, the revealed controls are a swipe back from it. Every
+// control has its own key: the framework does not keep equal keys in drawn
+// order.
 const OrdinalSortKey _flashReadingOrder = OrdinalSortKey(0);
 const OrdinalSortKey _flipReadingOrder = OrdinalSortKey(1);
 const OrdinalSortKey _aspectRatioReadingOrder = OrdinalSortKey(2);
-const OrdinalSortKey _optionsButtonReadingOrder = OrdinalSortKey(3);
-const OrdinalSortKey _timerReadingOrder = OrdinalSortKey(4);
-const OrdinalSortKey _ghostFrameReadingOrder = OrdinalSortKey(5);
-const OrdinalSortKey _gridReadingOrder = OrdinalSortKey(6);
-const OrdinalSortKey _dualCameraReadingOrder = OrdinalSortKey(7);
-const OrdinalSortKey _stabilizationReadingOrder = OrdinalSortKey(8);
-const OrdinalSortKey _colorMaskReadingOrder = OrdinalSortKey(9);
+const OrdinalSortKey _timerReadingOrder = OrdinalSortKey(3);
+const OrdinalSortKey _ghostFrameReadingOrder = OrdinalSortKey(4);
+const OrdinalSortKey _gridReadingOrder = OrdinalSortKey(5);
+const OrdinalSortKey _dualCameraReadingOrder = OrdinalSortKey(6);
+const OrdinalSortKey _stabilizationReadingOrder = OrdinalSortKey(7);
+const OrdinalSortKey _colorMaskReadingOrder = OrdinalSortKey(8);
+const OrdinalSortKey _cameraSettingsReadingOrder = OrdinalSortKey(9);
+const OrdinalSortKey _optionsButtonReadingOrder = OrdinalSortKey(10);
 
 /// Shadow under the controls' names, so they stay readable over a bright
 /// viewfinder.
@@ -48,7 +55,8 @@ const List<Shadow> _railCaptionShadows = [
 /// Folded, the rail offers flash, lens and aspect ratio, and a fourth button
 /// that unfolds it. Unfolded, it lists every control the mode offers, each
 /// with its name next to the icon, and the unfold button moves to the bottom
-/// to fold it again. A take or a stop-motion interval folds it as well.
+/// to fold it again. A take, a stop-motion interval or turning dual-camera
+/// capture on or off folds it as well.
 class VideoRecorderCaptureActions extends ConsumerWidget {
   const VideoRecorderCaptureActions({super.key});
 
@@ -61,6 +69,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         timer: b.state.timerDuration,
         aspectRatio: b.state.aspectRatio,
         canSwitchCamera: b.state.canSwitchCamera,
+        isFlippingCamera: b.state.isFlippingCamera,
         isFrontCamera: b.state.isFrontCamera,
         hasFlash: b.state.hasFlash,
         isShutterActive: b.state.isShutterActive,
@@ -72,8 +81,10 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         supportsGhostFrame: b.state.supportsGhostFrame,
         supportsStabilization: b.state.supportsVideoStabilization,
         offersChromaKey: b.state.offersChromaKey,
+        offersCameraSettings: b.state.offersCameraSettings,
         supportsDualCamera: b.state.supportsDualCamera,
         isDualCameraEnabled: b.state.isDualCameraEnabled,
+        isSlowMotionOn: b.state.slowMotionFrameRate != null,
       ),
     );
     final hasClips = ref.watch(clipManagerProvider.select((p) => p.hasClips));
@@ -85,6 +96,12 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         _RailButton(
           key: const ValueKey(SemanticIds.cameraTimerButton),
           icon: state.timer.icon,
+          // Rings like an alarm clock as the timer setting changes.
+          iconWiggle: (
+            trigger: state.timer,
+            style: DivineIconWiggleStyle.rotate,
+            enabled: true,
+          ),
           label: l10n.videoRecorderCycleTimerLabel,
           caption: l10n.videoRecorderRailTimerLabel,
           identifier: SemanticIds.cameraTimerButton,
@@ -107,6 +124,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
           identifier: SemanticIds.cameraGridButton,
           sortKey: _gridReadingOrder,
           toggled: state.showGridLines,
+          iconSlashed: !state.showGridLines,
           onTap: () => context.read<VideoRecorderBloc>().add(
             const VideoRecorderGridLinesToggled(),
           ),
@@ -120,6 +138,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
           identifier: SemanticIds.cameraDualCameraButton,
           sortKey: _dualCameraReadingOrder,
           toggled: state.isDualCameraEnabled,
+          iconSlashed: !state.isDualCameraEnabled,
           // Rebuilding the camera session ends a take, so the recorder
           // refuses it while one is in flight.
           onTap: !state.hasRecordingInFlight
@@ -128,15 +147,21 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                 )
               : null,
         ),
-      // Dual capture runs without stabilization; the saved mode returns with
-      // one camera.
-      if (state.supportsStabilization && !state.isDualCameraEnabled)
+      // Dual capture and slow motion run without stabilization; the saved
+      // mode returns with one camera at normal speed.
+      if (state.supportsStabilization &&
+          !state.isDualCameraEnabled &&
+          !state.isSlowMotionOn)
         const _StabilizationButton(
           key: ValueKey(SemanticIds.cameraStabilizationButton),
         ),
       if (state.offersChromaKey)
         const _ColorMaskButton(
           key: ValueKey(SemanticIds.cameraColorMaskButton),
+        ),
+      if (state.offersCameraSettings)
+        const _CameraSettingsButton(
+          key: ValueKey(SemanticIds.cameraSettingsButton),
         ),
     ];
     final isExpanded = state.isRailExpanded && moreOptions.isNotEmpty;
@@ -192,6 +217,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                         _RailButton(
                           key: const ValueKey(SemanticIds.cameraFlashButton),
                           icon: state.flashMode.icon,
+                          iconSlashed: state.flashMode == .off,
                           label: l10n.videoRecorderToggleFlashLabel,
                           caption: isExpanded
                               ? l10n.videoRecorderRailFlashLabel
@@ -210,6 +236,9 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                             SemanticIds.cameraSwitchCameraButton,
                           ),
                           icon: .arrowsClockwise,
+                          // Turns in the direction its arrows point as soon
+                          // as the flip starts.
+                          iconSpin: state.isFlippingCamera,
                           label: l10n.videoRecorderSwitchCameraLabel,
                           caption: isExpanded
                               ? l10n.videoRecorderRailFlipLabel
@@ -239,6 +268,9 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                           icon: state.aspectRatio == .square
                               ? .cropSquare
                               : .cropPortrait,
+                          iconSwapTransition: aspectRatioIconStretch(
+                            toSquare: state.aspectRatio == .square,
+                          ),
                           label: l10n.videoRecorderToggleAspectRatioLabel,
                           caption: isExpanded
                               ? l10n.videoRecorderRailAspectRatioLabel
@@ -287,38 +319,28 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
   }
 }
 
-/// Toggles the ghost-frame (onion-skin) overlay on the capture rail, mirroring
-/// the classic-mode ghost toggle.
+/// Opens the ghost-frame (onion-skin) menu on the capture rail, like the
+/// classic-mode ghost button.
 class _GhostFrameButton extends StatelessWidget {
   const _GhostFrameButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isVisible = context.select(
-      (VideoRecorderBloc b) => b.state.showLastClipOverlay,
+    final mode = context.select(
+      (VideoRecorderBloc b) => b.state.ghostFrameMode,
     );
     return _RailButton(
       icon: .ghost,
-      label: context.l10n.videoRecorderToggleGhostFrameLabel,
+      label: context.l10n.videoRecorderRailGhostFrameLabel,
       caption: context.l10n.videoRecorderRailGhostFrameLabel,
       identifier: SemanticIds.cameraGhostFrameButton,
       sortKey: _ghostFrameReadingOrder,
-      toggled: isVisible,
-      onTap: () {
-        final willEnable = !isVisible;
-        context.read<VideoRecorderBloc>().add(
-          const VideoRecorderShowLastClipOverlayToggled(),
-        );
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            DivineSnackbarContainer.snackBar(
-              willEnable
-                  ? context.l10n.videoRecorderGhostFrameEnabled
-                  : context.l10n.videoRecorderGhostFrameDisabled,
-            ),
-          );
-      },
+      value: ghostFrameModeLabel(context.l10n, mode),
+      toggled: mode.isOn,
+      // Shows the state at a glance: the ghost frame has nothing to draw
+      // until something has been captured.
+      iconSlashed: !mode.isOn,
+      onTap: () => showVideoRecorderGhostFrameMenu(context),
     );
   }
 }
@@ -336,13 +358,14 @@ class _ColorMaskButton extends StatelessWidget {
       (VideoRecorderBloc b) => b.state.isChromaKeyEnabled,
     );
     return _RailButton(
-      icon: .selection,
+      icon: .colorMask,
       label: context.l10n.videoEditorChromaKeyLabel,
       caption: context.l10n.videoEditorChromaKeyLabel,
       identifier: SemanticIds.cameraColorMaskButton,
       sortKey: _colorMaskReadingOrder,
       toggled: isEnabled,
       highlighted: isEnabled,
+      iconSwapTransition: _tintChange(turningOn: isEnabled),
       onTap: () async {
         if (!isEnabled) {
           context.read<VideoRecorderBloc>().add(
@@ -351,6 +374,36 @@ class _ColorMaskButton extends StatelessWidget {
         }
         await showVideoRecorderChromaKeySettings(context);
       },
+    );
+  }
+}
+
+/// Opens the camera settings page. Shows in the brand color while any
+/// setting differs from auto, so a held exposure or white balance is visible
+/// from the rail.
+class _CameraSettingsButton extends StatelessWidget {
+  const _CameraSettingsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Slow motion lives on the settings page and shows nowhere else in the
+    // viewfinder, so it lights the gear too.
+    final isCustomized = context.select(
+      (VideoRecorderBloc b) =>
+          b.state.pictureSettings.isCustomized ||
+          b.state.slowMotionFrameRate != null,
+    );
+    return _RailButton(
+      icon: .gear,
+      label: context.l10n.videoRecorderOpenCameraSettingsLabel,
+      caption: context.l10n.videoRecorderRailCameraSettingsLabel,
+      identifier: SemanticIds.cameraSettingsButton,
+      sortKey: _cameraSettingsReadingOrder,
+      highlighted: isCustomized,
+      iconSwapTransition: _tintChange(turningOn: isCustomized),
+      onTap: () => context.read<VideoRecorderBloc>().add(
+        const VideoRecorderCameraSettingsOpened(),
+      ),
     );
   }
 }
@@ -377,6 +430,13 @@ class _StabilizationButton extends StatelessWidget {
       identifier: SemanticIds.cameraStabilizationButton,
       sortKey: _stabilizationReadingOrder,
       value: _stabilizationModeLabel(context.l10n, mode),
+      iconSlashed: mode == .off,
+      // Shakes, then holds still: what stabilization does to the picture.
+      iconWiggle: (
+        trigger: mode,
+        style: DivineIconWiggleStyle.sideways,
+        enabled: mode != .off,
+      ),
       onTap: isSupported ? () => _showStabilizationMenu(context) : null,
     );
   }
@@ -386,20 +446,25 @@ class _StabilizationButton extends StatelessWidget {
     final bloc = context.read<VideoRecorderBloc>();
     final state = bloc.state;
 
-    final selected = await VineBottomSheetSelectionMenu.show(
-      context: context,
-      title: Text(
-        l10n.videoRecorderStabilizationLabel,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      selectedValue: state.videoStabilizationMode.toNativeString(),
-      options: [
-        for (final mode in state.availableVideoStabilizationModes)
-          VineBottomSheetSelectionOptionData(
-            label: _stabilizationModeLabel(l10n, mode),
-            value: mode.toNativeString(),
+    final selected = await showWithRemoteRecordPaused(
+      bloc,
+      () => VineBottomSheetSelectionMenu.show(
+        context: context,
+        title: Text(
+          l10n.videoRecorderStabilizationLabel,
+          style: VineTheme.titleMediumFont(
+            color: context.vineColors.primaryText,
           ),
-      ],
+        ),
+        selectedValue: state.videoStabilizationMode.toNativeString(),
+        options: [
+          for (final mode in state.availableVideoStabilizationModes)
+            VineBottomSheetSelectionOptionData(
+              label: _stabilizationModeLabel(l10n, mode),
+              value: mode.toNativeString(),
+            ),
+        ],
+      ),
     );
 
     if (selected == null || !context.mounted || bloc.isClosed) return;
@@ -455,6 +520,32 @@ String _aspectRatioValue(AppLocalizations l10n, model.AspectRatio ratio) {
   };
 }
 
+/// How a rail control wiggles its icon: whenever `trigger` changes while
+/// `enabled` is true, moving in `style`.
+typedef _IconWiggle = ({
+  Object? trigger,
+  DivineIconWiggleStyle style,
+  bool enabled,
+});
+
+/// Cross-fades to the new tint while the icon pops: up as it turns on, down
+/// as it turns off.
+DivineIconSwapTransitionBuilder _tintChange({required bool turningOn}) {
+  final peak = turningOn ? 0.15 : -0.1;
+  return (child, progress, {required incoming}) {
+    final eased = Curves.easeOut.transform(progress);
+    return Opacity(
+      opacity: incoming ? eased : 1 - eased,
+      child: Transform.scale(
+        // Exactly 1 at rest: sin(pi) is not quite 0, and any other scale
+        // keeps a transform layer under the live preview.
+        scale: progress < 1 ? 1 + peak * math.sin(progress * math.pi) : 1,
+        child: child,
+      ),
+    );
+  };
+}
+
 /// One control on the capture rail: its icon on the rail's pill, and while
 /// the rail is unfolded its name to the left, which takes the tap as well.
 class _RailButton extends StatelessWidget {
@@ -469,6 +560,10 @@ class _RailButton extends StatelessWidget {
     this.toggled,
     this.expanded,
     this.iconTurns,
+    this.iconSlashed,
+    this.iconSpin,
+    this.iconWiggle,
+    this.iconSwapTransition = DivineIconSwap.popTransition,
     this.highlighted = false,
     super.key,
   });
@@ -503,6 +598,21 @@ class _RailButton extends StatelessWidget {
   /// changes; `null` leaves the icon as drawn.
   final double? iconTurns;
 
+  /// Strikes the icon through, animated when it changes, for a toggle whose
+  /// icon shows when it is off; `null` leaves the icon as drawn.
+  final bool? iconSlashed;
+
+  /// Whether the action this control starts is under way; each time it
+  /// turns true the icon spins half a turn clockwise. `null` never spins it.
+  final bool? iconSpin;
+
+  /// Wiggles the icon when `trigger` changes while `enabled` is true.
+  final _IconWiggle? iconWiggle;
+
+  /// How the icon animates to a new [icon], or to the brand green as
+  /// [highlighted] changes.
+  final DivineIconSwapTransitionBuilder iconSwapTransition;
+
   /// Where a screen reader reads this control among the rail's controls.
   final OrdinalSortKey sortKey;
 
@@ -514,15 +624,39 @@ class _RailButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final alpha = onTap != null ? 255 : 100;
     final caption = this.caption;
+    final iconColor = (highlighted ? VineTheme.vineGreen : VineTheme.whiteText)
+        .withAlpha(alpha);
     // Drawn over the live preview, so it is re-rasterized on every camera
     // frame: a live tinted SVG is a colour-filter saveLayer each time, the
     // baked glyph is one image draw.
-    Widget iconWidget = ShadowedDivineIcon(
-      icon: icon,
-      color: (highlighted ? VineTheme.vineGreen : VineTheme.whiteText)
-          .withAlpha(alpha),
-      shadows: const [],
+    Widget iconWidget = DivineIconSwap(
+      // A dimmed tint is not a new icon: it updates in place.
+      swapKey: (icon, highlighted),
+      transitionBuilder: iconSwapTransition,
+      child: ShadowedDivineIcon(
+        icon: icon,
+        color: iconColor,
+        shadows: const [],
+      ),
     );
+    if (iconWiggle case final wiggle?) {
+      iconWidget = DivineIconWiggle(
+        trigger: wiggle.trigger,
+        style: wiggle.style,
+        enabled: wiggle.enabled,
+        child: iconWidget,
+      );
+    }
+    if (iconSpin case final spin?) {
+      iconWidget = DivineIconSpin(spin: spin, child: iconWidget);
+    }
+    if (iconSlashed case final slashed?) {
+      iconWidget = DivineIconSlash(
+        slashed: slashed,
+        color: iconColor,
+        child: iconWidget,
+      );
+    }
     if (iconTurns case final turns?) {
       iconWidget = AnimatedRotation(
         turns: turns,
@@ -590,8 +724,10 @@ class _RailCaption extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : _railAnimationDuration,
+      // Once faded in the name goes without the fade: even an Opacity of 1
+      // keeps a compositing layer over the live preview.
       builder: (context, opacity, child) =>
-          Opacity(opacity: opacity, child: child),
+          opacity == 1 ? child! : Opacity(opacity: opacity, child: child),
       child: Text(
         text,
         textAlign: .right,

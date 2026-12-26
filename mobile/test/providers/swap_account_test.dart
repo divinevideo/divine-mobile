@@ -117,29 +117,55 @@ class _MockPostLiveActivityRepository extends Mock
     implements PostLiveActivityRepository {}
 
 class _ControlledVideoSend extends Fake implements DmVideoSendService {
+  final upload = Completer<DmVideoUpload>();
   final result = Completer<NIP17SendResult>();
   final paths = <String>[];
   DmVideoSendCancellation? attempt;
 
-  /// Reports a later phase of the running send, such as publication.
-  void Function(DmVideoSendPhase)? reportPhase;
+  /// Finishes the running upload, so the send moves on to publication.
+  void finishUpload() => upload.complete(
+    const DmVideoUpload(
+      fileUrl: 'https://media.example/one',
+      fileMetadata: DmFileMetadata(
+        fileType: 'video/mp4',
+        encryptionAlgorithm: 'aes-gcm',
+        decryptionKey: 'key',
+        decryptionNonce: 'nonce',
+        fileHash: 'hash',
+      ),
+    ),
+  );
 
   @override
-  Future<NIP17SendResult> sendVideo({
-    required String recipientPubkey,
+  Future<DmVideoUpload> uploadVideo({
     required File videoFile,
     required String mimeType,
     String? blurhash,
     String? dimensions,
-    List<List<String>> extraTags = const [],
     void Function(DmVideoSendPhase)? onPhase,
     void Function(double)? onUploadProgress,
     DmVideoSendCancellation? cancellation,
   }) {
     paths.add(videoFile.path);
     attempt = cancellation;
-    reportPhase = onPhase;
     onPhase?.call(DmVideoSendPhase.uploading);
+    return upload.future;
+  }
+
+  @override
+  Future<NIP17SendResult> publishVideo({
+    required String recipientPubkey,
+    required DmVideoUpload uploaded,
+    List<List<String>> extraTags = const [],
+    int? createdAt,
+    void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
+    void Function(DmVideoSendPhase)? onPhase,
+    DmVideoSendCancellation? cancellation,
+  }) {
+    cancellation?.beginPublication();
+    onPhase?.call(DmVideoSendPhase.sending);
     return result.future;
   }
 }
@@ -1202,15 +1228,35 @@ void main() {
       (tester) async {
         await pumpHost(tester);
         final original = currentAuthService.committedAccountActivationReceipt!;
+        Future<String>? outgoingRefreshAdmission;
+        var admitted = false;
         await driveSwap(
           swapAccount(
             deviceScope: deviceScope,
             controller: controller,
             currentAuthService: currentAuthService,
             account: account,
-            signIn: (_, _) async => throw _FakeSignInException(),
+            signIn: (_, _) async {
+              outgoingRefreshAdmission = SecureKeycastStorage()
+                  .runRefreshCredentialTransaction(
+                    leavingHex,
+                    () async {
+                      admitted = true;
+                      return 'resumed';
+                    },
+                  );
+              await SecureKeycastStorage.withCredentialTransaction(
+                () async {},
+              );
+              expectSync(admitted, isFalse);
+              throw _FakeSignInException();
+            },
           ),
           expected: throwsA(isA<_FakeSignInException>()),
+        );
+        expect(
+          await tester.runAsync(() => outgoingRefreshAdmission!),
+          'resumed',
         );
         final restored = currentAuthService.committedAccountActivationReceipt!;
         expect(original.isCurrent, isFalse);
@@ -1690,12 +1736,12 @@ void main() {
         initial.read(videoDmOutboxProvider);
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/one.mp4'),
         );
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/two.mp4'),
         );
         await tester.pump();
@@ -1756,13 +1802,14 @@ void main() {
         });
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/one.mp4'),
         );
         await tester.pump();
         // Publication is irreversible: the shared DM rows must not be cleared
         // under it.
-        service.reportPhase!(DmVideoSendPhase.sending);
+        service.finishUpload();
+        await tester.pump();
         var signedIn = false;
 
         // Settled rather than awaited by an expectation, so a failure below
@@ -1842,12 +1889,12 @@ void main() {
         expect(restored, isNot(same(original)));
         original.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/old.mp4'),
         );
         restored.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/new.mp4'),
         );
         await tester.pump();

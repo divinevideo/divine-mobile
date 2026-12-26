@@ -1,11 +1,11 @@
 // ABOUTME: Verifies upload backpressure activates only for visible playback
-// ABOUTME: Covers home feed visibility and route-driven active video playback
+// ABOUTME: Only the visible, playing home feed slows an upload down
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:openvine/providers/active_video_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
@@ -22,6 +22,22 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
 
 void main() {
+  group('blossomAuthServiceProvider', () {
+    test('disposes the authentication cache cleanup timer', () {
+      fakeAsync((async) {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(_MockAuthService()),
+          ],
+        );
+        container.listen(blossomAuthServiceProvider, (_, _) {});
+        expect(async.periodicTimerCount, 1);
+        container.dispose();
+        expect(async.periodicTimerCount, isZero);
+      });
+    });
+  });
+
   group('uploadManagerProvider', () {
     test('injects the container crash reporter', () {
       final authService = _MockAuthService();
@@ -53,9 +69,7 @@ void main() {
     late ProviderContainer container;
 
     setUp(() {
-      container = ProviderContainer(
-        overrides: [activeVideoIdProvider.overrideWithValue(null)],
-      );
+      container = ProviderContainer();
     });
 
     tearDown(() => container.dispose());
@@ -109,16 +123,6 @@ void main() {
       expect(container.read(uploadBackpressureActiveProvider), isFalse);
 
       container.read(playbackWindowFocusedProvider.notifier).setFocused(true);
-      expect(container.read(uploadBackpressureActiveProvider), isTrue);
-    });
-
-    test('is active for route-driven playback outside the home feed', () {
-      final container = ProviderContainer(
-        overrides: [activeVideoIdProvider.overrideWithValue('video-1')],
-      );
-      addTearDown(container.dispose);
-      container.read(activeBranchIndexProvider.notifier).state = 1;
-
       expect(container.read(uploadBackpressureActiveProvider), isTrue);
     });
   });

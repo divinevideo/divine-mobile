@@ -1,4 +1,5 @@
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/list_tile/divine_list_item.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +49,28 @@ class DivineSelectableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
+    if (DivineListStyle.layoutOf(context) == .spacious) {
+      // No row fill here: on the panel the tick alone marks the choice, as
+      // the design system's radio rows do.
+      return Semantics(
+        selected: isSelected,
+        child: DivineListItem(
+          title: title,
+          titleColor: colors.onSurface,
+          subtitle: subtitle,
+          leading: leadingIcon == null
+              ? null
+              : DivineIcon(icon: leadingIcon!, color: colors.onSurfaceVariant),
+          trailing: isSelected
+              ? DivineIcon(
+                  icon: DivineIconName.check,
+                  color: colors.accentPositive,
+                )
+              : null,
+          onTap: onTap,
+        ),
+      );
+    }
     return ListTile(
       selected: isSelected,
       selectedTileColor: colors.surfaceContainer,

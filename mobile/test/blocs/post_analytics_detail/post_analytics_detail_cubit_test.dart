@@ -103,6 +103,12 @@ void main() {
       repository = _MockCreatorAnalyticsRepository();
       liveActivity = _MockPostLiveActivityRepository();
       now = _postedAt.add(const Duration(minutes: 30));
+      when(
+        () => repository.fetchLatestEventId(any()),
+      ).thenAnswer((_) async => null);
+      when(
+        () => liveActivity.coordinateForEvent(any()),
+      ).thenAnswer((_) async => null);
     });
 
     void stubActivity({DateTime? postedAt, bool running = false}) {
@@ -261,6 +267,42 @@ void main() {
         expect: () => [
           _state(status: PostAnalyticsDetailStatus.ready, videoId: _editedId),
         ],
+      );
+
+      blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
+        'finds an edited post in stats rows that carry no address',
+        setUp: () {
+          stubActivity();
+          stubFetch([
+            _video(id: _otherOwner, vineId: null, views: 9),
+            _video(id: _editedId, vineId: null, views: 3),
+          ]);
+          when(
+            () => repository.fetchLatestEventId(_coordinate),
+          ).thenAnswer((_) async => _editedId);
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          _state(status: PostAnalyticsDetailStatus.ready, videoId: _editedId),
+        ],
+      );
+
+      blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
+        'reports a failure, not a missing post, when the newest id is unknown',
+        setUp: () {
+          stubActivity();
+          stubFetch([_video(id: _editedId, vineId: null, views: 3)]);
+          when(() => repository.fetchLatestEventId(_coordinate)).thenThrow(
+            const CreatorAnalyticsLoadException(
+              CreatorAnalyticsFailureKind.connectionIssue,
+            ),
+          );
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        expect: () => [_state(status: PostAnalyticsDetailStatus.couldNotLoad)],
+        errors: () => [isA<CreatorAnalyticsLoadException>()],
       );
 
       blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
@@ -592,6 +634,31 @@ void main() {
           expect(async.pendingTimers, isEmpty);
         });
       });
+    });
+
+    group('stats rows without an address', () {
+      blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
+        'takes the address from the activity, so Stop still shows',
+        setUp: () {
+          stubActivity(postedAt: _postedAt, running: true);
+          when(
+            () => liveActivity.coordinateForEvent(_videoId),
+          ).thenAnswer((_) async => _coordinate);
+        },
+        build: () => buildCubit(
+          coordinate: null,
+          initialPerformance: VideoPerformance.fromVideo(
+            _video(vineId: null, views: 3),
+          ),
+        ),
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          _state(
+            status: PostAnalyticsDetailStatus.ready,
+            liveActivityRunning: isTrue,
+          ).having((s) => s.coordinate, 'coordinate', _coordinate),
+        ],
+      );
     });
 
     group('retry', () {

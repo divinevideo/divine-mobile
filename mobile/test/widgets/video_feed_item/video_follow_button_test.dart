@@ -67,8 +67,24 @@ void main() {
         await tester.pumpWidget(createTestWidget(pubkey: validPubkey('other')));
         await tester.pump();
 
-        // Button uses SVG icons now - find by SvgPicture widget
-        expect(find.byType(SvgPicture), findsOneWidget);
+        final glyph = find.descendant(
+          of: find.byType(DivineFollowButton),
+          matching: find.byType(ShadowedDivineIcon),
+        );
+        expect(
+          tester.widget<ShadowedDivineIcon>(glyph).icon,
+          DivineIconName.followPlus,
+        );
+        // A cold badge draws the SVG while the cache prepares its bitmap.
+        expect(
+          find.descendant(
+            of: glyph,
+            matching: find.byWidgetPredicate(
+              (w) => w is SvgPicture || (w is RawImage && w.image != null),
+            ),
+          ),
+          findsOneWidget,
+        );
         expect(find.byType(GestureDetector), findsOneWidget);
       });
 
@@ -100,7 +116,7 @@ void main() {
         await tester.pump();
 
         // No button at all when following — the affordance disappears.
-        expect(find.byType(SvgPicture), findsNothing);
+        expect(find.byType(DivineFollowButton), findsNothing);
         expect(find.byType(GestureDetector), findsNothing);
         expect(find.bySemanticsLabel('Follow'), findsNothing);
         expect(find.bySemanticsLabel('Following'), findsNothing);
@@ -350,7 +366,6 @@ void main() {
         final mockBlocklist = _MockContentBlocklistRepository();
         when(() => mockBlocklist.hasBlockedUs(authorPubkey)).thenReturn(true);
         when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
-        when(() => mockBlocklist.isFollowSevered(any())).thenReturn(false);
         when(() => mockBlocklist.currentState).thenReturn(
           ContentPolicyState(
             currentUserPubkey: 'b' * 64,
@@ -380,7 +395,7 @@ void main() {
 
         // Absence, not a disabled state — no view, no icon, no tooltip.
         expect(find.byType(VideoFollowButtonView), findsNothing);
-        expect(find.byType(SvgPicture), findsNothing);
+        expect(find.byType(DivineFollowButton), findsNothing);
         expect(find.byType(Tooltip), findsNothing);
       },
     );
@@ -392,7 +407,6 @@ void main() {
       final mockBlocklist = _MockContentBlocklistRepository();
       when(() => mockBlocklist.hasBlockedUs(any())).thenReturn(false);
       when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
-      when(() => mockBlocklist.isFollowSevered(any())).thenReturn(false);
       when(
         () => mockBlocklist.currentState,
       ).thenReturn(ContentPolicyState.empty());
@@ -424,7 +438,6 @@ void main() {
       final mock = _MockContentBlocklistRepository();
       when(() => mock.hasBlockedUs(authorPubkey)).thenReturn(blocksUs);
       when(() => mock.isBlocked(any())).thenReturn(false);
-      when(() => mock.isFollowSevered(any())).thenReturn(false);
       when(() => mock.currentState).thenReturn(
         ContentPolicyState(
           currentUserPubkey: 'b' * 64,
@@ -543,7 +556,6 @@ void main() {
       final mockBlocklist = _MockContentBlocklistRepository();
       when(() => mockBlocklist.hasBlockedUs(any())).thenReturn(false);
       when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
-      when(() => mockBlocklist.isFollowSevered(any())).thenReturn(false);
       when(
         () => mockBlocklist.currentState,
       ).thenReturn(ContentPolicyState.empty());

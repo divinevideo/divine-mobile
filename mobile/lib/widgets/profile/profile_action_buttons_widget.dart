@@ -7,13 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/notify_bell/notify_bell_cubit.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/wallet/widgets/zap_profile_action.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
 import 'package:openvine/widgets/profile/profile_notify_bell_button.dart';
@@ -71,15 +74,21 @@ class ProfileActionButtons extends ConsumerWidget {
     final notifySubscriptions = ref.watch(
       notifySubscriptionsRepositoryProvider,
     );
-    final nostrClient = ref.watch(nostrServiceProvider);
-    // Empty rather than null when no signer is attached (the placeholder
-    // LocalKeySigner), so signed-out is an emptiness check.
-    final viewerPubkey = nostrClient.publicKey;
+    final viewerPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    // The bell reads the viewer's kind 30000 list and publishes its
+    // replacement, so it waits for a ready signer, not the identity alone.
+    final bellOwnerPubkey = ref.watch(
+      nostrSessionProvider.select(
+        (session) => session.isReadyForActiveClient ? session.pubkey : null,
+      ),
+    );
     // Off until divine-push-service delivers kind 34236 to d=notify
     // subscribers; until then the bell would publish a subscription that
     // never produces a notification.
     final canShowBell =
-        viewerPubkey.isNotEmpty &&
+        bellOwnerPubkey != null &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.newPostNotifications));
 
     // Watch blocklist version to trigger rebuilds when block/unblock occurs
@@ -87,20 +96,26 @@ class ProfileActionButtons extends ConsumerWidget {
 
     final isBlocked = contentBlocklistRepository.canUnblock(userIdHex);
     final canTargetUser = ref.watch(canTargetUserProvider(userIdHex));
+    final showZapButton =
+        kZapWalletCompiled &&
+        canTargetUser &&
+        !isBlocked &&
+        ref.watch(canSendZapsProvider);
 
     // Create MyFollowingBloc at this level so both the follow button
     // and the row ordering share the same optimistic state.
     //
-    // NotifyBellCubit is provided here too, above the follow-gated bell, so
-    // it survives the bell unmounting on unfollow and can still publish the
-    // teardown. Both are keyed on their repositories' identity so an auth
-    // flip rebuilds them instead of leaving a stale capture.
+    // NotifyBellCubit stays above the follow-gated bell and keeps watching
+    // subscriptions when the button unmounts. Key both providers on the
+    // target and their dependencies so profile and auth switches recreate them.
     return MultiBlocProvider(
       key: ValueKey((
+        userIdHex,
         followRepository,
         contentBlocklistRepository,
         notifySubscriptions,
         viewerPubkey,
+        bellOwnerPubkey,
         canShowBell,
       )),
       providers: [
@@ -111,12 +126,12 @@ class ProfileActionButtons extends ConsumerWidget {
             consumptionAnalytics: ref.read(consumptionAnalyticsTrackerProvider),
           )..add(const MyFollowingListLoadRequested()),
         ),
-        if (canShowBell)
+        if (bellOwnerPubkey != null && canShowBell)
           BlocProvider(
             create: (_) {
               final cubit = NotifyBellCubit(
                 repository: notifySubscriptions,
-                viewerPubkey: viewerPubkey,
+                viewerPubkey: bellOwnerPubkey,
                 creatorPubkey: userIdHex,
               );
               runDetached(
@@ -140,6 +155,7 @@ class ProfileActionButtons extends ConsumerWidget {
         onShareProfile: onShareProfile,
         onBlockedTap: onBlockedTap,
         canShowBell: canShowBell,
+        showZapButton: showZapButton,
       ),
     );
   }
@@ -209,6 +225,7 @@ class _OtherProfileButtons extends StatelessWidget {
     required this.onShareProfile,
     required this.onBlockedTap,
     required this.canShowBell,
+    required this.showZapButton,
   });
 
   final String userIdHex;
@@ -216,8 +233,11 @@ class _OtherProfileButtons extends StatelessWidget {
   final String? currentUserPubkey;
   final bool isBlocked;
 
-  /// Whether a [NotifyBellCubit] was provided (requires a signed-in viewer).
+  /// Whether a [NotifyBellCubit] was provided (requires a ready signer).
   final bool canShowBell;
+
+  /// Whether the Zap button is active for this build and viewer.
+  final bool showZapButton;
 
   /// Whether the UI may offer interactions targeting this user. False
   /// hides the follow and message affordances entirely — absence, never
@@ -280,6 +300,11 @@ class _OtherProfileButtons extends StatelessWidget {
               followButton,
             ] else
               const Spacer(),
+            if (kZapWalletCompiled && showZapButton)
+              ZapProfileAction(
+                recipientPubkey: userIdHex,
+                recipientDisplayName: displayName,
+              ),
             shareButton,
           ];
         } else {
@@ -298,6 +323,11 @@ class _OtherProfileButtons extends StatelessWidget {
                 ),
             ] else
               const Spacer(),
+            if (kZapWalletCompiled && showZapButton)
+              ZapProfileAction(
+                recipientPubkey: userIdHex,
+                recipientDisplayName: displayName,
+              ),
             shareButton,
           ];
         }

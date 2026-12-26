@@ -5,9 +5,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:models/models.dart';
+import 'package:people_lists_repository/src/nip51_people_list_codec.dart';
 import 'package:people_lists_repository/src/people_list_revision.dart';
 import 'package:people_lists_repository/src/people_list_search_result.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -54,6 +56,14 @@ class CachedPeopleListRecord {
 
   /// Whether this record can safely drive a complete replacement publish.
   bool get hasPublishSource => sourceTags != null && sourceContent != null;
+
+  /// Whether the NIP-40 expiration of the event this record came from has
+  /// been reached at [now]. A row without a source cannot tell, so it never
+  /// has.
+  bool hasExpiredAt(DateTime now) {
+    final tags = sourceTags;
+    return tags != null && Nip51PeopleListCodec.hasExpired(tags, now: now);
+  }
 }
 
 /// Local cache for kind 30000 people lists, scoped by owner pubkey.
@@ -102,8 +112,9 @@ class LocalPeopleListsCache {
     });
   }
 
-  /// Returns all non-tombstoned lists owned by [ownerPubkey], sorted by
-  /// `updatedAt` descending.
+  /// Returns all non-tombstoned, unexpired lists owned by [ownerPubkey],
+  /// sorted by `updatedAt` descending. A list whose NIP-40 expiration has
+  /// passed is left out: relays no longer serve it.
   ///
   /// Throws any error raised by the injected box opener (for example if the
   /// Hive box cannot be opened). Malformed individual rows are logged via
@@ -150,6 +161,11 @@ class LocalPeopleListsCache {
 
   /// Emits [collect] over the box immediately, then again after each box
   /// mutation whose key [affects] accepts.
+  ///
+  /// Ends when the box closes. Closing still delivers the mutations queued
+  /// before it, such as the deletion per row a cache repair's `clear()`
+  /// announces right before it deletes the box, so those are skipped: the
+  /// closed box can no longer be read.
   Stream<List<T>> _watch<T>({
     required bool Function(String key) affects,
     required List<T> Function(Box<dynamic> box) collect,
@@ -163,11 +179,18 @@ class LocalPeopleListsCache {
         final box = await _box();
         if (canceled || controller.isClosed) return;
         controller.add(collect(box));
-        subscription = box.watch().listen((event) {
-          final key = event.key;
-          if (key is! String || !affects(key)) return;
-          controller.add(collect(box));
-        });
+        subscription = box.watch().listen(
+          (event) {
+            final key = event.key;
+            if (key is! String || !affects(key) || !box.isOpen) return;
+            try {
+              controller.add(collect(box));
+            } on Object catch (error, stackTrace) {
+              controller.addError(error, stackTrace);
+            }
+          },
+          onDone: () => unawaited(controller.close()),
+        );
       } on Object catch (error, stackTrace) {
         if (!controller.isClosed) {
           controller.addError(error, stackTrace);
@@ -427,6 +450,7 @@ class LocalPeopleListsCache {
   }
 
   List<UserList> _collectLists(Box<dynamic> box, String ownerPubkey) {
+    final now = clock.now();
     final tombstones = <String, int>{};
     final records = <UserList>[];
 
@@ -456,6 +480,7 @@ class LocalPeopleListsCache {
           tombstoneMillis >= list.updatedAt.millisecondsSinceEpoch) {
         continue;
       }
+      if (record.hasExpiredAt(now)) continue;
       records.add(list);
     }
 

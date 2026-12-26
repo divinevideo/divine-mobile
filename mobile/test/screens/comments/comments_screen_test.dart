@@ -21,13 +21,15 @@ import 'package:openvine/blocs/comments/comment_reactions/comment_reactions_bloc
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/comments/comments_surface_performance_telemetry.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/comments/comments.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../builders/comment_builder.dart';
 import '../../helpers/test_helpers.dart';
@@ -125,6 +127,30 @@ void main() {
           parentCommentId: parentCommentId,
         ),
         isTrue,
+      );
+    });
+
+    test('allows text matching a pending sticker shortcode', () {
+      final pendingSticker = CommentBuilder()
+          .withId('pending_comment_1')
+          .withAuthorPubkey(authorPubkey)
+          .withContent(':balloon_dog:')
+          .withReplyToEventId(parentCommentId)
+          .build()
+          .copyWith(
+            emojiTags: [
+              DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+            ],
+          );
+
+      expect(
+        isDuplicatePendingReplySubmission(
+          comments: [pendingSticker],
+          content: ':balloon_dog:',
+          authorPubkey: authorPubkey,
+          parentCommentId: parentCommentId,
+        ),
+        isFalse,
       );
     });
 
@@ -453,6 +479,7 @@ void main() {
       VideoEvent? videoEvent,
       int? initialCommentCount,
       DraggableScrollableController? draggableController,
+      StickerData? pickedSticker,
     }) {
       if (listState != null) {
         when(() => mockListBloc.state).thenReturn(listState);
@@ -495,8 +522,9 @@ void main() {
         overrides: [
           authServiceProvider.overrideWithValue(mockAuthService),
           nostrSessionProvider.overrideWith(_SignedOutNostrSession.new),
-          isFeatureEnabledProvider(FeatureFlag.videoReplies)
-              .overrideWithValue(false),
+          dmStickerPickerProvider.overrideWithValue(
+            (_) async => pickedSticker,
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -754,11 +782,19 @@ void main() {
         expect(find.byType(CommentInput), findsOneWidget);
       });
 
-      testWidgets('renders Divider between header and list', (tester) async {
+      testWidgets('renders a Divider under the header and one above the '
+          'composer', (tester) async {
         await tester.pumpWidget(buildTestWidget());
         await tester.pump();
 
-        expect(find.byType(Divider), findsOneWidget);
+        expect(find.byType(Divider), findsNWidgets(2));
+        expect(
+          find.descendant(
+            of: find.byType(CommentInput),
+            matching: find.byType(Divider),
+          ),
+          findsOneWidget,
+        );
       });
     });
 
@@ -769,6 +805,139 @@ void main() {
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.text(l10n.commentsInputHint), findsOneWidget);
+      });
+
+      testWidgets('offers the record-video button while the draft is empty', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pump();
+        await _openComposerActions(tester);
+
+        expect(
+          find.bySemanticsIdentifier('record_video_comment_button'),
+          findsOneWidget,
+        );
+      });
+
+      group('a picked sticker', () {
+        const balloonDog = StickerData(
+          assetPath: 'assets/divine_stickers/balloon_dog.webp',
+          description: LocalizedText({'en': 'Balloon dog'}),
+          tags: [],
+          packData: StickerPackData.fallback,
+          animation: StickerAnimation(width: 512, height: 512),
+        );
+        final waiting = PendingCommentSticker(
+          content: ':balloon_dog:',
+          emojiTag: DmSticker.emojiTagFor(
+            DivineStickerName.balloonDog,
+            animated: true,
+          ),
+        );
+
+        testWidgets('waits in the field, moving as picked', (tester) async {
+          await tester.pumpWidget(buildTestWidget(pickedSticker: balloonDog));
+          await tester.pump();
+
+          await _openComposerActions(tester);
+          await tester.tap(
+            find.bySemanticsIdentifier('comment_sticker_button'),
+          );
+          await tester.pump();
+
+          final captured = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured;
+          final picked = captured.whereType<CommentStickerPicked>().single;
+          expect(picked.content, waiting.content);
+          expect(picked.emojiTag, waiting.emojiTag);
+          expect(captured.whereType<CommentSubmitted>(), isEmpty);
+        });
+
+        testWidgets('puts nothing in the field when the sheet is closed', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildTestWidget());
+          await tester.pump();
+
+          await _openComposerActions(tester);
+          await tester.tap(
+            find.bySemanticsIdentifier('comment_sticker_button'),
+          );
+          await tester.pump();
+
+          verifyNever(
+            () => mockComposerBloc.add(any(that: isA<CommentStickerPicked>())),
+          );
+        });
+
+        testWidgets('is sent with send', (tester) async {
+          await tester.pumpWidget(
+            buildTestWidget(
+              composerState: CommentComposerState(mainPendingSticker: waiting),
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+          await tester.pump();
+
+          final sent = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured.whereType<CommentSubmitted>().single;
+          expect(sent.parentCommentId, isNull);
+        });
+
+        testWidgets('is sent as a reply to the comment being answered', (
+          tester,
+        ) async {
+          final parent = CommentBuilder()
+              .withId(TestCommentIds.comment1Id)
+              .withAuthorPubkey(TestCommentIds.author1Pubkey)
+              .withContent('Parent comment')
+              .build();
+          await tester.pumpWidget(
+            buildTestWidget(
+              listState: CommentsListState(
+                rootEventId: testVideoEventId,
+                rootAuthorPubkey: testVideoAuthorPubkey,
+                status: CommentsStatus.success,
+                commentsById: {parent.id: parent},
+              ),
+              composerState: CommentComposerState(
+                activeReplyCommentId: TestCommentIds.comment1Id,
+                replyPendingSticker: waiting,
+              ),
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+          await tester.pump();
+
+          final sent = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured.whereType<CommentSubmitted>().single;
+          expect(sent.parentCommentId, TestCommentIds.comment1Id);
+          expect(sent.parentAuthorPubkey, TestCommentIds.author1Pubkey);
+        });
+
+        testWidgets('is taken out with its X', (tester) async {
+          await tester.pumpWidget(
+            buildTestWidget(
+              composerState: CommentComposerState(mainPendingSticker: waiting),
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.byType(ComposerRemoveButton));
+          await tester.pump();
+
+          verify(
+            () => mockComposerBloc.add(const CommentStickerRemoved()),
+          ).called(1);
+        });
       });
 
       testWidgets('adds CommentTextChanged on text entry', (tester) async {
@@ -782,6 +951,137 @@ void main() {
             verify(() => mockComposerBloc.add(captureAny())).captured.last
                 as CommentTextChanged;
         expect(captured.text, 'Test comment');
+      });
+
+      testWidgets('adds CommentTextChanged for an emoji from the panel', (
+        tester,
+      ) async {
+        // The panel reads its recently used emoji from preferences.
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pump();
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsIdentifier('dm_emoji_toggle_button'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('😀'));
+        await tester.pump();
+
+        // The bloc posts the text it was told about, so a pick it never
+        // heard of would be left out of the comment.
+        final captured =
+            verify(() => mockComposerBloc.add(captureAny())).captured.last
+                as CommentTextChanged;
+        expect(captured.text, '😀');
+      });
+
+      testWidgets('a delayed draft update preserves the active edit', (
+        tester,
+      ) async {
+        final states = StreamController<CommentComposerState>();
+        addTearDown(states.close);
+        whenListen(
+          mockComposerBloc,
+          states.stream,
+          initialState: const CommentComposerState(),
+        );
+        await tester.pumpWidget(buildTestWidget());
+        final field = find.byType(TextField);
+        await tester.enterText(field, 'Nice cl');
+
+        const latestEdit = TextEditingValue(
+          text: 'Nice clip',
+          selection: TextSelection.collapsed(offset: 8),
+          composing: TextRange(start: 5, end: 9),
+        );
+        tester.testTextInput.updateEditingValue(latestEdit);
+        final controller = tester.widget<TextField>(field).controller!;
+        expect(controller.value, latestEdit);
+
+        states.add(const CommentComposerState(mainInputText: 'Nice cl'));
+        await tester.pump();
+
+        expect(controller.value, latestEdit);
+        states.add(const CommentComposerState(mainInputText: 'Nice clip'));
+        await tester.pump();
+        expect(controller.value, latestEdit);
+      });
+
+      testWidgets('loads, clears and restores programmatic drafts', (
+        tester,
+      ) async {
+        final states = StreamController<CommentComposerState>();
+        addTearDown(states.close);
+        const draft = CommentComposerState(mainInputText: 'A draft');
+        whenListen(mockComposerBloc, states.stream, initialState: draft);
+        await tester.pumpWidget(buildTestWidget());
+        final controller = tester
+            .widget<TextField>(find.byType(TextField))
+            .controller!;
+        expect(controller.text, 'A draft');
+
+        final editing = draft.copyWith(
+          activeEditCommentId: TestCommentIds.comment1Id,
+          editInputText: 'An existing comment',
+          replaceDraft: true,
+        );
+        states.add(editing);
+        await tester.pump();
+        expect(controller.text, 'An existing comment');
+
+        final composing = editing.clearEditMode();
+        states.add(composing);
+        await tester.pump();
+        expect(controller.text, 'A draft');
+
+        final cleared = composing.copyWith(
+          mainInputText: '',
+          replaceDraft: true,
+        );
+        states.add(cleared);
+        await tester.pump();
+        expect(controller.text, isEmpty);
+
+        states.add(
+          cleared.copyWith(mainInputText: 'A draft', replaceDraft: true),
+        );
+        await tester.pump();
+        expect(controller.text, 'A draft');
+        expect(controller.selection, const TextSelection.collapsed(offset: 7));
+      });
+
+      testWidgets('rewriting a hidden draft leaves the field alone', (
+        tester,
+      ) async {
+        final states = StreamController<CommentComposerState>();
+        addTearDown(states.close);
+        whenListen(
+          mockComposerBloc,
+          states.stream,
+          initialState: const CommentComposerState(),
+        );
+        await tester.pumpWidget(buildTestWidget());
+        final field = find.byType(TextField);
+        await tester.enterText(field, 'Nice clip');
+        final controller = tester.widget<TextField>(field).controller!;
+        expect(controller.text, 'Nice clip');
+
+        // The bloc's copy lags the field by a keystroke on purpose.
+        states.add(const CommentComposerState(mainInputText: 'Nice cl'));
+        await tester.pump();
+        // A failed reply then rolls back its hidden draft.
+        states.add(
+          const CommentComposerState(
+            mainInputText: 'Nice cl',
+            replyInputText: 'old reply',
+            draftRevision: 1,
+          ),
+        );
+        await tester.pump();
+
+        expect(controller.text, 'Nice clip');
+        expect(controller.selection, const TextSelection.collapsed(offset: 9));
       });
 
       testWidgets('expands sheet to max when the composer gains focus', (
@@ -820,15 +1120,46 @@ void main() {
         // chrome + composer + keyboard padding inside the visible region;
         // button presence alone wouldn't prove that.
         expect(draggableController.size, closeTo(0.93, 0.001));
-        // The keyboard-dismiss affordance is focus-gated, so its presence
-        // confirms focus actually took effect (not just that a node exists).
-        expect(
-          find.bySemanticsIdentifier('hide_comment_keyboard_button'),
-          findsOneWidget,
-        );
+        // The keyboard is up, so focus actually took effect (not just that
+        // a node exists).
+        expect(tester.testTextInput.isVisible, isTrue);
         // Draft text survives the focus-driven expand.
         expect(find.text('ready to send'), findsOneWidget);
       });
+
+      // An empty or still-loading list has no comment rows, and the sheet
+      // only grows while a scroll view holds its controller.
+      for (final (name, status) in [
+        ('has no comments', CommentsStatus.success),
+        ('is still loading', CommentsStatus.loading),
+        ('failed to load', CommentsStatus.failure),
+      ]) {
+        testWidgets('expands sheet to max on focus when the list $name', (
+          tester,
+        ) async {
+          final draggableController = DraggableScrollableController();
+          addTearDown(draggableController.dispose);
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              draggableController: draggableController,
+              listState: CommentsListState(
+                rootEventId: testVideoEventId,
+                rootAuthorPubkey: testVideoAuthorPubkey,
+                status: status,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(draggableController.size, 0.7);
+
+          await tester.tap(find.byType(TextField).first);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(draggableController.size, closeTo(0.93, 0.001));
+        });
+      }
 
       testWidgets('keeps focused composer from settling below safe snap size', (
         tester,
@@ -912,30 +1243,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(draggableController.size, closeTo(0.93, 0.001));
       });
-
-      testWidgets('hide keyboard keeps draft text available', (tester) async {
-        final draggableController = DraggableScrollableController();
-        addTearDown(draggableController.dispose);
-
-        await tester.pumpWidget(
-          buildTestWidget(draggableController: draggableController),
-        );
-        await tester.pump();
-
-        await tester.enterText(find.byType(TextField).first, 'draft reply');
-        await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.bySemanticsIdentifier('hide_comment_keyboard_button'),
-        );
-        await tester.pump();
-
-        expect(find.text('draft reply'), findsOneWidget);
-        expect(
-          find.bySemanticsIdentifier('hide_comment_keyboard_button'),
-          findsNothing,
-        );
-      });
     });
 
     group('reply toggling', () {
@@ -998,6 +1305,156 @@ void main() {
           findsOneWidget,
         );
         expect(_divineIcon(DivineIconName.x), findsWidgets);
+      });
+
+      testWidgets('swaps the field to the reply draft and back', (
+        tester,
+      ) async {
+        final states = StreamController<CommentComposerState>();
+        addTearDown(states.close);
+        const draft = CommentComposerState(mainInputText: 'A draft');
+        whenListen(mockComposerBloc, states.stream, initialState: draft);
+        await tester.pumpWidget(buildTestWidget());
+        final controller = tester
+            .widget<TextField>(find.byType(TextField))
+            .controller!;
+        expect(controller.text, 'A draft');
+
+        final replying = draft.copyWith(
+          activeReplyCommentId: TestCommentIds.comment1Id,
+          replyInputText: '',
+        );
+        states.add(replying);
+        await tester.pump();
+        expect(controller.text, isEmpty);
+
+        states.add(replying.clearActiveReply());
+        await tester.pump();
+        expect(controller.text, 'A draft');
+      });
+
+      testWidgets('keeps the edit draft when Reply is tapped while editing', (
+        tester,
+      ) async {
+        final states = StreamController<CommentComposerState>();
+        addTearDown(states.close);
+        const editing = CommentComposerState(
+          activeEditCommentId: TestCommentIds.comment1Id,
+          editInputText: 'Fixed typo',
+        );
+        whenListen(mockComposerBloc, states.stream, initialState: editing);
+        await tester.pumpWidget(buildTestWidget());
+        final field = find.byType(TextField);
+        await tester.showKeyboard(field);
+        const midEdit = TextEditingValue(
+          text: 'Fixed typo',
+          selection: TextSelection.collapsed(offset: 5),
+        );
+        tester.testTextInput.updateEditingValue(midEdit);
+        final controller = tester.widget<TextField>(field).controller!;
+        expect(controller.value, midEdit);
+
+        states.add(
+          editing.copyWith(
+            activeReplyCommentId: TestCommentIds.comment2Id,
+            replyInputText: '',
+          ),
+        );
+        await tester.pump();
+
+        expect(controller.value, midEdit);
+      });
+
+      testWidgets('send replies when its comment is still in the list', (
+        tester,
+      ) async {
+        final parent = CommentBuilder()
+            .withId(TestCommentIds.comment1Id)
+            .withAuthorPubkey(TestCommentIds.author1Pubkey)
+            .withContent('Parent comment')
+            .build();
+        await tester.pumpWidget(
+          buildTestWidget(
+            listState: CommentsListState(
+              rootEventId: testVideoEventId,
+              rootAuthorPubkey: testVideoAuthorPubkey,
+              status: CommentsStatus.success,
+              commentsById: {parent.id: parent},
+            ),
+            composerState: const CommentComposerState(
+              activeReplyCommentId: TestCommentIds.comment1Id,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'hi');
+        await _openComposerActions(tester);
+
+        await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+        await tester.pump();
+
+        final sent = verify(() => mockComposerBloc.add(captureAny())).captured;
+        final submitted = sent.whereType<CommentSubmitted>().single;
+        expect(submitted.parentCommentId, TestCommentIds.comment1Id);
+        expect(submitted.parentAuthorPubkey, TestCommentIds.author1Pubkey);
+        expect(sent.whereType<CommentReplyToggled>(), isEmpty);
+      });
+
+      testWidgets('send cancels the reply when its comment has left the list', (
+        tester,
+      ) async {
+        final parent = CommentBuilder()
+            .withId(TestCommentIds.comment1Id)
+            .withAuthorPubkey(TestCommentIds.author1Pubkey)
+            .withContent('Parent comment')
+            .build();
+        final listStates = StreamController<CommentsListState>();
+        addTearDown(listStates.close);
+        whenListen(
+          mockListBloc,
+          listStates.stream,
+          initialState: CommentsListState(
+            rootEventId: testVideoEventId,
+            rootAuthorPubkey: testVideoAuthorPubkey,
+            status: CommentsStatus.success,
+            commentsById: {parent.id: parent},
+          ),
+        );
+        const replying = CommentComposerState(
+          activeReplyCommentId: TestCommentIds.comment1Id,
+        );
+        final composerStates = StreamController<CommentComposerState>();
+        addTearDown(composerStates.close);
+        whenListen(
+          mockComposerBloc,
+          composerStates.stream,
+          initialState: replying,
+        );
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pump();
+
+        // Its author deletes it, or the viewer blocks them, mid-reply.
+        listStates.add(
+          const CommentsListState(
+            rootEventId: testVideoEventId,
+            rootAuthorPubkey: testVideoAuthorPubkey,
+            status: CommentsStatus.success,
+          ),
+        );
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'hi');
+        composerStates.add(replying.copyWith(replyInputText: 'hi'));
+        await _openComposerActions(tester);
+
+        await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+        await tester.pump();
+
+        final sent = verify(() => mockComposerBloc.add(captureAny())).captured;
+        expect(
+          sent.whereType<CommentReplyToggled>().map((e) => e.commentId),
+          [TestCommentIds.comment1Id],
+        );
+        expect(sent.whereType<CommentSubmitted>(), isEmpty);
       });
     });
 
@@ -1428,4 +1885,12 @@ class _TestCommentsTitle extends StatelessWidget {
       },
     );
   }
+}
+
+/// Puts the cursor in the comment field and lets the row of actions under it
+/// finish sliding in.
+Future<void> _openComposerActions(WidgetTester tester) async {
+  await tester.tap(find.byType(TextField));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }

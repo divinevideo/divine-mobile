@@ -1,5 +1,9 @@
 export 'src/app_update_repository.dart';
+export 'src/in_app_updater.dart';
 export 'src/install_source_detector.dart';
 export 'src/models/install_source.dart';
 export 'src/models/update_check_result.dart';
+export 'src/models/update_device.dart';
+export 'src/required_update_repository.dart';
+export 'src/store_offer_checker.dart';
 export 'src/version_comparator.dart';

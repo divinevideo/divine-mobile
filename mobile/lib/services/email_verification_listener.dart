@@ -92,9 +92,12 @@ class EmailVerificationListener {
       // didUpdateWidget() fires and calls verifyEmail() for the token.
       // If the screen is freshly opened (standalone deep link), initState()
       // starts either auto-login or standard token verification.
+      // Re-encode the decoded token, or an `&` inside it becomes another
+      // query parameter on the route.
       final router = ref.read(goRouterProvider);
       router.go(
-        '${RoutePaths.emailVerification}?${AuthQueryParameters.token}=$token',
+        '${RoutePaths.emailVerification}?${AuthQueryParameters.token}='
+        '${Uri.encodeQueryComponent(token)}',
       );
     }
   }

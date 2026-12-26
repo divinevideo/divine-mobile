@@ -10,6 +10,21 @@ class AppLocalizationsMs extends AppLocalizations {
   AppLocalizationsMs([String locale = 'ms']) : super(locale);
 
   @override
+  String dmNotificationSwitchAccountPrompt(String account) {
+    return 'Tukar kepada $account untuk membuka mesej ini?';
+  }
+
+  @override
+  String get notificationSettingsDirectMessages => 'Mesej langsung';
+
+  @override
+  String get notificationSettingsDirectMessagesSubtitle =>
+      'Paparkan pemberitahuan tanpa nama pengirim atau kandungan mesej.';
+
+  @override
+  String get dmNotificationMessageUnavailable => 'Mesej ini tidak tersedia.';
+
+  @override
   String get devOptionsClipRecovery => 'Pemulihan klip';
 
   @override
@@ -278,30 +293,44 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilih data penggunaan yang anda kongsi';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALITIK';
+  String get privacySettingsAnalyticsSection => 'Analitik';
 
   @override
   String get privacySettingsShareUsage => 'Kongsi data penggunaan';
 
   @override
   String get privacySettingsShareUsageSubtitle =>
-      'Membantu kami melihat apa yang benar-benar digunakan orang. Jika anda matikan, data yang menunggu pada peranti ini dipadam.';
+      'Membantu kami melihat apa yang benar-benar digunakan orang. Jika anda matikan, data yang menunggu pada peranti ini dipadam. Laporan ranap tetap dihantar supaya kami boleh membaiki pepijat.';
 
   @override
   String get privacySettingsSaveFailed =>
       'Kami tidak dapat menyimpannya. Data penggunaan kekal dimatikan buat masa ini.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRASI';
+  String get privacySettingsMessagesSection => 'Mesej';
 
   @override
-  String get generalSettingsSectionViewing => 'TONTONAN';
+  String get privacySettingsTypingIndicators => 'Penunjuk menaip';
 
   @override
-  String get generalSettingsSectionCreating => 'PENCIPTAAN';
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Lihat apabila seseorang sedang menaip kepada anda. Setelah kemas kini membolehkan Divine berkongsinya, mereka juga akan nampak apabila anda sedang menaip.';
 
   @override
-  String get generalSettingsSectionApp => 'APLIKASI';
+  String get privacySettingsTypingSaveFailed =>
+      'Kami tidak dapat menyimpannya. Penunjuk menaip kekal seperti sebelumnya.';
+
+  @override
+  String get generalSettingsSectionIntegrations => 'Integrasi';
+
+  @override
+  String get generalSettingsSectionViewing => 'Tontonan';
+
+  @override
+  String get generalSettingsSectionCreating => 'Penciptaan';
+
+  @override
+  String get generalSettingsSectionApp => 'Aplikasi';
 
   @override
   String get appearanceSettingsTitle => 'Rupa';
@@ -449,36 +478,16 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get contentPreferencesAudioInputDevice => 'Peranti Input Audio';
-
-  @override
-  String get contentPreferencesAutoRecommended => 'Auto (disyorkan)';
-
-  @override
-  String get contentPreferencesAutoSelectsBest =>
-      'Memilih mikrofon terbaik secara automatik';
-
-  @override
-  String get contentPreferencesSelectAudioInput => 'Pilih Input Audio';
-
-  @override
-  String get contentPreferencesUnknownMicrophone => 'Mikrofon Tidak Diketahui';
-
-  @override
-  String get contentFiltersAdultContent => 'KANDUNGAN DEWASA';
+  String get contentFiltersAdultContent => 'Kandungan dewasa';
 
   @override
   String get contentFiltersViolenceGore => 'KEGANASAN & KEKEJAMAN';
 
   @override
-  String get contentFiltersSubstances => 'BAHAN TERKAWAL';
+  String get contentFiltersSubstances => 'Bahan terkawal';
 
   @override
-  String get contentFiltersOther => 'LAIN-LAIN';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Sahkan umur anda dalam tetapan Keselamatan & Privasi untuk membuka kunci penapis kandungan dewasa';
+  String get contentFiltersOther => 'Lain-lain';
 
   @override
   String get contentFiltersShow => 'Tunjuk';
@@ -488,6 +497,28 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Tapis Keluar';
+
+  @override
+  String get contentFiltersShowDescription => 'Dimainkan seperti biasa';
+
+  @override
+  String get contentFiltersWarnDescription => 'Tanya anda dahulu';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Tidak pernah muncul';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Sahkan anda berumur 18 tahun ke atas';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ini membuka kunci penapis yang bertanda kunci.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Buka $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Akaun ini tidak tersedia';
@@ -591,6 +622,19 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileCollaboratorInviteRetryingAction => 'Sedang mencuba semula';
+
+  @override
+  String get profileSaveFailedTitle => 'Perubahan profil anda tidak dihantar';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Kami menyimpannya. Cuba semula untuk menghantarnya sekarang.';
+
+  @override
+  String get profileSaveRetryAction => 'Cuba Semula';
+
+  @override
+  String get profileSaveRetryingAction => 'Sedang mencuba semula';
 
   @override
   String get profileCollaboratorInviteRetryUnavailable =>
@@ -707,6 +751,26 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'Berikan lencana';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Sejak lawatan terakhir anda, $days hari lalu',
+      one: 'Sejak lawatan terakhir anda, semalam',
+      zero: 'Sejak lawatan terakhir anda, hari ini',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Berikan lencana kepada $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Tambah $displayName ke senarai';
   }
@@ -799,6 +863,21 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => 'Belum ada video';
+
+  @override
+  String get profileVideoSearchLabel => 'Cari video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Cari dalam video anda';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Cari dalam video $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Temui mana-mana video melalui tajuk, keterangan atau tanda pagarnya.';
 
   @override
   String get profileNoVideosOwnSubtitle =>
@@ -1058,7 +1137,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Gunakan huruf, nombor atau tanda sempang. Nama pengguna anda menjadi alamat divine.video. Gunakan nama paparan untuk ruang atau simbol.';
+      'Gunakan huruf (a-z), nombor dan tanda sempang sahaja: ini akan menjadi alamat web anda, namaanda.divine.video. Ruang dan simbol boleh digunakan dalam Nama Paparan.';
 
   @override
   String get profileSetupSaveButton => 'Simpan';
@@ -1193,7 +1272,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Hanya huruf, nombor dan sempang dibenarkan';
+      'Hanya huruf (a-z), nombor dan tanda sempang dibenarkan';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1243,6 +1322,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Guna alamat NIP-05 anda sendiri';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Nama seperti anda@domainanda.com yang merujuk kepada akaun Nostr anda. Tiada domain sendiri? Langkau sahaja: nama pengguna divine.video anda sudah memadai.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Alamat NIP-05';
@@ -1327,7 +1410,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get nostrInfoNsecWarning => 'sentiasa rahsiakannya!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nama pengguna Nostr:';
+  String get nostrInfoUsernameLabel => 'Nama pengguna Nostr (alamat NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1367,7 +1450,13 @@ class AppLocalizationsMs extends AppLocalizations {
   String get exploreTabClassics => 'Klasik';
 
   @override
+  String get exploreTabLatest => 'Terkini';
+
+  @override
   String get exploreTabNew => 'Baharu';
+
+  @override
+  String get exploreTabNewDiviners => 'Diviners Baharu';
 
   @override
   String get exploreTabPopular => 'Popular';
@@ -1420,17 +1509,6 @@ class AppLocalizationsMs extends AppLocalizations {
       one: '1 video baharu',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'video',
-      one: 'video',
-    );
-    return 'Muatkan $count $_temp0 baharu';
   }
 
   @override
@@ -1665,9 +1743,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get communitySuggestAlready => 'Anda mencadangkan ini';
 
   @override
-  String get communitySuggestActionLabel => 'Kelaskan';
-
-  @override
   String get videoErrorNotFound => 'Video tidak ditemui';
 
   @override
@@ -1739,6 +1814,16 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoDetailNotFoundBody =>
       'Mungkin ia dipadam, di luar capaian, atau disembunyikan oleh tetapan anda.';
+
+  @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
 
   @override
   String get databaseCorruptionTitle => 'Data setempat anda bercelaru';
@@ -1814,51 +1899,8 @@ class AppLocalizationsMs extends AppLocalizations {
   String get shareVideoLabel => 'Kongsi video';
 
   @override
-  String sharePostSharedWith(String recipientName) {
-    return 'Siaran dikongsi dengan $recipientName';
-  }
-
-  @override
-  String sharePostSharedWithCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Siaran dikongsi dengan $count orang',
-      one: 'Siaran dikongsi dengan $count orang',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String shareStillTryingToSendTo(String recipientName) {
-    return 'Masih cuba menghantar kepada $recipientName';
-  }
-
-  @override
-  String shareStillTryingToSendToCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Masih cuba menghantar kepada $count orang',
-      one: 'Masih cuba menghantar kepada $count orang',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String shareCouldNotSendTo(String recipientName) {
     return 'Tidak dapat menghantar kepada $recipientName';
-  }
-
-  @override
-  String shareCouldNotSendToCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Tidak dapat menghantar kepada $count orang',
-      one: 'Tidak dapat menghantar kepada $count orang',
-    );
-    return '$_temp0';
   }
 
   @override
@@ -1894,12 +1936,34 @@ class AppLocalizationsMs extends AppLocalizations {
   String get shareFindPeopleMultiline => 'Cari\norang';
 
   @override
+  String get shareDeliveryFailed => 'Belum dapat dihantar';
+
+  @override
+  String shareDeliveryHeld(String name) {
+    return 'Akan dihantar apabila $name dapat dihubungi';
+  }
+
+  @override
+  String shareDeliveryForRecipient(String name, String status) {
+    return '$name — $status';
+  }
+
+  @override
   String get shareSent => 'Dihantar';
 
   @override
   String shareSelectedRecipientAnnouncement(String name) {
     return '$name dipilih';
   }
+
+  @override
+  String shareRecipientSendTo(String name) {
+    return 'Hantar kepada $name';
+  }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Ketik untuk menghantar. Tekan lama untuk menambah mesej.';
 
   @override
   String get shareMessageHint => 'Tambah mesej pilihan...';
@@ -1917,9 +1981,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoActionLikeLabel => 'Suka';
 
   @override
-  String get videoActionReplyLabel => 'Balas';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -1932,7 +1993,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoActionReport => 'Laporkan video';
 
   @override
-  String get videoActionEditLabel => 'Sunting';
+  String get videoActionSave => 'Simpan video';
 
   @override
   String get videoActionEdit => 'Sunting video';
@@ -2028,6 +2089,16 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Pelekat senarai main, membuka $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Pelekat cabaran, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Pelekat sebutan, membuka profil';
 
@@ -2051,6 +2122,17 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Pelekat balasan, membuka apa yang dibalas oleh video ini';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Pelekat kumpulan, menunjukkan siapa yang ada dalam video ini';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Dalam video ini';
+
+  @override
+  String get videoStickerCrewSheetEmpty =>
+      'Tiada sesiapa untuk dipaparkan di sini.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2079,6 +2161,53 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Sudah tiba masanya! Kira detik yang anda simpan baru sahaja tamat.';
+
+  @override
+  String get videoStickerRsvpButton => 'Saya hadir';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Anda hadir';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orang hadir',
+      one: '$count orang hadir',
+      zero: 'Belum ada yang hadir',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count orang hadir';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Saya hadir: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'Log masuk untuk beritahu anda akan hadir.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Menyertai acara tidak tersedia untuk akaun anda.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Tidak dihantar. Cuba lagi.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Anda hadir! Kami akan ingatkan anda apabila ia bermula.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Ia bermula sekarang. Anda kata anda akan hadir.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Jawapan betul';
@@ -2121,6 +2250,337 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoStickerAddYoursButton => 'Giliran anda';
+
+  @override
+  String get videoStickerAddYoursWatchSeries => 'Tonton siri ini';
+
+  @override
+  String videoStickerAddYoursWatchSeriesSemanticLabel(String prompt) {
+    return 'Tonton siri ini: $prompt';
+  }
+
+  @override
+  String videoSeriesChipEpisode(String episode, String total) {
+    return 'Ep $episode daripada $total';
+  }
+
+  @override
+  String videoSeriesChipSemanticLabel(
+    String seriesName,
+    String episode,
+    String total,
+  ) {
+    return 'Siri $seriesName, episod $episode daripada $total';
+  }
+
+  @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Ep $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Episod $episode';
+  }
+
+  @override
+  String get seriesStripLabel => 'Episod';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episod $episode, sudah ditonton';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episod $episode, sedang dimainkan';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episod $episode, belum ditonton';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episod $episode, baharu';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episod $episode, tidak tersedia';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episod',
+      one: '$formatted episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Halaman siri';
+
+  @override
+  String get seriesSheetPlaying => 'Sedang dimainkan';
+
+  @override
+  String get seriesSheetNew => 'Baharu';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tunjukkan semua episod';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Mula pada Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Mula dari Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Dapatkan pemberitahuan apabila episod $episode keluar';
+  }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'Kami akan maklumkan anda apabila episod baharu keluar.';
+
+  @override
+  String get seriesShelfTitle => 'Siri';
+
+  @override
+  String get seriesShelfSeeAll => 'Lihat semua';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Sehingga Ep $episode daripada $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Belum ada siri';
+
+  @override
+  String get exploreTabSeries => 'Siri';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Belum ada siri';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Apabila pencipta mula menyiarkan episod, siri mereka akan muncul di sini.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Siri tidak dapat dimuatkan';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Cuba lagi';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Memuatkan siri';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episod $episode, seterusnya';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
+  String get videoSeriesNotCreated =>
+      'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get videoSeriesPartTooShort =>
+      'Sebelum menyiarkan, pastikan setiap episod berdurasi sekurang-kurangnya setengah saat.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Siri 60s disiarkan serta-merta, jadi ia tidak boleh ada masa siaran. Tukar masa siaran kepada “Sekarang”.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Siri';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Pilih siri';
+
+  @override
+  String get videoMetadataSeriesNone => 'Tiada';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · disiarkan sebagai Ep $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Siri tanpa tajuk';
+
+  @override
+  String get videoSeriesPickerTitle => 'Tambah ke siri';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'video ini menjadi Ep $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'akan menjadi Ep $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Tiada siri';
+
+  @override
+  String get seriesAddEpisodesAction => 'Tambah episod';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Ketik video mengikut susunan yang anda mahu dimainkan.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Tambah $count episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episod ditambah',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video tidak dapat ditambah. Cuba lagi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Tiada video lain untuk ditambah';
+
+  @override
+  String get seriesCreateNext => 'Seterusnya';
+
+  @override
+  String get seriesCreateSkip => 'Langkau';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Tambah episod kemudian?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Siri kosong tidak muncul di Terokai atau profil awam anda. Sesiapa yang mempunyai pautan boleh membukanya.';
+
+  @override
+  String get seriesManageEpisodesTitle => 'Urus episod';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Tiada episod lagi';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Episod dikemas kini';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Tidak dapat menyimpan perubahan anda. Cuba lagi.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Disiarkan pada $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Alih keluar episod $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Alih keluar episod $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Episod ini keluar daripada siri apabila anda menyimpan. Videonya tidak akan dipadam.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Alih keluar';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Alihkan ke siri ini?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count video ialah episod siri lain. Video akan dikeluarkan daripada siri itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Alihkan';
+
+  @override
+  String get videoSeriesNewSeries => 'Siri baharu';
+
+  @override
+  String get videoSeriesNameLabel => 'Nama siri';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Tag episod';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Episod baharu bermula dengan tag ini. Anda masih boleh menukarnya pada setiap siaran.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2292,15 +2752,15 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Isyarat ini datang daripada kamera dan daripada fail video itu sendiri. Lebih banyak yang dibawa sesebuah video, lebih banyak yang boleh kami buktikan tentang asalnya.';
+      'Tanda semak menunjukkan bukti yang tersedia. Tanda semak sahaja tidak bermakna bukti itu telah disahkan.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Sistem pengendalian telefon menjamin apl yang merakam ini. Bukti kukuh bahawa ia datang daripada kamera, bukan fail yang dimuat naik seseorang.';
+      'Pengesahan peranti yang sah boleh menunjukkan bahawa apl Divine yang tulen mengendalikan fail ini. Ia tidak menunjukkan cara rakaman itu diambil.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video ditandatangani secara kriptografi pada saat ia dirakam. Ubah satu bingkai selepas itu, tandatangan akan rosak.';
+      'Tandatangan PGP yang sah membantu memastikan video yang sudah siap tidak berubah sejak ditandatangani.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2308,11 +2768,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Rekod ProofMode penuh: cap jari fail, cap masa dan konteks rakaman, disatukan dengan video.';
+      'Rekod ProofMode yang diterbitkan bersama video: cap jari fail dan bukti yang disertakan dengannya.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Pemeriksaan yang tiada tidak menjadikan video itu palsu. Klip lama dan muat naik memang tidak pernah ada — ia cuma bermakna kami tidak dapat membuktikan bahagian itu.';
+      'Pemeriksaan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -2330,6 +2790,32 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Disiarkan semula oleh';
+
+  @override
+  String get metadataInListsLabel => 'Dalam senarai';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lagi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Lihat semua';
+
+  @override
+  String get videoListsTitle => 'Senarai dengan video ini';
+
+  @override
+  String get videoListsEmpty => 'Tiada senarai awam ditemui';
+
+  @override
+  String get videoListsIncomplete =>
+      'Memaparkan senarai yang dikemas kini terkini.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -2808,7 +3294,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya.';
+      'Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya. Senarai yang anda simpan tanpanya tidak dipaparkan dalam Terokai.';
 
   @override
   String get nostrSettingsMoveAccount => 'Alihkan akaun anda';
@@ -3017,6 +3503,23 @@ class AppLocalizationsMs extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Tetapkan semula kepada lalai';
 
   @override
+  String get notificationSettingsDelivery => 'Penghantaran';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Serta-merta';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Setiap pemberitahuan, sebaik sahaja ia berlaku';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Ringkasan';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Kurang ping: kami himpunkan sukaan dan siaran semula, dan senyap pada waktu malam';
+
+  @override
   String get notificationSettingsTypes => 'Jenis Pemberitahuan';
 
   @override
@@ -3118,13 +3621,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sembunyikan video yang disampaikan daripada hos media lain';
 
   @override
-  String get safetySettingsModeration => 'KESSEDERHANAAN';
+  String get safetySettingsModeration => 'Kessederhanaan';
 
   @override
-  String get safetySettingsBlockedUsers => 'PENGGUNA DISEKAT';
+  String get safetySettingsBlockedUsers => 'Pengguna disekat';
 
   @override
-  String get safetySettingsAgeVerification => 'PENGESAHAN UMUR';
+  String get safetySettingsAgeVerification => 'Pengesahan umur';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -3135,7 +3638,25 @@ class AppLocalizationsMs extends AppLocalizations {
       'Diperlukan untuk melihat kandungan dewasa';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Membuka kunci penapis alkohol, tembakau, dadah, bahasa kasar dan perjudian. Tetapan kandungan NSFW diuruskan di divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Dikunci untuk akaun anda';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Akaun anda belum disahkan, jadi tetapan ini ditangguhkan buat sementara.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Cuba lagi';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Menyemak...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Akaun anda tidak dapat disemak sekarang. Cuba lagi sebentar nanti.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -3224,6 +3745,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => 'Data Tontonan';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      'Hanya video terbaharu anda dikira di sini. Video yang lebih lama tidak dimuatkan.';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -3477,6 +4002,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get authSignInDifferentAccount => 'Log masuk dengan akaun sedia ada';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Kunci ini sudah dipautkan kepada akaun Divine. Log masuk dengan e-mel anda untuk memulihkannya.';
+
+  @override
   String get authUseAnotherAccount => 'Guna akaun lain';
 
   @override
@@ -3493,14 +4022,11 @@ class AppLocalizationsMs extends AppLocalizations {
       'Log masuk di sini akan menyembunyikan draf dan klip itu';
 
   @override
-  String get authTermsPrefix =>
-      'Dengan memilih pilihan di bawah, anda mengesahkan bahawa anda berumur sekurang-kurangnya 16 tahun (atau telah melengkapkan ';
+  String get authWatchClassicsAsGuest => 'Tonton video klasik sebagai tetamu';
 
   @override
-  String get authTermsAgeAuthorizationCta => 'kebenaran umur Divine';
-
-  @override
-  String get authTermsAfterAgeAuthorization => ') dan bersetuju dengan ';
+  String get authTermsAgeConfirmation =>
+      'By selecting an option below, you confirm you are at least 16 years old and agree to the ';
 
   @override
   String get authTermsOfService => 'Terma Perkhidmatan';
@@ -3628,6 +4154,48 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'Sesuatu telah berlaku. Sila cuba lagi.';
+
+  @override
+  String get authContinueWithApple => 'Teruskan dengan Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Teruskan dengan Google';
+
+  @override
+  String get authContinueWithNostr => 'Teruskan dengan Nostr';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Pilihan log masuk ini tidak tersedia pada peranti ini.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Semak e-mel anda';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Kami baru sahaja menghantar kod ke e-mel anda untuk mengesahkan alamat ini milik anda. Masukkan kod itu untuk melengkapkan log masuk. Kod sah selama 5 minit.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Teruskan';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Kod itu tidak berfungsi atau sudah tamat tempoh. Semak semula, atau kembali dan mula semula.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'E-mel ini sudah mempunyai akaun Divine. Log masuk dengan e-mel dan kata laluan anda.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Kami memerlukan e-mel anda untuk menyediakan akaun anda. Kongsikannya semasa log masuk, atau gunakan e-mel dan kata laluan.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'E-mel ini belum disahkan. Sahkan dahulu dengan Google atau Apple, kemudian cuba lagi.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -3967,9 +4535,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Simpan dengan Tera Air';
 
   @override
-  String get dmAttachVideo => 'Lampirkan video';
-
-  @override
   String get dmVideoUnavailable => 'Tidak dapat membuka video ini';
 
   @override
@@ -3977,6 +4542,22 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Tidak dapat menghantar video';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Sambungan anda terputus semasa menghantar. Cuba lagi.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Sambungan anda terputus semasa menghantar draf. Cuba lagi.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Pelayan kami menghadapi masalah. Cuba lagi sebentar lagi.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Pelayan kami menghadapi masalah semasa menghantar draf. Cuba lagi sebentar lagi.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -3988,6 +4569,41 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video daripada galeri anda';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draf daripada pustaka anda';
+
+  @override
+  String get dmDraftPickerTitle => 'Tambah draf';
+
+  @override
+  String get dmComposerShowEmoji => 'Tunjukkan emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Tunjukkan papan kekunci';
+
+  @override
+  String get dmAttachRecordVideo => 'Rakam video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draf';
+
+  @override
+  String get dmAttachSticker => 'Tambah pelekat';
+
+  @override
+  String get dmSticker => 'Pelekat';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Pelekat: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mereka boleh guna apa yang anda hantar';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4044,8 +4660,18 @@ class AppLocalizationsMs extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gagal dihantar';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Kami tidak dapat mengesahkan klip ini dirakam dengan kamera Divine, jadi ia tidak boleh dihantar sebagai klip.';
+  String get dmClipNotVerifiedWarning =>
+      'Kami tidak dapat mengesahkan klip ini dirakam dengan kamera Divine, jadi mereka tidak boleh menambahkannya ke klip mereka.';
+
+  @override
+  String get dmClipSendAnyway => 'Hantar juga';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Satu klip tidak dapat disahkan. Buka sembang untuk menghantarnya juga.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip belum dihantar';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4103,6 +4729,25 @@ class AppLocalizationsMs extends AppLocalizations {
   String get remixStartFailed => 'Tidak dapat memulakan remix. Cuba lagi.';
 
   @override
+  String get remixNoCameraProofTitle => 'Bukti kamera tiada';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Kami tidak menemui bukti C2PA bahawa video ini dirakam dengan kamera Divine. Tanpa bukti itu, anda tidak boleh me-remix atau menambahnya ke klip anda.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Kami tidak menemui bukti C2PA bahawa klip ini dirakam dengan kamera Divine. Tanpa bukti itu, anda tidak boleh menggunakannya. Klip ini kekal dalam pustaka anda.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Kami tidak menemui bukti C2PA bahawa sebahagian klip ini dirakam dengan kamera Divine. Kami mengeluarkannya daripada pilihan anda. Klip-klip itu kekal dalam pustaka anda.';
+
+  @override
+  String get remixSettingSaveFailed =>
+      'Tetapan remix kamu tidak dapat dikemas kini. Cuba lagi.';
+
+  @override
   String get remixSettingAllowTitle =>
       'Benarkan orang lain me-remix video saya';
 
@@ -4140,6 +4785,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get shareSheetShareVia => 'Kongsi melalui';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON Acara';
 
   @override
@@ -4157,6 +4805,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get crosspostSheetSubtitle =>
       'Hantarnya ke platform anda yang bersambung. Penyiaran boleh mengambil masa beberapa minit.';
+
+  @override
+  String get crosspostStarted =>
+      'Menyiarkan ke platform lain di latar belakang.';
 
   @override
   String get crosspostSubmit => 'Siarkan silang';
@@ -4216,6 +4868,11 @@ class AppLocalizationsMs extends AppLocalizations {
   String get crosspostFailedGeneric => 'Siaran silang gagal.';
 
   @override
+  String crosspostPlatformFailure(String platform, String reason) {
+    return '$platform: $reason';
+  }
+
+  @override
   String get crosspostStillWorking =>
       'Masih bekerja. Anda boleh menutup ini — penyiaran berterusan di latar belakang.';
 
@@ -4270,6 +4927,12 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Menyimpan video tera air ke rol kamera anda...';
+
+  @override
+  String get instagramStoryShareOpening => 'Membuka Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Gagal berkongsi ke Instagram';
 
   @override
   String get shareMenuBookmarks => 'Penanda Buku';
@@ -4504,6 +5167,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Relay tidak menerima kemas kini. Cuba lagi sebentar lagi.';
 
   @override
+  String get videoUpdateErrorConcurrentEditsOverLimit =>
+      'Video ini telah diubah pada peranti lain dan kini mempunyai terlalu banyak tag atau kolaborator. Buka semula dan buang beberapa.';
+
+  @override
   String get videoUpdateErrorGeneric =>
       'Gagal mengemas kini video ini. Cuba lagi.';
 
@@ -4595,6 +5262,17 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get soundsNoSoundsFoundDescription => 'Cuba istilah carian lain';
+
+  @override
+  String soundsSearchResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bunyi ditemui',
+      zero: 'Tiada bunyi ditemui',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get soundsSavedToLibrary => 'Disimpan ke Bunyi';
@@ -4883,6 +5561,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tiada yang baharu daripada orang yang anda ikuti.\nCari lebih ramai pencipta yang anda suka dan ikuti mereka.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Anda sudah melihat semuanya.\nAnda telah menonton semua video daripada orang yang anda ikuti.';
+
+  @override
+  String get feedFollowingShowSeen => 'Tonton semula';
+
+  @override
   String get feedLatestEmpty =>
       'Belum ada video baharu.\nSemak semula tidak lama lagi.';
 
@@ -5047,9 +5732,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get navExploreClassics => 'Klasik';
-
-  @override
-  String get navExploreNewVideos => 'Video Baharu';
 
   @override
   String get navExploreTrending => 'Sedang Hangat';
@@ -5292,6 +5974,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kandungan tidak diingini atau berulang';
 
   @override
+  String get reportReasonImpersonation => 'Penyamaran identiti';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Berpura-pura menjadi orang lain';
+
+  @override
   String get reportReasonHarassment => 'Gangguan, Buli atau Ancaman';
 
   @override
@@ -5438,6 +6127,45 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get profileListsEmpty =>
       'Belum ada senarai. Buat satu untuk loop yang anda mahu simpan bersama.';
+
+  @override
+  String get seriesCoverLabel => 'Kulit';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pilih kulit';
+
+  @override
+  String get seriesEditInfoAction => 'Edit maklumat siri';
+
+  @override
+  String get seriesNameLabel => 'Nama Siri';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Benarkan orang lain melihat siri ini';
+
+  @override
+  String get seriesDeleteAction => 'Padam siri';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Padam siri?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ini mengalih keluar siri daripada relay. Video dalam siri tidak akan dipadam.';
+
+  @override
+  String get seriesDeleteFailed => 'Tidak dapat memadam siri';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Kulit yang anda pilih akan dialih keluar apabila anda menyimpan perubahan. Hanya anda boleh melihat senarai episod. Nama, keterangan dan tag kekal kelihatan.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Kulit yang anda pilih akan dialih keluar apabila anda menyimpan perubahan. Senarai episod akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan dan tag kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada.';
+
+  @override
+  String get seriesEditTitle => 'Edit siri';
 
   @override
   String get listEditTitle => 'Edit senarai';
@@ -5738,9 +6466,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get soundOriginalSound => 'Bunyi asal';
 
   @override
-  String get soundVideosUsingThisSound => 'Video menggunakan bunyi ini';
-
-  @override
   String get soundSourceVideo => 'Video sumber';
 
   @override
@@ -5796,9 +6521,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get soundCloseTooltip => 'Tutup';
-
-  @override
-  String get exploreNotExploreRoute => 'Bukan laluan terokai';
 
   @override
   String get legalTitle => 'Undang-undang';
@@ -6372,6 +7094,52 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxCollabInviteSentStatus => 'Jemputan dihantar';
 
   @override
+  String get inboxSharedVideoPreview => 'Berkongsi video';
+
+  @override
+  String get inboxFilePreviewFile => 'Menghantar fail';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Menghantar foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Menghantar video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Menghantar mesej audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mesej suara';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Mainkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePause => 'Jeda mesej suara';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Memuatkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Kedudukan dalam mesej suara';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position daripada $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesej suara ini tidak dapat dimuatkan. Ketik main untuk cuba semula.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Mesej suara ini tidak lagi tersedia.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Mesej suara ini tidak boleh dimainkan di sini.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Jemputan kolaborator';
 
   @override
@@ -6413,9 +7181,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tiada sesiapa membaca perbualan ini. Hantar mesej kepada Divine Moderation sebaliknya.';
 
   @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
-
-  @override
   String get dmDeleteRefusedMessage => 'Tidak dapat memadam untuk semua orang.';
 
   @override
@@ -6427,6 +7192,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dmFormerModerationAccountName => 'Akaun pemantauan terdahulu';
+
+  @override
+  String get dmNoteToSelfName => 'Saya';
 
   @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
@@ -6463,6 +7231,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Tidak dapat memuatkan mesej';
+
+  @override
+  String get dmConversationTyping => 'Sedang menaip…';
 
   @override
   String get dmMessageInputHint => 'Katakan sesuatu…';
@@ -6613,6 +7384,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Tidak dihantar kepada semua orang';
 
   @override
+  String get dmStatusNotSent => 'Tidak dihantar';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Tindakan perbualan';
 
   @override
@@ -6626,32 +7400,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count orang lain',
-    );
-    return '$name dan $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => 'Tunjuk tindakan perbualan';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Tajuk: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Cari...';
@@ -6789,6 +7538,19 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pasang Divine dari App Store untuk menambah kelayakan kandungan.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animasi tidak dimuat turun';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Kami tidak dapat memuat turun animasi untuk $names. Cuba lagi, atau teruskan dengan versi statik.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Guna versi statik';
+
+  @override
   String get videoMetadataGenerationFailed => 'Penjanaan gagal';
 
   @override
@@ -6834,6 +7596,46 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Draf dan klip disimpan pada peranti anda, jadi buka Divine pada telefon anda untuk mengurusnya.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Cara siri berfungsi';
+
+  @override
+  String get librarySeriesIntro =>
+      'Siri ialah koleksi video anda yang boleh ditonton oleh orang lain mengikut urutan.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nama dan penerangan siri anda boleh dilihat oleh semua orang walaupun sebelum anda menambah episod pertama.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pilih video yang telah anda siarkan mengikut susunan yang anda mahu video itu dimainkan. Jika anda mengalihkan video ke siri lain, video itu akan dikeluarkan daripada siri asal.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ketik siri untuk mengedit butirannya. Jika anda mengeluarkan episod daripada siri, video itu kekal pada profil anda.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Seret enam titik di sebelah episod untuk mengalihkannya, kemudian ketik tanda semak untuk menyimpan perubahan. Video pertama ialah episod 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Log masuk untuk mencipta dan mengurus siri.';
+
+  @override
+  String get librarySeriesEdit => 'Edit siri';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Tiada draf yang boleh ditambah';
+
+  @override
+  String get librarySeriesAddDrafts => 'Tambah draf';
 
   @override
   String get libraryTabDrafts => 'Draf';
@@ -7185,6 +7987,52 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get libraryDraftActionDuplicate => 'Duplikasi';
+
+  @override
+  String get libraryDraftActionConvertToClip => 'Tukar kepada klip';
+
+  @override
+  String get libraryDraftConvertingToClip => 'Menukar kepada klip...';
+
+  @override
+  String get libraryDraftConvertedToClipSnackbar => 'Draf ditukar kepada klip';
+
+  @override
+  String get libraryDraftConvertToClipFailedSnackbar => 'Gagal menukar draf';
+
+  @override
+  String get libraryDraftConvertOverlaysUnavailable =>
+      'Teks dan pelekat pada draf ini tidak dapat disediakan. Buka ia dalam penyunting, kemudian cuba lagi.';
+
+  @override
+  String get libraryDraftActionShare => 'Kongsi draf';
+
+  @override
+  String libraryDraftShareConfirm(String name) {
+    return 'Hantar draf yang boleh diedit kepada $name?';
+  }
+
+  @override
+  String get libraryDraftShareNotice =>
+      'Anda berkongsi klip asal dan sejarah suntingan. Penerima boleh melihat bahagian yang dipotong, menyunting salinannya, menyiarkannya atau menghantarnya semula.';
+
+  @override
+  String get libraryDraftShareFailed => 'Draf tidak dapat dihantar.';
+
+  @override
+  String get libraryDraftShareTooLarge => 'Draf terlalu besar untuk dihantar.';
+
+  @override
+  String get dmSharedDraft => 'Draf yang dikongsi';
+
+  @override
+  String get dmOpenDraft => 'Import dan edit';
+
+  @override
+  String get dmDraftImportFailed => 'Draf tidak dapat diimport.';
+
+  @override
+  String get libraryDraftSent => 'Draf dihantar';
 
   @override
   String get libraryDraftActionDelete => 'Padam draf';
@@ -7598,7 +8446,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Semak semula nanti untuk kandungan baharu';
 
   @override
-  String get newVideosTabEmptyTitle => 'Tiada video dalam Video Baharu';
+  String get newDivinersTabEmptyTitle => 'Tiada video dalam Diviners Baharu';
+
+  @override
+  String get latestVideosTabEmptyTitle => 'Tiada video dalam Terkini';
 
   @override
   String get popularVideosContextTitle => 'Video Popular';
@@ -7821,6 +8672,14 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String messageRequestGroupWantsToMessageYou(String messageText) {
+    return 'Kumpulan ini mahu menghantar mesej kepada anda, mereka telah menghantar $messageText.';
+  }
+
+  @override
+  String get messageRequestGroupMembersHeading => 'Dalam kumpulan ini';
+
+  @override
   String get deleteAccountAccountChanged =>
       'Anda menukar akaun, jadi tiada apa yang dipadam. Buka semula pemadaman untuk akaun yang mahu anda alih keluar.';
 
@@ -7961,7 +8820,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Ini menghantar permintaan pemadaman untuk akaun dan kandungan anda, memadam akaun Divine anda apabila boleh, dan melog keluar anda pada peranti ini. Sesetengah relay, klien dan indeks carian mungkin menyimpan salinan. Peranti lain yang dilog masuk kekal aktif sehingga anda mengalih keluar kunci di situ.';
+      'Ini menghantar permintaan pemadaman untuk akaun dan kandungan anda, memadam akaun Divine anda apabila boleh, dan melog keluar anda pada peranti ini. Sesetengah relay, klien dan indeks carian mungkin menyimpan salinan. Peranti lain yang dilog masuk kekal aktif sehingga anda mengalih keluar kunci di situ. Draf dan klip yang disimpan pada peranti ini untuk akaun ini akan dipadamkan.';
 
   @override
   String get findPeopleNoContacts =>
@@ -8097,6 +8956,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get publishErrorGeneric => 'Sesuatu telah berlaku. Sila cuba lagi.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Episod ini sudah disiarkan, tetapi belum ada dalam siri anda. Cuba lagi untuk menambahkannya.';
+
+  @override
   String get publishErrorRateLimited =>
       'Terlalu banyak muat naik sekarang. Tunggu sebentar dan cuba lagi.';
 
@@ -8119,6 +8982,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Akaun anda tidak boleh menyiarkan pelekat soalan, kerana jawapannya datang sebagai mesej peribadi. Alih keluar pelekat itu, kemudian siarkan semula.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Akaun anda tidak boleh menyiarkan pelekat acara. Alih keluar pelekat itu, kemudian siarkan semula.';
 
   @override
   String get publishErrorTooManyDetachedClips =>
@@ -8829,9 +9696,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get commentReplyToPrefix => 'Balas:';
 
   @override
-  String get commentHideKeyboard => 'Sembunyikan papan kekunci';
-
-  @override
   String get commentsErrorLoadFailed => 'Gagal memuatkan komen';
 
   @override
@@ -9001,6 +9865,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get cameraCouldNotStart => 'Tidak dapat memulakan kamera';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine hanya merakam dengan kamera Mac atau iPhone anda.\nJika anda ada MacBook, buka penutupnya. Jika tidak, dekatkan iPhone anda dan cuba lagi.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'Kamera belum tersedia pada platform ini.\nAnda masih boleh melayari dan menonton video.';
 
@@ -9101,21 +9969,16 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderDualCameraSwapLabel => 'Tukar kedudukan kamera';
 
   @override
+  String get videoRecorderDualCameraShapeHint =>
+      'Tukar antara potret dan segi empat sama';
+
+  @override
   String videoRecorderZoomLevelLabel(String zoom) {
     return 'Zum ke $zoom×';
   }
 
   @override
   String get videoRecorderToggleGridLabel => 'Togol grid';
-
-  @override
-  String get videoRecorderToggleGhostFrameLabel => 'Togol bingkai hantu';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Bingkai hantu didayakan';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Bingkai hantu dilumpuhkan';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -9244,6 +10107,23 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderRailGhostFrameLabel => 'Bingkai hantu';
 
   @override
+  String get videoRecorderGhostFrameOff => 'Mati';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Rakaman terakhir';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Lihat di mana rakaman terakhir anda berakhir dan sambung tepat dari situ.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Mula loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.';
+
+  @override
   String get videoRecorderRailGridLabel => 'Grid';
 
   @override
@@ -9254,6 +10134,232 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderRailHideOptionsLabel => 'Sembunyikan pilihan kamera';
+
+  @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Buka tetapan kamera';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Tetapan';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Tetapan kamera';
+
+  @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Pemidang tilik';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Pengukur aras';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Menunjukkan garisan yang bertukar hijau apabila kamera lurus';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Pendedahan';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Kecerahan';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Kunci pendedahan';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Kekalkan kecerahan yang sama dari klip ke klip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Penggalak cahaya malap';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Mencerahkan babak gelap, tetapi video mungkin kelihatan tersekat-sekat';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Gerak perlahan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Kelajuan biasa';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Separuh kelajuan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Suku kelajuan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Satu perlapan kelajuan';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed pada $fps fps, tanpa bunyi';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Tidak tersedia semasa audio ditambah';
+
+  @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Pendedahan manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Tetapkan sendiri ISO dan kelajuan pengatup. Kecerahan, penggalak cahaya malap dan denyar automatik akan dimatikan.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Kelajuan pengatup';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator saat';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Kunci fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Kekalkan fokus pada jarak semasa';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Fokus manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Tetapkan fokus sendiri. Tepi yang tajam menyala merah semasa anda menyeret.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Jarak';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Dekat';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Jauh';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Imbangan putih';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Cahaya';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Mentol';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Pendarfluor';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Siang hari';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Mendung';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Kunci imbangan putih';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Kekalkan warna yang sama dari klip ke klip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Hanya dengan Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Imbangan putih manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Tetapkan sendiri suhu warna dan ton.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsLookSection => 'Gaya';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Kelihatan dalam penyunting, bukan dalam pemidang tilik';
+
+  @override
+  String get videoRecorderFilterOriginal => 'Asal';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Tunjukkan penapis';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Pilih penapis di sebelah butang rakam, atau leret pada pemidang tilik';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Penapis seterusnya';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Penapis sebelumnya';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Penapis: $name';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatik';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kamera memilih mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikrofon telefon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Berwayar';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, merakam pada kualiti lebih rendah';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Tetapkan semula semua';
+
+  @override
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Pendedahan, fokus dan imbangan putih kembali kepada auto apabila anda menterbalikkan kamera atau menutupnya.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Penstabilan';
@@ -9443,7 +10549,46 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectEcho => 'Gema';
 
   @override
+  String get videoEditorEffectTimeSplit => 'Masa Terbelah';
+
+  @override
+  String get videoEditorEffectTimeMirror => 'Cermin Masa';
+
+  @override
+  String get videoEditorEffectLongExposure => 'Dedahan Panjang';
+
+  @override
+  String get videoEditorEffectMotionOnly => 'Gerakan Sahaja';
+
+  @override
+  String get videoEditorEffectStutter => 'Tersekat-sekat';
+
+  @override
+  String get videoEditorEffectTimeWarp => 'Herotan Masa';
+
+  @override
+  String get videoEditorEffectCloneTrail => 'Jejak Klon';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Putar Balik Pita';
+
+  @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Isih Piksel';
+
+  @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Regangan Piksel';
+
+  @override
   String get videoEditorEffectFisheye => 'Mata Ikan';
+
+  @override
+  String get videoEditorEffectPinch => 'Cubit';
 
   @override
   String get videoEditorEffectDrops => 'Titisan';
@@ -9474,6 +10619,81 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectLightning => 'Kilat';
+
+  @override
+  String get videoEditorEffectLensFlare => 'Silau kanta';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Lampu polis';
+
+  @override
+  String get videoEditorEffectAurora => 'Aurora';
+
+  @override
+  String get videoEditorEffectFirelight => 'Cahaya api';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Lampu UV';
+
+  @override
+  String get videoEditorEffectInstantPhoto => 'Foto segera';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Skrin pecah';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Hujan digital';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Papan hitam';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Bawah air';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Lohong hitam';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Mata serangga';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Kilauan bintang';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Condong 3D';
+
+  @override
+  String get videoEditorEffectFrozenWindow => 'Tetingkap Beku';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Debu Piksel';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Penglihatan Robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Kait';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Relief Garis';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Cermin Lucu';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Tasik Cermin';
+
+  @override
+  String get videoEditorEffectFrost => 'Bunga Ais';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Bingkai Neon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Kereta Lalu';
 
   @override
   String get videoEditorEffectSnow => 'Salji';
@@ -9521,6 +10741,42 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectBalloons => 'Belon';
 
   @override
+  String get videoEditorEffectEmojiRain => 'Hujan emoji';
+
+  @override
+  String get videoEditorEffectFireworks => 'Bunga api';
+
+  @override
+  String get videoEditorEffectFog => 'Kabus';
+
+  @override
+  String get videoEditorEffectButterflies => 'Rama-rama';
+
+  @override
+  String get videoEditorEffectFlames => 'Nyalaan api';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Tahi bintang';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'Kapal terbang kertas';
+
+  @override
+  String get videoEditorEffectStreamers => 'Reben kertas';
+
+  @override
+  String get videoEditorEffectDandelions => 'Dandelion';
+
+  @override
+  String get videoEditorEffectBats => 'Kelawar';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Penerbangan Bintang';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Serbuk Warna';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -9528,6 +10784,33 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Kabur Putar';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Goyang Kamera Tangan';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Garis Laju';
+
+  @override
+  String get videoEditorEffectShockwave => 'Gelombang Kejutan';
+
+  @override
+  String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Degupan Jantung';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'Zum Perlahan';
+
+  @override
+  String get videoEditorEffectPlasma => 'Plasma';
+
+  @override
+  String get videoEditorEffectEnergyWave => 'Gelombang Tenaga';
+
+  @override
+  String get videoEditorEffectSmokeBurst => 'Letupan Asap';
 
   @override
   String get videoEditorEffectComic => 'Komik';
@@ -9542,16 +10825,43 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Kaca Beralur';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Kaca Kabur';
+
+  @override
   String get videoEditorEffectTunnel => 'Terowong';
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Terowong Berpilin';
 
   @override
+  String get videoEditorEffectHeatHaze => 'Logamaya';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Kaca Pecah';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Planet Kecil';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override
   String get videoEditorEffectAnaglyph => 'Cermin Mata 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Kamkoder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Skrin Konsol Genggam';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'Filem Terbakar';
+
+  @override
+  String get videoEditorEffectLedWall => 'Dinding LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Kamera CCTV';
 
   @override
   String get videoEditorEffectRiso => 'Cetakan Riso';
@@ -9596,6 +10906,15 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectXRay => 'Sinar-X';
 
   @override
+  String get videoEditorEffectHologram => 'Hologram';
+
+  @override
+  String get videoEditorEffectEmboss => 'Cetak Timbul';
+
+  @override
+  String get videoEditorEffectBlueprint => 'Cetak Biru';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Oren';
 
   @override
@@ -9626,6 +10945,24 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectSilver => 'Perak';
 
   @override
+  String get videoEditorEffectInfrared => 'Inframerah';
+
+  @override
+  String get videoEditorEffectHorror => 'Seram';
+
+  @override
+  String get videoEditorEffectColorSplash => 'Percikan Warna';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Kitaran pelangi';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -9644,6 +10981,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectCategoryMotion => 'Gerakan';
 
   @override
+  String get videoEditorEffectCategoryTime => 'Masa';
+
+  @override
   String get videoEditorEffectCategoryParticles => 'Zarah';
 
   @override
@@ -9654,6 +10994,36 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectCategoryOutro => 'Outro';
+
+  @override
+  String get videoEditorEffectCategoryFavorites => 'Kegemaran';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Terkini';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Tambah $effect ke kegemaran';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Buang $effect daripada kegemaran';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect ditambah ke kegemaran';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect dibuang daripada kegemaran';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Kegemaran anda tidak dapat dikemas kini. Cuba lagi.';
 
   @override
   String get videoEditorEffectShapeFadeColor => 'Warna Pudar, Hitam ke Putih';
@@ -9669,6 +11039,31 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeFocusBlur => 'Kekuatan Kabur';
+
+  @override
+  String get videoEditorEffectShapeTvGlow => 'Saiz Cahaya';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Kehausan Filem';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Bentuk Blok, Segi Empat ke Jalur';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Saiz piksel';
+
+  @override
+  String get videoEditorEffectShapeShutterBlades => 'Bilangan Bilah';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'Bilangan Bilah';
+
+  @override
+  String get videoEditorEffectShapeInkDrops => 'Bilangan Titis Dakwat';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => 'Saiz Gigi';
 
   @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
@@ -9701,6 +11096,63 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectFocusOut => 'Jadi Kabur';
 
   @override
+  String get videoEditorEffectTvOn => 'TV Hidup';
+
+  @override
+  String get videoEditorEffectTvOff => 'TV Mati';
+
+  @override
+  String get videoEditorEffectCountdown => 'Kira Detik';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch Masuk';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch Keluar';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Piksel Masuk';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Piksel Keluar';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Pengatup Buka';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Pengatup Tutup';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Bidai Buka';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Bidai Tutup';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Mata Buka';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Mata Tutup';
+
+  @override
+  String get videoEditorEffectInkIn => 'Dakwat Masuk';
+
+  @override
+  String get videoEditorEffectInkOut => 'Dakwat Keluar';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Zip Buka';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Zip Tutup';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Terbakar Masuk';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Terbakar Keluar';
+
+  @override
   String get videoEditorFilterCategoryNatural => 'Semula jadi';
 
   @override
@@ -9722,7 +11174,56 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Warna';
 
   @override
-  String get videoEditorDropsSettingsTitle => 'Laras titisan';
+  String get videoEditorEffectSearchHint => 'Cari kesan';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Tiada kesan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Cari penapis';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Tiada penapis ditemui. Cuba perkataan lain.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Tutup carian';
+
+  @override
+  String get videoEditorFilterSettingsOpen => 'Tetapan tapis';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Cahaya';
+
+  @override
+  String get videoEditorFilterLightReset => 'Tetapkan semula cahaya';
+
+  @override
+  String get videoEditorFilterColorReset => 'Tetapkan semula warna';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Tindanan';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Tetapkan semula tindanan';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Rona warna';
+
+  @override
+  String get videoEditorFilterCastReset => 'Tetapkan semula rona warna';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Imbangan warna';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Tetapkan semula imbangan warna';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
 
   @override
   String get videoEditorDropsCountLabel => 'Bilangan';
@@ -9743,12 +11244,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Kocok';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif, jadi kami menggantikan yang satu lagi di sini.';
+  String get videoEditorEffectsTimeReplaced =>
+      'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.';
 
   @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
+  String get videoEditorEffectsTimeNotDuplicated =>
+      'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Ikut rentak';
@@ -9763,6 +11264,282 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Tambah muzik atau hidupkan bunyi klip';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Ikut bunyi';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Mati';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Semua';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bes';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Tengah';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tinggi';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Mendengar bunyi…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Bunyi tidak dapat dibaca, jadi kesan kekal sama';
+
+  @override
+  String get videoEditorEffectSettingsOpen => 'Tetapan kesan';
+
+  @override
+  String videoEditorEffectSettingsTitle(String effect) {
+    return 'Tetapan: $effect';
+  }
+
+  @override
+  String videoEditorEffectSeconds(String seconds) {
+    return '$seconds saat';
+  }
+
+  @override
+  String get videoEditorEffectHitDuration => 'Tempoh';
+
+  @override
+  String get videoEditorEffectHitRepeat => 'Ulang';
+
+  @override
+  String get videoEditorEffectHitOnce =>
+      'Sekali, di mana kesan bermula pada garis masa';
+
+  @override
+  String get videoEditorEffectHitInterval => 'Selang';
+
+  @override
+  String get videoEditorEffectLookTitle => 'Rupa';
+
+  @override
+  String get videoEditorEffectHitHorizontal => 'Kedudukan mendatar';
+
+  @override
+  String get videoEditorEffectHitVertical => 'Kedudukan menegak';
+
+  @override
+  String get videoEditorEffectHitReach => 'Jangkauan';
+
+  @override
+  String get videoEditorEffectHitShake => 'Gegaran';
+
+  @override
+  String get videoEditorEffectHitPunch => 'Hentakan zum';
+
+  @override
+  String get videoEditorEffectLookReset => 'Tetapkan semula rupa';
+
+  @override
+  String get videoEditorEffectTimingTitle => 'Masa';
+
+  @override
+  String get videoEditorEffectTimingReset => 'Tetapkan semula masa';
+
+  @override
+  String get videoEditorEffectMotionTitle => 'Pergerakan';
+
+  @override
+  String get videoEditorEffectMotionReset => 'Tetapkan semula pergerakan';
+
+  @override
+  String get videoEditorEffectSettingFocus => 'Fokus';
+
+  @override
+  String get videoEditorEffectSettingWidth => 'Lebar';
+
+  @override
+  String get videoEditorEffectSettingDirection => 'Arah';
+
+  @override
+  String get videoEditorEffectSettingHorizontal => 'Mendatar';
+
+  @override
+  String get videoEditorEffectSettingVertical => 'Menegak';
+
+  @override
+  String get videoEditorEffectSettingClockwise => 'Ikut arah jam';
+
+  @override
+  String get videoEditorEffectSettingAnticlockwise => 'Lawan arah jam';
+
+  @override
+  String get videoEditorEffectSettingZoomIn => 'Zum masuk';
+
+  @override
+  String get videoEditorEffectSettingZoomOut => 'Zum keluar';
+
+  @override
+  String get videoEditorEffectSettingSpacing => 'Jarak';
+
+  @override
+  String get videoEditorEffectSettingAngle => 'Sudut';
+
+  @override
+  String get videoEditorEffectSettingHue => 'Rona';
+
+  @override
+  String get videoEditorEffectSettingLength => 'Panjang';
+
+  @override
+  String get videoEditorEffectSettingSensitivity => 'Kepekaan';
+
+  @override
+  String get videoEditorEffectSettingPosition => 'Kedudukan';
+
+  @override
+  String get videoEditorEffectSettingWind => 'Angin';
+
+  @override
+  String get videoEditorEffectSettingDotSize => 'Saiz titik';
+
+  @override
+  String get videoEditorEffectSettingOutline => 'Garis luar';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'Kedalaman';
+
+  @override
+  String get videoEditorEffectSettingLevels => 'Tahap';
+
+  @override
+  String get videoEditorEffectSettingPixelSize => 'Saiz piksel';
+
+  @override
+  String get videoEditorEffectSettingOffset => 'Anjakan';
+
+  @override
+  String get videoEditorEffectSettingBrushSize => 'Saiz berus';
+
+  @override
+  String get videoEditorEffectSettingDensity => 'Ketumpatan';
+
+  @override
+  String get videoEditorEffectSettingGrain => 'Butiran';
+
+  @override
+  String get videoEditorEffectSettingGrid => 'Grid';
+
+  @override
+  String get videoEditorEffectSettingLayers => 'Lapisan';
+
+  @override
+  String get videoEditorEffectSettingShadow => 'Bayang';
+
+  @override
+  String get videoEditorEffectSettingFirstInk => 'Dakwat pertama';
+
+  @override
+  String get videoEditorEffectSettingSecondInk => 'Dakwat kedua';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Lampu kiri';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Lampu kanan';
+
+  @override
+  String get videoEditorEffectSettingColors => 'Warna';
+
+  @override
+  String get videoEditorEffectSettingOriginalColors => 'Asal';
+
+  @override
+  String get videoEditorEffectSettingSingleColor => 'Satu warna';
+
+  @override
+  String get videoEditorEffectSettingDelay => 'Lengah';
+
+  @override
+  String get videoEditorEffectSettingDown => 'Ke bawah';
+
+  @override
+  String get videoEditorEffectSettingUp => 'Ke atas';
+
+  @override
+  String get videoEditorEffectSettingRight => 'Ke kanan';
+
+  @override
+  String get videoEditorEffectSettingLeft => 'Ke kiri';
+
+  @override
+  String get videoEditorEffectSettingFrequency => 'Kekerapan';
+
+  @override
+  String get videoEditorEffectSettingDistance => 'Jarak';
+
+  @override
+  String get videoEditorEffectSettingScanlines => 'Garisan imbasan';
+
+  @override
+  String get videoEditorEffectSettingGrainSize => 'Saiz butiran';
+
+  @override
+  String get videoEditorEffectSettingSepia => 'Sepia';
+
+  @override
+  String get videoEditorEffectSettingFlicker => 'Kerlipan';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Sinaran';
+
+  @override
+  String get videoEditorEffectSettingVignette => 'Vignet';
+
+  @override
+  String get videoEditorEffectSettingTempo => 'Tempo';
+
+  @override
+  String get videoEditorEffectSettingWavelength => 'Panjang gelombang';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC berkelip';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Cop tarikh';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tarikh';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Masa';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Warna cerah';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Warna gelap';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Julat';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Kelembutan';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Bentuk';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'Emoji';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'Lebih banyak emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Kecondongan';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Kekuatan';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -9875,7 +11652,28 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Buka penyunting sarikata';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Bakar ke dalam video';
+  String get videoEditorCaptionsStyleTab => 'Gaya';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC sahaja';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Penonton boleh menghidupkan dan mematikan sarikata.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Sarikata menjadi sebahagian daripada video dan sentiasa kelihatan.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Mula';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Tamat';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel =>
+      'Kedudukan dalam video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Tersuai';
@@ -9930,20 +11728,39 @@ class AppLocalizationsMs extends AppLocalizations {
       'Menukarkan audio anda kepada cadangan sarikata.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Kami tidak dapat mendengar sebarang pertuturan. Anda masih boleh menulis sarikata sendiri.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Sarikata sudah sedia';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Pengecaman pertuturan tidak tersedia pada peranti ini. Anda boleh menulis sarikata sendiri.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Kami tidak dapat mendengar sebarang pertuturan';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Pengecaman pertuturan tidak dibenarkan. Dayakannya dalam Tetapan atau tulis sarikata sendiri.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Anda masih boleh menulis sarikata sendiri.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transkripsi tidak berjaya kali ini. Anda boleh menulis sarikata sendiri.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Pengecaman pertuturan tidak tersedia pada peranti ini';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Anda boleh menulis sarikata sendiri.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Pengecaman pertuturan tidak dibenarkan';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Dayakannya dalam Tetapan atau tulis sarikata sendiri.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transkripsi tidak berjaya kali ini';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Anda boleh menulis sarikata sendiri.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Tulis sarikata sendiri';
@@ -9953,9 +11770,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Teks sarikata';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Padam sarikata';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Alih keluar semua sarikata';
@@ -10059,6 +11873,29 @@ class AppLocalizationsMs extends AppLocalizations {
       'Teks yang sudah menggunakan gaya ini mengekalkan rupanya.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Gaya kesan tersimpan';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'Simpan kesan video ini';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Menggunakan gaya akan menggantikan kesan video ini. Gunakan Buat Asal untuk mengembalikannya.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Tambah kesan pada video ini dahulu, kemudian simpan rupanya di sini.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Belum ada yang disimpan. Simpan gabungan kesan anda di sini dan berikan video seterusnya rupa yang sama dengan satu ketikan.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Video yang sudah menggunakan gaya ini mengekalkan kesannya.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Klasik';
 
   @override
@@ -10152,6 +11989,30 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Pawagam';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Kotak perkataan';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Perkataan timbul';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Nyanyi bersama';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Satu perkataan';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Menaip';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Pawagam kuning';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Buka penyunting teks';
 
   @override
@@ -10188,6 +12049,15 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Bulatan';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Suara';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blok';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Gelembung';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Tambah visualizer';
@@ -10314,6 +12184,117 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Warna bayang';
 
   @override
+  String get videoEditorTextLook => 'Kesan';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kilauan';
+
+  @override
+  String get videoEditorTextLookHollow => 'Berongga';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nafas';
+
+  @override
+  String get videoEditorTextLookEclipse => 'Gerhana';
+
+  @override
+  String get videoEditorTextLookOnFire => 'Terbakar';
+
+  @override
+  String get videoEditorTextLookGold => 'Emas';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Mengisi';
+
+  @override
+  String get videoEditorTextLookDrip => 'Menitis';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jeli';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Jejak zum';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Bersalji';
+
+  @override
+  String get videoEditorTextLookDancing => 'Menari';
+
+  @override
+  String get videoEditorTextLookScramble => 'Rawak';
+
+  @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Hujan kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Papan';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Gempa bumi';
+
+  @override
+  String get videoEditorTextLookShatter => 'Serpihan';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Syiling';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Bergantung';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Keratan';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Kanta';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Harimau bintang';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Bola disko';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Cat sembur';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Berjatuhan';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Ditiup angin';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Mata bergoyang';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Kaki kecil';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Dihitamkan';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan kesan';
+
+  @override
   String get videoEditorTextLineHeight => 'Ketinggian baris';
 
   @override
@@ -10336,6 +12317,18 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Lengkungan';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Ketebalan';
+
+  @override
+  String get videoEditorTextStrength => 'Kekuatan';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Digunakan';
 
   @override
   String get videoEditorTextFillSolid => 'Padu';
@@ -10690,6 +12683,24 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Tiada';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Tersuai';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Ketik untuk meletakkan titik di sekeliling kawasan.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Ketik titik pertama untuk menutup bentuk.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Seret titik untuk mengalihkannya. Seret bulatan kecil untuk menambah titik.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Padam titik';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Bulatan';
 
   @override
@@ -10768,18 +12779,21 @@ class AppLocalizationsMs extends AppLocalizations {
       'Berapa banyak warna itu yang hilang';
 
   @override
-  String get videoEditorChromaKeyEdgeLabel => 'Tepi';
+  String get videoEditorChromaKeyEdgeLabel => 'Tepi lembut';
 
   @override
   String get videoEditorChromaKeyEdgeHint =>
       'Melembutkan potongan supaya rambut tidak bergerigi';
 
   @override
-  String get videoEditorChromaKeySpillLabel => 'Limpahan';
+  String get videoEditorChromaKeySpillLabel => 'Buang rona';
 
   @override
   String get videoEditorChromaKeySpillHint =>
       'Menarik keluar rona warna itu daripada subjek anda';
+
+  @override
+  String get videoEditorChromaKeyFineTune => 'Penalaan halus';
 
   @override
   String get videoEditorChromaKeyBackgroundLabel => 'Ganti dengan';
@@ -10788,17 +12802,16 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorChromaKeyBackgroundNone => 'Tiada';
 
   @override
+  String get videoEditorChromaKeyBackgroundBlack => 'Hitam';
+
+  @override
   String get videoEditorChromaKeyBackgroundColor => 'Warna';
 
   @override
-  String get videoEditorChromaKeyBackgroundImage => 'Imej';
+  String get videoEditorChromaKeyBackgroundImage => 'Foto';
 
   @override
   String get videoEditorChromaKeyBackgroundVideo => 'Klip';
-
-  @override
-  String get videoEditorChromaKeyTransparentHint =>
-      'Video tidak boleh menyimpan ketelusan, jadi ini dieksport sebagai hitam.';
 
   @override
   String get videoEditorChromaKeyCanvasTransparentHint =>
@@ -10815,6 +12828,13 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorChromaKeyDetectTimedOut =>
       'Membaca klip mengambil masa terlalu lama. Cuba Kesan automatik sekali lagi, atau pilih warnanya secara manual.';
+
+  @override
+  String get videoEditorChromaKeyTapToPick =>
+      'Ketik warna yang anda mahu buang';
+
+  @override
+  String get videoEditorChromaKeyDetecting => 'Mencari warna untuk dibuang…';
 
   @override
   String get videoEditorChromaKeyPickClipTitle => 'Pilih klip';
@@ -11152,6 +13172,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tetapkan masuk dan keluar perlahan untuk bunyi dipilih';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Tetapkan masuk dan keluar perlahan untuk kesan dipilih';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Masuk & keluar perlahan';
 
   @override
@@ -11166,6 +13190,33 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorDuckingSemanticLabel =>
       'Perlahankan bunyi yang dipilih semasa seseorang bercakap';
+
+  @override
+  String get videoEditorFitClipsLabel => 'Sesuaikan klip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Sesuaikan klip dengan bunyi ini';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Lepaskan klip daripada bunyi ini';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klip kini sepadan dengan bunyi. Jika anda memangkas satu, yang lain akan menyesuaikan.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Klip dilepaskan daripada bunyi.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Terlalu banyak klip untuk bunyi ini.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klip dikunci pada bunyi ini';
 
   @override
   String get videoEditorDuckingSheetTitle => 'Beri ruang untuk suara';
@@ -11367,10 +13418,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTransitionCube => 'Kiub';
 
   @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Kurang daripada sesaat dari kilat lain, jadi di sini ia dimainkan sebagai larut. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
-
-  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sunting peralihan';
 
   @override
@@ -11498,6 +13545,21 @@ class AppLocalizationsMs extends AppLocalizations {
       'Hilang jejak di pertengahan jalan. Lapisan kekal diam dari situ.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Jadikan kesan mengikut sesuatu yang bergerak';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Hilang jejak di pertengahan jalan. Kesan kekal diam dari situ.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Mengikut apa yang anda bingkaikan';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Berhenti mengikut';
+
+  @override
   String get videoEditorLoopLabel => 'Jajarkan gelung';
 
   @override
@@ -11599,6 +13661,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorAudioUseSound => 'Guna';
 
   @override
+  String get videoEditorAudioOpenSoundDetails => 'Buka butiran bunyi';
+
+  @override
   String get videoEditorAudioFileMissing =>
       'Fail audio sudah tiada pada peranti ini';
 
@@ -11623,10 +13688,29 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilih segmen audio untuk video anda';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Lekat pada rentak';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rentak',
+    );
+    return '$seconds saat · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Panjang gelung';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Komuniti';
 
   @override
   String get videoEditorAudioCategoryMySounds => 'Bunyi Saya';
+
+  @override
+  String get videoEditorAudioCategorySongs => 'Songs';
 
   @override
   String get videoEditorAudioFilterEffects => 'Kesan bunyi';
@@ -11663,6 +13747,21 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
 
   @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Kami tidak dapat memuat turun animasi untuk $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Statik';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animasi';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Pelekat statik atau animasi';
+
+  @override
   String get videoEditorStickerSearchHint => 'Cari pelekat...';
 
   @override
@@ -11694,6 +13793,56 @@ class AppLocalizationsMs extends AppLocalizations {
       'Mereka disebut dalam siaran anda dan menerima pemberitahuan.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Kumpulan';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lagi',
+      one: '+$count lagi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Aisyah';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Hafiz';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Tambah seseorang';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Buang $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Seret untuk menyusun semula $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Tambah sekurang-kurangnya dua orang.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Satu pelekat tidak boleh memuatkan lebih ramai orang lagi.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Semua orang di dalamnya disebut dalam siaran anda dan menerima pemberitahuan.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Taip hashtag';
 
   @override
@@ -11721,6 +13870,34 @@ class AppLocalizationsMs extends AppLocalizations {
       'Itu belum lagi alamat web.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Senarai main';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Semua resipi saya';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Tajuk';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pilih salah satu senarai awam anda. Penonton ketik pelekat untuk membukanya.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Belum ada senarai awam. Senarai yang anda jadikan awam di profil anda muncul di sini.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Penonton tidak dapat melihat senarai peribadi. Jadikan salah satu senarai awam di profil anda untuk memilihnya di sini.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Cabaran';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Penonton ketik padanya untuk membuka cabaran dan menyertainya.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';
 
   @override
@@ -11740,6 +13917,19 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Saat itu sudah berlalu. Pilih yang baharu.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Saya hadir';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesi skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Apa acaranya?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Penonton boleh beritahu mereka akan hadir dan dapat peringatan apabila ia bermula.';
 
   @override
   String get videoEditorSocialStickerReply => 'Balasan';
@@ -11850,6 +14040,34 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerRepliesNote =>
       'Menunjukkan siapa yang membalas video ini dengan video. Penonton ketik padanya untuk menonton balasan.';
+
+  @override
+  String get videoEditorSocialStickerAudienceTitle => 'Siapa boleh menjawab';
+
+  @override
+  String get videoEditorSocialStickerAudienceEveryone => 'Semua orang';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowing => 'Rakan';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreator => 'Saya sahaja';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowingAddYoursNote =>
+      'Hanya orang yang anda ikuti boleh menyertai. Orang lain melihat pelekat selepas ada yang menyertai.';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowingRepliesNote =>
+      'Pelekat hanya memaparkan balasan video daripada orang yang anda ikuti. Orang lain melihatnya selepas salah seorang daripada mereka membalas.';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreatorAddYoursNote =>
+      'Hanya anda boleh menyertai. Orang lain tidak akan melihat pelekat sehingga anda menyertai.';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreatorRepliesNote =>
+      'Pelekat hanya memaparkan balasan video anda sendiri. Orang lain tidak akan melihatnya sehingga anda membalas.';
 
   @override
   String get videoEditorInteractiveCardAreaHint =>
@@ -12381,6 +14599,55 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Saiz berus';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Tetapan animasi';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animasi';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Lukis bingkai demi bingkai';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Setiap lukisan dipaparkan seketika, kemudian lukisan seterusnya mengambil alih, seperti buku selak.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Tempoh bingkai';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Hingga akhir';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Tunjukkan bingkai sebelumnya';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Mati';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Bingkai $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Bingkai $current daripada $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Bingkai sebelumnya';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Bingkai seterusnya';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Tutup butiran siaran';
 
@@ -12483,6 +14750,26 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Kekal aktif: video anda ada kesan berkelip';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Kekal aktif: video anda berkelip dengan pantas';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Menyemak kelipan dalam video anda…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Kekal aktif: tidak dapat menyemak kelipan dalam video anda';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Kami telah menambah amaran cahaya berkelip';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Video anda berkelip cukup pantas untuk menjejaskan orang yang sensitif terhadap cahaya berkelip.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>
@@ -12625,13 +14912,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Your badge subscriptions are public.';
 
   @override
-  String get badgeSubscribeAction => 'Langgan lencana';
+  String get badgeSubscribeAction => 'Ikuti komuniti';
 
   @override
-  String get badgeSubscribedAction => 'Melanggan';
+  String get badgeSubscribedAction => 'Mengikuti komuniti';
 
   @override
-  String get badgeAcceptedHoldersTitle => 'Pemegang lencana yang menerima';
+  String get badgeAcceptedHoldersTitle => 'Orang dalam komuniti ini';
 
   @override
   String get badgeSubscriptionLoadError =>
@@ -12808,6 +15095,32 @@ class AppLocalizationsMs extends AppLocalizations {
   String get badgeEditorSaveError => 'Lencana gagal diterbitkan';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays tidak menjawab, jadi jika anda menerbitkan lencana ini sekarang, lencana yang tidak dapat kami lihat mungkin akan diganti. Tiada apa yang diterbitkan. Cuba lagi, atau buang relay itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Relay Divine tidak menjawab, jadi jika anda menerbitkan lencana ini sekarang, lencana yang tidak dapat kami lihat mungkin akan diganti. Tiada apa yang diterbitkan. Cuba lagi sebentar lagi.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Tiada satu pun relay anda dapat dihubungi, jadi tiada apa yang diterbitkan. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Lencana ini sudah tiada pada relay anda, jadi tiada apa yang boleh dikemas kini. Ia mungkin telah dipadam dalam apl lain.';
+
+  @override
+  String get badgeEditorManageRelays => 'Urus relay';
+
+  @override
   String get badgeEditorLoadError => 'Lencana ini gagal dimuatkan';
 
   @override
@@ -12953,6 +15266,15 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Berikan';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Sudah diberikan';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Lencana diberikan';
+
+  @override
   String get profileBadgeAwardedBy => 'Dianugerahkan oleh';
 
   @override
@@ -12985,8 +15307,8 @@ class AppLocalizationsMs extends AppLocalizations {
   String get minorAccountReviewWelcomeTitle => 'Belum 16? Tidak mengapa.';
 
   @override
-  String get minorAccountReviewWelcomeBody =>
-      'Jika anda mengklik ke halaman ini dan bukannya hanya memilih jawapan yang memasukkan anda, itu bermakna sesuatu. Ia menunjukkan kejujuran, keteguhan dan keprihatinan sebenar terhadap orang di sekeliling anda.\n\nPeraturan untuk orang bawah 16 tahun berbeza mengikut tempat anda tinggal. Di Divine, kami mahu keluarga membincangkannya bersama dan memutuskan bagaimana penggunaan media sosial yang sihat itu sepatutnya.';
+  String get minorAccountReviewFamilyGuideBody =>
+      'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.';
 
   @override
   String get minorAccountReviewModerationTitle =>
@@ -13017,15 +15339,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get minorAccountReviewKidsPolicyCta => 'Baca dasar kanak-kanak Divine';
-
-  @override
-  String get minorAccountReviewChooseAgeBandTitle => 'Pilih laluan yang sesuai';
-
-  @override
-  String get minorAccountReviewUnder13Cta => 'Bawah 13';
-
-  @override
-  String get minorAccountReviewTeenCta => 'Umur 13-15';
 
   @override
   String get minorAccountReviewFamilyResourcesBody =>
@@ -13093,6 +15406,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.';
 
   @override
+  String get minorAccountReviewContentReviewBody =>
+      'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.';
+
+  @override
   String get minorAccountReviewResponseClockRunningTitle => 'Time to respond';
 
   @override
@@ -13149,15 +15466,8 @@ class AppLocalizationsMs extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle => 'Think we got this wrong?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage =>
@@ -13185,6 +15495,18 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get minorAccountReviewInProgressBody =>
       'Kami mempunyai apa yang kami perlukan buat masa ini. Pasukan kami sedang menyemak kes ini sebelum memulihkan akses akaun biasa.';
+
+  @override
+  String get minorAccountReviewFollowUpTitle =>
+      'Our team is reviewing this account';
+
+  @override
+  String get minorAccountReviewFollowUpBody =>
+      'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.';
+
+  @override
+  String get minorAccountReviewSupportReviewBody =>
+      'Contact Divine support so our team can review this account.';
 
   @override
   String get minorAccountReviewUnder13Title => 'Akaun bawah 13 tahun';
@@ -13231,153 +15553,8 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kami cuba membantu golongan muda menggunakan Divine dengan cara yang sihat dan positif untuk mereka dan orang di sekeliling mereka. Kami juga perlu mematuhi undang-undang yang berbeza di tempat yang berbeza. Jadi, jika anda bawah 13 tahun, jawapannya ialah anda tidak boleh mempunyai akaun sendiri hari ini.';
 
   @override
-  String get minorAccountReviewTeenBody =>
-      'Jika akaun ini milik seseorang yang berumur 13 hingga 15 tahun, gunakan mesej kesederhanaan atau laluan sokongan untuk mengikut arahan kebenaran ibu bapa.';
-
-  @override
-  String get minorAccountReviewParentConsentTitle =>
-      'Jika akaun akan menjadi milik seseorang yang berumur 13 hingga 15 tahun';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'Ibu bapa atau penjaga perlu menghantar e-mel kepada sokongan Divine dengan video peribadi yang ringkas. Pasukan kami akan menyemaknya dan membantu dengan langkah seterusnya.\n\nJika hubungan ibu bapa atau penjaga tidak mungkin atau akan membahayakan seseorang, hantar e-mel kepada sokongan Divine dan beritahu kami.';
-
-  @override
-  String get minorAccountReviewParentConsentPauseNote =>
-      'Ini adalah jeda sementara pasukan sokongan Divine menyemak video itu. Jika ia diluluskan, mereka akan membimbing anda menyediakan akaun baharu.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'Kenapa kami meminta ibu bapa atau penjaga terlibat';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine perlu mematuhi undang-undang berkaitan umur di seluruh dunia. Kami juga tahu bahawa kebanyakan pintu umur teknikal tidak sempurna. Daripada berpura-pura peraturan itu tidak wujud atau bahawa berbohong tentang umur anda itu keren, kami mahu remaja dan keluarga membuat keputusan yang bernas tentang cara terbaik menggunakan Divine. Itulah sebabnya, untuk remaja berumur 13-15 tahun, kami meminta ibu bapa menjadi sebahagian daripada proses penciptaan akaun.';
-
-  @override
-  String get minorAccountReviewParentConsentLegalBody =>
-      'Kami juga perlu mematuhi undang-undang, dan peraturan itu berbeza bergantung pada tempat seseorang tinggal. Jadi, daripada berpura-pura peraturan itu tidak wujud, kami meminta ibu bapa atau penjaga menjadi sebahagian daripada proses itu.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'Apa yang video itu patut tunjukkan';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid =>
-      'Remaja itu dalam video';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'Ibu bapa atau penjaga bercakap di depan kamera';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'Pernyataan jelas bahawa remaja itu berumur 13 hingga 15 tahun dan mempunyai kebenaran untuk menggunakan Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'Pernyataan jelas bahawa ibu bapa atau penjaga mengetahui tentang akaun itu dan akan mengawasi penggunaannya';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'Cara menghantarnya';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Lampirkan video apabila anda menghantar e-mel kepada sokongan Divine';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'Pastikan video itu peribadi dan jangan siarkannya dalam apl';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'Pasukan kami akan menyemaknya dan membalas dengan langkah seterusnya';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'E-mel sokongan Divine';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Bantuan semakan Divine Greenlight (umur 13-15)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Hai sokongan Divine,\n\nSaya menghubungi Divine tentang Divine Greenlight untuk remaja berumur 13-15 tahun.\n\nSaya telah melampirkan video peribadi ringkas yang menunjukkan:\n- remaja itu\n- ibu bapa atau penjaga bercakap di depan kamera\n- bahawa remaja itu mempunyai kebenaran untuk menggunakan Divine\n- bahawa ibu bapa atau penjaga mengetahui tentang akaun itu dan akan mengawasi penggunaannya\n\nNegara tempat tinggal:\n\nKonteks berguna:\n\nTerima kasih.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'Arahan Sokongan Ibu Bapa';
-
-  @override
-  String get minorAccountReviewContinue => 'Teruskan';
 
   @override
   String get minorAccountReviewErrorTitle =>
@@ -13390,49 +15567,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'Cuba Lagi';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'Hubungan Ibu Bapa';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'Tambah e-mel ibu bapa atau penjaga';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'Kami akan menggunakan alamat ini untuk semakan kebenaran ibu bapa bagi kes $caseId.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'E-mel ibu bapa atau penjaga';
-
-  @override
-  String get minorAccountReviewSubmitting => 'Menghantar...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'Hantar E-mel';
-
-  @override
   String get minorAccountReviewBackToReview => 'Kembali ke Semakan Akaun';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'E-mel dihantar';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return 'Kami telah menghantar $email untuk disemak. Kami akan menghantar e-mel ke alamat ini untuk mengesahkan. Sebaik sahaja ibu bapa atau penjaga anda membalas, kes anda akan bergerak ke hadapan. Guna Semak Semula daripada skrin semakan akaun untuk kemas kini.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'Kami telah menerima hubungan ibu bapa atau penjaga untuk akaun ini. Pasukan kami akan menyemaknya sebelum memulihkan akses.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'Kami tidak dapat menemui kes semakan aktif untuk akaun ini.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'Tidak dapat menghantar e-mel ibu bapa. Sila cuba lagi.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'Sokongan Ibu Bapa';
@@ -13647,6 +15782,29 @@ class AppLocalizationsMs extends AppLocalizations {
       'Penggantian bawah umur dilindungi dikosongkan';
 
   @override
+  String get devOptionsConfirmationAccessTitle => 'Divine Confirmation access';
+
+  @override
+  String get devOptionsConfirmationAccessReal => 'Real answer';
+
+  @override
+  String get devOptionsConfirmationAccessHas => 'Has Confirmation';
+
+  @override
+  String get devOptionsConfirmationAccessHasNot => 'Doesn\'t have Confirmation';
+
+  @override
+  String get devOptionsConfirmationAccessUnknown => 'Couldn\'t check';
+
+  @override
+  String get devOptionsConfirmationRequirementSimulatedTitle =>
+      'Act as if Confirmation is required';
+
+  @override
+  String get devOptionsConfirmationRequirementSimulatedSubtitle =>
+      'Treats signing in as needing Confirmation even when the verifier doesn\'t. Needs the Confirmation Sign-in flag; choose \"Doesn\'t have Confirmation\" above to see the offer. The verifier still approves sign-ins.';
+
+  @override
   String get commentsRecordVideoButtonLabel => 'Rakam komen video';
 
   @override
@@ -13709,6 +15867,32 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Gerak melalui video untuk memilih bingkai muka depan';
+
+  @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episod $number daripada $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Potong di sini';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Buang potongan';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Potongan antara episod $first dan episod $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Siri 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Satu minit, dalam episod';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine paling lama 6.3 saat, jadi minit anda dipotong kepada episod yang disiarkan mengikut urutan sebagai satu siri. Mahu potongan lain? Alihkan atau tambah potongan dalam editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambah tag';
@@ -13776,13 +15960,14 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get authMinAgeNotice => 'Divine Greenlight';
-
-  @override
   String get authUnder16Prefix => 'Belum 16? Tidak mengapa. ';
 
   @override
-  String get authUnder16ChoicesCta => 'Ini pilihan anda.';
+  String get authAgeRequirementNotice =>
+      'Divine accounts are for people 16 and older.';
+
+  @override
+  String get authUnder16FamilyCta => 'Here\'s how families can use Divine.';
 
   @override
   String get minorAccountReviewUnder13WhyTitle => 'Ini sebabnya';
@@ -13900,6 +16085,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Tulis sendiri';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video ini sudah ada sarikata. Jika anda menulis yang baharu, sarikata lama akan diganti apabila disimpan.';
 
   @override
   String get subtitleEditorAddCue => 'Tambah baris';
@@ -14084,83 +16273,131 @@ class AppLocalizationsMs extends AppLocalizations {
   String get settingsStorageTitle => 'Storan';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media cache';
+  String get settingsStorageUsedByDivine => 'Digunakan oleh Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Video suapan cache, lakaran kecil dan render sementara. Mengosongkannya adalah selamat — ia dimuat turun semula atau dijana semula apabila diperlukan.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Apl lain dan sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Ruang kosong';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Kosongkan ruang';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Kosongkan $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Klip dan draf anda kekal.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Kosongkan $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Ini memadam video cache, lakaran kecil dan fail yang tidak lagi digunakan oleh mana-mana klip atau draf. Klip dan draf anda kekal.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Kosongkan';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size dikosongkan';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video yang anda tonton disimpan seketika supaya ia bermula serta-merta lain kali.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatik, sehingga $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Sehingga $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Selesaikan masalah';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Semak klip anda atau set semula data apl';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count klip tidak dapat dimainkan';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Fail video tiada. Ketik untuk mengalih keluar.';
+
+  @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count klip dipadam';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Masih menggunakan $size. Ketik untuk mengosongkan tong sampah.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Ini termasuk klip daripada akaun anda yang lain pada peranti ini.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count rakaman tiada dalam pustaka anda';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size digunakan. Ketik untuk memadam.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Padam $count rakaman?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Tiada klip atau draf yang menggunakan rakaman-rakaman ini, tetapi semuanya masih video anda. Memadamnya membebaskan $size. Ini tidak boleh dibuat asal.',
+      one:
+          'Tiada klip atau draf yang menggunakan rakaman ini, tetapi ia masih video anda. Memadamnya membebaskan $size. Ini tidak boleh dibuat asal.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Rakaman dipadam';
+
+  @override
+  String get settingsStorageChecking => 'Menyemak…';
 
   @override
   String get settingsStorageMeasuring => 'Mengukur…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size digunakan';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Kosongkan cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Kosongkan media cache?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Ini mengosongkan $size. Pustaka klip anda tidak terjejas.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Kosongkan';
-
-  @override
-  String get settingsStorageCleared => 'Cache dikosongkan';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Klip dan draf anda';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Rakaman, draf dan bunyi yang anda buat. Mengosongkan cache tidak pernah menyentuhnya — padam klip daripada pustaka anda untuk membebaskan ruang di sini.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Tiada fail tertinggal';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count fail tertinggal, $size',
-      one: '$count fail tertinggal, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Buang fail tertinggal';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Buang fail tertinggal?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Ini memadam $count fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan $size. Tidak boleh dibuat asal.',
-      one:
-          'Ini memadam $count fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan $size. Tidak boleh dibuat asal.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Fail tertinggal dibuang';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Pustaka klip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -14171,14 +16408,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Tiada klip rosak ditemui';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Klip rosak ditemui: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Alih keluar klip rosak';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Klip rosak dialih keluar';
@@ -14213,9 +16442,6 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Alih keluar klip rosak?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Baiki pemasangan';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -14375,7 +16601,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Jadi penyokong';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -14446,6 +16672,17 @@ class AppLocalizationsMs extends AppLocalizations {
       'Dalam versi Divine ini, keahlian hanya melalui Google Play atau App Store. Cara lain untuk menyokong Divine akan datang.';
 
   @override
+  String get supporterPricePerMonth => 'sebulan';
+
+  @override
+  String get supporterPricePerYear => 'setahun';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Jimat $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Pulihkan pembelian';
 
   @override
@@ -14469,6 +16706,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Pembelian tidak selesai. Anda tidak dikenakan bayaran.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Harga atau tawaran berubah sebelum anda membayar. Anda tidak dikenakan bayaran. Semak pelan dan cuba lagi.';
 
   @override
   String get supporterErrorPurchasePending =>
@@ -14684,6 +16925,90 @@ class AppLocalizationsMs extends AppLocalizations {
   String get verifyStatusAccountChanged => 'Account changed';
 
   @override
+  String get verifyStatusNeedsConfirmation => 'Needs Confirmation';
+
+  @override
+  String get verifyConfirmationTitle => 'Divine Confirmation';
+
+  @override
+  String get verifyConfirmationHeroBody =>
+      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+
+  @override
+  String get verifyConfirmationIncludedTitle => 'What\'s included';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+
+  @override
+  String get verifyConfirmationUnavailable =>
+      'Divine Confirmation isn\'t available to buy here yet.';
+
+  @override
+  String get verifyConfirmationPurchaseConfirming =>
+      'Confirming your purchase…';
+
+  @override
+  String get verifyConfirmationAlreadyHave =>
+      'You already have Divine Confirmation.';
+
+  @override
+  String get verifyConfirmationPurchased =>
+      'Purchase complete. Thanks for getting Divine Confirmation!';
+
+  @override
+  String get verifyConfirmationErrorNotConfirmed =>
+      'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.';
+
+  @override
+  String get verifyConfirmationErrorServiceUnavailable =>
+      'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRestoreFailed =>
+      'The store couldn\'t restore your purchases. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRefused =>
+      'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.';
+
+  @override
+  String get verifyConfirmationReceivedNotActive =>
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
+
+  @override
+  String get verifyConfirmationIncludedNotActive =>
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
+
+  @override
+  String get verifyConfirmationStoreOnly =>
+      'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
+
+  @override
+  String get verifyConfirmationCardTitle => 'Link by signing in';
+
+  @override
+  String get verifyConfirmationCardBody =>
+      'One-tap linking is part of Divine Confirmation.';
+
+  @override
+  String get verifyGetConfirmation => 'Get Divine Confirmation';
+
+  @override
+  String get verifyProofAlwaysAvailable => 'Proof posts are always available';
+
+  @override
+  String get verifyConfirmationSheetTitle =>
+      'Linking by signing in needs Divine Confirmation';
+
+  @override
+  String get verifyConfirmationSheetSubtitle =>
+      'You can still link this account with a proof post.';
+
+  @override
+  String get verifyConfirmationSheetUseProof => 'Use a proof post';
+
+  @override
   String verifyUnlinkSemanticLabel(String platform, String identity) {
     return 'Nyahpaut akaun $platform $identity';
   }
@@ -14715,7 +17040,26 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String verifyLinkNeedsConfirmationSemanticLabel(String platform) {
+    return 'Link your $platform account. Signing in needs Divine Confirmation';
+  }
+
+  @override
   String get verifyOneTapBadge => 'Satu ketik';
+
+  @override
+  String get verifyOneTapWithConfirmationBadge => 'One tap with Confirmation';
+
+  @override
+  String get verifyRenewConfirmation => 'Renew Confirmation';
+
+  @override
+  String verifyRenewConfirmationSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Renew Divine Confirmation to restore $platform account $identity';
+  }
 
   @override
   String verifyConnectSignInLifetime(int days) {
@@ -14827,6 +17171,18 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get verifyErrorPublishFailed =>
       'Disahkan, tetapi tiada geganti menerima kemas kini. Cuba lagi.';
+
+  @override
+  String get verifyErrorConfirmationRequired =>
+      'Linking by signing in needs Divine Confirmation. You can still link with a proof post.';
+
+  @override
+  String get verifyErrorConfirmationUnavailable =>
+      'Couldn\'t check Divine Confirmation right now. Try again in a few minutes.';
+
+  @override
+  String get verifyErrorConfirmationPending =>
+      'This can take a minute after buying. Try again shortly.';
 
   @override
   String get verifyErrorOauthUnavailable =>
@@ -15073,6 +17429,18 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sesi anda tamat. Log masuk semula untuk buat perubahan ini.';
 
   @override
+  String get accountCredentialsPasswordNotSet =>
+      'Anda log masuk dengan Google atau Apple, jadi belum ada kata laluan. Kami boleh e-melkan pautan kepada anda untuk menetapkannya.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend =>
+      'E-melkan pautan kepada saya';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Semak e-mel anda untuk pautan bagi menetapkan kata laluan.';
+
+  @override
   String get accountCredentialsRateLimited =>
       'Terlalu banyak percubaan. Tunggu beberapa minit.';
 
@@ -15098,7 +17466,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get changeEmailSubtitle =>
-      'Kami hantar pautan pengesahan ke alamat baharu anda dan ke alamat dalam akaun anda. E-mel anda bertukar sebaik anda sahkan kedua-duanya.';
+      'Kami akan menghantar pautan ke alamat e-mel baharu anda. Jika akaun anda sudah mempunyai alamat e-mel, kami juga akan menghantar pautan ke alamat itu.';
 
   @override
   String changeEmailCurrentAddress(String email) {
@@ -15118,18 +17486,19 @@ class AppLocalizationsMs extends AppLocalizations {
   String get changeEmailWrongPassword => 'Itu bukan kata laluan anda.';
 
   @override
-  String get changeEmailSubmit => 'Hantar pautan pengesahan';
+  String get changeEmailSubmit => 'Minta pengesahan';
 
   @override
-  String get changeEmailSentTitle => 'Dua pautan dalam perjalanan';
+  String get changeEmailSentTitle => 'Semak e-mel anda';
 
   @override
   String changeEmailSentMessage(String email) {
-    return 'Sahkan dari $email dan dari alamat dalam akaun anda. E-mel anda bertukar sebaik kedua-duanya selesai.';
+    return 'Buka pautan di $email. Jika akaun anda sudah mempunyai alamat e-mel, buka juga pautan di alamat itu.';
   }
 
   @override
-  String get changeEmailSentExpiry => 'Pautan tamat selepas 24 jam.';
+  String get changeEmailSentExpiry =>
+      'Setiap pautan tamat tempoh selepas 24 jam.';
 
   @override
   String get changeEmailSentDone => 'Faham';
@@ -15332,20 +17701,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get accountStatusAgeClosureHeading => 'Your account has been closed';
 
   @override
-  String get accountStatusAgeClosureBody =>
-      'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.';
+  String get accountStatusAgeClosureAgeRuleBody =>
+      'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.';
 
   @override
-  String get accountStatusAgeClosureRejoinBody =>
-      'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.';
-
-  @override
-  String get accountStatusAgeClosureGreenlightCta =>
-      'Learn about Divine Greenlight';
-
-  @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
+  String get accountStatusAgeClosureFamilyBody =>
+      'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
   String get accountStatusAgeClosureMistakeBody =>
@@ -15387,11 +17748,11 @@ class AppLocalizationsMs extends AppLocalizations {
       'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.';
 
   @override
-  String get accountStatusAppealHeading => 'If you think this is wrong';
+  String get accountAppealHeading => 'Think we got this wrong?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';
@@ -15400,8 +17761,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'Kemas kini baharu sudah tiba. Lihat sekarang →';
+  String get updateGentleTitle => 'Kemas kini baharu';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Versi $version sudah tiba';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -15411,10 +17776,32 @@ class AppLocalizationsMs extends AppLocalizations {
   String get updateUrgentTitle => 'Anda kehilangan pembaikan penting';
 
   @override
+  String get requiredUpdateTitle => 'Masa untuk mengemas kini Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Versi ini ada masalah yang tidak boleh kami biarkan. Kemas kini untuk teruskan. Draf dan klip anda kekal pada peranti ini.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Versi ini tidak boleh digunakan lagi';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Versi ini ada masalah yang tidak boleh kami biarkan, dan kami belum menemui kemas kini untuk peranti ini. Cuba lagi nanti atau hubungi sokongan. Jangan padam aplikasi ini, nanti draf dan klip anda hilang.';
+
+  @override
   String get updateNotNow => 'Bukan sekarang';
 
   @override
   String get updateAction => 'Kemas kini';
+
+  @override
+  String get announcementViewContest => 'Lihat pertandingan';
+
+  @override
+  String get featuredFeedUnavailable =>
+      'Suapan pilihan ini tidak lagi tersedia.';
 
   @override
   String updateNewIn(String version) {
@@ -15569,6 +17956,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sokongan, maklumat undang-undang dan butiran aplikasi';
 
   @override
+  String get settingsDiscordTitle => 'Sertai pelayan Discord kami';
+
+  @override
+  String get settingsDiscordSubtitle =>
+      'Berbual dengan pasukan dan komuniti Divine';
+
+  @override
+  String get settingsDiscordOpenError => 'Discord tidak dapat dibuka';
+
+  @override
   String listLoopsCount(int count, String formatted) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -15611,7 +18008,8 @@ class AppLocalizationsMs extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Senarai video baharu';
+  String get peopleListsExplainer =>
+      'Tambah orang ke dalam senarai dan video terbaharu mereka terkumpul dalam satu suapan yang boleh ditonton sesiapa sahaja.';
 
   @override
   String get peopleListsPublicNotice =>
@@ -15836,6 +18234,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get messagesNoRooms => 'Belum ada bilik';
 
   @override
+  String get messagesRoomConnectionError =>
+      'Tidak dapat mencapai bilik ini. Semak sambungan anda dan cuba lagi.';
+
+  @override
   String get followedHashtagsTitle => 'Hashtag yang diikuti';
 
   @override
@@ -15980,6 +18382,53 @@ class AppLocalizationsMs extends AppLocalizations {
       'Gambar dalam gambar, kanan bawah';
 
   @override
+  String get videoEditorLayoutPresetSlantedSideBySide =>
+      'Sebelah-menyebelah condong';
+
+  @override
+  String get videoEditorLayoutPresetSlantedStacked => 'Atas bawah condong';
+
+  @override
+  String get videoEditorLayoutPresetSlantedThreeStacked => 'Tiga baris condong';
+
+  @override
+  String get videoEditorLayoutPresetFourColumns => 'Empat sebelah-menyebelah';
+
+  @override
+  String get videoEditorLayoutPresetFourStacked => 'Empat baris';
+
+  @override
+  String get videoEditorLayoutPresetThreeOverOne => 'Tiga atas satu';
+
+  @override
+  String get videoEditorLayoutPresetOneBesideThree => 'Satu sebelah tiga';
+
+  @override
+  String get videoEditorLayoutPresetThreeBesideOne => 'Tiga sebelah satu';
+
+  @override
+  String get videoEditorLayoutPresetCircleTopLeft =>
+      'Tetingkap bulat, kiri atas';
+
+  @override
+  String get videoEditorLayoutPresetCircleTopRight =>
+      'Tetingkap bulat, kanan atas';
+
+  @override
+  String get videoEditorLayoutPresetCircleBottomLeft =>
+      'Tetingkap bulat, kiri bawah';
+
+  @override
+  String get videoEditorLayoutPresetCircleBottomRight =>
+      'Tetingkap bulat, kanan bawah';
+
+  @override
+  String get videoEditorLayoutPresetTwoCircles => 'Dua tetingkap bulat';
+
+  @override
+  String get videoEditorLayoutPresetThreeCircles => 'Tiga tetingkap bulat';
+
+  @override
   String videoEditorLayoutCellSemanticLabel(String number) {
     return 'Sel $number';
   }
@@ -15988,6 +18437,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Sel $number, kosong';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Ganti klip dalam sel';
 
   @override
   String get videoEditorLayoutRemoveClipLabel =>
@@ -16022,6 +18474,40 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Keluar kumpulan';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Ahli kumpulan';
+
+  @override
+  String get inboxRenameGroup => 'Namakan semula kumpulan';
+
+  @override
+  String get inboxGroupNameLabel => 'Nama kumpulan';
+
+  @override
+  String get inboxRenameGroupSave => 'Simpan';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Kumpulan tidak dapat dinamakan semula. Cuba lagi.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Anda menamakan semula kumpulan kepada “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender menamakan semula kumpulan kepada “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Kumpulan dinamakan semula kepada “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar kumpulan?';
@@ -16077,16 +18563,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Tambah kolaborator';
-
-  @override
   String get listMakePublicLabel => 'Jadikan awam';
-
-  @override
-  String get listCollaboratorSearchHint => 'Cari Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Tiada';
 
   @override
   String get listMakePublicSubtitle =>
@@ -16098,7 +18575,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Menjadikan senarai ini peribadi turut mengalih keluar kolaboratornya. Hanya anda yang boleh menambah video.';
+      'Menjadikan senarai ini peribadi turut mengalih keluar kolaboratornya.';
 
   @override
   String get listVideoPendingSync =>
@@ -16397,6 +18874,31 @@ class AppLocalizationsMs extends AppLocalizations {
   String get creatorHighlightAnalytics => 'Lihat statistik anda';
 
   @override
+  String get creatorHighlightInvite => 'Ajak rakan anda';
+
+  @override
+  String get inviteFriendsTitle => 'Ajak rakan anda';
+
+  @override
+  String get inviteFriendsMessageLabel => 'Mesej anda';
+
+  @override
+  String get inviteFriendsDefaultMessage =>
+      'Saya sedang buat loop di Divine. Anda boleh beri reaksi dan berkolaborasi dengan saya!';
+
+  @override
+  String inviteFriendsLinkNote(String url) {
+    return 'Pautan anda ditambah di hujung: $url';
+  }
+
+  @override
+  String get inviteFriendsShare => 'Kongsi';
+
+  @override
+  String get inviteFriendsShareFailed =>
+      'Tidak dapat membuka perkongsian. Cuba lagi.';
+
+  @override
   String get messagesPublicRoomsDisclosure =>
       'These rooms are public. Anyone with access can read your messages, and rooms linked to Discord show them there with your name and profile picture.';
 
@@ -16411,22 +18913,1368 @@ class AppLocalizationsMs extends AppLocalizations {
   String get messagesRoomDiscardDraft => 'Discard draft';
 
   @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'Video anda telah dihantar untuk semakan.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'Video dihantar';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'Video anda dihantar secara peribadi kepada pasukan Sokongan serta Kepercayaan dan Keselamatan Divine untuk semakan. Video tidak diterbitkan atau dikongsi dengan pengguna lain.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'Penyerahan anda tidak diterima. Semak alamat e-mel anda, rakam semula video atau gunakan e-mel.';
-
-  @override
   String dmVideoOutcomeInChat(String chat, String outcome) {
     return '$chat: $outcome';
+  }
+
+  @override
+  String get collabRoomInviteDmBody =>
+      'Jom buat video bersama! Buka Divine, sertai bilik saya dan rakam bahagian anda.';
+
+  @override
+  String get collabRoomJoinDmBody =>
+      'Saya join! Tak sabar nak rakam bahagian saya.';
+
+  @override
+  String get collabRoomDeclineDmBody =>
+      'Kali ini tak dapat. Selamat berseronok!';
+
+  @override
+  String get collabRoomLeaveDmBody => 'Saya keluar dari bilik video kita.';
+
+  @override
+  String get collabRoomStartedDmBody =>
+      'Kita mula merakam! Buka Divine dan rakam bahagian anda.';
+
+  @override
+  String get collabRoomPostedDmBody =>
+      'Video kita dah keluar! Terima kasih kerana turut serta.';
+
+  @override
+  String get collabRoomCancelledDmBody => 'Saya batalkan bilik video kita.';
+
+  @override
+  String get collabRoomUpdatedDmBody =>
+      'Ada perubahan dalam bilik video kita. Buka Divine untuk lihat.';
+
+  @override
+  String get collabRoomCameraMode => 'Bersama';
+
+  @override
+  String get collabRoomTitle => 'Buat bersama';
+
+  @override
+  String get collabRoomMissing => 'Bilik ini sudah tiada.';
+
+  @override
+  String get collabRoomYou => 'Anda';
+
+  @override
+  String get collabRoomHost => 'Hos';
+
+  @override
+  String get collabRoomStatusInvited => 'Dijemput';
+
+  @override
+  String get collabRoomStatusJoined => 'Sertai';
+
+  @override
+  String get collabRoomStatusPartIn => 'Bahagian masuk';
+
+  @override
+  String get collabRoomStatusDeclined => 'Tak dapat';
+
+  @override
+  String get collabRoomStatusLeft => 'Keluar';
+
+  @override
+  String get collabRoomStatusRemoved => 'Tiada kali ini';
+
+  @override
+  String get collabRoomPickLayout => 'Pilih susun atur';
+
+  @override
+  String get collabRoomStartButton => 'Mula merakam';
+
+  @override
+  String get collabRoomStartHint =>
+      'Mulakan selepas ada yang menyertai. Sesiapa yang belum menyertai pada masa itu tidak terlibat kali ini.';
+
+  @override
+  String get collabRoomWaitingForHost => 'Menunggu hos mula merakam.';
+
+  @override
+  String get collabRoomJoinButton => 'Sertai';
+
+  @override
+  String get collabRoomLeaveButton => 'Keluar bilik';
+
+  @override
+  String get collabRoomFilmPartButton => 'Rakam bahagian saya';
+
+  @override
+  String get collabRoomRefilmPartButton => 'Rakam semula';
+
+  @override
+  String get collabRoomFilmHint =>
+      'Semua orang merakam bahagian sendiri. Ia dipotong mengikut bentuk sel anda.';
+
+  @override
+  String get collabRoomComposeButton => 'Gabungkan';
+
+  @override
+  String get collabRoomComposeWaiting => 'Menunggu bahagian semua orang.';
+
+  @override
+  String get collabRoomSoundHint => 'Ketik satu bahagian untuk guna bunyinya.';
+
+  @override
+  String get collabRoomSoundSemanticLabel => 'Guna bunyi bahagian ini';
+
+  @override
+  String get collabRoomRemoveMember => 'Buang';
+
+  @override
+  String get collabRoomCancelButton => 'Batalkan';
+
+  @override
+  String get collabRoomCancelConfirmTitle => 'Batalkan video ini?';
+
+  @override
+  String get collabRoomCancelConfirmBody => 'Bilik ditutup untuk semua orang.';
+
+  @override
+  String get collabRoomPickNewLayout =>
+      'Ada yang keluar. Pilih susun atur untuk yang masih ada.';
+
+  @override
+  String get collabRoomPickLayoutForAll =>
+      'Ada yang menyertai. Pilih susun atur untuk semua.';
+
+  @override
+  String get collabRoomComposing => 'Sedang menggabungkan…';
+
+  @override
+  String get collabRoomComposeFailed =>
+      'Video tidak dapat digabungkan. Cuba lagi.';
+
+  @override
+  String get collabRoomPosted => 'Video ini dah keluar. Syabas, semua!';
+
+  @override
+  String get collabRoomCancelled => 'Bilik ini telah dibatalkan.';
+
+  @override
+  String get collabRoomActionFailed =>
+      'Tak berjaya. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get collabRoomRemovedYou => 'Anda tiada dalam yang ini.';
+
+  @override
+  String get collabRoomDeclinedYou => 'Anda menolak yang ini.';
+
+  @override
+  String get collabRoomPartSent =>
+      'Bahagian anda dah masuk. Hos akan gabungkan semuanya.';
+
+  @override
+  String get collabRoomPartTitle => 'Bahagian anda';
+
+  @override
+  String get collabRoomPartRendering => 'Menyediakan bahagian anda…';
+
+  @override
+  String get collabRoomPartRenderFailed =>
+      'Bahagian anda tidak dapat disediakan.';
+
+  @override
+  String get collabRoomPartSendButton => 'Hantar bahagian saya';
+
+  @override
+  String collabRoomPartUploading(String progress) {
+    return 'Memuat naik bahagian anda… $progress';
+  }
+
+  @override
+  String get collabRoomPartUploaded => 'Dimuat naik. Sedia untuk dihantar.';
+
+  @override
+  String get collabRoomInviteAgain => 'Jemput semula';
+
+  @override
+  String get collabRoomLeaveConfirmTitle => 'Keluar dari bilik ini?';
+
+  @override
+  String get collabRoomLeaveConfirmBody =>
+      'Hanya hos boleh menjemput anda semula.';
+
+  @override
+  String get collabRoomPartSendFailed =>
+      'Bahagian anda tidak dapat dihantar. Cuba lagi.';
+
+  @override
+  String get collabRoomLobbyTitle => 'Buat video bersama';
+
+  @override
+  String get collabRoomLobbyBody =>
+      'Jemput sehingga 3 rakan. Semua orang merakam bahagian sendiri, dan semuanya bergabung dalam satu video skrin terbahagi.';
+
+  @override
+  String get collabRoomLobbyInvite => 'Jemput rakan';
+
+  @override
+  String get collabRoomInvitePickerTitle => 'Siapa yang join?';
+
+  @override
+  String get collabRoomLobbyRooms => 'Bilik anda';
+
+  @override
+  String get collabRoomTileHosting => 'Bilik anda sendiri';
+
+  @override
+  String get collabRoomTileGuest => 'Bilik rakan';
+
+  @override
+  String get collabRoomPhaseLobby => 'Menunggu orang menyertai';
+
+  @override
+  String get collabRoomPhaseRecording => 'Merakam bahagian';
+
+  @override
+  String get collabRoomPhaseReady => 'Sedia untuk mula merakam';
+
+  @override
+  String get collabRoomPhaseWaitingForHost => 'Menunggu hos mula merakam';
+
+  @override
+  String get collabRoomPhaseInvited => 'Anda dijemput. Ketik untuk menyertai.';
+
+  @override
+  String get collabRoomCreateFailed =>
+      'Jemputan tidak dapat dihantar. Cuba lagi.';
+
+  @override
+  String get collabRoomInviteCardTitle => 'Jom buat video bersama';
+
+  @override
+  String get collabRoomInviteCardBody =>
+      'Sertai bilik, dan semua orang merakam bahagian sendiri.';
+
+  @override
+  String get collabRoomOpenButton => 'Buka bilik';
+
+  @override
+  String get collabRoomCallMute => 'Senyapkan';
+
+  @override
+  String get collabRoomCallUnmute => 'Nyahsenyap';
+
+  @override
+  String get collabRoomCallCameraOn => 'Hidupkan kamera';
+
+  @override
+  String get collabRoomCallCameraOff => 'Matikan kamera';
+
+  @override
+  String get collabRoomCallConnecting => 'Menyambung panggilan anda…';
+
+  @override
+  String get collabRoomCallFailed =>
+      'Panggilan tidak dapat dimulakan. Pastikan Divine dibenarkan menggunakan mikrofon anda.';
+
+  @override
+  String get collabRoomCallUnreachable =>
+      'Tidak dapat menghubungi yang lain. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get collabRoomCallJoin => 'Sertai panggilan';
+
+  @override
+  String get collabRoomCallCameraFailed =>
+      'Kamera anda tidak dapat dihidupkan.';
+
+  @override
+  String get collabRoomCallMuted => 'Disenyapkan';
+
+  @override
+  String get collabRoomSwapSeatHint =>
+      'Ketik dua tempat dalam susun atur untuk menukarnya.';
+
+  @override
+  String get collabRoomSwapSeatSemanticLabel => 'Tukar tempat ini';
+
+  @override
+  String get collabRoomArrangementSideBySide => 'Sebelah-menyebelah';
+
+  @override
+  String get collabRoomArrangementSeries => 'Satu demi satu';
+
+  @override
+  String get collabRoomPartLengthLabel => 'Setiap bahagian';
+
+  @override
+  String get collabRoomSwapOrderHint =>
+      'Ketik dua bahagian untuk menukar susunannya.';
+
+  @override
+  String collabRoomFilmSeriesHint(String seconds) {
+    return 'Semua orang merakam bahagian sendiri, sehingga $seconds saat. Bahagian dimainkan satu demi satu.';
+  }
+
+  @override
+  String get collabRoomSeriesReadyHint =>
+      'Semua bahagian sudah masuk. Gabungkan sekarang!';
+
+  @override
+  String get badgeDiscoveryTitle => 'Lencana menyatukan orang ramai';
+
+  @override
+  String get badgeDiscoveryBody =>
+      'Sesiapa sahaja boleh mencipta dan menganugerahkan lencana. Anda memilih lencana yang muncul pada profil anda. Terokai lencana untuk mengenali komunitinya dan mengikuti ahlinya.';
+
+  @override
+  String get badgeDiscoveryMyBadges => 'Lencana saya';
+
+  @override
+  String get badgeDiscoveryEmpty =>
+      'Belum ada komuniti ditemui. Tarik ke bawah untuk mencuba lagi.';
+
+  @override
+  String get badgeCommunityFollowHint =>
+      'Menambahkan video komuniti pada suapan Mengikuti anda. Ikuti orang secara individu.';
+
+  @override
+  String get badgeOfficialLabel => 'Rasmi';
+
+  @override
+  String badgeDiscoveryCardLabel(String badgeName, String issuerName) {
+    return '$badgeName, $issuerName';
+  }
+
+  @override
+  String badgeDiscoveryOfficialCardLabel(
+    String badgeName,
+    String issuerName,
+    String officialLabel,
+  ) {
+    return '$badgeName, $issuerName, $officialLabel';
+  }
+
+  @override
+  String badgeDiscoveryWebsiteLabel(String website) {
+    return 'Ketahui lebih lanjut di $website';
+  }
+
+  @override
+  String badgeDiscoveryVideosLabel(String badgeName) {
+    return 'Video daripada $badgeName';
+  }
+
+  @override
+  String get menuBarEdit => 'Sunting';
+
+  @override
+  String get menuBarUndo => 'Buat Asal';
+
+  @override
+  String get menuBarRedo => 'Buat Semula';
+
+  @override
+  String get menuBarCut => 'Potong';
+
+  @override
+  String get menuBarCopy => 'Salin';
+
+  @override
+  String get menuBarPaste => 'Tampal';
+
+  @override
+  String get menuBarSelectAll => 'Pilih Semua';
+
+  @override
+  String get menuBarView => 'Paparan';
+
+  @override
+  String get menuBarVideo => 'Video';
+
+  @override
+  String get menuBarPreviousVideo => 'Video Sebelumnya';
+
+  @override
+  String get menuBarNextVideo => 'Video Seterusnya';
+
+  @override
+  String get menuBarPlayPause => 'Main/Jeda';
+
+  @override
+  String get menuBarMute => 'Senyapkan';
+
+  @override
+  String get menuBarUnmute => 'Nyahsenyap';
+
+  @override
+  String get menuBarWindow => 'Tetingkap';
+
+  @override
+  String get menuBarHelp => 'Bantuan';
+
+  @override
+  String get emailConfirmationTitle => 'Sahkan e-mel anda';
+
+  @override
+  String emailConfirmationProfileSubtitle(String email) {
+    return 'Kami telah menghantar pautan ke $email. Ketik pautan itu untuk membuka mesej dan pastikan anda sentiasa boleh kembali ke akaun anda.';
+  }
+
+  @override
+  String get emailConfirmationResendButton => 'Hantar semula e-mel';
+
+  @override
+  String emailConfirmationNotice(String email) {
+    return 'Anda sudah masuk! Semak $email untuk mengesahkan akaun anda.';
+  }
+
+  @override
+  String get emailConfirmationResendSent =>
+      'Pengesahan diminta. Semak peti masuk anda.';
+
+  @override
+  String get emailConfirmationResendFailed =>
+      'Tidak dapat dihantar. Cuba lagi sekejap lagi.';
+
+  @override
+  String get emailConfirmationMessagesTitle =>
+      'Sahkan e-mel anda untuk mula menghantar mesej';
+
+  @override
+  String emailConfirmationMessagesBody(String email) {
+    return 'Ketik pautan yang kami hantar ke $email. Selepas itu, mesej milik anda sepenuhnya.';
+  }
+
+  @override
+  String get emailConfirmationCheckInbox =>
+      'Cari pautan pengesahan dalam peti masuk anda.';
+
+  @override
+  String get emailConfirmationDone => 'E-mel disahkan. Mesej sudah dibuka.';
+
+  @override
+  String get emailConfirmationLinkConfirmed => 'E-mel disahkan.';
+
+  @override
+  String get emailConfirmationAddEmailTitle => 'Tambah e-mel';
+
+  @override
+  String get emailConfirmationAddEmailSubtitle =>
+      'Akaun anda tiada e-mel buat masa ini. Tambah satu supaya anda sentiasa boleh kembali ke akaun anda.';
+
+  @override
+  String get emailConfirmationAddEmailButton => 'Tambah e-mel';
+
+  @override
+  String get emailConfirmationSendBlocked =>
+      'Sahkan e-mel anda untuk menghantar mesej.';
+
+  @override
+  String get emailConfirmationCapReached =>
+      'Anda telah mencapai had sejam untuk akaun baharu. Sahkan e-mel anda untuk menghapuskan had ini.';
+
+  @override
+  String get findPeopleTitle => 'Cari orang';
+
+  @override
+  String get findPeopleDescription =>
+      'Ikuti pencipta aktif dan arkib Vine yang dipulihkan.';
+
+  @override
+  String get findPeopleSuggested => 'Dicadangkan untuk anda';
+
+  @override
+  String get findPeopleArchive => 'Arkib Vine yang dipulihkan';
+
+  @override
+  String get findPeopleEmpty =>
+      'Tiada lagi cadangan buat masa ini. Cuba cari seseorang.';
+
+  @override
+  String get findPeopleDismiss => 'Abaikan cadangan';
+
+  @override
+  String get findPeopleLoadMore => 'Muat lagi';
+
+  @override
+  String get findPeopleContinueWatching => 'Teruskan menonton';
+
+  @override
+  String get settingsSearchHint => 'Cari tetapan';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Tiada tetapan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema mod gelap mod cerah warna';
+
+  @override
+  String get libraryBackupTitle => 'Sandaran pustaka';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Pindahkan klip dan draf anda ke peranti lain. Kelayakan kandungannya turut dibawa.';
+
+  @override
+  String get settingsStorageBackupButton => 'Sandarkan atau pulihkan';
+
+  @override
+  String get libraryBackupIntro =>
+      'Simpan klip dan draf anda dalam satu fail, kemudian pulihkannya pada peranti lain. Kelayakan kandungan kekal bersama klip anda.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Fail ini disulitkan. Hanya akaun anda yang boleh membukanya.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Sandarkan pustaka';
+
+  @override
+  String get libraryBackupRestoreButton => 'Pulihkan daripada sandaran';
+
+  @override
+  String get libraryBackupPreparing => 'Menyediakan pustaka anda…';
+
+  @override
+  String get libraryBackupWriting => 'Menyimpan sandaran…';
+
+  @override
+  String get libraryBackupReading => 'Membuka sandaran…';
+
+  @override
+  String get libraryBackupRestoring => 'Memulihkan pustaka…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done daripada $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Biarkan Divine terbuka sehingga selesai.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Sandaran disimpan';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Pustaka dipulihkan';
+
+  @override
+  String get libraryBackupSizeLabel => 'Saiz';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Sesetengah klip tidak disertakan';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Sandaran hanya menyimpan klip yang mempunyai kelayakan kandungan dan draf yang semua klipnya mempunyainya, supaya semua yang dipulihkan masih terbukti dirakam dengan Divine. Ini tidak boleh dimasukkan:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Klip yang ditinggalkan';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Sandarkan selebihnya';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Belum ada apa-apa yang boleh dimasukkan ke dalam sandaran.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Fail videonya sudah tiada pada peranti ini.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Kelayakan kandungannya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Versi Divine ini tidak dapat menambah kelayakan kandungan.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Klip stop-motion dibuat daripada foto, dan foto tidak boleh membawa kelayakan kandungan.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Klip ini tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Kelayakan kandungannya tidak mengesahkan bahawa klip ini dirakam dengan Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Draf yang ditinggalkan';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Salah satu klipnya sudah tiada pada peranti ini.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kelayakan kandungan untuk salah satu klipnya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Salah satu klipnya tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kelayakan kandungan salah satu klipnya tidak mengesahkan bahawa klip itu dirakam dengan Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Sudah ada pada peranti ini';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Dilangkau, tidak dapat dibaca';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Dilangkau, tiada kelayakan kandungan yang sah';
+
+  @override
+  String get libraryBackupDoneButton => 'Selesai';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Akaun anda belum sedia. Cuba lagi sebentar nanti.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Belum ada apa-apa untuk disandarkan.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Kunci akaun anda tidak dapat dicapai. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Kelayakan kandungan tidak dapat disemak. Sambung ke internet dan cuba lagi.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Sandaran ini milik akaun lain. Log masuk dengan akaun itu untuk memulihkannya.';
+
+  @override
+  String get libraryBackupNotABackup => 'Fail ini bukan sandaran Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Sandaran ini rosak. Tiada apa-apa dipulihkan.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Tetapan kandungan NSFW diuruskan di divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Video ini terhad mengikut umur. Urus tetapan kandungan dewasa di divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine tidak bertolak ansur terhadap kandungan yang tidak wajar atau pengguna yang menyalahgunakan platform.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Tip 6 saat';
+
+  @override
+  String get cameraTipsSheetTitle => 'Tip 6 Saat';
+
+  @override
+  String get cameraTipsAttribution => 'Tutorial oleh @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Untuk alat ini';
+
+  @override
+  String get cameraTipsMoreSection => 'Lagi tip 6 saat';
+
+  @override
+  String get cameraTipsAllSection => 'Tonton tutorial 6 saat';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Tidak dapat memuatkan tutorial video';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Cuba lagi';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Semak semula tidak lama lagi untuk tutorial 6 saat baharu daripada @howtodivine.';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Mainkan tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Jeda tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Tutup pemain tutorial';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'Tonton tutorial skrin penuh';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Keluar dari skrin penuh';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Memuatkan tutorial';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Muzik: $work oleh $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Pencipta';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author di $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Lesen';
+
+  @override
+  String get cameraTipsCreditEdited => 'Disunting untuk tutorial ini';
+
+  @override
+  String get cameraTipsVideoUnavailable =>
+      'Pratonton tidak tersedia buat masa ini';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Ketik atau tahan pengatup untuk merakam klip hingga 6 saat, kemudian kemaskan di editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Ketik pengatup untuk merakam satu bingkai setiap kali dan bina animasi gelung.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Jemput rakan untuk merakam gelung 6 saat skrin belah bersama-sama.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Ketik dan tahan di mana-mana pada pratonton segi empat untuk merakam gelung 6 saat segera.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Setiap video Divine dirakam dalam aplikasi bagi mengekalkan suapan buatan manusia.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Pangkas klip, tambah bunyi, lukis, atau letak pelekat — draf anda kekal selamat semasa meneroka.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Gayakan teks tindanan dan seret ke mana-mana pada bingkai anda.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Lakar terus pada video anda, serlahkan detik, atau tutup bahagian yang ingin disembunyikan.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Tambah sebutan, gesaan, atau pelekat balasan supaya orang lain boleh sertai gelung anda.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lapiskan muzik, bunyi tersuai, atau suara latar dan selaraskan masanya dengan klip anda.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Susun klip dalam reka letak skrin belah atau pisahkan klip sebagai tindanan terapung.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Gabungkan kesan visual, penapis, atau pelarasan warna untuk gaya gelung tersendiri.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Rakaman berbilang klip dengan bunyi & kesan';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Rakam animasi bingkai demi bingkai';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Rakam gelung skrin belah bersama rakan';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Tahan di mana-mana untuk gelung segi empat 6s';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Rakam sehingga satu minit, disiarkan sebagai siri';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Mengapa video Divine dirakam dalam aplikasi';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Ketik atau tahan untuk merakam';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Ketik untuk merakam bingkai';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Ketik & tahan di mana-mana untuk merakam';
+
+  @override
+  String get walletTitle => 'Dompet';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu dan Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Dompet tidak tersedia untuk akaun ini.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Luluskan tetapan dompet';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Penandatangan anda memerlukan kebenaran untuk menyediakan dompet Cashu anda.';
+
+  @override
+  String get walletApprovalNeededAction => 'Cuba lagi';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Menyemak pembayaran terdahulu di latar belakang. Muat semula jika baki kelihatan tidak lengkap.';
+
+  @override
+  String get walletRefreshTooltip => 'Muat semula dompet';
+
+  @override
+  String get walletDepositAction => 'Deposit';
+
+  @override
+  String get walletWithdrawAction => 'Keluar';
+
+  @override
+  String get walletReceiveTokenAction => 'Terima token';
+
+  @override
+  String get walletSendTokenAction => 'Hantar token';
+
+  @override
+  String get walletDepositTitle => 'Deposit melalui Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Jumlah (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Cipta invois';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Invois Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Salin invois';
+
+  @override
+  String get walletInvoiceCopied => 'Invois disalin ke papan keratan';
+
+  @override
+  String get walletCheckPaymentAction => 'Semak pembayaran';
+
+  @override
+  String get walletDismissAction => 'Tutup';
+
+  @override
+  String get walletWithdrawTitle => 'Bayar invois Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Invois BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Bayar invois';
+
+  @override
+  String get walletReceiveTokenTitle => 'Tebus token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Tebus';
+
+  @override
+  String get walletSendTokenTitle => 'Cipta token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Cipta token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu sedia';
+
+  @override
+  String get walletCopyTokenAction => 'Salin token';
+
+  @override
+  String get walletTokenCopied => 'Token disalin ke papan keratan';
+
+  @override
+  String get walletLightningAddressCopied => 'Alamat Lightning disalin';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Tiada mint dikonfigurasikan lagi.';
+
+  @override
+  String get walletAddMintAction => 'Tambah mint';
+
+  @override
+  String get walletAddMintTitle => 'Tambah mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Aktiviti terkini';
+
+  @override
+  String get walletHistoryEmpty => 'Tiada aktiviti dompet lagi.';
+
+  @override
+  String get walletHistoryReceived => 'Diterima';
+
+  @override
+  String get walletHistorySent => 'Dihantar';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ditambah $count sats ke dompet anda',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Invois belum dibayar. Bayar invois dan semak semula.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Menebus $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Token $count sats dicipta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Membayar $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Pembayaran menunggu pengesahan.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Status pembayaran tidak pasti — dana mungkin masih dalam proses. Muat semula dompet sebelum mencuba lagi.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint ditambah';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Sats tidak mencukupi untuk menampung amaun dan fi.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Penerima ini tidak boleh menerima Zap.';
+
+  @override
+  String get walletGenericError => 'Operasi dompet gagal';
+
+  @override
+  String get walletNotReadyError =>
+      'Dompet belum sedia. Buka Dompet dalam Tetapan untuk melengkapkan persediaan.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zap $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Hantar Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Jumlah tersuai (sats)';
+
+  @override
+  String get zapCommentLabel => 'Nota (mungkin dapat dilihat umum)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Baki tidak mencukupi. Deposit sats melalui Lightning untuk meneruskan.';
+
+  @override
+  String get zapAddSatsAction => 'Tambah sats melalui Lightning';
+
+  @override
+  String get zapSendingLabel => 'Menghantar Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Berjaya Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap menunggu pengesahan';
+
+  @override
+  String get zapUncertainTitle => 'Status Zap tidak pasti';
+
+  @override
+  String get zapUncertainBody =>
+      'Pembayaran ini mungkin masih dalam proses. Jangan cuba semula tanpa semakan — muat semula dompet anda dahulu.';
+
+  @override
+  String get zapFailedTitle => 'Zap gagal';
+
+  @override
+  String get zapDoneAction => 'Selesai';
+
+  @override
+  String get zapRetryAction => 'Cuba lagi';
+
+  @override
+  String get zapCancelAction => 'Batal';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Penghantaran Zap dinyahdayakan untuk akaun ini.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Sila semak invois atau token dan cuba lagi.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Alihkan dana dompet anda dahulu';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Dompet anda masih menyimpan baki ecash. Keluarkan atau eksport baki anda sebelum memadamkan akaun ini — kunci tandatangan yang dipadam tidak dapat dipulihkan.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Pembayaran dompet masih diselesaikan di latar belakang. Buka dompet anda dan muat semula sehingga selesai sebelum memadamkan akaun ini.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Anda mempunyai token Cashu dieksport yang belum dituntut. Semak statusnya atau ambil semula sebelum memadamkan akaun ini.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Fail dompet setempat wujud pada peranti ini, tetapi kunci penyulitannya tidak dapat dibaca. Semak dompet anda sebelum memadamkan akaun ini.';
+
+  @override
+  String get walletOpenWalletAction => 'Buka Dompet';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Baki ecash dipegang oleh mint Cashu anda, bukan oleh Divine. Divine tidak dapat memulihkan dana jika sesebuah mint ditutup atau berhenti menerima token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Penghantaran Zap dan deposit baharu dinyahdayakan untuk akaun ini. Anda masih boleh mengeluarkan atau mengeksport baki yang tinggal.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ambil semula';
+
+  @override
+  String get walletReviewPaymentAction => 'Semak pembayaran';
+
+  @override
+  String get walletReviewTokenAction => 'Semak token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Amaun';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Rizab fi maksimum';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Sunting';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Token ini datang daripada mint yang tidak dikenali ($mintHost). Hanya tebus token daripada mint yang anda percayai.';
+  }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Anda mempunyai invois deposit Lightning aktif yang belum tamat tempoh. Buka dompet anda dan semak pembayaran sebelum memadamkan akaun ini.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Dompet anda masih menyimpan $count sats. Keluarkan atau eksport baki anda sebelum memadamkan akaun ini — kunci tandatangan yang dipadam tidak dapat dipulihkan.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Padam juga';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Hilang dana dompet secara kekal?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Sebarang baki ecash yang tinggal atau pembayaran belum selesai akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Baki $count sats anda akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Padam dan korbankan dana';
+
+  @override
+  String get yearInReviewTitle => '2026 dalam Gelung';
+
+  @override
+  String get yearInReviewUnavailable => 'Imbas kembali anda tidak tersedia.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hingga $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Paparkan statistik saya';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString video saya yang paling disukai';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Jumpa lagi dalam gelung seterusnya.';
+
+  @override
+  String get yearInReviewPreview => 'Buat imbas kembali saya';
+
+  @override
+  String get yearInReviewSharePost => 'Kongsi siaran';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Sesiapa sahaja boleh menonton dan berkongsi siaran ini.';
+
+  @override
+  String get yearInReviewPost => 'Siarkan di Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Setahun Divine dalam gelung';
+
+  @override
+  String get yearInReviewPosts => 'Video yang saya kongsi';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Orang yang menonton sejak $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini.';
+
+  @override
+  String get watchHistoryTitle => 'Sejarah tontonan';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video yang anda tonton pada peranti ini';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Belum ada yang ditonton';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video yang anda tonton muncul di sini supaya anda boleh mencarinya semula.';
+
+  @override
+  String get watchHistoryClearLabel => 'Kosongkan sejarah tontonan';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'Kosongkan sejarah tontonan anda?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Sejarah ini akan dipadamkan daripada peranti ini dan tidak boleh dibuat asal. Video yang sudah anda tonton mungkin muncul semula dalam suapan anda.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Kosongkan';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Sejarah tontonan anda tidak dapat dikosongkan. Cuba lagi.';
+
+  @override
+  String get desktopRailActivity => 'Aktiviti';
+
+  @override
+  String get desktopRailLibrary => 'Pustaka';
+
+  @override
+  String get desktopRailCreate => 'Cipta';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Maju automatik';
+
+  @override
+  String get desktopToggleReactions => 'Reaksi';
+
+  @override
+  String get desktopAboutMadeWith => 'Dibuat bersama';
+
+  @override
+  String get desktopProvenanceVerified => 'Disahkan';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Dirakam dengan kamera Divine dan ditandatangani pada peranti.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Cara kami mengesahkan';
+
+  @override
+  String get desktopMenuComment => 'Komen';
+
+  @override
+  String get desktopCopyLink => 'Salin pautan';
+
+  @override
+  String get desktopShareTitle => 'Kongsi loop';
+
+  @override
+  String get desktopShareSendTo => 'Hantar kepada';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Simpan ke Pustaka';
+
+  @override
+  String get desktopShareEscToClose => 'Esc untuk tutup';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Loop terkini';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Buka profil';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Diikuti oleh $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Diikuti oleh $first dan $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Diikuti oleh $first, $second dan $count lagi';
   }
 }

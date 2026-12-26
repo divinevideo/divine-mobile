@@ -624,7 +624,7 @@ void main() {
     });
 
     group('initial tags', () {
-      test('are normalized like committed tags', () async {
+      test('are normalized like committed tags but not capped', () async {
         final bloc = createBloc(
           initial: {
             'FunnyDivines',
@@ -632,11 +632,44 @@ void main() {
             ...ten.map((t) => t.toUpperCase()),
           },
         );
-        expect(bloc.state.selectedTags, hasLength(10));
-        expect(bloc.state.selectedTags, contains('funnydivines'));
+        expect(bloc.state.selectedTags, {'funnydivines', ...ten});
         expect(bloc.state.selectedTags, isNot(contains(tooLong)));
         await bloc.close();
       });
+
+      test(
+        'keep a legacy fifteen and add a tag only after six removals',
+        () async {
+          final legacy = {for (var i = 0; i < 15; i++) 'tag$i'};
+          final bloc = createBloc(initial: legacy);
+          expect(bloc.state.selectedTags, legacy);
+          expect(bloc.state.tagsToRemoveForRoom, 6);
+
+          bloc.add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, legacy);
+          expect(bloc.state.notice, TagsPickerNotice.tagLimitReached);
+
+          for (var i = 0; i < 5; i++) {
+            bloc.add(TagsPickerTagRemoved('tag$i'));
+          }
+          bloc.add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, {
+            for (var i = 5; i < 15; i++) 'tag$i',
+          });
+
+          bloc
+            ..add(const TagsPickerTagRemoved('tag5'))
+            ..add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, {
+            for (var i = 6; i < 15; i++) 'tag$i',
+            'replacement',
+          });
+          await bloc.close();
+        },
+      );
     });
 
     group('suggestions', () {
@@ -800,6 +833,54 @@ void main() {
         );
 
         expect(state.suggestions, ['summertime']);
+        expect(state.canAddQuery, isFalse);
+      });
+    });
+
+    group('published tags', () {
+      final fifteen = {for (var i = 0; i < 15; i++) 'tag$i'};
+
+      TagsPickerBloc createPublished(Set<String> published) => TagsPickerBloc(
+        hashtagRepository: repo,
+        initialTags: published,
+        publishedTags: published,
+      );
+
+      blocTest<TagsPickerBloc, TagsPickerState>(
+        'come back above the limit after a removal (#11635)',
+        build: () => createPublished(fifteen),
+        act: (b) => b
+          ..add(const TagsPickerTagRemoved('tag0'))
+          ..add(const TagsPickerTagsAdded(['tag0'])),
+        verify: (b) {
+          expect(b.state.selectedTags, fifteen);
+          expect(b.state.notice, TagsPickerNotice.none);
+        },
+      );
+
+      blocTest<TagsPickerBloc, TagsPickerState>(
+        'need room once the video carries a new tag',
+        build: () => createPublished(ten.toSet()),
+        act: (b) => b
+          ..add(const TagsPickerTagRemoved('tag0'))
+          ..add(const TagsPickerTagsAdded(['replacement', 'tag0'])),
+        verify: (b) {
+          expect(b.state.selectedTags, {...ten.skip(1), 'replacement'});
+          expect(b.state.notice, TagsPickerNotice.tagLimitReached);
+        },
+      );
+
+      test('are offered and kept in the field only while they fit', () {
+        final state = TagsPickerState(
+          selectedTags: fifteen.difference({'tag0'}),
+          publishedTags: fifteen,
+          query: 'tag',
+          searchResults: const ['tag0', 'tagged'],
+        );
+
+        expect(state.suggestions, ['tag0']);
+        expect(state.turnsAwayAtLimit('tag0'), isFalse);
+        expect(state.turnsAwayAtLimit('tagged'), isTrue);
         expect(state.canAddQuery, isFalse);
       });
     });

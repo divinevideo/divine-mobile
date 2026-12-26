@@ -72,8 +72,8 @@ final class MyProfileLoaded extends MyProfileState {
   /// The loaded user profile.
   final UserProfile profile;
 
-  /// Whether this profile was freshly fetched from relay (true)
-  /// or loaded from cache (false).
+  /// Whether a finished read returned this profile (true), rather than the
+  /// cache or a read that could not rule out a newer one (false).
   final bool isFresh;
 
   /// Username extracted from the profile's NIP-05 identifier.

@@ -3,9 +3,11 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as models;
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
+import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/generated/app_localizations_en.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -30,6 +33,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/clip_provenance_providers.dart';
+import 'package:openvine/providers/draft_clip_conversions_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -55,6 +60,7 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/large_screen_layout.dart';
 
 class _MockGallerySaveService extends Mock implements GallerySaveService {}
 
@@ -136,6 +142,20 @@ class _GatedVideoPublishNotifier extends VideoPublishNotifier {
   Future<void> clearAll({bool keepAutosavedDraft = false}) {
     clearAllCalls++;
     return gate.future;
+  }
+}
+
+/// Ends the editor session the way the real [clearAll] does, without the
+/// recorder and publish state the library does not render.
+class _SessionEndingVideoPublishNotifier extends VideoPublishNotifier {
+  int clearAllCalls = 0;
+
+  @override
+  Future<void> clearAll({bool keepAutosavedDraft = false}) {
+    clearAllCalls++;
+    return ref
+        .read(videoEditorProvider.notifier)
+        .reset(keepAutosavedDraft: true);
   }
 }
 
@@ -530,7 +550,7 @@ void main() {
         await tester.pump();
 
         expect(find.text(en.libraryScheduledSectionTitle), findsNothing);
-        expect(find.byType(Tab), findsNWidgets(4));
+        expect(find.byType(Tab), findsNWidgets(5));
       });
     });
 
@@ -628,6 +648,79 @@ void main() {
         expect(announcements, contains(en.libraryGridSizeColumns(2)));
       });
 
+      testWidgets('reports the grid columns in a wide library panel', (
+        tester,
+      ) async {
+        final announcements = _captureAnnouncements(tester);
+        setTestWindowSize(tester, 1400);
+        final clip = DivineVideoClip(
+          id: 'panel-clip',
+          video: EditorVideo.file('/test/panel-clip.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        when(
+          () => mockClipLibraryService.getAllClips(),
+        ).thenAnswer((_) async => [clip]);
+        when(
+          () => mockClipLibraryService.recoverMissingAssets([clip]),
+        ).thenAnswer((_) async => [clip]);
+        await tester.pumpWidget(
+          largeScreenLayoutApp(
+            theme: VineTheme.theme,
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              gallerySaveServiceProvider.overrideWithValue(
+                mockGallerySaveService,
+              ),
+              clipLibraryServiceProvider.overrideWithValue(
+                mockClipLibraryService,
+              ),
+              draftStorageServiceProvider.overrideWithValue(
+                mockDraftStorageService,
+              ),
+              clipManagerProvider.overrideWith(ClipManagerNotifier.new),
+            ],
+            home: const Center(
+              child: SizedBox(
+                width: 650,
+                child: LibraryScreen(
+                  initialTabIndex: LibraryScreen.clipsTabIndex,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final thumbnail = find.byType(VideoClipThumbnailCard);
+        expect(tester.getSize(thumbnail).width, closeTo(159.5, 0.5));
+
+        await tester.tap(find.bySemanticsLabel(en.libraryDisplayOptionsLabel));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(en.libraryGridSizeLabel));
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.libraryGridSizeColumns(2)), findsNothing);
+        expect(find.text(en.libraryGridSizeColumns(3)), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.bySemanticsLabel(en.libraryGridSizeColumns(4)))
+              .getSemanticsData()
+              .flagsCollection
+              .isSelected,
+          Tristate.isTrue,
+        );
+        await tester.tap(find.text(en.libraryGridSizeColumns(6)));
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(thumbnail).width, closeTo(105, 0.5));
+        expect(sharedPreferences.getInt(ClipGridColumns.prefsKey), 5);
+        expect(announcements, contains(en.libraryGridSizeColumns(6)));
+      });
+
       testWidgets('$ClipSelectionFooter in selection mode', (tester) async {
         await tester.pumpWidget(buildWidget(selectionMode: true));
         await tester.pump();
@@ -689,12 +782,32 @@ void main() {
         for (final tab in tester.widgetList<Tab>(find.byType(Tab))) tab.text!,
       ];
 
-      testWidgets('shows Drafts, Clips, From others and Sounds in order', (
+      testWidgets('puts Series by Drafts and keeps both clip tabs together', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
+        expect(tabLabels(tester), [
+          en.libraryTabDrafts,
+          en.seriesShelfTitle,
+          en.libraryTabClips,
+          en.libraryTabFromOthers,
+          en.soundsTitle,
+        ]);
+      });
+
+      testWidgets('hides Series when posting into a series is disabled', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            extraOverrides: [
+              canPostIntoSeriesProvider.overrideWithValue(false),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
         expect(tabLabels(tester), [
           en.libraryTabDrafts,
           en.libraryTabClips,
@@ -703,7 +816,51 @@ void main() {
         ]);
       });
 
-      testWidgets('drops only Sounds in withoutSounds mode', (tester) async {
+      // Series sits between Drafts and Clips, so the flag turning on or off
+      // shifts every later tab. The open clip grid must stay open.
+      for (final startsOn in [false, true]) {
+        testWidgets(
+          'keeps Clips open when Series ${startsOn ? 'hides' : 'appears'}',
+          (tester) async {
+            final seriesOn = ValueNotifier<bool>(startsOn);
+            addTearDown(seriesOn.dispose);
+            await tester.pumpWidget(
+              buildWidget(
+                extraOverrides: [
+                  canPostIntoSeriesProvider.overrideWith((ref) {
+                    void changed() => ref.invalidateSelf();
+                    seriesOn.addListener(changed);
+                    ref.onDispose(() => seriesOn.removeListener(changed));
+                    return seriesOn.value;
+                  }),
+                ],
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(en.libraryTabClips));
+            await tester.pumpAndSettle();
+            expect(find.byType(ClipsTab), findsOneWidget);
+
+            seriesOn.value = !startsOn;
+            await tester.pumpAndSettle();
+
+            expect(
+              tabLabels(tester).contains(en.seriesShelfTitle),
+              !startsOn,
+            );
+            final controller = tester
+                .widget<TabBar>(find.byType(TabBar))
+                .controller!;
+            expect(
+              tabLabels(tester)[controller.index],
+              en.libraryTabClips,
+            );
+            expect(find.byType(ClipsTab), findsOneWidget);
+          },
+        );
+      }
+
+      testWidgets('omits Sounds and Series in recorder mode', (tester) async {
         await tester.pumpWidget(
           buildWidget(tabsMode: LibraryTabsMode.withoutSounds),
         );
@@ -789,6 +946,7 @@ void main() {
         thumbnailPath: '/test/vine.jpg',
         ghostFramePath: '/test/vine_ghost.jpg',
         importedSource: true,
+        importChecked: true,
         sourceCredits: const [
           models.ClipSourceCredit(authorPubkey: vineAuthor, eventId: 'vine-1'),
         ],
@@ -805,6 +963,7 @@ void main() {
         thumbnailPath: '/test/own_import.jpg',
         ghostFramePath: '/test/own_import_ghost.jpg',
         importedSource: true,
+        importChecked: true,
         sourceCredits: const [
           models.ClipSourceCredit(authorPubkey: viewer, eventId: 'own-1'),
         ],
@@ -1443,6 +1602,243 @@ void main() {
         },
       );
 
+      group('with a clip imported before the camera proof', () {
+        late _MockVideoClipImportService importService;
+        late _GatedVideoPublishNotifier publish;
+
+        DivineVideoClip clipNamed(String id) => DivineVideoClip(
+          id: id,
+          video: EditorVideo.file('/test/$id.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: models.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          thumbnailPath: '/test/$id.jpg',
+          ghostFramePath: '/test/${id}_ghost.jpg',
+        );
+        final recording = clipNamed('clip_own');
+        final imported = clipNamed('video_earlier');
+
+        setUp(() {
+          registerFallbackValue(recording);
+          importService = _MockVideoClipImportService();
+          publish = _GatedVideoPublishNotifier(Completer<void>());
+          when(
+            () => importService.checkImportedClip(recording),
+          ).thenAnswer((_) async => VideoClipImportSuccess(recording));
+          when(
+            () => mockClipLibraryService.getAllClips(),
+          ).thenAnswer((_) async => [recording, imported]);
+          when(
+            () => mockDraftStorageService.draftExists(
+              VideoEditorConstants.autoSaveId,
+            ),
+          ).thenAnswer((_) async => false);
+        });
+
+        Future<ClipsLibraryBloc> createVideoFrom(
+          WidgetTester tester,
+          List<DivineVideoClip> clips,
+        ) async {
+          await tester.pumpWidget(
+            buildWidget(
+              initialTabIndex: 1,
+              tabsMode: LibraryTabsMode.withoutSounds,
+              extraOverrides: [
+                videoClipImportServiceProvider.overrideWithValue(importService),
+                videoPublishProvider.overrideWith(() => publish),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          final bloc = BlocProvider.of<ClipsLibraryBloc>(
+            tester.element(find.byType(ClipsTab)),
+          )..add(const ClipsLibraryEnterSelectionMode());
+          for (final clip in clips) {
+            bloc.add(ClipsLibraryToggleSelection(clip));
+          }
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(en.libraryCreateVideo(clips.length)));
+          await tester.pump();
+          return bloc;
+        }
+
+        testWidgets('explains why it cannot be used and drops it from the '
+            'selection', (tester) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer((
+            _,
+          ) async {
+            // What the check saved for the clip that passed.
+            when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+              (_) async => [
+                recording.copyWith(libraryTitle: 'saved'),
+                imported,
+              ],
+            );
+            return const VideoClipImportFailure(
+              VideoClipImportFailureReason.noCameraProof,
+            );
+          });
+
+          final bloc = await createVideoFrom(tester, [recording, imported]);
+          await tester.pumpAndSettle();
+
+          expect(
+            bloc.state.clips.map((clip) => clip.libraryTitle),
+            contains('saved'),
+          );
+          expect(find.text(en.remixNoCameraProofTitle), findsOneWidget);
+          expect(find.text(en.libraryClipsNoCameraProof), findsOneWidget);
+          expect(bloc.state.selectedClipIds, {recording.id});
+          expect(publish.clearAllCalls, isZero);
+
+          await tester.tap(find.text(en.profileSetupGotItButton));
+          await tester.pumpAndSettle();
+          expect(find.text(en.remixNoCameraProofTitle), findsNothing);
+          expect(find.text(en.libraryCreateVideo(1)), findsOneWidget);
+        });
+
+        testWidgets('asks to try again when it could not be checked', (
+          tester,
+        ) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer(
+            (_) async => const VideoClipImportFailure(
+              VideoClipImportFailureReason.downloadFailed,
+            ),
+          );
+
+          final bloc = await createVideoFrom(tester, [imported]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.dmClipCheckUnavailable), findsOneWidget);
+          expect(find.text(en.remixNoCameraProofTitle), findsNothing);
+          expect(bloc.state.selectedClipIds, {imported.id});
+          expect(publish.clearAllCalls, isZero);
+        });
+
+        testWidgets('does not check the clip that passed a second time', (
+          tester,
+        ) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer((
+            _,
+          ) async {
+            // What the check saved for the clip that passed.
+            when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+              (_) async => [
+                recording.copyWith(libraryTitle: 'saved'),
+                imported,
+              ],
+            );
+            return const VideoClipImportFailure(
+              VideoClipImportFailureReason.downloadFailed,
+            );
+          });
+
+          final bloc = await createVideoFrom(tester, [recording, imported]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.dmClipCheckUnavailable), findsOneWidget);
+          expect(
+            bloc.state.clips.map((clip) => clip.libraryTitle),
+            contains('saved'),
+          );
+          expect(bloc.state.selectedClipIds, {recording.id, imported.id});
+        });
+
+        group('picked for an open project', () {
+          late MockGoRouter goRouter;
+          late Completer<VideoClipImportResult> check;
+
+          Future<void> pickImported(WidgetTester tester) async {
+            goRouter = MockGoRouter();
+            check = Completer();
+            when(
+              () => importService.checkImportedClip(imported),
+            ).thenAnswer((_) => check.future);
+            await tester.pumpWidget(
+              MockGoRouterProvider(
+                goRouter: goRouter,
+                child: buildWidget(
+                  selectionMode: true,
+                  initialTabIndex: 1,
+                  tabsMode: LibraryTabsMode.withoutSounds,
+                  extraOverrides: [
+                    videoClipImportServiceProvider.overrideWithValue(
+                      importService,
+                    ),
+                  ],
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            BlocProvider.of<ClipsLibraryBloc>(
+              tester.element(find.byType(ClipsTab)),
+            ).add(ClipsLibraryToggleSelection(imported));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(en.librarySelect).first);
+            await tester.pump();
+          }
+
+          testWidgets('is not handed over without a camera proof', (
+            tester,
+          ) async {
+            await pickImported(tester);
+
+            check.complete(
+              const VideoClipImportFailure(
+                VideoClipImportFailureReason.noCameraProof,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text(en.libraryClipNoCameraProof), findsOneWidget);
+            verifyNever(() => goRouter.pop<List<DivineVideoClip>>(any()));
+          });
+
+          testWidgets('closes no other page that opened during the check', (
+            tester,
+          ) async {
+            await pickImported(tester);
+            Navigator.of(tester.element(find.byType(ClipsTab))).push(
+              MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            check.complete(VideoClipImportSuccess(imported));
+            await tester.pump();
+            await tester.pump();
+
+            verify(() => importService.checkImportedClip(imported)).called(1);
+            verifyNever(() => goRouter.pop<List<DivineVideoClip>>(any()));
+          });
+        });
+
+        testWidgets('shows progress, then goes on once it passes', (
+          tester,
+        ) async {
+          final check = Completer<VideoClipImportResult>();
+          when(
+            () => importService.checkImportedClip(imported),
+          ).thenAnswer((_) => check.future);
+
+          await createVideoFrom(tester, [imported]);
+
+          expect(
+            find.text(en.libraryGalleryImportItemChecking),
+            findsOneWidget,
+          );
+          expect(publish.clearAllCalls, isZero);
+
+          check.complete(VideoClipImportSuccess(imported));
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.text(en.libraryGalleryImportItemChecking), findsNothing);
+          expect(publish.clearAllCalls, equals(1));
+        });
+      });
+
       testWidgets(
         'keeps a screen reader out of the library while the video is prepared',
         (tester) async {
@@ -1912,6 +2308,70 @@ void main() {
       });
     });
 
+    group('draft conversion', () {
+      final convertedClip = DivineVideoClip(
+        id: 'clip-converted',
+        video: EditorVideo.file('/test/converted.mp4'),
+        duration: const Duration(seconds: 4),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: models.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+        thumbnailPath: '/test/converted.jpg',
+        ghostFramePath: '/test/converted_ghost.jpg',
+      );
+
+      /// Opens the clips tab while a conversion is running, then lets it end
+      /// with [outcome] after the clip landed in the library.
+      Future<void> finishConversion(
+        WidgetTester tester,
+        DraftClipConversionStatus outcome,
+      ) async {
+        var libraryClips = <DivineVideoClip>[];
+        when(
+          () => mockClipLibraryService.getAllClips(),
+        ).thenAnswer((_) async => libraryClips);
+        final conversions = DraftClipConversions();
+        final running = Completer<DraftClipConversionStatus>();
+        unawaited(conversions.run(() => running.future));
+
+        await tester.pumpWidget(
+          buildWidget(
+            initialTabIndex: 1,
+            tabsMode: LibraryTabsMode.withoutSounds,
+            extraOverrides: [
+              draftClipConversionsProvider.overrideWithValue(conversions),
+            ],
+          ),
+        );
+        // Not pumpAndSettle: the converting scrim spins until the end.
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(VideoClipThumbnailCard), findsNothing);
+
+        libraryClips = [convertedClip];
+        running.complete(outcome);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('shows the converted clip and says so', (tester) async {
+        await finishConversion(tester, DraftClipConversionStatus.converted);
+
+        expect(find.byType(VideoClipThumbnailCard), findsOneWidget);
+        expect(
+          find.text(en.libraryDraftConvertedToClipSnackbar),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<DivineSnackbarContainer>(
+                find.byType(DivineSnackbarContainer),
+              )
+              .error,
+          isFalse,
+        );
+      });
+    });
+
     group('detached failures', () {
       late CrashReporter originalReporter;
       late _RecordingCrashReporter reporter;
@@ -2071,6 +2531,176 @@ void main() {
           expect(reporter.recordedErrors, isEmpty);
         },
       );
+
+      group('keeping the session before creating a video', () {
+        final clip = DivineVideoClip(
+          id: 'selected',
+          video: EditorVideo.file('/test/selected.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: models.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          thumbnailPath: '/test/selected.jpg',
+          ghostFramePath: '/test/selected_ghost.jpg',
+        );
+        final editedAutosave = _createTestDraft().copyWith(
+          id: VideoEditorConstants.autoSaveId,
+        );
+        late List<Completer<DivineVideoDraft?>> lookups;
+        late _SessionEndingVideoPublishNotifier publish;
+
+        setUp(() {
+          lookups = [];
+          publish = _SessionEndingVideoPublishNotifier();
+          when(
+            () => mockClipLibraryService.getAllClips(),
+          ).thenAnswer((_) async => [clip]);
+          when(
+            () => mockDraftStorageService.draftExists(
+              VideoEditorConstants.autoSaveId,
+            ),
+          ).thenAnswer((_) async => true);
+          // Each keep waits on its own lookup, so a test decides when the
+          // session it holds finishes.
+          when(
+            () => mockDraftStorageService.getDraftById(
+              VideoEditorConstants.autoSaveId,
+            ),
+          ).thenAnswer((_) {
+            final lookup = Completer<DivineVideoDraft?>();
+            lookups.add(lookup);
+            return lookup.future;
+          });
+          when(
+            () => mockDraftStorageService.saveDraft(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        Future<void> selectClip(WidgetTester tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              initialTabIndex: 1,
+              tabsMode: LibraryTabsMode.withoutSounds,
+              routed: true,
+              extraOverrides: [
+                videoPublishProvider.overrideWith(() => publish),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          BlocProvider.of<ClipsLibraryBloc>(
+              tester.element(find.byType(ClipsTab)),
+            )
+            ..add(const ClipsLibraryEnterSelectionMode())
+            ..add(ClipsLibraryToggleSelection(clip));
+          await tester.pumpAndSettle();
+        }
+
+        // The first tap's clear ended the session the second tap was still
+        // keeping, which reached Crashlytics as a StateError.
+        testWidgets('a second tap neither keeps the session twice nor '
+            'reports', (tester) async {
+          await selectClip(tester);
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          expect(lookups, hasLength(1));
+          for (final lookup in lookups.toList()) {
+            lookup.complete(editedAutosave);
+            await tester.pumpAndSettle();
+          }
+
+          expect(tester.takeException(), isNull);
+          expect(reporter.recordedErrors, isEmpty);
+          verify(() => mockDraftStorageService.saveDraft(any())).called(1);
+          expect(publish.clearAllCalls, equals(1));
+        });
+
+        // The router applies the editor push on the next frame, so a tap that
+        // lands before it still finds the Library current.
+        testWidgets('a tap before the editor opens does not replace the '
+            'session again', (tester) async {
+          // The first tap's clips schedule an autosave the second keep flushes.
+          when(
+            () => mockDraftStorageService.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenAnswer((_) async {});
+          await selectClip(tester);
+          Future<void> settleWithoutFrame() async {
+            for (var i = 0; i < 20; i++) {
+              await tester.idle();
+            }
+          }
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          lookups.single.complete(null);
+          await settleWithoutFrame();
+          expect(publish.clearAllCalls, equals(1));
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await settleWithoutFrame();
+          for (final lookup in lookups.skip(1).toList()) {
+            lookup.complete(null);
+          }
+          await settleWithoutFrame();
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(lookups, hasLength(1));
+          expect(publish.clearAllCalls, equals(1));
+        });
+
+        testWidgets('a session that ends while it is kept stops without a '
+            'report or an error', (tester) async {
+          await selectClip(tester);
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          // An account switch resets the editor the same way.
+          await ProviderScope.containerOf(
+            tester.element(find.byType(LibraryScreen)),
+          ).read(videoEditorProvider.notifier).reset(keepAutosavedDraft: true);
+          lookups.single.complete(editedAutosave);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(reporter.recordedErrors, isEmpty);
+          expect(find.text(en.videoMetadataFailedToSaveSnackbar), findsNothing);
+          verifyNever(() => mockDraftStorageService.saveDraft(any()));
+          expect(publish.clearAllCalls, isZero);
+          // The editor did not open over the Library.
+          expect(find.byType(ClipsTab), findsOneWidget);
+        });
+
+        testWidgets('a draft store failure says so and keeps the session', (
+          tester,
+        ) async {
+          when(
+            () => mockDraftStorageService.saveDraft(any()),
+          ).thenAnswer((_) async => throw const FileSystemException('full'));
+          await selectClip(tester);
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          lookups.single.complete(editedAutosave);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(en.videoMetadataFailedToSaveSnackbar),
+            findsOneWidget,
+          );
+          expect(publish.clearAllCalls, isZero);
+          expect(reporter.recordedErrors, isEmpty);
+          expect(find.byType(ClipsTab), findsOneWidget);
+        });
+      });
 
       // The category flows chain several sheets, so they are the longest-lived
       // detached work on this screen. Whatever one of them throws must reach

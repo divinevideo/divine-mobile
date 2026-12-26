@@ -279,6 +279,48 @@ class DivineVideoPlayerInstanceTest {
     }
 
     @Test
+    fun `foreground does not start a hidden paused feed decoder`() {
+        val feed = feedInstance()
+        feed.onMethodCall(MethodCall("play", null), mockk(relaxed = true))
+        feed.onMethodCall(MethodCall("setSurfaceActive", mapOf("active" to false)), mockk(relaxed = true))
+        every { mockPlayer.playWhenReady } returns false
+        every { mockPlayer.isPlaying } returns false
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        feed.onAppBackgrounded()
+        feed.onAppForegrounded()
+
+        verify(exactly = 0) { mockPlayer.play() }
+        // Becoming visible with autoplay disabled still restores the lost
+        // picture. An immediate real play must win over the scheduled pause.
+        feed.onMethodCall(MethodCall("setSurfaceActive", mapOf("active" to true)), mockk(relaxed = true))
+        verify(exactly = 1) { mockPlayer.play() }
+        val pause = slot<Runnable>()
+        verify { mockHandler.post(capture(pause)) }
+        feed.onMethodCall(MethodCall("play", null), mockk(relaxed = true))
+        verify { mockHandler.removeCallbacks(pause.captured) }
+        verify(exactly = 2) { mockPlayer.play() }
+        feed.dispose()
+    }
+
+    @Test
+    fun `backgrounding also pauses and restores a buffering playback request`() {
+        materializePlayer()
+        every { mockPlayer.playWhenReady } returns true
+        every { mockPlayer.playbackState } returns Player.STATE_BUFFERING
+        every { mockPlayer.isPlaying } returns false
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        instance.onAppBackgrounded()
+        verify(exactly = 1) { mockPlayer.pause() }
+        verify(exactly = 0) { mockPlayer.play() }
+
+        instance.onAppForegrounded()
+        verify(exactly = 1) { mockPlayer.play() }
+    }
+
+    @Test
     fun `stopForActivityDetach pauses audio overlays for symmetry with onAppBackgrounded`() {
         materializePlayer()
 
@@ -457,6 +499,43 @@ class DivineVideoPlayerInstanceTest {
             assertEquals(480, sized["videoHeight"])
             assertEquals(1.0, sized["pixelWidthHeightRatio"])
         }
+    }
+
+    @Test
+    fun `position polling stays idle when paused and reports while playing`() {
+        val heartbeat = slot<Runnable>()
+        every { mockHandler.postDelayed(capture(heartbeat), 200L) } returns true
+        val (listener, _, states) = startPictureTest()
+        pausePictureTestAt(1_000L)
+        verify(exactly = 0) { mockHandler.postDelayed(any(), 200L) }
+
+        every { mockPlayer.isPlaying } returns true
+        listener.onIsPlayingChanged(true)
+        every { mockPlayer.currentPosition } returns 1_200L
+        heartbeat.captured.run()
+        assertEquals(1_200L, states.last()["positionMs"])
+
+        val scheduledTick = heartbeat.captured
+        clearMocks(mockHandler, answers = false, recordedCalls = true)
+        every { mockPlayer.isPlaying } returns false
+        listener.onIsPlayingChanged(false)
+        verify { mockHandler.removeCallbacks(scheduledTick) }
+        scheduledTick.run()
+        verify(exactly = 0) { mockHandler.postDelayed(any(), 200L) }
+    }
+
+    @Test
+    fun `tells the playing listener every change and a final stop on dispose`() {
+        val listener = capturePlayerListener()
+        val reports = mutableListOf<Boolean>()
+        instance.playingListener = { reports += it }
+
+        listener.onIsPlayingChanged(true)
+        listener.onIsPlayingChanged(false)
+        listener.onIsPlayingChanged(true)
+        instance.dispose()
+
+        assertEquals(listOf(true, false, true, false), reports)
     }
 
     // -- decoder crop --
@@ -707,6 +786,49 @@ class DivineVideoPlayerInstanceTest {
         listener.onIsPlayingChanged(false)
 
         assertEquals(false, states.last().containsKey("shownPositionMs"))
+    }
+
+    @Test
+    fun `a paused seek reports the displayed frame when the decoder catches up`() {
+        val (_, frames, result) = seekWithSurface(playWhenReady = false)
+        pausePictureTestAt(500L)
+        val states = mutableListOf<Any>()
+        val sink = mockk<EventChannel.EventSink>(relaxed = true)
+        every { sink.success(capture(states)) } just runs
+        instance.onListen(null, sink)
+        assertEquals(null, (states.last() as Map<*, *>)["shownPositionMs"])
+
+        armSeekFrame()
+        frames.renderAt(733_333L)
+
+        assertEquals(533L, (states.last() as Map<*, *>)["shownPositionMs"])
+        verify(exactly = 1) { result.success(null) }
+    }
+
+    @Test
+    fun `a paused seek reports position at timeout and updates when the late frame arrives`() {
+        val timeout = slot<Runnable>()
+        every { mockHandler.postDelayed(capture(timeout), 500L) } returns true
+        val (_, frames, result) = seekWithSurface(playWhenReady = false)
+        pausePictureTestAt(200L)
+        val states = mutableListOf<Any>()
+        val sink = mockk<EventChannel.EventSink>(relaxed = true)
+        every { sink.success(capture(states)) } just runs
+        instance.onListen(null, sink)
+        assertEquals(200L, (states.last() as Map<*, *>)["positionMs"])
+
+        every { mockPlayer.currentPosition } returns 500L
+        timeout.captured.run()
+
+        assertEquals(500L, (states.last() as Map<*, *>)["positionMs"])
+        assertEquals(null, (states.last() as Map<*, *>)["shownPositionMs"])
+        verify(exactly = 1) { result.success(null) }
+
+        armSeekFrame()
+        frames.renderAt(733_333L)
+
+        assertEquals(533L, (states.last() as Map<*, *>)["shownPositionMs"])
+        verify(exactly = 1) { result.success(null) }
     }
 
     // -- rotation --
@@ -1599,16 +1721,47 @@ class DivineVideoPlayerInstanceTest {
         instance.onMethodCall(hlsSetClipsCall(), mockk(relaxed = true))
         instance.onMethodCall(loopingCall(looping = true), mockk(relaxed = true))
         every { mockPlayer.playerError } returns null
+        every { mockPlayer.playWhenReady } returns true
         every { mockPlayer.playbackState } returns Player.STATE_ENDED
         states.clear()
 
         listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        every { mockPlayer.playbackState } returns Player.STATE_BUFFERING
+        listener.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        listener.onPlaybackStateChanged(Player.STATE_READY)
 
         verify { mockPlayer.seekTo(0, 0L) }
-        // A repeating player never reports the clip complete; neither may this.
+        val updates = states.filterIsInstance<Map<*, *>>()
+        // Keep the normal buffering status and mark only the natural restart.
+        assertEquals(listOf("buffering", "buffering", "playing"), updates.map { it["status"] })
+        assertEquals(listOf(true, null, null), updates.map { it["didCompleteLoop"] })
+    }
+
+    @Test
+    fun `seeking to the end of an HLS clip does not report a completed lap`() {
+        val listener = capturePlayerListener()
+        val completions = mutableListOf<Any>()
+        val sink = mockk<EventChannel.EventSink>(relaxed = true)
+        every { sink.success(capture(completions)) } just runs
+        instance.onListen(null, sink)
+        instance.onMethodCall(hlsSetClipsCall(), mockk(relaxed = true))
+        instance.onMethodCall(loopingCall(looping = true), mockk(relaxed = true))
+        every { mockPlayer.playWhenReady } returns true
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        instance.onMethodCall(
+            MethodCall("seekTo", mapOf("positionMs" to 6000)),
+            mockk(relaxed = true),
+        )
+        every { mockPlayer.playbackState } returns Player.STATE_ENDED
+
+        listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        every { mockPlayer.playbackState } returns Player.STATE_BUFFERING
+        listener.onPlaybackStateChanged(Player.STATE_BUFFERING)
+
         assertEquals(
-            emptyList<Any?>(),
-            states.map { (it as Map<*, *>)["status"] }.filter { it == "completed" },
+            emptyList<Map<*, *>>(),
+            completions.filterIsInstance<Map<*, *>>().filter { it["didCompleteLoop"] == true },
         )
     }
 

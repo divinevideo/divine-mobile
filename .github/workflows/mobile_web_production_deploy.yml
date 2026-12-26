@@ -26,12 +26,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
 
@@ -52,6 +52,9 @@ jobs:
             --dart-define=BACKEND_URL=https://api.divine.video \
             --dart-define-from-file=build/public_people_list_defines.json \
             --no-source-maps
+
+      - name: Version CanvasKit by engine revision
+        run: bash scripts/version_web_canvaskit.sh build/web
 
       - name: Check web bundle file sizes
         run: bash scripts/check_web_bundle_file_size.sh build/web

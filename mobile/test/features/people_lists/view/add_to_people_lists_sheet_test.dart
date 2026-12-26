@@ -313,6 +313,84 @@ void main() {
       );
 
       testWidgetsWithSurfaceSize(
+        'says what a list does above the lists to pick from',
+        (tester) async {
+          when(() => bloc.state).thenReturn(
+            _stateWith(
+              lists: [_buildList(id: 'list-1', name: 'Close Friends')],
+            ),
+          );
+
+          await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
+
+          final explainer = find.text(l10n.peopleListsExplainer);
+          expect(explainer, findsOneWidget);
+          expect(
+            tester.getBottomLeft(explainer).dy,
+            lessThan(tester.getTopLeft(find.byType(PeopleListRow)).dy),
+          );
+        },
+      );
+
+      testWidgetsWithSurfaceSize(
+        'says anyone can see who is on a list, between the explainer and the '
+        'lists',
+        (tester) async {
+          when(() => bloc.state).thenReturn(
+            _stateWith(
+              lists: [_buildList(id: 'list-1', name: 'Close Friends')],
+            ),
+          );
+
+          await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
+
+          final notice = find.text(l10n.peopleListsPublicNotice);
+          expect(notice, findsOneWidget);
+          expect(
+            tester.getTopLeft(notice).dy,
+            greaterThanOrEqualTo(
+              tester.getBottomLeft(find.text(l10n.peopleListsExplainer)).dy,
+            ),
+          );
+          expect(
+            tester.getBottomLeft(notice).dy,
+            lessThan(tester.getTopLeft(find.byType(PeopleListRow)).dy),
+          );
+        },
+      );
+
+      testWidgetsWithSurfaceSize(
+        'tells screen readers how many lists there are, not counting the '
+        'explainer',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          when(() => bloc.state).thenReturn(
+            _stateWith(
+              lists: [
+                _buildList(id: 'list-1', name: 'Close Friends'),
+                _buildList(id: 'list-2', name: 'Skaters'),
+                _buildList(id: 'list-3', name: 'Musicians'),
+              ],
+            ),
+          );
+
+          await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
+
+          final counts = <int?>[];
+          bool visit(SemanticsNode node) {
+            final data = node.getSemanticsData();
+            if (data.scrollExtentMax != null) counts.add(data.scrollChildCount);
+            node.visitChildren(visit);
+            return true;
+          }
+
+          visit(tester.getSemantics(find.byType(CustomScrollView)));
+          expect(counts, equals([3]));
+          semantics.dispose();
+        },
+      );
+
+      testWidgetsWithSurfaceSize(
         'rows carry the collage, the member count, and a check on each '
         'list that already holds the person',
         (tester) async {
@@ -699,10 +777,72 @@ void main() {
           await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
 
           expect(find.text(l10n.peopleListsEmptyTitle), findsOneWidget);
+          expect(find.text(l10n.peopleListsExplainer), findsOneWidget);
           // The Create list button lives in the VineBottomSheet bottomInput
           // slot, not inside the sheet body widget — so it is not present
           // when rendering AddToPeopleListsSheet directly.
           expect(find.byType(DivineButton), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'scrolls with the sheet instead of overflowing a short slot with '
+        'large text',
+        (tester) async {
+          when(() => bloc.state).thenReturn(_stateWith(lists: const []));
+          final scrollController = ScrollController();
+          addTearDown(scrollController.dispose);
+          const slotKey = Key('sheet-slot');
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: getStandardTestOverrides(),
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: const TextScaler.linear(1.5)),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      key: slotKey,
+                      width: 320,
+                      height: 120,
+                      child: BlocProvider<PeopleListsBloc>.value(
+                        value: bloc,
+                        child: BlocProvider<PeopleListPicksCubit>.value(
+                          value: picks,
+                          child: AddToPeopleListsSheet(
+                            pubkey: _targetPubkey,
+                            entryPoint: PeopleListEntryPoint.shareMenu,
+                            scrollController: scrollController,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+          // Attached, so dragging the body drags the sheet too.
+          expect(scrollController.hasClients, isTrue);
+
+          final explainer = find.text(l10n.peopleListsExplainer);
+          await tester.drag(find.byType(Scrollable), const Offset(0, -300));
+          await tester.pump();
+          expect(scrollController.offset, greaterThan(0));
+          expect(
+            tester.getBottomLeft(explainer).dy,
+            lessThanOrEqualTo(tester.getBottomLeft(find.byKey(slotKey)).dy),
+          );
         },
       );
 

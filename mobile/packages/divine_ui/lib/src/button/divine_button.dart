@@ -19,6 +19,16 @@ enum DivineButtonType {
   /// Use for high-contrast actions on dark backgrounds.
   tertiary,
 
+  /// Shaped like [outline], with pure white content on dark appearances and
+  /// pure black on light ones. Use for third-party sign-in buttons whose
+  /// brand rules allow only black or white content, such as Apple's.
+  contrast,
+
+  /// A quiet neutral fill with a thin outline: near-black on dark appearances
+  /// and white on light ones. Use for third-party sign-in buttons that should
+  /// sit beside the primary action without outshining it, such as Google's.
+  outline,
+
   /// Ghost button with semi-transparent dark background (65% black)
   /// and white text. Use for actions overlaying content like video
   /// controls.
@@ -70,6 +80,12 @@ enum DivineButtonSize {
   /// height matches whether the button is present or not).
   tiny,
 
+  /// Compact button: the [small] button with no outer tap-padding, so its
+  /// visual height and its tap target are both 40px. For mouse and trackpad
+  /// screens (desktop, web); it is below the 48px touch target, so use
+  /// [small] or [base] on touch screens.
+  compact,
+
   /// Small button: 4px outer padding, 16px horizontal / 8px vertical
   /// inner padding (8px symmetric when stretched or icon-only),
   /// 16px border radius, 16px `titleMediumFont` text,
@@ -115,6 +131,7 @@ class DivineButton extends StatelessWidget {
     this.size = DivineButtonSize.base,
     this.leadingIcon,
     this.trailingIcon,
+    this.tintLeadingIcon = true,
     this.expanded = false,
     this.isLoading = false,
     this.maxLines = 1,
@@ -166,6 +183,12 @@ class DivineButton extends StatelessWidget {
   /// and [size].
   final DivineIconName? trailingIcon;
 
+  /// Whether [leadingIcon] takes the button's content color.
+  ///
+  /// Pass false for a multi-colour brand mark, such as Google's G, whose
+  /// colours must not change.
+  final bool tintLeadingIcon;
+
   /// Whether the button should expand to fill available width.
   ///
   /// You don't need to set this when the button is already forced wider
@@ -197,6 +220,7 @@ class DivineButton extends StatelessWidget {
       size: size,
       leadingIcon: leadingIcon,
       trailingIcon: trailingIcon,
+      tintLeadingIcon: tintLeadingIcon,
       expanded: expanded,
       isLoading: isLoading,
       maxLines: maxLines,
@@ -215,6 +239,7 @@ class _DivineButtonContent extends StatelessWidget {
     required this.expanded,
     required this.isLoading,
     required this.maxLines,
+    required this.tintLeadingIcon,
     this.leadingIcon,
     this.trailingIcon,
     this.semanticLabel,
@@ -227,6 +252,7 @@ class _DivineButtonContent extends StatelessWidget {
   final DivineButtonSize size;
   final DivineIconName? leadingIcon;
   final DivineIconName? trailingIcon;
+  final bool tintLeadingIcon;
   final bool expanded;
   final bool isLoading;
   final int maxLines;
@@ -250,7 +276,7 @@ class _DivineButtonContent extends StatelessWidget {
       ? 16
       : switch (size) {
           DivineButtonSize.tiny => 20,
-          DivineButtonSize.small => 24,
+          DivineButtonSize.compact || DivineButtonSize.small => 24,
           DivineButtonSize.base => 24,
         };
 
@@ -270,9 +296,16 @@ class _DivineButtonContent extends StatelessWidget {
   /// larger on every edge than a primary one.
   /// Whether this [type] paints a visible border. Kept independent of the
   /// resolved palette so padding geometry does not need a [BuildContext].
-  bool get _hasBorder => type == DivineButtonType.secondary;
+  bool get _hasBorder => type == DivineButtonType.secondary || _isSignInOutline;
 
-  double get _borderInset => _hasBorder ? _kBorderWidth : 0;
+  /// The outline and contrast types share the 1px stroke of the sign-in
+  /// styles they serve.
+  bool get _isSignInOutline =>
+      type == DivineButtonType.outline || type == DivineButtonType.contrast;
+
+  double get _borderWidth => _isSignInOutline ? 1 : _kBorderWidth;
+
+  double get _borderInset => _hasBorder ? _borderWidth : 0;
 
   /// Vertical inner padding, chosen per size so the button is 32 / 40 /
   /// 48px tall whatever its stretch state. The border thickness is
@@ -284,13 +317,14 @@ class _DivineButtonContent extends StatelessWidget {
     if (type == DivineButtonType.quiet) {
       return switch (size) {
         DivineButtonSize.tiny => _noLabel ? 8 : 6,
+        DivineButtonSize.compact ||
         DivineButtonSize.small => _noLabel ? 12 : 10,
         DivineButtonSize.base => _noLabel ? 16 : 14,
       };
     }
     return switch (size) {
           DivineButtonSize.tiny => 6,
-          DivineButtonSize.small => 8,
+          DivineButtonSize.compact || DivineButtonSize.small => 8,
           DivineButtonSize.base => 12,
         } -
         _borderInset;
@@ -302,7 +336,7 @@ class _DivineButtonContent extends StatelessWidget {
   double get _looseHorizontalPadding =>
       switch (size) {
         DivineButtonSize.tiny => 12,
-        DivineButtonSize.small => 16,
+        DivineButtonSize.compact || DivineButtonSize.small => 16,
         DivineButtonSize.base => 24,
       } -
       _borderInset;
@@ -317,7 +351,7 @@ class _DivineButtonContent extends StatelessWidget {
     // a tiny button sitting next to a 32px avatar shares its corner
     // curvature exactly.
     DivineButtonSize.tiny => 12.8,
-    DivineButtonSize.small => 16,
+    DivineButtonSize.compact || DivineButtonSize.small => 16,
     DivineButtonSize.base => 20,
   };
 
@@ -330,6 +364,8 @@ class _DivineButtonContent extends StatelessWidget {
     DivineButtonType.primary => VineTheme.primary,
     DivineButtonType.secondary => colors.surfaceContainer,
     DivineButtonType.tertiary => colors.inverseSurface,
+    DivineButtonType.contrast ||
+    DivineButtonType.outline => colors.outlineButtonSurface,
     DivineButtonType.ghost => colors.ghostFill,
     DivineButtonType.ghostSecondary => VineTheme.scrim15,
     DivineButtonType.link => VineTheme.transparent,
@@ -341,6 +377,8 @@ class _DivineButtonContent extends StatelessWidget {
     DivineButtonType.primary => VineTheme.onPrimary,
     DivineButtonType.secondary => colors.accentBrand,
     DivineButtonType.tertiary => colors.inverseOnSurface,
+    DivineButtonType.contrast => colors.onContrastButton,
+    DivineButtonType.outline => colors.onOutlineButtonSurface,
     DivineButtonType.ghost => colors.onSurface,
     DivineButtonType.ghostSecondary =>
       colors.isLight ? colors.onSurface : VineTheme.onSurface,
@@ -349,9 +387,11 @@ class _DivineButtonContent extends StatelessWidget {
     DivineButtonType.error => VineTheme.onErrorContainer,
   };
 
-  Color? _borderColor(VineThemeColors colors) => _hasBorder
-      ? (colors.isLight ? colors.outline : colors.outlineMuted)
-      : null;
+  Color? _borderColor(VineThemeColors colors) {
+    if (!_hasBorder) return null;
+    if (_isSignInOutline) return colors.outlineButtonBorder;
+    return colors.isLight ? colors.outline : colors.outlineMuted;
+  }
 
   TextStyle _textStyle(VineThemeColors colors) {
     final foreground = _foregroundColor(colors);
@@ -412,7 +452,7 @@ class _DivineButtonContent extends StatelessWidget {
         else if (leadingIcon != null)
           DivineIcon(
             icon: leadingIcon!,
-            color: foregroundColor,
+            color: tintLeadingIcon ? foregroundColor : null,
             size: _iconSize,
           ),
         if (!_noLabel)
@@ -438,7 +478,7 @@ class _DivineButtonContent extends StatelessWidget {
       color: _backgroundColor(colors),
       borderRadius: BorderRadius.circular(_borderRadius),
       border: borderColor != null
-          ? Border.all(color: borderColor, width: _kBorderWidth)
+          ? Border.all(color: borderColor, width: _borderWidth)
           : null,
       boxShadow: _isEnabled ? _boxShadow(colors) : null,
     );

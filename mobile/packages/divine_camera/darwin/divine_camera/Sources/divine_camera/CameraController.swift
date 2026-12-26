@@ -2,6 +2,10 @@
 // ABOUTME: Handles camera initialization, preview, recording, and controls
 
 import AVFoundation
+// CocoaPods builds the Objective-C files into this module; SwiftPM into their own.
+#if canImport(divine_camera_objc)
+import divine_camera_objc
+#endif
 #if os(iOS)
 import Flutter
 import UIKit
@@ -49,6 +53,33 @@ class CameraController: NSObject {
     /// camera, the one that fills the preview and records with sound; the
     /// `secondary*` set is the other camera. A swap exchanges the two sets.
     private var isDualCameraEnabled = false
+    /// Slow motion (see `SlowMotion`): the rate the camera captures at above
+    /// 30 fps, nil at normal speed. A lens switch ends it; Dart asks again
+    /// for a lens that can record it.
+    private var slowMotionFrameRate: Int?
+    /// The session preset slow motion replaced by choosing a format by hand.
+    private var presetBeforeSlowMotion: AVCaptureSession.Preset?
+    /// The main camera before slow motion: a multi-lens camera, whose wide
+    /// lens slow motion may record with instead.
+    private var slowMotionHomeDevice: AVCaptureDevice?
+    /// The size and pixel format a take has at normal speed, which slow
+    /// motion keeps, by device. Read while the preset's format is active.
+    private var normalFormatByDevice: [String: (width: Int32, height: Int32, pixelFormat: FourCharCode)] = [:]
+    /// How many times slower the current take is written (1 at normal
+    /// speed). Set as each take starts; `videoOutputQueue` only.
+    private var recordingSlowdown = 1
+    /// What became of the current slow-motion take's frames.
+    /// `videoOutputQueue` only.
+    private var slowMotionTakeFrames = SlowMotion.TakeFrames()
+    /// When the preview texture last told Flutter about a frame, on capture
+    /// time. A slow-motion camera delivers up to 240 frames a second; the
+    /// screen shows 60.
+    private var lastPreviewNotifyPTS: CMTime?
+    /// Guards `normalFormatByDevice`, read from the main thread, the
+    /// session queue and the video output queue.
+    private let slowMotionLock = NSLock()
+    /// The devices whose slow-motion rates were logged.
+    private var slowMotionLoggedDevices: Set<String> = []
     private var secondaryDevice: AVCaptureDevice?
     private var secondaryInput: AVCaptureDeviceInput?
     private var secondaryOutput: AVCaptureVideoDataOutput?
@@ -76,6 +107,129 @@ class CameraController: NSObject {
         prefersUnprocessedAudio ? .measurement : .videoRecording
     }
     #endif
+
+    /// The id the microphone picker gives every Bluetooth headset: its
+    /// microphone has no port until the category allows Bluetooth input.
+    static let bluetoothAudioInputId = "bluetooth"
+
+    /// The microphone the user chose: an input port's `uid`, or
+    /// `bluetoothAudioInputId`. Nil lets iOS pick. `sessionQueue` only.
+    private var preferredAudioInputId: String?
+
+    /// Set when the chosen microphone changed, so the next attach
+    /// reconfigures the audio session even though its category and mode
+    /// still match. `sessionQueue` only.
+    private var audioRouteNeedsUpdate = false
+
+    #if os(iOS)
+    /// The category options for recording. A chosen Bluetooth headset adds
+    /// Bluetooth input (HFP), which records at phone-call quality; without
+    /// that choice the mic stays on the phone (see
+    /// `configureAudioSessionForRecording`).
+    private var audioSessionCategoryOptions: AVAudioSession.CategoryOptions {
+        var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
+        if preferredAudioInputId == Self.bluetoothAudioInputId {
+            options.insert(.allowBluetoothHFP)
+        }
+        return options
+    }
+
+    /// The picker kind of an input port, or nil for one it does not offer.
+    private static func audioInputType(of port: AVAudioSession.Port) -> String? {
+        switch port {
+        case .builtInMic: return "builtIn"
+        case .headsetMic: return "wired"
+        case .usbAudio, .lineIn: return "usb"
+        case .bluetoothHFP: return "bluetooth"
+        default: return nil
+        }
+    }
+
+    /// The port the chosen microphone records through right now, or nil.
+    private func preferredInputPort(in session: AVAudioSession) -> AVAudioSessionPortDescription? {
+        guard let id = preferredAudioInputId else { return nil }
+        let inputs = session.availableInputs ?? []
+        if id == Self.bluetoothAudioInputId {
+            return inputs.first { $0.portType == .bluetoothHFP }
+        }
+        return inputs.first { $0.uid == id }
+    }
+
+    /// Points the session at the chosen microphone, or back at iOS's own pick
+    /// when none is chosen or the chosen one is gone.
+    private func applyPreferredInput(to session: AVAudioSession) {
+        let port = preferredInputPort(in: session)
+        do {
+            try session.setPreferredInput(port)
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Could not choose the microphone: \(error.localizedDescription)",
+                name: "DivineCamera.AudioSession"
+            )
+        }
+        let input = session.currentRoute.inputs.first
+        DivineCameraLog.shared.info(
+            "Microphone: chosen=\(preferredAudioInputId ?? "automatic"), "
+                + "recording from \(input?.portType.rawValue ?? "none")",
+            name: "DivineCamera.AudioSession"
+        )
+    }
+    #endif
+
+    /// The microphones the picker offers right now: maps with `id`, `type`
+    /// and `name`. A connected Bluetooth headset shows by its output while
+    /// the category does not allow its microphone yet.
+    func getAudioInputs() -> [[String: Any]] {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        var inputs: [[String: Any]] = []
+        var hasBluetooth = false
+        for port in session.availableInputs ?? [] {
+            guard let type = Self.audioInputType(of: port.portType) else { continue }
+            if type == "bluetooth" {
+                guard !hasBluetooth else { continue }
+                hasBluetooth = true
+                inputs.append(["id": Self.bluetoothAudioInputId, "type": type, "name": port.portName])
+                continue
+            }
+            inputs.append(["id": port.uid, "type": type, "name": type == "builtIn" ? "" : port.portName])
+        }
+        let bluetoothOutputs: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+        if !hasBluetooth,
+           let output = session.currentRoute.outputs.first(where: { bluetoothOutputs.contains($0.portType) }) {
+            inputs.append(["id": Self.bluetoothAudioInputId, "type": "bluetooth", "name": output.portName])
+        }
+        return inputs
+        #else
+        return []
+        #endif
+    }
+
+    /// Records from the microphone with `id` from `getAudioInputs()`, or lets
+    /// iOS pick with nil. Reconfigures the audio session now unless a take,
+    /// a pause or a countdown has the mic, so the record tap does not pay
+    /// for it. `completion` runs on the main queue.
+    func setAudioInput(_ id: String?, completion: @escaping (Bool) -> Void) {
+        #if os(iOS)
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                DispatchQueue.main.async { completion(false) }
+                return
+            }
+            if id != self.preferredAudioInputId {
+                self.preferredAudioInputId = id
+                self.audioRouteNeedsUpdate = true
+                if !self.isRecording, !self.isPaused, !self.isAudioCaptureSuspended,
+                   self.audioCaptureSession != nil {
+                    _ = self.attachAudioToSessionIfNeeded()
+                }
+            }
+            DispatchQueue.main.async { completion(true) }
+        }
+        #else
+        completion(false)
+        #endif
+    }
 
     /// Set by the AVAudioSession interruption observer. While true the
     /// audio capture path is known to be silent and we skip appending
@@ -137,6 +291,46 @@ class CameraController: NSObject {
     /// cross-queue convention as `lastVideoFrameEndPTS`.
     private var appendedAudioBufferCount = 0
     private var maxAudioPeakDb: Float = -160
+    /// The same peak per capture channel, so a stereo file whose second
+    /// channel never carried sound shows up in the log.
+    private var maxAudioPeakDbByChannel: [Float] = []
+
+    /// Channels in the newest buffer the audio capture session delivered,
+    /// nil until one arrives after the microphone selection or the audio
+    /// route last changed.
+    /// The audio track is encoded with this count, so a recording is only
+    /// stereo when the capture really is. `videoOutputQueue` only.
+    private var deliveredAudioChannelCount: Int?
+    /// Channel counts of the current recording, for the finished-clip log:
+    /// the audio track's encoding and the first buffer captured for it.
+    /// `videoOutputQueue` only, read once after the writer finished.
+    private var recordingAudioChannelCount = 1
+    private var firstRecordedAudioChannelCount: Int?
+
+    #if os(iOS)
+    /// The built-in microphone selection last applied by
+    /// `applyStereoInputLayout(to:)`, for the per-recording log.
+    /// `sessionQueue` only.
+    private var appliedStereoInput = "untouched"
+    /// Set when the system threw on a stereo request. Left unset, every
+    /// attach would read the mono fallback as out of date and restart the
+    /// audio capture to ask again, the record tap included. A new controller
+    /// (the next camera open) asks again. `sessionQueue` only.
+    private var isStereoRefused = false
+
+    /// The built-in microphone capture whose left and right match the main
+    /// camera's recorded picture. See `StereoInputLayout`.
+    private var desiredStereoInputLayout: StereoInputLayout {
+        if isStereoRefused { return .mono(reason: "stereoRefused") }
+        // The installed camera, not `currentLens`: a failed flip leaves
+        // `currentLens` on the requested camera while the old one records.
+        return StereoInputLayout.forMainCamera(
+            position: videoDevice?.position ?? currentLens,
+            mirrored: mirrorFrontCameraOutput,
+            dualCamera: isDualCameraEnabled
+        )
+    }
+    #endif
 
     /// Audio-alignment diagnostics (#7888). "Recording starts, but the first
     /// couple of seconds have no sound" is not reproducible in-house — five
@@ -322,7 +516,8 @@ class CameraController: NSObject {
 
     // Auto lens switching via zoom
     // When true, uses a virtual multi-camera device (builtInTripleCamera,
-    // builtInDualWideCamera, etc.) for smooth cross-fade between lenses.
+    // builtInDualWideCamera, etc.) for smooth cross-fade between lenses as
+    // the zoom changes (see `restrictLensSwitchingToZoom`).
     private var autoLensSwitchRequested: Bool = true
     
     // Auto flash mode - checks brightness once when recording starts
@@ -363,6 +558,43 @@ class CameraController: NSObject {
     
     // Current lens type (more granular than just position)
     private var currentLensType: String = "back"
+
+    // Picture settings from the recorder's settings page. They follow a
+    // device change and reset when the camera flips between front and back.
+    private var pictureExposureOffset: Float = 0
+    private var pictureExposureLocked = false
+    private var pictureFocusLocked = false
+    private var pictureWhiteBalanceLocked = false
+    private var pictureWhiteBalanceMode = CameraController.whiteBalanceAuto
+    /// The ISO and exposure duration the user chose for manual exposure,
+    /// kept across device changes. It replaces the bias, the exposure lock,
+    /// the low-light boost and auto flash.
+    private var manualExposureSetting = ManualExposureSetting()
+    private var pictureManualExposure: ManualExposure? { manualExposureSetting.chosen }
+    /// The lens position (0 near to 1 far) manual focus holds, or nil for
+    /// autofocus. It replaces the focus lock.
+    private var pictureManualFocusPosition: Float?
+    /// The color temperature (K) and tint manual white balance holds, or nil
+    /// for auto white balance and its presets.
+    private var pictureManualWhiteBalance: (temperature: Float, tint: Float)?
+    /// The user's low-light boost choice. It follows every device change and
+    /// survives a flip; a device that cannot boost ignores it.
+    private var lowLightBoostRequested = false
+    #if os(iOS)
+    /// Logs when the boost engages, so a report of choppy clips can say
+    /// whether the camera was boosting.
+    private var lowLightBoostObservation: NSKeyValueObservation?
+    private weak var lowLightBoostObservedDevice: AVCaptureDevice?
+    /// Logs lens changes of a multi-lens camera (see `observeActiveLens`).
+    private var activeLensObservation: NSKeyValueObservation?
+    private weak var activeLensObservedDevice: AVCaptureDevice?
+    #endif
+    /// Whether the configured device has metered its scene. Until then the
+    /// held locks stay off, and are set once it settles.
+    private let meteringGate = MeteringSettleGate(
+        minFrames: CameraController.meteringSettleMinFrames,
+        maxFrames: CameraController.meteringSettleMaxFrames
+    )
     
     private var recordingStartTime: Date?
     private var currentRecordingURL: URL?
@@ -456,6 +688,7 @@ class CameraController: NSObject {
         checkCameraAvailability()
         #if os(iOS)
         registerAudioSessionInterruptionObserver()
+        registerSubjectAreaChangeObserver()
         #endif
         registerCaptureSessionInterruptionObserver()
     }
@@ -465,38 +698,18 @@ class CameraController: NSObject {
     }
     
     #if os(macOS)
-    /// The cameras a Mac can record with, built-in camera first.
+    /// Checks which of the cameras in `MacCameras` are available.
     ///
     /// Mac cameras report no position, so "front" and "back" are assigned by
-    /// order: "front" is the built-in camera (or the first external one on a
-    /// Mac without it) and "back" the next camera, such as a USB webcam or
-    /// an iPhone through Continuity Camera. Desk View is left out: it is a
-    /// cropped second view of the built-in camera.
-    private static func macCameras() -> [AVCaptureDevice] {
-        let deviceTypes: [AVCaptureDevice.DeviceType]
-        if #available(macOS 14.0, *) {
-            deviceTypes = [.builtInWideAngleCamera, .external, .continuityCamera]
-        } else {
-            deviceTypes = [.builtInWideAngleCamera, .externalUnknown]
-        }
-        let devices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: deviceTypes,
-            mediaType: .video,
-            position: .unspecified
-        ).devices
-        return devices.filter { $0.deviceType == .builtInWideAngleCamera }
-            + devices.filter { $0.deviceType != .builtInWideAngleCamera }
-    }
-
-    /// Checks which cameras are available on the Mac.
+    /// order: "front" is the built-in camera (or an iPhone on a Mac without
+    /// it) and "back" the next one, an iPhone.
     private func checkCameraAvailability() {
-        let cameras = Self.macCameras()
+        let cameras = MacCameras.allowed()
         hasFrontCamera = !cameras.isEmpty
         hasBackCamera = cameras.count > 1
         DivineCameraLog.shared.debug(
             "[DivineCameraController] Camera availability: "
-                + "front=\(hasFrontCamera), back=\(hasBackCamera), "
-                + "types=\(cameras.map(\.deviceType.rawValue))"
+                + "front=\(hasFrontCamera), back=\(hasBackCamera)"
         )
     }
     #else
@@ -641,7 +854,7 @@ class CameraController: NSObject {
                 try audioSession.setCategory(
                     .playAndRecord,
                     mode: mode,
-                    options: [.defaultToSpeaker, .allowBluetoothA2DP]
+                    options: audioSessionCategoryOptions
                 )
             } catch {
                 // A device that refuses .measurement must still record: the
@@ -659,7 +872,7 @@ class CameraController: NSObject {
                 try audioSession.setCategory(
                     .playAndRecord,
                     mode: mode,
-                    options: [.defaultToSpeaker, .allowBluetoothA2DP]
+                    options: audioSessionCategoryOptions
                 )
                 // Stop asking for a mode this device refuses. Left set, the
                 // reuse path in attachAudioToSessionIfNeeded() would read a
@@ -671,11 +884,21 @@ class CameraController: NSObject {
                 prefersUnprocessedAudio = false
             }
             try audioSession.setActive(true)
+            applyPreferredInput(to: audioSession)
+            audioRouteNeedsUpdate = false
             DivineCameraLog.shared.info(
-                "Audio session configured: A2DP playback, built-in mic for "
-                    + "recording, mode=\(mode.rawValue)",
+                "Audio session configured: A2DP playback, "
+                    + "mic=\(preferredAudioInputId ?? "automatic"), mode=\(mode.rawValue)",
                 name: "DivineCamera.AudioSession"
             )
+            // Both callers have the audio capture session stopped here, which
+            // a microphone change needs (see applyStereoInputLayout(to:)).
+            // Interruption recovery can reconfigure under an open take; a mic
+            // change there would switch the channel count mid-clip, so the
+            // next attach after the take re-points it instead.
+            if !isRecording, recordingWindow == nil {
+                applyStereoInputLayout(to: audioSession)
+            }
             return true
         } catch {
             DivineCameraLog.shared.error(
@@ -684,6 +907,78 @@ class CameraController: NSObject {
             )
             return false
         }
+    }
+
+    /// Points the built-in microphones at the main camera: stereo with left
+    /// and right matching its picture, or mono (see `StereoInputLayout`).
+    ///
+    /// Callers stop the audio capture session first. Changing the routed
+    /// microphone's data source or polar pattern reconfigures the route, and
+    /// a capture session left running across a route change keeps
+    /// delivering buffers of digital silence (attachAudioToSessionIfNeeded()).
+    /// `sessionQueue` only.
+    private func applyStereoInputLayout(to session: AVAudioSession) {
+        let outcome = StereoAudioInput.apply(
+            desiredStereoInputLayout,
+            session: session
+        )
+        appliedStereoInput = outcome.description
+        if outcome.refused {
+            isStereoRefused = true
+        }
+        // The next buffers may carry a different channel count; until one
+        // arrives the recorder goes by the capture port's format instead.
+        videoOutputQueue.async { [weak self] in
+            self?.deliveredAudioChannelCount = nil
+        }
+        DivineCameraLog.shared.info(
+            "Microphone input: \(appliedStereoInput), "
+                + StereoAudioInput.routeDescription(session),
+            name: "DivineCamera.AudioSession"
+        )
+    }
+
+    /// Re-points the built-in microphones after the main camera changed
+    /// (flip, dual camera on or off), off the record tap, where the capture
+    /// restart would otherwise delay the whole recording.
+    ///
+    /// Leaves the microphone alone while the preview is paused or a countdown
+    /// holds it closed, and while a take is open or still being written; the
+    /// next attach re-points it then. `finalizing` is the main-queue
+    /// `isFinalizingRecording`, read by the caller. `sessionQueue` only.
+    private func refreshStereoInputAfterCameraChange(finalizing: Bool) {
+        guard audioCaptureSession != nil, audioInput != nil, audioOutput != nil,
+              !isPaused, !isAudioCaptureSuspended,
+              !isRecording, !finalizing, recordingWindow == nil,
+              StereoAudioInput.needsUpdate(
+                desiredStereoInputLayout,
+                session: AVAudioSession.sharedInstance()
+              ) else { return }
+        let attachStart = Date()
+        let attached = attachAudioToSessionIfNeeded()
+        // A successful attach proves the path is live, as in
+        // resumeAudioCapture().
+        if attached {
+            audioInterrupted = false
+        }
+        DivineCameraLog.shared.info(
+            "Re-pointed microphone after camera change: attached=\(attached), "
+                + "path=\(lastAudioAttachPath), "
+                + "attachMs=\(String(format: "%.0f", Date().timeIntervalSince(attachStart) * 1000))",
+            name: "DivineCamera.AudioSession"
+        )
+    }
+
+    /// Channels the audio capture port currently produces, for a recording
+    /// that starts before the first buffer since the microphone selection
+    /// last changed. `sessionQueue` only.
+    private func audioCapturePortChannelCount() -> Int? {
+        guard let port = audioInput?.ports.first(where: { $0.mediaType == .audio }),
+              let format = port.formatDescription,
+              let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format) else {
+            return nil
+        }
+        return Int(stream.pointee.mChannelsPerFrame)
     }
 
     /// Observe AVAudioSession interruptions (Spotify, phone calls, Siri,
@@ -699,6 +994,22 @@ class CameraController: NSObject {
             name: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance()
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAudioRouteChange(_:)),
+            name: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+    }
+
+    /// A new input route can deliver a different channel count, so the
+    /// count cached from the old route must not pick the next take's format.
+    /// Until a buffer from the new route arrives the recorder goes by the
+    /// capture port's format instead.
+    @objc private func handleAudioRouteChange(_ notification: Notification) {
+        videoOutputQueue.async { [weak self] in
+            self?.deliveredAudioChannelCount = nil
+        }
     }
 
     @objc private func handleAudioSessionInterruption(_ notification: Notification) {
@@ -1064,9 +1375,10 @@ class CameraController: NSObject {
     
     #if os(macOS)
     /// Gets the AVCaptureDevice for the specified lens type. Only "front"
-    /// and "back" exist on a Mac; see `macCameras()` for which is which.
+    /// and "back" exist on a Mac; see `checkCameraAvailability()` for which is
+    /// which.
     private func getDeviceForLensType(_ lensType: String) -> AVCaptureDevice? {
-        let cameras = Self.macCameras()
+        let cameras = MacCameras.allowed()
         switch lensType {
         case "front":
             return cameras.first
@@ -1172,6 +1484,7 @@ class CameraController: NSObject {
         #endif
         currentLensType = lens
         currentLens = getPositionForLensType(lens)
+        resetPictureSettings()
         screenFlashFeatureEnabled = enableScreenFlash
         self.mirrorFrontCameraOutput = mirrorFrontCameraOutput
         
@@ -1287,6 +1600,13 @@ class CameraController: NSObject {
         // Start session first so frames start flowing
         session.startRunning()
         self.captureSession = session
+
+        #if os(macOS)
+        // A Mac camera takes the session's format only once the session runs.
+        // Read before that, its shape is whatever the camera had last, and
+        // the preview was squeezed to it.
+        updateCameraProperties(device: videoDevice)
+        #endif
         
         // Debug: Check session and connection status
         DivineCameraLog.shared.debug("DivineCamera: Session running: \(session.isRunning)")
@@ -1501,6 +1821,73 @@ class CameraController: NSObject {
             DivineCameraLog.shared.warning("DivineCamera: Failed to set initial zoom to 1.0x: \(error.localizedDescription)", name: "DivineCamera.Setup")
         }
     }
+
+    /// Lets a multi-lens camera change lenses only when the zoom changes.
+    ///
+    /// By default iOS also changes lenses on its own: when the subject comes
+    /// closer than the main lens can focus, it moves to the ultra-wide and
+    /// crops it to the same framing, and back when the subject moves away.
+    /// The picture jumps each time, also in the middle of a take. A zoom
+    /// change can still pick the ultra-wide for a close subject; otherwise a
+    /// close-up needs 0.5x.
+    private func restrictLensSwitchingToZoom(device: AVCaptureDevice) {
+        // A single-lens camera reports `.unsupported`, and setting a
+        // behavior on it raises an Objective-C exception.
+        guard device.primaryConstituentDeviceSwitchingBehavior != .unsupported else { return }
+        // Also when locking fails: the log then shows the switches it let through.
+        observeActiveLens(of: device)
+        do {
+            try device.lockForConfiguration()
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to restrict lens switching to zoom changes: \(error.localizedDescription)",
+                name: "DivineCamera.Lens"
+            )
+            return
+        }
+        defer { device.unlockForConfiguration() }
+        // Some cameras raise an exception here although the guard above
+        // passed (iPhone19,4, #11860). They keep switching lenses on their own.
+        do {
+            try DivineCameraLensSwitching.setSwitchingBehavior(
+                .restricted,
+                conditions: .videoZoomChanged,
+                on: device
+            )
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Camera rejected restricting lens switching to zoom changes "
+                    + "(\(Self.lensSwitchingDescription(of: device))): \(error.localizedDescription)",
+                name: "DivineCamera.Lens"
+            )
+            return
+        }
+        DivineCameraLog.shared.debug("Lens switching restricted to zoom changes", name: "DivineCamera.Lens")
+    }
+
+    /// The device's lenses and switching state, for a report of a camera
+    /// that rejected a switching behavior.
+    private static func lensSwitchingDescription(of device: AVCaptureDevice) -> String {
+        "type=\(device.deviceType.rawValue), "
+            + "constituents=\(device.constituentDevices.map(\.deviceType.rawValue)), "
+            + "fallbacks=\(device.supportedFallbackPrimaryConstituentDevices.map(\.deviceType.rawValue)), "
+            + "behavior=\(device.primaryConstituentDeviceSwitchingBehavior.rawValue), "
+            + "activeBehavior=\(device.activePrimaryConstituentDeviceSwitchingBehavior.rawValue)"
+    }
+
+    /// Logs every lens change of a multi-lens camera, so a report of the
+    /// picture jumping can say whether the camera changed lenses.
+    private func observeActiveLens(of device: AVCaptureDevice) {
+        guard activeLensObservedDevice !== device else { return }
+        activeLensObservedDevice = device
+        activeLensObservation = device.observe(\.activePrimaryConstituent, options: [.new]) { device, _ in
+            let lens = device.activePrimaryConstituent?.deviceType.rawValue ?? "none"
+            DivineCameraLog.shared.info(
+                "Active lens: \(lens), native zoom \(device.videoZoomFactor)",
+                name: "DivineCamera.Lens"
+            )
+        }
+    }
     #endif
 
     /// Lazily sets up a SEPARATE AVCaptureSession for audio capture and starts
@@ -1557,6 +1944,7 @@ class CameraController: NSObject {
             // though the user asked for unprocessed capture (#7796).
             let needsReconfigure = session.category != .playAndRecord
                 || session.mode != desiredAudioSessionMode
+                || audioRouteNeedsUpdate
             self.lastAudioEntryRoute = "category=\(session.category.rawValue)"
                 + ",mode=\(session.mode.rawValue)"
                 + ",running=\(existing.isRunning)"
@@ -1601,6 +1989,22 @@ class CameraController: NSObject {
                         name: "DivineCamera.AudioSession"
                     )
                     return false
+                }
+                // A camera flip or a dual-camera toggle since the last
+                // attach leaves the built-in microphones facing the old
+                // camera. Re-point them with the capture session stopped,
+                // the same order the reconfigure above keeps, and never
+                // under an open take, which would lose its sound mid-clip.
+                if !self.isRecording, self.recordingWindow == nil,
+                   StereoAudioInput.needsUpdate(
+                    desiredStereoInputLayout,
+                    session: session
+                   ) {
+                    self.lastAudioAttachPath = "repoint"
+                    if existing.isRunning {
+                        existing.stopRunning()
+                    }
+                    applyStereoInputLayout(to: session)
                 }
                 if !existing.isRunning {
                     existing.startRunning()
@@ -1773,12 +2177,23 @@ class CameraController: NSObject {
         isFocusPointSupported = device.isFocusPointOfInterestSupported
         isExposurePointSupported = device.isExposurePointOfInterestSupported
 
+        // The timer of a tap no longer acts on a camera that was left, so one
+        // used again starts from the middle here.
+        if (try? device.lockForConfiguration()) != nil {
+            centerMeteringPoints(on: device)
+            resumeContinuousMetering(on: device)
+            device.unlockForConfiguration()
+        }
+
         // Mac cameras are mounted landscape and frames are not rotated.
         let dimensions = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
         aspectRatio = CGFloat(dimensions.width) / CGFloat(dimensions.height)
         DivineCameraLog.shared.debug("Camera aspect ratio (landscape): \(aspectRatio) from dimensions: \(dimensions.width)x\(dimensions.height)")
         #else
         if autoLensSwitchRequested {
+            // Only `.locked` would narrow the zoom range read below;
+            // `.restricted` keeps it.
+            restrictLensSwitchingToZoom(device: device)
             // Determine scale factor for virtual multi-camera devices.
             // builtInTripleCamera and builtInDualWideCamera include ultra-wide
             // where native videoZoomFactor 1.0 = ultra-wide (0.5x in iOS Camera app)
@@ -1823,6 +2238,13 @@ class CameraController: NSObject {
         // For portrait mode, we swap to get 9:16 ratio
         aspectRatio = CGFloat(dimensions.height) / CGFloat(dimensions.width)
         DivineCameraLog.shared.debug("Camera aspect ratio (portrait): \(aspectRatio) from dimensions: \(dimensions.height)x\(dimensions.width)")
+        // Every device change lands here, so the user's picture settings
+        // follow the new camera. It meters first: held locks wait until it
+        // has settled.
+        meteringGate.bind(deviceID: device.uniqueID)
+        // A camera keeps the point tapped when it was last in use.
+        releaseTappedPoint(on: device)
+        applyPictureSettings(to: device)
         #endif
     }
     
@@ -1832,6 +2254,13 @@ class CameraController: NSObject {
         disableScreenFlash()
         disableAutoFlashTorch()
         isAutoFlashMode = false
+
+        // The other camera meters its own scene, so a flip starts from auto.
+        // Here on main, like every other write of these settings: on the
+        // session queue it would race with `setPictureSettings`.
+        if getPositionForLensType(lens) != currentLens {
+            resetPictureSettings()
+        }
 
         #if os(iOS)
         // Both cameras already run: a flip swaps their roles instead.
@@ -1843,23 +2272,30 @@ class CameraController: NSObject {
         }
         #endif
         
+        #if os(iOS)
+        // Read here on main, where a stop sets it.
+        let finalizing = isFinalizingRecording
+        #endif
         sessionQueue.async { [weak self] in
             guard let self = self, let session = self.captureSession else {
                 completion(nil, "Session not available")
                 return
             }
             
-            // Update lens type and position
-            self.currentLensType = lens
-            self.currentLens = self.getPositionForLensType(lens)
-            
+            // Checked first, so a camera that left keeps the lens in use.
             guard let newDevice = self.getDeviceForLensType(lens) else {
                 completion(nil, "Lens \(lens) is not available on this device")
                 return
             }
-            
+
             session.beginConfiguration()
-            
+
+            #if os(iOS)
+            // Slow motion chose the old camera's format by hand: the new one
+            // starts at normal speed, and Dart asks again where it can.
+            self.leaveSlowMotion(session, restoringCamera: false)
+            #endif
+
             // Remove old input
             if let oldInput = self.videoInput {
                 session.removeInput(oldInput)
@@ -1872,9 +2308,6 @@ class CameraController: NSObject {
                 // First try to add input with current preset
                 if session.canAddInput(newInput) {
                     session.addInput(newInput)
-                    self.videoInput = newInput
-                    self.videoDevice = newDevice
-                    self.updateCameraProperties(device: newDevice)
                 } else {
                     // Current preset may not be supported by new camera (e.g., UHD on front camera)
                     // Try fallback presets
@@ -1893,9 +2326,6 @@ class CameraController: NSObject {
                             session.sessionPreset = preset
                             if session.canAddInput(newInput) {
                                 session.addInput(newInput)
-                                self.videoInput = newInput
-                                self.videoDevice = newDevice
-                                self.updateCameraProperties(device: newDevice)
                                 DivineCameraLog.shared.debug("[DivineCameraController] Camera switch: preset fallback to \(preset.rawValue)")
                                 success = true
                                 break
@@ -1913,31 +2343,19 @@ class CameraController: NSObject {
                         return
                     }
                 }
-                
-                // Update orientation and mirroring based on settings
-                if let videoConnection = self.videoOutput?.connection(with: .video) {
-                    Self.applyCaptureOrientation(to: videoConnection)
-                    // Mirror pixels for front camera when mirrorFrontCameraOutput is enabled
-                    let isFront = self.currentLens == .front
-                    if videoConnection.isVideoMirroringSupported {
-                        videoConnection.isVideoMirrored = isFront && self.mirrorFrontCameraOutput
-                    }
-                }
-                if let photoConnection = self.photoOutput?.connection(with: .video) {
-                    Self.applyCaptureOrientation(to: photoConnection)
-                    let isFront = self.currentLens == .front
-                    if photoConnection.isVideoMirroringSupported {
-                        photoConnection.isVideoMirrored = isFront && self.mirrorFrontCameraOutput
-                    }
-                }
-                if self.previewOptimizedActive,
-                    let previewConnection = self.previewOutput?.connection(with: .video) {
-                    Self.applyCaptureOrientation(to: previewConnection)
-                    let isFront = self.currentLens == .front
-                    if previewConnection.isVideoMirroringSupported {
-                        previewConnection.isVideoMirrored = isFront && self.mirrorFrontCameraOutput
-                    }
-                }
+
+                // Only now, so a failed input change keeps the old lens.
+                self.currentLensType = lens
+                self.currentLens = self.getPositionForLensType(lens)
+                self.videoInput = newInput
+                self.videoDevice = newDevice
+                #if os(iOS)
+                self.updateCameraProperties(device: newDevice)
+                #endif
+
+                // Orient the new connections, and mirror the front camera
+                // when mirrorFrontCameraOutput is enabled.
+                self.applyVideoConnectionSettings()
             } catch {
                 // Re-add old input if failed
                 if let oldInput = self.videoInput {
@@ -1949,6 +2367,11 @@ class CameraController: NSObject {
             }
             
             session.commitConfiguration()
+
+            #if os(macOS)
+            // The new camera has the session's format only from here on.
+            self.updateCameraProperties(device: newDevice)
+            #endif
 
             #if os(iOS)
             // The new device/format may support a different set of
@@ -1968,6 +2391,10 @@ class CameraController: NSObject {
                     DivineCameraLog.shared.warning("DivineCamera: Failed to set zoom after camera switch: \(error.localizedDescription)", name: "DivineCamera.Setup")
                 }
             }
+
+            // The other camera faces the other way, and so must the stereo
+            // image. A no-op when the lens kept its position.
+            self.refreshStereoInputAfterCameraChange(finalizing: finalizing)
             #endif
 
             // Store completion to be called when first frame arrives from new camera.
@@ -2040,6 +2467,10 @@ class CameraController: NSObject {
             completion(nil, "Cannot change dual camera while recording")
             return
         }
+        guard !enabled || slowMotionFrameRate == nil else {
+            completion(nil, "Cannot record dual camera in slow motion")
+            return
+        }
         disableScreenFlash()
         disableAutoFlashTorch()
         isAutoFlashMode = false
@@ -2060,6 +2491,9 @@ class CameraController: NSObject {
                     return
                 }
             }
+            // Dual capture records mono; back to one camera, stereo again.
+            // The guard above already ruled out an open or finishing take.
+            self.refreshStereoInputAfterCameraChange(finalizing: false)
             self.switchCameraCompletion = { [weak self] _, _ in
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -2109,6 +2543,23 @@ class CameraController: NSObject {
             }
             if dualError == nil {
                 isDualCameraEnabled = true
+                // The main camera's properties were written while the flag
+                // still said one camera, and the second camera keeps whatever
+                // an earlier single-camera session left on it.
+                for device in [videoDevice, secondaryDevice].compactMap({ $0 })
+                where device.isLowLightBoostSupported {
+                    do {
+                        try device.lockForConfiguration()
+                        device.automaticallyEnablesLowLightBoostWhenAvailable = false
+                        device.unlockForConfiguration()
+                    } catch {
+                        DivineCameraLog.shared.warning(
+                            "Failed to turn the low-light boost off for dual camera: "
+                                + error.localizedDescription,
+                            name: "DivineCamera.LowLight"
+                        )
+                    }
+                }
                 startRebuiltSession(session)
                 return nil
             }
@@ -2231,6 +2682,7 @@ class CameraController: NSObject {
         }
         secondaryStream?.aspectRatio = Self.portraitAspectRatio(of: otherDevice)
         updateCameraProperties(device: mainDevice)
+        restoreAutomaticPicture(on: otherDevice)
         applyDualCameraStabilization()
         DivineCameraLog.shared.info(
             "Dual camera on: main=\(currentLensType), "
@@ -2407,6 +2859,7 @@ class CameraController: NSObject {
         }
         stream.aspectRatio = Self.portraitAspectRatio(of: mainDevice)
         updateCameraProperties(device: otherDevice)
+        restoreAutomaticPicture(on: mainDevice)
         applyDualCameraStabilization()
         DivineCameraLog.shared.info(
             "Dual camera swapped: main=\(currentLensType), "
@@ -2578,6 +3031,11 @@ class CameraController: NSObject {
     /// Called when recording starts.
     private func checkAndEnableAutoFlash() {
         guard isAutoFlashMode else { return }
+        // Manual exposure fixes ISO and shutter, which the dark check reads.
+        guard appliedManualExposure == nil else {
+            DivineCameraLog.shared.debug("DivineCamera: Auto flash: off while exposure is manual")
+            return
+        }
         
         if isEnvironmentDark() {
             DivineCameraLog.shared.debug("DivineCamera: Auto flash: Dark environment detected - enabling flash")
@@ -2646,18 +3104,15 @@ class CameraController: NSObject {
     /// Transforms a normalized display point (0.0-1.0) to the sensor's
     /// point-of-interest coordinates.
     ///
-    /// iOS sensor coordinate system is always landscape-oriented:
-    /// - (0,0) is top-left of sensor (in landscape)
-    /// - For portrait mode, we need to rotate the coordinates
-    /// Display (x, y) → Sensor (y, 1-x) for portrait orientation
-    ///
-    /// A Mac preview keeps the sensor orientation, so only a front camera
-    /// whose pixels are mirrored natively needs its x flipped back.
+    /// The iOS sensor is always landscape-oriented, so a portrait point is
+    /// rotated onto it. A Mac preview keeps the sensor orientation. On both, a
+    /// front camera whose pixels are mirrored natively needs its x flipped
+    /// back.
     private func sensorPoint(displayX x: CGFloat, displayY y: CGFloat) -> CGPoint {
-        #if os(iOS)
-        return CGPoint(x: y, y: 1 - x)
-        #else
         let isMirrored = currentLens == .front && mirrorFrontCameraOutput
+        #if os(iOS)
+        return MeteringPoint.inPortrait(x: x, y: y, isMirrored: isMirrored)
+        #else
         return CGPoint(x: isMirrored ? 1 - x : x, y: y)
         #endif
     }
@@ -2667,52 +3122,93 @@ class CameraController: NSObject {
     
     /// Duration in seconds before focus returns to continuous auto-focus (like TikTok)
     private let focusLockDuration: TimeInterval = 3.0
+
+    #if os(iOS)
+    /// How many taps have set a metering point. Read off main, where iOS
+    /// reports a changed scene.
+    private var _tapCount = 0
+    private let tapCountLock = NSLock()
+    private var tapCount: Int {
+        tapCountLock.lock()
+        defer { tapCountLock.unlock() }
+        return _tapCount
+    }
+
+    private func countTap() {
+        tapCountLock.lock()
+        _tapCount += 1
+        tapCountLock.unlock()
+    }
+    #endif
     
     /// Sets the focus point in normalized coordinates (0.0-1.0).
     /// Uses combined focus + exposure + white balance for best results.
-    /// Focus is locked for 3 seconds, then returns to continuous auto-focus.
+    /// Focus is locked for 3 seconds, then keeps following the tapped point
+    /// until the scene changes (see `handleSubjectAreaChange`).
     ///
-    /// Note: Input coordinates are in display space (portrait mode).
-    /// iOS focusPointOfInterest uses sensor coordinates (landscape),
-    /// so we transform: display (x, y) → sensor (y, 1-x) for portrait mode.
+    /// A camera without autofocus, as many front cameras are, only meters its
+    /// exposure there. Returns false for a camera that can do neither.
+    ///
+    /// Note: Input coordinates are in display space (portrait mode);
+    /// `sensorPoint` maps them onto the sensor.
     func setFocusPoint(x: CGFloat, y: CGFloat) -> Bool {
-        guard let device = videoDevice, device.isFocusPointOfInterestSupported else {
-            return false
-        }
+        guard let device = videoDevice else { return false }
+        let metersFocus = device.isFocusPointOfInterestSupported
+        let metersExposure = device.isExposurePointOfInterestSupported
+        guard metersFocus || metersExposure else { return false }
         
-        // Cancel any pending auto-cancel timer from previous tap
-        focusAutoCancelWorkItem?.cancel()
-
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
 
         do {
             try device.lockForConfiguration()
-            
+
+            // Only now: a tap the camera refuses leaves the last one and the
+            // held values as they are. Cancel the timer of the previous tap.
+            focusAutoCancelWorkItem?.cancel()
+
+            // A tap overrides a held focus and exposure, manual ones included,
+            // where the camera can meter them at the tapped point.
+            if metersFocus {
+                pictureFocusLocked = false
+                pictureManualFocusPosition = nil
+            }
+            if metersExposure {
+                pictureExposureLocked = false
+                manualExposureSetting.clear()
+            }
+
             // Set focus point and trigger one-shot auto-focus
-            device.focusPointOfInterest = sensorPoint
-            if device.isFocusModeSupported(.autoFocus) {
-                device.focusMode = .autoFocus
+            if metersFocus {
+                device.focusPointOfInterest = sensorPoint
+                if device.isFocusModeSupported(.autoFocus) {
+                    device.focusMode = .autoFocus
+                }
             }
             
             // Also set exposure at the same point for consistent results
-            if device.isExposurePointOfInterestSupported {
+            if metersExposure {
                 device.exposurePointOfInterest = sensorPoint
                 if device.isExposureModeSupported(.autoExpose) {
                     device.exposureMode = .autoExpose
                 }
             }
             
-            // Also trigger white balance adjustment (iOS doesn't have point of interest for WB,
-            // but setting to auto mode will let it recalculate based on scene)
-            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
-                device.whiteBalanceMode = .continuousAutoWhiteBalance
-            }
+            // Auto white balance recalculates from the scene (iOS has no
+            // white balance point of interest); a preset or a lock stays.
+            applyWhiteBalance(to: device)
+            #if os(iOS)
+            // Auto exposure is back, so the bias and the boost apply again.
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            applyLowLightBoost(to: device)
+            device.isSubjectAreaChangeMonitoringEnabled = true
+            countTap()
+            #endif
             
             device.unlockForConfiguration()
             
             // Schedule return to continuous auto-focus after focusLockDuration
             let workItem = DispatchWorkItem { [weak self] in
-                self?.returnToContinuousAutoFocus()
+                self?.returnToContinuousAutoFocus(on: device)
             }
             focusAutoCancelWorkItem = workItem
             DispatchQueue.main.asyncAfter(deadline: .now() + focusLockDuration, execute: workItem)
@@ -2723,27 +3219,123 @@ class CameraController: NSObject {
         }
     }
     
-    /// Returns focus, exposure, and white balance to continuous auto mode.
-    private func returnToContinuousAutoFocus() {
-        guard let device = videoDevice else { return }
+    /// Puts the focus and exposure points back in the middle of the picture
+    /// and stops watching the tapped scene. Takes effect with the next focus
+    /// or exposure mode that is set. The caller holds the configuration lock.
+    private func centerMeteringPoints(on device: AVCaptureDevice) {
+        if device.isFocusPointOfInterestSupported {
+            device.focusPointOfInterest = MeteringPoint.center
+        }
+        if device.isExposurePointOfInterestSupported {
+            device.exposurePointOfInterest = MeteringPoint.center
+        }
+        #if os(iOS)
+        device.isSubjectAreaChangeMonitoringEnabled = false
+        #endif
+    }
+
+    #if os(iOS)
+    private func registerSubjectAreaChangeObserver() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSubjectAreaChange(_:)),
+            name: AVCaptureDevice.subjectAreaDidChangeNotification,
+            object: nil
+        )
+    }
+
+    /// The camera moved to another scene, or its light changed a lot: what
+    /// was tapped is gone, so metering goes back to the middle. A tap made
+    /// before main gets here belongs to the new scene and stays.
+    @objc private func handleSubjectAreaChange(_ notification: Notification) {
+        guard let device = notification.object as? AVCaptureDevice else { return }
+        let tap = tapCount
+        DispatchQueue.main.async { [weak self] in
+            guard let self,
+                  self.videoDevice === device,
+                  self.tapCount == tap else { return }
+            self.endTap()
+        }
+    }
+
+    /// Releases the point tapped on the camera in use, together with the
+    /// timer of that tap. On main, like the tap itself.
+    private func endTap() {
+        guard let device = videoDevice, releaseTappedPoint(on: device) else { return }
+        // Going back to continuous again would only refocus once more.
+        focusAutoCancelWorkItem?.cancel()
+        focusAutoCancelWorkItem = nil
+    }
+
+    /// Moves metering from a tapped point back to the middle of the picture.
+    /// Returns false without touching a camera that nobody tapped. A tap in
+    /// the very middle moves no point, but its scene is still watched.
+    @discardableResult
+    private func releaseTappedPoint(on device: AVCaptureDevice) -> Bool {
+        let movesFocus = device.isFocusPointOfInterestSupported &&
+            device.focusPointOfInterest != MeteringPoint.center
+        let movesExposure = device.isExposurePointOfInterestSupported &&
+            device.exposurePointOfInterest != MeteringPoint.center
+        guard device.isSubjectAreaChangeMonitoringEnabled || movesFocus || movesExposure
+        else { return false }
+
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            centerMeteringPoints(on: device)
+            resumeContinuousMetering(on: device)
+            DivineCameraLog.shared.debug(
+                "Tapped point released: metering in the middle again",
+                name: "DivineCamera.Focus"
+            )
+            return true
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to release the tapped point: \(error.localizedDescription)",
+                name: "DivineCamera.Focus"
+            )
+            return false
+        }
+    }
+    #endif
+
+    /// Puts focus and exposure back on continuous auto, except one the user
+    /// holds or set by hand. The caller holds the configuration lock.
+    private func resumeContinuousMetering(on device: AVCaptureDevice) {
+        #if os(iOS)
+        let holdsLocks = meteringGate.isSettled
+        let holdsFocus = (holdsLocks && pictureFocusLocked) ||
+            appliedManualFocusPosition(on: device) != nil
+        let holdsExposure = (holdsLocks && pictureExposureLocked) ||
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) != nil
+        #else
+        // A Mac camera has none of these controls.
+        let holdsFocus = false
+        let holdsExposure = false
+        #endif
+        if !holdsFocus, device.isFocusModeSupported(.continuousAutoFocus) {
+            device.focusMode = .continuousAutoFocus
+        }
+        if !holdsExposure, device.isExposureModeSupported(.continuousAutoExposure) {
+            device.exposureMode = .continuousAutoExposure
+        }
+    }
+
+    /// Returns focus, exposure, and white balance of the tapped [device] to
+    /// continuous auto mode. Does nothing once another camera is in use.
+    /// iOS keeps metering at the tapped point until the scene changes; a Mac
+    /// cannot tell when it does, so it goes back to the middle here.
+    private func returnToContinuousAutoFocus(on device: AVCaptureDevice) {
+        guard device === videoDevice else { return }
         
         do {
             try device.lockForConfiguration()
             
-            // Return to continuous auto-focus
-            if device.isFocusModeSupported(.continuousAutoFocus) {
-                device.focusMode = .continuousAutoFocus
-            }
-            
-            // Return to continuous auto-exposure
-            if device.isExposureModeSupported(.continuousAutoExposure) {
-                device.exposureMode = .continuousAutoExposure
-            }
-            
-            // Ensure continuous auto white balance (should already be set, but ensure it)
-            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
-                device.whiteBalanceMode = .continuousAutoWhiteBalance
-            }
+            #if os(macOS)
+            centerMeteringPoints(on: device)
+            #endif
+            resumeContinuousMetering(on: device)
+            applyWhiteBalance(to: device)
             
             device.unlockForConfiguration()
         } catch {
@@ -2754,9 +3346,8 @@ class CameraController: NSObject {
     /// Sets the exposure point in normalized coordinates (0.0-1.0).
     /// For exposure-only adjustment without changing focus.
     ///
-    /// Note: Input coordinates are in display space (portrait mode).
-    /// iOS exposurePointOfInterest uses sensor coordinates (landscape),
-    /// so we transform: display (x, y) → sensor (y, 1-x) for portrait mode.
+    /// Note: Input coordinates are in display space (portrait mode);
+    /// `sensorPoint` maps them onto the sensor.
     func setExposurePoint(x: CGFloat, y: CGFloat) -> Bool {
         guard let device = videoDevice, device.isExposurePointOfInterestSupported else {
             return false
@@ -2766,10 +3357,18 @@ class CameraController: NSObject {
 
         do {
             try device.lockForConfiguration()
+            pictureExposureLocked = false
+            manualExposureSetting.clear()
             device.exposurePointOfInterest = sensorPoint
             if device.isExposureModeSupported(.autoExpose) {
                 device.exposureMode = .autoExpose
             }
+            #if os(iOS)
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            applyLowLightBoost(to: device)
+            device.isSubjectAreaChangeMonitoringEnabled = true
+            countTap()
+            #endif
             device.unlockForConfiguration()
             return true
         } catch {
@@ -2783,12 +3382,18 @@ class CameraController: NSObject {
         // Cancel any pending auto-cancel timer
         focusAutoCancelWorkItem?.cancel()
         focusAutoCancelWorkItem = nil
+        pictureFocusLocked = false
+        pictureExposureLocked = false
+        pictureManualFocusPosition = nil
+        manualExposureSetting.clear()
         
         guard let device = videoDevice else { return false }
         
         do {
             try device.lockForConfiguration()
             
+            centerMeteringPoints(on: device)
+
             // Return to continuous auto-focus
             if device.isFocusModeSupported(.continuousAutoFocus) {
                 device.focusMode = .continuousAutoFocus
@@ -2798,6 +3403,10 @@ class CameraController: NSObject {
             if device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
+            #if os(iOS)
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            applyLowLightBoost(to: device)
+            #endif
             
             device.unlockForConfiguration()
             return true
@@ -2806,6 +3415,463 @@ class CameraController: NSObject {
         }
     }
     
+    // MARK: - Picture settings
+
+    static let whiteBalanceAuto = "auto"
+
+    /// Frames a freshly configured device delivers before its metering
+    /// counts, and the most it gets before held locks are set anyway (about
+    /// two seconds): a flickering scene may never stop adjusting.
+    private static let meteringSettleMinFrames = 3
+    private static let meteringSettleMaxFrames = 60
+
+    /// The longest exposure manual mode allows: one frame at 30 fps, the rate
+    /// the recorder runs at. Longer would drop frames.
+    private static let maxManualExposureDuration = CMTime(value: 1, timescale: 30)
+
+    /// The color temperatures (K) and tints manual white balance accepts. The
+    /// same ranges as `CameraManualWhiteBalance` in Dart.
+    private static let manualTemperatureRange: ClosedRange<Float> = 2500...8000
+    private static let manualTintRange: ClosedRange<Float> = -150...150
+
+    /// White balance presets and the color temperature (K) each one locks to.
+    private static let whiteBalancePresets: [(mode: String, temperature: Float)] = [
+        ("daylight", 5500),
+        ("cloudy", 6500),
+        ("incandescent", 3200),
+        ("fluorescent", 4000),
+    ]
+
+    /// Applies the picture settings from the recorder's settings page and
+    /// returns the camera state with the values the camera accepted.
+    ///
+    /// Values the active camera cannot do are dropped: the exposure offset is
+    /// clamped to the device's target-bias range, unsupported locks and manual
+    /// controls stay off, an unsupported white balance mode falls back to
+    /// auto, and manual values are clamped to the device's ranges. A manual
+    /// value that is missing takes what the device metered right now. A
+    /// manual value replaces the automatic controls of its kind. The set is
+    /// kept and applied again after every device change. Returns nil when no
+    /// camera is configured, and always on macOS, which has none of these
+    /// controls.
+    func setPictureSettings(
+        exposureOffset: Double,
+        exposureLocked: Bool,
+        focusLocked: Bool,
+        whiteBalanceLocked: Bool,
+        whiteBalanceMode: String,
+        manualExposure: [String: Any]? = nil,
+        manualFocus: [String: Any]? = nil,
+        manualWhiteBalance: [String: Any]? = nil
+    ) -> [String: Any]? {
+        #if os(iOS)
+        guard let device = videoDevice else { return nil }
+        manualExposureSetting.write(
+            manualExposure,
+            ranges: manualExposureRanges(of: device),
+            metered: ManualExposure(iso: device.iso, duration: device.exposureDuration)
+        )
+        pictureManualFocusPosition = manualFocus.flatMap {
+            ManualFocusPosition.repeated(in: $0, chosen: pictureManualFocusPosition)
+                ?? requestedManualFocusPosition($0, device: device)
+        }
+        pictureManualWhiteBalance = manualWhiteBalance.flatMap {
+            requestedManualWhiteBalance($0, device: device)
+        }
+        pictureExposureOffset = min(
+            max(Float(exposureOffset), device.minExposureTargetBias),
+            device.maxExposureTargetBias
+        )
+        // A choice this device cannot apply stays dormant, and the device runs
+        // the automatic controls the page shows for it.
+        let runsManualExposure =
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) != nil
+        let runsManualFocus = appliedManualFocusPosition(on: device) != nil
+        pictureExposureLocked = exposureLocked &&
+            !runsManualExposure &&
+            device.isExposureModeSupported(.locked)
+        pictureFocusLocked = focusLocked &&
+            !runsManualFocus &&
+            isFocusLockSupported(device)
+        pictureWhiteBalanceMode =
+            availableWhiteBalanceModes(for: device).contains(whiteBalanceMode)
+            ? whiteBalanceMode
+            : Self.whiteBalanceAuto
+        // A preset already fixes the white balance; the lock only holds auto.
+        pictureWhiteBalanceLocked = whiteBalanceLocked &&
+            pictureWhiteBalanceMode == Self.whiteBalanceAuto &&
+            pictureManualWhiteBalance == nil &&
+            device.isWhiteBalanceModeSupported(.locked)
+        // A pending tap timer would put held values back on auto.
+        if pictureFocusLocked || pictureExposureLocked || runsManualFocus || runsManualExposure {
+            focusAutoCancelWorkItem?.cancel()
+            focusAutoCancelWorkItem = nil
+        }
+        applyPictureSettings(to: device)
+        DivineCameraLog.shared.debug(
+            "Picture settings: ev=\(pictureExposureOffset) aeLock=\(pictureExposureLocked) " +
+                "afLock=\(pictureFocusLocked) awbLock=\(pictureWhiteBalanceLocked) " +
+                "wb=\(pictureWhiteBalanceMode) " +
+                "manualExposure=\(Self.describe(pictureManualExposure)) " +
+                "manualFocus=\(pictureManualFocusPosition.map { "\($0)" } ?? "auto") " +
+                "manualWb=\(pictureManualWhiteBalance.map { "\($0.temperature)K/\($0.tint)" } ?? "auto")"
+        )
+        return getCameraState()
+        #else
+        return nil
+        #endif
+    }
+
+    /// Turns the low-light boost on or off and returns the camera state, or
+    /// nil when no camera is configured.
+    ///
+    /// The choice is kept for every later device. A device that cannot
+    /// boost ignores it, and so does a dual-camera pair.
+    func setLowLightBoostEnabled(_ enabled: Bool) -> [String: Any]? {
+        lowLightBoostRequested = enabled
+        #if os(iOS)
+        guard let device = videoDevice else { return nil }
+        do {
+            try device.lockForConfiguration()
+            applyLowLightBoost(to: device)
+            device.unlockForConfiguration()
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to set low-light boost: \(error.localizedDescription)",
+                name: "DivineCamera.LowLight"
+            )
+        }
+        DivineCameraLog.shared.debug("Low-light boost requested: \(enabled)", name: "DivineCamera.LowLight")
+        return getCameraState()
+        #else
+        return nil
+        #endif
+    }
+
+    #if os(iOS)
+    /// Writes the low-light boost to [device]. The caller holds the
+    /// configuration lock.
+    private func applyLowLightBoost(to device: AVCaptureDevice) {
+        guard device.isLowLightBoostSupported else { return }
+        // The boost lengthens auto exposure; manual exposure has none.
+        device.automaticallyEnablesLowLightBoostWhenAvailable =
+            lowLightBoostRequested && !isDualCameraEnabled &&
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) == nil
+        guard lowLightBoostObservedDevice !== device else { return }
+        lowLightBoostObservedDevice = device
+        lowLightBoostObservation = device.observe(\.isLowLightBoostEnabled, options: [.new]) { device, _ in
+            // The boost lowers the frame rate in the dark.
+            DivineCameraLog.shared.info(
+                "Low-light boost \(device.isLowLightBoostEnabled ? "active" : "inactive")",
+                name: "DivineCamera.LowLight"
+            )
+        }
+    }
+    #endif
+
+    /// Puts every picture setting back to the camera's automatic behavior.
+    private func resetPictureSettings() {
+        pictureExposureOffset = 0
+        pictureExposureLocked = false
+        pictureFocusLocked = false
+        pictureWhiteBalanceLocked = false
+        pictureWhiteBalanceMode = Self.whiteBalanceAuto
+        manualExposureSetting.clear()
+        pictureManualFocusPosition = nil
+        pictureManualWhiteBalance = nil
+    }
+
+    /// Picture settings and what the active camera supports, for Dart.
+    private func pictureSettingsState() -> [String: Any] {
+        var settings: [String: Any] = [
+            "exposureOffset": Double(pictureExposureOffset),
+            "isExposureLocked": pictureExposureLocked,
+            "isFocusLocked": pictureFocusLocked,
+            "isWhiteBalanceLocked": pictureWhiteBalanceLocked,
+            "whiteBalanceMode": pictureWhiteBalanceMode,
+        ]
+        if let manual = shownManualExposure() {
+            settings["manualExposure"] = ManualExposureSetting.map(of: manual)
+        }
+        if let position = pictureManualFocusPosition {
+            settings["manualFocus"] = ["position": Double(position)]
+        }
+        if let manual = pictureManualWhiteBalance {
+            settings["manualWhiteBalance"] = [
+                "temperature": Double(manual.temperature),
+                "tint": Double(manual.tint),
+            ]
+        }
+        var state: [String: Any] = ["pictureSettings": settings]
+        #if os(iOS)
+        if let device = videoDevice {
+            state["minExposureOffset"] = Double(device.minExposureTargetBias)
+            state["maxExposureOffset"] = Double(device.maxExposureTargetBias)
+            // The target bias is continuous; a tenth of a stop is finer than
+            // anyone can see.
+            state["exposureOffsetStep"] = 0.1
+            state["isExposureLockSupported"] = device.isExposureModeSupported(.locked)
+            state["isFocusLockSupported"] = isFocusLockSupported(device)
+            state["isWhiteBalanceLockSupported"] = device.isWhiteBalanceModeSupported(.locked)
+            state["availableWhiteBalanceModes"] = availableWhiteBalanceModes(for: device)
+            // A dual-camera pair runs without the boost.
+            state["isLowLightBoostSupported"] =
+                device.isLowLightBoostSupported && !isDualCameraEnabled
+            let isManualExposureSupported = device.isExposureModeSupported(.custom)
+            state["isManualExposureSupported"] = isManualExposureSupported
+            if isManualExposureSupported {
+                let format = device.activeFormat
+                state["minIso"] = Double(format.minISO)
+                state["maxIso"] = Double(format.maxISO)
+                state["minExposureDurationUs"] =
+                    ManualExposureSetting.microseconds(format.minExposureDuration, roundingUp: true)
+                state["maxExposureDurationUs"] =
+                    ManualExposureSetting.microseconds(Self.manualExposureCeiling(of: format))
+            }
+            state["isManualFocusSupported"] =
+                device.isLockingFocusWithCustomLensPositionSupported
+            state["isManualWhiteBalanceSupported"] =
+                device.isLockingWhiteBalanceWithCustomDeviceGainsSupported
+        }
+        #endif
+        return state
+    }
+
+    /// The manual exposure Dart is shown: what the bound device runs, the
+    /// choice staying for a device that reaches it.
+    private func shownManualExposure() -> ManualExposure? {
+        #if os(iOS)
+        return manualExposureSetting.shown(on: videoDevice.flatMap(manualExposureRanges(of:)))
+        #else
+        return manualExposureSetting.chosen
+        #endif
+    }
+
+    /// The manual exposure the bound device runs, or nil under auto
+    /// exposure: a device without custom exposure leaves the choice dormant.
+    private var appliedManualExposure: ManualExposure? {
+        #if os(iOS)
+        return videoDevice.flatMap { manualExposureSetting.applied(on: manualExposureRanges(of: $0)) }
+        #else
+        return nil
+        #endif
+    }
+
+    private static func describe(_ exposure: ManualExposure?) -> String {
+        guard let exposure else { return "auto" }
+        return "ISO \(exposure.iso) \(ManualExposureSetting.microseconds(exposure.duration))us"
+    }
+
+    #if os(iOS)
+    /// Fixed-focus cameras report `.locked` as their only focus mode, which
+    /// holds nothing.
+    private func isFocusLockSupported(_ device: AVCaptureDevice) -> Bool {
+        device.isFocusModeSupported(.locked) &&
+            device.isFocusModeSupported(.continuousAutoFocus)
+    }
+
+    /// The target bias for the exposure offset, clamped to [device]'s range.
+    /// Manual exposure keeps it neutral: the bias does not move a custom
+    /// exposure, only the exposure offset the device reports.
+    private func exposureBias(for device: AVCaptureDevice) -> Float {
+        guard manualExposureSetting.applied(on: manualExposureRanges(of: device)) == nil else {
+            return 0
+        }
+        return min(
+            max(pictureExposureOffset, device.minExposureTargetBias),
+            device.maxExposureTargetBias
+        )
+    }
+
+    /// The lens position [device] holds, or nil under autofocus: a device
+    /// that cannot hold one leaves the choice dormant.
+    private func appliedManualFocusPosition(on device: AVCaptureDevice) -> Float? {
+        guard device.isLockingFocusWithCustomLensPositionSupported else { return nil }
+        return pictureManualFocusPosition
+    }
+
+    /// The longest exposure [format] allows in manual mode: its own longest,
+    /// capped at one frame at 30 fps.
+    private static func manualExposureCeiling(of format: AVCaptureDevice.Format) -> CMTime {
+        CMTimeMinimum(format.maxExposureDuration, maxManualExposureDuration)
+    }
+
+    /// [device]'s manual exposure ranges in its active format, or nil when it
+    /// has no custom exposure.
+    private func manualExposureRanges(of device: AVCaptureDevice) -> ManualExposureRanges? {
+        guard device.isExposureModeSupported(.custom) else { return nil }
+        let format = device.activeFormat
+        return ManualExposureRanges(
+            minISO: format.minISO,
+            maxISO: format.maxISO,
+            minDuration: format.minExposureDuration,
+            maxDuration: Self.manualExposureCeiling(of: format)
+        )
+    }
+
+    /// The lens position [request] asks for, or where autofocus has the lens
+    /// when it sets none; nil when [device] cannot hold a lens position.
+    private func requestedManualFocusPosition(
+        _ request: [String: Any],
+        device: AVCaptureDevice
+    ) -> Float? {
+        guard device.isLockingFocusWithCustomLensPositionSupported else { return nil }
+        let position = (request["position"] as? Double).map(Float.init) ?? device.lensPosition
+        return min(max(position, 0), 1)
+    }
+
+    /// The color temperature and tint [request] asks for, its missing values
+    /// taken from what auto white balance measured; nil when [device] cannot
+    /// lock custom gains.
+    private func requestedManualWhiteBalance(
+        _ request: [String: Any],
+        device: AVCaptureDevice
+    ) -> (temperature: Float, tint: Float)? {
+        guard device.isLockingWhiteBalanceWithCustomDeviceGainsSupported else { return nil }
+        let measured = device.temperatureAndTintValues(for: device.deviceWhiteBalanceGains)
+        let temperature = (request["temperature"] as? Double).map(Float.init) ?? measured.temperature
+        let tint = (request["tint"] as? Double).map(Float.init) ?? measured.tint
+        return (
+            min(max(temperature, Self.manualTemperatureRange.lowerBound), Self.manualTemperatureRange.upperBound),
+            min(max(tint, Self.manualTintRange.lowerBound), Self.manualTintRange.upperBound)
+        )
+    }
+
+    private func availableWhiteBalanceModes(for device: AVCaptureDevice) -> [String] {
+        guard device.isLockingWhiteBalanceWithCustomDeviceGainsSupported else {
+            return [Self.whiteBalanceAuto]
+        }
+        return [Self.whiteBalanceAuto] + Self.whiteBalancePresets.map { $0.mode }
+    }
+
+    /// Writes the picture settings to [device]. The locks wait until the
+    /// device has metered its scene (see `meteringGate`).
+    private func applyPictureSettings(to device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            let manualExposure = manualExposureSetting.applied(on: manualExposureRanges(of: device))
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            let holdsLocks = meteringGate.isSettled
+            if let manualExposure {
+                device.setExposureModeCustom(
+                    duration: manualExposure.duration,
+                    iso: manualExposure.iso,
+                    completionHandler: nil
+                )
+            } else if holdsLocks, pictureExposureLocked, device.isExposureModeSupported(.locked) {
+                device.exposureMode = .locked
+            } else if device.exposureMode == .locked || device.exposureMode == .custom,
+                      device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            if let position = appliedManualFocusPosition(on: device) {
+                device.setFocusModeLocked(lensPosition: position, completionHandler: nil)
+            } else if holdsLocks, pictureFocusLocked, isFocusLockSupported(device) {
+                device.focusMode = .locked
+            } else if device.focusMode == .locked,
+                      device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            applyWhiteBalance(to: device)
+            applyLowLightBoost(to: device)
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to apply picture settings: \(error.localizedDescription)",
+                name: "DivineCamera.PictureSettings"
+            )
+        }
+    }
+
+    /// Sets the white balance for the current mode and lock. The caller holds
+    /// the configuration lock.
+    private func applyWhiteBalance(to device: AVCaptureDevice) {
+        if let manual = pictureManualWhiteBalance,
+           device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+            lockWhiteBalance(of: device, temperature: manual.temperature, tint: manual.tint)
+        } else if let preset = Self.whiteBalancePresets.first(where: { $0.mode == pictureWhiteBalanceMode }),
+           device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+            lockWhiteBalance(of: device, temperature: preset.temperature, tint: 0)
+        } else if pictureWhiteBalanceLocked, meteringGate.isSettled,
+                  device.isWhiteBalanceModeSupported(.locked) {
+            device.whiteBalanceMode = .locked
+        } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+            device.whiteBalanceMode = .continuousAutoWhiteBalance
+        }
+    }
+
+    /// Locks [device]'s white balance at the gains for [temperature] (K) and
+    /// [tint]. The caller holds the configuration lock.
+    private func lockWhiteBalance(of device: AVCaptureDevice, temperature: Float, tint: Float) {
+        var gains = device.deviceWhiteBalanceGains(
+            for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(
+                temperature: temperature,
+                tint: tint
+            )
+        )
+        // Gains outside 1...maxWhiteBalanceGain raise an exception.
+        let maxGain = device.maxWhiteBalanceGain
+        gains.redGain = min(max(gains.redGain, 1), maxGain)
+        gains.greenGain = min(max(gains.greenGain, 1), maxGain)
+        gains.blueGain = min(max(gains.blueGain, 1), maxGain)
+        device.setWhiteBalanceModeLocked(with: gains, completionHandler: nil)
+    }
+
+    /// Hands a frame of a freshly configured device to `meteringGate` and,
+    /// once it reports the device metered, sets the held locks on
+    /// `sessionQueue`, where device changes also run. `videoOutputQueue` only.
+    private func checkMeteringSettled(from connection: AVCaptureConnection) {
+        guard let device = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device
+        else { return }
+        let isAdjusting = device.isAdjustingExposure ||
+            device.isAdjustingFocus ||
+            device.isAdjustingWhiteBalance
+        guard let ticket = meteringGate.onFrame(
+            deviceID: device.uniqueID,
+            isAdjusting: isAdjusting
+        ) else { return }
+        sessionQueue.async { [weak self] in
+            guard let self, self.meteringGate.settle(ticket),
+                  self.pictureExposureLocked || self.pictureFocusLocked ||
+                    self.pictureWhiteBalanceLocked,
+                  let device = self.videoDevice else { return }
+            self.applyPictureSettings(to: device)
+        }
+    }
+
+    /// Puts the second camera of a dual pair back on auto. A device leaving
+    /// the main role keeps its locked modes, tapped point, bias and gains, and
+    /// the picture settings belong to the main camera alone.
+    private func restoreAutomaticPicture(on device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.setExposureTargetBias(0, completionHandler: nil)
+            centerMeteringPoints(on: device)
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            if device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+                device.whiteBalanceMode = .continuousAutoWhiteBalance
+            }
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to put the second camera on auto: \(error.localizedDescription)",
+                name: "DivineCamera.PictureSettings"
+            )
+        }
+    }
+    #else
+    private func applyWhiteBalance(to device: AVCaptureDevice) {
+        if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+            device.whiteBalanceMode = .continuousAutoWhiteBalance
+        }
+    }
+    #endif
+
     /// Sets the zoom level (user-facing value, e.g. 0.5x, 1.0x, 2.0x).
     /// Internally converts to native videoZoomFactor using nativeToUserZoomScale.
     ///
@@ -3103,6 +4169,12 @@ class CameraController: NSObject {
         guard let connection = videoOutput?.connection(with: .video) else {
             return requestedStabilizationMode == .off
         }
+        if slowMotionFrameRate != nil {
+            if connection.isVideoStabilizationSupported {
+                connection.preferredVideoStabilizationMode = .off
+            }
+            return false
+        }
         guard connection.isVideoStabilizationSupported else {
             if requestedStabilizationMode != .off {
                 DivineCameraLog.shared.warning(
@@ -3150,8 +4222,9 @@ class CameraController: NSObject {
     private func getAvailableStabilizationModes() -> [String] {
         var modes: [String] = ["off"]
         // Dual capture runs without stabilization; see
-        // applyDualCameraStabilization.
-        guard !isDualCameraEnabled,
+        // applyDualCameraStabilization. Slow motion too: a look-ahead mode
+        // would hold back a second of frames at four times the rate.
+        guard !isDualCameraEnabled, slowMotionFrameRate == nil,
             let connection = videoOutput?.connection(with: .video),
             connection.isVideoStabilizationSupported,
             let device = videoDevice
@@ -3256,8 +4329,32 @@ class CameraController: NSObject {
             return
         }
         
-        self.maxDurationMs = maxDurationMs
+        let slowdown = slowMotionFrameRate.map(SlowMotion.slowdown) ?? 1
+        // A slowed take's limit counts in slowed time: the wall clock runs
+        // `slowdown` times faster.
+        self.maxDurationMs = maxDurationMs.map { $0 / slowdown }
         let recordRequestedAt = Date()
+
+        if slowdown > 1 {
+            // A slowed take records no sound, so it needs no microphone.
+            DivineCameraLog.shared.info(
+                "Slow-motion take at \(slowMotionFrameRate ?? 0) fps, without sound",
+                name: "DivineCamera.Recording"
+            )
+            videoOutputQueue.async { [weak self] in
+                guard let self else { return }
+                self.recordRequestTime = recordRequestedAt
+                self.startRecordingAfterAudioReady(
+                    audioReady: false,
+                    audioChannels: 1,
+                    slowdown: slowdown,
+                    useCache: useCache,
+                    outputDirectory: outputDirectory,
+                    completion: completion
+                )
+            }
+            return
+        }
 
         // Build and start the dedicated audio capture session on first record.
         // The audio session was pre-built in the background ~1s after the
@@ -3320,20 +4417,35 @@ class CameraController: NSObject {
                 inputMuted = AVAudioApplication.shared.isInputMuted
                     ? "true" : "false"
             }
+            let audioChannelHint = self.audioCapturePortChannelCount()
             DivineCameraLog.shared.info(
                 "Recording audio state: ready=\(audioReady), "
                     + "category=\(session.category.rawValue), "
                     + "mode=\(session.mode.rawValue), "
                     + "inputs=[\(inputs)], outputs=[\(outputs)], "
-                    + "inputMuted=\(inputMuted)",
+                    + "inputMuted=\(inputMuted), "
+                    + "microphone=\(self.appliedStereoInput), "
+                    + StereoAudioInput.routeDescription(session) + ", "
+                    + "portChannels=\(audioChannelHint.map(String.init) ?? "n/a")",
                 name: "DivineCamera.Recording"
             )
             #endif
 
             self.videoOutputQueue.async { [weak self] in
                 guard let self = self else { return }
+                #if os(macOS)
+                // The Mac records mono as it always did.
+                let audioChannels = 1
+                #else
+                let audioChannels = RecordingAudioFormat.channelCount(
+                    delivered: self.deliveredAudioChannelCount,
+                    hint: audioChannelHint
+                )
+                #endif
                 self.startRecordingAfterAudioReady(
                     audioReady: audioReady,
+                    audioChannels: audioChannels,
+                    slowdown: 1,
                     useCache: useCache,
                     outputDirectory: outputDirectory,
                     completion: completion
@@ -3350,8 +4462,13 @@ class CameraController: NSObject {
     /// active interruption is in progress) we skip adding the audio writer
     /// input entirely so the resulting MP4 has no audio track at all rather
     /// than a valid AAC track containing only digital silence.
+    ///
+    /// `audioChannels` is the track's channel count: 2 only when the capture
+    /// delivers stereo (see `RecordingAudioFormat.channelCount`).
     private func startRecordingAfterAudioReady(
         audioReady: Bool,
+        audioChannels: Int,
+        slowdown: Int,
         useCache: Bool,
         outputDirectory: String?,
         completion: @escaping (String?) -> Void
@@ -3404,18 +4521,33 @@ class CameraController: NSObject {
             #endif
 
             // Video input settings
+            var compression: [String: Any] = [
+                // A slowed take plays `slowdown` times longer than it was
+                // recorded: per second of the clip, the normal rate.
+                AVVideoAverageBitRateKey: self.videoEncodingBitRate * slowdown,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+            ]
+            if slowdown > 1 {
+                compression[AVVideoExpectedSourceFrameRateKey] =
+                    slowdown * SlowMotion.outputFrameRate
+                // A key frame per second of the slowed clip, as in a normal one.
+                compression[AVVideoMaxKeyFrameIntervalKey] = SlowMotion.outputFrameRate
+                // Frames held back for reordering keep camera buffers from
+                // the camera, which at 240 frames a second runs short.
+                compression[AVVideoAllowFrameReorderingKey] = false
+            }
             let videoSettings: [String: Any] = [
                 AVVideoCodecKey: AVVideoCodecType.h264,
                 AVVideoWidthKey: videoWidth,
                 AVVideoHeightKey: videoHeight,
-                AVVideoCompressionPropertiesKey: [
-                    AVVideoAverageBitRateKey: self.videoEncodingBitRate,
-                    AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                ],
+                AVVideoCompressionPropertiesKey: compression,
             ]
 
             let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
             videoInput.expectsMediaDataInRealTime = true
+            if slowdown > 1 {
+                videoInput.mediaTimeScale = SlowMotion.mediaTimeScale
+            }
 
             // Create pixel buffer adaptor with the frame dimensions the connection delivers
             let sourcePixelBufferAttributes: [String: Any] = [
@@ -3438,12 +4570,7 @@ class CameraController: NSObject {
             // trying to prevent.
             var addedAudioInput: AVAssetWriterInput?
             if audioReady {
-                let audioSettings: [String: Any] = [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC,
-                    AVSampleRateKey: 44100.0,
-                    AVNumberOfChannelsKey: 1,
-                    AVEncoderBitRateKey: 64000,
-                ]
+                let audioSettings = RecordingAudioFormat.settings(channels: audioChannels)
                 let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
                 audioInput.expectsMediaDataInRealTime = true
                 if writer.canAdd(audioInput) {
@@ -3495,6 +4622,8 @@ class CameraController: NSObject {
             // Opened before isRecording so the first buffer that sees the
             // recording also sees where it begins.
             self.recordingWindow = RecordingWindow(start: self.videoClockNow(), stop: nil)
+            self.recordingSlowdown = slowdown
+            self.slowMotionTakeFrames = SlowMotion.TakeFrames()
             self.isRecording = true
             self.isWriterSessionStarted = false  // Set by the first frame captured inside the window
             self.lastVideoFrameEndPTS = nil
@@ -3507,12 +4636,17 @@ class CameraController: NSObject {
             self.recordingStartTime = Date()
             self.appendedAudioBufferCount = 0
             self.maxAudioPeakDb = -160
+            self.maxAudioPeakDbByChannel = []
+            self.recordingAudioChannelCount = audioChannels
+            self.firstRecordedAudioChannelCount = nil
 
             // Check and enable auto-flash if needed
             self.checkAndEnableAutoFlash()
 
             DivineCameraLog.shared.info(
-                "Recording started (audioTrack=\(addedAudioInput != nil))",
+                "Recording started (audioTrack=\(addedAudioInput != nil), "
+                    + "audioChannels=\(audioChannels), "
+                    + "deliveredChannels=\(self.deliveredAudioChannelCount.map(String.init) ?? "n/a"))",
                 name: "DivineCamera.Recording"
             )
 
@@ -3712,6 +4846,8 @@ class CameraController: NSObject {
         if hasSession, let endPTS = self.lastVideoFrameEndPTS {
             writer.endSession(atSourceTime: endPTS)
         }
+        let slowedBy = recordingSlowdown
+        let takeFrames = slowMotionTakeFrames
 
         // The second camera's file of a dual-camera take ends on the same
         // frame. Its result joins the main one once both are written.
@@ -3730,12 +4866,14 @@ class CameraController: NSObject {
         self.videoWriterInput?.markAsFinished()
         self.audioWriterInput?.markAsFinished()
 
+        // Why a slowed take could not be slowed; set before finishHandler runs.
+        var retimeFailure: String?
         let finishHandler: () -> Void = { [weak self] in
             guard let self = self else { return }
 
             DispatchQueue.main.async {
                 switch writer.status {
-                case .completed:
+                case .completed where retimeFailure == nil:
                     // Get video dimensions
                     guard let outputURL = self.currentRecordingURL else {
                         completion(nil, "Output URL not available")
@@ -3772,14 +4910,29 @@ class CameraController: NSObject {
                     // reports (#4779): inspect the finished file rather than
                     // trusting the in-flight audioReady flag.
                     let hasAudioTrack = !asset.tracks(withMediaType: .audio).isEmpty
+                    // A two-channel track whose capture delivered one channel
+                    // holds two copies of it; the encoded and the captured
+                    // count, and a peak per channel, tell the cases apart.
+                    let peaksByChannel = self.maxAudioPeakDbByChannel
+                        .map { String(format: "%.1f", $0) }
+                        .joined(separator: "/")
                     let audioStats = "audioBuffers=\(self.appendedAudioBufferCount), "
-                        + "maxPeakDb=\(String(format: "%.1f", self.maxAudioPeakDb))"
+                        + "maxPeakDb=\(String(format: "%.1f", self.maxAudioPeakDb)), "
+                        + "peakDbByChannel=[\(peaksByChannel)], "
+                        + "audioChannels=encoded:\(self.recordingAudioChannelCount)"
+                        + "/captured:\(self.firstRecordedAudioChannelCount.map(String.init) ?? "n/a")"
 
                     self.logAudioAlignmentDiagnostics(asset: asset)
                     if hasAudioTrack {
                         DivineCameraLog.shared.info(
                             "Recording completed with audio track (durationMs=\(duration), \(audioStats))",
                             name: "DivineCamera.Recording"
+                        )
+                    } else if slowedBy > 1 {
+                        DivineCameraLog.shared.info(
+                            "Slow-motion take completed (durationMs=\(duration), "
+                                + "slowed \(slowedBy)x, \(takeFrames.summary))",
+                            name: "DivineCamera.SlowMotion"
                         )
                     } else {
                         DivineCameraLog.shared.warning(
@@ -3816,13 +4969,15 @@ class CameraController: NSObject {
                     Self.discardSecondaryFile(after: secondaryWritten) { secondaryResult }
                     completion(nil, "No content captured")
                 default:
+                    let reason = retimeFailure
+                        ?? writer.error?.localizedDescription
+                        ?? "Unknown error"
                     DivineCameraLog.shared.error(
-                        "Recording failed: "
-                            + "\(writer.error?.localizedDescription ?? "Unknown error")",
+                        "Recording failed: \(reason)",
                         name: "DivineCamera.Recording"
                     )
                     Self.discardSecondaryFile(after: secondaryWritten) { secondaryResult }
-                    completion(nil, "Recording failed: \(writer.error?.localizedDescription ?? "Unknown error")")
+                    completion(nil, "Recording failed: \(reason)")
                 }
 
                 // Cleanup
@@ -3852,7 +5007,18 @@ class CameraController: NSObject {
         }
 
         if hasSession {
-            writer.finishWriting(completionHandler: finishHandler)
+            writer.finishWriting {
+                guard slowedBy > 1, writer.status == .completed else {
+                    finishHandler()
+                    return
+                }
+                // A slowed take was written at its capture rate; slowing it
+                // copies the file, so off the writer's queue and the main one.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    retimeFailure = Self.slowTake(at: writer.outputURL, by: slowedBy)
+                    finishHandler()
+                }
+            }
         } else {
             // finishWriting()'s behavior when startSession(atSourceTime:)
             // was never called is undocumented; cancel outright instead
@@ -3967,6 +5133,11 @@ class CameraController: NSObject {
         if currentLens == .front && currentTorchMode == .on {
             enableScreenFlash()
         }
+
+        #if os(iOS)
+        // Nothing watched the tapped scene while the session was stopped.
+        endTap()
+        #endif
         
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
@@ -4083,7 +5254,7 @@ class CameraController: NSObject {
     /// Gets the current camera state as a dictionary.
     func getCameraState() -> [String: Any] {
         let availableStabilizationModes = getAvailableStabilizationModes()
-        return [
+        let state: [String: Any] = [
             "isInitialized": captureSession != nil,
             "isRecording": isRecording,
             "flashMode": getFlashModeString(),
@@ -4109,7 +5280,10 @@ class CameraController: NSObject {
             "isVideoStabilizationSupported": availableStabilizationModes.count > 1,
             "isDualCameraSupported": isDualCameraSupported,
             "secondaryCamera": secondaryCameraState() as Any,
+            "slowMotionFrameRates": currentSlowMotionFrameRates(),
+            "slowMotionFrameRate": slowMotionFrameRate.map { $0 as Any } ?? NSNull(),
         ]
+        return state.merging(pictureSettingsState()) { _, picture in picture }
     }
 
     /// Gets the current flash mode as a string.
@@ -4176,7 +5350,11 @@ class CameraController: NSObject {
     }
 
     private func photoFlashMode(for output: AVCapturePhotoOutput) -> AVCaptureDevice.FlashMode {
-        let requestedMode = currentFlashMode
+        // Manual exposure turns auto flash off, for stills as for video.
+        let requestedMode: AVCaptureDevice.FlashMode =
+            currentFlashMode == .auto && appliedManualExposure != nil
+            ? .off
+            : currentFlashMode
         let supportedModes = output.supportedFlashModes
         if supportedModes.contains(requestedMode) {
             return requestedMode
@@ -4223,6 +5401,22 @@ class CameraController: NSObject {
             self.captureSession = nil
             self.audioCaptureSession?.stopRunning()
             self.audioCaptureSession = nil
+            #if os(iOS)
+            // The microphone selection lives on the app-wide audio session,
+            // and the editor's voice-over recorder (mono, speaking into the
+            // phone) would otherwise inherit a stereo pattern aimed out of
+            // the back.
+            let audioSession = AVAudioSession.sharedInstance()
+            let handback = StereoAudioInput.apply(
+                .mono(reason: "released"),
+                session: audioSession
+            )
+            DivineCameraLog.shared.info(
+                "Microphone input on release: \(handback.description), "
+                    + StereoAudioInput.routeDescription(audioSession),
+                name: "DivineCamera.AudioSession"
+            )
+            #endif
             self.videoDevice = nil
             self.audioDevice = nil
             self.videoInput = nil
@@ -4292,6 +5486,14 @@ extension CameraController: FlutterTexture {
                 format: [AVVideoCodecKey: AVVideoCodecType.jpeg]
             )
             settings.flashMode = self.photoFlashMode(for: photoOutput)
+            #if os(iOS)
+            // At .balanced and above, a dark scene's photo may override the
+            // ISO and exposure duration of a locked or manual exposure; only
+            // .speed holds them (AVCaptureDevice.h, exposureMode).
+            if let mode = self.videoDevice?.exposureMode, mode == .locked || mode == .custom {
+                settings.photoQualityPrioritization = .speed
+            }
+            #endif
 
             let delegate = PhotoCaptureDelegate(
                 outputDirectory: outputDirectory,
@@ -4325,6 +5527,22 @@ extension CameraController: FlutterTexture {
 // MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
 
 extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(
+        _ output: AVCaptureOutput,
+        didDrop sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        // Counted for a slow-motion take's log: at up to 240 frames a
+        // second the camera can run out of buffers or time.
+        guard output == videoOutput, recordingWindow != nil, isWriterSessionStarted else { return }
+        let reason = CMGetAttachment(
+            sampleBuffer,
+            key: kCMSampleBufferAttachmentKey_DroppedFrameReason,
+            attachmentModeOut: nil
+        ) as? String ?? "unknown"
+        slowMotionTakeFrames.droppedByCamera[reason, default: 0] += 1
+    }
+
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard !isPaused, !captureSessionInterrupted else { return }
 
@@ -4336,6 +5554,10 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 print("DivineCamera: Could not get pixel buffer from sample buffer")
                 return
             }
+
+            #if os(iOS)
+            if !meteringGate.isSettled { checkMeteringSettled(from: connection) }
+            #endif
 
             // The preview texture is driven by previewOutput while the
             // preview-optimized path is engaged; otherwise videoOutput drives it.
@@ -4383,8 +5605,12 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                     }
                 }
 
+                if isWriterSessionStarted { slowMotionTakeFrames.delivered += 1 }
                 if writer.status == .writing && videoInput.isReadyForMoreMediaData {
-                    adaptor.append(pixelBuffer, withPresentationTime: timestamp)
+                    // A slow-motion take too is written at its capture
+                    // rate: SlowMotion.retime slows the finished file.
+                    let written = adaptor.append(pixelBuffer, withPresentationTime: timestamp)
+                    if written { slowMotionTakeFrames.written += 1 }
                     // Track the frame's END, not its start, so endSession keeps
                     // the last frame's full duration. Capture buffers usually
                     // carry a valid duration; fall back to ~30fps if not.
@@ -4394,6 +5620,8 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                             ? frameDuration
                             : CMTime(value: 1, timescale: 30)
                     lastVideoFrameEndPTS = timestamp + endDuration
+                } else if isWriterSessionStarted {
+                    slowMotionTakeFrames.encoderBusy += 1
                 }
             }
         }
@@ -4425,6 +5653,10 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             // the one the writer was anchored with. Move them over first so
             // every comparison and append below shares the video timeline.
             let sampleBuffer = retimedToVideoClock(sampleBuffer)
+            // The next recording is encoded with this count; between
+            // recordings it is all these buffers are used for.
+            let channels = Self.channelCount(of: sampleBuffer)
+            deliveredAudioChannelCount = channels
             // Note the mic's first buffer ahead of every gate below. Inside
             // them a recording that never got an audio writer input, one
             // dropped by an interruption, and one whose mic delivered nothing
@@ -4432,6 +5664,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             // point of the field.
             if isRecording, firstSeenAudioPTS == nil {
                 firstSeenAudioPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                firstRecordedAudioChannelCount = channels
             }
             // Skip appending while interrupted — iOS keeps delivering
             // (silent) buffers after the session is deactivated, which
@@ -4440,8 +5673,16 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
                 let beforeStop = window.stop.map { timestamp < $0 } ?? true
                 if beforeStop && writer.status == .writing {
-                    for channel in connection.audioChannels {
+                    for (index, channel) in connection.audioChannels.enumerated() {
                         maxAudioPeakDb = max(maxAudioPeakDb, channel.peakHoldLevel)
+                        if index < maxAudioPeakDbByChannel.count {
+                            maxAudioPeakDbByChannel[index] = max(
+                                maxAudioPeakDbByChannel[index],
+                                channel.peakHoldLevel
+                            )
+                        } else {
+                            maxAudioPeakDbByChannel.append(channel.peakHoldLevel)
+                        }
                     }
                     if !isWriterSessionStarted {
                         // The mic runs ahead of the picture; hold its sound
@@ -4468,6 +5709,16 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         CMClockGetTime(
             synchronizationClock(of: captureSession) ?? CMClockGetHostTimeClock()
         )
+    }
+
+    /// Channels per frame of an audio buffer; nil when it carries no
+    /// readable audio format.
+    private static func channelCount(of sampleBuffer: CMSampleBuffer) -> Int? {
+        guard let format = CMSampleBufferGetFormatDescription(sampleBuffer),
+              let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format) else {
+            return nil
+        }
+        return Int(stream.pointee.mChannelsPerFrame)
     }
 
     private static func endTime(of sampleBuffer: CMSampleBuffer) -> CMTime {
@@ -4629,6 +5880,18 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             }
         }
 
+        // A slow-motion camera delivers up to 240 frames a second; the screen
+        // shows 60, so the others only replace the buffer.
+        if slowMotionFrameRate != nil, !isFirstFrame, switchCameraCompletion == nil {
+            let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            if let last = lastPreviewNotifyPTS,
+               (time - last).seconds < 1.0 / 60.0,
+               (time - last).seconds >= 0 {
+                return
+            }
+            lastPreviewNotifyPTS = time
+        }
+
         // Notify Flutter on main thread that a new frame is available
         DispatchQueue.main.async { [weak self] in
             guard let self = self, self.textureId >= 0 else { return }
@@ -4650,4 +5913,317 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
 
 extension CameraController: AVCaptureAudioDataOutputSampleBufferDelegate {
     // Audio samples are handled in the captureOutput method above
+}
+
+// MARK: - Slow motion
+
+extension CameraController {
+    /// The slow-motion rates the main camera can capture, lowest first.
+    /// Empty on the Mac and while dual capture runs.
+    private func currentSlowMotionFrameRates() -> [Int] {
+        #if os(iOS)
+        guard !isDualCameraEnabled, let device = slowMotionHomeDevice ?? videoDevice else {
+            return []
+        }
+        return slowMotionOptions(of: device).keys.sorted()
+        #else
+        return []
+        #endif
+    }
+
+    /// Captures at `frameRate` for slow motion, or at normal speed when it
+    /// is nil, by switching the camera's format. Completes with the camera
+    /// state once the camera runs at the new rate.
+    ///
+    /// A multi-lens camera captures fast rates only on its wide lens: slow
+    /// motion then records with that lens alone, and goes back to the
+    /// multi-lens camera when it ends.
+    func setSlowMotionFrameRate(
+        _ frameRate: Int?,
+        completion: @escaping ([String: Any]?, String?) -> Void
+    ) {
+        #if os(iOS)
+        guard !isRecording, !isFinalizingRecording else {
+            completion(nil, "Cannot change slow motion while recording")
+            return
+        }
+        guard frameRate == nil || !isDualCameraEnabled else {
+            completion(nil, "Cannot record slow motion with dual camera")
+            return
+        }
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            let finish: (String?) -> Void = { error in
+                DispatchQueue.main.async {
+                    if let error {
+                        completion(nil, error)
+                    } else {
+                        completion(self.getCameraState(), nil)
+                    }
+                }
+            }
+            guard let session = self.captureSession, let current = self.videoDevice else {
+                finish("Camera not initialized")
+                return
+            }
+            if frameRate == self.slowMotionFrameRate {
+                finish(nil)
+                return
+            }
+            let home = self.slowMotionHomeDevice ?? current
+            // The zoom on screen. A format change resets it, and the lens
+            // counts it from another point.
+            let userZoom = current.videoZoomFactor * self.nativeToUserZoomScale
+            session.beginConfiguration()
+            if let rate = frameRate {
+                guard let option = self.slowMotionOptions(of: home)[rate] else {
+                    session.commitConfiguration()
+                    finish("This camera cannot record slow motion at \(rate) fps")
+                    return
+                }
+                let wasSlowMotion = self.slowMotionFrameRate != nil
+                if !wasSlowMotion {
+                    self.presetBeforeSlowMotion = session.sessionPreset
+                }
+                // The format goes on after the input: adding an input
+                // applies the session preset to its camera.
+                var failure = self.useCamera(option.device, in: session)
+                if failure == nil {
+                    do {
+                        try option.device.lockForConfiguration()
+                        option.device.activeFormat = option.format
+                        let duration = CMTime(value: 1, timescale: CMTimeScale(rate))
+                        option.device.activeVideoMinFrameDuration = duration
+                        option.device.activeVideoMaxFrameDuration = duration
+                        option.device.unlockForConfiguration()
+                    } catch {
+                        failure = "Cannot configure the camera: \(error.localizedDescription)"
+                    }
+                }
+                if let failure {
+                    if !wasSlowMotion {
+                        _ = self.useCamera(home, in: session)
+                        self.restorePreset(in: session)
+                        self.presetBeforeSlowMotion = nil
+                    }
+                    session.commitConfiguration()
+                    if let device = self.videoDevice { self.updateCameraProperties(device: device) }
+                    finish(failure)
+                    return
+                }
+                self.slowMotionFrameRate = rate
+                self.slowMotionHomeDevice = home
+                self.lastPreviewNotifyPTS = nil
+            } else {
+                self.leaveSlowMotion(session, restoringCamera: true)
+            }
+            _ = self.applyVideoStabilization()
+            session.commitConfiguration()
+            guard let device = self.videoDevice else {
+                finish("Camera not initialized")
+                return
+            }
+            self.updateCameraProperties(device: device)
+            self.setUserZoom(userZoom, on: device)
+            let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+            DivineCameraLog.shared.info(
+                "Slow motion \(frameRate.map { "at \($0) fps" } ?? "off") "
+                    + "(\(size.width)x\(size.height), \(device.localizedName))",
+                name: "DivineCamera.SlowMotion"
+            )
+            finish(nil)
+        }
+        #else
+        completion(nil, "Slow motion is not supported on this platform")
+        #endif
+    }
+
+    #if os(iOS)
+    /// The camera and format to capture each slow-motion rate with when
+    /// `home` is the main camera, by rate: the size of the normal
+    /// recording, at the rate. `home` itself where it can, else the wide
+    /// lens of a multi-lens `home`.
+    private func slowMotionOptions(
+        of home: AVCaptureDevice
+    ) -> [Int: (device: AVCaptureDevice, format: AVCaptureDevice.Format)] {
+        slowMotionLock.lock()
+        if slowMotionFrameRate == nil || normalFormatByDevice[home.uniqueID] == nil {
+            // At normal speed the preset's format is active: it is what a
+            // normal take records.
+            let description = home.activeFormat.formatDescription
+            let size = CMVideoFormatDescriptionGetDimensions(description)
+            normalFormatByDevice[home.uniqueID] = (
+                width: size.width,
+                height: size.height,
+                pixelFormat: CMFormatDescriptionGetMediaSubType(description)
+            )
+        }
+        let normal = normalFormatByDevice[home.uniqueID]
+        slowMotionLock.unlock()
+        guard let normal else { return [:] }
+
+        var devices = [home]
+        if home.constituentDevices.count > 1 {
+            devices += home.constituentDevices.filter { $0.deviceType == .builtInWideAngleCamera }
+        }
+        var options: [Int: (device: AVCaptureDevice, format: AVCaptureDevice.Format)] = [:]
+        for device in devices {
+            let formats = device.formats
+            let candidates = formats.map { format -> SlowMotion.Candidate in
+                let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                return SlowMotion.Candidate(
+                    width: size.width,
+                    height: size.height,
+                    pixelFormat: CMFormatDescriptionGetMediaSubType(format.formatDescription),
+                    maxFrameRate: format.videoSupportedFrameRateRanges
+                        .map(\.maxFrameRate).max() ?? 0,
+                    isBinned: format.isVideoBinned
+                )
+            }
+            let chosen = SlowMotion.formatIndices(
+                candidates,
+                width: normal.width,
+                height: normal.height,
+                pixelFormat: normal.pixelFormat
+            )
+            for (rate, index) in chosen where options[rate] == nil {
+                options[rate] = (device, formats[index])
+            }
+        }
+
+        slowMotionLock.lock()
+        let isFirstLookup = slowMotionLoggedDevices.insert(home.uniqueID).inserted
+        slowMotionLock.unlock()
+        if isFirstLookup {
+            let offered = options.keys.sorted()
+                .map { "\($0) fps on \(options[$0]!.device.localizedName)" }
+            DivineCameraLog.shared.info(
+                "Slow-motion rates of \(home.localizedName) at \(normal.width)x\(normal.height): "
+                    + (offered.isEmpty ? "none" : offered.joined(separator: ", ")),
+                name: "DivineCamera.SlowMotion"
+            )
+        }
+        return options
+    }
+
+    /// Makes `device` the main camera. Call inside a session configuration.
+    /// Returns why it could not, keeping the old camera then.
+    private func useCamera(_ device: AVCaptureDevice, in session: AVCaptureSession) -> String? {
+        guard device !== videoDevice else { return nil }
+        let newInput: AVCaptureDeviceInput
+        do {
+            newInput = try AVCaptureDeviceInput(device: device)
+        } catch {
+            return "Cannot open \(device.localizedName): \(error.localizedDescription)"
+        }
+        let oldInput = videoInput
+        if let oldInput { session.removeInput(oldInput) }
+        guard session.canAddInput(newInput) else {
+            if let oldInput, session.canAddInput(oldInput) { session.addInput(oldInput) }
+            return "Cannot record with \(device.localizedName)"
+        }
+        session.addInput(newInput)
+        videoInput = newInput
+        videoDevice = device
+        // A new input makes new connections, at their defaults.
+        applyVideoConnectionSettings()
+        return nil
+    }
+
+    /// Puts the camera back on normal speed after slow motion. Call inside
+    /// a session configuration. `restoringCamera` false keeps the camera
+    /// slow motion used, for a lens switch that replaces it anyway.
+    private func leaveSlowMotion(_ session: AVCaptureSession, restoringCamera: Bool) {
+        guard slowMotionFrameRate != nil else { return }
+        resetFrameDuration(of: videoDevice)
+        if restoringCamera, let home = slowMotionHomeDevice {
+            if let failure = useCamera(home, in: session) {
+                DivineCameraLog.shared.warning(
+                    "Slow motion could not go back to \(home.localizedName): \(failure)",
+                    name: "DivineCamera.SlowMotion"
+                )
+            }
+        }
+        restorePreset(in: session)
+        resetFrameDuration(of: videoDevice)
+        presetBeforeSlowMotion = nil
+        slowMotionHomeDevice = nil
+        slowMotionFrameRate = nil
+        lastPreviewNotifyPTS = nil
+    }
+
+    private func restorePreset(in session: AVCaptureSession) {
+        let preset = presetBeforeSlowMotion.flatMap { $0 == .inputPriority ? nil : $0 }
+            ?? videoQualityPreset
+        if session.canSetSessionPreset(preset) {
+            session.sessionPreset = preset
+        }
+    }
+
+    private func resetFrameDuration(of device: AVCaptureDevice?) {
+        guard let device, (try? device.lockForConfiguration()) != nil else { return }
+        device.activeVideoMinFrameDuration = .invalid
+        device.activeVideoMaxFrameDuration = .invalid
+        device.unlockForConfiguration()
+    }
+
+    /// Zooms `device` to `userZoom` as the zoom control counts it, within
+    /// what the device can.
+    private func setUserZoom(_ userZoom: CGFloat, on device: AVCaptureDevice) {
+        guard (try? device.lockForConfiguration()) != nil else { return }
+        device.videoZoomFactor = min(
+            max(userZoom / nativeToUserZoomScale, device.minAvailableVideoZoomFactor),
+            device.maxAvailableVideoZoomFactor
+        )
+        device.unlockForConfiguration()
+        currentZoom = device.videoZoomFactor * nativeToUserZoomScale
+    }
+    #endif
+
+    /// Slows the take written to `url` `slowdown` times and logs how it
+    /// went. Deletes the file when it could not: at its capture rate the
+    /// take would play at the wrong speed. Returns why it could not.
+    fileprivate static func slowTake(at url: URL, by slowdown: Int) -> String? {
+        let started = Date()
+        let failure = SlowMotion.retime(fileAt: url, slowdown: slowdown)
+        if let failure {
+            DivineCameraLog.shared.error(
+                "Could not slow the take \(slowdown)x: \(failure)",
+                name: "DivineCamera.SlowMotion"
+            )
+            try? FileManager.default.removeItem(at: url)
+        } else {
+            DivineCameraLog.shared.info(
+                "Slowed the take \(slowdown)x in "
+                    + "\(Int(Date().timeIntervalSince(started) * 1000))ms",
+                name: "DivineCamera.SlowMotion"
+            )
+        }
+        return failure
+    }
+
+    /// Orients and mirrors the video, photo and preview connections for the
+    /// main camera.
+    private func applyVideoConnectionSettings() {
+        let mirrored = currentLens == .front && mirrorFrontCameraOutput
+        if let videoConnection = videoOutput?.connection(with: .video) {
+            Self.applyCaptureOrientation(to: videoConnection)
+            if videoConnection.isVideoMirroringSupported {
+                videoConnection.isVideoMirrored = mirrored
+            }
+        }
+        if let photoConnection = photoOutput?.connection(with: .video) {
+            Self.applyCaptureOrientation(to: photoConnection)
+            if photoConnection.isVideoMirroringSupported {
+                photoConnection.isVideoMirrored = mirrored
+            }
+        }
+        if previewOptimizedActive,
+           let previewConnection = previewOutput?.connection(with: .video) {
+            Self.applyCaptureOrientation(to: previewConnection)
+            if previewConnection.isVideoMirroringSupported {
+                previewConnection.isVideoMirrored = mirrored
+            }
+        }
+    }
 }

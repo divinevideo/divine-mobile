@@ -450,15 +450,319 @@ void main() {
 
         expect(region?.kind, equals(VideoStickerKind.replies));
         expect(region?.target, isEmpty);
+        expect(VideoStickerRegion.fromTag(voteTag('replies', '', '')), isNull);
+      });
+
+      test('reads a playlist by its list, the pubkey in lower case', () {
+        final region = VideoStickerRegion.fromTag(
+          voteTag(
+            'playlist',
+            '30005:${_pubkey.toUpperCase()}:All:Recipes',
+            'All my recipes',
+          ),
+        );
+
+        expect(region?.kind, equals(VideoStickerKind.playlist));
+        expect(region?.target, equals('30005:$_pubkey:All:Recipes'));
+        expect(region?.label, equals('All my recipes'));
+        expect(VideoStickerRegion.fromTag(region!.toTag()), equals(region));
+      });
+
+      test('drops a playlist naming no video list or no title on a line', () {
+        // One hex digit short of a pubkey.
+        const shortKey =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        for (final (target, label) in [
+          ('', 'All my recipes'),
+          ('30000:$_pubkey:recipes', 'All my recipes'),
+          ('34236:$_pubkey:recipes', 'All my recipes'),
+          ('30005:$shortKey:recipes', 'All my recipes'),
+          ('30005:$_pubkey:', 'All my recipes'),
+          ('30005:$_pubkey:re\u0000cipes', 'All my recipes'),
+          ('30005:$_pubkey:${'r' * 300}', 'All my recipes'),
+          ('30005:$_pubkey:recipes', ''),
+          ('30005:$_pubkey:recipes', 'All my\nrecipes'),
+          ('30005:$_pubkey:recipes', 'r' * 301),
+        ]) {
+          expect(
+            VideoStickerRegion.fromTag(voteTag('playlist', target, label)),
+            isNull,
+            reason: '$target $label',
+          );
+        }
+      });
+
+      test('reads a challenge by its address, the pubkey in lower case', () {
+        final region = VideoStickerRegion.fromTag(
+          voteTag(
+            'challenge',
+            '31923:${_pubkey.toUpperCase()}:loop:2026',
+            'Loop challenge',
+          ),
+        );
+
+        expect(region?.kind, equals(VideoStickerKind.challenge));
+        expect(region?.target, equals('31923:$_pubkey:loop:2026'));
+        expect(region?.label, equals('Loop challenge'));
+        expect(VideoStickerRegion.fromTag(region!.toTag()), equals(region));
+      });
+
+      test('drops a challenge naming no definition or no title on a line', () {
+        // One hex digit short of a pubkey.
+        const shortKey =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        for (final (target, label) in [
+          ('', 'Loop challenge'),
+          ('30005:$_pubkey:loop', 'Loop challenge'),
+          ('34236:$_pubkey:loop', 'Loop challenge'),
+          ('31923:$shortKey:loop', 'Loop challenge'),
+          ('31923:$_pubkey:', 'Loop challenge'),
+          ('31923:$_pubkey:lo\u0000op', 'Loop challenge'),
+          ('31923:$_pubkey:${'l' * 300}', 'Loop challenge'),
+          ('31923:$_pubkey:loop', ''),
+          ('31923:$_pubkey:loop', 'Loop\nchallenge'),
+          ('31923:$_pubkey:loop', 'l' * 301),
+        ]) {
+          expect(
+            VideoStickerRegion.fromTag(voteTag('challenge', target, label)),
+            isNull,
+            reason: '$target $label',
+          );
+        }
+      });
+
+      test('reads an RSVP by its event address, title and start', () {
+        const address = '31923:$_pubkey:skate-1';
+        final region = VideoStickerRegion.fromTag(
+          voteTag('rsvp', address, 'Skate session\n1796479200'),
+        );
+
+        expect(region?.kind, equals(VideoStickerKind.rsvp));
+        expect(region?.target, equals(address));
+        expect(region?.labelLines.first, equals('Skate session'));
+        expect(region?.rsvpStart, equals(DateTime.utc(2026, 12, 5, 14)));
+      });
+
+      test('takes an RSVP naming no event as one not published yet', () {
         expect(
-          VideoStickerRegion.fromTag(voteTag('replies', '', '')),
+          VideoStickerRegion.fromTag(
+            voteTag('rsvp', '', 'Skate session\n1796479200'),
+          )?.target,
+          isEmpty,
+        );
+      });
+
+      test('drops an RSVP with no event address, title or start', () {
+        for (final (target, label) in [
+          ('34236:$_pubkey:skate-1', 'Skate session\n1796479200'),
+          ('31923:nope:skate-1', 'Skate session\n1796479200'),
+          ('31923:$_pubkey:skate-1', 'Skate session'),
+          ('31923:$_pubkey:skate-1', '\n1796479200'),
+          ('31923:$_pubkey:skate-1', 'Skate session\nsoon'),
+          ('31923:$_pubkey:skate-1', 'Skate\n1796479200\nPark'),
+        ]) {
+          expect(
+            VideoStickerRegion.fromTag(voteTag('rsvp', target, label)),
+            isNull,
+            reason: '$target $label',
+          );
+        }
+      });
+
+      test('reads who may answer a prompt or replies sticker', () {
+        for (final kind in ['prompt', 'replies']) {
+          final label = kind == 'prompt'
+              ? 'Show your desk\ndesksetup'
+              : 'Reply with a video';
+          final tag = voteTag(kind, '', label)..[7] = '';
+
+          expect(
+            VideoStickerRegion.fromTag([...tag, 'following'])?.audience,
+            equals(VideoStickerAudience.following),
+            reason: kind,
+          );
+          expect(
+            VideoStickerRegion.fromTag([...tag, 'creator'])?.audience,
+            equals(VideoStickerAudience.creator),
+            reason: kind,
+          );
+          expect(
+            VideoStickerRegion.fromTag(voteTag(kind, '', label))?.audience,
+            equals(VideoStickerAudience.everyone),
+            reason: kind,
+          );
+        }
+      });
+
+      test('drops a sticker restricted in a way it does not know', () {
+        final tag = voteTag('replies', '', 'Reply with a video');
+
+        expect(VideoStickerRegion.fromTag([...tag, 'closeFriends']), isNull);
+      });
+
+      test('ignores an audience on a sticker answered otherwise', () {
+        final region = VideoStickerRegion.fromTag([
+          ...voteTag('question', '', 'Ask me anything'),
+          'creator',
+        ]);
+
+        expect(region?.audience, equals(VideoStickerAudience.everyone));
+      });
+    });
+
+    group('audience', () {
+      test('publishes who may answer after the text, without a style', () {
+        const region = VideoStickerRegion(
+          kind: VideoStickerKind.replies,
+          target: '',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.4,
+          height: 0.3,
+          label: 'Reply with a video',
+          audience: VideoStickerAudience.following,
+        );
+
+        expect(
+          region.toTag(),
+          equals([
+            'sticker',
+            'replies',
+            '',
+            '0.5 0.5 0.4 0.3',
+            '0',
+            '',
+            '',
+            '',
+            'Reply with a video',
+            'following',
+          ]),
+        );
+        expect(VideoStickerRegion.fromTag(region.toTag()), equals(region));
+        expect(
+          region.withTarget('').audience,
+          equals(VideoStickerAudience.following),
+        );
+      });
+
+      test('admits the owner, and for following who they follow', () {
+        const owner = _pubkey;
+        const friend =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        const stranger =
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
+        bool admits(VideoStickerAudience audience, String pubkey) =>
+            audience.admits(pubkey, owner: owner, ownerFollows: {friend});
+
+        expect(admits(VideoStickerAudience.everyone, stranger), isTrue);
+        expect(admits(VideoStickerAudience.following, owner), isTrue);
+        expect(admits(VideoStickerAudience.following, friend), isTrue);
+        expect(admits(VideoStickerAudience.following, stranger), isFalse);
+        expect(admits(VideoStickerAudience.creator, owner), isTrue);
+        expect(admits(VideoStickerAudience.creator, friend), isFalse);
+      });
+    });
+
+    group('crew', () {
+      const anna =
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+      const tom =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
+      List<String> tag(String target, String label) => [
+        'sticker',
+        'crew',
+        target,
+        '0.5 0.5 0.4 0.1',
+        '0',
+        '',
+        '',
+        '',
+        label,
+      ];
+
+      test('publishes every pubkey in full and a name for each', () {
+        const region = VideoStickerRegion(
+          kind: VideoStickerKind.crew,
+          target: '$_pubkey $anna $tom',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.4,
+          height: 0.1,
+          label: 'Lia\nAnna\nTom',
+        );
+
+        expect(
+          region.toTag(),
+          equals(tag('$_pubkey $anna $tom', 'Lia\nAnna\nTom')),
+        );
+        expect(VideoStickerRegion.fromTag(region.toTag()), equals(region));
+        expect(region.crewPubkeys, equals([_pubkey, anna, tom]));
+      });
+
+      test('reads its pubkeys in lower case, however they are spaced', () {
+        final region = VideoStickerRegion.fromTag(
+          tag(' ${anna.toUpperCase()}  \t$tom ', 'Anna\nTom'),
+        );
+
+        expect(region?.target, equals('$anna $tom'));
+        expect(region?.crewPubkeys, equals([anna, tom]));
+      });
+
+      test('drops a crew of too few, too many or repeated people', () {
+        final eleven = [
+          for (var i = 0; i <= VideoStickerRegion.maxCrewSize; i++)
+            i.toRadixString(16) * 64,
+        ];
+
+        expect(VideoStickerRegion.fromTag(tag(anna, 'Anna')), isNull);
+        expect(
+          VideoStickerRegion.fromTag(
+            tag(eleven.join(' '), List.filled(eleven.length, 'x').join('\n')),
+          ),
           isNull,
         );
+        expect(
+          VideoStickerRegion.fromTag(tag('$anna $anna', 'Anna\nAnna')),
+          isNull,
+        );
+      });
+
+      test('drops a crew naming someone by anything but a hex pubkey', () {
+        expect(
+          [
+            tag('$anna npub1notahexkey', 'Anna\nTom'),
+            tag('$anna ${tom.substring(8)}', 'Anna\nTom'),
+            tag('$anna,$tom', 'Anna\nTom'),
+          ].map(VideoStickerRegion.fromTag),
+          everyElement(isNull),
+        );
+      });
+
+      test('drops a crew whose label does not name each of its people', () {
+        expect(
+          [
+            tag('$anna $tom', ''),
+            tag('$anna $tom', 'Anna'),
+            tag('$anna $tom', 'Anna\nTom\nLia'),
+            tag('$anna $tom', 'Anna\n '),
+            tag(
+              '$anna $tom',
+              'Anna\n${'x' * VideoStickerRegion.maxLabelLength}',
+            ),
+          ].map(VideoStickerRegion.fromTag),
+          everyElement(isNull),
+        );
+      });
+
+      test('has no pubkeys of a crew on any other kind', () {
+        expect(_link.crewPubkeys, isEmpty);
       });
     });
 
     group('VideoStickerKind', () {
-      test('takes answers on votes, questions and prompts only', () {
+      test('takes answers on votes, questions, prompts and RSVPs only', () {
         expect(
           VideoStickerKind.values.where((kind) => kind.takesAnswers),
           equals([
@@ -467,6 +771,7 @@ void main() {
             VideoStickerKind.slider,
             VideoStickerKind.question,
             VideoStickerKind.prompt,
+            VideoStickerKind.rsvp,
           ]),
         );
       });
@@ -498,6 +803,64 @@ void main() {
     group('countdownEnd', () {
       test('is null for any other kind', () {
         expect(_link.countdownEnd, isNull);
+      });
+    });
+
+    group('rsvpStart', () {
+      test('is null for any other kind', () {
+        expect(_link.rsvpStart, isNull);
+      });
+    });
+
+    group('listCoordinate', () {
+      test("is a playlist's author and list id, colons kept in the id", () {
+        final playlist = VideoStickerRegion.fromTag([
+          VideoStickerRegion.tagName,
+          'playlist',
+          '30005:$_pubkey:my:list',
+          '0.5 0.5 0.4 0.05',
+          '0',
+          '',
+          '',
+          'light',
+          'My list',
+        ]);
+
+        expect(playlist, isNotNull);
+        expect(
+          playlist!.listCoordinate,
+          equals((pubkey: _pubkey, listId: 'my:list')),
+        );
+      });
+
+      test('is null for any other kind', () {
+        expect(_link.listCoordinate, isNull);
+      });
+    });
+
+    group('challengeCoordinate', () {
+      test("is a challenge's organizer and d-tag, colons kept in it", () {
+        final challenge = VideoStickerRegion.fromTag([
+          VideoStickerRegion.tagName,
+          'challenge',
+          '31923:$_pubkey:loop:2026',
+          '0.5 0.5 0.4 0.05',
+          '0',
+          '',
+          '',
+          'light',
+          'Loop challenge',
+        ]);
+
+        expect(challenge, isNotNull);
+        expect(
+          challenge!.challengeCoordinate,
+          equals((pubkey: _pubkey, identifier: 'loop:2026')),
+        );
+      });
+
+      test('is null for any other kind', () {
+        expect(_link.challengeCoordinate, isNull);
       });
     });
 

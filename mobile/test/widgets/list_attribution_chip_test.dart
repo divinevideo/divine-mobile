@@ -9,7 +9,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_feed_item/list_attribution_chip.dart';
 
 Finder _divineIcon(DivineIconName name) =>
-    find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
+    find.byWidgetPredicate((w) => w is ShadowedDivineIcon && w.icon == name);
 
 void main() {
   group('ListAttributionChip', () {
@@ -127,7 +127,7 @@ void main() {
       );
       await tester.pump();
 
-      final icon = tester.widget<DivineIcon>(
+      final icon = tester.widget<ShadowedDivineIcon>(
         _divineIcon(DivineIconName.playlist),
       );
       expect(icon.size, equals(14));

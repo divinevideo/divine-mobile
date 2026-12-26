@@ -78,7 +78,7 @@ final class MyFollowersState extends Equatable {
   /// Follower count shown in the UI after applying known local safety filters.
   ///
   /// Funnelcake remains the deterministic baseline (#8197), but accounts the
-  /// owner has blocked or follow-severed must not still appear in their count.
+  /// owner has blocked must not still appear in their count.
   /// Only hidden rows actually observed in the fetched list are subtracted;
   /// the result is not floored at the relay-derived visible row count, so relay
   /// coverage cannot inflate or destabilize the displayed number.

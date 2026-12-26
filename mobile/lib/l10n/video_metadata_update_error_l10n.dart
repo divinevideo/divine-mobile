@@ -20,6 +20,10 @@ extension VideoMetadataUpdateErrorL10n on AppLocalizations {
         return videoUpdateErrorCouldNotSign;
       case VideoMetadataUpdateError.publishRejected:
         return videoUpdateErrorPublishRejected;
+      case VideoMetadataUpdateError.concurrentEditsOverLimit:
+        return videoUpdateErrorConcurrentEditsOverLimit;
+      case VideoMetadataUpdateError.metadataLimitReached:
+        return videoMetadataLimitReachedWarning;
       case VideoMetadataUpdateError.generic:
         return videoUpdateErrorGeneric;
     }

@@ -44,25 +44,50 @@ class _FloatingBadges extends StatefulWidget {
   State<_FloatingBadges> createState() => _FloatingBadgesState();
 }
 
-class _FloatingBadgesState extends State<_FloatingBadges>
-    with SingleTickerProviderStateMixin {
-  /// Longest step the drift advances in one frame.
+class _FloatingBadgesState extends State<_FloatingBadges> {
+  /// Longest step the drift advances at once.
   ///
-  /// A covered route mutes the ticker without stopping its clock, so the
-  /// first frame back would otherwise jump the drift ahead by however long
-  /// the profile was hidden.
-  static const _maxFrameSeconds = 0.1;
+  /// A step delayed by a busy UI thread should advance the drift smoothly.
+  static const _maxStepSeconds = 0.1;
 
   final _seconds = ValueNotifier<double>(0);
-  late final Ticker _ticker;
+  final _visibilityKey = UniqueKey();
+  late final AppLifecycleListener _lifecycle;
+  // The chips rise 20 to 40 logical pixels a second, smooth at 30 steps.
+  late final _stepper = AmbientMotionStepper(_onStep);
+  bool _visible = false;
+  bool _canDrift = false;
   late FloatingBadgeField _field;
-  Duration _lastElapsed = Duration.zero;
 
   @override
   void initState() {
     super.initState();
     _field = FloatingBadgeField(badgeCount: widget.items.length);
-    _ticker = createTicker(_onTick)..start();
+    // The stepper, unlike a ticker, keeps running in the background.
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _syncDrift());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tickersEnabled = TickerMode.valuesOf(context).enabled;
+    final lightboxOpen = ProfileAvatarLightboxScope._isOpenOf(context);
+    _canDrift = tickersEnabled && !lightboxOpen;
+    _syncDrift();
+  }
+
+  void _syncDrift() {
+    if (_visible && _canDrift && ambientMotionAppVisible) {
+      _stepper.start();
+    } else {
+      _stepper.stop();
+    }
+  }
+
+  void _onVisibilityChanged(VisibilityInfo info) {
+    if (!mounted) return;
+    _visible = info.visibleFraction > 0;
+    _syncDrift();
   }
 
   @override
@@ -75,31 +100,38 @@ class _FloatingBadgesState extends State<_FloatingBadges>
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _lifecycle.dispose();
+    _stepper.stop();
     _seconds.dispose();
     super.dispose();
   }
 
-  void _onTick(Duration elapsed) {
-    final step = (elapsed - _lastElapsed).inMicroseconds / 1e6;
-    _lastElapsed = elapsed;
-    _seconds.value += math.min(step, _maxFrameSeconds);
+  void _onStep(DateTime now, Duration elapsed) {
+    final seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    _seconds.value += math.min(seconds, _maxStepSeconds);
   }
 
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    return RepaintBoundary(
-      child: Flow(
-        delegate: _FloatingBadgesDelegate(clock: _seconds, field: _field),
-        children: [
-          for (var slot = 0; slot < _field.slotCount; slot++)
-            _ProfileBadgeChip(
-              badge: items[slot % items.length],
-              compact: true,
-              depthLayer: FloatingBadgeField.layerOf(slot),
-            ),
-        ],
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: _onVisibilityChanged,
+      child: RepaintBoundary(
+        child: Flow(
+          delegate: _FloatingBadgesDelegate(clock: _seconds, field: _field),
+          children: [
+            for (var slot = 0; slot < _field.slotCount; slot++)
+              ProfileBadgeChip(
+                badge: items[slot % items.length],
+                compact: true,
+                backgroundColor: _depthTintedBackground(
+                  context.vineColors.surface,
+                  FloatingBadgeField.layerOf(slot),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

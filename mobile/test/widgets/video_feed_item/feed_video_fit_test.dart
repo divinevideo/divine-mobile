@@ -2,10 +2,7 @@
 // ABOUTME: whole video, and where its overlay sits when it shows the whole video
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
 
@@ -50,7 +47,7 @@ void main() {
       expect(fills(const Size(560, 400)), isFalse);
     });
 
-    test('fills every window with the flag off', () {
+    test('fills every window without the large-screen layouts', () {
       expect(fills(_duoInner, largeScreenLayout: false), isTrue);
     });
 
@@ -71,7 +68,6 @@ void main() {
       WidgetTester tester, {
       required Size viewport,
       required bool shouldPortraitExpand,
-      bool enabled = true,
       double? aspectRatio = 9 / 16,
     }) async {
       tester.view.physicalSize = viewport;
@@ -80,22 +76,15 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       const overlayKey = Key('overlay');
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(enabled),
-          ],
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: MediaQuery(
-              data: MediaQueryData(size: viewport),
-              child: AdaptiveLayoutScope(
-                child: FeedVideoFrameBounds(
-                  videoAspectRatio: aspectRatio,
-                  shouldPortraitExpand: shouldPortraitExpand,
-                  child: const SizedBox.expand(key: overlayKey),
-                ),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(size: viewport),
+            child: AdaptiveLayoutScope(
+              child: FeedVideoFrameBounds(
+                videoAspectRatio: aspectRatio,
+                shouldPortraitExpand: shouldPortraitExpand,
+                child: const SizedBox.expand(key: overlayKey),
               ),
             ),
           ),
@@ -133,17 +122,6 @@ void main() {
         tester,
         viewport: _duoInnerFeed,
         shouldPortraitExpand: true,
-      );
-
-      expect(width, equals(_duoInnerFeed.width));
-    });
-
-    testWidgets('spans the viewport with the flag off', (tester) async {
-      final width = await overlayWidth(
-        tester,
-        viewport: _duoInnerFeed,
-        shouldPortraitExpand: false,
-        enabled: false,
       );
 
       expect(width, equals(_duoInnerFeed.width));

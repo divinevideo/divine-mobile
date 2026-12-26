@@ -213,6 +213,117 @@ void main() {
       expect(inputRect.bottom, lessThanOrEqualTo(800 - keyboardHeight));
     });
 
+    testWidgets('reports the padding actually applied during animation', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      const inputKey = Key('footer-input');
+      double? observedPadding;
+      double? outsidePadding;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: Builder(
+              builder: (context) {
+                outsidePadding =
+                    VineKeyboardAwareFooter.appliedKeyboardPaddingOf(context);
+                return Align(
+                  alignment: Alignment.bottomCenter,
+                  child: VineKeyboardAwareFooter(
+                    includeSafeArea: false,
+                    child: Builder(
+                      builder: (context) {
+                        observedPadding =
+                            VineKeyboardAwareFooter.appliedKeyboardPaddingOf(
+                              context,
+                            );
+                        return const SizedBox(key: inputKey, height: 48);
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(outsidePadding, isNull);
+      expect(observedPadding, 0);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(observedPadding, allOf(greaterThan(0), lessThan(252)));
+      expect(
+        observedPadding,
+        closeTo(800 - tester.getBottomRight(find.byKey(inputKey)).dy, 0.01),
+      );
+      await tester.pumpAndSettle();
+      expect(observedPadding, 252);
+    });
+
+    testWidgets(
+      'gives bottomInput no more than the room above the keyboard, so a '
+      'footer that can shrink keeps its last row visible',
+      (tester) async {
+        tester.view
+          ..physicalSize = const Size(400, 800)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const keyboardHeight = 300.0;
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: Size(400, 800),
+                viewInsets: EdgeInsets.only(bottom: keyboardHeight),
+              ),
+              child: Scaffold(
+                resizeToAvoidBottomInset: false,
+                body: VineBottomSheet(
+                  title: Text('Test Sheet'),
+                  body: Text('Content'),
+                  // Wants more than the sheet has: a tall list that can
+                  // shrink above a fixed last row, like a composer under its
+                  // suggestions.
+                  bottomInput: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: SizedBox(height: 1000),
+                        ),
+                      ),
+                      SizedBox(key: Key('last-row'), height: 56),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        final lastRow = tester.getRect(find.byKey(const Key('last-row')));
+        expect(lastRow.height, equals(56));
+        expect(lastRow.bottom, lessThanOrEqualTo(800 - keyboardHeight));
+        // The header keeps its place above the footer.
+        expect(
+          tester.getRect(find.text('Test Sheet')).bottom,
+          lessThanOrEqualTo(lastRow.top),
+        );
+      },
+    );
+
     testWidgets(
       'modal sheet keeps multiline bottomInput and its action buttons fully '
       'above the keyboard',
@@ -548,6 +659,40 @@ void main() {
 
       expect(find.text('Only Once'), findsOneWidget);
     });
+
+    for (final scrollable in [true, false]) {
+      testWidgets('draws no divider above bottomInput when asked not to '
+          '(scrollable: $scrollable)', (tester) async {
+        Widget sheet({required bool showBottomInputDivider}) => MaterialApp(
+          home: Scaffold(
+            body: VineBottomSheet(
+              scrollable: scrollable,
+              showBottomInputDivider: showBottomInputDivider,
+              bottomInput: const SizedBox(key: Key('input'), height: 56),
+              body: const Text('Content'),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(sheet(showBottomInputDivider: true));
+        final withDivider = tester.widgetList(find.byType(Divider)).length;
+        final inputTop = tester.getTopLeft(find.byKey(const Key('input'))).dy;
+
+        await tester.pumpWidget(sheet(showBottomInputDivider: false));
+
+        expect(
+          tester.widgetList(find.byType(Divider)).length,
+          equals(withDivider - 1),
+        );
+        expect(find.byKey(const Key('input')), findsOneWidget);
+        // A draggable sheet pins the input to the bottom either way; a fixed
+        // one wraps its content, so the input moves up by the divider.
+        expect(
+          tester.getTopLeft(find.byKey(const Key('input'))).dy,
+          equals(scrollable ? inputTop : inputTop - 2),
+        );
+      });
+    }
 
     testWidgets('renders bottomInput in fixed mode', (tester) async {
       await tester.pumpWidget(

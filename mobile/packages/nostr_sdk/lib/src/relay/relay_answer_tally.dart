@@ -84,10 +84,16 @@ class RelayAnswerTally {
   /// NIP-11 document. A relay that publishes none may when those events
   /// reached the filter's `limit` or, with no `limit` either, numbered at
   /// least one.
-  bool mayBeCapped(Relay relay, List<Filter> filters) {
+  bool mayBeCapped(
+    Relay relay,
+    List<Filter> filters, {
+    bool includeUnknownLimit = true,
+  }) {
     if (relay.relayStatus.relayType == RelayType.cache) return false;
     if (outsideFilter > 0 || rejected > 0) return true;
-    if (hints.contains(moreHint)) return true;
+    // AUTH can hide matching rows even in an empty answer without a
+    // challenge. Settlement is not evidence that the stored result is whole.
+    if (hints.contains('auth') || hints.contains(moreHint)) return true;
     if (hints.contains(finishHint)) return false;
     final maxLimit = relay.info?.maxLimit;
     for (var i = 0; i < filters.length; i++) {
@@ -95,10 +101,20 @@ class RelayAnswerTally {
       final count = eventsPerFilter[i];
       if (maxLimit != null) {
         if (count >= math.min(limit ?? maxLimit, maxLimit)) return true;
-      } else if (limit != null ? count >= limit : count > 0) {
+      } else if (limit != null
+          ? count >= limit
+          : includeUnknownLimit && count > 0) {
         return true;
       }
     }
     return false;
   }
+
+  /// Explicit exhaustion, independent of requested or advertised upper limits.
+  bool get hasExhaustiveFinish =>
+      hints.contains(finishHint) &&
+      !hints.contains(moreHint) &&
+      !hints.contains('auth') &&
+      outsideFilter == 0 &&
+      rejected == 0;
 }

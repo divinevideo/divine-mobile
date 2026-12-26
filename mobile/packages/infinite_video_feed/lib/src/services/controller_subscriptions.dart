@@ -13,7 +13,9 @@ class ControllerSubscriptions {
   final _dimensions = <int, StreamSubscription<DivineVideoPlayerState>>{};
   final _firstFrame = <int, StreamSubscription<DivineVideoPlayerState>>{};
   final _errors = <int, StreamSubscription<DivineVideoPlayerState>>{};
+  final _errorChecks = <int, void Function({required bool handledByCommand})>{};
   final _autoAdvance = <int, StreamSubscription<DivineVideoPlayerState>>{};
+  final _loopEndSamples = <int, DivineVideoPlayerState>{};
 
   /// Subscribes to runtime playback errors. Calls [onError] with the
   /// structured [NativePlayerErrorCode] and raw message (both nullable) the
@@ -30,15 +32,44 @@ class ControllerSubscriptions {
     onError,
   }) {
     unawaited(_errors[index]?.cancel());
-    _errors[index] = controller.stateStream.listen((state) {
-      if (!state.hasError || isAlreadyError()) return;
+    var handlingFailure = false;
+    void observe(
+      DivineVideoPlayerState state, {
+      bool handledByCommand = false,
+    }) {
+      if (!state.hasError) {
+        handlingFailure = false;
+        return;
+      }
+      if (handledByCommand) {
+        // Native failures can be delivered through both a method rejection and
+        // the state stream. The method catch already owns this transition.
+        handlingFailure = true;
+        return;
+      }
+      if (handlingFailure || isAlreadyError()) return;
+      handlingFailure = true;
       onError(state.errorCode, state.errorMessage);
-    });
+    }
+
+    // Loading may fail before the feed finishes configuring this controller.
+    // Install the listener first, then consume the snapshot without handling
+    // its queued broadcast event a second time.
+    _errors[index] = controller.stateStream.listen(observe);
+    _errorChecks[index] = ({required handledByCommand}) =>
+        observe(controller.state, handledByCommand: handledByCommand);
+    recheckPlaybackErrors(index);
   }
 
-  /// Subscribes to loop-completion detection. Fires [onLoopCompleted] when
-  /// the playback position resets from near the reported duration back to
-  /// near zero.
+  /// Reconsiders a current error after a temporary recovery guard clears.
+  /// Set [handledByCommand] when a native rejection already owns the current
+  /// failure, so its stream snapshot cannot trigger the same recovery again.
+  void recheckPlaybackErrors(int index, {bool handledByCommand = false}) =>
+      _errorChecks[index]?.call(handledByCommand: handledByCommand);
+
+  /// Calls [onLoopCompleted] on a native completion update, or when
+  /// playing samples move from near the reported duration back to near zero.
+  /// A buffering update can occur between the samples at a natural loop seam.
   ///
   /// The duration is the clip's, so a feed that caps playback with a native
   /// clip end already reports the capped length here — detection needs no
@@ -56,36 +87,46 @@ class ControllerSubscriptions {
   }) {
     unawaited(_autoAdvance[index]?.cancel());
 
-    final initialState = controller.state;
-    var armed = false;
-    var lastPosition = initialState.position;
+    resetLoopDetection(index);
 
-    final initialDuration = initialState.duration;
-    if (isCurrent() &&
-        initialState.isPlaying &&
-        initialDuration > Duration.zero &&
-        lastPosition >= initialDuration - endThreshold) {
-      armed = true;
+    void observe(DivineVideoPlayerState state) {
+      if (!isCurrent()) {
+        resetLoopDetection(index);
+        return;
+      }
+      if (state.isBuffering && !state.didCompleteLoop) return;
+
+      final previousEnd = _loopEndSamples.remove(index);
+      if (state.didCompleteLoop) {
+        onLoopCompleted();
+        return;
+      }
+      final duration = state.duration;
+      if (!state.isPlaying || duration <= Duration.zero) return;
+
+      // Keep the start and end windows from overlapping on short clips.
+      final halfDuration = duration ~/ 2;
+      final nearEnd = endThreshold < halfDuration ? endThreshold : halfDuration;
+      final nearStart = startThreshold < halfDuration
+          ? startThreshold
+          : halfDuration;
+      final position = state.position;
+      if (previousEnd != null &&
+          previousEnd.duration == duration &&
+          position <= nearStart &&
+          previousEnd.position > position) {
+        onLoopCompleted();
+      } else if (position >= duration - nearEnd) {
+        _loopEndSamples[index] = state;
+      }
     }
 
-    _autoAdvance[index] = controller.stateStream.listen((state) {
-      if (!isCurrent() || !state.isPlaying) return;
-
-      final position = state.position;
-      final duration = state.duration;
-
-      if (duration > Duration.zero && position >= duration - endThreshold) {
-        armed = true;
-      }
-
-      if (armed && position <= startThreshold && lastPosition > position) {
-        armed = false;
-        onLoopCompleted();
-      }
-
-      lastPosition = position;
-    });
+    observe(controller.state);
+    _autoAdvance[index] = controller.stateStream.listen(observe);
   }
+
+  /// Discards a pending loop observation when playback seeks or goes inactive.
+  void resetLoopDetection(int index) => _loopEndSamples.remove(index);
 
   /// Subscribes to the first dimension report (videoWidth/Height > 0) and
   /// auto-cancels itself once dimensions are known. Calls
@@ -148,7 +189,9 @@ class ControllerSubscriptions {
     unawaited(_dimensions.remove(index)?.cancel());
     unawaited(_firstFrame.remove(index)?.cancel());
     unawaited(_errors.remove(index)?.cancel());
+    _errorChecks.remove(index);
     unawaited(_autoAdvance.remove(index)?.cancel());
+    resetLoopDetection(index);
   }
 
   /// Cancels every subscription. Safe to call from `State.dispose`.
@@ -165,9 +208,11 @@ class ControllerSubscriptions {
       unawaited(s.cancel());
     }
     _errors.clear();
+    _errorChecks.clear();
     for (final s in _autoAdvance.values) {
       unawaited(s.cancel());
     }
     _autoAdvance.clear();
+    _loopEndSamples.clear();
   }
 }

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +16,14 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_notify_bell_button.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
 import '../../helpers/accessibility_guidelines.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {
@@ -113,17 +116,23 @@ void main() {
     bool newPostNotifications = true,
     bool constrainWidth = false,
     VoidCallback? onOpenClips,
+    Widget? actionRow,
+    NostrSessionReadiness session = const NostrSessionReadiness.identityKnown(
+      pubkey: viewerPubkey,
+    ),
   }) {
-    final row = ProfileActionButtons(
-      userIdHex: isOwnProfile ? viewerPubkey : targetPubkey,
-      isOwnProfile: isOwnProfile,
-      displayName: 'Target User',
-      onEditProfile: () {},
-      onOpenClips: onOpenClips ?? () {},
-      onMessageUser: () {},
-      isMessageRestricted: isMessageRestricted,
-      onShareProfile: (_) {},
-    );
+    final row =
+        actionRow ??
+        ProfileActionButtons(
+          userIdHex: isOwnProfile ? viewerPubkey : targetPubkey,
+          isOwnProfile: isOwnProfile,
+          displayName: 'Target User',
+          onEditProfile: () {},
+          onOpenClips: onOpenClips ?? () {},
+          onMessageUser: () {},
+          isMessageRestricted: isMessageRestricted,
+          onShareProfile: (_) {},
+        );
     return testMaterialApp(
       home: Scaffold(
         // The tap-target guidelines skip nodes that touch the viewport edge,
@@ -147,6 +156,7 @@ void main() {
       ],
       mockFollowRepository: followRepository,
       mockNostrService: nostrClient,
+      nostrSession: session,
     );
   }
 
@@ -290,7 +300,15 @@ void main() {
       when(
         () => followRepository.followingStream,
       ).thenAnswer((_) => followingStream.stream);
+      when(() => nostrClient.hasKeys).thenReturn(true);
     });
+
+    /// The bell reads and replaces a list the viewer signs, so it waits for
+    /// a ready signer rather than the identity alone.
+    NostrSessionReadiness ready() => NostrSessionReadiness.nostrReady(
+      pubkey: viewerPubkey,
+      client: nostrClient,
+    );
 
     tearDown(() async {
       await followingStream.close();
@@ -312,7 +330,7 @@ void main() {
     testWidgets('is absent when the viewer does not follow the target', (
       tester,
     ) async {
-      await tester.pumpWidget(buildWidget());
+      await tester.pumpWidget(buildWidget(session: ready()));
       await tester.pumpAndSettle();
 
       expect(find.byType(ProfileNotifyBellButton), findsNothing);
@@ -321,10 +339,52 @@ void main() {
     testWidgets('appears once the viewer follows the target', (tester) async {
       followingTarget();
 
-      await tester.pumpWidget(buildWidget());
+      await tester.pumpWidget(buildWidget(session: ready()));
       await tester.pumpAndSettle();
 
       expect(find.byType(ProfileNotifyBellButton), findsOneWidget);
+    });
+
+    testWidgets('is absent, and reads no subscriptions, '
+        'while only the identity is known', (tester) async {
+      // NostrClient.publicKey stays '' until the client's key refresh, while
+      // the session already knows the viewer (#8321).
+      when(() => nostrClient.publicKey).thenReturn('');
+      when(() => nostrClient.hasKeys).thenReturn(false);
+      followingTarget();
+
+      await tester.pumpWidget(buildWidget());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileNotifyBellButton), findsNothing);
+      verifyNever(
+        () => notifyRepository.watchSubscriptions(
+          ownerPubkey: any(named: 'ownerPubkey'),
+        ),
+      );
+    });
+
+    testWidgets("appears, reading the viewer's subscriptions, "
+        'once the signer becomes ready', (tester) async {
+      when(() => nostrClient.publicKey).thenReturn('');
+      when(() => nostrClient.hasKeys).thenReturn(false);
+      followingTarget();
+
+      await tester.pumpWidget(buildWidget());
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileNotifyBellButton), findsNothing);
+
+      when(() => nostrClient.publicKey).thenReturn(viewerPubkey);
+      when(() => nostrClient.hasKeys).thenReturn(true);
+      ProviderScope.containerOf(
+        tester.element(find.byType(ProfileActionButtons)),
+      ).read(nostrSessionProvider.notifier).update(ready());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileNotifyBellButton), findsOneWidget);
+      verify(
+        () => notifyRepository.watchSubscriptions(ownerPubkey: viewerPubkey),
+      ).called(1);
     });
 
     testWidgets('stays hidden behind the flag, and reads no subscriptions', (
@@ -332,7 +392,9 @@ void main() {
     ) async {
       followingTarget();
 
-      await tester.pumpWidget(buildWidget(newPostNotifications: false));
+      await tester.pumpWidget(
+        buildWidget(newPostNotifications: false, session: ready()),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(ProfileNotifyBellButton), findsNothing);
@@ -350,7 +412,7 @@ void main() {
     ) async {
       followingTarget();
 
-      await tester.pumpWidget(buildWidget());
+      await tester.pumpWidget(buildWidget(session: ready()));
       await tester.pumpAndSettle();
 
       // The real repository emits nothing until it has actually read the
@@ -370,12 +432,65 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('subscribes to the newly displayed profile after a switch', (
+      tester,
+    ) async {
+      const nextPubkey = syntheticOtherTestPubkey;
+      const followed = [targetPubkey, nextPubkey];
+      when(() => followRepository.followingPubkeys).thenReturn(followed);
+      when(() => followRepository.watchMyFollowingCached()).thenAnswer(
+        (_) => Stream.value(
+          const CacheResult.live(
+            FollowingSnapshot(pubkeys: followed, count: 2),
+          ),
+        ),
+      );
+      final activeTarget = ValueNotifier(targetPubkey);
+      addTearDown(activeTarget.dispose);
+      await tester.pumpWidget(
+        buildWidget(
+          session: ready(),
+          actionRow: ValueListenableBuilder<String>(
+            valueListenable: activeTarget,
+            builder: (_, target, _) => ProfileActionButtons(
+              userIdHex: target,
+              isOwnProfile: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      notifySubscriptions.add({targetPubkey});
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileNotifyBellButton), findsOneWidget);
+
+      activeTarget.value = nextPubkey;
+      await tester.pumpAndSettle();
+      notifySubscriptions.add({targetPubkey});
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => notifyRepository.subscribe(
+          ownerPubkey: viewerPubkey,
+          creatorPubkey: nextPubkey,
+        ),
+      ).called(1);
+      verifyNever(
+        () => notifyRepository.unsubscribe(
+          ownerPubkey: viewerPubkey,
+          creatorPubkey: targetPubkey,
+        ),
+      );
+    });
+
     testWidgets(
       'profile transition does not own notification subscription cleanup',
       (tester) async {
         followingTarget();
 
-        await tester.pumpWidget(buildWidget());
+        await tester.pumpWidget(buildWidget(session: ready()));
         await tester.pumpAndSettle();
         expect(find.byType(ProfileNotifyBellButton), findsOneWidget);
 

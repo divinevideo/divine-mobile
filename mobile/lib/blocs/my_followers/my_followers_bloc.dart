@@ -22,7 +22,7 @@ part 'my_followers_state.dart';
 /// Fetches Kind 3 (contact list) events that mention the current user
 /// in their 'p' tags - these are users who follow the current user.
 ///
-/// Filters out blocked and follow-severed users before emitting state.
+/// Filters out blocked users before emitting state.
 /// Uses [FollowRepository.watchMyFollowersCached] for stale-while-revalidate:
 /// cached pubkeys are served immediately while fresh data loads from relays.
 class MyFollowersBloc extends Bloc<MyFollowersEvent, MyFollowersState>
@@ -64,8 +64,7 @@ class MyFollowersBloc extends Bloc<MyFollowersEvent, MyFollowersState>
     MyFollowersState snapshot,
     ContentBlocklistRepository blocklist,
   ) {
-    bool eligible(String key) =>
-        !blocklist.isBlocked(key) && !blocklist.isFollowSevered(key);
+    bool eligible(String key) => !blocklist.isBlocked(key);
     return snapshot.copyWith(
       rawFollowersPubkeys: List.unmodifiable(snapshot.rawFollowersPubkeys),
       followersPubkeys: List.unmodifiable(

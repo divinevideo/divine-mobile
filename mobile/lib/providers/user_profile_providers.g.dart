@@ -13,13 +13,10 @@ part of 'user_profile_providers.dart';
 ///
 /// The card prints one author's lifetime loop total beside their name, and a
 /// scroll through the feed mounts many distinct authors. The shared
-/// [userProfileStatsReactiveProvider] is a non-auto-disposing family whose
-/// stream fetches before it watches, so a card using it would both start a
-/// fresh profile fetch per distinct author and leave that author's Drift
-/// watcher alive for the rest of the session (#9431). This provider is scoped
-/// to the card: `@riverpod` makes it auto-dispose, so the watcher is released
-/// when the card leaves the tree, and a fresh cached row short-circuits the
-/// fetch so re-mounting a card does not re-fetch.
+/// [userProfileStatsReactiveProvider] starts a fresh profile fetch for each
+/// mounted author. This card-specific provider is also auto-disposing, and
+/// additionally skips that fetch when a fresh cached total is already known
+/// (#9431). Both providers release their watcher after the last listener leaves.
 
 @ProviderFor(videoCardAuthorStats)
 final videoCardAuthorStatsProvider = VideoCardAuthorStatsFamily._();
@@ -29,13 +26,10 @@ final videoCardAuthorStatsProvider = VideoCardAuthorStatsFamily._();
 ///
 /// The card prints one author's lifetime loop total beside their name, and a
 /// scroll through the feed mounts many distinct authors. The shared
-/// [userProfileStatsReactiveProvider] is a non-auto-disposing family whose
-/// stream fetches before it watches, so a card using it would both start a
-/// fresh profile fetch per distinct author and leave that author's Drift
-/// watcher alive for the rest of the session (#9431). This provider is scoped
-/// to the card: `@riverpod` makes it auto-dispose, so the watcher is released
-/// when the card leaves the tree, and a fresh cached row short-circuits the
-/// fetch so re-mounting a card does not re-fetch.
+/// [userProfileStatsReactiveProvider] starts a fresh profile fetch for each
+/// mounted author. This card-specific provider is also auto-disposing, and
+/// additionally skips that fetch when a fresh cached total is already known
+/// (#9431). Both providers release their watcher after the last listener leaves.
 
 final class VideoCardAuthorStatsProvider
     extends
@@ -50,13 +44,10 @@ final class VideoCardAuthorStatsProvider
   ///
   /// The card prints one author's lifetime loop total beside their name, and a
   /// scroll through the feed mounts many distinct authors. The shared
-  /// [userProfileStatsReactiveProvider] is a non-auto-disposing family whose
-  /// stream fetches before it watches, so a card using it would both start a
-  /// fresh profile fetch per distinct author and leave that author's Drift
-  /// watcher alive for the rest of the session (#9431). This provider is scoped
-  /// to the card: `@riverpod` makes it auto-dispose, so the watcher is released
-  /// when the card leaves the tree, and a fresh cached row short-circuits the
-  /// fetch so re-mounting a card does not re-fetch.
+  /// [userProfileStatsReactiveProvider] starts a fresh profile fetch for each
+  /// mounted author. This card-specific provider is also auto-disposing, and
+  /// additionally skips that fetch when a fresh cached total is already known
+  /// (#9431). Both providers release their watcher after the last listener leaves.
   VideoCardAuthorStatsProvider._({
     required VideoCardAuthorStatsFamily super.from,
     required String super.argument,
@@ -109,13 +100,10 @@ String _$videoCardAuthorStatsHash() =>
 ///
 /// The card prints one author's lifetime loop total beside their name, and a
 /// scroll through the feed mounts many distinct authors. The shared
-/// [userProfileStatsReactiveProvider] is a non-auto-disposing family whose
-/// stream fetches before it watches, so a card using it would both start a
-/// fresh profile fetch per distinct author and leave that author's Drift
-/// watcher alive for the rest of the session (#9431). This provider is scoped
-/// to the card: `@riverpod` makes it auto-dispose, so the watcher is released
-/// when the card leaves the tree, and a fresh cached row short-circuits the
-/// fetch so re-mounting a card does not re-fetch.
+/// [userProfileStatsReactiveProvider] starts a fresh profile fetch for each
+/// mounted author. This card-specific provider is also auto-disposing, and
+/// additionally skips that fetch when a fresh cached total is already known
+/// (#9431). Both providers release their watcher after the last listener leaves.
 
 final class VideoCardAuthorStatsFamily extends $Family
     with $FunctionalFamilyOverride<Stream<ProfileStats?>, String> {
@@ -133,13 +121,10 @@ final class VideoCardAuthorStatsFamily extends $Family
   ///
   /// The card prints one author's lifetime loop total beside their name, and a
   /// scroll through the feed mounts many distinct authors. The shared
-  /// [userProfileStatsReactiveProvider] is a non-auto-disposing family whose
-  /// stream fetches before it watches, so a card using it would both start a
-  /// fresh profile fetch per distinct author and leave that author's Drift
-  /// watcher alive for the rest of the session (#9431). This provider is scoped
-  /// to the card: `@riverpod` makes it auto-dispose, so the watcher is released
-  /// when the card leaves the tree, and a fresh cached row short-circuits the
-  /// fetch so re-mounting a card does not re-fetch.
+  /// [userProfileStatsReactiveProvider] starts a fresh profile fetch for each
+  /// mounted author. This card-specific provider is also auto-disposing, and
+  /// additionally skips that fetch when a fresh cached total is already known
+  /// (#9431). Both providers release their watcher after the last listener leaves.
 
   VideoCardAuthorStatsProvider call(String pubkey) =>
       VideoCardAuthorStatsProvider._(argument: pubkey, from: this);

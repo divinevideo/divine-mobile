@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+void _runImmediately(FrameCallback callback) => callback(Duration.zero);
 
 class _FakeSpellCheckService implements SpellCheckService {
   _FakeSpellCheckService(this._responder);
@@ -100,6 +104,7 @@ void main() {
         final service = RegionAwareSpellCheckService(
           delegate: delegate,
           deviceLocales: const [Locale('en', 'CH')],
+          scheduleFrame: _runImmediately,
         );
 
         final result = await service.fetchSpellCheckSuggestions(
@@ -121,6 +126,7 @@ void main() {
         final service = RegionAwareSpellCheckService(
           delegate: delegate,
           deviceLocales: const [],
+          scheduleFrame: _runImmediately,
         );
 
         final result = await service.fetchSpellCheckSuggestions(
@@ -143,6 +149,7 @@ void main() {
           final service = RegionAwareSpellCheckService(
             delegate: delegate,
             deviceLocales: const [Locale('en', 'VN')],
+            scheduleFrame: _runImmediately,
           );
 
           await service.fetchSpellCheckSuggestions(const Locale('en'), 'Teh');
@@ -175,6 +182,7 @@ void main() {
         final service = RegionAwareSpellCheckService(
           delegate: delegate,
           deviceLocales: deviceLocales,
+          scheduleFrame: _runImmediately,
         );
 
         await service.fetchSpellCheckSuggestions(const Locale('en'), 'Teh');
@@ -206,6 +214,7 @@ void main() {
           final service = RegionAwareSpellCheckService(
             delegate: delegate,
             deviceLocales: const [Locale('en', 'VN')],
+            scheduleFrame: _runImmediately,
           );
 
           await service.fetchSpellCheckSuggestions(const Locale('en'), 'Teh');
@@ -238,6 +247,7 @@ void main() {
           final service = RegionAwareSpellCheckService(
             delegate: delegate,
             deviceLocales: const [],
+            scheduleFrame: _runImmediately,
           );
 
           final result = await service.fetchSpellCheckSuggestions(
@@ -251,10 +261,15 @@ void main() {
       );
 
       test('returns null when no candidate is supported', () async {
+        var scheduledFrames = 0;
         final delegate = _FakeSpellCheckService((_, _) async => null);
         final service = RegionAwareSpellCheckService(
           delegate: delegate,
           deviceLocales: const [],
+          scheduleFrame: (callback) {
+            scheduledFrames++;
+            callback(Duration.zero);
+          },
         );
 
         final result = await service.fetchSpellCheckSuggestions(
@@ -264,7 +279,101 @@ void main() {
 
         expect(delegate.calls, const [Locale('en', 'US'), Locale('en')]);
         expect(result, isNull);
+        expect(scheduledFrames, 0);
       });
+
+      test(
+        'defers non-null results until the scheduled frame callback fires',
+        () async {
+          const span = SuggestionSpan(TextRange(start: 0, end: 3), ['The']);
+          var registered = Completer<FrameCallback>();
+          final delegate = _FakeSpellCheckService(
+            (locale, _) async =>
+                locale == const Locale('en', 'US') ? const [span] : null,
+          );
+          final service = RegionAwareSpellCheckService(
+            delegate: delegate,
+            deviceLocales: const [],
+            scheduleFrame: (callback) => registered.complete(callback),
+          );
+
+          // Initial (uncached) lookup defers until the frame callback runs.
+          List<SuggestionSpan>? firstResult;
+          final firstFuture = service
+              .fetchSpellCheckSuggestions(const Locale('en'), 'Teh')
+              .then((value) => firstResult = value);
+          await pumpEventQueue();
+          expect(registered.isCompleted, isTrue);
+          expect(firstResult, isNull);
+          final firstFrame = await registered.future;
+
+          firstFrame(Duration.zero);
+          expect(await firstFuture, const [span]);
+
+          // Cached-locale lookup also defers until the frame callback runs.
+          registered = Completer<FrameCallback>();
+          List<SuggestionSpan>? secondResult;
+          final secondFuture = service
+              .fetchSpellCheckSuggestions(const Locale('en'), 'Helo')
+              .then((value) => secondResult = value);
+          await pumpEventQueue();
+          expect(registered.isCompleted, isTrue);
+          expect(secondResult, isNull);
+          final secondFrame = await registered.future;
+
+          secondFrame(Duration.zero);
+          expect(await secondFuture, const [span]);
+        },
+      );
+
+      test(
+        'defers empty suggestion lists until the scheduled frame callback',
+        () async {
+          final registered = Completer<FrameCallback>();
+          final delegate = _FakeSpellCheckService((_, _) async => const []);
+          final service = RegionAwareSpellCheckService(
+            delegate: delegate,
+            deviceLocales: const [],
+            scheduleFrame: registered.complete,
+          );
+
+          List<SuggestionSpan>? resolved;
+          final future = service
+              .fetchSpellCheckSuggestions(const Locale('en'), 'hello')
+              .then((value) => resolved = value);
+          await pumpEventQueue();
+          expect(registered.isCompleted, isTrue);
+          expect(resolved, isNull);
+          final frame = await registered.future;
+
+          frame(Duration.zero);
+          expect(await future, isEmpty);
+        },
+      );
+
+      test(
+        'propagates delegate errors without scheduling a frame',
+        () async {
+          var scheduledFrames = 0;
+          final delegate = _FakeSpellCheckService(
+            (_, _) async => throw StateError('boom'),
+          );
+          final service = RegionAwareSpellCheckService(
+            delegate: delegate,
+            deviceLocales: const [],
+            scheduleFrame: (callback) {
+              scheduledFrames++;
+              callback(Duration.zero);
+            },
+          );
+
+          await expectLater(
+            service.fetchSpellCheckSuggestions(const Locale('en'), 'Teh'),
+            throwsStateError,
+          );
+          expect(scheduledFrames, 0);
+        },
+      );
     });
   });
 }

@@ -1346,5 +1346,24 @@ void main() {
         );
       });
     });
+
+    group('in a note to self', () {
+      // Nobody else is in it, so the reaction goes to the sender: their
+      // other devices hold the message too.
+      test('a reaction is sent to the owner', () async {
+        final conversationId = await seedConversation([_owner, _owner]);
+        stubWire(lands: true);
+
+        final published = await reactions.publish(
+          conversationId: conversationId,
+          targetMessageId: '7' * 64,
+          targetMessageAuthor: _owner,
+          emoji: '🔥',
+        );
+
+        expect(published.success, isTrue);
+        expect(recipientsOf(EventKind.reaction), equals([_owner]));
+      });
+    });
   });
 }

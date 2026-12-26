@@ -8,6 +8,7 @@ part of 'video_routes.dart';
 
 List<RouteBase> get $appRoutes => [
   $videoRecorderRouteData,
+  $inviteFriendsRouteData,
   $creatorAnalyticsRouteData,
   $videoDetailRouteData,
   $soundDetailRouteData,
@@ -20,6 +21,7 @@ List<RouteBase> get $appRoutes => [
   $pooledFullscreenVideoFeedRouteData,
   $videoLikersRouteData,
   $videoRepostersRouteData,
+  $videoListsRouteData,
 ];
 
 RouteBase get $videoRecorderRouteData => GoRouteData.$route(
@@ -34,6 +36,7 @@ mixin $VideoRecorderRouteData on GoRouteData {
       VideoRecorderRouteData(
         challengeRecording: state.uri.queryParameters['challenge_recording'],
         entryPoint: state.uri.queryParameters['entry_point'],
+        collabRoom: state.uri.queryParameters['collab_room'],
         $extra: state.extra as Object?,
       );
 
@@ -46,6 +49,7 @@ mixin $VideoRecorderRouteData on GoRouteData {
       if (_self.challengeRecording != null)
         'challenge_recording': _self.challengeRecording,
       if (_self.entryPoint != null) 'entry_point': _self.entryPoint,
+      if (_self.collabRoom != null) 'collab_room': _self.collabRoom,
     },
   );
 
@@ -63,6 +67,35 @@ mixin $VideoRecorderRouteData on GoRouteData {
   @override
   void replace(BuildContext context) =>
       context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $inviteFriendsRouteData => GoRouteData.$route(
+  path: '/invite-friends',
+  name: 'invite-friends',
+  hasOverriddenOnExit: false,
+  parentNavigatorKey: InviteFriendsRouteData.$parentNavigatorKey,
+  factory: $InviteFriendsRouteData._fromState,
+);
+
+mixin $InviteFriendsRouteData on GoRouteData {
+  static InviteFriendsRouteData _fromState(GoRouterState state) =>
+      const InviteFriendsRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/invite-friends');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
 }
 
 RouteBase get $creatorAnalyticsRouteData => GoRouteData.$route(
@@ -186,14 +219,17 @@ mixin $SoundDetailRouteData on GoRouteData {
   static SoundDetailRouteData _fromState(GoRouterState state) =>
       SoundDetailRouteData(
         id: state.pathParameters['id']!,
+        purpose: state.uri.queryParameters['for'],
         $extra: state.extra as Object?,
       );
 
   SoundDetailRouteData get _self => this as SoundDetailRouteData;
 
   @override
-  String get location =>
-      GoRouteData.$location('/sound/${Uri.encodeComponent(_self.id)}');
+  String get location => GoRouteData.$location(
+    '/sound/${Uri.encodeComponent(_self.id)}',
+    queryParams: {if (_self.purpose != null) 'for': _self.purpose},
+  );
 
   @override
   void go(BuildContext context) => context.go(location, extra: _self.$extra);
@@ -524,6 +560,42 @@ mixin $VideoRepostersRouteData on GoRouteData {
   @override
   String get location => GoRouteData.$location(
     '/video/${Uri.encodeComponent(_self.eventId)}/reposters',
+    queryParams: {if (_self.a != null) 'a': _self.a},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $videoListsRouteData => GoRouteData.$route(
+  path: '/video/:eventId/lists',
+  name: 'videoLists',
+  hasOverriddenOnExit: false,
+  factory: $VideoListsRouteData._fromState,
+);
+
+mixin $VideoListsRouteData on GoRouteData {
+  static VideoListsRouteData _fromState(GoRouterState state) =>
+      VideoListsRouteData(
+        eventId: state.pathParameters['eventId']!,
+        a: state.uri.queryParameters['a'],
+      );
+
+  VideoListsRouteData get _self => this as VideoListsRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/video/${Uri.encodeComponent(_self.eventId)}/lists',
     queryParams: {if (_self.a != null) 'a': _self.a},
   );
 

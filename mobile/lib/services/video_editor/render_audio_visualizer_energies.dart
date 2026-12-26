@@ -1,5 +1,5 @@
-// ABOUTME: Reads the sound an export's audio visualizers draw from, downloading
-// ABOUTME: network sounds through the fetcher the render's mux reuses.
+// ABOUTME: Reads the sound an export's audio visualizers and sound-following
+// ABOUTME: effects draw from, downloading network sounds through the mux's fetcher.
 
 import 'dart:typed_data';
 
@@ -15,8 +15,9 @@ import 'package:pro_image_editor/pro_image_editor.dart'
     show EditorAudio, ExportedLayer;
 
 /// [audioEnergiesOnExport] for the audio visualizers and the sound credits
-/// whose equalizer follows the sound among [capturedLayers], or `null` when
-/// it holds none: the [sounds] and [clips] of a render cut at
+/// whose equalizer follows the sound among [capturedLayers], and for effects
+/// that follow it when [effectsFollowSound]; `null` when neither needs it:
+/// the [sounds] and [clips] of a render cut at
 /// [maxOutputDuration], and the [detached] clips it composites over them.
 /// Downloads go through [audioFetcher], which the mux reuses, into
 /// [tempFilePaths], logged under the render's [logName].
@@ -29,13 +30,15 @@ Future<Float32List?> audioVisualizerEnergiesForRender({
   required RenderAudioFetcher audioFetcher,
   required List<String> tempFilePaths,
   required String logName,
+  bool effectsFollowSound = false,
   VideoEditorAudioLevelResolver? resolver,
 }) async {
-  if (!capturedLayers.any(
-    (item) =>
-        AudioVisualizerLayerData.isAudioVisualizerLayer(item.layer) ||
-        (SocialStickerData.of(item.layer)?.listensToSound ?? false),
-  )) {
+  if (!effectsFollowSound &&
+      !capturedLayers.any(
+        (item) =>
+            AudioVisualizerLayerData.isAudioVisualizerLayer(item.layer) ||
+            (SocialStickerData.of(item.layer)?.listensToSound ?? false),
+      )) {
     return null;
   }
   final outputDuration = TransitionTimelineMap.fromClips(clips).outputDuration;

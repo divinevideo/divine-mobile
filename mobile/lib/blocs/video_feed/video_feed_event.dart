@@ -8,12 +8,20 @@ sealed class VideoFeedEvent extends Equatable {
   const VideoFeedEvent();
 }
 
+final class _VideoFeedClassicsWarmupProgressed extends VideoFeedEvent {
+  const _VideoFeedClassicsWarmupProgressed();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Start the video feed with a specific mode.
 ///
 /// Dispatched when the feed screen initializes. Triggers initial
 /// data loading for the specified [mode]. If a mode was previously persisted
 /// to SharedPreferences, the bloc will restore that mode instead, unless
-/// [forceMode] pins the start to [mode].
+/// [forceMode] pins the start to [mode]. With nothing persisted, an account in
+/// the Classics warmup starts a For You [mode] in Classics.
 final class VideoFeedStarted extends VideoFeedEvent {
   const VideoFeedStarted({this.mode = FeedMode.forYou, this.forceMode = false});
 
@@ -84,21 +92,33 @@ final class VideoFeedRefreshRequested extends VideoFeedEvent {
   List<Object?> get props => [];
 }
 
+/// Request to show Following again with the videos the viewer has seen.
+///
+/// Sent from Following's caught-up state. Reloads Following from its first
+/// page, which keeps the seen videos until another source is selected.
+final class VideoFeedSeenVideosRequested extends VideoFeedEvent {
+  const VideoFeedSeenVideosRequested();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Request an auto-refresh of the home feed.
 ///
-/// Dispatched by the UI on app resume (background → foreground).
-/// The bloc will only perform the refresh if:
-/// - The current feed source type is [VideoFeedSourceType.following] or
-///   [VideoFeedSourceType.forYou]
-/// - Enough time has passed since the last successful load
+/// On app resume, refreshes Following, For You or New when the previous load
+/// is old enough. Returning to the Home tab reopens New regardless of age.
 ///
 /// Refreshing For You on resume addresses the "feed stays the same after
 /// reopening the app" report (issue #3861).
 final class VideoFeedAutoRefreshRequested extends VideoFeedEvent {
-  const VideoFeedAutoRefreshRequested();
+  const VideoFeedAutoRefreshRequested() : isHomeTabReturn = false;
+
+  const VideoFeedAutoRefreshRequested.homeTabReturn() : isHomeTabReturn = true;
+
+  final bool isHomeTabReturn;
 
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [isHomeTabReturn];
 }
 
 /// The following list changed.
@@ -189,6 +209,7 @@ final class VideoFeedEnrichmentReady extends VideoFeedEvent {
     required this.source,
     required this.enrichedVideos,
     required this.sourceIds,
+    this.baselineById = const <String, VideoEvent>{},
   });
 
   /// Feed source that requested enrichment.
@@ -200,8 +221,23 @@ final class VideoFeedEnrichmentReady extends VideoFeedEvent {
   /// IDs present in the source snapshot that was enriched.
   final Set<String> sourceIds;
 
+  /// Snapshot instances captured when enrichment started so delayed enrichment
+  /// callbacks do not overwrite newer same-ID replacements (e.g. API warning
+  /// updates applied by a subsequent page).
+  final Map<String, VideoEvent> baselineById;
+
   @override
-  List<Object?> get props => [source, enrichedVideos, sourceIds];
+  List<Object?> get props => [source, enrichedVideos, sourceIds, baselineById];
+}
+
+/// Fetches creator profiles independently of the feed load.
+final class _VideoFeedCreatorProfilesRequested extends VideoFeedEvent {
+  const _VideoFeedCreatorProfilesRequested(this.videos);
+
+  final List<VideoEvent> videos;
+
+  @override
+  List<Object?> get props => [videos];
 }
 
 /// A user was blocked or the blocklist changed.
@@ -272,14 +308,39 @@ final class VideoFeedVideoRemoved extends VideoFeedEvent {
   List<Object?> get props => [videoId, removalGeneration];
 }
 
-/// Independent Classics queue changed after request-only feedback.
-final class VideoFeedClassicsSessionChanged extends VideoFeedEvent {
-  const VideoFeedClassicsSessionChanged(this.snapshot);
+/// A video its owner republished from this device, announced on
+/// [VideosRepository.replacedVideos], to show in place of an older revision
+/// the feed holds (#11250).
+final class VideoFeedVideoReplaced extends VideoFeedEvent {
+  const VideoFeedVideoReplaced(this.video);
 
-  final ClassicFeedSessionState snapshot;
+  /// The republished revision.
+  final VideoEvent video;
 
   @override
-  List<Object?> get props => [snapshot];
+  List<Object?> get props => [video];
+}
+
+/// A video whose media was confirmed unavailable. Home drops it only while the
+/// viewer has not reached it: removing the current or an earlier video would
+/// restart the one being watched, and later reads leave it out anyway.
+final class VideoFeedVideoUnavailable extends VideoFeedEvent {
+  const VideoFeedVideoUnavailable(this.videoId);
+
+  final String videoId;
+
+  @override
+  List<Object?> get props => [videoId];
+}
+
+/// Independent Classics queue changed after request-only feedback.
+final class _VideoFeedClassicsSessionChanged extends VideoFeedEvent {
+  const _VideoFeedClassicsSessionChanged(this.session);
+
+  final ClassicFeedSession session;
+
+  @override
+  List<Object?> get props => [session];
 }
 
 /// Whether Home is visible, independent of transient player overlays.
@@ -290,4 +351,14 @@ final class VideoFeedVisibilityChanged extends VideoFeedEvent {
 
   @override
   List<Object?> get props => [visible];
+}
+
+/// Adaptive Classics account gate opened or closed for this Home feed.
+final class _VideoFeedAdaptiveClassicsChanged extends VideoFeedEvent {
+  const _VideoFeedAdaptiveClassicsChanged(this.enabled);
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
 }

@@ -5,12 +5,12 @@
 
 import 'dart:async';
 
-import 'package:bloc_test/bloc_test.dart';
+import 'package:analytics/analytics.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -24,7 +24,13 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/search_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:rxdart/rxdart.dart' show BehaviorSubject;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/fake_clock.dart';
+import '../../../helpers/screen_load_recorder.dart';
+
+import '../../../helpers/stub_blocklist_mute_subscription.dart';
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -58,6 +64,9 @@ class _FakeInboxGate implements ProtectedMinorInboxGate {
   final Set<String> approved;
 
   @override
+  bool get isRestricted => true;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override
@@ -78,10 +87,12 @@ class _FakeInboxGate implements ProtectedMinorInboxGate {
   }
 }
 
-/// A gate whose approval set can change at runtime; revoking emits on [changes]
-/// so the bloc must re-filter (models receive-time revalidation).
+/// A gate whose approval set and restriction can change at runtime; each change
+/// emits on [changes] so the bloc must re-filter (models receive-time
+/// revalidation).
 class _MutableInboxGate implements ProtectedMinorInboxGate {
-  _MutableInboxGate(Set<String> approved) : _approved = approved;
+  _MutableInboxGate(Set<String> approved, {this.isRestricted = true})
+    : _approved = approved;
   Set<String> _approved;
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -89,6 +100,14 @@ class _MutableInboxGate implements ProtectedMinorInboxGate {
     _approved = {..._approved}..remove(pubkey);
     _changes.add(null);
   }
+
+  void restrict() {
+    isRestricted = true;
+    _changes.add(null);
+  }
+
+  @override
+  bool isRestricted;
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -101,6 +120,7 @@ class _MutableInboxGate implements ProtectedMinorInboxGate {
     List<DmConversation> conversations, {
     required String userPubkey,
   }) {
+    if (!isRestricted) return conversations;
     return conversations
         .where(
           (c) => c.participantPubkeys
@@ -144,6 +164,7 @@ void _stubStreams(
   _MockDmRepository repo, {
   List<DmConversation> accepted = const [],
   List<DmConversation> potentialRequests = const [],
+  Stream<Set<String>>? dismissedIds,
   Stream<bool>? recoveryStream,
   bool isRecovering = false,
   bool recoveryComplete = true,
@@ -154,6 +175,9 @@ void _stubStreams(
   when(
     () => repo.watchPotentialRequests(),
   ).thenAnswer((_) => Stream.value(potentialRequests));
+  when(
+    repo.watchDismissedConversationIds,
+  ).thenAnswer((_) => dismissedIds ?? Stream.value(const {}));
   when(() => repo.isRecoveringHistory).thenReturn(isRecovering);
   // Recovery-aware request gate (#5304): defaults to "complete" so the normal
   // follow-based split applies; gate tests pass `recoveryComplete: false`.
@@ -450,6 +474,7 @@ void main() {
           final muteEvents = StreamController<Event>();
           addTearDown(muteEvents.close);
           final client = _MockNostrClient();
+          stubBlocklistMuteSubscription(client);
           when(
             () => client.subscribe(any()),
           ).thenAnswer((_) => muteEvents.stream);
@@ -578,6 +603,8 @@ void main() {
                   lastMessageContent: null,
                   lastMessageTimestamp: null,
                   lastMessageSenderPubkey: null,
+                  lastMessageIsVideoShare: false,
+                  lastMessageSubject: null,
                   hasUnread: false,
                 ),
               },
@@ -609,6 +636,73 @@ void main() {
               state.visibleConversations.map((c) => c.id),
               equals([_testConversationId2]),
             );
+          });
+
+          group('a file message', () {
+            // A room whose last message is a video sent as a file.
+            DmConversation roomEndingInAVideoFile() => room().copyWith(
+              subject: 'Book club',
+              lastMessageContent: DmFilePreview.video.token,
+              lastMessageSenderPubkey: _testPubkey3,
+            );
+
+            Future<ConversationListBloc> loadedBloc() async {
+              final blocklist = ContentBlocklistRepository();
+              addTearDown(blocklist.dispose);
+              _stubStreams(
+                mockDmRepository,
+                accepted: [roomEndingInAVideoFile()],
+              );
+              final bloc = createBlocWith(blocklist);
+              addTearDown(bloc.close);
+              final loaded = await load(bloc);
+              expect(
+                loaded.visibleConversations.map((c) => c.id),
+                equals([_testConversationId2]),
+              );
+              return bloc;
+            }
+
+            test(
+              'is not matched by the token its preview is stored as',
+              () async {
+                final bloc = await loadedBloc();
+
+                final state = await search(bloc, 'preview');
+
+                expect(state.visibleConversations, isEmpty);
+              },
+            );
+
+            test('is matched by its preview in the app language', () async {
+              final spanish = lookupAppLocalizations(const Locale('es'));
+              final bloc = await loadedBloc();
+              bloc.add(
+                ConversationListPeerLabelsChanged(
+                  DmPeerLabels(
+                    deletedAccount: spanish.profileDeletedAccountName,
+                    moderation: spanish.inboxSupportRowTitle,
+                    formerModeration: spanish.dmFormerModerationAccountName,
+                    retiredConversationClosed:
+                        spanish.dmRetiredThreadClosedTitle,
+                    noteToSelf: spanish.dmNoteToSelfName,
+                    filePreviews: {
+                      DmFilePreview.video: spanish.inboxFilePreviewVideo,
+                    },
+                  ),
+                ),
+              );
+
+              final state = await search(
+                bloc,
+                spanish.inboxFilePreviewVideo.toLowerCase(),
+              );
+
+              expect(
+                state.visibleConversations.map((c) => c.id),
+                equals([_testConversationId2]),
+              );
+            });
           });
 
           test(
@@ -735,6 +829,8 @@ void main() {
                   lastMessageContent: 'from the first member',
                   lastMessageTimestamp: visibleMessageAt,
                   lastMessageSenderPubkey: _testPubkey2,
+                  lastMessageIsVideoShare: false,
+                  lastMessageSubject: null,
                   hasUnread: hasUnread,
                 ),
               },
@@ -2659,6 +2755,93 @@ void main() {
         },
       );
     });
+
+    group('load telemetry', () {
+      late ScreenLoadRecorder recorder;
+
+      setUp(() => recorder = ScreenLoadRecorder());
+
+      ConversationListBloc createTimedBloc() => ConversationListBloc(
+        dmRepository: mockDmRepository,
+        followRepository: mockFollowRepository,
+        recomputeDebounce: Duration.zero,
+        loadTelemetry: recorder.telemetry(AnalyticsSurface.inbox),
+      );
+
+      Future<void> open(ConversationListBloc bloc) async {
+        bloc.add(const ConversationListStarted());
+        await pumpEventQueue();
+      }
+
+      test('completes when the conversations show', () async {
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(id: _testConversationId1),
+            _createConversation(
+              id: _testConversationId2,
+              participantPubkeys: const [_testPubkey1, _testPubkey3],
+            ),
+          ],
+        );
+        final bloc = createTimedBloc();
+        addTearDown(bloc.close);
+
+        await open(bloc);
+
+        expect(bloc.state.visibleConversations, hasLength(2));
+        expect(recorder.results, [SurfaceLoadResult.success]);
+        expect(
+          recorder.loads.single,
+          containsPair(AnalyticsParam.itemCount, 2),
+        );
+      });
+
+      test('reports empty for an inbox with no conversations', () async {
+        _stubStreams(mockDmRepository);
+        final bloc = createTimedBloc();
+        addTearDown(bloc.close);
+
+        await open(bloc);
+
+        expect(recorder.results, [SurfaceLoadResult.empty]);
+      });
+
+      test('reports failure when the conversations cannot be read', () async {
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => Stream.error(Exception('db failure')));
+        final bloc = createTimedBloc();
+        addTearDown(bloc.close);
+
+        await open(bloc);
+
+        expect(bloc.state.status, ConversationListStatus.error);
+        expect(recorder.results, [SurfaceLoadResult.failure]);
+      });
+
+      test('reports dismissed when closed before the list showed', () async {
+        _stubStreams(mockDmRepository);
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final bloc = createTimedBloc();
+
+        await open(bloc);
+        expect(bloc.state.status, ConversationListStatus.loading);
+        await bloc.close();
+        await pumpEventQueue();
+
+        expect(recorder.results, [SurfaceLoadResult.dismissed]);
+      });
+    });
   });
 
   group('$ConversationListState', () {
@@ -3126,6 +3309,7 @@ void main() {
         moderation: l10n.inboxSupportRowTitle,
         formerModeration: l10n.dmFormerModerationAccountName,
         retiredConversationClosed: l10n.dmRetiredThreadClosedTitle,
+        noteToSelf: l10n.dmNoteToSelfName,
       );
     });
 
@@ -3285,6 +3469,38 @@ void main() {
           },
         );
       }
+    });
+
+    // The row for a note to yourself is named "Me", so the index matches that
+    // and not the viewer's own name.
+    group('a note to yourself', () {
+      setUp(stubPeerSearchDependencies);
+      setUp(() => stubVanished(const {}));
+
+      test('is found by the name its row renders, not by your own', () async {
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'note-to-self',
+              participantPubkeys: const [_testPubkey1, _testPubkey1],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+
+        final byLabel = await search(bloc, labels.noteToSelf);
+        expect(byLabel.visibleConversations.map((c) => c.id), [
+          'note-to-self',
+        ]);
+
+        final byOwnName = await search(
+          bloc,
+          UserProfile.defaultDisplayNameFor(_testPubkey1),
+        );
+        expect(byOwnName.visibleConversations, isEmpty);
+      });
     });
 
     // The row for a titled group renders its NIP-17 subject and no
@@ -3632,6 +3848,452 @@ void main() {
         return firstMatch(bloc, (s) => s.searchQuery == query && settled(s));
       }
 
+      // The row lists every member, not only the one it is named for, so
+      // search has to resolve and match them all.
+      test('an untitled room is found by the name of a member it is not '
+          'named for', () async {
+        final blocklist = ContentBlocklistRepository();
+        addTearDown(blocklist.dispose);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels, blocklist: blocklist);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.visibleConversations.isNotEmpty,
+        );
+
+        // Named for Alice, found by Bob.
+        expect(state.profileNames[_testPubkey2], 'Alice');
+        expect(state.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search includes a settled generated secondary name '
+          'without indexing a pending one', () async {
+        final profiles = Completer<Map<String, UserProfile>>();
+        final requested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) {
+          if (!requested.isCompleted) requested.complete();
+          return profiles.future;
+        });
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!profiles.isCompleted) profiles.complete({});
+          await bloc.close();
+        });
+        await load(bloc);
+
+        final query = UserProfile.defaultDisplayNameFor(_testPubkey3);
+        bloc.add(ConversationListSearchQueryChanged(query));
+        await requested.future.timeout(const Duration(seconds: 5));
+        expect(bloc.state.visibleConversations, isEmpty);
+        expect(bloc.state.profileNames, isNot(contains(_testPubkey3)));
+
+        profiles.complete({
+          _testPubkey2: UserProfile(
+            pubkey: _testPubkey2,
+            displayName: 'Alice',
+            rawData: const {},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+            eventId: _testConversationId1,
+          ),
+        });
+        final settled = await firstMatch(
+          bloc,
+          (s) => s.profileNames.containsKey(_testPubkey3),
+        );
+        expect(settled.profileNames[_testPubkey3], query);
+        expect(settled.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search drops a cached name when that member vanishes '
+          'and matches the displayed substitute', () async {
+        final vanished = StreamController<Set<String>>();
+        addTearDown(vanished.close);
+        when(
+          () => mockProfileRepository.watchVanishedPubkeys(),
+        ).thenAnswer((_) => vanished.stream);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(before.visibleConversations.map((c) => c.id), ['room']);
+
+        vanished.add({_testPubkey3});
+        final after = await firstMatch(
+          bloc,
+          (s) => s.vanishedPubkeys.contains(_testPubkey3),
+        );
+        expect(after.visibleConversations, isEmpty);
+
+        final substituted = await search(
+          bloc,
+          labels.deletedAccount,
+          settled: (s) => s.vanishedPubkeys.contains(_testPubkey3),
+        );
+        expect(substituted.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search excludes an official member profile name '
+          'that the title omits', () async {
+        stubNames({
+          _testPubkey2: 'Alice',
+          kModerationPubkeyHex: 'Support Person',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'room',
+              isGroup: true,
+              participantPubkeys: const [
+                _testPubkey1,
+                _testPubkey2,
+                kModerationPubkeyHex,
+              ],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'support person',
+          settled: (s) => s.profileNames.containsKey(kModerationPubkeyHex),
+        );
+        expect(state.visibleConversations, isEmpty);
+      });
+
+      test('group member search excludes the viewer name cached by another '
+          'conversation', () async {
+        stubNames({
+          _testPubkey1: 'Viewer Name',
+          _testPubkey2: 'Alice',
+          _testPubkey3: 'Bob',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'self',
+              participantPubkeys: const [_testPubkey1],
+            ),
+            room(),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'viewer name',
+          settled: (s) => s.profileNames[_testPubkey1] == 'Viewer Name',
+        );
+        expect(state.visibleConversations, isEmpty);
+      });
+
+      test('group member search resolves a newly arrived secondary member '
+          'when the named member is already cached', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        accepted.add([alice]);
+        await load(bloc);
+
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey2] == 'Alice',
+        );
+        expect(before.visibleConversations, isEmpty);
+        expect(before.profileNames, isNot(contains(_testPubkey3)));
+
+        accepted.add([alice, room()]);
+        final after = await firstMatch(
+          bloc,
+          (s) => s.visibleConversations.any((c) => c.id == 'room'),
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.profileNames[_testPubkey3], 'Bob');
+      });
+
+      test('lookup reconciliation preserves names resolved by a newer '
+          'handler for the same query', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        final initialProfiles = Completer<Map<String, UserProfile>>();
+        final initialRequested = Completer<void>();
+        UserProfile named(String pubkey, String name) => UserProfile(
+          pubkey: pubkey,
+          displayName: name,
+          rawData: const {},
+          createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+          eventId: _testConversationId1,
+        );
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((invocation) {
+          final requested = invocation.namedArguments[#pubkeys] as List<String>;
+          if (requested.contains(_testPubkey3)) {
+            return Future.value({
+              _testPubkey2: named(_testPubkey2, 'Alice current'),
+              _testPubkey3: named(_testPubkey3, 'Bob'),
+            });
+          }
+          if (!initialRequested.isCompleted) initialRequested.complete();
+          return initialProfiles.future;
+        });
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!initialProfiles.isCompleted) initialProfiles.complete({});
+          await bloc.close();
+        });
+        accepted.add([alice]);
+        await load(bloc);
+        bloc.add(const ConversationListSearchQueryChanged('bob'));
+        await initialRequested.future.timeout(const Duration(seconds: 5));
+
+        accepted.add([alice, room()]);
+        final newer = await firstMatch(
+          bloc,
+          (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(newer.visibleConversations.map((c) => c.id), contains('room'));
+
+        initialProfiles.complete({
+          _testPubkey2: named(_testPubkey2, 'Alice prior'),
+        });
+        await pumpEventQueue();
+
+        expect(bloc.state.searchQuery, 'bob');
+        expect(bloc.state.profileNames[_testPubkey2], 'Alice current');
+        expect(bloc.state.profileNames[_testPubkey3], 'Bob');
+        expect(
+          bloc.state.visibleConversations.map((c) => c.id),
+          contains('room'),
+        );
+      });
+
+      test('lookup reconciliation ignores the former repository after '
+          'a dependency swap', () async {
+        final oldProfiles = Completer<Map<String, UserProfile>>();
+        final newProfiles = Completer<Map<String, UserProfile>>();
+        final oldRequested = Completer<void>();
+        final newRequested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) {
+          if (!oldRequested.isCompleted) oldRequested.complete();
+          return oldProfiles.future;
+        });
+        final swapped = _MockProfileRepository();
+        when(swapped.watchVanishedPubkeys).thenAnswer(
+          (_) => Stream.value(const <String>{}),
+        );
+        when(
+          () => swapped.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
+        ).thenAnswer((_) {
+          if (!newRequested.isCompleted) newRequested.complete();
+          return newProfiles.future;
+        });
+        UserProfile named(String name) => UserProfile(
+          pubkey: _testPubkey3,
+          displayName: name,
+          rawData: const {},
+          createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+          eventId: _testConversationId1,
+        );
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!oldProfiles.isCompleted) oldProfiles.complete({});
+          if (!newProfiles.isCompleted) newProfiles.complete({});
+          await bloc.close();
+        });
+        await load(bloc);
+        bloc.add(const ConversationListSearchQueryChanged('bob'));
+        await oldRequested.future.timeout(const Duration(seconds: 5));
+        bloc.add(ConversationListProfileRepositoryChanged(swapped));
+        await newRequested.future.timeout(const Duration(seconds: 5));
+
+        oldProfiles.complete({_testPubkey3: named('Bob prior')});
+        await pumpEventQueue();
+        expect(bloc.state.profileNames, isEmpty);
+
+        newProfiles.complete({_testPubkey3: named('Bob current')});
+        final after = await firstMatch(
+          bloc,
+          (s) => s.profileNames[_testPubkey3] == 'Bob current',
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('lookup reconciliation resolves a newly blocked account during '
+          'an active blocked-list search', () async {
+        final blocklist = await blocklistBlocking([_testPubkey2]);
+        stubNames({
+          _testPubkey2: 'Alice',
+          _testPubkey3: 'Bob',
+          _testPubkey4: 'Carol',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'carol',
+              participantPubkeys: const [_testPubkey1, _testPubkey4],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels, blocklist: blocklist);
+        addTearDown(bloc.close);
+        await load(bloc);
+        bloc.add(const ConversationListFilterChanged(InboxFilter.blocked));
+        await firstMatch(bloc, (s) => s.filter == InboxFilter.blocked);
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) =>
+              s.profileNames.containsKey(_testPubkey2) &&
+              s.profileNames.containsKey(_testPubkey4),
+        );
+        expect(before.visibleConversations, isEmpty);
+
+        await blocklist.blockUsers([
+          _testPubkey2,
+          _testPubkey3,
+        ], ourPubkey: _testPubkey1);
+        bloc.add(const ConversationListBlocklistChanged());
+        final after = await firstMatch(
+          bloc,
+          (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.filter, InboxFilter.blocked);
+        expect(after.visibleConversations, hasLength(1));
+        expect(
+          after.visibleConversations.single.participantPubkeys,
+          contains(_testPubkey3),
+        );
+      });
+
+      test('a lookup started by an arriving group does not re-filter the '
+          'inbox after the search is cleared', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        final bobProfile = Completer<Map<String, UserProfile>>();
+        final bobRequested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((invocation) async {
+          final requested = invocation.namedArguments[#pubkeys] as List<String>;
+          if (requested.contains(_testPubkey3)) {
+            if (!bobRequested.isCompleted) bobRequested.complete();
+            return bobProfile.future;
+          }
+          return {
+            if (requested.contains(_testPubkey2))
+              _testPubkey2: UserProfile(
+                pubkey: _testPubkey2,
+                displayName: 'Alice',
+                rawData: const {},
+                createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+                eventId: _testConversationId1,
+              ),
+          };
+        });
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!bobProfile.isCompleted) bobProfile.complete({});
+          await bloc.close();
+        });
+        accepted.add([alice]);
+        await load(bloc);
+
+        await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey2] == 'Alice',
+        );
+        accepted.add([alice, room()]);
+        await bobRequested.future.timeout(const Duration(seconds: 5));
+
+        final cleared = await search(
+          bloc,
+          '',
+          settled: (s) => s.visibleConversations.length == 2,
+        );
+        expect(
+          cleared.visibleConversations.map((c) => c.id),
+          containsAll(['alice', 'room']),
+        );
+
+        bobProfile.complete({
+          _testPubkey3: UserProfile(
+            pubkey: _testPubkey3,
+            displayName: 'Bob',
+            rawData: const {},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+            eventId: _testConversationId1,
+          ),
+        });
+        await pumpEventQueue();
+
+        expect(bloc.state.searchQuery, isEmpty);
+        expect(
+          bloc.state.visibleConversations.map((c) => c.id),
+          containsAll(['alice', 'room']),
+        );
+      });
+
       test('an untitled room is found by the name of the member its row '
           'now shows', () async {
         final blocklist = await blocklistBlocking([_testPubkey2]);
@@ -3908,6 +4570,7 @@ void main() {
             moderation: german.inboxSupportRowTitle,
             formerModeration: german.dmFormerModerationAccountName,
             retiredConversationClosed: german.dmRetiredThreadClosedTitle,
+            noteToSelf: german.dmNoteToSelfName,
           ),
         ),
       );
@@ -4153,6 +4816,29 @@ void main() {
         reason: 'a redundant provider fire must not churn the search',
       );
       expect(bloc.state, equals(before));
+    });
+
+    // The inbox forwards a new repository in the same frame its re-key closes
+    // the old bloc, so the event can run after close(). Mid-search is the
+    // worst case: the handler would also add an event to the closed bloc.
+    test('ignores a repository handed over just before close', () async {
+      _stubStreams(mockDmRepository, accepted: conversations());
+      final bloc = createBloc(withProfiles: false);
+      await load(bloc);
+      bloc.add(const ConversationListSearchQueryChanged('pizza'));
+      await bloc.stream
+          .firstWhere((s) => s.searchQuery == 'pizza')
+          .timeout(settleTimeout);
+      final incoming = _MockProfileRepository();
+      when(
+        incoming.watchVanishedPubkeys,
+      ).thenAnswer((_) => Stream.value(const <String>{}));
+
+      bloc.add(ConversationListProfileRepositoryChanged(incoming));
+      await bloc.close();
+      await pumpEventQueue();
+
+      verifyNever(incoming.watchVanishedPubkeys);
     });
 
     test('matches counterparty display name via ProfileRepository', () async {
@@ -4995,6 +5681,213 @@ void main() {
         );
       },
     );
+
+    Future<ConversationListState> dismissedSlice(ConversationListBloc bloc) {
+      bloc.add(const ConversationListFilterChanged(InboxFilter.dismissed));
+      return bloc.stream.firstWhere((s) => s.filter == InboxFilter.dismissed);
+    }
+
+    for (final (name, peer) in [
+      ('a friend', _testPubkey2),
+      ('Divine Moderation', moderationPubkey),
+    ]) {
+      test(
+        'lists a dismissed chat with $name under Dismissed (#12038)',
+        () async {
+          final id = DmRepository.computeConversationId([_testPubkey1, peer]);
+          final thread = _createConversation(
+            id: id,
+            currentUserHasSent: true,
+            participantPubkeys: [_testPubkey1, peer],
+          ).copyWith(isDismissed: true);
+          _stubStreams(
+            mockDmRepository,
+            accepted: [thread],
+            dismissedIds: Stream.value({id}),
+          );
+          final bloc = createSupportBloc();
+          addTearDown(bloc.close);
+
+          final state = await loadedState(bloc);
+
+          expect(state.visibleConversations, isEmpty);
+          expect(
+            state.pinnedSupport?.conversation.id,
+            peer == moderationPubkey ? isNull : equals(supportId),
+          );
+          expect(
+            (await dismissedSlice(bloc)).visibleConversations.map((c) => c.id),
+            equals([id]),
+          );
+        },
+      );
+    }
+
+    test(
+      'lists a dismissed notice the user never answered there too (#12038)',
+      () async {
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        final notice = _createConversation(
+          id: supportId,
+          participantPubkeys: const [_testPubkey1, moderationPubkey],
+        ).copyWith(isDismissed: true);
+        _stubStreams(
+          mockDmRepository,
+          potentialRequests: [notice],
+          dismissedIds: Stream.value({supportId}),
+        );
+        final bloc = createSupportBloc();
+        addTearDown(bloc.close);
+
+        final state = await loadedState(bloc);
+
+        expect(state.pinnedSupport, isNull);
+        expect(state.dismissedRequestConversations, isEmpty);
+        expect(
+          (await dismissedSlice(bloc)).visibleConversations.map((c) => c.id),
+          equals([supportId]),
+        );
+      },
+    );
+
+    for (final hasBlockedChat in [false, true]) {
+      test(
+        'moves an empty support row to Dismissed and back '
+        '${hasBlockedChat ? 'beside a blocked chat' : 'in an empty inbox'} '
+        '(#12038)',
+        () async {
+          final blocklist = ContentBlocklistRepository();
+          addTearDown(blocklist.dispose);
+          if (hasBlockedChat) await blocklist.blockUser(_testPubkey2);
+          final dismissedIds = BehaviorSubject.seeded({supportId});
+          addTearDown(dismissedIds.close);
+          _stubStreams(
+            mockDmRepository,
+            accepted: [
+              if (hasBlockedChat)
+                _createConversation(
+                  id: _testConversationId2,
+                  currentUserHasSent: true,
+                  participantPubkeys: const [_testPubkey1, _testPubkey2],
+                ),
+            ],
+            dismissedIds: dismissedIds,
+          );
+          final bloc = createSupportBloc(blocklist: blocklist);
+          addTearDown(bloc.close);
+
+          final hidden = await loadedState(bloc);
+
+          expect(hidden.pinnedSupport, isNull);
+          final row = (await dismissedSlice(bloc)).visibleConversations.single;
+          expect(row.id, equals(supportId));
+          expect(row.isDismissed, isTrue);
+
+          dismissedIds.add(const {});
+          await pumpEventQueue();
+
+          expect(bloc.state.pinnedSupport, isNotNull);
+          expect(bloc.state.conversations, isEmpty);
+          // An empty inbox shows no filter buttons, so none may stay selected.
+          expect(
+            bloc.state.filter,
+            equals(hasBlockedChat ? InboxFilter.dismissed : InboxFilter.all),
+          );
+        },
+      );
+    }
+
+    for (final (name, isRead, isBlocked, isMinor, canDismiss) in [
+      ('a read chat', true, false, false, true),
+      ('an unread chat', false, false, false, false),
+      ('no chat yet', null, false, false, true),
+      ('a read chat of a blocked account', true, true, false, true),
+      ('an unread chat of a blocked account', false, true, false, false),
+      ("a protected minor's read chat", true, false, true, false),
+      ('a protected minor with no chat yet', null, false, true, false),
+    ]) {
+      test(
+        '${canDismiss ? 'may' : 'may not'} be dismissed: $name (#12038)',
+        () async {
+          final blocklist = ContentBlocklistRepository();
+          addTearDown(blocklist.dispose);
+          if (isBlocked) await blocklist.blockUser(moderationPubkey);
+          _stubStreams(
+            mockDmRepository,
+            accepted: [
+              if (isRead != null)
+                _createConversation(
+                  id: supportId,
+                  isRead: isRead,
+                  currentUserHasSent: true,
+                  participantPubkeys: const [_testPubkey1, moderationPubkey],
+                ),
+            ],
+          );
+          final bloc = createSupportBloc(
+            blocklist: blocklist,
+            gate: isMinor
+                ? _FakeInboxGate(approved: const {moderationPubkey})
+                : null,
+          );
+          addTearDown(bloc.close);
+
+          final state = await loadedState(bloc);
+
+          expect(state.pinnedSupport?.canDismiss, equals(canDismiss));
+        },
+      );
+    }
+
+    test(
+      'returns to the top once the viewer turns out to be a protected minor '
+      '(#12038)',
+      () async {
+        final gate = _MutableInboxGate(const {
+          moderationPubkey,
+        }, isRestricted: false);
+        _stubStreams(mockDmRepository, dismissedIds: Stream.value({supportId}));
+        final bloc = createSupportBloc(gate: gate);
+        addTearDown(bloc.close);
+        expect((await loadedState(bloc)).pinnedSupport, isNull);
+
+        gate.restrict();
+        await pumpEventQueue();
+
+        expect(bloc.state.pinnedSupport?.canDismiss, isFalse);
+        expect(bloc.state.conversations, isEmpty);
+      },
+    );
+
+    for (final hasChat in [true, false]) {
+      test(
+        'stays pinned for a protected minor who dismissed it '
+        '${hasChat ? 'with' : 'without'} a chat (#12038)',
+        () async {
+          _stubStreams(
+            mockDmRepository,
+            accepted: [
+              if (hasChat)
+                _createConversation(
+                  id: supportId,
+                  currentUserHasSent: true,
+                  participantPubkeys: const [_testPubkey1, moderationPubkey],
+                ).copyWith(isDismissed: true),
+            ],
+            dismissedIds: Stream.value({supportId}),
+          );
+          final bloc = createSupportBloc(
+            gate: _FakeInboxGate(approved: const {moderationPubkey}),
+          );
+          addTearDown(bloc.close);
+
+          final state = await loadedState(bloc);
+
+          expect(state.pinnedSupport?.conversation.id, equals(supportId));
+          expect(state.conversations, isEmpty);
+        },
+      );
+    }
 
     test(
       'absorbs an inbound-only moderation thread out of message requests',

@@ -88,7 +88,11 @@ class ChallengeAppSession {
   late final ChallengeSubmissionRepository submissions;
 
   /// Hints only select permitted read relays; verified definitions still gate UI.
+  ///
+  /// A link without hints, as a challenge sticker's is, keeps the relays already
+  /// known for [coordinate]: without them a cancelled challenge can look open.
   void useLinkHints(String coordinate, List<String> hints) {
+    if (hints.isEmpty) return;
     _challengeRelays[coordinate] = hints;
   }
 

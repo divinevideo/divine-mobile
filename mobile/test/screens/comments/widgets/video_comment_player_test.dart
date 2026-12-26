@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
@@ -27,6 +28,10 @@ void main() {
   // start-playback error path.
   var failNextPlay = false;
 
+  // When true, the native player reports a Mac host that waits for Play.
+  var requiresExplicitPlayback = false;
+  Completer<void>? pendingClips;
+
   void installPlayerChannels(int id) {
     final methodChannel = 'divine_video_player/player_$id';
     final eventChannel = 'divine_video_player/player_$id/events';
@@ -37,6 +42,7 @@ void main() {
         .setMockMethodCallHandler(MethodChannel(methodChannel), (call) async {
           methodCalls.add(call.method);
           if (call.method == 'setClips') {
+            await pendingClips?.future;
             setClipsArguments.add(
               call.arguments! as Map<Object?, Object?>,
             );
@@ -68,6 +74,8 @@ void main() {
     installedMethodChannels.clear();
     installedEventChannels.clear();
     failNextPlay = false;
+    requiresExplicitPlayback = false;
+    pendingClips = null;
     DivineVideoPlayerController.resetIdCounterForTesting();
 
     // The global channel dynamically mocks each per-player channel on `create`,
@@ -81,7 +89,10 @@ void main() {
           if (call.method == 'create') {
             final arguments = call.arguments! as Map<Object?, Object?>;
             installPlayerChannels(arguments['id']! as int);
-            return <String, Object?>{'textureId': 1};
+            return <String, Object?>{
+              'textureId': 1,
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            };
           }
           return null;
         });
@@ -180,6 +191,96 @@ void main() {
   });
 
   group('playback lifecycle', () {
+    for (final explicit in [false, true]) {
+      final hosts = explicit
+          ? const TargetPlatformVariant({TargetPlatform.iOS})
+          : const TargetPlatformVariant({
+              TargetPlatform.iOS,
+              TargetPlatform.android,
+            });
+
+      testWidgets(
+        'an inactive window during playback (explicit Play: $explicit)',
+        (tester) async {
+          requiresExplicitPlayback = explicit;
+          await tester.pumpWidget(buildPlayer());
+          await startPlayback(tester);
+          expect(methodCalls, contains('play'));
+          playerEvents[0]!.add(<Object?, Object?>{'status': 'playing'});
+          await tester.pump();
+          methodCalls.clear();
+
+          // Android can lose window focus without an Activity pause or resume.
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await tester.pump();
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await tester.pump();
+          expect(
+            methodCalls.where((m) => m == 'pause'),
+            hasLength(explicit ? 1 : 0),
+          );
+          expect(methodCalls, isNot(contains('play')));
+        },
+        variant: hosts,
+      );
+
+      for (final completeWhileInactive in [true, false]) {
+        testWidgets(
+          'source loading across an inactive interruption '
+          '(explicit Play: $explicit, '
+          'complete while inactive: $completeWhileInactive)',
+          (tester) async {
+            requiresExplicitPlayback = explicit;
+            pendingClips = Completer<void>();
+            await tester.pumpWidget(buildPlayer());
+            await startPlayback(tester);
+            expect(methodCalls, contains('setClips'));
+            expect(methodCalls, isNot(contains('play')));
+
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.inactive,
+            );
+            if (!completeWhileInactive) {
+              tester.binding.handleAppLifecycleStateChanged(
+                AppLifecycleState.resumed,
+              );
+            }
+            pendingClips!.complete();
+            await tester.pump();
+            expect(
+              methodCalls.where((m) => m == 'play'),
+              hasLength(explicit ? 0 : 1),
+            );
+            expect(
+              DivineVideoPlayerController.liveControllerCount,
+              explicit ? 0 : 1,
+            );
+          },
+          variant: hosts,
+        );
+      }
+    }
+
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      testWidgets('does not finish starting a comment while ${state.name}', (
+        tester,
+      ) async {
+        pendingClips = Completer<void>();
+        await tester.pumpWidget(buildPlayer());
+        await startPlayback(tester);
+        expect(methodCalls, contains('setClips'));
+        tester.binding.handleAppLifecycleStateChanged(state);
+        pendingClips!.complete();
+        await tester.pump();
+        expect(methodCalls, isNot(contains('play')));
+        expect(DivineVideoPlayerController.liveControllerCount, 0);
+      });
+    }
+
     testWidgets('creates and plays a Divine controller when tapped', (
       tester,
     ) async {
@@ -329,6 +430,123 @@ void main() {
       // threshold) while keeping it mounted (a full scroll past the ListView
       // cacheExtent would dispose it instead). The pause must still fire even
       // though state.isPlaying never flipped.
+      await tester.drag(find.byType(Scrollable), const Offset(0, -350));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(methodCalls, contains('pause'));
+    });
+  });
+
+  group('on a Mac host', () {
+    testWidgets('sleep during source loading cancels a pending Play', (
+      tester,
+    ) async {
+      requiresExplicitPlayback = true;
+      pendingClips = Completer<void>();
+      await tester.pumpWidget(buildPlayer());
+      await startPlayback(tester);
+      expect(methodCalls, contains('setClips'));
+      expect(methodCalls, isNot(contains('play')));
+
+      const codec = StandardMethodCodec();
+      for (final foreground in [false, true]) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'divine_video_player',
+              codec.encodeMethodCall(
+                MethodCall('onHostPlaybackForegroundChanged', foreground),
+              ),
+              (_) {},
+            );
+      }
+      pendingClips!.complete();
+      await tester.pump();
+      expect(methodCalls, isNot(contains('play')));
+      expect(DivineVideoPlayerController.liveControllerCount, 0);
+
+      await startPlayback(tester);
+      expect(methodCalls, contains('play'));
+    });
+
+    testWidgets('a tap plays it, and a pause shows only its own control', (
+      tester,
+    ) async {
+      requiresExplicitPlayback = true;
+      await tester.pumpWidget(buildPlayer());
+      await startPlayback(tester);
+      expect(methodCalls, contains('play'));
+
+      playerEvents[0]!.add(<Object?, Object?>{'status': 'playing'});
+      await tester.pump();
+      playerEvents[0]!.add(<Object?, Object?>{
+        'status': 'paused',
+        'isFirstFrameRendered': true,
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is DivineIcon && widget.icon == DivineIconName.play,
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(CenterPlaybackControl), findsNothing);
+    });
+  });
+
+  group('buffering', () {
+    // A stalled clip reports buffering and resumes on its own, so it must be
+    // handled as running.
+    Future<void> playThenBuffer(WidgetTester tester) async {
+      playerEvents[0]!.add(<Object?, Object?>{'status': 'playing'});
+      await tester.pump();
+      playerEvents[0]!.add(<Object?, Object?>{'status': 'buffering'});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('pauses on tap while the clip buffers', (tester) async {
+      await tester.pumpWidget(buildPlayer());
+      await startPlayback(tester);
+      await playThenBuffer(tester);
+
+      methodCalls.clear();
+      await tester.tap(find.byType(VideoCommentPlayer));
+      await tester.pump();
+
+      expect(methodCalls, contains('pause'));
+      expect(methodCalls, isNot(contains('play')));
+    });
+
+    testWidgets('pauses when scrolled offscreen while the clip buffers', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ListView(
+              children: const [
+                SizedBox(
+                  height: 400,
+                  child: VideoCommentPlayer(
+                    videoUrl: 'https://media.divine.video/comment-video.mp4',
+                  ),
+                ),
+                SizedBox(height: 1200),
+              ],
+            ),
+          ),
+        ),
+      );
+      await startPlayback(tester);
+      await playThenBuffer(tester);
+
+      methodCalls.clear();
       await tester.drag(find.byType(Scrollable), const Offset(0, -350));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

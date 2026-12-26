@@ -15,11 +15,16 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/post_live_activity_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Page: bridges Riverpod-provided dependencies into [NotificationSettingsCubit].
@@ -68,6 +73,8 @@ class NotificationSettingsScreen extends ConsumerWidget {
         return cubit;
       },
       child: NotificationSettingsView(
+        showDeliveryChoice: !ref.watch(isProtectedMinorProvider),
+        showDirectMessages: ref.watch(accountPreferenceSyncProvider) != null,
         showNewPosts: ref.watch(
           isFeatureEnabledProvider(FeatureFlag.newPostNotifications),
         ),
@@ -114,9 +121,17 @@ class NotificationSettingsView extends StatelessWidget {
   @visibleForTesting
   const NotificationSettingsView({
     required this.showNewPosts,
+    required this.showDirectMessages,
+    required this.showDeliveryChoice,
     required this.showLiveActivity,
     super.key,
   });
+
+  /// Whether to offer the delivery choice. Hidden for protected minors, whose
+  /// pushes are always summarized.
+  final bool showDeliveryChoice;
+
+  final bool showDirectMessages;
 
   /// Whether to offer the new-post ("bell") toggle. Hidden until the push
   /// service delivers kind 34236, since there is no bell to switch off and
@@ -129,7 +144,7 @@ class NotificationSettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.vineColors.background,
+    backgroundColor: context.vineColors.nav,
     appBar: DiVineAppBar(
       title: context.l10n.notificationSettingsTitle,
       showBackButton: true,
@@ -142,141 +157,233 @@ class NotificationSettingsView extends StatelessWidget {
         ),
       ],
     ),
-    body: BlocListener<NotificationSettingsCubit, NotificationSettingsState>(
-      listenWhen: (previous, current) =>
-          previous.markAllAsReadStatus != current.markAllAsReadStatus,
-      listener: _onMarkAllAsReadStatusChanged,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child:
-              BlocBuilder<NotificationSettingsCubit, NotificationSettingsState>(
-                builder: (context, state) {
-                  final cubit = context.read<NotificationSettingsCubit>();
-                  final prefs = state.preferences;
-                  return ListView(
-                    padding: .fromLTRB(
-                      16,
-                      16,
-                      16,
-                      16 + MediaQuery.viewPaddingOf(context).bottom,
-                    ),
-                    children: [
-                      DivineSectionHeader(
-                        context.l10n.notificationSettingsTypes,
-                        padding: const EdgeInsets.only(bottom: 8),
+    body: RoundedContentPanel(
+      child: BlocListener<NotificationSettingsCubit, NotificationSettingsState>(
+        listenWhen: (previous, current) =>
+            previous.markAllAsReadStatus != current.markAllAsReadStatus,
+        listener: _onMarkAllAsReadStatusChanged,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child:
+                BlocBuilder<
+                  NotificationSettingsCubit,
+                  NotificationSettingsState
+                >(
+                  builder: (context, state) {
+                    final cubit = context.read<NotificationSettingsCubit>();
+                    final prefs = state.preferences;
+                    return SettingsSearchList(
+                      padding: .only(
+                        bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
                       ),
-                      _NotificationCard(
-                        icon: DivineIconName.heart,
-                        iconColor: VineTheme.likeRed,
-                        title: context.l10n.notificationSettingsLikes,
-                        subtitle:
-                            context.l10n.notificationSettingsLikesSubtitle,
-                        value: prefs.likesEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.likesEnabled,
-                          value,
+                      children: [
+                        if (showDeliveryChoice) ...[
+                          DivineSectionHeader(
+                            SettingsSearchItem.notificationSettingsDelivery
+                                .title(context.l10n),
+                          ),
+                          SettingsSearchTarget(
+                            id: SettingsSearchItem
+                                .notificationSettingsDelivery
+                                .name,
+                            child: _DeliveryModePicker(
+                              summarized: prefs.summarizedDeliveryEnabled,
+                              onChanged: (summarized) => cubit.setPreference(
+                                NotificationPreference
+                                    .summarizedDeliveryEnabled,
+                                summarized,
+                              ),
+                            ),
+                          ),
+                        ],
+                        DivineSectionHeader(
+                          context.l10n.notificationSettingsTypes,
                         ),
-                      ),
-                      _NotificationCard(
-                        icon: DivineIconName.chat,
-                        iconColor: VineTheme.commentBlue,
-                        title: context.l10n.notificationSettingsComments,
-                        subtitle:
-                            context.l10n.notificationSettingsCommentsSubtitle,
-                        value: prefs.commentsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.commentsEnabled,
-                          value,
-                        ),
-                      ),
-                      _NotificationCard(
-                        icon: DivineIconName.user,
-                        iconColor: VineTheme.vineGreen,
-                        title: context.l10n.notificationSettingsFollows,
-                        subtitle:
-                            context.l10n.notificationSettingsFollowsSubtitle,
-                        value: prefs.followsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.followsEnabled,
-                          value,
-                        ),
-                      ),
-                      _NotificationCard(
-                        icon: DivineIconName.chat,
-                        iconColor: VineTheme.warning,
-                        title: context.l10n.notificationSettingsMentions,
-                        subtitle:
-                            context.l10n.notificationSettingsMentionsSubtitle,
-                        value: prefs.mentionsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.mentionsEnabled,
-                          value,
-                        ),
-                      ),
-                      _NotificationCard(
-                        icon: DivineIconName.repeat,
-                        iconColor: VineTheme.vineGreenDark,
-                        title: context.l10n.notificationSettingsReposts,
-                        subtitle:
-                            context.l10n.notificationSettingsRepostsSubtitle,
-                        value: prefs.repostsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.repostsEnabled,
-                          value,
-                        ),
-                      ),
-                      if (showNewPosts)
-                        _NotificationCard(
-                          icon: DivineIconName.bellSimple,
-                          iconColor: VineTheme.vineGreen,
-                          title: context.l10n.notificationSettingsNewPosts,
-                          subtitle:
-                              context.l10n.notificationSettingsNewPostsSubtitle,
-                          value: prefs.newPostsEnabled,
-                          onChanged: (value) => cubit.setPreference(
-                            NotificationPreference.newPostsEnabled,
-                            value,
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem.notificationSettingsLikes.name,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.heart,
+                            title: SettingsSearchItem.notificationSettingsLikes
+                                .title(context.l10n),
+                            subtitle:
+                                context.l10n.notificationSettingsLikesSubtitle,
+                            value: prefs.likesEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.likesEnabled,
+                              value,
+                            ),
                           ),
                         ),
-                      _NotificationCard(
-                        icon: DivineIconName.bellSimple,
-                        iconColor: VineTheme.vineGreen,
-                        title: context.l10n.notificationSettingsCampaigns,
-                        subtitle:
-                            context.l10n.notificationSettingsCampaignsSubtitle,
-                        value: prefs.campaignsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.campaignsEnabled,
-                          value,
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsComments
+                              .name,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.chat,
+                            title: SettingsSearchItem
+                                .notificationSettingsComments
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsCommentsSubtitle,
+                            value: prefs.commentsEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.commentsEnabled,
+                              value,
+                            ),
+                          ),
                         ),
-                      ),
-                      if (showLiveActivity) const _LiveActivityCard(),
-                      DivineSectionHeader(
-                        context.l10n.notificationSettingsActions,
-                        padding: const EdgeInsets.only(top: 24, bottom: 8),
-                      ),
-                      _ActionCard(
-                        icon: DivineIconName.checkCircle,
-                        iconColor: VineTheme.vineGreenDark,
-                        title: context.l10n.notificationSettingsMarkAllAsRead,
-                        subtitle: context
-                            .l10n
-                            .notificationSettingsMarkAllAsReadSubtitle,
-                        isBusy:
-                            state.markAllAsReadStatus ==
-                            MarkAllAsReadStatus.inProgress,
-                        onTap: state.canMarkAllAsRead
-                            ? cubit.markAllAsRead
-                            : null,
-                      ),
-                      const SizedBox(height: 24),
-                      const _InfoCard(),
-                    ],
-                  );
-                },
-              ),
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsFollows
+                              .name,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.user,
+                            title: SettingsSearchItem
+                                .notificationSettingsFollows
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsFollowsSubtitle,
+                            value: prefs.followsEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.followsEnabled,
+                              value,
+                            ),
+                          ),
+                        ),
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsMentions
+                              .name,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.chat,
+                            title: SettingsSearchItem
+                                .notificationSettingsMentions
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsMentionsSubtitle,
+                            value: prefs.mentionsEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.mentionsEnabled,
+                              value,
+                            ),
+                          ),
+                        ),
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsReposts
+                              .name,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.repeat,
+                            title: SettingsSearchItem
+                                .notificationSettingsReposts
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsRepostsSubtitle,
+                            value: prefs.repostsEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.repostsEnabled,
+                              value,
+                            ),
+                          ),
+                        ),
+                        if (showDirectMessages)
+                          SettingsSearchTarget(
+                            id: SettingsSearchItem
+                                .notificationSettingsDirectMessages
+                                .name,
+                            child: DivineSwitchTile(
+                              leadingIcon: DivineIconName.envelopeSimple,
+                              title: SettingsSearchItem
+                                  .notificationSettingsDirectMessages
+                                  .title(context.l10n),
+                              subtitle: context
+                                  .l10n
+                                  .notificationSettingsDirectMessagesSubtitle,
+                              value: prefs.directMessagesEnabled,
+                              onChanged: (value) => cubit.setPreference(
+                                NotificationPreference.directMessagesEnabled,
+                                value,
+                              ),
+                            ),
+                          ),
+                        if (showNewPosts)
+                          SettingsSearchTarget(
+                            id: SettingsSearchItem
+                                .notificationSettingsNewPosts
+                                .name,
+                            child: DivineSwitchTile(
+                              leadingIcon: DivineIconName.bellSimple,
+                              title: SettingsSearchItem
+                                  .notificationSettingsNewPosts
+                                  .title(context.l10n),
+                              subtitle: context
+                                  .l10n
+                                  .notificationSettingsNewPostsSubtitle,
+                              value: prefs.newPostsEnabled,
+                              onChanged: (value) => cubit.setPreference(
+                                NotificationPreference.newPostsEnabled,
+                                value,
+                              ),
+                            ),
+                          ),
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsCampaigns
+                              .name,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.bellSimple,
+                            title: SettingsSearchItem
+                                .notificationSettingsCampaigns
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsCampaignsSubtitle,
+                            value: prefs.campaignsEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.campaignsEnabled,
+                              value,
+                            ),
+                          ),
+                        ),
+                        if (showLiveActivity) const _LiveActivityTile(),
+                        DivineSectionHeader(
+                          context.l10n.notificationSettingsActions,
+                        ),
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsMarkAllAsRead
+                              .name,
+                          child: _ActionCard(
+                            icon: DivineIconName.checkCircle,
+                            title: SettingsSearchItem
+                                .notificationSettingsMarkAllAsRead
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsMarkAllAsReadSubtitle,
+                            isBusy:
+                                state.markAllAsReadStatus ==
+                                MarkAllAsReadStatus.inProgress,
+                            onTap: state.canMarkAllAsRead
+                                ? cubit.markAllAsRead
+                                : null,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 24, 16, 0),
+                          child: _InfoCard(),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+          ),
         ),
       ),
     ),
@@ -315,75 +422,93 @@ class NotificationSettingsView extends StatelessWidget {
   }
 }
 
-class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.value,
+/// Instant or summarized push delivery, as a single-select pair of rows.
+///
+/// Tapping the chosen row does nothing: saving an unchanged choice would
+/// still sign and publish a new preferences event.
+class _DeliveryModePicker extends StatelessWidget {
+  const _DeliveryModePicker({
+    required this.summarized,
     required this.onChanged,
   });
 
-  final DivineIconName icon;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final bool value;
+  /// Whether the summarized mode is the chosen one.
+  final bool summarized;
+
+  /// Called with `true` when summarized is picked, `false` for instant.
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: context.vineColors.card,
-    margin: const EdgeInsets.only(bottom: 8),
-    clipBehavior: .hardEdge,
-    child: DivineSwitchTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: DivineIcon(icon: icon, color: iconColor),
+  Widget build(BuildContext context) => Column(
+    children: [
+      _DeliveryModeRow(
+        icon: DivineIconName.lightning,
+        title: context.l10n.notificationSettingsDeliveryInstant,
+        subtitle: context.l10n.notificationSettingsDeliveryInstantSubtitle,
+        isSelected: !summarized,
+        onTap: () {
+          if (summarized) onChanged(false);
+        },
       ),
-      title: title,
-      subtitle: subtitle,
-      value: value,
-      onChanged: onChanged,
+      _DeliveryModeRow(
+        icon: DivineIconName.clockCountdown,
+        title: context.l10n.notificationSettingsDeliverySummarized,
+        subtitle: context.l10n.notificationSettingsDeliverySummarizedSubtitle,
+        isSelected: summarized,
+        onTap: () {
+          if (!summarized) onChanged(true);
+        },
+      ),
+    ],
+  );
+}
+
+class _DeliveryModeRow extends StatelessWidget {
+  const _DeliveryModeRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final DivineIconName icon;
+  final String title;
+  final String subtitle;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: isSelected,
+      child: DivineSelectableRow(
+        leadingIcon: icon,
+        title: title,
+        subtitle: subtitle,
+        isSelected: isSelected,
+        onTap: onTap,
+      ),
     ),
   );
 }
 
-class _LiveActivityCard extends StatelessWidget {
-  const _LiveActivityCard();
+class _LiveActivityTile extends StatelessWidget {
+  const _LiveActivityTile();
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<PostLiveActivitySettingsCubit>().state;
     final cubit = context.read<PostLiveActivitySettingsCubit>();
-    return Card(
-      color: context.vineColors.card,
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: .hardEdge,
-      child: DivineSwitchTile(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: VineTheme.vineGreen.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const DivineIcon(
-            icon: DivineIconName.lockSimple,
-            color: VineTheme.vineGreen,
-          ),
-        ),
-        title: context.l10n.notificationSettingsLiveActivityTitle,
-        subtitle: state.systemEnabled
-            ? context.l10n.notificationSettingsLiveActivitySubtitle
-            : context.l10n.notificationSettingsLiveActivityUnavailable,
-        value: state.effectivelyOn,
-        onChanged: state.systemEnabled ? cubit.setToggleOn : null,
-      ),
+    return DivineSwitchTile(
+      leadingIcon: DivineIconName.lockSimple,
+      title: context.l10n.notificationSettingsLiveActivityTitle,
+      subtitle: state.systemEnabled
+          ? context.l10n.notificationSettingsLiveActivitySubtitle
+          : context.l10n.notificationSettingsLiveActivityUnavailable,
+      value: state.effectivelyOn,
+      onChanged: state.systemEnabled ? cubit.setToggleOn : null,
     );
   }
 }
@@ -391,7 +516,6 @@ class _LiveActivityCard extends StatelessWidget {
 class _ActionCard extends StatelessWidget {
   const _ActionCard({
     required this.icon,
-    required this.iconColor,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -399,7 +523,6 @@ class _ActionCard extends StatelessWidget {
   });
 
   final DivineIconName icon;
-  final Color iconColor;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
@@ -408,44 +531,30 @@ class _ActionCard extends StatelessWidget {
   final bool isBusy;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: context.vineColors.card,
-    margin: const EdgeInsets.only(bottom: 8),
-    clipBehavior: .hardEdge,
-    child: ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: DivineIcon(icon: icon, color: iconColor),
-      ),
-      title: Text(
-        title,
-        style: VineTheme.labelLargeFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
-      ),
-      trailing: isBusy
-          ? SizedBox.square(
-              dimension: DivineIcon.scaleSize(context, 24),
-              child: DivineCircularProgressIndicator(
-                strokeWidth: 2,
-                semanticsLabel: context.l10n.commonLoading,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  VineTheme.primary,
-                ),
-              ),
-            )
-          : const DivineIcon(
-              icon: DivineIconName.caretRight,
-              color: VineTheme.primary,
-            ),
-      onTap: onTap,
+  Widget build(BuildContext context) => DivineListItem(
+    leading: DivineIcon(
+      icon: icon,
+      color: context.vineColors.onSurfaceVariant,
     ),
+    title: title,
+    subtitle: subtitle,
+    trailing: isBusy
+        ? SizedBox.square(
+            dimension: DivineIcon.scaleSize(context, 24),
+            child: DivineCircularProgressIndicator(
+              strokeWidth: 2,
+              semanticsLabel: context.l10n.commonLoading,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                context.vineColors.accentBrand,
+              ),
+            ),
+          )
+        : DivineIcon(
+            icon: DivineIconName.caretRight,
+            color: context.vineColors.accentBrand,
+          ),
+    enabled: onTap != null,
+    onTap: onTap,
   );
 }
 

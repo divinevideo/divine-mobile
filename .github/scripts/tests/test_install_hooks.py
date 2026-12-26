@@ -44,6 +44,9 @@ class InstallHooksTest(unittest.TestCase):
         (self.root / "scripts" / "hooks").mkdir(parents=True)
         (self.root / "mobile").mkdir()
         (self.root / "mobile" / ".gitkeep").touch()
+        filter_path = Path("mobile/scripts/lib/dart_code_only.awk")
+        (self.root / filter_path).parent.mkdir(parents=True)
+        shutil.copy(REPO_ROOT / filter_path, self.root / filter_path)
         shutil.copy(INSTALLER, self.root / "scripts" / "install-hooks.sh")
         for name in HOOKS:
             self.write_tracked_hook(name, fake_hook(f"main-{name}"))
@@ -271,16 +274,283 @@ class InstallHooksTest(unittest.TestCase):
 
     def test_real_tracked_hooks_pass_when_there_is_nothing_to_check(self):
         # The repo's actual hooks, through the shim: pre-commit with nothing
-        # staged and pre-push with no Dart changes both finish cleanly.
+        # staged and pre-push with no Dart changes need no Flutter test cache.
         for name in HOOKS:
             shutil.copy(TRACKED_HOOKS / name, self.root / "scripts" / "hooks" / name)
         self.commit_all("real hooks")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        unavailable_cache = Path(self._tmp.name) / "unavailable-cache"
+        unavailable_cache.touch()
+        self.env["XDG_CACHE_HOME"] = str(unavailable_cache)
         self.install()
 
         for name in HOOKS:
             with self.subTest(hook=name):
                 result = self.run_hook(name)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_pre_push_scopes_tmpdir_to_flutter_tests(self):
+        shutil.copy(TRACKED_HOOKS / "pre-push", self.root / "scripts" / "hooks")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for path in ("lib/l10n/app_en.arb", "test/example_test.dart"):
+            fixture = self.root / "mobile" / path
+            fixture.parent.mkdir(parents=True)
+            fixture.touch()
+        self.commit_all("changed ARB and Dart files")
+
+        cache = Path(self._tmp.name) / "cache root"
+        system_tmp = Path(self._tmp.name) / "system temp"
+        system_tmp.mkdir()
+        self.env.update(XDG_CACHE_HOME=str(cache), TMPDIR=str(system_tmp))
+        mise = self.bin / "mise"
+        mise.write_text(
+            '#!/bin/sh\n'
+            '[ -d "$TMPDIR" ] || exit 1\n'
+            'printf "mise %s uses %s\\n" "$*" "$TMPDIR"\n'
+        )
+        self.install()
+
+        result = self.run_hook("pre-push")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = [line for line in result.stdout.splitlines() if line.startswith("mise ")]
+        test_tmp = cache / "divine-flutter-tmp"
+        self.assertEqual(
+            calls,
+            [
+                f"mise exec -- flutter test test/l10n/arb_consistency_test.dart uses {test_tmp}",
+                f"mise exec -- flutter analyze lib test integration_test uses {system_tmp}",
+                "mise exec -- flutter test --exclude-tags integration "
+                f"test/example_test.dart uses {test_tmp}",
+            ],
+        )
+
+    def commit_test_files(self, *paths):
+        shutil.copy(TRACKED_HOOKS / "pre-push", self.root / "scripts" / "hooks")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for path in paths:
+            fixture = self.root / "mobile" / path
+            fixture.parent.mkdir(parents=True, exist_ok=True)
+            fixture.touch()
+        self.commit_all("changed test files")
+        self.env["XDG_CACHE_HOME"] = str(Path(self._tmp.name) / "cache")
+        self.install()
+
+    def push_test_runs(self, failing_dir="", status=1):
+        # Replaces `mise`: every call passes except `flutter test`, which prints
+        # the directory it runs in and exits with status there when that is
+        # failing_dir.
+        (self.bin / "mise").write_text(
+            "#!/bin/sh\n"
+            'case "$*" in *"flutter test"*) ;; *) exit 0 ;; esac\n'
+            'echo "tests in ${PWD##*/}: $*"\n'
+            f'[ "${{PWD##*/}}" != "{failing_dir}" ] || exit {status}\n'
+        )
+        result = self.run_hook("pre-push")
+        runs = [line for line in result.stdout.splitlines() if line.startswith("tests in ")]
+        return result, runs
+
+    def test_pre_push_runs_package_tests_from_inside_each_package(self):
+        self.commit_test_files(
+            "test/example_test.dart",
+            "packages/alpha/test/a_test.dart",
+            "packages/alpha/test/src/b_test.dart",
+            "packages/alpha_beta/test/c_test.dart",
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        command = "exec -- flutter test --exclude-tags integration"
+        self.assertEqual(
+            runs,
+            [
+                f"tests in mobile: {command} test/example_test.dart",
+                f"tests in alpha: {command} test/a_test.dart test/src/b_test.dart",
+                f"tests in alpha_beta: {command} test/c_test.dart",
+            ],
+        )
+
+    def test_pre_push_skips_the_app_run_when_only_a_package_changed(self):
+        self.commit_test_files("packages/alpha/test/a_test.dart")
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in alpha: exec -- flutter test --exclude-tags integration "
+                "test/a_test.dart"
+            ],
+        )
+
+    def test_pre_push_blocks_when_any_test_run_fails(self):
+        self.commit_test_files(
+            "test/example_test.dart",
+            "packages/alpha/test/a_test.dart",
+            "packages/beta/test/b_test.dart",
+        )
+
+        # A later run that passes must not hide an earlier failure.
+        for failing_dir in ("mobile", "alpha", "beta"):
+            with self.subTest(failing_dir=failing_dir):
+                result, runs = self.push_test_runs(failing_dir)
+
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(len(runs), 3)
+
+    def test_pre_push_leaves_out_integration_tagged_files(self):
+        tagged = ("test/manual/a_test.dart", "packages/alpha/test/b_test.dart")
+        self.commit_test_files(*tagged, "packages/alpha/test/c_test.dart")
+        for path in tagged:
+            (self.root / "mobile" / path).write_text("@Tags(['integration'])\nlibrary;\n")
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in alpha: exec -- flutter test --exclude-tags integration "
+                "test/c_test.dart"
+            ],
+        )
+        for skipped in ("test/manual/a_test.dart", "test/b_test.dart"):
+            self.assertIn(f"Skipping integration-tagged {skipped}", result.stdout)
+
+    def test_pre_push_recognizes_multiline_integration_annotations(self):
+        path = "packages/alpha/test/a_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            '@Tags([\n  "skip_very_good_optimization",\n  "integration",\n])\nlibrary;\n'
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(runs, [])
+
+    def test_pre_push_runs_files_tagged_without_integration(self):
+        path = "test/schema_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "@Tags(['skip_very_good_optimization'])\nlibrary;\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/schema_test.dart"
+            ],
+        )
+
+    def test_pre_push_runs_files_whose_tag_only_contains_integration(self):
+        # Dart joins adjacent string literals, so these tags are
+        # `integration_smoke` and `smoke_integration`.
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        for tags in ("'integration' '_smoke'", "'smoke_' 'integration'"):
+            with self.subTest(tags=tags):
+                (self.root / "mobile" / path).write_text(
+                    f"@Tags([{tags}])\nlibrary;\n"
+                )
+
+                result, runs = self.push_test_runs()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(
+                    runs,
+                    [
+                        "tests in mobile: exec -- flutter test --exclude-tags "
+                        "integration test/example_test.dart"
+                    ],
+                )
+
+    def test_pre_push_leaves_out_files_tagged_with_a_raw_integration_string(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "@Tags(['skip_very_good_optimization', r'integration'])\nlibrary;\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(runs, [])
+
+    def test_pre_push_leaves_out_files_tagged_with_a_triple_quoted_integration_string(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        for tag in (
+            "'''integration'''",
+            '"""integration"""',
+            "r'''integration'''",
+            'r"""integration"""',
+        ):
+            with self.subTest(tag=tag):
+                (self.root / "mobile" / path).write_text(
+                    f"@Tags(['skip_very_good_optimization', {tag}])\nlibrary;\n"
+                )
+
+                result, runs = self.push_test_runs()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(runs, [])
+
+    def test_pre_push_runs_files_whose_integration_tag_is_not_on_the_first_directive(self):
+        # package:test reads suite tags from the first directive only, so this
+        # file's tests run under --exclude-tags integration.
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "import 'package:test/test.dart';\n"
+            "@Tags(['integration'])\n"
+            "import 'dart:io';\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/example_test.dart"
+            ],
+        )
+
+    def test_pre_push_runs_tests_containing_integration_tag_examples(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "const example = \"\"\"\n@Tags(['integration'])\nlibrary;\n\"\"\";\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/example_test.dart"
+            ],
+        )
+
+    def test_pre_push_blocks_when_a_run_ends_without_finishing_a_test(self):
+        # `flutter test` exits 79 both for "no tests ran" and for a crash.
+        self.commit_test_files("test/example_test.dart", "packages/alpha/test/a_test.dart")
+
+        for failing_dir in ("mobile", "alpha"):
+            with self.subTest(failing_dir=failing_dir):
+                result, _ = self.push_test_runs(failing_dir, status=79)
+
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

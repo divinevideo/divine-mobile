@@ -112,13 +112,61 @@ void main() {
       final closureNotice = sideEffects.child as AgeReviewClosureLaunchNotice;
       // The retap cubits wrap AppShell so the bottom nav and the home and
       // profile branches share one instance of each (see shell.dart).
-      expect(closureNotice.child, isA<BlocProvider<HomeFeedRetapCubit>>());
-      final retapProvider =
-          closureNotice.child as BlocProvider<HomeFeedRetapCubit>;
-      expect(retapProvider.child, isA<BlocProvider<ProfileTabRetapCubit>>());
-      final profileRetapProvider =
-          retapProvider.child! as BlocProvider<ProfileTabRetapCubit>;
-      expect(profileRetapProvider.child, isA<AppShell>());
+      expect(closureNotice.child, isA<ShellRetapScope>());
+      final retapScope = closureNotice.child as ShellRetapScope;
+      expect(retapScope.child, isA<AppShell>());
+    });
+  });
+
+  group(ShellRetapScope, () {
+    testWidgets('creates its own cubits where nothing above provides them', (
+      tester,
+    ) async {
+      late BuildContext below;
+      await tester.pumpWidget(
+        ShellRetapScope(
+          child: Builder(
+            builder: (context) {
+              below = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(below.read<HomeFeedRetapCubit>(), isNotNull);
+      expect(below.read<ProfileTabRetapCubit>(), isNotNull);
+    });
+
+    testWidgets('reuses the cubits provided above the navigator, so the '
+        'desktop rail and the tabs signal through the same ones', (
+      tester,
+    ) async {
+      final homeRetap = HomeFeedRetapCubit();
+      final profileRetap = ProfileTabRetapCubit();
+      addTearDown(homeRetap.close);
+      addTearDown(profileRetap.close);
+      late BuildContext below;
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<HomeFeedRetapCubit>.value(value: homeRetap),
+            BlocProvider<ProfileTabRetapCubit>.value(value: profileRetap),
+          ],
+          child: ShellRetapScope(
+            child: Builder(
+              builder: (context) {
+                below = context;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(below.read<HomeFeedRetapCubit>(), same(homeRetap));
+      expect(below.read<ProfileTabRetapCubit>(), same(profileRetap));
     });
   });
 }

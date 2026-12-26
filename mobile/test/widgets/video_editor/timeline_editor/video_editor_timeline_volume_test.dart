@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for VideoEditorTimelineVolume.
 // ABOUTME: Covers clip/custom-audio rendering and volume interactions.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,6 +125,36 @@ void main() {
 
       expect(clipBloc.state.clips.first.volume, 0.0);
       expect(clipBloc.state.clipsVolumeRevision, 1);
+    });
+
+    testWidgets('wipes the muted speaker in along its slash', (tester) async {
+      clipBloc.add(ClipEditorInitialized([_createTestClip(id: 'clip-a')]));
+      await tester.pumpWidget(buildWidget());
+      await tester.pump();
+
+      Finder speaker(DivineIconName icon) => find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == icon,
+      );
+      final wipe = find.descendant(
+        of: find.byType(DivineIconSwap),
+        matching: find.byType(ClipPath),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Clip 1'));
+      await tester.pump();
+      await tester.pump(DivineIconSwap.duration * 0.25);
+
+      expect(speaker(.speakerHigh), findsOneWidget);
+      expect(
+        find.ancestor(of: speaker(.speakerSimpleSlash), matching: wipe),
+        findsOneWidget,
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(speaker(.speakerHigh), findsNothing);
+      expect(speaker(.speakerSimpleSlash), findsOneWidget);
+      expect(wipe, findsNothing);
     });
 
     group('vertical drag', () {

@@ -3,26 +3,34 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
+import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+
+const _pubkey =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 void main() {
   group(MoreSheetContent, () {
     Future<void> pumpSheet(
       WidgetTester tester, {
+      String userIdHex = _pubkey,
       bool isBlocked = false,
+      bool showReport = false,
     }) async {
       await tester.pumpWidget(
         testMaterialApp(
           home: Scaffold(
             body: MoreSheetContent(
-              userIdHex: 'a' * 64,
+              userIdHex: userIdHex,
               displayName: 'Ada',
               isFollowing: true,
               isBlocked: isBlocked,
+              showReport: showReport,
             ),
           ),
         ),
@@ -44,6 +52,48 @@ void main() {
 
         expect(find.byType(MoreSheetMenu), findsOneWidget);
       });
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final report = l10n.profileReportDisplayName('Ada');
+      final block = l10n.profileBlockDisplayName('Ada');
+      final unblock = l10n.profileUnblockDisplayName('Ada');
+      for (final (name, pubkey, isBlocked, offered) in [
+        ('the moderation account', kModerationPubkeyHex, false, <String>[]),
+        (
+          'the moderation account once blocked',
+          kModerationPubkeyHex,
+          true,
+          [unblock],
+        ),
+        (
+          'a retired moderation account',
+          kLegacyModerationPubkeys.first,
+          false,
+          [report, block],
+        ),
+      ]) {
+        testWidgets(
+          '${offered.isEmpty ? 'neither Report nor Block' : offered.join(', ')}'
+          ' for $name (#7381)',
+          (tester) async {
+            await pumpSheet(
+              tester,
+              userIdHex: pubkey,
+              isBlocked: isBlocked,
+              showReport: true,
+            );
+
+            expect(
+              [
+                report,
+                block,
+                unblock,
+              ].where((label) => find.text(label).evaluate().isNotEmpty),
+              equals(offered),
+            );
+          },
+        );
+      }
     });
 
     group('block transition', () {
@@ -104,6 +154,48 @@ void main() {
           findsOneWidget,
           reason: 'no progress has been made, so nothing may have swapped',
         );
+      });
+    });
+
+    group('award badge', () {
+      testWidgets('pops with ${MoreSheetResult.awardBadge}', (tester) async {
+        MoreSheetResult? result;
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    result = await Navigator.of(context).push(
+                      MaterialPageRoute<MoreSheetResult>(
+                        builder: (_) => const Scaffold(
+                          body: MoreSheetContent(
+                            userIdHex: _pubkey,
+                            displayName: 'Ada',
+                            isFollowing: false,
+                            isBlocked: false,
+                            showAwardBadge: true,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(MoreSheetContent)),
+        );
+        await tester.tap(find.text(l10n.profileAwardBadgeDisplayName('Ada')));
+        await tester.pumpAndSettle();
+
+        expect(result, equals(MoreSheetResult.awardBadge));
       });
     });
 

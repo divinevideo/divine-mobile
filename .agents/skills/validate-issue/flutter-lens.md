@@ -1,8 +1,9 @@
 # Flutter and Dart lens
 
 Facts here come from the SDK source pinned at the time (Flutter 3.47.2,
-Dart 3.13.2; `mobile/mise.toml` now pins 3.47.9 with Dart 3.13.7, on which
-the §3 and §4 recipes were re-run against an iOS 27.2 simulator on 2026-11-11),
+Dart 3.13.2; the §3 and §4 recipes were re-run on Flutter 3.47.9 with
+Dart 3.13.7 against an iOS 27.2 simulator on 2026-11-11, and not since
+`mobile/mise.toml` moved to 3.50.3),
 `origin/main`, runs on a developer Mac in October 2026, and on 2026-11-02 a
 headless `flutter-tester`, an iOS 27.0 simulator and a USB iPhone on iOS 27.0.1.
 iOS build traps are
@@ -21,12 +22,14 @@ with other agent sessions on the same Mac.
 - `mise run e2e_test` and `local_stack/profile.sh` pick their own Android device: `ANDROID_SERIAL` if set, else the first emulator, else the first device `adb devices` lists. They then clear its logcat and install the app, and a patrol suite uninstalls it afterwards unless `PATROL_NO_UNINSTALL=true`. `mise run local_install` runs `adb install` with no serial at all. So with a phone attached, start an emulator first unless the phone is yours to use: `mise run emulator` in its own terminal (it does not return), then set `ANDROID_SERIAL` to the `emulator-<port>` serial `adb devices` shows.
 - **Delegated agents** (reviewers, helpers) run only commands that stay on the host: analyze, format, `pub get`, code generation, the guards, `flutter devices`, `flutter test` or `dart test` on files under `test/` outside `test/manual/` and not tagged `integration`, the stubbed `mise run test_local_stack_scripts`, and read-only views of the stack: `mise run local_status`, `docker compose -f local_stack/docker-compose.yml ps` or `logs --tail=<n>`.
 - **They never run** anything that selects, installs on, launches on, boots, erases or attaches to a device, simulator or emulator, or that starts, stops, resets or attaches to the local stack or a running app:
-  - `integration_test/` suites, the acceptance tests in `test/manual/`, every `flutter` command that targets a device, and this skill's `scripts/flutter-machine.sh` (§3);
-  - the dart MCP `vm_service`, `dtd`, `get_runtime_errors`, `hot_reload`, `hot_restart`, `widget_inspector` and `flutter_driver_command` tools, and `websocat` on a VM service;
+  - `integration_test/` suites (except through the command below), the acceptance tests in `test/manual/`, every `flutter` command that targets a device, and this skill's `scripts/flutter-machine.sh` (§3);
+  - the dart MCP `vm_service`, `dtd`, `get_runtime_errors`, `hot_reload`, `hot_restart`, `widget_inspector`, `flutter_driver_command`, `launch_app` and `stop_app` tools, and `websocat` on a VM service;
   - `patrol`, `maestro`, `idb`, `xcodebuild test`, the `mise run e2e_test` and `emulator*` tasks, and every `local_*` task except `local_status` and `local_build`;
   - `test_local_name_server` (it starts its own Compose project), `local_stack/` scripts other than its stubbed `test_*_scripts.sh` checks, and `docker compose up` and `down`;
-  - any `adb`, `devicectl` or `simctl` command other than listing devices.
-- State this in every brief you write, and run device work yourself. Host commands can still lower the generated iOS Swift package floor (`.claude/rules/ios_build_troubleshooting.md`, Cause 3), so check it before your next device build.
+  - any `adb`, `devicectl` or `simctl` command other than listing devices, the Gradle `install*` and `connected*` tasks, the fastlane screenshot lanes, and `mobile/clear_cache.sh`, which deletes Divine's data from every simulator.
+- **The one exception:** `mobile/scripts/agent_sim_test.sh integration_test/<suite>`, run from the delegate's own worktree, in the background. The delegate waits for the result before it reports: a build takes minutes, and it may have to queue. The command clones an iOS simulator for that run, lets one build at a time through, runs the suite and deletes the clone. It refuses Patrol suites, suites that need the local stack, a video server or a link opened by hand, and suites that start the real app against production; those stay with the main session. It needs a `divine-agent-template` simulator, which the main session makes once per Mac with `--make-template <udid>`, from a shut-down simulator that has finished its first-boot downloads and that nobody has signed in on.
+- In Claude Code, `.claude/hooks/agent-device-guard.sh` denies the usual forms of these commands to subagents. It is no sandbox: a form it misses is still forbidden. Codex has no such hook, so there the brief is the only guard.
+- Put both lists and the exception in every brief you write, and run other device work yourself. Host commands can still lower the generated iOS Swift package floor (`.claude/rules/ios_build_troubleshooting.md`, Cause 3), so check it before your next device build.
 - A debug run replaces the installed Divine Staging build, and its data may not survive. That is an ask-the-user item. On the iPhone the Keychain account survived and the app came back signed in as the existing account. Afterwards the phone holds a debug build, which Flutter says does not launch from the home screen on iOS 14 and later, so reinstall the TestFlight build to use the app on its own again.
 - One simulator per session, named by UDID in every note.
 
@@ -45,7 +48,8 @@ The device steps below are written for iOS; §5b has Android, macOS and web.
 - A TestFlight or App Store report is a release report. A debug repro proves the logic; say so, and name what differs: asserts that throw in debug and are skipped in release, `kDebugMode` branches, JIT timing, default log level.
 - Performance claims are measured in profile, median of several runs. Debug numbers are not evidence.
 - Profile and release install over the user's production app. Ask first.
-- Debug needs `--dart-define=DEFAULT_ENV=STAGING` (or `LOCAL`), otherwise the staging bundle talks to production.
+- Use `--dart-define=DEFAULT_ENV=LOCAL` for local debugging. The debug bundle ID is independent of the backend. The build defaults to production if the define is omitted, and a saved environment overrides the build default. Verify the active environment before signing in.
+- Staging may no longer run: on 2026-11-24 `wss://relay.staging.divine.video` timed out on TCP 443 while the same `nak req` reached `relay.divine.video`, and `mobile/lib/models/environment_config.dart` says staging and POC no longer run. Probe it before you plan on it (`nak req -k 0 -l 1 wss://relay.staging.divine.video </dev/null`). Without staging or Docker, `nak serve --port 47777 </dev/null` is LOCAL's relay: a `DEFAULT_ENV=LOCAL` build signs in, follows, publishes and receives DMs against it, while the Funnelcake REST calls seen answered 404, so feeds, counts and notifications fail (#7684, iOS 27.2 simulator, debug).
 
 ## 2. See every log, not two categories of seven
 
@@ -90,7 +94,7 @@ directory. In a fresh worktree run `mise trust` in `mobile/` once first, or
 
 ```bash
 FM="bash <skill dir>/scripts/flutter-machine.sh"; RUN=<scratch>/run1
-$FM start $RUN <repo>/mobile <device-id> --dart-define=DEFAULT_ENV=STAGING \
+$FM start $RUN <repo>/mobile <device-id> --dart-define=DEFAULT_ENV=LOCAL \
     --dart-define=LOG_CATEGORIES=RELAY,VIDEO,UI,AUTH,STORAGE,API,SYSTEM \
     --dart-define=LOG_LEVEL=verbose
 $FM wait $RUN                          # prints appId, wsUri (VM service), dtdUri
@@ -152,7 +156,7 @@ recipe, run against a debug app (VM service protocol 4.21):
 WS=<wsUri>
 rpc() { jq -nc --arg m "$1" --argjson p "$2" '{jsonrpc: "2.0", id: 1, method: $m, params: $p}' \
   | perl -e 'alarm 20; exec @ARGV' websocat -n1 -B 50000000 "$WS"; }
-ISO=$(rpc getVM '{}' | jq -r '.result.isolates[0].id')
+ISO=$(rpc getVM '{}' | jq -r '.result.isolates[] | select(.name == "main") | .id')
 LIB=$(rpc getIsolate "$(jq -nc --arg i "$ISO" '{isolateId: $i}')" \
   | jq -r '.result.libraries[] | select(.uri | test("like_action_button.dart$")) | .id')
 ev() { rpc evaluate "$(jq -nc --arg i "$ISO" --arg t "$LIB" --arg e "$1" '{isolateId: $i, targetId: $t, expression: $e}')" \
@@ -166,6 +170,7 @@ ev 'WidgetsBinding.instance.rootElement?.widget.runtimeType.toString()'
 - It cannot await: a `Future` comes back as `Instance of 'Future<…>'`. Use `.then((v) => Log.info('PROBE $v'))` and read the log.
 - A returned string is cut at about 135 characters. Log long values instead of returning them.
 - Object ids from one `evaluate` expire quickly; do the whole probe in one call rather than chaining ids.
+- Evaluate in the isolate named `main`. The app runs other isolates too, and `isolates[0]` was one of them on an Android emulator (debug, 2026-11-22): every `evaluate` there came back `UnhandledException`, because the libraries and bindings the probe needs live in `main`.
 - `evaluate` can land mid-frame: the VM services it as an interrupt, even inside `drawFrame`. Run every probe that reads layout or hit-testing, and every one that changes anything (typing, taps, focus, navigation, `emit`), inside a post-frame callback, and report through `Log.info`. `addPostFrameCallback` does not request a frame, so follow it with `WidgetsBinding.instance.ensureVisualUpdate()`: a still screen draws none, and the probe would wait for whatever draws next. A write that lands mid-frame can corrupt the rest of the run (below).
 - The call hangs while the app is backgrounded or the phone is locked (hence the `alarm`). Foreground the app with `devicectl device process launch` first. A backgrounded app also tears down its route subtree, so a widget walk finds nothing.
 
@@ -203,8 +208,8 @@ Traps that make a probe lie:
 **Android.** Debug builds are `co.openvine.app.staging` and release is `co.openvine.app` (`mobile/android/app/build.gradle.kts`); setup is in `mobile/docs/ANDROID_LOCAL_SETUP.md`.
 
 - Name the device: `adb devices`, then `ANDROID_SERIAL=<serial>` for `adb` and the `mise run` tasks, and `-d <serial>` for every `flutter` command (§0 says why a phone beside an emulator gets picked).
-- The helper works unchanged: `$FM start $RUN <repo>/mobile <serial> --dart-define=DEFAULT_ENV=STAGING …`. `flutter run` forwards the VM service port to the host, so the `wsUri` from `wait` works with `websocat` as in §4.
-- `flutter run` can stop before it builds: "The Java version used for the build is 25.0.4, which is incompatible with Gradle 8.14". Flutter takes Android Studio's bundled JDK before `JAVA_HOME` (`flutter doctor -v` names it), and the repo builds on 17 (`mobile/mise.toml`). `flutter config --jdk-dir=<JDK 17>` fixes it but is a global setting, so ask first. Without it, build with Gradle and let the helper install the result: in `mobile/android`, `JAVA_HOME=<mise JDK 17> FLUTTER_ROOT=<flutter sdk> ./gradlew assembleDebug -Ptarget=lib/main.dart -Ptarget-platform=android-arm64 -Pdart-defines=$(printf 'DEFAULT_ENV=STAGING' | base64)` (1 m 52 s in a worktree that had never built Android), then `$FM start … --use-application-binary=<repo>/mobile/build/app/outputs/flutter-apk/app-debug.apk`. The app then talked to staging.
+- On an emulator, use `$FM start $RUN <repo>/mobile <serial> --dart-define=DEFAULT_ENV=LOCAL …`. `flutter run` forwards the VM service port to the host, so the `wsUri` from `wait` works with `websocat` as in §4.
+- `flutter run` can stop before it builds: "The Java version used for the build is 25.0.4, which is incompatible with Gradle 8.14". Flutter takes Android Studio's bundled JDK before `JAVA_HOME` (`flutter doctor -v` names it), and the repo builds on 17 (`mobile/mise.toml`). `flutter config --jdk-dir=<JDK 17>` fixes it but is a global setting, so ask first. Without it, build with Gradle and let the helper install the result. In `mobile/android`, run `JAVA_HOME=<mise JDK 17> FLUTTER_ROOT=<flutter sdk> ./gradlew assembleDebug -Ptarget=lib/main.dart -Ptarget-platform=android-arm64 -Pdart-defines=$(printf 'DEFAULT_ENV=LOCAL' | base64)`, then `$FM start … --use-application-binary=<repo>/mobile/build/app/outputs/flutter-apk/app-debug.apk`. The Gradle workaround was exercised with `DEFAULT_ENV=STAGING` and took 1 m 52 s in a fresh worktree.
 - `evaluate` compiles through that `flutter run`. Once it has ended, `evaluate` answers "No compilation service available; cannot evaluate from source" while the VM service is still up behind its `adb forward` (`adb logcat -d | grep 'Dart VM service is listening'` prints the port and token). Start the run again.
 - Keep the screen on. On the S23 one run ended with "Lost connection to device." about 70 s after the screen went off and the app went to `paused`. With `adb shell input keyevent KEYCODE_WAKEUP` every 15 s (it changes no setting) the next run was still up after three minutes. That is two runs, not a controlled test. The phone woke straight into the app; a lock screen would need the user.
 - A first `flutter run` once ended with "Error connecting to the service protocol … DDS shut down too early" while the app was running. The same command worked on the second try.
@@ -219,7 +224,7 @@ Traps that make a probe lie:
 | Row | What it catches |
 |---|---|
 | Cold start, act before the first relay connects | signer not ready, empty-cache paths, a lazy `BlocProvider` whose `create` never ran |
-| Background for 2+ minutes, then foreground (proxy: `--stall-after-ms`, or end it; relay lens §6) | sockets the SDK idle policy dropped, a suspended isolate, subscriptions nobody reopened, double fetch on resume |
+| Background for 2+ minutes, then foreground (proxy: `--stall-after-ms`, or end it; relay lens §6) | sockets that died in the background (a missed native pong, or the relay closing them), a suspended isolate, subscriptions nobody reopened, double fetch on resume |
 | Offline → act → online | "unanswered" rendered as "empty"; a retry that never fires |
 | Account switch, sign-out, sign-in | dependencies captured at first build, cross-account cache or prefs leak |
 | Relay slow or refusing (see relay lens §6) | timeout shown as empty, `OK false` counted as success |

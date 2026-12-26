@@ -387,4 +387,113 @@ internal class AudioInputSourceTest {
                 .audioSource
         )
     }
+
+    // The microphone picker (#11680) offers one entry per kind and records
+    // from the chosen kind by picking the source that reaches it.
+
+    @Test
+    fun picker_listsTheBuiltInMicFirstAndEachKindOnce() {
+        assertEquals(
+            listOf(AUDIO_INPUT_BUILT_IN, AUDIO_INPUT_USB, AUDIO_INPUT_BLUETOOTH),
+            audioInputKinds(
+                intArrayOf(
+                    AudioDeviceInfo.TYPE_BLE_HEADSET,
+                    AudioDeviceInfo.TYPE_USB_HEADSET,
+                    AudioDeviceInfo.TYPE_USB_DEVICE,
+                    AudioDeviceInfo.TYPE_TELEPHONY,
+                    AudioDeviceInfo.TYPE_BUILTIN_MIC
+                )
+            )
+        )
+    }
+
+    @Test
+    fun chosenBuiltIn_keepsCamcorderWhileAUsbMicIsConnected() {
+        // CAMCORDER is the only source that stays off an external mic.
+        assertEquals(
+            AudioSpec.SOURCE_AUTO,
+            audioSourceForInputDeviceTypes(
+                intArrayOf(
+                    AudioDeviceInfo.TYPE_BUILTIN_MIC,
+                    AudioDeviceInfo.TYPE_USB_DEVICE
+                ),
+                preferredInput = AUDIO_INPUT_BUILT_IN
+            )
+        )
+    }
+
+    @Test
+    fun chosenBuiltIn_keepsMusicModeWithNothingExternal() {
+        assertEquals(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            audioSourceForInputDeviceTypes(
+                intArrayOf(
+                    AudioDeviceInfo.TYPE_BUILTIN_MIC,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                ),
+                preferUnprocessedAudio = true,
+                preferredInput = AUDIO_INPUT_BUILT_IN
+            )
+        )
+    }
+
+    @Test
+    fun chosenWiredHeadset_recordsFromItThroughMic() {
+        // The automatic pick stays off a wired headset, which is worn to
+        // listen; choosing it is what lets it record.
+        assertEquals(
+            MediaRecorder.AudioSource.MIC,
+            audioSourceForInputDeviceTypes(
+                intArrayOf(
+                    AudioDeviceInfo.TYPE_BUILTIN_MIC,
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET
+                ),
+                preferredInput = AUDIO_INPUT_WIRED
+            )
+        )
+    }
+
+    @Test
+    fun chosenUsbMic_keepsMusicModeUnprocessed() {
+        assertEquals(
+            MediaRecorder.AudioSource.UNPROCESSED,
+            audioSourceForInputDeviceTypes(
+                intArrayOf(
+                    AudioDeviceInfo.TYPE_BUILTIN_MIC,
+                    AudioDeviceInfo.TYPE_USB_DEVICE
+                ),
+                preferUnprocessedAudio = true,
+                unprocessedSourceSupported = true,
+                preferredInput = AUDIO_INPUT_USB
+            )
+        )
+    }
+
+    @Test
+    fun chosenMicThatIsGone_fallsBackToTheAutomaticPick() {
+        assertEquals(
+            AudioSpec.SOURCE_AUTO,
+            audioSourceForInputDeviceTypes(
+                intArrayOf(AudioDeviceInfo.TYPE_BUILTIN_MIC),
+                preferredInput = AUDIO_INPUT_BLUETOOTH
+            )
+        )
+    }
+
+    @Test
+    fun classicBluetooth_needsAScoLinkButLeAudioDoesNot() {
+        assertEquals(
+            true,
+            needsBluetoothScoLink(intArrayOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO))
+        )
+        assertEquals(
+            false,
+            needsBluetoothScoLink(
+                intArrayOf(
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                    AudioDeviceInfo.TYPE_BLE_HEADSET
+                )
+            )
+        )
+    }
 }

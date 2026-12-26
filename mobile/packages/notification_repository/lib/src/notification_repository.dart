@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:meta/meta.dart';
@@ -155,6 +156,35 @@ class _VideoMetadataResult {
   final bool notFound;
 }
 
+/// Bounds of the in-memory video metadata cache.
+abstract class _VideoMetadataCacheConfig {
+  /// Entries kept before the oldest write is evicted.
+  static const maxEntries = 256;
+
+  /// How long resolved metadata is reused. Kept short so edits and deletions
+  /// track the API edge without re-fetching during active browsing.
+  static const ttl = Duration(minutes: 2);
+
+  /// How long a confirmed not-found is reused. Shorter than [ttl] so an id
+  /// that 404s, such as a video not indexed yet, is asked about again soon.
+  static const notFoundTtl = Duration(seconds: 45);
+}
+
+/// One cached lookup: resolved [stats], or a confirmed not-found when [stats]
+/// is null. Transient failures are never cached.
+class _CachedVideoMetadata {
+  const _CachedVideoMetadata({required this.cachedAt, required this.stats});
+
+  final DateTime cachedAt;
+  final VideoStats? stats;
+
+  bool isFreshAt(DateTime now) =>
+      now.difference(cachedAt) <
+      (stats == null
+          ? _VideoMetadataCacheConfig.notFoundTtl
+          : _VideoMetadataCacheConfig.ttl);
+}
+
 class _NotificationFeed {
   _NotificationFeed({required this.filter})
     : snapshot = BehaviorSubject<NotificationPage>.seeded(
@@ -167,6 +197,25 @@ class _NotificationFeed {
   String? lastCursor;
   String? lastCursorId;
   int fetchGeneration = 0;
+
+  /// Background first-page refresh in flight (e.g. app resume) on its first
+  /// attempt that [NotificationRepository.refreshFeed] joins instead of
+  /// starting an overlapping fetch. Cleared on completion, superseding, or
+  /// once the first attempt fails and enters retry backoff so a foreground
+  /// open never inherits a multi-attempt dead-connection stall.
+  Future<({NotificationPage page, bool applied})>? inFlightBackgroundRefresh;
+
+  /// Completes when [inFlightBackgroundRefresh]'s first attempt fails into
+  /// retry backoff, so a [NotificationRepository.refreshFeed] that already
+  /// joined it starts its own request instead of waiting out the retries.
+  Future<void>? inFlightBackgroundRetrying;
+
+  /// Foreground first-page refresh in flight (started by
+  /// [NotificationRepository.refreshFeed]) that
+  /// [NotificationRepository.refreshApplied] joins instead of superseding,
+  /// avoiding duplicate backend load and preventing a background refresh from
+  /// causing an active inbox open to surface a superseded-fetch error.
+  Future<({NotificationPage page, bool applied})>? inFlightForegroundRefresh;
 
   /// [fetchGeneration] of the most recent first-page fetch that actually
   /// landed in [snapshot].
@@ -191,9 +240,8 @@ typedef _ReadFlips = ({
 /// Number of notifications loaded per page.
 ///
 /// Bounds both the cold-start cache hydration and the first-page REST
-/// fetch. Kept deliberately small: each first-page notification can fan
-/// out to a `getVideoStats` lookup (see `_fetchVideoMetadata`), so a large
-/// page turns every inbox open into a burst of parallel requests that
+/// fetch. Kept deliberately small: each first-page notification can add a
+/// video-metadata lookup (see `_fetchVideoMetadata`), and a slow lookup
 /// keeps the stale-while-revalidate progress bar up — and the list
 /// janking — for seconds. Older notifications load on demand via
 /// `loadNextPage` as the user scrolls.
@@ -205,7 +253,9 @@ const _pageSize = 20;
 /// Responsibilities:
 /// 1. Fetch raw notifications via [FunnelcakeApiClient.getNotifications]
 /// 2. Batch-fetch profiles via [ProfileRepository.fetchBatchProfiles]
-/// 3. Fetch per-video metadata via [FunnelcakeApiClient.getVideoStats]
+/// 3. Fetch video metadata via [FunnelcakeApiClient.getVideosByIds], falling
+///    back to [FunnelcakeApiClient.getVideoStats], with a short in-memory
+///    cache
 /// 4. Group like/comment/repost by `(referencedEventId, kind)` into
 ///    [VideoNotification]s — threshold 1
 /// 5. Map follow/mention/system into [ActorNotification]s
@@ -221,11 +271,15 @@ class NotificationRepository {
   /// assertions. [readStateDao] enables the durable account-owned journal.
   /// [pendingReadPreferences] is only the legacy migration source. Without a
   /// journal, acknowledged online mutation behavior is retained.
+  /// [videoMetadataApiClient] serves the public, unauthenticated video
+  /// metadata lookups and defaults to [funnelcakeApiClient]; the caller owns
+  /// and disposes it.
   NotificationRepository({
     required FunnelcakeApiClient funnelcakeApiClient,
     required ProfileRepository profileRepository,
     required NotificationsDao notificationsDao,
     required String userPubkey,
+    FunnelcakeApiClient? videoMetadataApiClient,
     BlockedNotificationFilter? blockFilter,
     AuthHeadersProvider? authHeadersProvider,
     Duration authHeadersTimeout = defaultAuthHeadersTimeout,
@@ -238,6 +292,7 @@ class NotificationRepository {
     this.announcementsRepository,
     this.localNotifications,
   }) : _funnelcakeApiClient = funnelcakeApiClient,
+       _videoMetadataApiClient = videoMetadataApiClient ?? funnelcakeApiClient,
        _profileRepository = profileRepository,
        _notificationsDao = notificationsDao,
        _userPubkey = userPubkey,
@@ -277,7 +332,9 @@ class NotificationRepository {
   static const Duration defaultAuthHeadersTimeout = Duration(seconds: 30);
 
   final FunnelcakeApiClient _funnelcakeApiClient;
+  final FunnelcakeApiClient _videoMetadataApiClient;
   final ProfileRepository _profileRepository;
+  final Map<String, _CachedVideoMetadata> _videoMetadataCache = {};
   final NotificationsDao _notificationsDao;
   final String _userPubkey;
   final BlockedNotificationFilter? _blockFilter;
@@ -828,7 +885,8 @@ class NotificationRepository {
   /// and clear any pending `lastRefreshError` flag on the snapshot.
   ///
   /// Transient first-page failures (`5xx`, request timeout) are retried
-  /// per [_NotificationRetryConfig]. On terminal failure the snapshot is
+  /// per [_NotificationRetryConfig], unless a newer [refresh] has superseded
+  /// the call by then. On terminal failure the snapshot is
   /// stamped with `lastRefreshError: true` so the BLoC can keep cached
   /// items visible alongside an inline error affordance, and the typed
   /// [FunnelcakeException] is rethrown after structured logging so
@@ -853,6 +911,7 @@ class NotificationRepository {
     String? cursor,
     String? cursorId,
     NotificationKind? filter,
+    void Function()? onFirstAttemptFailed,
   }) async {
     final feed = _feedFor(filter);
     final generation = feed.fetchGeneration;
@@ -862,19 +921,26 @@ class NotificationRepository {
         : cursorId ?? feed.lastCursorId;
     final isFirstPage = effectiveCursor == null;
     if (_readStateDao != null) await _readReady;
+    if (_closed || generation != feed.fetchGeneration) {
+      return (page: feed.snapshot.value, applied: false);
+    }
 
     try {
+      final restStopwatch = Stopwatch()..start();
       final response = isFirstPage
           ? await _fetchWithRetry(
               cursor: effectiveCursor,
               cursorId: effectiveCursorId,
               filter: filter,
+              isSuperseded: () => _closed || generation != feed.fetchGeneration,
+              onRetry: onFirstAttemptFailed,
             )
           : await _fetchOnce(
               cursor: effectiveCursor,
               cursorId: effectiveCursorId,
               filter: filter,
             );
+      restStopwatch.stop();
       Log.info(
         'Notifications REST completed '
         '(page=${isFirstPage ? 'first' : 'paginated'}, '
@@ -893,11 +959,23 @@ class NotificationRepository {
         ..lastCursor = response.nextCursor
         ..lastCursorId = response.nextCursorId;
 
+      final enrichStopwatch = Stopwatch()..start();
       final items = _overlayDurableReads(
         await _enrichAndGroup(
           response.notifications,
           filter: filter,
         ),
+      );
+      enrichStopwatch.stop();
+      Log.debug(
+        'Notifications page timing '
+        '(page=${isFirstPage ? 'first' : 'paginated'}, '
+        'rawCount=${response.notifications.length}, '
+        'itemCount=${items.length}, '
+        'restMs=${restStopwatch.elapsedMilliseconds}, '
+        'enrichMs=${enrichStopwatch.elapsedMilliseconds})',
+        name: 'NotificationRepository.getNotifications.timing',
+        category: LogCategory.api,
       );
       if (_closed || generation != feed.fetchGeneration) {
         return (page: feed.snapshot.value, applied: false);
@@ -971,10 +1049,16 @@ class NotificationRepository {
   }
 
   /// First-page fetch with bounded retry on transient server faults.
+  ///
+  /// Rethrows instead of retrying once [isSuperseded] reports a newer refresh
+  /// or a closed repository (checked after each failure and after the
+  /// backoff), so a superseded fetch never signs or sends another attempt.
   Future<NotificationResponse> _fetchWithRetry({
     required String? cursor,
     required String? cursorId,
     required NotificationKind? filter,
+    required bool Function() isSuperseded,
+    void Function()? onRetry,
   }) async {
     Object? lastError;
     StackTrace? lastStack;
@@ -990,10 +1074,12 @@ class NotificationRepository {
           filter: filter,
         );
       } on Exception catch (e, s) {
-        if (!_isTransient(e) ||
+        if (isSuperseded() ||
+            !_isTransient(e) ||
             attempt == _NotificationRetryConfig.maxAttempts - 1) {
           rethrow;
         }
+        onRetry?.call();
         lastError = e;
         lastStack = s;
         Log.error(
@@ -1005,6 +1091,9 @@ class NotificationRepository {
           stackTrace: s,
         );
         await Future<void>.delayed(_backoffFor(attempt));
+        if (isSuperseded()) {
+          Error.throwWithStackTrace(e, s);
+        }
       }
     }
     // Unreachable — the loop either returns on success or rethrows on the
@@ -1161,7 +1250,7 @@ class NotificationRepository {
       final eventIds = placeholders
           .whereType<VideoNotification>()
           .map((item) => item.videoEventId)
-          .where((id) => id.isNotEmpty)
+          .where((id) => id.isNotEmpty && _isEventId(id))
           .toSet()
           .toList();
 
@@ -1550,6 +1639,7 @@ class NotificationRepository {
           'Announcement refresh unavailable',
           name: 'NotificationRepository',
         );
+        return false;
       }),
     );
   }
@@ -1625,7 +1715,10 @@ class NotificationRepository {
         .where((feed) => feed.filter == null || feed.snapshot.hasListener)
         .toList(growable: false);
     if (live.isEmpty) {
-      return _refreshResult().then((result) => result.applied);
+      return _refreshResultFor(
+        null,
+        trackAsBackgroundRefresh: true,
+      ).then((result) => result.applied);
     }
 
     final feeds = live
@@ -1641,7 +1734,13 @@ class NotificationRepository {
     StackTrace? firstStackTrace;
     for (final feed in feeds) {
       try {
-        final result = await _refreshResultFor(feed.filter);
+        final inFlightForeground = feed.inFlightForegroundRefresh;
+        final result = inFlightForeground != null
+            ? await inFlightForeground
+            : await _refreshResultFor(
+                feed.filter,
+                trackAsBackgroundRefresh: true,
+              );
         applied = applied || result.applied;
       } on Object catch (e, s) {
         // Deliberately broad: one feed's failure — typed
@@ -1658,24 +1757,96 @@ class NotificationRepository {
   }
 
   Future<({NotificationPage page, bool applied})> _refreshResultFor(
-    NotificationKind? filter,
-  ) {
+    NotificationKind? filter, {
+    bool trackAsBackgroundRefresh = false,
+    bool trackAsForegroundRefresh = false,
+  }) {
     final feed = _feedFor(filter);
     feed
       ..fetchGeneration = feed.fetchGeneration + 1
       ..lastCursor = null
       ..lastCursorId = null;
-    return _getNotificationsResult(filter: filter);
+    if (!trackAsBackgroundRefresh) {
+      feed
+        ..inFlightBackgroundRefresh = null
+        ..inFlightBackgroundRetrying = null;
+    }
+    if (!trackAsForegroundRefresh) {
+      feed.inFlightForegroundRefresh = null;
+    }
+    final retrying = Completer<void>();
+    late final Future<({NotificationPage page, bool applied})> future;
+    future =
+        _getNotificationsResult(
+          filter: filter,
+          onFirstAttemptFailed: trackAsBackgroundRefresh
+              ? () {
+                  if (identical(feed.inFlightBackgroundRefresh, future)) {
+                    feed
+                      ..inFlightBackgroundRefresh = null
+                      ..inFlightBackgroundRetrying = null;
+                  }
+                  if (!retrying.isCompleted) retrying.complete();
+                }
+              : null,
+        ).whenComplete(() {
+          if (identical(feed.inFlightBackgroundRefresh, future)) {
+            feed
+              ..inFlightBackgroundRefresh = null
+              ..inFlightBackgroundRetrying = null;
+          }
+          if (identical(feed.inFlightForegroundRefresh, future)) {
+            feed.inFlightForegroundRefresh = null;
+          }
+        });
+    if (trackAsBackgroundRefresh) {
+      feed
+        ..inFlightBackgroundRefresh = future
+        ..inFlightBackgroundRetrying = retrying.future;
+    }
+    if (trackAsForegroundRefresh) {
+      feed.inFlightForegroundRefresh = future;
+    }
+    return future;
   }
 
   /// Refreshes one filtered notification feed from the beginning.
+  ///
+  /// When a background refresh (such as app-resume liveness) is already in
+  /// flight on its first attempt for [filter], joins that request instead of
+  /// firing a duplicate overlapping first-page fetch. Once the background
+  /// refresh has failed its first attempt and entered retry backoff, a
+  /// foreground refresh, including one that had already joined it, starts its
+  /// own request instead of inheriting the backoff stall.
   Future<NotificationPage> refreshFeed(NotificationKind? filter) {
+    final feed = _feedFor(filter);
+    final background = feed.inFlightBackgroundRefresh;
+    final retrying = feed.inFlightBackgroundRetrying;
+    if (background != null && retrying != null) {
+      // `retrying` completes before the background's backoff starts, so it
+      // always wins the race against the background's eventual failure.
+      return Future.any<Object?>([
+        background,
+        retrying.then<Object?>((_) => null),
+      ]).then((joined) {
+        if (joined is ({NotificationPage page, bool applied})) {
+          return joined.page;
+        }
+        return _refreshResultFor(
+          filter,
+          trackAsForegroundRefresh: true,
+        ).then((result) => result.page);
+      });
+    }
     if (filter == null) {
       _refreshClientSources();
     } else if (filter == NotificationKind.mention) {
       _refreshLocalSource();
     }
-    return _refreshResultFor(filter).then((result) => result.page);
+    return _refreshResultFor(
+      filter,
+      trackAsForegroundRefresh: true,
+    ).then((result) => result.page);
   }
 
   /// Fetches the page after the last one applied to the snapshot.
@@ -2422,9 +2593,26 @@ class NotificationRepository {
         .toList();
   }
 
-  /// Fetches [VideoStats] for each id in parallel.
+  /// Caches resolved [stats] for [id], or a confirmed not-found when [stats]
+  /// is null.
+  void _cacheVideoMetadata(String id, VideoStats? stats) {
+    _videoMetadataCache.remove(id);
+    if (_videoMetadataCache.length >= _VideoMetadataCacheConfig.maxEntries) {
+      _videoMetadataCache.remove(_videoMetadataCache.keys.first);
+    }
+    _videoMetadataCache[id] = _CachedVideoMetadata(
+      cachedAt: clock.now(),
+      stats: stats,
+    );
+  }
+
+  /// Fetches [VideoStats] for each id, serving fresh in-memory cache hits
+  /// first, batching multi-id misses via [FunnelcakeApiClient.getVideosByIds],
+  /// and falling back to per-id [FunnelcakeApiClient.getVideoStats] for ids
+  /// the bulk call omitted or failed on, since only its `null` confirms a
+  /// 404. A bulk timeout skips the fallback.
   ///
-  /// Per-id failures are tolerated for display metadata, but only a `null`
+  /// Lookup failures are tolerated for display metadata, but only a `null`
   /// return from [FunnelcakeApiClient.getVideoStats] is treated as a confirmed
   /// not-found. Thrown errors are transient/unknown misses and must not drive
   /// ownership reclassification.
@@ -2432,48 +2620,193 @@ class NotificationRepository {
     List<String> eventIds,
   ) async {
     if (eventIds.isEmpty) return const _VideoMetadataLookup.empty();
-    final futures = eventIds.map((id) async {
-      try {
-        final stats = await _funnelcakeApiClient.getVideoStats(id);
-        return _VideoMetadataResult(
-          id: id,
-          stats: stats,
-          notFound: stats == null,
-        );
-      } on Object {
-        return _VideoMetadataResult(id: id);
-      }
-    });
-    final results = await Future.wait(futures);
     final map = <String, VideoStats>{};
     final notFoundIds = <String>{};
-    for (final result in results) {
-      final stats = result.stats;
-      if (stats != null) {
-        map[result.id] = stats;
-      } else if (result.notFound) {
-        notFoundIds.add(result.id);
+    final uncachedIds = <String>[];
+    final now = clock.now();
+
+    for (final id in eventIds) {
+      final cached = _videoMetadataCache[id];
+      if (cached != null && cached.isFreshAt(now)) {
+        if (cached.stats case final stats?) {
+          map[id] = stats;
+        } else {
+          notFoundIds.add(id);
+        }
+      } else {
+        if (cached != null) _videoMetadataCache.remove(id);
+        uncachedIds.add(id);
+      }
+    }
+    if (uncachedIds.isEmpty) {
+      return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
+    }
+
+    final remainingIds = <String>[];
+    var skipPerIdFallback = false;
+    if (uncachedIds.length > 1) {
+      final resolvedByBulk = <String>{};
+      for (
+        var i = 0;
+        i < uncachedIds.length;
+        i += FunnelcakeApiClient.maxVideosPerBulkRequest
+      ) {
+        if (_closed) {
+          return _VideoMetadataLookup(
+            videosById: map,
+            notFoundIds: notFoundIds,
+          );
+        }
+        final chunk = uncachedIds.sublist(
+          i,
+          math.min(
+            i + FunnelcakeApiClient.maxVideosPerBulkRequest,
+            uncachedIds.length,
+          ),
+        );
+        try {
+          final bulkVideos = await _videoMetadataApiClient.getVideosByIds(
+            chunk,
+          );
+          if (_closed) {
+            return _VideoMetadataLookup(
+              videosById: map,
+              notFoundIds: notFoundIds,
+            );
+          }
+          for (final video in bulkVideos) {
+            if (video.id.isNotEmpty) {
+              map[video.id] = video;
+              resolvedByBulk.add(video.id);
+              _cacheVideoMetadata(video.id, video);
+            }
+          }
+        } on FunnelcakeTimeoutException catch (e, s) {
+          // Do not amplify a timed-out bulk request into N retrying per-id
+          // lookups against the same host (would double render latency).
+          _logBulkVideoMetadataFailure(e, s, idCount: chunk.length);
+          skipPerIdFallback = true;
+          break;
+        } on FunnelcakeNotConfiguredException catch (e, s) {
+          _logBulkVideoMetadataFailure(e, s, idCount: chunk.length);
+          skipPerIdFallback = true;
+          break;
+        } on Object catch (e, s) {
+          // Any other bulk failure (e.g. 404/405/501/5xx) falls back to
+          // per-id getVideoStats below.
+          _logBulkVideoMetadataFailure(
+            e,
+            s,
+            idCount: chunk.length,
+            perIdFallback: true,
+          );
+        }
+      }
+      if (!skipPerIdFallback) {
+        for (final id in uncachedIds) {
+          if (!resolvedByBulk.contains(id)) {
+            remainingIds.add(id);
+          }
+        }
+      }
+    } else {
+      remainingIds.addAll(uncachedIds);
+    }
+
+    if (_closed) {
+      return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
+    }
+
+    if (remainingIds.isNotEmpty) {
+      final futures = remainingIds.map((id) async {
+        try {
+          final stats = await _videoMetadataApiClient.getVideoStats(id);
+          return _VideoMetadataResult(
+            id: id,
+            stats: stats,
+            notFound: stats == null,
+          );
+        } on Object {
+          return _VideoMetadataResult(id: id);
+        }
+      });
+      final results = await Future.wait(futures);
+      for (final result in results) {
+        final stats = result.stats;
+        if (stats != null) {
+          map[result.id] = stats;
+          _cacheVideoMetadata(result.id, stats);
+        } else if (result.notFound) {
+          notFoundIds.add(result.id);
+          _cacheVideoMetadata(result.id, null);
+        }
       }
     }
     return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
   }
 
+  void _logBulkVideoMetadataFailure(
+    Object error,
+    StackTrace stackTrace, {
+    required int idCount,
+    bool perIdFallback = false,
+  }) {
+    final failure = error is Exception
+        ? _fetchFailureClass(error)
+        : 'unexpected_${error.runtimeType}';
+    Log.warning(
+      'Bulk video metadata lookup failed '
+      '(failure=$failure, ids=$idCount, perIdFallback=$perIdFallback)',
+      name: 'NotificationRepository._fetchVideoMetadata',
+      category: LogCategory.api,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
+  /// True when [notification]'s payload names the user as the author of the
+  /// thread root [eventId] and carries its d-tag, title and thumbnail, so the
+  /// stats lookup is skipped and the payload is trusted for ownership and the
+  /// route.
+  bool _hasCompleteRecipientVideoMetadata(
+    RelayNotification notification, {
+    required NotificationKind kind,
+    required String eventId,
+  }) {
+    if (kind == NotificationKind.mention) return false;
+    if (_userPubkey.isEmpty || notification.rootEventPubkey != _userPubkey) {
+      return false;
+    }
+    if (notification.rootEventId == null ||
+        notification.rootEventId != eventId) {
+      return false;
+    }
+    if (_nonEmpty(notification.referencedDTag) == null) return false;
+    if (_nonEmpty(notification.referencedVideoThumbnail) == null) return false;
+    if (_nonEmpty(notification.referencedVideoTitle) == null) return false;
+    return true;
+  }
+
+  /// Ids of the video anchors that still need metadata.
+  ///
+  /// Only anchors are looked up: grouping, ownership and navigation read
+  /// metadata by anchor id alone, and any other id (a parent comment, a
+  /// follow's target) would be omitted by the bulk endpoint and then cost a
+  /// second, per-id round trip.
   List<String> _videoMetadataEventIds(List<RelayNotification> raw) {
     final eventIds = <String>{};
     for (final notification in raw) {
-      final referencedEventId = notification.referencedEventId;
-      if (referencedEventId != null &&
-          referencedEventId.isNotEmpty &&
-          _isEventId(referencedEventId)) {
-        eventIds.add(referencedEventId);
-      }
-
       final kind = _mapNotificationKind(notification);
       if (!_isVideoAnchoredNotification(kind, notification)) continue;
       final anchorEventId = _videoAnchorEventId(kind, notification);
       if (anchorEventId != null &&
           anchorEventId.isNotEmpty &&
-          _isEventId(anchorEventId)) {
+          _isEventId(anchorEventId) &&
+          !_hasCompleteRecipientVideoMetadata(
+            notification,
+            kind: kind,
+            eventId: anchorEventId,
+          )) {
         eventIds.add(anchorEventId);
       }
     }

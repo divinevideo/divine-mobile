@@ -2,9 +2,9 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_search/video_search_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -14,12 +14,23 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/search_results/widgets/search_section_empty_state.dart';
 import 'package:openvine/screens/search_results/widgets/search_section_error_state.dart';
 import 'package:openvine/screens/search_results/widgets/section_header.dart';
+import 'package:openvine/ui/adaptive_grid.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/user_name.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+
+/// Columns of the results grid on a phone; a tablet without the large-screen
+/// layouts shows 3, and with them each breakpoint adds one.
+const _compactColumns = 2;
+
+/// Gap between the results' tiles, and around them.
+const double _gridSpacing = 4;
 
 /// Always-visible Videos section with a "Videos" header and optional
 /// "See all" chevron.
@@ -90,7 +101,11 @@ class _VideosContent extends ConsumerStatefulWidget {
 }
 
 class _VideosContentState extends ConsumerState<_VideosContent> {
-  void _onVideoTap(List<VideoEvent> videos, int index) {
+  void _onVideoTap(
+    List<VideoEvent> videos,
+    int index,
+    ValueGetter<VideoTileOrigin?> captureOrigin,
+  ) {
     final bloc = context.read<VideoSearchBloc>();
     runDetached(
       PooledFullscreenVideoFeedRouteData(
@@ -102,13 +117,15 @@ class _VideosContentState extends ConsumerState<_VideosContent> {
             hasMore: bloc.stream
                 .map((state) => state.hasMore)
                 .startWith(bloc.state.hasMore),
-            onLoadMore: () async => bloc.add(const VideoSearchLoadMore()),
+            // The search page replaces this bloc when a repository it
+            // captured rebuilds, and this feed can outlive that.
+            onLoadMore: () async => bloc.addIfOpen(const VideoSearchLoadMore()),
           ),
           initialIndex: index,
           initialVideoId: videos[index].id,
+          tileOrigin: captureOrigin(),
           contextTitle: 'Search Results',
           trafficSource: ViewTrafficSource.search,
-          sourceDetail: bloc.state.query,
         ),
       ).push<void>(context),
       'open search video result',
@@ -127,13 +144,15 @@ class _VideosGrid extends StatelessWidget {
   const _VideosGrid({required this.showAll, required this.onVideoTap});
 
   final bool showAll;
-  final void Function(List<VideoEvent> videos, int index) onVideoTap;
+  final VideoGridTapCallback onVideoTap;
 
   @override
   Widget build(BuildContext context) {
-    final status = context.select((VideoSearchBloc bloc) => bloc.state.status);
-    final videos = context.select((VideoSearchBloc bloc) => bloc.state.videos);
-    final query = context.select((VideoSearchBloc bloc) => bloc.state.query);
+    // Select the list by identity so same-ID API replacements reach the tiles.
+    final (status, videos, query) = context.select(
+      (VideoSearchBloc bloc) =>
+          (bloc.state.status, bloc.state.videos, bloc.state.query),
+    );
 
     if ((status == VideoSearchStatus.initial ||
             status == VideoSearchStatus.searching) &&
@@ -153,28 +172,22 @@ class _VideosGrid extends StatelessWidget {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
 
-    final screenWidth = MediaQuery.of(context).size.width;
-    final layout = context.adaptiveLayout;
-    final crossAxisCount = layout.gridColumns(
-      compact: 2,
-      width: screenWidth,
-      largeColumnsWithoutFlag: 3,
-    );
-
     return SliverPadding(
-      padding: const EdgeInsets.all(4),
-      sliver: SliverMasonryGrid.count(
-        crossAxisCount: crossAxisCount,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-        childCount: videos.length,
-        itemBuilder: (context, index) {
+      padding: const EdgeInsets.all(_gridSpacing),
+      sliver: SafeSliverMasonryGrid(
+        gridDelegate: AdaptiveMasonryColumns(
+          layout: context.adaptiveLayout,
+          compactColumns: _compactColumns,
+        ),
+        mainAxisSpacing: _gridSpacing,
+        crossAxisSpacing: _gridSpacing,
+        delegate: SliverChildBuilderDelegate((context, index) {
           return SearchVideoTile(
             video: videos[index],
             index: index,
-            onTap: () => onVideoTap(videos, index),
+            onTap: (captureOrigin) => onVideoTap(videos, index, captureOrigin),
           );
-        },
+        }, childCount: videos.length),
       ),
     );
   }
@@ -182,18 +195,27 @@ class _VideosGrid extends StatelessWidget {
 
 /// A video thumbnail tile for search results with author name overlay.
 ///
-/// Used by [VideosSection] to render each result in the videos grid.
+/// Used by [VideosSection] and the search of one profile's videos to render
+/// each result.
 class SearchVideoTile extends StatelessWidget {
   const SearchVideoTile({
     required this.video,
     required this.index,
     required this.onTap,
+    this.caption,
     super.key,
   });
 
   final VideoEvent video;
   final int index;
-  final VoidCallback onTap;
+
+  /// Called on tap with a reader for this tile's origin; see
+  /// [VideoGridTapCallback] for when to call it.
+  final ValueChanged<ValueGetter<VideoTileOrigin?>> onTap;
+
+  /// Shown over the bottom of the thumbnail in place of the author's name,
+  /// for results that are all by one author.
+  final Widget? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -201,46 +223,54 @@ class SearchVideoTile extends StatelessWidget {
       identifier: SemanticIds.searchVideoTileAt(index),
       button: true,
       child: GestureDetector(
-        onTap: onTap,
+        onTap: () => onTap(() => VideoTileOrigin.captureVideo(context, video)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: Stack(
             children: [
-              VideoThumbnailWidget(video: video),
+              VideoTileThumbnailBoundary(
+                key: ValueKey(video.id),
+                child: VideoThumbnailWidget(video: video),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.only(
-                    left: 8,
-                    right: 8,
-                    bottom: 6,
-                    top: 24,
-                  ),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [VineTheme.transparent, VineTheme.scrim80],
+                child: VideoTileScrimBoundary(
+                  opacity: VineTheme.scrim80.a,
+                  child: Container(
+                    padding: const EdgeInsets.only(
+                      left: 8,
+                      right: 8,
+                      bottom: 6,
+                      top: 24,
                     ),
-                  ),
-                  child: UserName.fromPubKey(
-                    video.pubkey,
-                    embeddedName: video.authorName,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      color: VineTheme.primaryText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      shadows: [
-                        Shadow(
-                          offset: Offset(0, 1),
-                          blurRadius: 3,
-                          color: VineTheme.scrim50,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [VineTheme.transparent, VineTheme.scrim80],
+                      ),
+                    ),
+                    child:
+                        caption ??
+                        UserName.fromPubKey(
+                          video.pubkey,
+                          embeddedName: video.authorName,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: VineTheme.primaryText,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            shadows: [
+                              Shadow(
+                                offset: Offset(0, 1),
+                                blurRadius: 3,
+                                color: VineTheme.scrim50,
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
                   ),
                 ),
               ),
@@ -252,35 +282,50 @@ class SearchVideoTile extends StatelessWidget {
   }
 }
 
+/// Rows of placeholder tiles the loading skeleton shows.
+const _skeletonRows = 2;
+
 class _VideosSkeletonLoader extends StatelessWidget {
   const _VideosSkeletonLoader();
 
   @override
   Widget build(BuildContext context) {
+    final layout = context.adaptiveLayout;
     return SliverToBoxAdapter(
       child: Semantics(
         identifier: 'videos_loading_indicator',
         label: context.l10n.searchVideosLoadingLabel,
         child: Skeletonizer(
           effect: vineSkeletonEffectOf(context),
-          child: GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-            padding: const EdgeInsets.all(4),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: List.generate(
-              4,
-              (_) => Skeleton.leaf(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.vineColors.skeleton,
-                    borderRadius: BorderRadius.circular(4),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // As many columns as the results grid. Without the large-screen
+              // layouts the skeleton keeps the phone's columns, as it did
+              // before them.
+              final columns = layout.gridColumns(
+                compact: _compactColumns,
+                width: constraints.maxWidth - _gridSpacing * 2,
+              );
+              return GridView.count(
+                crossAxisCount: columns,
+                mainAxisSpacing: _gridSpacing,
+                crossAxisSpacing: _gridSpacing,
+                padding: const EdgeInsets.all(_gridSpacing),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: List.generate(
+                  columns * _skeletonRows,
+                  (_) => Skeleton.leaf(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.vineColors.skeleton,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

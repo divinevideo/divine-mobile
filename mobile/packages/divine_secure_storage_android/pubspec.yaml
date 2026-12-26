@@ -1,0 +1,20 @@
+name: divine_secure_storage_android
+description: "Android implementation of flutter_secure_storage 9.2.4 that keeps its encrypted store open between calls."
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+  flutter: ^3.47.0
+
+dev_dependencies:
+  very_good_analysis: ^10.2.0
+
+flutter:
+  plugin:
+    implements: flutter_secure_storage
+    platforms:
+      android:
+        package: co.openvine.divine_secure_storage_android
+        pluginClass: FlutterSecureStoragePlugin

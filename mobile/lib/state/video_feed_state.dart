@@ -14,8 +14,10 @@ class VideoFeedState extends Equatable {
     this.isLoadingMore = false,
     this.isRefreshing = false,
     this.isInitialLoad = false,
+    this.containsRecommendations = false,
     this.error,
     this.lastUpdated,
+    this.sourceApiBaseUrl,
     Map<String, Set<String>> videoListSources = const {},
     Set<String> listOnlyVideoIds = const {},
     this.totalVideoCount,
@@ -45,11 +47,17 @@ class VideoFeedState extends Equatable {
   /// state
   final bool isInitialLoad;
 
+  /// Whether the current window includes videos from a recommendation page.
+  final bool containsRecommendations;
+
   /// Error message if any
   final String? error;
 
   /// Timestamp of last update
   final DateTime? lastUpdated;
+
+  /// API origin associated with an endpoint-specific feed window.
+  final String? sourceApiBaseUrl;
 
   /// Maps video IDs to the set of curated list IDs they appear in
   /// Used to show "From list: X" attribution chip on videos
@@ -90,6 +98,7 @@ class VideoFeedState extends Equatable {
     bool? isLoadingMore,
     bool? isRefreshing,
     bool? isInitialLoad,
+    bool? containsRecommendations,
     Object? error = unsetCopyWithArgument,
     Object? lastUpdated = unsetCopyWithArgument,
     Map<String, Set<String>>? videoListSources,
@@ -103,12 +112,15 @@ class VideoFeedState extends Equatable {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isInitialLoad: isInitialLoad ?? this.isInitialLoad,
+      containsRecommendations:
+          containsRecommendations ?? this.containsRecommendations,
       error: identical(error, unsetCopyWithArgument)
           ? this.error
           : error as String?,
       lastUpdated: identical(lastUpdated, unsetCopyWithArgument)
           ? this.lastUpdated
           : lastUpdated as DateTime?,
+      sourceApiBaseUrl: sourceApiBaseUrl,
       videoListSources: videoListSources ?? _videoListSources,
       listOnlyVideoIds: listOnlyVideoIds ?? _listOnlyVideoIds,
       totalVideoCount: identical(totalVideoCount, unsetCopyWithArgument)
@@ -125,8 +137,10 @@ class VideoFeedState extends Equatable {
     isLoadingMore,
     isRefreshing,
     isInitialLoad,
+    containsRecommendations,
     error,
     lastUpdated,
+    sourceApiBaseUrl,
     _videoListSources,
     _listOnlyVideoIds,
     totalVideoCount,

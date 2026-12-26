@@ -45,7 +45,9 @@ void main() {
     setUp(() {
       mockNostrClient = MockNostrClient();
       mockFunnelcakeApiClient = MockFunnelcakeApiClient();
-      when(() => mockNostrClient.publicKey).thenReturn(testUserPubkey);
+      when(
+        () => mockNostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => testUserPubkey);
       repository = CommentsRepository(nostrClient: mockNostrClient);
     });
 
@@ -2055,6 +2057,110 @@ void main() {
       });
     });
 
+    group('emoji tags', () {
+      const emojiTag = [
+        'emoji',
+        'balloon_dog',
+        'https://static.divine.video/stickers/v1/balloon_dog.webp',
+      ];
+
+      test('postComment publishes them and returns them', () async {
+        Event? capturedEvent;
+        when(() => mockNostrClient.publishEvent(any())).thenAnswer((inv) async {
+          capturedEvent = inv.positionalArguments.first as Event;
+          return PublishSuccess(event: capturedEvent!);
+        });
+
+        final comment = await repository.postComment(
+          content: ':balloon_dog:',
+          rootEventId: testRootEventId,
+          rootEventKind: _testRootEventKind,
+          rootEventAuthorPubkey: testRootAuthorPubkey,
+          emojiTags: const [emojiTag],
+        );
+
+        expect(capturedEvent, isNotNull);
+        expect(capturedEvent!.content, equals(':balloon_dog:'));
+        expect(capturedEvent!.tags, contains(equals(emojiTag)));
+        expect(comment.emojiTags, equals([emojiTag]));
+      });
+
+      test('are read from a comment the relays return', () async {
+        final event = _createCommentEvent(
+          id: 'sticker_comment',
+          content: ':balloon_dog:',
+          pubkey: testUserPubkey,
+          rootEventId: testRootEventId,
+          rootAuthorPubkey: testRootAuthorPubkey,
+          rootEventKind: _testRootEventKind,
+          extraTags: const [emojiTag],
+        );
+        when(
+          () => mockNostrClient.queryEvents(any()),
+        ).thenAnswer((_) async => [event]);
+
+        final result = await repository.loadComments(
+          rootEventId: testRootEventId,
+          rootEventKind: _testRootEventKind,
+        );
+
+        expect(result.comments, hasLength(1));
+        expect(result.comments.first.emojiTags, equals([emojiTag]));
+      });
+
+      test('are read from a comment Funnelcake returns', () async {
+        when(() => mockFunnelcakeApiClient.isAvailable).thenReturn(true);
+        when(
+          () => mockFunnelcakeApiClient.getVideoComments(
+            videoId: any(named: 'videoId'),
+            sort: any(named: 'sort'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+            cacheBustToken: any(named: 'cacheBustToken'),
+          ),
+        ).thenAnswer(
+          (_) async => VideoCommentsResponse(
+            comments: [
+              VideoComment(
+                id: 'rest_sticker_comment',
+                pubkey: testUserPubkey,
+                createdAt: 1000,
+                kind: _commentKind,
+                content: ':balloon_dog:',
+                sig: 'sig',
+                tags: [
+                  ['E', testRootEventId],
+                  ['K', _testRootEventKind.toString()],
+                  ['P', testRootAuthorPubkey],
+                  ['e', testRootEventId],
+                  ['k', _testRootEventKind.toString()],
+                  ['p', testRootAuthorPubkey],
+                  emojiTag,
+                  ['emoji', 'too_short'],
+                ],
+              ),
+            ],
+            total: 1,
+          ),
+        );
+        when(
+          () => mockNostrClient.queryEvents(any()),
+        ).thenAnswer((_) async => <Event>[]);
+        repository = CommentsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeApiClient,
+        );
+
+        final result = await repository.loadComments(
+          rootEventId: testRootEventId,
+          rootEventKind: _testRootEventKind,
+        );
+
+        expect(result.comments, hasLength(1));
+        expect(result.comments.first.emojiTags, equals([emojiTag]));
+      });
+    });
+
     group('getCommentsCount', () {
       // 64-char hex constants hoisted to the group scope so the
       // post-edit cache tests stay under the 80-char line limit while
@@ -2068,7 +2174,7 @@ void main() {
 
       test('returns count from NIP-45', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 42),
+          (_) async => const CountResult(isComplete: true, count: 42),
         );
 
         final result = await repository.getCommentsCount(testRootEventId);
@@ -2078,7 +2184,7 @@ void main() {
 
       test('queries with correct filter', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 0),
+          (_) async => const CountResult(isComplete: true, count: 0),
         );
 
         await repository.getCommentsCount(testRootEventId);
@@ -2094,7 +2200,7 @@ void main() {
 
       test('queries video replies when includeVideoReplies is true', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 0),
+          (_) async => const CountResult(isComplete: true, count: 0),
         );
 
         await repository.getCommentsCount(
@@ -2124,7 +2230,7 @@ void main() {
           when(() => mockNostrClient.countEvents(any())).thenAnswer((_) async {
             callCount++;
             // First call (E tag) returns 5, second call (A tag) returns 8
-            return CountResult(count: callCount == 1 ? 5 : 8);
+            return CountResult(isComplete: true, count: callCount == 1 ? 5 : 8);
           });
 
           final result = await repository.getCommentsCount(
@@ -2151,7 +2257,10 @@ void main() {
           when(() => mockNostrClient.countEvents(any())).thenAnswer((_) async {
             callCount++;
             // First call (E tag) returns 10, second call (A tag) returns 3
-            return CountResult(count: callCount == 1 ? 10 : 3);
+            return CountResult(
+              isComplete: true,
+              count: callCount == 1 ? 10 : 3,
+            );
           });
 
           final result = await repository.getCommentsCount(
@@ -2173,6 +2282,48 @@ void main() {
           throwsA(isA<CountCommentsFailedException>()),
         );
       });
+
+      test(
+        'returns a count a relay did not settle without caching it',
+        () async {
+          var calls = 0;
+          when(() => mockNostrClient.countEvents(any())).thenAnswer((_) async {
+            calls++;
+            return calls == 1
+                ? const CountResult(count: 2, isComplete: false)
+                : const CountResult(count: 6, isComplete: true);
+          });
+
+          expect(await repository.getCommentsCount(testRootEventId), equals(2));
+          expect(await repository.getCommentsCount(testRootEventId), equals(6));
+          expect(await repository.getCommentsCount(testRootEventId), equals(6));
+          verify(() => mockNostrClient.countEvents(any())).called(2);
+        },
+      );
+
+      test(
+        'does not cache when one of the E and A counts is incomplete',
+        () async {
+          const addressableId = '34236:$testRootAuthorPubkey:video-dtag';
+          var calls = 0;
+          when(() => mockNostrClient.countEvents(any())).thenAnswer((_) async {
+            calls++;
+            return CountResult(count: 4, isComplete: calls != 2);
+          });
+
+          final first = await repository.getCommentsCount(
+            testRootEventId,
+            rootAddressableId: addressableId,
+          );
+          await repository.getCommentsCount(
+            testRootEventId,
+            rootAddressableId: addressableId,
+          );
+
+          expect(first, equals(4));
+          verify(() => mockNostrClient.countEvents(any())).called(4);
+        },
+      );
 
       test('returns null and caches nothing when no relay answered', () async {
         when(() => mockNostrClient.countEvents(any())).thenThrow(
@@ -2199,7 +2350,9 @@ void main() {
           when(() => mockNostrClient.countEvents(any())).thenAnswer((_) async {
             callCount++;
             // The E count answers and the A count does not.
-            if (callCount.isOdd) return const CountResult(count: 5);
+            if (callCount.isOdd) {
+              return const CountResult(isComplete: true, count: 5);
+            }
             throw const CountUnavailableException(
               'No relay responded to COUNT',
             );
@@ -2222,7 +2375,7 @@ void main() {
 
       test('returns cached count on second call without relay query', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 42),
+          (_) async => const CountResult(isComplete: true, count: 42),
         );
 
         final first = await repository.getCommentsCount(testRootEventId);
@@ -2235,7 +2388,7 @@ void main() {
 
       test('updateCachedCommentCount overrides cached value', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 5),
+          (_) async => const CountResult(isComplete: true, count: 5),
         );
 
         await repository.getCommentsCount(testRootEventId);
@@ -2248,7 +2401,7 @@ void main() {
 
       test('cache is incremented after postComment', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 5),
+          (_) async => const CountResult(isComplete: true, count: 5),
         );
         when(() => mockNostrClient.publishEvent(any())).thenAnswer(
           (inv) async =>
@@ -2269,14 +2422,14 @@ void main() {
 
       test('clearCommentCountCache resets count cache', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 42),
+          (_) async => const CountResult(isComplete: true, count: 42),
         );
 
         await repository.getCommentsCount(testRootEventId);
         repository.clearCommentCountCache();
 
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 99),
+          (_) async => const CountResult(isComplete: true, count: 99),
         );
 
         final fresh = await repository.getCommentsCount(testRootEventId);
@@ -2300,7 +2453,7 @@ void main() {
               ':video-dtag';
 
           when(() => mockNostrClient.countEvents(any())).thenAnswer(
-            (_) async => const CountResult(count: 7),
+            (_) async => const CountResult(isComplete: true, count: 7),
           );
 
           // Seed the cache with the pre-edit fetch.
@@ -2337,7 +2490,7 @@ void main() {
               ':video-dtag';
 
           when(() => mockNostrClient.countEvents(any())).thenAnswer(
-            (_) async => const CountResult(count: 7),
+            (_) async => const CountResult(isComplete: true, count: 7),
           );
 
           await repository.getCommentsCount(
@@ -2347,7 +2500,7 @@ void main() {
           repository.clearCommentCountCache();
 
           when(() => mockNostrClient.countEvents(any())).thenAnswer(
-            (_) async => const CountResult(count: 11),
+            (_) async => const CountResult(isComplete: true, count: 11),
           );
 
           final fresh = await repository.getCommentsCount(
@@ -2371,7 +2524,7 @@ void main() {
               ':video-dtag';
 
           when(() => mockNostrClient.countEvents(any())).thenAnswer(
-            (_) async => const CountResult(count: 7),
+            (_) async => const CountResult(isComplete: true, count: 7),
           );
           when(
             () => mockNostrClient.publishEventAwaitOk(
@@ -2602,7 +2755,7 @@ void main() {
 
       test('decrements cached count when rootEventId is provided', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 10),
+          (_) async => const CountResult(isComplete: true, count: 10),
         );
 
         await repository.getCommentsCount(testRootEventId);
@@ -2620,7 +2773,7 @@ void main() {
         'leaves the cached count alone when no relay accepts the request',
         () async {
           when(() => mockNostrClient.countEvents(any())).thenAnswer(
-            (_) async => const CountResult(count: 10),
+            (_) async => const CountResult(isComplete: true, count: 10),
           );
           answerDeletionRequests(
             acceptedBy: const [],
@@ -2643,7 +2796,7 @@ void main() {
 
       test('does not decrement when rootEventId is omitted', () async {
         when(() => mockNostrClient.countEvents(any())).thenAnswer(
-          (_) async => const CountResult(count: 10),
+          (_) async => const CountResult(isComplete: true, count: 10),
         );
 
         await repository.getCommentsCount(testRootEventId);
@@ -2941,7 +3094,9 @@ void main() {
           );
           expect(
             id,
-            equals(scopedSubscriptionId('comments_watch', testRootEventId)),
+            startsWith(
+              '${scopedSubscriptionId('comments_watch', testRootEventId)}_',
+            ),
           );
 
           await controller.close();
@@ -3124,55 +3279,6 @@ void main() {
 
         await sub.cancel();
         await controller.close();
-      });
-    });
-
-    group('stopWatchingComments', () {
-      test('calls unsubscribe with the subscription ID', () async {
-        final controller = StreamController<Event>.broadcast();
-
-        when(
-          () => mockNostrClient.subscribe(
-            any(),
-            subscriptionId: any(named: 'subscriptionId'),
-          ),
-        ).thenAnswer((_) => controller.stream);
-
-        when(
-          () => mockNostrClient.unsubscribe(any()),
-        ).thenAnswer((_) async {});
-
-        // Start watching to set the subscription ID
-        repository.watchComments(
-          rootEventId: testRootEventId,
-          rootEventKind: _testRootEventKind,
-          since: DateTime.fromMillisecondsSinceEpoch(1000000),
-        );
-
-        await repository.stopWatchingComments();
-
-        final subscribedId =
-            verify(
-                  () => mockNostrClient.subscribe(
-                    any(),
-                    subscriptionId: captureAny(named: 'subscriptionId'),
-                  ),
-                ).captured.single
-                as String;
-        verify(() => mockNostrClient.unsubscribe(subscribedId)).called(1);
-
-        await controller.close();
-      });
-
-      test('does nothing when no active subscription', () async {
-        when(
-          () => mockNostrClient.unsubscribe(any()),
-        ).thenAnswer((_) async {});
-
-        // Stop without starting — should not throw or call unsubscribe
-        await repository.stopWatchingComments();
-
-        verifyNever(() => mockNostrClient.unsubscribe(any()));
       });
     });
 

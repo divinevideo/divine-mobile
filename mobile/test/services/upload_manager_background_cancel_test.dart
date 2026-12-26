@@ -85,8 +85,10 @@ void main() {
 
   // Stubs an OS background transfer that never finishes on its own; cancelling
   // it resolves the future with a `cancelled` failure — the race trigger.
-  Completer<BlossomUploadResult> stubCancellableTransfer() {
+  ({Completer<BlossomUploadResult> transfer, Future<void> started})
+  stubCancellableTransfer() {
     final transfer = Completer<BlossomUploadResult>();
+    final started = Completer<void>();
     when(
       () => mockBlossomService.uploadVideoWithResume(
         videoFile: any(named: 'videoFile'),
@@ -102,7 +104,10 @@ void main() {
         onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
         onProgress: any(named: 'onProgress'),
       ),
-    ).thenAnswer((_) => transfer.future);
+    ).thenAnswer((_) {
+      started.complete();
+      return transfer.future;
+    });
     when(() => mockBlossomService.cancelBackgroundUpload(any())).thenAnswer((
       _,
     ) async {
@@ -116,7 +121,7 @@ void main() {
         );
       }
     });
-    return transfer;
+    return (transfer: transfer, started: started.future);
   }
 
   Future<File> newVideoFile() async {
@@ -127,33 +132,44 @@ void main() {
     return videoFile;
   }
 
+  /// Starts an upload for account `pk` whose transfer runs until cancelled.
+  ///
+  /// Waits for the transfer, not for [UploadStatus.uploading]: that status is
+  /// visible before the transfer starts, and stopping the upload in between
+  /// ends `run` early. Listen to `run` before stopping the upload, or its error
+  /// can arrive unhandled.
+  Future<
+    ({
+      PendingUpload upload,
+      Future<PendingUpload> run,
+      Completer<BlossomUploadResult> transfer,
+    })
+  >
+  startRunningUpload() async {
+    final (:transfer, :started) = stubCancellableTransfer();
+    final run = uploadManager.startUpload(
+      videoFile: await newVideoFile(),
+      nostrPubkey: 'pk',
+      title: 'T',
+    );
+    await started;
+    return (
+      upload: uploadManager.pendingUploads.single,
+      run: run,
+      transfer: transfer,
+    );
+  }
+
   group('UploadManager background cancel race', () {
     test('cancelling an in-flight background upload marks it failed without a '
         'crash report', () async {
-      final videoFile = await newVideoFile();
-      stubCancellableTransfer();
+      final (:upload, :run, transfer: _) = await startRunningUpload();
+      expect(upload.status, equals(UploadStatus.uploading));
 
-      // startUpload drives _performUpload; it stays in flight on the
-      // transfer future until the cancel resolves it.
-      final runFuture = uploadManager.startUpload(
-        videoFile: videoFile,
-        nostrPubkey: 'pk',
-        title: 'T',
-      );
-      await _pumpUntil(
-        () => uploadManager.pendingUploads.any(
-          (upload) => upload.status == UploadStatus.uploading,
-        ),
-      );
-      final uploadId = uploadManager.pendingUploads
-          .firstWhere((upload) => upload.status == UploadStatus.uploading)
-          .id;
-
-      await uploadManager.cancelUpload(uploadId);
       // startUpload surfaces the cancellation to its caller rather than
       // swallowing it; the persisted row is still the authoritative record.
-      await expectLater(
-        runFuture,
+      final runFails = expectLater(
+        run,
         throwsA(
           isA<Exception>().having(
             (e) => e.toString(),
@@ -162,8 +178,10 @@ void main() {
           ),
         ),
       );
+      await uploadManager.cancelUpload(upload.id);
+      await runFails;
 
-      final result = uploadManager.getUpload(uploadId);
+      final result = uploadManager.getUpload(upload.id);
       expect(result?.status, equals(UploadStatus.failed));
       expect(result?.errorMessage, equals('Upload cancelled by user'));
       // A deliberate cancel must not be reported to Crashlytics as a failure.
@@ -175,13 +193,57 @@ void main() {
         ),
       );
     });
-  });
-}
 
-Future<void> _pumpUntil(bool Function() predicate) async {
-  for (var i = 0; i < 200; i++) {
-    if (predicate()) return;
-    await pumpEventQueue();
-  }
-  fail('Condition was not met in time');
+    test('stopping the uploads of an account cancels the running one, keeps it '
+        'stored and sends no crash report', () async {
+      final (:upload, :run, transfer: _) = await startRunningUpload();
+      final runFails = expectLater(run, throwsA(isA<StateError>()));
+
+      final stopped = await uploadManager.stopAllForOwner('pk');
+
+      expect(stopped.single.localVideoPath, upload.localVideoPath);
+      verify(
+        () => mockBlossomService.cancelBackgroundUpload(upload.id),
+      ).called(1);
+      await runFails;
+      expect(uploadManager.getUpload(upload.id), isNotNull);
+      verifyNever(
+        () => mockCrashReporter.recordError(
+          any(),
+          any(),
+          reason: any(named: 'reason'),
+        ),
+      );
+    });
+
+    test('stopping the uploads of an account still returns one that cannot be '
+        'cancelled', () async {
+      final (:upload, :run, :transfer) = await startRunningUpload();
+      final runFails = expectLater(run, throwsA(isA<StateError>()));
+      when(
+        () => mockBlossomService.cancelBackgroundUpload(any()),
+      ).thenThrow(StateError('not cancelled'));
+
+      final stopped = await uploadManager.stopAllForOwner('pk');
+
+      expect(stopped.single.localVideoPath, upload.localVideoPath);
+      // Nothing cancelled the transfer, so end it here with the upload.
+      transfer.complete(const BlossomUploadResult(success: false));
+      await runFails;
+    });
+
+    test('deleting the uploads of an account cancels the running '
+        'one', () async {
+      final (:upload, :run, transfer: _) = await startRunningUpload();
+      final runFails = expectLater(run, throwsA(isA<StateError>()));
+
+      await uploadManager.deleteAllForOwner('pk');
+
+      verify(
+        () => mockBlossomService.cancelBackgroundUpload(upload.id),
+      ).called(1);
+      await runFails;
+      expect(uploadManager.getUpload(upload.id), isNull);
+    });
+  });
 }

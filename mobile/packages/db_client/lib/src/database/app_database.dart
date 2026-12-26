@@ -3,6 +3,7 @@
 // ABOUTME: and uploads.
 
 import 'package:db_client/db_client.dart';
+import 'package:db_client/src/database/draft_library_index.dart';
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
@@ -122,6 +123,7 @@ const _v34Columns = <(String, String)>[
     VanishedProfiles,
     SavedCaptionStyles,
     SavedTitleStyles,
+    SavedEffectStyles,
     ScheduledPosts,
     ConcordStoreEntries,
     SoundRequestStates,
@@ -130,6 +132,11 @@ const _v34Columns = <(String, String)>[
     NotificationReadMembers,
     ChallengeOwners,
     ChallengeRecords,
+    DmPushTicketEntries,
+    DmPushTicketRevocations,
+    DmPushTicketHandoffs,
+    DmNotifyRequests,
+    ProfileVisits,
   ],
   daos: [
     UserProfilesDao,
@@ -165,11 +172,15 @@ const _v34Columns = <(String, String)>[
     VanishedProfilesDao,
     SavedCaptionStylesDao,
     SavedTitleStylesDao,
+    SavedEffectStylesDao,
     ScheduledPostsDao,
     ConcordStoreDao,
     SoundRequestStateDao,
     AccountSyncDao,
     ChallengeRecordsDao,
+    DmPushTicketsDao,
+    DmNotifyRequestsDao,
+    ProfileVisitsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -180,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 36;
+  int get schemaVersion => 47;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -188,6 +199,7 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await _normalizeLegacyV1Schema();
       await _createClipCategoryIndexes();
+      await customStatement(createDraftLibraryIndexSql);
     },
     onUpgrade: (m, from, to) async {
       if (from < 36 && to >= 36) {
@@ -451,8 +463,62 @@ class AppDatabase extends _$AppDatabase {
           'ON event (created_at DESC) WHERE signature_verified = 1',
         );
       }
+      if (from < 39 && to >= 39) {
+        await _ensureProcessedGiftWraps(m);
+      }
+      if (from < 41 && to >= 41) {
+        await _ensurePendingViewEvents(m);
+      }
+      if (from < 42 && to >= 42) {
+        await _ensureDmPushTickets(m);
+      }
+      await _withholdV39Columns(to);
       await _withholdV31Columns(to);
       await _withholdV34Columns(to);
+      await _migrateVersionedColumns(to);
+      if (from < 42 && to >= 42) {
+        // Probe only after every step above, so it finds damage rather than
+        // tables and columns this upgrade has not added yet: the repair
+        // rebuilds the DM tables and rewrites rows.
+        if (await _needsSchemaRepair(
+          expectedVersion: from,
+          useV36CacheIndexes: to >= 36,
+        )) {
+          await _repairDamagedSchema(to);
+        }
+        await _backfillPushTicketsBestEffort();
+      }
+      if (from >= 42) {
+        // A database from v42 on ran this recovery on every open, including
+        // the development shapes of the push-ticket tables. Upgrades skip
+        // beforeOpen, so every upgrade from v42 on runs it instead.
+        if (await _needsSchemaRepair(
+          expectedVersion: from,
+          useV36CacheIndexes: true,
+        )) {
+          await _repairDamagedSchema(to);
+        } else {
+          await _ensureDmPushTickets(m);
+        }
+      }
+      if (from < 43 && to >= 43) {
+        await m.createTable(savedEffectStyles);
+        // `createTable` does not emit `@TableIndex.sql` indexes; see the
+        // `from < 13` step above.
+        await _createSavedEffectStyleIndexes();
+      }
+      if (from < 45 && to >= 45) {
+        // Composite primary key, no `@TableIndex.sql`, so `createTable` is
+        // the whole job; see the `from < 13` step.
+        await m.createTable(profileVisits);
+      }
+      if (from < 47 && to >= 46) {
+        // Reads every draft once, which is what each opening of the drafts
+        // list did before 46. That version's index lacks what a draft that
+        // posts as a series shows, so 47 builds it again.
+        await customStatement(dropDraftLibraryIndexSql);
+        await customStatement(createDraftLibraryIndexSql);
+      }
     },
     beforeOpen: (details) async {
       // Salvage may preserve only one of these local-only tables. A missing
@@ -473,39 +539,58 @@ class AppDatabase extends _$AppDatabase {
       }
       // v1 databases are normalized by onUpgrade. This guarded path remains
       // only as recovery for damaged or manually-mutated databases.
-      if (!details.wasCreated &&
-          !details.hadUpgrade &&
-          await _needsSchemaRepair(
-            useV36CacheIndexes: details.versionNow >= 36,
-          )) {
-        await _normalizeLegacyV1Schema(
+      if (!details.wasCreated && !details.hadUpgrade) {
+        if (await _needsSchemaRepair(
+          expectedVersion: details.versionNow,
           useV36CacheIndexes: details.versionNow >= 36,
-        );
-        await _repairSchemaV3();
-        await _repairSchemaV5();
-        await _repairSchemaV6();
-        await _createConsolidatedIndexes(
-          useV36CacheIndexes: details.versionNow >= 36,
-        );
-        await _repairSchemaV8();
-        await _repairSchemaV10();
-        await _repairSchemaV11();
-        await _migrateToV12OwnerScopedDmKeys();
-        await _repairSchemaV14();
-        await _repairSchemaV20();
-        await _repairConversationDismissals();
-        await _repairSchemaV28();
-        if (details.versionNow >= 33) {
-          await _repairSchemaV33(createMigrator());
+        )) {
+          await _repairDamagedSchema(details.versionNow);
+        } else if (details.versionNow >= 42) {
+          await _ensureDmPushTickets(createMigrator());
         }
-        await _withholdV31Columns(details.versionNow);
-        await _withholdV34Columns(details.versionNow);
       }
 
-      // Run cleanup of expired data on every app startup
-      await runStartupCleanup();
+      // Readers rely on expired rows being gone. The encrypted startup probe
+      // also depends on the event delete to detect damaged pages. Only the
+      // orphaned metrics sweep can wait for foreground idle.
+      await runStartupCleanup(includeMetricsSweep: false);
     },
   );
+
+  /// The idempotent recovery for already-shipped schema damage. Upgrades
+  /// must run it themselves because their beforeOpen skips this recovery.
+  Future<void> _repairDamagedSchema(int version) async {
+    await _normalizeLegacyV1Schema(
+      useV36CacheIndexes: version >= 36,
+    );
+    await _repairSchemaV3();
+    await _repairSchemaV5();
+    await _repairSchemaV6();
+    await _createConsolidatedIndexes(
+      useV36CacheIndexes: version >= 36,
+    );
+    await _repairSchemaV8();
+    await _repairSchemaV10();
+    await _repairSchemaV11();
+    await _migrateToV12OwnerScopedDmKeys();
+    await _repairSchemaV14();
+    await _repairSchemaV20();
+    await _repairConversationDismissals();
+    await _repairSchemaV28();
+    if (version >= 33) {
+      await _repairSchemaV33(createMigrator());
+    }
+    await _withholdV31Columns(version);
+    await _withholdV34Columns(version);
+    await _migrateVersionedColumns(version);
+    await _withholdV39Columns(version);
+    if (version >= 42) {
+      await _ensureDmPushTickets(createMigrator());
+    }
+    if (version >= 46) {
+      await customStatement(createDraftLibraryIndexSql);
+    }
+  }
 
   Future<void> _replaceEventCacheV36(Migrator m) => transaction(() async {
     // An older build can lower user_version after this cache has already
@@ -616,6 +701,8 @@ class AppDatabase extends _$AppDatabase {
       TableMigration(
         directMessages,
         newColumns: [
+          if (!messageColumns.contains('recipient_accepted_environment'))
+            directMessages.recipientAcceptedEnvironment,
           if (!messageColumns.contains('held_deletion_wraps'))
             directMessages.heldDeletionWraps,
         ],
@@ -626,6 +713,8 @@ class AppDatabase extends _$AppDatabase {
       TableMigration(
         conversations,
         newColumns: [
+          if (!conversationColumns.contains('last_message_id'))
+            conversations.lastMessageId,
           if (!conversationColumns.contains('is_dismissed'))
             conversations.isDismissed,
           if (!conversationColumns.contains('last_message_created_at'))
@@ -806,7 +895,17 @@ class AppDatabase extends _$AppDatabase {
       "UPDATE processed_gift_wraps SET owner_pubkey = '' "
       'WHERE owner_pubkey IS NULL',
     );
-    await m.alterTable(TableMigration(processedGiftWraps));
+    await m.alterTable(
+      TableMigration(
+        processedGiftWraps,
+        newColumns: [
+          if (!(await _columnNames(
+            'processed_gift_wraps',
+          )).contains('verified_message_id'))
+            processedGiftWraps.verifiedMessageId,
+        ],
+      ),
+    );
   }
 
   /// Drops the v31 columns again from a database opened at an earlier
@@ -830,6 +929,150 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('ALTER TABLE $table DROP COLUMN $column');
       }
     }
+  }
+
+  /// Adds each column below from its schema version on, or drops it again
+  /// from a database opened at an earlier [version] (only a migration test
+  /// does); see [_withholdV31Columns].
+  Future<void> _migrateVersionedColumns(int version) async {
+    const columns = [
+      (37, 'direct_messages', 'recipient_accepted_environment', 'TEXT NULL'),
+      (
+        37,
+        'outgoing_dms',
+        'skip_nip04_fallback',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (skip_nip04_fallback IN (0, 1))',
+      ),
+      (
+        38,
+        'outgoing_dms',
+        'is_video_share',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (is_video_share IN (0, 1))',
+      ),
+      (40, 'conversations', 'last_message_id', 'TEXT NULL'),
+      (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
+      (44, 'outgoing_dms', 'unconfirmed_self_wrap_json', 'TEXT NULL'),
+    ];
+    for (final (added, table, column, definition) in columns) {
+      // A historical target may not own this table yet, and a damaged
+      // database may have lost it. The v42 upgrade repairs a lost table
+      // after this step, and the repair runs this step again.
+      if (!await _tableExists(table)) continue;
+      if (version >= added) {
+        await _addColumnIfMissing(table, column, definition);
+      } else if ((await _columnNames(table)).contains(column)) {
+        // Rebuilds use today's table definitions on historical upgrades.
+        await customStatement('ALTER TABLE $table DROP COLUMN $column');
+      }
+    }
+  }
+
+  // Older targets can create this table from its current Drift definition.
+  Future<void> _withholdV39Columns(int version) async {
+    if (version < 39 &&
+        (await _columnNames(
+          'processed_gift_wraps',
+        )).contains('verified_message_id')) {
+      await customStatement(
+        'ALTER TABLE processed_gift_wraps DROP COLUMN verified_message_id',
+      );
+    }
+  }
+
+  Future<void> _ensureDmPushTickets(Migrator migrator) async {
+    await _migrateDmNotifyBinding(migrator);
+    if (!await _tableExists('dm_push_ticket_revocations')) {
+      await migrator.createTable(dmPushTicketRevocations);
+    }
+    if (!await _tableExists('dm_notify_requests')) {
+      await migrator.createTable(dmNotifyRequests);
+    }
+    final handoffColumns = await _columnNames('dm_push_ticket_handoffs');
+    if (handoffColumns.isEmpty) {
+      await migrator.createTable(dmPushTicketHandoffs);
+    } else {
+      // Development builds added these columns at different points in v42.
+      for (final column in [
+        dmPushTicketHandoffs.firstQueuedAt,
+        dmPushTicketHandoffs.revocationCheckSince,
+        dmPushTicketHandoffs.hardRevokedThrough,
+      ]) {
+        if (!handoffColumns.contains(column.$name)) {
+          await migrator.addColumn(dmPushTicketHandoffs, column);
+        }
+      }
+    }
+  }
+
+  /// Old development v42 proofs record the URL the sender signed, but cannot
+  /// establish that the ticket issuer authorized it. The column marks the
+  /// cutover: commit it together with removal of those retry credentials.
+  Future<void> _migrateDmNotifyBinding(Migrator migrator) => transaction(
+    () async {
+      // An earlier v42 outbox predates ACK deadlines. A previous open may
+      // already have committed the binding cutover while leaving it that way.
+      final requestColumns = await _columnNames('dm_notify_requests');
+      if (requestColumns.isNotEmpty &&
+          !requestColumns.contains('ack_watch_until')) {
+        await migrator.addColumn(
+          dmNotifyRequests,
+          dmNotifyRequests.ackWatchUntil,
+        );
+      }
+      // PRAGMA table_info returns no columns if salvage lost the marker table.
+      final columns = await _columnNames('dm_push_tickets');
+      if (!columns.contains('notify_url') && requestColumns.isNotEmpty) {
+        await customStatement('DELETE FROM dm_notify_requests');
+      }
+      if (columns.isEmpty) {
+        await migrator.createTable(dmPushTicketEntries);
+        return;
+      }
+      if (!columns.contains('notify_url')) {
+        await migrator.addColumn(
+          dmPushTicketEntries,
+          dmPushTicketEntries.notifyUrl,
+        );
+      }
+      if (!columns.contains('earliest_rumor_created_at')) {
+        await migrator.addColumn(
+          dmPushTicketEntries,
+          dmPushTicketEntries.earliestRumorCreatedAt,
+        );
+      }
+      if (!columns.contains('locally_minted')) {
+        await migrator.addColumn(
+          dmPushTicketEntries,
+          dmPushTicketEntries.locallyMinted,
+        );
+      }
+    },
+  );
+
+  Future<void> _ensureProcessedGiftWraps(Migrator migrator) async {
+    if (!await _tableExists('processed_gift_wraps')) {
+      await migrator.createTable(processedGiftWraps);
+      return;
+    }
+    await _addColumnIfMissing(
+      'processed_gift_wraps',
+      'verified_message_id',
+      'TEXT NULL',
+    );
+  }
+
+  Future<void> _ensurePendingViewEvents(Migrator migrator) async {
+    if (!await _tableExists('pending_view_events')) {
+      await migrator.createTable(pendingViewEvents);
+    }
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_pending_view_events_user_status
+      ON pending_view_events (user_pubkey, status)
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_pending_view_events_created_at
+      ON pending_view_events (created_at)
+    ''');
   }
 
   Future<void> _repairSchemaV3() async {
@@ -964,6 +1207,15 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey '
       'ON saved_title_styles (owner_pubkey)',
+    );
+  }
+
+  /// Creates the `saved_effect_styles` indexes (#11695), for the same reason
+  /// as [_createSavedCaptionStyleIndexes].
+  Future<void> _createSavedEffectStyleIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey '
+      'ON saved_effect_styles (owner_pubkey)',
     );
   }
 
@@ -1634,44 +1886,7 @@ class AppDatabase extends _$AppDatabase {
       WHERE is_deleted = 0
     ''');
 
-    final pendingViewEventsResult = await customSelect(
-      "SELECT name FROM sqlite_master WHERE type='table' "
-      "AND name='pending_view_events'",
-    ).get();
-
-    if (pendingViewEventsResult.isEmpty) {
-      await customStatement('''
-        CREATE TABLE pending_view_events (
-          id TEXT NOT NULL PRIMARY KEY,
-          video_id TEXT NOT NULL,
-          video_pubkey TEXT NOT NULL,
-          video_vine_id TEXT,
-          video_addressable_d_tag TEXT,
-          video_event_kind INTEGER,
-          user_pubkey TEXT NOT NULL,
-          watch_duration_ms INTEGER NOT NULL,
-          total_duration_ms INTEGER,
-          loop_count INTEGER,
-          phase TEXT,
-          app_version TEXT,
-          traffic_source TEXT NOT NULL,
-          source_detail TEXT,
-          status TEXT NOT NULL,
-          retry_count INTEGER NOT NULL DEFAULT 0,
-          last_error TEXT,
-          last_attempt_at INTEGER,
-          created_at INTEGER NOT NULL
-        )
-      ''');
-    }
-    await customStatement('''
-      CREATE INDEX IF NOT EXISTS idx_pending_view_events_user_status
-      ON pending_view_events (user_pubkey, status)
-    ''');
-    await customStatement('''
-      CREATE INDEX IF NOT EXISTS idx_pending_view_events_created_at
-      ON pending_view_events (created_at)
-    ''');
+    await _ensurePendingViewEvents(createMigrator());
 
     final pendingReportsResult = await customSelect(
       "SELECT name FROM sqlite_master WHERE type='table' "
@@ -1779,25 +1994,9 @@ class AppDatabase extends _$AppDatabase {
       ON pending_gift_wraps (owner_pubkey, attempts)
     ''');
 
-    // Check if processed_gift_wraps table exists, create if missing.
-    // Added for #5452 (dedup ledger so DM reaction/deletion gift wraps are not
-    // re-decrypted on every launch). No index: the only access is a primary-key
-    // lookup on gift_wrap_id.
-    final processedGiftWrapsResult = await customSelect(
-      "SELECT name FROM sqlite_master WHERE type='table' "
-      "AND name='processed_gift_wraps'",
-    ).get();
-
-    if (processedGiftWrapsResult.isEmpty) {
-      await customStatement('''
-        CREATE TABLE processed_gift_wraps (
-          gift_wrap_id TEXT NOT NULL,
-          processed_at INTEGER NOT NULL,
-          owner_pubkey TEXT NOT NULL DEFAULT '',
-          PRIMARY KEY (gift_wrap_id, owner_pubkey)
-        )
-      ''');
-    }
+    // Recreate a missing ledger from the current Drift schema. Older rows
+    // without a verified alias remain terminal dedup evidence.
+    await _ensureProcessedGiftWraps(createMigrator());
 
     // Check if identity_events table exists, create if missing.
     // Added for #3936 (NIP-39 kind-10011 source + verification cache).
@@ -1985,20 +2184,27 @@ class AppDatabase extends _$AppDatabase {
     await _backfillEventDTagColumn();
   }
 
-  /// Returns true when a v2 database is missing schema that v1 normalization
-  /// would have supplied. This is deliberately a recovery probe, not the
-  /// primary migration mechanism for future schema changes.
+  /// Checks damage against the version already on disk. Tables and columns
+  /// introduced by the pending upgrade are expected to be absent.
   Future<bool> _needsSchemaRepair({
-    bool useV36CacheIndexes = true,
+    required int expectedVersion,
+    required bool useV36CacheIndexes,
   }) async {
     for (final table in legacyV1NormalizationRepairTables) {
       if (!await _tableExists(table)) {
         return true;
       }
     }
+    if (expectedVersion >= 42 &&
+        (!await _tableExists('dm_push_tickets') ||
+            !await _tableExists('dm_push_ticket_revocations') ||
+            !await _tableExists('dm_push_ticket_handoffs') ||
+            !await _tableExists('dm_notify_requests'))) {
+      return true;
+    }
 
     final requiredColumns = <String, List<String>>{
-      'event': ['d_tag', if (schemaVersion >= 33) 'signature_verified'],
+      'event': ['d_tag', if (expectedVersion >= 33) 'signature_verified'],
       'clips': [
         'file_path',
         'thumbnail_path',
@@ -2019,6 +2225,7 @@ class AppDatabase extends _$AppDatabase {
         'has_comment_target',
       ],
       'direct_messages': [
+        if (expectedVersion >= 37) 'recipient_accepted_environment',
         'message_kind',
         'file_type',
         'encryption_algorithm',
@@ -2042,6 +2249,7 @@ class AppDatabase extends _$AppDatabase {
         'last_read_timestamp',
         'is_dismissed',
         'last_message_created_at',
+        if (expectedVersion >= 40) 'last_message_id',
         'retained_message_ids',
       ],
       'pending_product_events': ['owner_pubkey'],
@@ -2049,7 +2257,13 @@ class AppDatabase extends _$AppDatabase {
       'outgoing_dms': [
         'send_batch_id',
         'environment',
-        if (schemaVersion >= 34) 'unconfirmed_recipient_wrap_json',
+        if (expectedVersion >= 34) 'unconfirmed_recipient_wrap_json',
+        if (expectedVersion >= 37) 'skip_nip04_fallback',
+        if (expectedVersion >= 38) 'is_video_share',
+        if (expectedVersion >= 44) 'unconfirmed_self_wrap_json',
+      ],
+      'processed_gift_wraps': [
+        if (expectedVersion >= 39) 'verified_message_id',
       ],
       'removed_conversations': ['rejoined_at'],
       'personal_reactions': ['addressable_id'],
@@ -2060,6 +2274,7 @@ class AppDatabase extends _$AppDatabase {
         'video_event_kind',
         'phase',
         'app_version',
+        if (expectedVersion >= 41) 'credited_loops',
       ],
       'pending_reports': [
         'moderation_payload',
@@ -2104,6 +2319,46 @@ class AppDatabase extends _$AppDatabase {
       variables: [Variable.withString(index)],
     ).get();
     return rows.isNotEmpty;
+  }
+
+  /// Why the v42 push-ticket backfill did not run on this open, or `null`
+  /// when it ran or was not due: `missing-input` when a table or column it
+  /// reads is absent, otherwise the type name of what it threw. Never a
+  /// message: a database error quotes ticket values. For the app to log.
+  String? get pushTicketBackfillIssue => _pushTicketBackfillIssue;
+  String? _pushTicketBackfillIssue;
+
+  /// Runs the push-ticket backfill without letting it abort the upgrade.
+  ///
+  /// The tickets it copies also come back with the DM history, so a database
+  /// too damaged to read them from opens without them rather than not at all.
+  Future<void> _backfillPushTicketsBestEffort() async {
+    try {
+      final messages = await _columnNames('direct_messages');
+      final conversations = await _columnNames('conversations');
+      const messageColumns = {
+        'owner_pubkey',
+        'sender_pubkey',
+        'conversation_id',
+        'message_kind',
+        'tags_json',
+        'created_at',
+      };
+      const conversationColumns = {
+        'id',
+        'owner_pubkey',
+        'participant_pubkeys',
+        'is_group',
+      };
+      if (!messages.containsAll(messageColumns) ||
+          !conversations.containsAll(conversationColumns)) {
+        _pushTicketBackfillIssue = 'missing-input';
+        return;
+      }
+      await dmPushTicketsDao.backfillFromDirectMessages();
+    } on Object catch (error) {
+      _pushTicketBackfillIssue = '${error.runtimeType}';
+    }
   }
 
   Future<Set<String>> _columnNames(String table) async {
@@ -2258,6 +2513,21 @@ class AppDatabase extends _$AppDatabase {
     ''');
   }
 
+  // The app shares this connection across account containers. Claim the
+  // sweep before its first await so a new scheduler never repeats an in-flight
+  // or failed operation. A new database open gives it another attempt.
+  bool _metricsSweepPending = true;
+
+  /// Whether this connection still needs its idle metrics sweep.
+  bool get metricsSweepPending => _metricsSweepPending;
+
+  /// Removes metrics stranded by event expiry or replacement, once per open.
+  Future<void> sweepOrphanedMetricsOnce() async {
+    if (!_metricsSweepPending) return;
+    _metricsSweepPending = false;
+    await videoMetricsDao.deleteOrphaned();
+  }
+
   /// Runs cleanup of expired data from all tables.
   ///
   /// This method should be called during app startup to remove:
@@ -2267,8 +2537,12 @@ class AppDatabase extends _$AppDatabase {
   /// - `video_metrics` rows orphaned by an `event` deletion above
   /// - `user_profiles` rows beyond the row cap, oldest by `last_fetched`
   ///
-  /// Returns a [CleanupResult] with counts of deleted records.
-  Future<CleanupResult> runStartupCleanup() async {
+  /// Opening the database sets [includeMetricsSweep] to false. The app
+  /// schedules [sweepOrphanedMetricsOnce] at idle instead. Explicit full
+  /// cleanups still report orphaned metrics and evicted profile counts.
+  Future<CleanupResult> runStartupCleanup({
+    bool includeMetricsSweep = true,
+  }) async {
     // Delete expired events (also deletes events with NULL expire_at)
     final expiredEventsDeleted = await nostrEventsDao.deleteExpiredEvents(null);
 
@@ -2290,10 +2564,28 @@ class AppDatabase extends _$AppDatabase {
     // replaceable-event version) just stranded — see
     // VideoMetricsDao.deleteOrphaned for why this can't rely on the
     // declared FK's cascade.
-    final orphanedVideoMetricsDeleted = await videoMetricsDao.deleteOrphaned();
+    final orphanedVideoMetricsDeleted = includeMetricsSweep
+        ? await videoMetricsDao.deleteOrphaned()
+        : 0;
 
-    // Enforce the user_profiles row cap, oldest by last_fetched first.
+    // A profile watcher fetches on its initial cache miss only. Enforce
+    // the cap before readers subscribe so eviction cannot blank a visible
+    // author for the rest of the session.
     final evictedUserProfilesDeleted = await userProfilesDao.enforceRowCap();
+
+    // DM alert requests past the relay's proof lifetime can never be sent.
+    // A migration test can open the database at a version before the table.
+    if (await _tableExists('dm_notify_requests')) {
+      await dmNotifyRequestsDao.deleteExpired(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      );
+    }
+
+    // Profile visits a year old say nothing useful about what is new. Guarded
+    // for the same reason as the table above.
+    if (await _tableExists('profile_visits')) {
+      await profileVisitsDao.deleteExpired(DateTime.now());
+    }
 
     return CleanupResult(
       expiredEventsDeleted: expiredEventsDeleted,

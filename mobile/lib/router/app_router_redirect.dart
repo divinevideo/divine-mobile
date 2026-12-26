@@ -198,17 +198,28 @@ String _minorAccountReviewReturnLocation(GoRouterState state) {
   return minorAccountReviewReturnLocationForTest(state.uri);
 }
 
-String? _moderationConversationId(
-  AuthService authService,
-  MinorReviewCase? reviewCase,
-) {
+String? _inboxDmTapToken(Uri uri) {
+  if (uri.path != RoutePaths.inbox) return null;
+  final token = uri.queryParameters['dmTap'];
+  return (token == null || token.isEmpty) ? null : token;
+}
+
+String? _inboxDmTapTokenFromParam(String? location) {
+  if (location == null || location.isEmpty) return null;
+  final uri = Uri.tryParse(location);
+  return uri == null ? null : _inboxDmTapToken(uri);
+}
+
+String? moderationConversationIdFor({
+  required String? currentPubkey,
+  required MinorReviewCase? reviewCase,
+}) {
   if (reviewCase == null) return null;
   if (reviewCase.moderationConversationId != null &&
       reviewCase.moderationConversationId!.isNotEmpty) {
     return reviewCase.moderationConversationId;
   }
 
-  final currentPubkey = authService.currentPublicKeyHex;
   final moderationPubkey = reviewCase.moderationConversationPubkey;
   if (currentPubkey == null ||
       currentPubkey.isEmpty ||
@@ -220,6 +231,14 @@ String? _moderationConversationId(
   return DmRepository.computeConversationId([currentPubkey, moderationPubkey]);
 }
 
+String? _moderationConversationId(
+  AuthService authService,
+  MinorReviewCase? reviewCase,
+) => moderationConversationIdFor(
+  currentPubkey: authService.currentPublicKeyHex,
+  reviewCase: reviewCase,
+);
+
 bool _isAuthEntryLocation(String location) {
   return location == WelcomeScreen.path ||
       location.startsWith('${WelcomeScreen.path}/') ||
@@ -229,9 +248,20 @@ bool _isAuthEntryLocation(String location) {
       location.startsWith(ResetPasswordScreen.path) ||
       location.startsWith(EmailVerificationScreen.path) ||
       location == MinorAccountReviewScreen.welcomePath ||
-      location == MinorAccountReviewParentConsentScreen.path ||
       location == MinorAccountReviewUnder13Screen.path;
 }
+
+// TODO(#12209): Remove once builds that linked to these locations have aged out.
+/// Locations of the parent-consent and parent-contact screens #12205 removed.
+///
+/// Kept out of [RoutePaths] because nothing resolves them any more. A
+/// restricted account is still sent to review by its catch-all; this only
+/// keeps everyone else off the unknown-path screen.
+const _retiredGreenlightLocations = {
+  '${RoutePaths.minorAccountReview}/parent-consent',
+  '${RoutePaths.minorAccountReview}/parent-consent/record',
+  '${RoutePaths.minorAccountReview}/parent-contact',
+};
 
 bool _isPublicRecorderLocation(String location) =>
     location == VideoRecorderScreen.path ||
@@ -251,8 +281,6 @@ typedef _MinorReviewRoutingSignature = ({
   bool hasCase,
   String? moderationConversationPubkey,
   String? moderationConversationId,
-  bool allowsParentVideoOrEmail,
-  bool canSubmitParentConsent,
 });
 
 _MinorReviewRoutingSignature _minorReviewRoutingSignature(
@@ -269,8 +297,6 @@ _MinorReviewRoutingSignature _minorReviewRoutingSignature(
     hasCase: reviewCase != null,
     moderationConversationPubkey: reviewCase?.moderationConversationPubkey,
     moderationConversationId: reviewCase?.moderationConversationId,
-    allowsParentVideoOrEmail: reviewCase?.allowsParentVideoOrEmail ?? false,
-    canSubmitParentConsent: reviewCase?.canSubmitParentConsent ?? false,
   );
 }
 
@@ -548,15 +574,12 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
       location == AccountDeletionRecoveryScreen.path;
   final isPublicReviewRoute = location == MinorAccountReviewScreen.welcomePath;
   final isReviewLoadingRoute = location == MinorAccountReviewLoadingScreen.path;
-  final isPublicParentConsentRoute =
-      location == MinorAccountReviewParentConsentScreen.path;
-  final isParentContactRoute =
-      location == MinorAccountReviewParentContactScreen.path;
-  final isRecordConsentRoute =
-      location == RoutePaths.minorAccountReviewConsentRecord;
   final isPublicUnder13Route = location == MinorAccountReviewUnder13Screen.path;
   final isUnder13SupportRoute =
       location == MinorAccountReviewUnder13SupportScreen.path;
+  final isRetiredGreenlightRoute = _retiredGreenlightLocations.contains(
+    location,
+  );
   final isSupportRoute =
       location == SupportCenterScreen.path ||
       location == BugReportScreen.path ||
@@ -619,58 +642,32 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     // through the review screen risks a loading-screen ↔ review-screen
     // loop (issue #5195).
     if (reviewStatus?.isRestricted == true) {
-      return MinorAccountReviewScreen.path;
+      final dmTap = _inboxDmTapTokenFromParam(
+        state.uri.queryParameters['from'],
+      );
+      return dmTap != null
+          ? MinorAccountReviewRouteData(dmTap: dmTap).location
+          : MinorAccountReviewScreen.path;
     }
     return _minorAccountReviewReturnLocation(state);
   }
 
   if (authState == AuthState.authenticated &&
       reviewStatus?.isRestricted != true &&
-      (isReviewRoute || isParentContactRoute || isUnder13SupportRoute) &&
+      (isReviewRoute || isUnder13SupportRoute || isRetiredGreenlightRoute) &&
       !(isReviewRoute && reviewStatus?.currentCase != null)) {
     return VideoFeedPage.pathForIndex(0);
   }
 
-  // Consent is available for a voluntary Greenlight application as well as
-  // an existing restriction. The repository creates an owned case on submit.
-  if (authState == AuthState.authenticated && isRecordConsentRoute) {
-    final reviewCase = reviewStatus?.currentCase;
-    if (reviewCase != null && !reviewCase.allowsParentVideoOrEmail) {
-      return reviewCase.isUnder13Path
-          ? MinorAccountReviewUnder13SupportScreen.path
-          : SupportCenterScreen.path;
-    }
-    if (reviewCase != null && !reviewCase.canSubmitParentConsent) {
-      return MinorAccountReviewScreen.path;
-    }
-    if (!ref.read(
-      isFeatureEnabledProvider(FeatureFlag.minorConsentInAppRecording),
-    )) {
-      return MinorAccountReviewParentConsentScreen.path;
-    }
-  }
-
   if (authState == AuthState.authenticated &&
       reviewStatus?.isRestricted == true) {
-    final reviewCase = reviewStatus?.currentCase;
-    if (isParentContactRoute || isRecordConsentRoute) {
-      if (reviewCase == null) {
-        return MinorAccountReviewScreen.path;
-      }
-      if (!reviewCase.allowsParentVideoOrEmail) {
-        return MinorAccountReviewUnder13SupportScreen.path;
-      }
-    }
-
     if (!isReviewRoute &&
-        !isParentContactRoute &&
-        !isRecordConsentRoute &&
         !isUnder13SupportRoute &&
         !isSupportRoute &&
         !isModerationConversationRoute &&
         !isPublicReviewRoute &&
-        !isPublicParentConsentRoute &&
         !isPublicUnder13Route) {
+      final dmTap = _inboxDmTapToken(state.uri);
       Log.info(
         'Router redirect: restricted account on '
         '${redactUriStringForLogs(location)} — '
@@ -678,7 +675,9 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
         name: 'AppRouter',
         category: LogCategory.auth,
       );
-      return MinorAccountReviewScreen.path;
+      return dmTap != null
+          ? MinorAccountReviewRouteData(dmTap: dmTap).location
+          : MinorAccountReviewScreen.path;
     }
   }
 
@@ -709,12 +708,18 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     }
     // Allow an anonymously-authenticated user through to login options when
     // they arrive from the Secure account key-conflict recovery flow, which
-    // deep-links here with a prefilled `email` param. Without this they would
+    // uses an explicit recovery marker or the existing form's `email` param.
+    // Without this they would
     // be bounced to the feed and the "sign in to the existing account"
     // recovery affordance would dead-end.
     if (authService.isAnonymous &&
         location == WelcomeScreen.loginOptionsPath &&
-        state.uri.queryParameters.containsKey(AuthQueryParameters.email)) {
+        (state.uri.queryParameters.containsKey(AuthQueryParameters.email) ||
+            state
+                    .uri
+                    .queryParametersAll[AuthQueryParameters.recovery]
+                    ?.singleOrNull ==
+                'true')) {
       return deepLinkRewrite;
     }
     if (_suppressNextAuthenticatedAuthRouteRedirect) {
@@ -730,6 +735,14 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     // On first navigation, redirect to explore if user has no following
     if (!_hasNavigated) {
       _hasNavigated = true;
+      final viewer = authService.currentPublicKeyHex;
+      if (viewer != null &&
+          ClassicsWarmup.isEnrolled(
+            ref.read(sharedPreferencesProvider),
+            viewer,
+          )) {
+        return VideoFeedPage.pathForIndex(0);
+      }
       final emptyFollowingRedirect = ref.read(
         checkEmptyFollowingRedirectProvider(location),
       );

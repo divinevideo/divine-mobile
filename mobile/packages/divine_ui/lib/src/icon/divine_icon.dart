@@ -13,6 +13,9 @@ enum DivineIconName {
   /// A ball bouncing along its arc: layer animation.
   animation('animation'),
   appleLogo('AppleLogo'),
+
+  /// Apple's logo mark: the Sign in with Apple button.
+  appleSignIn('apple_sign_in'),
   arrowArcLeft('arrow_arc_left'),
   arrowArcRight('arrow_arc_right'),
   arrowBendDownLeft('arrow_bend_down_left'),
@@ -39,6 +42,10 @@ enum DivineIconName {
   arrowUpRight('arrow_up_right'),
   arrowsClockwise('arrows_clockwise'),
   arrowsCounterClockwise('arrows_counter_clockwise'),
+
+  /// A key pointing left with a cross in it: deleting the character before
+  /// the cursor, on a panel that stands in for the keyboard.
+  backspace('backspace'),
   bellSimple('bell_simple'),
   bookmarkPlus('bookmark_plus'),
   bookmarkSimple('bookmark_simple'),
@@ -71,25 +78,48 @@ enum DivineIconName {
   circleDuo('circle_duo'),
   circlesThree('circles_three'),
   clipboard('clipboard'),
+
+  /// A frame with a bar at its end: the last frame of a shot.
+  clipEnd('clip_end'),
   clockCountdown('clock_countdown'),
   clockCountdown10('clock_countdown_10'),
   clockCountdown3('clock_countdown_3'),
+
+  /// A clock whose hands turn back: videos watched earlier.
+  clockCounterClockwise('clock_counter_clockwise'),
   closedCaptioning('closed_captioning'),
   closedCaptioningFill('closed_captioning_fill'),
+
+  /// A frame split diagonally into a color and a checkerboard: the color mask,
+  /// which turns one color in a clip or the camera picture transparent.
+  colorMask('color_mask'),
   compass('compass'),
   copy('copy'),
   copyNpub('copy_npub'),
   copySimple('copy_simple'),
   copySimpleFill('copy_simple_fill'),
+
+  /// Four corners pointing outward: open a video full screen.
+  cornersOut('corners_out'),
   cropSquare('crop_square'),
   cropPortrait('crop_portrait'),
+
+  /// Crop marks with a turning arrow: the Transform tool, which crops,
+  /// rotates, and flips a clip or a frame.
+  cropRotate('crop_rotate'),
 
   /// An outline crosshair: following a point, as the video editor's Track
   /// action pins a layer to a moving object.
   crosshair('crosshair'),
+
+  /// A dollar sign: Cash App, whose own mark is one.
+  currencyDollar('currency_dollar'),
   diamond('diamond'),
   diamondFill('diamond_fill'),
   divineMark('divine_mark'),
+
+  /// Six dots in two columns: the handle that drags a row into place.
+  dotsSixVertical('dots_six_vertical'),
   dotsThree('DotsThree'),
   dotsThreeCircle('dots_three_circle'),
   dotsThreeCircleDuo('dots_three_circle_duo'),
@@ -109,10 +139,18 @@ enum DivineIconName {
 
   /// A pipette, for picking a color off what is on screen.
   eyedropper('eyedropper'),
+
+  /// A strength that rises, holds and falls again: fading an effect in at the
+  /// start of its window and out at its end.
+  fadeInOut('fade_in_out'),
   faders('faders'),
   fadersHorizontal('faders_horizontal'),
   filmSlate('FilmSlate'),
   fingerprint('fingerprint'),
+
+  /// A span with end marks over a row of clips: trimming the clips so the
+  /// video ends where a sound does.
+  fitClips('fit_clips'),
   flag('flag'),
   flipHorizontal('flip_horizontal'),
   follow('Icon-Follow'),
@@ -130,6 +168,10 @@ enum DivineIconName {
   ghost('Ghost'),
   gif('gif'),
   globe('Globe'),
+
+  /// Google's four-colour G: the Sign in with Google button. Render it
+  /// untinted, since Google's brand rules forbid recolouring it.
+  googleSignIn('google_sign_in'),
   graph('graph'),
   gridNine('GridNine'),
   handPointing('hand_pointing'),
@@ -142,19 +184,36 @@ enum DivineIconName {
   image('image'),
   images('images'),
   imagesSquare('imagesSquare'),
+
+  /// An infinity loop: Boomerang, which plays a clip forward and then
+  /// backward.
+  infinity('infinity'),
   info('info'),
+
+  /// Instagram's camera glyph: sharing a video to Instagram.
+  instagramLogo('instagram_logo'),
+
+  /// Instagram's camera glyph, filled: the platform beside other filled logos.
+  instagramLogoFill('instagram_logo_fill'),
 
   /// Two overlapping circles with their overlap filled: two pictures
   /// combined, as the video editor's Blend action mixes a layer with the
   /// video beneath it.
   intersect('intersect'),
   key('key'),
+
+  /// A keyboard with a row of keys over a space bar: back to typing, where
+  /// an emoji panel stood in for the keyboard.
+  keyboard('keyboard'),
   lightning('lightning'),
   lightningA('lightning_a'),
   lightningSlash('lightning_slash'),
   linkSimple('linkSimple'),
   list('list'),
   listBullets('list_bullets'),
+
+  /// Check marks beside lines of a list: picking items in a list to act on.
+  listChecks('list_checks'),
   listDashes('list_dashes'),
   listNumbers('list_numbers'),
   listPlus('list_plus'),
@@ -162,6 +221,9 @@ enum DivineIconName {
   logo('logo'),
   menu('menu'),
   microphone('microphone'),
+
+  /// A microphone struck through: the microphone is muted.
+  microphoneSlash('microphone_slash'),
   minus('minus'),
   moreHoriz('more_horiz'),
   musicNote('music_note'),
@@ -172,10 +234,16 @@ enum DivineIconName {
   paperPlane('paper_plane'),
   paperPlaneRight('paper_plane_right'),
   paperPlaneTilt('paper_plane_tilt'),
+
+  /// Patreon's mark: a creator's Patreon link.
+  patreonLogo('patreon_logo'),
   pause('pause'),
   pauseFill('pause_fill'),
   pauseCircle('pause_circle'),
   pauseCircleFill('pause_circle_fill'),
+
+  /// PayPal's double P: a creator's PayPal link.
+  paypalLogo('paypal_logo'),
   pencilSimple('pencil_simple'),
   pencilSimpleLine('pencil_simple_line'),
   pencilSimpleLineDuo('pencil_simple_line_duo'),
@@ -206,6 +274,10 @@ enum DivineIconName {
   save('save'),
   scissors('scissors'),
   scribble('scribble'),
+
+  /// A badge with a scalloped edge, like a "New!" sticker: the newest
+  /// first.
+  seal('seal'),
   sealCheck('seal_check'),
   sealCheckFill('seal_check_fill'),
   sealWarning('seal_warning'),
@@ -227,6 +299,9 @@ enum DivineIconName {
   sliders('sliders'),
   slidersHorizontal('sliders_horizontal'),
 
+  /// A smiling face: picking an emoji.
+  smiley('smiley'),
+
   /// A four-pointed star with two small crosses: AI, recommendations and
   /// highlights. Not a fallback for a control no icon fits; add a new one.
   sparkle('sparkle'),
@@ -242,6 +317,12 @@ enum DivineIconName {
   /// A frame held level between motion arcs: camera stabilization.
   stabilization('stabilization'),
   stackSimple('stack_simple'),
+
+  /// A five-pointed star outline: add to favourites.
+  star('star'),
+
+  /// A filled five-pointed star: a favourite, or remove from favourites.
+  starFill('star_fill'),
   sticker('sticker'),
   sun('sun'),
   sunDim('sun_dim'),
@@ -264,12 +345,19 @@ enum DivineIconName {
 
   /// Two capital As: text drawn in capital letters.
   textUppercase('text_uppercase'),
+
+  /// TikTok's musical note: the platform.
+  tiktokLogo('tiktok_logo'),
   timer('timer'),
   timer3('timer_3'),
   timer5('timer_5'),
   timer10('timer_10'),
   trash('trash'),
   trashSimple('trash_simple'),
+
+  /// A play button set in a tray: watched videos kept on the device, as the
+  /// video cache.
+  trayPlay('tray_play'),
   trendUp('trend_up'),
   user('user'),
   userCheck('userCheck'),
@@ -279,10 +367,22 @@ enum DivineIconName {
   userPlus('userPlus'),
   users('users'),
   videoCamera('video_camera'),
+
+  /// A video camera with its lens open: recording a new video.
+  videoCreation('video_creation'),
+
+  /// A video with a half-drawn progress bar: an unfinished draft.
+  videoDraft('video_draft'),
   warning('warning'),
   warningCircle('warning_circle'),
   waveform('waveform'),
-  x('close');
+  x('close'),
+
+  /// X's mark, the social platform. For a close button use [x].
+  xLogo('x_logo'),
+
+  /// YouTube's play button: the platform.
+  youtubeLogo('youtube_logo');
 
   const DivineIconName(this.fileName);
 

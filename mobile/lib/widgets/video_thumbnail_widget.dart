@@ -14,6 +14,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/thumbnail_color_clouds.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -96,20 +97,27 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
   }
 
   Widget _buildContent(BoxFit fit) {
+    final blurhash = widget.video.blurhash;
+    final useColorClouds =
+        (blurhash == null || blurhash.isEmpty) &&
+        Theme.of(context).brightness == Brightness.dark;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Show blurhash or flat color as background while image loads
-        BlurhashDisplay(
-          blurhash: widget.video.blurhash,
-          contentType: widget.video.blurhashContentType,
-          width: widget.width,
-          height: widget.height,
-          fit: fit,
-        ),
+        if (useColorClouds)
+          ThumbnailColorClouds(seed: widget.video.id)
+        else
+          BlurhashDisplay(
+            blurhash: blurhash,
+            contentType: widget.video.blurhashContentType,
+            width: widget.width,
+            height: widget.height,
+            fit: fit,
+          ),
 
         // Actual thumbnail image with error boundary, rendered on top of
-        // the blurhash placeholder once it loads.
+        // the placeholder once it loads.
         if (_thumbnailUrl != null)
           PassiveAuthThumbnailImage(
             url: _thumbnailUrl!,
@@ -117,7 +125,9 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
             height: widget.height,
             fit: fit,
             videoId: widget.video.id,
-            onImageDimensionsResolved: _handleImageDimensionsResolved,
+            onImageDimensionsResolved: _hasUsableVideoDimensions
+                ? null
+                : _handleImageDimensionsResolved,
           ),
         if (widget.showPlayIcon)
           Center(
@@ -430,7 +440,7 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
           category: LogCategory.video,
         );
         _markPassiveAuthUnavailable(retryUrl);
-      case ViewerAuthUnavailable():
+      case ViewerAuthUnavailable() || ViewerAuthAccountStatusUnknown():
         Log.info(
           '${widget.logPrefix}: Passive auth retry unavailable for $retryUrl',
           name: widget.logName,
@@ -560,16 +570,16 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
             },
           );
 
+          final onImageDimensionsResolved = widget.onImageDimensionsResolved;
+          if (onImageDimensionsResolved == null) {
+            return image;
+          }
+
           return ImageWithDimensionsListener(
             key: ValueKey('network-${widget.url}-$_imageGeneration'),
             imageProvider: imageProvider,
-            onImageDimensionsResolved: widget.onImageDimensionsResolved == null
-                ? null
-                : (width, height) => widget.onImageDimensionsResolved!(
-                    resolvedUrl,
-                    width,
-                    height,
-                  ),
+            onImageDimensionsResolved: (width, height) =>
+                onImageDimensionsResolved(resolvedUrl, width, height),
             child: image,
           );
         }

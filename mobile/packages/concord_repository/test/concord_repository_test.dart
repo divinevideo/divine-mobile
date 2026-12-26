@@ -1,5 +1,7 @@
 // MPL-2.0
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:concord_protocol/concord_protocol.dart';
 import 'package:concord_repository/concord_repository.dart';
 import 'package:test/test.dart';
@@ -11,6 +13,25 @@ class _FakeRelay implements RelayGateway {
       const Stream.empty();
   @override
   Future<void> publish(Map<String, dynamic> e) async => published.add(e);
+}
+
+/// Holds the first read of `meta:x` until [gate] completes, and fails reads
+/// of [failKey].
+class _GatedStore extends InMemoryConcordStore {
+  _GatedStore(super.pubkey);
+  final gate = Completer<void>();
+  final reachedGate = Completer<void>();
+  String? failKey;
+
+  @override
+  Future<String?> get(String key) async {
+    if (key == failKey) throw StateError('storage unavailable');
+    if (key == 'meta:x' && !gate.isCompleted) {
+      if (!reachedGate.isCompleted) reachedGate.complete();
+      await gate.future;
+    }
+    return super.get(key);
+  }
 }
 
 class _Cipher implements StreamCipher {
@@ -140,6 +161,86 @@ void main() {
         expect(await store.get('$key:$id'), isNull, reason: key);
       }
     });
+    test(
+      'restore keeps a bodiless entry so expiry still removes its rows',
+      () async {
+        final store = InMemoryConcordStore('a' * 64);
+        await store.writeBatch({
+          'index': 'orphan',
+          'meta:orphan': 'general|${'a' * 64}|1|5',
+          'outgoing:orphan': '{}',
+        });
+        final repo = ConcordRepository(
+          relay: _FakeRelay(),
+          store: store,
+          cipher: _Cipher(),
+        );
+        await repo.restore();
+        await repo.purgeExpired(now: 10);
+        expect(await store.get('meta:orphan'), isNull);
+        expect(await store.get('outgoing:orphan'), isNull);
+        expect(await store.get('index'), '');
+      },
+    );
+    test('a send during restore keeps the restored index entries', () async {
+      final store = _GatedStore('a' * 64);
+      await store.writeBatch({
+        for (final (id, createdAt) in [('x', 1), ('y', 2)]) ...{
+          'msg:$id': 'Message $id',
+          'meta:$id': 'general|${'a' * 64}|$createdAt|',
+          'sent:$id': '1',
+        },
+        'index': 'x,y',
+      });
+      final repo = ConcordRepository(
+        relay: _FakeRelay(),
+        store: store,
+        cipher: _Cipher(),
+      );
+      final restoring = repo.restore();
+      await store.reachedGate.future;
+      final sending = repo.send(
+        communityId: 'c',
+        channelId: 'general',
+        author: 'a' * 64,
+        body: 'third',
+        createdAt: 3,
+      );
+      await pumpEventQueue();
+      store.gate.complete();
+      await Future.wait([restoring, sending]);
+      expect(
+        (await store.get('index'))!.split(','),
+        containsAll(<String>['x', 'y']),
+      );
+    });
+    test(
+      'a restore that fails midway keeps a later purge on the store',
+      () async {
+        final store = _GatedStore('a' * 64);
+        await store.writeBatch({
+          'index': 'x,y',
+          'msg:x': 'expires',
+          'meta:x': 'general|${'a' * 64}|1|5',
+          'sent:x': '1',
+          'msg:y': 'stays',
+          'meta:y': 'general|${'a' * 64}|2|',
+          'sent:y': '1',
+        });
+        store.gate.complete();
+        final repo = ConcordRepository(
+          relay: _FakeRelay(),
+          store: store,
+          cipher: _Cipher(),
+        );
+        await repo.restore();
+        store.failKey = 'meta:y';
+        await expectLater(repo.restore(), throwsStateError);
+        store.failKey = null;
+        await repo.purgeExpired(now: 10);
+        expect(await store.get('index'), 'y');
+      },
+    );
     test('purgeExpired before restore keeps unexpired messages', () async {
       final store = InMemoryConcordStore('a' * 64);
       await ConcordRepository(

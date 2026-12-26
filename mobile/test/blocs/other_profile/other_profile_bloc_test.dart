@@ -11,6 +11,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
+import 'package:openvine/repositories/profile_visits_repository.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
@@ -19,6 +20,9 @@ class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
+
+class _MockProfileVisitsRepository extends Mock
+    implements ProfileVisitsRepository {}
 
 /// Captures errors routed through [Bloc.onError] so a test can assert that a
 /// bloc closed mid-flight records no error when its awaited work completes.
@@ -73,6 +77,13 @@ void main() {
       when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
       // Default: not a deleted account. The vanish group below overrides this.
       when(() => mockProfileRepository.isVanished(any())).thenReturn(false);
+      // Default: no raw kind 0 to read support links from. The support-link
+      // groups below override this.
+      when(
+        () => mockProfileRepository.fetchRawProfileForDisplay(
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((_) async => null);
     });
 
     OtherProfileBloc createBloc({String pubkey = testPubkey}) =>
@@ -83,6 +94,71 @@ void main() {
           currentUserPubkey: testCurrentUserPubkey,
           followRepository: mockFollowRepository,
         );
+
+    group('visits', () {
+      late _MockProfileVisitsRepository visits;
+
+      setUp(() {
+        visits = _MockProfileVisitsRepository();
+        final profile = createTestProfile();
+        when(
+          () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+        ).thenAnswer((_) async => profile);
+        when(
+          () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+        ).thenAnswer((_) async => profile);
+      });
+
+      OtherProfileBloc buildVisited() => OtherProfileBloc(
+        profileRepository: mockProfileRepository,
+        pubkey: testPubkey,
+        contentBlocklistRepository: mockBlocklistRepository,
+        currentUserPubkey: testCurrentUserPubkey,
+        followRepository: mockFollowRepository,
+        profileVisitsRepository: visits,
+      );
+
+      blocTest<OtherProfileBloc, OtherProfileState>(
+        'remembers opening the full profile',
+        setUp: () => when(
+          () => visits.recordVisit(testPubkey),
+        ).thenAnswer((_) async {}),
+        build: buildVisited,
+        act: (bloc) => bloc.add(const OtherProfileLoadRequested()),
+        verify: (_) => verify(() => visits.recordVisit(testPubkey)).called(1),
+      );
+
+      blocTest<OtherProfileBloc, OtherProfileState>(
+        'loads the profile even when the visit cannot be saved',
+        setUp: () => when(
+          () => visits.recordVisit(testPubkey),
+        ).thenAnswer((_) async => throw Exception('disk full')),
+        build: buildVisited,
+        act: (bloc) => bloc.add(const OtherProfileLoadRequested()),
+        errors: () => [isA<Exception>()],
+        verify: (bloc) => expect(bloc.state, isA<OtherProfileLoaded>()),
+      );
+
+      test('reports a visit that fails after the profile closed', () async {
+        final observer = _ErrorCapturingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final saving = Completer<void>();
+        when(
+          () => visits.recordVisit(testPubkey),
+        ).thenAnswer((_) => saving.future);
+        final bloc = buildVisited()..add(const OtherProfileLoadRequested());
+        await pumpEventQueue();
+        verify(() => visits.recordVisit(testPubkey)).called(1);
+
+        await bloc.close();
+        saving.completeError(Exception('disk full'));
+        await pumpEventQueue();
+
+        expect(observer.errors, [isA<Exception>()]);
+      });
+    });
 
     // Every other follow surface reads MyFollowingBloc, which filters blocked
     // pubkeys. This getter feeds the profile ⋯ sheet's "Unfollow <name>" row,
@@ -785,23 +861,21 @@ void main() {
       );
     });
 
-    group('OtherProfileUnblockRequested', () {
-      setUp(() {
-        when(
-          () => mockBlocklistRepository.unblockUser(any()),
-        ).thenAnswer((_) async => true);
-      });
+    group('unblock', () {
+      for (final confirmed in [true, false]) {
+        test('returns the relay confirmation ($confirmed)', () async {
+          when(
+            () => mockBlocklistRepository.unblockUser(testPubkey),
+          ).thenAnswer((_) async => confirmed);
+          final bloc = createBloc();
+          addTearDown(bloc.close);
 
-      blocTest<OtherProfileBloc, OtherProfileState>(
-        'calls unblockUser with correct pubkey',
-        build: createBloc,
-        act: (bloc) => bloc.add(const OtherProfileUnblockRequested()),
-        verify: (_) {
+          expect(await bloc.unblock(), confirmed);
           verify(
             () => mockBlocklistRepository.unblockUser(testPubkey),
           ).called(1);
-        },
-      );
+        });
+      }
     });
 
     group('after close (lifecycle, regression for #4393)', () {
@@ -997,12 +1071,6 @@ void main() {
       test('OtherProfileBlockRequested instances are equal', () {
         const event1 = OtherProfileBlockRequested();
         const event2 = OtherProfileBlockRequested();
-        expect(event1, equals(event2));
-      });
-
-      test('OtherProfileUnblockRequested instances are equal', () {
-        const event1 = OtherProfileUnblockRequested();
-        const event2 = OtherProfileUnblockRequested();
         expect(event1, equals(event2));
       });
     });
@@ -1644,7 +1712,6 @@ void main() {
         contentBlocklistRepository: mockBlocklistRepository,
         currentUserPubkey: testCurrentUserPubkey,
         followRepository: mockFollowRepository,
-        loadSupportLinks: true,
       );
 
       void stubSupportReads(UserProfile normal, Future<UserProfile?> raw) {
@@ -1770,7 +1837,6 @@ void main() {
             contentBlocklistRepository: mockBlocklistRepository,
             currentUserPubkey: testCurrentUserPubkey,
             followRepository: mockFollowRepository,
-            loadSupportLinks: true,
             identityClaimsRepository: claims,
           );
           addTearDown(bloc.close);
@@ -2050,7 +2116,6 @@ void main() {
             contentBlocklistRepository: mockBlocklistRepository,
             currentUserPubkey: testCurrentUserPubkey,
             followRepository: mockFollowRepository,
-            loadSupportLinks: true,
             identityClaimsRepository: claims,
           );
           addTearDown(bloc.close);
@@ -2115,7 +2180,6 @@ void main() {
             contentBlocklistRepository: mockBlocklistRepository,
             currentUserPubkey: testCurrentUserPubkey,
             followRepository: mockFollowRepository,
-            loadSupportLinks: true,
             identityClaimsRepository: claims,
           );
           addTearDown(bloc.close);
@@ -2169,7 +2233,6 @@ void main() {
             contentBlocklistRepository: mockBlocklistRepository,
             currentUserPubkey: testCurrentUserPubkey,
             followRepository: mockFollowRepository,
-            loadSupportLinks: true,
           );
           addTearDown(() async {
             if (!raw.isCompleted) raw.complete(null);
@@ -2215,7 +2278,6 @@ void main() {
             contentBlocklistRepository: mockBlocklistRepository,
             currentUserPubkey: testCurrentUserPubkey,
             followRepository: mockFollowRepository,
-            loadSupportLinks: true,
           );
         },
         act: (bloc) => bloc.add(const OtherProfileLoadRequested()),
@@ -2230,40 +2292,6 @@ void main() {
               pubkey: testPubkey,
             ),
           ).called(1);
-        },
-      );
-
-      blocTest<OtherProfileBloc, OtherProfileState>(
-        'does not re-fetch when the monetization flag is off',
-        build: () {
-          when(
-            () => mockProfileRepository.getCachedProfile(
-              pubkey: any(named: 'pubkey'),
-            ),
-          ).thenAnswer(
-            (_) async => createTestProfile(eventId: 'rest-$testPubkey'),
-          );
-          when(
-            () => mockProfileRepository.fetchFreshProfile(
-              pubkey: any(named: 'pubkey'),
-              requireRawKind0: any(named: 'requireRawKind0'),
-              rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-            ),
-          ).thenAnswer((_) async => null);
-          return OtherProfileBloc(
-            profileRepository: mockProfileRepository,
-            pubkey: testPubkey,
-            contentBlocklistRepository: mockBlocklistRepository,
-            currentUserPubkey: testCurrentUserPubkey,
-            followRepository: mockFollowRepository,
-          );
-        },
-        act: (bloc) => bloc.add(const OtherProfileLoadRequested()),
-        verify: (_) {
-          // Omitting requireRawKind0 matches the default (false) call only.
-          verify(
-            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-          ).called(1); // only the initial load; no self-heal retries
         },
       );
     });

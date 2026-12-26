@@ -129,6 +129,13 @@ void main() {
           event,
     ];
 
+    /// Whether [event] is the sender's own copy of a message.
+    bool isOwnCopy(Event event) =>
+        event.kind == EventKind.giftWrap &&
+        event.tags.any(
+          (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == owner,
+        );
+
     /// A repository on the real message service and the [queue] given.
     DmRepository buildRepository({
       required OutgoingDmsDao queue,
@@ -233,38 +240,49 @@ void main() {
               .cast<nostr_filter.Filter>(),
         ),
       );
-      // The recipient wrap: the pool confirms it unless a test says the OK
-      // was lost, which is a send held for a reason other than the inbox.
       when(
         () => nostrClient.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
           timeout: any(named: 'timeout'),
           diagnosticTag: any(named: 'diagnosticTag'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
+        // The sender's own copy: the pool accepts it unless a test says it
+        // fails.
+        if (isOwnCopy(event)) {
+          if (!selfCopiesPublish) {
+            return PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {_poolRelay: 'blocked: test'},
+              noResponseFrom: const [],
+            );
+          }
+          published.add(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy:
+                invocation.namedArguments[#targetRelays] as List<String>? ??
+                const [_poolRelay],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        }
+        // The recipient wrap: the pool confirms it unless a test says the OK
+        // was lost, which is a send held for a reason other than the inbox.
         published.add(event);
         recipientWrapTargets[event.id] =
             invocation.namedArguments[#targetRelays] as List<String>?;
+        final attempted = recipientWrapTargets[event.id] ?? const [_poolRelay];
         return PublishOutcome(
           eventId: event.id,
-          acceptedBy: confirmRecipientWraps ? const [_poolRelay] : const [],
+          acceptedBy: confirmRecipientWraps ? attempted : const [],
           rejectedBy: const {},
-          noResponseFrom: confirmRecipientWraps ? const [] : const [_poolRelay],
+          noResponseFrom: confirmRecipientWraps ? const [] : attempted,
         );
-      });
-      // The sender's own copy.
-      when(
-        () => nostrClient.publishEvent(
-          any(),
-          targetRelays: any(named: 'targetRelays'),
-        ),
-      ).thenAnswer((invocation) async {
-        if (!selfCopiesPublish) return const PublishFailed();
-        final event = invocation.positionalArguments.first as Event;
-        published.add(event);
-        return PublishSuccess(event: event);
       });
 
       repository = buildRepository(queue: outgoingDao);
@@ -427,11 +445,17 @@ void main() {
         'keeps the row for the self-copy when it fails to publish',
         () async {
           final (:rowId, :poolWrap) = await heldSend();
+          final states = repository.watchDeliveryState(
+            ownerPubkey: owner,
+            rumorId: rowId,
+          );
+          expect(await states.first, DmDeliveryState.held);
           inboxes[peerB] = _Inbox.absent;
           selfCopiesPublish = false;
 
           final retried = await repository.recoverFullSend(rumorId: rowId);
 
+          expect(await states.first, DmDeliveryState.accepted);
           expect(retried.success, isTrue);
           expect(wrapsTo(peerB), hasLength(1));
           final row = await outgoingDao.getById(rowId);

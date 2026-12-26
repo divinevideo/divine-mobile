@@ -2,13 +2,18 @@
 // ABOUTME: Verifies polling lifecycle, state transitions, and error handling
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/email_verification/email_verification_cubit.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -18,6 +23,16 @@ class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 class _MockAuthService extends Mock implements AuthService {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
+
+class _RecordingSink extends NoOpAnalyticsEventSink {
+  final events = <(String, Map<String, Object>)>[];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async => events.add((name, parameters));
+}
 
 void main() {
   setUpAll(() {
@@ -43,6 +58,7 @@ void main() {
       await LogCaptureService().clearAllLogs();
       mockOAuth = _MockKeycastOAuth();
       mockAuthService = _MockAuthService();
+      when(() => mockAuthService.isAuthenticated).thenReturn(false);
       // Reset static state to ensure test isolation
       EmailVerificationCubit.resetCompletedDeviceCode();
     });
@@ -51,6 +67,7 @@ void main() {
       return EmailVerificationCubit(
         oauthClient: mockOAuth,
         authService: mockAuthService,
+        analyticsTracker: const AuthAnalyticsTracker.noop(),
       );
     }
 
@@ -465,12 +482,19 @@ void main() {
           () => mockOAuth.pollForCode(testDeviceCode),
         ).thenAnswer((_) async => PollResult.complete(testCode));
         when(
-          () => mockOAuth.exchangeCode(code: testCode, verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
         );
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
 
         fakeAsync((fake) {
@@ -500,6 +524,7 @@ void main() {
           final cubit2 = EmailVerificationCubit(
             oauthClient: zombieOAuth,
             authService: zombieAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           );
           cubit2.startPolling(
             deviceCode: testDeviceCode,
@@ -532,12 +557,19 @@ void main() {
           () => mockOAuth.pollForCode(testDeviceCode),
         ).thenAnswer((_) async => PollResult.complete(testCode));
         when(
-          () => mockOAuth.exchangeCode(code: testCode, verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
         );
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
 
         fakeAsync((fake) {
@@ -563,6 +595,7 @@ void main() {
           final cubit2 = EmailVerificationCubit(
             oauthClient: newOAuth,
             authService: newAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           );
           cubit2.startPolling(
             deviceCode: newDeviceCode,
@@ -907,14 +940,250 @@ void main() {
           () => mockOAuth.verifyPin(deviceCode: testDeviceCode, pin: pin),
         ).thenAnswer((_) async => VerifyPinResult.success(pinCode));
         when(
-          () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: pinCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
         );
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
       }
+
+      List<(String, Map<String, Object>)> submitPinAndRecord(
+        FakeAsync fake, {
+        bool newlyRegistered = true,
+      }) {
+        final sink = _RecordingSink();
+        final cubit =
+            EmailVerificationCubit(
+              oauthClient: mockOAuth,
+              authService: mockAuthService,
+              analyticsTracker: AuthAnalyticsTracker(
+                analytics: sink,
+                collectionAllowed: () => true,
+              ),
+            )..startPolling(
+              deviceCode: testDeviceCode,
+              verifier: testVerifier,
+              email: testEmail,
+              newlyRegistered: newlyRegistered,
+            );
+
+        unawaited(cubit.submitPin(pin));
+        fake.elapse(const Duration(seconds: 30));
+        unawaited(cubit.close());
+        fake.flushMicrotasks();
+        return sink.events;
+      }
+
+      test('records successful activation after a registration PIN', () {
+        stubExchangeSuccess();
+        var authenticated = false;
+        when(() => mockAuthService.isAuthenticated).thenAnswer(
+          (_) => authenticated,
+        );
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenAnswer((_) async {
+          authenticated = true;
+        });
+
+        fakeAsync((fake) {
+          final sink = _RecordingSink();
+          final cubit =
+              EmailVerificationCubit(
+                oauthClient: mockOAuth,
+                authService: mockAuthService,
+                analyticsTracker: AuthAnalyticsTracker(
+                  analytics: sink,
+                  collectionAllowed: () => true,
+                ),
+              )..startPolling(
+                deviceCode: testDeviceCode,
+                verifier: testVerifier,
+                email: testEmail,
+              );
+
+          unawaited(cubit.submitPin(pin));
+          fake.flushMicrotasks();
+          expect(sink.events, isEmpty);
+          fake.elapse(const Duration(seconds: 2));
+
+          final (name, parameters) = sink.events.single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'success',
+            'newly_registered': 1,
+          });
+          unawaited(cubit.close());
+          fake.flushMicrotasks();
+        });
+      });
+
+      test('records a session that did not activate as a failure', () {
+        stubExchangeSuccess();
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'session_activation_failed',
+          });
+        });
+      });
+
+      test('records nothing when an existing account confirms its email', () {
+        stubExchangeSuccess();
+        // The default newlyRegistered: false is the email-upgrade sign-in.
+        when(
+          () => mockAuthService.signInWithDivineOAuth(any()),
+        ).thenAnswer((_) async {});
+
+        fakeAsync((fake) {
+          expect(submitPinAndRecord(fake, newlyRegistered: false), isEmpty);
+          verify(() => mockAuthService.signInWithDivineOAuth(any())).called(1);
+        });
+      });
+
+      test('records a refused cleanup with the shared cleanup reason', () {
+        stubExchangeSuccess();
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenThrow(
+          const UserDataCleanupException('Could not clear account data'),
+        );
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'accountCleanupFailed',
+          });
+        });
+      });
+
+      test('records a rejected exchange with the shared OAuth reason', () {
+        stubExchangeSuccess();
+        when(
+          () => mockOAuth.exchangeCode(
+            code: pinCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenThrow(OAuthException('invalid_grant'));
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'oauth_exchange_failed',
+          });
+        });
+      });
+
+      test('records an exchange that keeps failing as a network failure', () {
+        stubExchangeSuccess();
+        when(
+          () => mockOAuth.exchangeCode(
+            code: pinCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenThrow(Exception('connection reset'));
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'networkExchange',
+          });
+        });
+      });
+
+      test('leaves a stored login for AuthService to put away', () {
+        const kept = 'another account';
+        final storage = MemoryKeycastStorage();
+        final oauth = KeycastOAuth(
+          config: const OAuthConfig(
+            serverUrl: 'https://keycast.example.invalid',
+            clientId: 'client-id',
+            redirectUri: 'divine://auth',
+          ),
+          httpClient: MockClient(
+            (request) async => switch (request.url.path) {
+              '/api/headless/verify-pin' => http.Response(
+                jsonEncode({'code': pinCode}),
+                200,
+              ),
+              '/api/oauth/token' => http.Response(
+                jsonEncode({'bunker_url': 'wss://relay.test'}),
+                200,
+              ),
+              _ => http.Response('', 202),
+            },
+          ),
+          storage: storage,
+        );
+        String? storedAtSignIn;
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenAnswer((_) async {
+          storedAtSignIn = await storage.read('keycast_session');
+        });
+
+        fakeAsync((fake) {
+          unawaited(storage.write('keycast_session', kept));
+          final cubit =
+              EmailVerificationCubit(
+                oauthClient: oauth,
+                authService: mockAuthService,
+                analyticsTracker: const AuthAnalyticsTracker.noop(),
+              )..startPolling(
+                deviceCode: testDeviceCode,
+                verifier: testVerifier,
+                email: testEmail,
+              );
+
+          unawaited(cubit.submitPin(pin));
+          fake.elapse(const Duration(seconds: 2));
+
+          expect(cubit.state.status, EmailVerificationStatus.success);
+          expect(storedAtSignIn, kept);
+
+          unawaited(cubit.close());
+          fake.flushMicrotasks();
+        });
+      });
 
       test('valid PIN exchanges the code and authenticates', () {
         stubExchangeSuccess();
@@ -933,8 +1202,15 @@ void main() {
           expect(cubit.state.status, EmailVerificationStatus.success);
           verifyInOrder([
             () => mockOAuth.verifyPin(deviceCode: testDeviceCode, pin: pin),
-            () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
-            () => mockAuthService.signInWithDivineOAuth(any()),
+            () => mockOAuth.exchangeCode(
+              code: pinCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
+            () => mockAuthService.signInWithDivineOAuth(
+              any(),
+              newlyRegistered: true,
+            ),
           ]);
 
           unawaited(cubit.close());
@@ -947,7 +1223,12 @@ void main() {
         'failure state',
         () {
           stubExchangeSuccess();
-          when(() => mockAuthService.signInWithDivineOAuth(any())).thenThrow(
+          when(
+            () => mockAuthService.signInWithDivineOAuth(
+              any(),
+              newlyRegistered: true,
+            ),
+          ).thenThrow(
             const UserDataCleanupException('Could not clear account data'),
           );
 
@@ -968,10 +1249,15 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: pinCode,
                 verifier: testVerifier,
+                persistSession: false,
               ),
             ).called(1);
-            verify(() => mockAuthService.signInWithDivineOAuth(any()))
-                .called(1);
+            verify(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
+            ).called(1);
 
             unawaited(cubit.close());
             fake.flushMicrotasks();
@@ -1009,6 +1295,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: any(named: 'persistSession'),
               ),
             );
 
@@ -1075,12 +1362,19 @@ void main() {
             return VerifyPinResult.success(pinCode);
           });
           when(
-            () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+            () => mockOAuth.exchangeCode(
+              code: pinCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
           ).thenAnswer(
             (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
           );
           when(
-            () => mockAuthService.signInWithDivineOAuth(any()),
+            () => mockAuthService.signInWithDivineOAuth(
+              any(),
+              newlyRegistered: true,
+            ),
           ).thenAnswer((_) async {});
 
           fakeAsync((fake) {
@@ -1111,9 +1405,15 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: any(named: 'persistSession'),
               ),
             );
-            verifyNever(() => mockAuthService.signInWithDivineOAuth(any()));
+            verifyNever(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
+            );
             expect(cubit.state.status, isNot(EmailVerificationStatus.success));
 
             unawaited(cubit.close());
@@ -1215,6 +1515,7 @@ void main() {
             () => mockOAuth.exchangeCode(
               code: any(named: 'code'),
               verifier: any(named: 'verifier'),
+              persistSession: any(named: 'persistSession'),
             ),
           );
 
@@ -1349,12 +1650,16 @@ void main() {
             () => mockOAuth.exchangeCode(
               code: any(named: 'code'),
               verifier: any(named: 'verifier'),
+              persistSession: false,
             ),
           ).thenAnswer(
             (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
           );
           when(
-            () => mockAuthService.signInWithDivineOAuth(any()),
+            () => mockAuthService.signInWithDivineOAuth(
+              any(),
+              newlyRegistered: true,
+            ),
           ).thenAnswer((_) async {});
 
           fakeAsync((fake) {
@@ -1389,10 +1694,14 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).called(1);
             verify(
-              () => mockAuthService.signInWithDivineOAuth(any()),
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
             ).called(1);
 
             unawaited(cubit.close());
@@ -1419,12 +1728,19 @@ void main() {
           () => mockOAuth.verifyPin(deviceCode: testDeviceCode, pin: pin),
         ).thenAnswer((_) async => VerifyPinResult.success(pinCode));
         when(
-          () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: pinCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
         );
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
 
         fakeAsync((fake) {
@@ -1448,7 +1764,11 @@ void main() {
             () => mockOAuth.verifyPin(deviceCode: testDeviceCode, pin: pin),
           ).called(1);
           verify(
-            () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+            () => mockOAuth.exchangeCode(
+              code: pinCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
           ).called(1);
 
           unawaited(cubit.close());
@@ -1481,12 +1801,16 @@ void main() {
             () => mockOAuth.exchangeCode(
               code: pollCode,
               verifier: secondVerifier,
+              persistSession: false,
             ),
           ).thenAnswer(
             (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
           );
           when(
-            () => mockAuthService.signInWithDivineOAuth(any()),
+            () => mockAuthService.signInWithDivineOAuth(
+              any(),
+              newlyRegistered: true,
+            ),
           ).thenAnswer((_) async {});
 
           fakeAsync((fake) {
@@ -1520,12 +1844,14 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: any(named: 'persistSession'),
               ),
             );
             verifyNever(
               () => mockOAuth.exchangeCode(
                 code: pollCode,
                 verifier: secondVerifier,
+                persistSession: any(named: 'persistSession'),
               ),
             );
 
@@ -1619,8 +1945,11 @@ void main() {
 
           var firstExchangeCalls = 0;
           when(
-            () =>
-                mockOAuth.exchangeCode(code: firstCode, verifier: testVerifier),
+            () => mockOAuth.exchangeCode(
+              code: firstCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
           ).thenAnswer((_) async {
             firstExchangeCalls++;
             if (firstExchangeCalls == 1) {
@@ -1629,7 +1958,10 @@ void main() {
             return const TokenResponse(bunkerUrl: 'wss://first-session.test');
           });
           when(
-            () => mockAuthService.signInWithDivineOAuth(any()),
+            () => mockAuthService.signInWithDivineOAuth(
+              any(),
+              newlyRegistered: true,
+            ),
           ).thenAnswer((_) async {});
 
           fakeAsync((fake) {
@@ -1665,7 +1997,12 @@ void main() {
             expect(cubit.state.status, EmailVerificationStatus.polling);
             expect(cubit.state.pendingEmail, secondEmail);
             expect(cubit.state.errorCode, isNull);
-            verifyNever(() => mockAuthService.signInWithDivineOAuth(any()));
+            verifyNever(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
+            );
 
             // B's scheduled poll should still be alive.
             verify(() => mockOAuth.pollForCode(secondDeviceCode)).called(1);
@@ -2001,12 +2338,19 @@ void main() {
           () => mockOAuth.pollForCode(testDeviceCode),
         ).thenAnswer((_) async => PollResult.pending());
         when(
-          () => mockOAuth.exchangeCode(code: lateCode, verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: lateCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
         );
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
 
         fakeAsync((fake) {
@@ -2031,8 +2375,11 @@ void main() {
 
           expect(cubit.state.status, EmailVerificationStatus.success);
           verify(
-            () =>
-                mockOAuth.exchangeCode(code: lateCode, verifier: testVerifier),
+            () => mockOAuth.exchangeCode(
+              code: lateCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
           ).called(1);
 
           unawaited(cubit.close());
@@ -2146,13 +2493,19 @@ void main() {
           () => mockOAuth.verifyPin(deviceCode: testDeviceCode, pin: '123456'),
         ).thenAnswer((_) async => VerifyPinResult.success('late-code'));
         when(
-          () =>
-              mockOAuth.exchangeCode(code: 'late-code', verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: 'late-code',
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'wss://relay.test'),
         );
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
 
         fakeAsync((fake) {
@@ -2189,14 +2542,20 @@ void main() {
         // claimed (set synchronously in _exchangeCodeAndLogin) but unfinished
         // when _onTimeout fires.
         when(
-          () =>
-              mockOAuth.exchangeCode(code: 'race-code', verifier: testVerifier),
+          () => mockOAuth.exchangeCode(
+            code: 'race-code',
+            verifier: testVerifier,
+            persistSession: false,
+          ),
         ).thenAnswer((_) async {
           await reply.future;
           return const TokenResponse(bunkerUrl: 'wss://relay.test');
         });
         when(
-          () => mockAuthService.signInWithDivineOAuth(any()),
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
         ).thenAnswer((_) async {});
 
         fakeAsync((fake) {

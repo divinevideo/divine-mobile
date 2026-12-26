@@ -40,22 +40,6 @@ void main() {
       );
     });
 
-    test('the direct path loops from the first frame', () {
-      final source = _instanceSource();
-
-      expect(
-        source,
-        contains('loopStart = await Self.lapStartPastEmptyEdits('),
-      );
-      expect(
-        source,
-        contains('loopTimeRange = CMTimeRange(start: loopStart, end: loopEnd)'),
-        reason:
-            'The looper honours only its own range when it wraps, so that is '
-            'where each lap has to start past the empty edit.',
-      );
-    });
-
     test('a composition is cut from the first frame', () {
       final source = _instanceSource();
 
@@ -75,9 +59,13 @@ void main() {
     test('the sound loop starts where the picture does', () {
       final source = _instanceSource();
 
-      expect(source, contains('fileStart: loopStart,'));
-      expect(source, contains('itemStart: loopStart'));
-      expect(source, contains('fileStart: build.firstClipFileStart,'));
+      expect(
+        'fileStart: build.firstClipFileStart,'.allMatches(source),
+        hasLength(2),
+        reason:
+            'A local clip decoded from its file and a streamed one decoded '
+            'from its download both start where the composition is cut.',
+      );
       expect(
         _loopSource(),
         contains('(decoded.firstTime.seconds - source.fileStart.seconds)'),

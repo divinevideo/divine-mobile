@@ -142,6 +142,68 @@ void main() {
       }
     });
 
+    testWidgets('shows a description below its label and reads both', (
+      tester,
+    ) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => VineBottomSheetSelectionMenu.show(
+                    context: context,
+                    options: const [
+                      VineBottomSheetSelectionOptionData(
+                        label: 'Loop start',
+                        value: 'loop',
+                        description: 'Ghosts the first frame.',
+                        semanticIdentifier: 'loop_option',
+                      ),
+                      VineBottomSheetSelectionOptionData(
+                        label: 'Off',
+                        value: 'off',
+                      ),
+                    ],
+                    selectedValue: 'loop',
+                  ),
+                  child: const Text('Show Menu'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Show Menu'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getTopLeft(find.text('Ghosts the first frame.')).dy,
+          greaterThan(tester.getBottomLeft(find.text('Loop start')).dy - 1),
+        );
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel('Loop start\nGhosts the first frame.'),
+          ),
+          isSemantics(
+            label: 'Loop start\nGhosts the first frame.',
+            identifier: 'loop_option',
+            isButton: true,
+            isSelected: true,
+            hasTapAction: true,
+          ),
+        );
+        // An option without a description keeps its plain label.
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Off')),
+          isSemantics(label: 'Off', isButton: true, hasTapAction: true),
+        );
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
     testWidgets('shows no checkmark when nothing selected', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -204,6 +266,68 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    group('leading icon slash', () {
+      Future<void> openWith(
+        WidgetTester tester, {
+        required bool slashed,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => VineBottomSheetSelectionMenu.show(
+                    context: context,
+                    options: [
+                      VineBottomSheetSelectionOptionData(
+                        label: 'Off',
+                        value: 'off',
+                        leadingIcon: DivineIconName.ghost,
+                        leadingIconSlashed: slashed,
+                      ),
+                    ],
+                  ),
+                  child: const Text('Show Menu'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Show Menu'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('strikes the icon through when slashed', (tester) async {
+        await openWith(tester, slashed: true);
+
+        final slash = tester.widget<DivineIconSlash>(
+          find.byType(DivineIconSlash),
+        );
+        expect(slash.slashed, isTrue);
+        expect(
+          find.descendant(
+            of: find.byType(DivineIconSlash),
+            matching: find.byWidgetPredicate(
+              (w) => w is DivineIcon && w.icon == DivineIconName.ghost,
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('draws no slash by default', (tester) async {
+        await openWith(tester, slashed: false);
+
+        expect(find.byType(DivineIconSlash), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is DivineIcon && w.icon == DivineIconName.ghost,
+          ),
+          findsOneWidget,
+        );
+      });
     });
 
     testWidgets('returns selected value when option tapped', (tester) async {
@@ -376,6 +500,30 @@ void main() {
       );
 
       expect(data.leadingIcon, DivineIconName.arrowUp);
+      expect(data.leadingIconSlashed, isFalse);
+    });
+
+    test('creates with a slashed leading icon', () {
+      const data = VineBottomSheetSelectionOptionData(
+        label: 'Off',
+        value: 'off',
+        leadingIcon: DivineIconName.ghost,
+        leadingIconSlashed: true,
+      );
+
+      expect(data.leadingIconSlashed, isTrue);
+    });
+
+    test('creates with optional description and identifier', () {
+      const data = VineBottomSheetSelectionOptionData(
+        label: 'Test',
+        value: 'test_value',
+        description: 'What it does',
+        semanticIdentifier: 'test_option',
+      );
+
+      expect(data.description, 'What it does');
+      expect(data.semanticIdentifier, 'test_option');
     });
   });
 }

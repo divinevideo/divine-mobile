@@ -35,6 +35,7 @@ import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/audio_sharing_preference_service.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -96,6 +97,9 @@ class _MockVideoEventService extends Mock implements VideoEventService {
 /// try/catch, so the tap exercises the parking loop and the "couldn't switch"
 /// path without a real container swap.
 class _MockDeviceScope extends Mock implements DeviceScope {}
+
+class _MockAccountActivationReceipt extends Mock
+    implements AccountActivationReceipt {}
 
 void main() {
   const currentPubkey =
@@ -249,6 +253,7 @@ void main() {
         hasExpiredOAuthSessionProvider.overrideWithValue(false),
         deviceScopeProvider.overrideWithValue(deviceScope),
         currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+        registeredKeyConflictProvider.overrideWithValue(null),
         // Null repository keeps profile reads offline, so the account header
         // renders from fallbacks without any network.
         profileRepositoryProvider.overrideWithValue(null),
@@ -613,6 +618,27 @@ void main() {
       verify(() => authService.signOut()).called(1);
     });
 
+    testWidgets(
+      'reauthentication refusal restores the prior pending target when the '
+      'account gets a new activation back',
+      (tester) async {
+        pendingTarget = currentPubkey;
+        var activation = _MockAccountActivationReceipt();
+        when(
+          () => authService.committedAccountActivationReceipt,
+        ).thenAnswer((_) => activation);
+        when(() => authService.signOut()).thenAnswer((_) async {
+          activation = _MockAccountActivationReceipt();
+          throw const UserDataCleanupException('cleanup incomplete');
+        });
+
+        await requestReauthentication(tester);
+
+        expect(pendingTarget, currentPubkey);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('reauthentication refusal preserves a replacement target', (
       tester,
     ) async {
@@ -727,9 +753,11 @@ void main() {
         ),
       );
       await tester.tap(find.text(l10n.settingsAddAnotherAccount).last);
-      await tester.pumpAndSettle();
+      // The sign-out spinner never settles while the sign-out is pending.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       screen.value = const Scaffold(body: Text('Welcome host'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       signOut.completeError(
         const UserDataCleanupException('cleanup incomplete'),
       );
@@ -803,6 +831,39 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => publishBloc.parkInFlight()).called(1);
+    });
+
+    testWidgets('adding an account blocks Settings until sign-out settles', (
+      tester,
+    ) async {
+      // Sign-out takes seconds on a device. With nothing on screen the header
+      // button stayed live, and a second pass through the picker started a
+      // second sign-out that retired the first one midway.
+      final signOut = Completer<void>();
+      when(() => authService.signOut()).thenAnswer((_) => signOut.future);
+
+      final l10n = await pumpAndTapSwitch(tester);
+      await tester.tap(find.text(l10n.settingsAddAnotherAccount).last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+
+      await tester.tap(
+        find.text(l10n.settingsSwitchAccount),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(l10n.settingsAddAnotherAccount), findsNothing);
+
+      signOut.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DivineCircularProgressIndicator), findsNothing);
+      verify(() => authService.signOut()).called(1);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('failed parking aborts adding an account with feedback', (

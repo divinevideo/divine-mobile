@@ -131,6 +131,7 @@ void main() {
             messageCount: 5,
             participantPubkeys: [otherPubkey],
             messages: [inviteMessage],
+            isRead: true,
           ),
         ],
         verify: (_) {
@@ -174,6 +175,7 @@ void main() {
             messageCount: 3,
             participantPubkeys: [otherPubkey],
             messages: [inviteMessage],
+            isRead: true,
           ),
         ],
         verify: (_) {
@@ -217,6 +219,7 @@ void main() {
             messageCount: 1,
             participantPubkeys: [otherPubkey],
             isRemovalProtected: true,
+            isRead: true,
           ),
         ],
       );
@@ -324,6 +327,15 @@ void main() {
             messageCount: 1,
           ),
         ],
+      );
+    });
+
+    group('markedRead', () {
+      blocTest<RequestPreviewCubit, RequestPreviewState>(
+        'marks the conversation as read',
+        build: buildCubit,
+        act: (cubit) => cubit.markedRead(),
+        expect: () => [const RequestPreviewState(isRead: true)],
       );
     });
 

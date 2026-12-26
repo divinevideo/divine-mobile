@@ -48,8 +48,8 @@ const dbCipherKeyV2StorageKey = 'db.cipher.key.v2';
 /// Resolves the SQLite3MultipleCiphers key for the local database before the first
 /// `AppDatabase` open and performs the one-time plaintext→encrypted migration.
 ///
-/// db_client stays keystore-free: this app-layer service reads/generates the
-/// key from [FlutterSecureStorage] and injects it via `db_cipher_key_provider`.
+/// This app-layer service reads or creates the key in [FlutterSecureStorage].
+/// App startup passes the resolved key to the database connection.
 /// Native runtime hooks (the cipher-availability probe, the migration, the
 /// key-loss backup/recreate path) are injected so the orchestration is
 /// unit-testable.
@@ -65,11 +65,14 @@ class DatabaseEncryptionBootstrap {
     Future<bool> Function(String rawKeyHex)? canOpenEncryptedDatabase,
     Future<bool> Function(String rawKeyHex)? salvageDatabase,
     Future<bool> Function(String rawKeyHex)? encryptedKeyMatches,
+    Future<bool> Function()? hasAlternateDatabase,
     Future<void> Function(Object error, StackTrace stack)? recordRecovery,
     Future<void> Function(DatabaseRecoveryOutcome outcome)?
     persistRecoveryOutcome,
     Future<bool> Function()? hasPendingCorruptionRecovery,
     Future<void> Function()? clearPendingCorruptionRecovery,
+    Future<bool> Function()? hasCompletedAccessibilityUpgrade,
+    Future<void> Function()? markAccessibilityUpgradeCompleted,
   }) : _secureStorage = secureStorage,
        _isProtectedDataAvailable =
            isProtectedDataAvailable ??
@@ -80,6 +83,10 @@ class DatabaseEncryptionBootstrap {
            hasPendingCorruptionRecovery ?? (() async => false),
        _clearPendingCorruptionRecovery =
            clearPendingCorruptionRecovery ?? (() async {}),
+       _hasCompletedAccessibilityUpgrade =
+           hasCompletedAccessibilityUpgrade ?? (() async => false),
+       _markAccessibilityUpgradeCompleted =
+           markAccessibilityUpgradeCompleted ?? (() async {}),
        _ensureRuntime = ensureRuntime ?? ensureSqlCipherRuntime,
        _isCipherAvailable = isCipherAvailable ?? isSqlCipherAvailable,
        _migrate =
@@ -96,7 +103,9 @@ class DatabaseEncryptionBootstrap {
                salvageCorruptEncryptedDatabase(rawKeyHex: rawKeyHex)),
        _encryptedKeyMatches =
            encryptedKeyMatches ??
-           ((rawKeyHex) => encryptedDatabaseKeyDecrypts(rawKeyHex: rawKeyHex));
+           ((rawKeyHex) => encryptedDatabaseKeyDecrypts(rawKeyHex: rawKeyHex)),
+       _hasAlternateDatabase =
+           hasAlternateDatabase ?? _hasAlternateDatabaseOnMac;
 
   /// Reads and writes [dbCipherKeyStorageKey] under the current options — on
   /// iOS `first_unlock`, see `appDbCipherKeyIosSecureStorageOptions`.
@@ -140,6 +149,7 @@ class DatabaseEncryptionBootstrap {
   /// when salvage fails, to keep a still-valid key (so the backup stays
   /// readable) instead of rotating it. Returns `false` on genuine key loss.
   final Future<bool> Function(String rawKeyHex) _encryptedKeyMatches;
+  final Future<bool> Function() _hasAlternateDatabase;
 
   /// Whether a previous session's runtime corruption report scheduled a
   /// recovery. When it did, [resolveCipherKey] skips [_canOpenEncryptedDatabase]
@@ -155,6 +165,12 @@ class DatabaseEncryptionBootstrap {
   /// non-throwing path so a stuck flag cannot force a salvage every launch.
   final Future<void> Function() _clearPendingCorruptionRecovery;
 
+  /// Persisted marker indicating that [_upgradeKeyAccessibility] has already
+  /// succeeded on this install, avoiding five sequential Keychain IPC calls
+  /// on every subsequent cold launch.
+  final Future<bool> Function() _hasCompletedAccessibilityUpgrade;
+  final Future<void> Function() _markAccessibilityUpgradeCompleted;
+
   /// Records a startup DB recovery (salvage or wipe) as a non-fatal so the
   /// corruption rate — and a device recovering on every launch — is observable
   /// in Crashlytics. Recovery succeeds silently otherwise: it does not throw,
@@ -167,7 +183,7 @@ class DatabaseEncryptionBootstrap {
   final Future<void> Function(DatabaseRecoveryOutcome outcome)?
   _persistRecoveryOutcome;
 
-  /// Invoked after the key-loss recreate wipes the Drift DB, so callers can
+  /// When recovery or Android restore leaves Drift empty, callers can
   /// clear local state that lives OUTSIDE the database (e.g. the DM sync
   /// cursors / `historyDrainComplete` flag in SharedPreferences). Without this
   /// the next inbox open would skip the full DM re-drain ("already complete")
@@ -245,6 +261,12 @@ class DatabaseEncryptionBootstrap {
 
     switch (outcome) {
       case CipherMigrationOutcome.noDatabase:
+        // Android can restore ordinary preferences without the database.
+        // Its DM and follower checkpoints then describe rows we never got.
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await _runPostDatabaseReset(_onDatabaseReset);
+        }
+        return (key, true);
       case CipherMigrationOutcome.removedEmptyPlaintext:
       case CipherMigrationOutcome.migrated:
         return (key, true);
@@ -343,10 +365,17 @@ class DatabaseEncryptionBootstrap {
   }
 
   Future<(String, bool)> _readOrCreateKey() async {
-    final existing = await _readCipherKey(
+    var existing = await _readCipherKey(
       _secureStorage,
       dbCipherKeyStorageKey,
     );
+    if (existing == null) {
+      // A locked read can return null just before the device unlocks. A
+      // successful availability check says nothing about that earlier read.
+      // Confirm absence before adopting any other key, including a backup.
+      await _requireReadableKeystore();
+      existing = await _readCipherKey(_secureStorage, dbCipherKeyStorageKey);
+    }
     if (existing != null) {
       if (_isValidCipherKey(existing)) {
         await _upgradeKeyAccessibility(existing);
@@ -426,10 +455,12 @@ class DatabaseEncryptionBootstrap {
   /// A key written before #9343 sits under `unlocked`, which the Keychain
   /// refuses whenever the device is locked (#9343). The plugin cannot report
   /// which class an existing item carries and its `read` does not filter on
-  /// one, so there is nothing to test — the rewrite is simply repeated. It is
-  /// idempotent: the plugin's iOS write puts the accessibility into its
-  /// `SecItemUpdate` query, so an item already under the current class updates
-  /// in place, and only a mismatched one takes the delete-and-re-add path.
+  /// one, so there is nothing to test. The rewrite is repeated on each launch
+  /// until it succeeds once; a persisted marker then skips it, and a database
+  /// reset clears that marker. It is idempotent: the plugin's iOS write puts
+  /// the accessibility into its `SecItemUpdate` query, so an item already
+  /// under the current class updates in place, and only a mismatched one takes
+  /// the delete-and-re-add path.
   ///
   /// Rewriting in place, rather than moving the key to a new slot, is what
   /// keeps a rollback non-destructive — see [dbCipherKeyStorageKey].
@@ -443,6 +474,7 @@ class DatabaseEncryptionBootstrap {
   /// so a rollback during an interrupted rewrite remains unsupported until a
   /// successful launch of this build restores it.
   Future<void> _upgradeKeyAccessibility(String key) async {
+    if (await _hasCompletedAccessibilityUpgrade()) return;
     if (await _isProtectedDataAvailable() != true) return;
     try {
       await _secureStorage.write(
@@ -467,20 +499,38 @@ class DatabaseEncryptionBootstrap {
       );
       return;
     }
-    await _restorePrimaryKey(key);
+    final rewritten = await _restorePrimaryKey(key);
+    // A failed write that left the old item readable proves availability,
+    // not the new accessibility class. Retry the rewrite next launch.
+    if (!rewritten) return;
+    try {
+      await _markAccessibilityUpgradeCompleted();
+    } on Object catch (error) {
+      Log.warning(
+        'Could not persist DB cipher key accessibility upgrade marker '
+        '(non-fatal): $error',
+        name: _logName,
+      );
+    }
   }
 
   /// Leaves the recovery copy intact until the primary has been verified.
-  Future<void> _restorePrimaryKey(String key) async {
+  ///
+  /// Returns whether a write of the primary succeeded. `false` means the first
+  /// write failed and the old item, still readable, was kept as it was.
+  Future<bool> _restorePrimaryKey(String key) async {
+    var wrote = false;
     try {
       try {
         await _secureStorage.write(key: dbCipherKeyStorageKey, value: key);
+        wrote = true;
       } on Object {
         // An error need not mean the old item survived. Retry if it did not,
         // retaining the durable recovery copy through both attempts.
         if (await _readCipherKey(_secureStorage, dbCipherKeyStorageKey) !=
             key) {
           await _secureStorage.write(key: dbCipherKeyStorageKey, value: key);
+          wrote = true;
         }
       }
       if (await _readCipherKey(_secureStorage, dbCipherKeyStorageKey) != key) {
@@ -493,8 +543,9 @@ class DatabaseEncryptionBootstrap {
       );
     }
     try {
-      await _secureStorage.delete(
-        key: dbCipherKeyAccessibilityBackupStorageKey,
+      await _deleteStoredCipherKey(
+        _secureStorage,
+        dbCipherKeyAccessibilityBackupStorageKey,
       );
     } on Object catch (error) {
       // The copy holds the verified primary's key, and every write of a
@@ -507,6 +558,7 @@ class DatabaseEncryptionBootstrap {
         error: error,
       );
     }
+    return wrote;
   }
 
   /// Refuses to act on an empty primary slot while the platform cannot decrypt
@@ -538,10 +590,9 @@ class DatabaseEncryptionBootstrap {
   }
 
   /// The default probe, iOS only. macOS also answers
-  /// `isCupertinoProtectedDataAvailable` (macOS 12+), but its key stays on the
-  /// `unlocked` class (#5563), a Mac app never launches while the login
-  /// session is locked, and a wrong `false` there would fail every fresh
-  /// install closed for good — so macOS trusts a `null` read as it always has.
+  /// `isCupertinoProtectedDataAvailable` (macOS 12+), but its plugin reports
+  /// individual read errors directly. A wrong `false` from the probe could
+  /// prevent a fresh install from creating a key.
   static Future<bool?> _iosProtectedDataAvailable(
     FlutterSecureStorage storage,
   ) async {
@@ -552,7 +603,8 @@ class DatabaseEncryptionBootstrap {
   /// Reads the stored cipher key, translating a platform secure-storage
   /// failure into [DatabaseCipherStorageUnavailableException], or into
   /// [DatabaseCipherKeyUnrecoverableException] when Android can never decrypt
-  /// the stored value again.
+  /// the stored value again. On macOS, checks the accessibility class used by
+  /// the iPad app when the default query returns no item.
   ///
   /// Rethrows rather than degrading a failed read into "no key stored": the
   /// caller would generate a replacement and overwrite the only key that can
@@ -564,7 +616,12 @@ class DatabaseEncryptionBootstrap {
     String storageKey,
   ) async {
     try {
-      return await storage.read(key: storageKey);
+      final value = await storage.read(key: storageKey);
+      if (value != null) return value;
+
+      final iPadOptions = _iPadCipherKeyOptionsOnMac(storage, storageKey);
+      if (iPadOptions == null) return null;
+      return await storage.read(key: storageKey, mOptions: iPadOptions);
     } on Object catch (error, stack) {
       Error.throwWithStackTrace(
         _isUndecryptableAndroidSecureStorageRead(error)
@@ -577,14 +634,43 @@ class DatabaseEncryptionBootstrap {
 
   Future<void> _writeCipherKey(String key) async {
     try {
+      if (await _hasAlternateDatabase()) {
+        throw StateError(
+          'Another Mac database may still depend on the stored cipher key',
+        );
+      }
       // Do not let an obsolete recovery copy, or a key an earlier build left
       // in `.v2`, resurrect a previous key after a later interrupted
       // replacement.
-      await _secureStorage.delete(
-        key: dbCipherKeyAccessibilityBackupStorageKey,
+      await _deleteStoredCipherKey(
+        _secureStorage,
+        dbCipherKeyAccessibilityBackupStorageKey,
       );
       await _deleteV2Slot(_secureStorage);
-      await _secureStorage.write(key: dbCipherKeyStorageKey, value: key);
+      final iPadOptions = _iPadCipherKeyOptionsOnMac(
+        _secureStorage,
+        dbCipherKeyStorageKey,
+      );
+      final hasIPadKey =
+          iPadOptions != null &&
+          await _secureStorage.containsKey(
+            key: dbCipherKeyStorageKey,
+            mOptions: iPadOptions,
+          );
+      await _secureStorage.write(
+        key: dbCipherKeyStorageKey,
+        value: key,
+        mOptions: hasIPadKey ? iPadOptions : null,
+      );
+      // Migration and terminal recovery must never proceed with a key that
+      // the next launch cannot retrieve.
+      if (await _readCipherKey(_secureStorage, dbCipherKeyStorageKey) != key) {
+        throw StateError('The new database key did not persist');
+      }
+    } on DatabaseCipherStorageUnavailableException {
+      rethrow;
+    } on DatabaseCipherKeyUnrecoverableException {
+      rethrow;
     } on Object catch (error, stack) {
       Error.throwWithStackTrace(
         DatabaseCipherStorageUnavailableException(error),
@@ -881,6 +967,10 @@ Future<bool> _shouldRecordBootstrapFailure(
 bool _isValidCipherKey(String value) =>
     RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(value);
 
+Future<bool> _hasAlternateDatabaseOnMac() async =>
+    defaultTargetPlatform == TargetPlatform.macOS &&
+    await hasAlternateMacOsSharedDatabase();
+
 const _sqliteCorrupt = 11;
 const _sqliteNotADb = 26;
 
@@ -937,6 +1027,8 @@ bool shouldRepairLocalDatabaseCacheAfterBootstrapError(Object error) {
 /// this call leaves behind is encrypted under that key, so deleting it makes
 /// the backup permanently unreadable — while a retained key opens a fresh
 /// database just as well as a rotated one.
+/// On macOS, a second database in the same sandbox can still use the shared
+/// key, so the reset preserves the key whenever that database exists.
 ///
 /// [deleteDatabase] overrides that backup step. Callers that have proved the
 /// file is plaintext-shaped pass [deleteSharedDatabase] via
@@ -945,20 +1037,27 @@ Future<void> resetEncryptedDatabaseCache({
   required FlutterSecureStorage secureStorage,
   required FlutterSecureStorage legacySecureStorage,
   bool deleteCipherKey = true,
+  @visibleForTesting Future<bool> Function()? hasAlternateDatabase,
   Future<void> Function()? deleteDatabase,
   Future<void> Function()? onDatabaseReset,
   DatabaseRecoveryOutcome? recoveryOutcome,
   Future<void> Function(DatabaseRecoveryOutcome outcome)?
   persistRecoveryOutcome,
 }) async {
+  final shouldDeleteCipherKey =
+      deleteCipherKey &&
+      !await (hasAlternateDatabase ?? _hasAlternateDatabaseOnMac)();
   await (deleteDatabase ?? backUpAndRemoveSharedDatabase)();
-  if (deleteCipherKey) {
+  if (shouldDeleteCipherKey) {
     // Delete auxiliary/legacy copies before the primary. A failed cleanup
     // must not leave a stale fallback as the only surviving key (#9389).
-    await secureStorage.delete(key: dbCipherKeyAccessibilityBackupStorageKey);
+    await _deleteStoredCipherKey(
+      secureStorage,
+      dbCipherKeyAccessibilityBackupStorageKey,
+    );
     await _deleteV2Slot(secureStorage);
     await legacySecureStorage.delete(key: dbCipherKeyStorageKey);
-    await secureStorage.delete(key: dbCipherKeyStorageKey);
+    await _deleteStoredCipherKey(secureStorage, dbCipherKeyStorageKey);
   }
   if (recoveryOutcome != null) {
     try {
@@ -1000,13 +1099,44 @@ Future<void> resetUnreadablePlaintextDatabaseCache({
 ///
 /// On iOS the plugin puts the accessibility into its delete query, so the call
 /// names the class #9380 wrote the item under; the item survives a delete that
-/// names any other. The per-call iOS options are ignored elsewhere, where
-/// [storage]'s own options apply, and those are what #9380 used on Android and
-/// macOS.
-Future<void> _deleteV2Slot(FlutterSecureStorage storage) => storage.delete(
-  key: dbCipherKeyV2StorageKey,
-  iOptions: dbCipherKeyV2IosSecureStorageOptions(),
-);
+/// names any other. macOS needs both the class its own earlier builds used and
+/// the class left by the iPad app. Android uses the existing storage options.
+Future<void> _deleteV2Slot(FlutterSecureStorage storage) =>
+    _deleteStoredCipherKey(
+      storage,
+      dbCipherKeyV2StorageKey,
+      iOptions: dbCipherKeyV2IosSecureStorageOptions(),
+    );
+
+Future<void> _deleteStoredCipherKey(
+  FlutterSecureStorage storage,
+  String storageKey, {
+  IOSOptions? iOptions,
+}) async {
+  await storage.delete(key: storageKey, iOptions: iOptions);
+  final iPadOptions = _iPadCipherKeyOptionsOnMac(storage, storageKey);
+  if (iPadOptions != null) {
+    await storage.delete(key: storageKey, mOptions: iPadOptions);
+  }
+}
+
+/// The native Mac App Store app shares the iPad app's data-protection Keychain
+/// group. The macOS plugin filters reads, updates and deletes by accessibility,
+/// but Keychain rejects an add if the same item exists in another class.
+/// Try the class the iPad app wrote before treating a database key as absent.
+MacOsOptions? _iPadCipherKeyOptionsOnMac(
+  FlutterSecureStorage storage,
+  String storageKey,
+) {
+  if (defaultTargetPlatform != TargetPlatform.macOS) return null;
+  final options = storage.mOptions;
+  if (options.toMap()['useDataProtectionKeyChain'] != 'true') return null;
+  return options.copyWith(
+    accessibility: storageKey == dbCipherKeyV2StorageKey
+        ? KeychainAccessibility.first_unlock_this_device
+        : KeychainAccessibility.first_unlock,
+  );
+}
 
 Future<void> _runPostDatabaseReset(
   Future<void> Function()? onDatabaseReset,

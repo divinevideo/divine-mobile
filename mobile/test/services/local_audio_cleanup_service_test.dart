@@ -9,6 +9,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' show AspectRatio, AudioEvent;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -19,15 +20,31 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
+
+/// Counts how often a sweep reads the drafts.
+class _CountingDraftsDao extends DraftsDao {
+  _CountingDraftsDao(super.attachedDatabase);
+
+  int reads = 0;
+
+  @override
+  Future<List<DraftRow>> getAllDrafts({int? limit, String? ownerPubkey}) {
+    reads++;
+    return super.getAllDrafts(limit: limit, ownerPubkey: ownerPubkey);
+  }
+}
 
 void main() {
   group(LocalAudioCleanupService, () {
     late Directory documents;
     late AppDatabase database;
     late SharedPreferences preferences;
-    late DraftStorageService drafts;
     late PathProviderPlatform originalPathProviderInstance;
+
+    final deletedAccount = testPubkeyFromSeed(1);
+    final otherAccount = testPubkeyFromSeed(2);
 
     setUp(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,10 +58,6 @@ void main() {
       SavedSoundsService.resetLegacyMigrationClaimForTesting();
       SharedPreferences.setMockInitialValues({});
       preferences = await SharedPreferences.getInstance();
-      drafts = DraftStorageService(
-        draftsDao: database.draftsDao,
-        clipsDao: database.clipsDao,
-      );
     });
 
     tearDown(() async {
@@ -76,12 +89,19 @@ void main() {
           mimeType: 'audio/mp4',
         );
 
+    DraftStorageService draftsOf(String? ownerPubkey) => DraftStorageService(
+      draftsDao: database.draftsDao,
+      clipsDao: database.clipsDao,
+      ownerPubkey: ownerPubkey,
+    );
+
     Future<void> saveDraftWithAudio({
       required String id,
       required String audioPath,
       required String audioId,
       int entries = 1,
-    }) => drafts.saveDraft(
+      String? ownerPubkey,
+    }) => draftsOf(ownerPubkey).saveDraft(
       DivineVideoDraft.create(
         id: id,
         clips: [
@@ -114,15 +134,21 @@ void main() {
       ),
     );
 
-    Future<void> saveSound({required String id, required String filePath}) =>
-        SavedSoundsService(
-          preferences,
-          documentsPath: documents.path,
-        ).saveSound(localTrack(id: id, filePath: filePath));
+    Future<void> saveSound({
+      required String id,
+      required String filePath,
+      String? ownerPubkey,
+    }) => SavedSoundsService(
+      preferences,
+      pubkeyHex: ownerPubkey,
+      documentsPath: documents.path,
+    ).saveSound(localTrack(id: id, filePath: filePath));
 
     /// Inserts a draft row whose `data` blob cannot be decoded, so the sweep
     /// cannot tell whether it referenced the file under test.
-    Future<void> writeCorruptDraftRow() => database.draftsDao.upsertDraft(
+    Future<void> writeCorruptDraftRow({
+      String? ownerPubkey,
+    }) => database.draftsDao.upsertDraft(
       id: 'draft_corrupt',
       title: 'Corrupt',
       description: '',
@@ -132,6 +158,7 @@ void main() {
       renderedFilePath: null,
       renderedThumbnailPath: null,
       data: 'not json',
+      ownerPubkey: ownerPubkey,
     );
 
     /// Replaces the current account's stored bucket with [raw], simulating a
@@ -307,6 +334,64 @@ void main() {
           expect(references.isComplete, isFalse);
         },
       );
+
+      test('leaves out the drafts and sounds of the given account', () async {
+        for (final (owner, name) in [
+          (deletedAccount, 'deleted'),
+          (otherAccount, 'other'),
+          (null, 'ownerless'),
+        ]) {
+          await saveDraftWithAudio(
+            id: 'draft_$name',
+            audioPath: p.join(
+              documents.path,
+              'library_audio_imports',
+              '${name}_draft.m4a',
+            ),
+            audioId: 'local_import_$name',
+            ownerPubkey: owner,
+          );
+          await saveSound(
+            id: 'local_import_$name',
+            filePath: p.join(
+              documents.path,
+              'library_audio_imports',
+              '${name}_sound.m4a',
+            ),
+            ownerPubkey: owner,
+          );
+        }
+
+        final references = await createService().referencedAudioFilenames(
+          exceptOwnerPubkey: deletedAccount,
+        );
+
+        expect(
+          references.filenames,
+          equals({
+            'other_draft.m4a',
+            'other_sound.m4a',
+            'ownerless_draft.m4a',
+            'ownerless_sound.m4a',
+          }),
+        );
+        expect(references.isComplete, isTrue);
+      });
+
+      for (final (description, owner, isComplete) in [
+        ('stays complete when the given account', deletedAccount, true),
+        ('reports incomplete when another account', otherAccount, false),
+      ]) {
+        test('$description has a draft that will not parse', () async {
+          await writeCorruptDraftRow(ownerPubkey: owner);
+
+          final references = await createService().referencedAudioFilenames(
+            exceptOwnerPubkey: deletedAccount,
+          );
+
+          expect(references.isComplete, isComplete);
+        });
+      }
     });
 
     group('reclaimUnreferencedAudio', () {
@@ -419,6 +504,123 @@ void main() {
           isEmpty,
           reason: 'nothing to reclaim must not create or remove anything',
         );
+      });
+    });
+
+    group('reclaimUnreferencedAudioFiles', () {
+      test('deletes audio of the account being deleted unless another '
+          'account uses it', () async {
+        final own = writeAudio(p.join('voice_over_recordings', 'own.m4a'));
+        final inOtherDraft = writeAudio(
+          p.join('voice_over_recordings', 'in_other_draft.m4a'),
+        );
+        final inOtherSounds = writeAudio(
+          p.join('library_audio_imports', 'in_other_sounds.m4a'),
+        );
+        for (final audio in [own, inOtherDraft, inOtherSounds]) {
+          final name = p.basenameWithoutExtension(audio.path);
+          await saveDraftWithAudio(
+            id: 'draft_$name',
+            audioPath: audio.path,
+            audioId: 'local_import_$name',
+            ownerPubkey: deletedAccount,
+          );
+        }
+        await saveDraftWithAudio(
+          id: 'draft_other',
+          audioPath: inOtherDraft.path,
+          audioId: 'local_import_other',
+          ownerPubkey: otherAccount,
+        );
+        await saveSound(
+          id: 'local_import_other',
+          filePath: inOtherSounds.path,
+          ownerPubkey: otherAccount,
+        );
+
+        await createService().reclaimUnreferencedAudioFiles([
+          own.path,
+          inOtherDraft.path,
+          inOtherSounds.path,
+        ], exceptOwnerPubkey: deletedAccount);
+
+        expect(own.existsSync(), isFalse);
+        expect(inOtherDraft.existsSync(), isTrue);
+        expect(inOtherSounds.existsSync(), isTrue);
+      });
+
+      test('counts a library clip made with the audio, unless it belongs to '
+          'the account being deleted', () async {
+        final own = writeAudio(p.join('voice_over_recordings', 'own.m4a'));
+        final shared = writeAudio(
+          p.join('voice_over_recordings', 'shared.m4a'),
+        );
+        for (final (owner, audio) in [
+          (deletedAccount, own),
+          (deletedAccount, shared),
+          (otherAccount, shared),
+        ]) {
+          // A draft saved as a clip while its render could not be signed.
+          final clip = DivineVideoClip(
+            id: 'clip_$owner${p.basename(audio.path)}',
+            video: EditorVideo.file(p.join(documents.path, 'render.mp4')),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            derivedFrom: [
+              C2paEditSource(path: audio.path, kind: C2paSourceKind.audio),
+            ],
+          );
+          await database.clipsDao.upsertClip(
+            id: clip.id,
+            orderIndex: 0,
+            durationMs: clip.duration.inMilliseconds,
+            recordedAt: clip.recordedAt,
+            data: jsonEncode(clip.toJson()),
+            filePath: 'render.mp4',
+            thumbnailPath: null,
+            ownerPubkey: owner,
+          );
+        }
+
+        await createService().reclaimUnreferencedAudioFiles([
+          own.path,
+          shared.path,
+        ], exceptOwnerPubkey: deletedAccount);
+
+        expect(own.existsSync(), isFalse);
+        expect(shared.existsSync(), isTrue);
+      });
+
+      test("skips a file outside this app's audio storage", () async {
+        final foreign = writeAudio(p.join('picker_cache', 'original.m4a'));
+        final own = writeAudio(p.join('voice_over_recordings', 'own.m4a'));
+
+        await createService().reclaimUnreferencedAudioFiles([
+          foreign.path,
+          own.path,
+        ]);
+
+        expect(foreign.existsSync(), isTrue);
+        expect(own.existsSync(), isFalse);
+      });
+
+      test('reads the drafts once for all files', () async {
+        final files = [
+          for (var i = 0; i < 3; i++)
+            writeAudio(p.join('voice_over_recordings', '$i.m4a')),
+        ];
+        final draftsDao = _CountingDraftsDao(database);
+
+        await LocalAudioCleanupService(
+          draftsDao: draftsDao,
+          clipsDao: database.clipsDao,
+          preferences: preferences,
+        ).reclaimUnreferencedAudioFiles(files.map((file) => file.path));
+
+        expect(files.where((file) => file.existsSync()), isEmpty);
+        expect(draftsDao.reads, 1);
       });
     });
   });

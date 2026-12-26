@@ -4,29 +4,54 @@
 // by creator, by usage count) for audio reuse.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:meta/meta.dart';
 import 'package:models/models.dart'
-    show AudioEvent, NIP71VideoKinds, VideoEvent, audioEventKind, searchTermsOf;
+    show
+        AudioEvent,
+        AudioEventKind,
+        NIP71VideoKinds,
+        SoundKind,
+        VideoEvent,
+        audioEventKind,
+        searchTermsOf;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:sounds_repository/src/sound_library_api_client.dart';
+import 'package:sounds_repository/src/sound_search_page_exception.dart';
+import 'package:sounds_repository/src/video_sound_query.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// The sounds being picked up right now, the most trending first, with the
-/// number of videos that use each, keyed by event id.
-typedef RankedSounds = ({
+/// One page of a sound list from Funnelcake's sound index: its sounds, in
+/// the index's order, Funnelcake's count of the videos using each, keyed by
+/// event id, and the cursor of the page after it, `null` on the last.
+typedef SoundIndexPage = ({
   List<AudioEvent> sounds,
   Map<String, int> usageCounts,
+  String? nextCursor,
 });
+
+/// Who answered a [SoundsRepository.searchSounds] query.
+enum SoundSearchSource {
+  /// Funnelcake's sound search, which finds sounds despite typos and partial
+  /// words, ranks them best match first and pages through them.
+  funnelcake,
+
+  /// The relays' full-text and tag search with the repository's cached
+  /// matches, which only match whole or partial words as typed: the fallback
+  /// when Funnelcake cannot answer. [SoundSearchRelays] tells how the relays
+  /// answered.
+  relays,
+}
 
 /// How the relays answered a [SoundsRepository.searchSounds] query.
 ///
-/// Every value but [answered] means the sounds are, wholly or in part, the
-/// repository's cached matches standing in for an answer the relays did not
-/// give.
+/// Every value but [answered] and [notAsked] means the sounds are, wholly or
+/// in part, the repository's cached matches standing in for an answer the
+/// relays did not give.
 enum SoundSearchRelays {
   /// The relays answered the query in time.
   answered,
@@ -41,15 +66,31 @@ enum SoundSearchRelays {
   /// The relay query threw, so the sounds are the cached matches alone.
   failed,
 
-  /// Nothing was asked: the query has no search terms.
+  /// The relays were not searched: the query has no search terms, or
+  /// Funnelcake answered it.
   notAsked,
 }
 
-/// The sounds a [SoundsRepository.searchSounds] query found, and how the
-/// relays answered it.
+/// One page of the sounds a [SoundsRepository.searchSounds] query found, who
+/// answered it, and how the relays answered it.
+///
+/// For a Funnelcake answer, `usageCounts` holds Funnelcake's count of the
+/// videos using each sound it found, keyed by event id, and `nextCursor`
+/// asks for the page after this one, `null` on the last. A relay answer is a
+/// single page with neither.
 typedef SoundSearchResults = ({
   List<AudioEvent> sounds,
+  SoundSearchSource source,
   SoundSearchRelays relays,
+  Map<String, int> usageCounts,
+  String? nextCursor,
+});
+
+/// Sounds suggested for a video, best first, with Funnelcake's count of the
+/// videos using each, keyed by event id.
+typedef VideoSoundMatches = ({
+  List<AudioEvent> sounds,
+  Map<String, int> usageCounts,
 });
 
 /// Repository for managing audio events (Kind 1063) for audio reuse.
@@ -74,30 +115,30 @@ class SoundsRepository {
     SoundLibraryApiClient? soundLibraryApiClient,
     FunnelcakeApiClient? funnelcakeApiClient,
     Set<String> divineSoundPublishers = const {},
-    Set<String> librarySoundPublishers = const {},
     bool Function(String pubkey)? blockFilter,
+    Random? random,
   }) : _nostrClient = nostrClient,
        _soundLibraryApiClient = soundLibraryApiClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _divineSoundPublishers = divineSoundPublishers,
-       _librarySoundPublishers = librarySoundPublishers,
-       _blockFilter = blockFilter;
+       _blockFilter = blockFilter,
+       _random = random ?? Random();
 
   /// Default cap on the Divine library sounds one [fetchDivineSounds] pulls.
   static const int maxDivineSounds = 500;
 
-  /// How many of the ranking [fetchPopularSounds] asks for unless told
-  /// otherwise, and so how far apart its pages' offsets are.
-  static const int popularPageSize = 50;
-
-  /// Default cap on the video events one batched usage-count query pulls.
-  ///
-  /// Applies to the whole batch, not per sound — see
-  /// [fetchVideosUsingSoundCounts].
+  /// Maximum video events read in one batch to find reused sounds.
   static const int maxBatchedUsageCountScan = 500;
 
   /// Default cap on the sounds one [searchSounds] tag query pulls.
   static const int maxSearchResults = 50;
+
+  /// How many sounds [searchSounds] asks Funnelcake for per page by default.
+  ///
+  /// Funnelcake's cost grows with each hit on a query it has not seen yet:
+  /// a page of 20 answers in about half the time of 50. The relays' search
+  /// has no later pages, so it keeps [maxSearchResults].
+  static const int searchPageSize = 20;
 
   /// The `m` tag values every audio query asks the relay for.
   ///
@@ -143,14 +184,13 @@ class SoundsRepository {
   /// The accounts that publish Divine's own sounds; see [fetchDivineSounds].
   final Set<String> _divineSoundPublishers;
 
-  /// The accounts that publish the imported sound library; see
-  /// [withoutLibrarySounds].
-  final Set<String> _librarySoundPublishers;
-
   /// Whether the viewer blocked or muted the author with the given pubkey;
   /// see [withoutBlockedAuthors]. Asked on every call, so it follows the
   /// viewer's latest choice.
   final bool Function(String pubkey)? _blockFilter;
+
+  /// Shuffles the sounds [fetchSoundsForVideo] picks from.
+  final Random _random;
 
   /// BehaviorSubject replays last value to late subscribers
   final _soundsSubject = BehaviorSubject<List<AudioEvent>>.seeded(const []);
@@ -164,11 +204,17 @@ class SoundsRepository {
   /// Event IDs whose stable unresolved result was already reported.
   final Set<String> _loggedUnresolvedSoundIds = {};
 
+  /// What Funnelcake's sound index said about the source videos of the
+  /// sounds it listed, keyed by [AudioEvent.sourceVideoReference], oldest
+  /// first; see [sourceVideosFromIndex].
+  final Map<String, Event?> _indexedSourceVideos = {};
+
   /// Active subscription for real-time updates
-  StreamSubscription<Event>? _subscription;
+  RefusalRetryingSubscription? _subscription;
   String? _subscriptionId;
 
   bool _isInitialized = false;
+  bool _isDisposed = false;
 
   /// Whether the repository has been initialized
   bool get isInitialized => _isInitialized;
@@ -193,7 +239,7 @@ class SoundsRepository {
   ///
   /// Call this before using the repository to ensure sounds are loaded.
   Future<void> initialize() async {
-    if (_isInitialized) return;
+    if (_isDisposed || _isInitialized) return;
 
     Log.debug(
       'Initializing SoundsRepository',
@@ -204,6 +250,7 @@ class SoundsRepository {
     try {
       // Fetch initial trending sounds
       await fetchTrendingSounds();
+      if (_isDisposed) return;
 
       // Subscribe for real-time updates
       _subscribeToAudioEvents();
@@ -226,6 +273,7 @@ class SoundsRepository {
 
   /// Dispose resources
   Future<void> dispose() async {
+    _isDisposed = true;
     await _subscription?.cancel();
     if (_subscriptionId != null) {
       await _nostrClient.unsubscribe(_subscriptionId!);
@@ -234,6 +282,7 @@ class SoundsRepository {
     await _soundsSubject.close();
     _cache.clear();
     _loggedUnresolvedSoundIds.clear();
+    _indexedSourceVideos.clear();
   }
 
   /// Fetch trending/recent sounds from relays.
@@ -247,6 +296,9 @@ class SoundsRepository {
   /// Keeps sounds by authors the viewer blocked or muted: a caller paging by
   /// [until] needs the whole page, or a page of nothing but theirs would end
   /// its list. Narrow the page with [withoutBlockedAuthors].
+  ///
+  /// Read as [_newestSounds] describes, so a busy relay does not cut a page
+  /// short, which would end a list paged by [until].
   Future<List<AudioEvent>> fetchTrendingSounds({
     int limit = 50,
     int? until,
@@ -258,14 +310,7 @@ class SoundsRepository {
     );
 
     try {
-      final events = await _nostrClient.queryEvents([
-        Filter(
-          kinds: const [audioEventKind],
-          m: audioMimeTypes,
-          limit: limit,
-          until: until,
-        ),
-      ]);
+      final events = await _newestSounds(limit: limit, until: until);
 
       final audioEvents = _processAndCacheEvents(events);
 
@@ -286,54 +331,75 @@ class SoundsRepository {
     }
   }
 
-  /// Fetch the sounds people are picking up right now, the most trending
-  /// first, with how many videos use each.
+  /// How long [_soundsInOrder] waits for every relay to answer on the shared
+  /// connections before it asks again for the sounds still missing on
+  /// connections of their own.
+  static const soundLookupTimeout = Duration(seconds: 2);
+
+  /// How long the second ask of [_soundsInOrder] and [_newestSounds], on
+  /// connections of their own, may take.
+  static const freshSoundLookupTimeout = Duration(seconds: 5);
+
+  /// The sounds [ids] name, in that order, loaded from the relays, so each
+  /// carries the reuse and source-video tags the picker relies on. One no
+  /// relay returns is left out. Empty, without asking, for no ids.
   ///
-  /// Funnelcake ranks them; the events come from the relays, so each sound
-  /// carries the reuse and source-video tags the picker relies on. A ranked
-  /// sound no relay returns is left out. The usage counts are Funnelcake's,
-  /// keyed by event id, since they are what the ranking is built on.
-  ///
-  /// [offset] skips that many of the ranking, for the pages after the
-  /// first. The usage counts hold an entry for every ranked sound, so fewer
-  /// of them than [limit] means the ranking ends with this page.
-  ///
-  /// Returns no sounds when no Funnelcake client is available.
-  ///
-  /// Throws whatever the Funnelcake request or the relay query throws.
-  Future<RankedSounds> fetchPopularSounds({
-    int limit = popularPageSize,
-    int offset = 0,
+  /// Sounds this repository holds already are not asked for again, and
+  /// neither are those among [served], the events Funnelcake sent along: one
+  /// of them that is no playable sound is left out, as the relay would have
+  /// returned the same event. The rest
+  /// are read waiting for every relay to answer: a read that does not wait
+  /// ends as soon as the local event cache has answered, with only the
+  /// sounds it held, whenever the relay is still busy with the requests
+  /// queued ahead of it on the same connection, as it is while the app
+  /// starts. When the relays have not all answered within
+  /// [soundLookupTimeout], the sounds still missing are asked for again on
+  /// connections of their own, which no other request is queued on.
+  Future<List<AudioEvent>> _soundsInOrder(
+    Iterable<String> ids, {
+    Iterable<Event> served = const [],
   }) async {
-    final client = _funnelcakeApiClient;
-    if (client == null || !client.isAvailable) {
-      return (sounds: const <AudioEvent>[], usageCounts: const <String, int>{});
+    final wanted = ids.toList();
+    if (wanted.isEmpty) return const [];
+    final found = <String, AudioEvent>{
+      for (final id in wanted) id: ?_cache[id],
+    };
+    final servedEvents = [
+      for (final event in served)
+        if (wanted.contains(event.id) && !found.containsKey(event.id)) event,
+    ];
+    final answered = {for (final event in servedEvents) event.id};
+
+    List<String> missingIds() => [
+      for (final id in wanted)
+        if (!found.containsKey(id) && !answered.contains(id)) id,
+    ];
+    List<Filter> missing() => [
+      Filter(ids: missingIds(), kinds: const [audioEventKind]),
+    ];
+    void addFound(List<Event> events) {
+      for (final sound in _processAndCacheEvents(events)) {
+        found[sound.id] = sound;
+      }
     }
 
-    final ranked = await client.getTrendingSounds(
-      limit: limit,
-      offset: offset,
-    );
-    final usageCounts = {
-      for (final sound in ranked)
-        if (sound.id.isNotEmpty) sound.id: sound.usageCount,
-    };
-    if (usageCounts.isEmpty) {
-      return (sounds: const <AudioEvent>[], usageCounts: const <String, int>{});
+    addFound(servedEvents);
+    if (missingIds().isNotEmpty) {
+      final read = await _nostrClient.queryEventsDetailed(
+        missing(),
+        timeout: soundLookupTimeout,
+        requireAllRelaysSettled: true,
+      );
+      addFound(read.events);
+      if (read.timedOut && missingIds().isNotEmpty) {
+        final retry = await _nostrClient.queryEventsOnFreshConnections(
+          missing(),
+          timeout: freshSoundLookupTimeout,
+        );
+        addFound(retry.events);
+      }
     }
-
-    final events = await _nostrClient.queryEvents([
-      Filter(ids: usageCounts.keys.toList(), kinds: const [audioEventKind]),
-    ]);
-    final byId = {
-      for (final sound in _processAndCacheEvents(events)) sound.id: sound,
-    };
-    return (
-      sounds: withoutBlockedAuthors([
-        for (final id in usageCounts.keys) ?byId[id],
-      ]),
-      usageCounts: usageCounts,
-    );
+    return [for (final id in wanted) ?found[id]];
   }
 
   /// Fetch the newest sounds published by any of [pubkeys], or with [until]
@@ -342,7 +408,8 @@ class SoundsRepository {
   /// Keeps sounds by authors the viewer blocked or muted, for the reason
   /// [fetchTrendingSounds] does.
   ///
-  /// Returns an empty list without querying when [pubkeys] is empty.
+  /// Returns an empty list without querying when [pubkeys] is empty. Read as
+  /// [_newestSounds] describes, like [fetchTrendingSounds].
   Future<List<AudioEvent>> fetchSoundsByCreators(
     Iterable<String> pubkeys, {
     int limit = 50,
@@ -354,16 +421,63 @@ class SoundsRepository {
     };
     if (authors.isEmpty) return const [];
 
-    final events = await _nostrClient.queryEvents([
-      Filter(
-        authors: authors.toList(),
-        kinds: const [audioEventKind],
-        m: audioMimeTypes,
-        limit: limit,
-        until: until,
-      ),
-    ]);
+    final events = await _newestSounds(
+      authors: authors.toList(),
+      limit: limit,
+      until: until,
+    );
     return _processAndCacheEvents(events);
+  }
+
+  /// How long [_newestSounds] waits for every relay to answer on the shared
+  /// connections before it asks again on connections of its own.
+  static const newestSoundsTimeout = Duration(seconds: 3);
+
+  /// The [limit] newest sound events, by [authors] when given and published
+  /// at or before [until] when given, for a list that pages back in time by
+  /// the oldest of them.
+  ///
+  /// Read from the relays alone, waiting for every one to answer. A page
+  /// holding only sounds listed already ends the list, and both shortcuts
+  /// make one:
+  ///
+  /// * The local event cache holds file events other clients published on
+  ///   other relays, many without a playable URL. Mixed in, they took most
+  ///   of a page's places, and the sounds they pushed out were never asked
+  ///   for again. It is read only when no relay can be reached, as all the
+  ///   device has then.
+  /// * A read that does not wait ends as soon as the cache has answered,
+  ///   whenever the relay is still busy with the requests queued ahead of it
+  ///   on the same connection. When the relays have not all answered within
+  ///   [newestSoundsTimeout], they are asked again on connections of their
+  ///   own, and the newest of both answers are kept.
+  Future<List<Event>> _newestSounds({
+    required int limit,
+    List<String>? authors,
+    int? until,
+  }) async {
+    final filter = Filter(
+      authors: authors,
+      kinds: const [audioEventKind],
+      m: audioMimeTypes,
+      limit: limit,
+      until: until,
+    );
+    final read = await _nostrClient.queryEventsDetailed(
+      [filter],
+      useCache: false,
+      timeout: newestSoundsTimeout,
+      requireAllRelaysSettled: true,
+    );
+    if (read.noRelays) return _nostrClient.queryEvents([filter]);
+    if (!read.timedOut) return read.events;
+    final retry = await _nostrClient.queryEventsOnFreshConnections([
+      filter,
+    ], timeout: freshSoundLookupTimeout);
+    final newest = {
+      for (final event in [...read.events, ...retry.events]) event.id: event,
+    }.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return newest.take(limit).toList();
   }
 
   /// Divine's own sounds published on the network, newest first: those
@@ -388,22 +502,6 @@ class SoundsRepository {
       for (final sound in _processAndCacheEvents(events))
         if (sound.sourceVideoReference == null) sound,
     ]);
-  }
-
-  /// [sounds] without the imported library: those a library account signed
-  /// that were not taken from a video.
-  ///
-  /// The library holds thousands of freely licensed sounds, published at
-  /// once, so New and For you leave them out rather than show nothing else.
-  /// Search and Popular keep them. Keeps the order of [sounds].
-  List<AudioEvent> withoutLibrarySounds(List<AudioEvent> sounds) {
-    if (_librarySoundPublishers.isEmpty) return sounds;
-    return [
-      for (final sound in sounds)
-        if (!_librarySoundPublishers.contains(sound.pubkey) ||
-            sound.sourceVideoReference != null)
-          sound,
-    ];
   }
 
   /// [sounds] without those by authors the viewer blocked or muted.
@@ -590,9 +688,7 @@ class SoundsRepository {
         ),
       ]);
 
-      final audioEvents = withoutBlockedAuthors(
-        _processAndCacheEvents(events),
-      );
+      final audioEvents = withoutBlockedAuthors(_processAndCacheEvents(events));
 
       Log.debug(
         'Fetched ${audioEvents.length} sounds by creator',
@@ -611,7 +707,455 @@ class SoundsRepository {
     }
   }
 
-  /// Sounds matching [query], drawn from the relays and from this cache.
+  /// The newest sounds, of [kind] when one is given, a page at a time: the
+  /// picker's New list.
+  ///
+  /// From Funnelcake's sound index, which classifies sounds as music or
+  /// effects by their audio (almost no sound carries a tag that says so) and
+  /// leaves out sounds that are only someone talking or silent. Each sound is
+  /// taken from the event Funnelcake sends with it, or loaded from the relays
+  /// when it sends none, as [fetchPopularSounds] does. Left out are
+  /// sounds by authors the viewer blocked or muted, and a video's own sound
+  /// shared as it was ([AudioEvent.isAutoSharedOriginal]) until a second
+  /// video uses it, as the index counts: most of the newest sounds are such,
+  /// and most of those are someone talking. So a page can hold fewer sounds
+  /// than the index listed, or none, and still not be the last: pass its
+  /// `nextCursor` as [cursor] for the next.
+  ///
+  /// When the index cannot answer the first page, because no Funnelcake
+  /// client is available or with any [Exception] on the way, the newest
+  /// sounds are read from the relays instead ([fetchTrendingSounds]),
+  /// narrowed to [kind] by their tags, and paged by time; the cursor tells
+  /// the two apart. A later page of the index does not switch: it throws
+  /// what the Funnelcake request or the relay lookup throws, or a
+  /// [FunnelcakeNotConfiguredException] without a client.
+  Future<SoundIndexPage> fetchNewestSounds({SoundKind? kind, String? cursor}) =>
+      _newestSoundList(kind: kind, cursor: cursor);
+
+  /// The sounds people are picking up right now, the most trending first,
+  /// of [kind] when one is given, a page at a time: the picker's Popular
+  /// list.
+  ///
+  /// From Funnelcake's sound index, like [fetchNewestSounds], but keeping a
+  /// video's own sound, which only ranks once people use it. The usage
+  /// counts are Funnelcake's, since they are what the ranking is built on. A
+  /// single empty page, without asking, when no Funnelcake client is
+  /// available; throws what the Funnelcake request or the relay lookup
+  /// throws, as there is no ranking to fall back on.
+  Future<SoundIndexPage> fetchPopularSounds({
+    SoundKind? kind,
+    String? cursor,
+  }) async {
+    final client = _funnelcakeApiClient;
+    if (client == null || !client.isAvailable) return _noIndexSounds;
+    return _indexPage(
+      await client.listSounds(
+        sort: SoundListSort.trending,
+        kind: kind,
+        cursor: cursor,
+      ),
+    );
+  }
+
+  /// The newest sounds by the accounts in [following], of [kind] when one is
+  /// given, a page at a time: the picker's For you list. Narrowed and
+  /// falling back to the relays as [fetchNewestSounds] is.
+  ///
+  /// The index takes at most [FunnelcakeApiClient.maxSoundListAuthors]
+  /// creators, so it is asked about the most recently followed of them; a
+  /// contact list adds each follow at its end. Divine's sound accounts and
+  /// authors the viewer blocked or muted are passed over, since their sounds
+  /// would be left out anyway. The relays are asked about the same
+  /// creators. A single empty page, without asking, when none of
+  /// [following] is left to ask about.
+  Future<SoundIndexPage> fetchFollowedSounds(
+    Iterable<String> following, {
+    SoundKind? kind,
+    String? cursor,
+  }) async {
+    final authors = _indexAuthors(following);
+    if (authors.isEmpty) return _noIndexSounds;
+    return _newestSoundList(kind: kind, authors: authors, cursor: cursor);
+  }
+
+  /// How many sounds a page of [fetchNewestSounds] or [fetchFollowedSounds]
+  /// asks the index or the relays for. The most the index hands out, as it
+  /// lists many more sounds than these lists keep.
+  static const newestListPageSize = 100;
+
+  /// Marks a cursor of [fetchNewestSounds] or [fetchFollowedSounds] as the
+  /// relays' rather than the index's: the Unix time the next page starts at
+  /// follows it.
+  static const _relayCursorPrefix = 'relays:';
+
+  Future<SoundIndexPage> _newestSoundList({
+    SoundKind? kind,
+    List<String>? authors,
+    String? cursor,
+  }) async {
+    if (cursor != null && cursor.startsWith(_relayCursorPrefix)) {
+      return _relayNewestPage(
+        kind: kind,
+        authors: authors,
+        until: int.tryParse(cursor.substring(_relayCursorPrefix.length)),
+      );
+    }
+    final client = _funnelcakeApiClient;
+    if (cursor != null) {
+      if (client == null) throw const FunnelcakeNotConfiguredException();
+      return _newestIndexPage(
+        client,
+        kind: kind,
+        authors: authors,
+        cursor: cursor,
+      );
+    }
+    if (client != null && client.isAvailable) {
+      try {
+        return await _newestIndexPage(client, kind: kind, authors: authors);
+      } on Exception catch (e) {
+        final reason = _failureReason(e);
+        Log.warning(
+          'Funnelcake could not list sounds ($reason), listing the relays',
+          name: 'SoundsRepository',
+          category: LogCategory.api,
+        );
+      }
+    }
+    return _relayNewestPage(kind: kind, authors: authors);
+  }
+
+  Future<SoundIndexPage> _newestIndexPage(
+    FunnelcakeApiClient client, {
+    SoundKind? kind,
+    List<String>? authors,
+    String? cursor,
+  }) async {
+    final page = await _indexPage(
+      await client.listSounds(
+        authors: authors ?? const [],
+        kind: kind,
+        limit: newestListPageSize,
+        cursor: cursor,
+      ),
+    );
+    final usageCounts = page.usageCounts;
+    return (
+      sounds: [
+        for (final sound in page.sounds)
+          if (!sound.isAutoSharedOriginal || (usageCounts[sound.id] ?? 0) > 1)
+            sound,
+      ],
+      usageCounts: usageCounts,
+      nextCursor: page.nextCursor,
+    );
+  }
+
+  /// A page of the newest sounds from the relays, by [authors] when given
+  /// and published at or before [until] when given, narrowed as
+  /// [fetchNewestSounds] describes, with the reuse lookup of
+  /// [withoutUnusedOriginals] in place of the index's counts.
+  ///
+  /// The next page starts at the oldest sound the relays returned, whether
+  /// or not it was kept; none follows when they returned nothing older than
+  /// [until].
+  Future<SoundIndexPage> _relayNewestPage({
+    SoundKind? kind,
+    List<String>? authors,
+    int? until,
+  }) async {
+    final events = await _newestSounds(
+      limit: newestListPageSize,
+      authors: authors,
+      until: until,
+    );
+    final oldest = events.isEmpty
+        ? null
+        : events.map((event) => event.createdAt).reduce(min);
+    final sounds = withoutBlockedAuthors(_processAndCacheEvents(events));
+    return (
+      sounds: await withoutUnusedOriginals([
+        for (final sound in sounds)
+          if (kind == null || sound.soundKind == kind) sound,
+      ]),
+      usageCounts: const <String, int>{},
+      nextCursor: oldest == null || oldest == until
+          ? null
+          : '$_relayCursorPrefix$oldest',
+    );
+  }
+
+  static const SoundIndexPage _noIndexSounds = (
+    sounds: <AudioEvent>[],
+    usageCounts: <String, int>{},
+    nextCursor: null,
+  );
+
+  /// [page] with its sounds in its order, leaving out those by authors the
+  /// viewer blocked or muted. A sound whose event Funnelcake sent along is
+  /// taken from it, the rest are loaded from the relays, and what Funnelcake
+  /// said about their source videos is kept for [sourceVideosFromIndex].
+  Future<SoundIndexPage> _indexPage(SoundSearchResponse page) async {
+    final usageCounts = {
+      for (final sound in page.sounds)
+        if (sound.id.isNotEmpty) sound.id: sound.usageCount,
+    };
+    final sounds = await _soundsInOrder(
+      usageCounts.keys,
+      served: [
+        for (final hit in page.sounds)
+          if (hit.event case final event?
+              when event.id == hit.id && event.kind == audioEventKind)
+            event,
+      ],
+    );
+    _rememberIndexedSourceVideos(page.sounds);
+    return (
+      sounds: List<AudioEvent>.unmodifiable(withoutBlockedAuthors(sounds)),
+      usageCounts: usageCounts,
+      nextCursor: page.nextCursor,
+    );
+  }
+
+  /// How many answers of [sourceVideosFromIndex] are kept: a few pages of
+  /// each picker list. The oldest go first.
+  @visibleForTesting
+  static const maxIndexedSourceVideos = 400;
+
+  /// What Funnelcake's sound index said about the source videos at
+  /// [references], each an [AudioEvent.sourceVideoReference] of a sound it
+  /// listed lately: the current version of the video, or `null` when the
+  /// index shows the public none, because it is deleted, moderated,
+  /// unplayable or by an author who is not public.
+  ///
+  /// A reference the index said nothing about is absent, and so is one
+  /// whose `a` tag the index may have read differently from
+  /// [AudioEvent.sourceVideoReference]: the index reads a sound's first
+  /// video `a` tag. Absent means unknown, not gone.
+  ///
+  /// The events are the index's, unchecked against this viewer's blocks
+  /// and content filters, which a caller applies as for any video.
+  Map<String, Event?> sourceVideosFromIndex(Iterable<String> references) => {
+    for (final reference in references)
+      if (_indexedSourceVideos.containsKey(reference))
+        reference: _indexedSourceVideos[reference],
+  };
+
+  void _rememberIndexedSourceVideos(List<SoundStats> hits) {
+    for (final hit in hits) {
+      final event = hit.event;
+      if (!hit.sourceEventKnown || event == null || event.id != hit.id) {
+        continue;
+      }
+      final reference = _cache[hit.id]?.sourceVideoReference;
+      if (reference == null) continue;
+      final address = AId.fromString(reference);
+      final indexed = _firstVideoAddress(event.tags);
+      if (address == null ||
+          indexed == null ||
+          indexed.kind != address.kind ||
+          indexed.pubkey != address.pubkey.toLowerCase() ||
+          indexed.dTag != address.dTag) {
+        continue;
+      }
+      final source = hit.sourceEvent;
+      if (source != null &&
+          (source.kind != indexed.kind ||
+              source.pubkey != indexed.pubkey ||
+              source.dTagValue != indexed.dTag)) {
+        continue;
+      }
+      _indexedSourceVideos
+        ..remove(reference)
+        ..[reference] = source;
+    }
+    while (_indexedSourceVideos.length > maxIndexedSourceVideos) {
+      _indexedSourceVideos.remove(_indexedSourceVideos.keys.first);
+    }
+  }
+
+  /// The video [tags] name first, as Funnelcake's sound index reads them:
+  /// the first `a` tag of a video kind, its public key lowercased and its
+  /// d-tag kept whole.
+  static AId? _firstVideoAddress(List<List<String>> tags) {
+    for (final tag in tags) {
+      if (tag.length < 2 || tag[0] != 'a') continue;
+      final address = AId.fromString(tag[1]);
+      if (address != null &&
+          NIP71VideoKinds.isAddressableVideoKind(address.kind)) {
+        return AId(
+          kind: address.kind,
+          pubkey: address.pubkey.toLowerCase(),
+          dTag: address.dTag,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// A lowercase hex public key.
+  static final _hexPubkey = RegExp(r'^[0-9a-f]{64}$');
+
+  /// The creators of [following] a followed list asks the index about; see
+  /// [fetchFollowedSounds].
+  List<String> _indexAuthors(Iterable<String> following) {
+    final isBlocked = _blockFilter;
+    final authors = <String>{};
+    for (final pubkey in following.toList().reversed) {
+      if (authors.length == FunnelcakeApiClient.maxSoundListAuthors) break;
+      final author = pubkey.toLowerCase();
+      if (_hexPubkey.hasMatch(author) &&
+          !_divineSoundPublishers.contains(author) &&
+          !(isBlocked?.call(author) ?? false)) {
+        authors.add(author);
+      }
+    }
+    return authors.toList();
+  }
+
+  /// Why a Funnelcake request failed, for a log: its status code, or the
+  /// type of the error. Not the exception itself, whose URL would put a
+  /// search query in the logs.
+  static String _failureReason(Exception e) => e is FunnelcakeApiException
+      ? 'status ${e.statusCode}'
+      : '${e.runtimeType}';
+
+  /// Sounds matching [query], a page at a time.
+  ///
+  /// Funnelcake's sound search answers when it can. It finds sounds despite
+  /// typos and partial words, so "pianno" finds piano sounds, and ranks them
+  /// best match first, with Divine's own first among equal matches; that
+  /// order is kept. Each sound is taken from the event Funnelcake sends with
+  /// it, or loaded from the relays when it sends none, as
+  /// [fetchPopularSounds] does, so it carries the reuse and source-video tags
+  /// the picker relies on, and one no relay returns is left out. A page can
+  /// therefore hold fewer sounds than [limit], or none, and still not be the
+  /// last: pass its `nextCursor` as [cursor] for the next. Without a
+  /// [limit], a Funnelcake page asks for [searchPageSize] sounds and the
+  /// relays' single page for up to [maxSearchResults].
+  ///
+  /// When Funnelcake cannot answer the first page, the relays are searched
+  /// instead ([SoundSearchSource.relays]), in one page. That covers a client
+  /// that is missing or not configured, and any [Exception] on the way: a
+  /// refused query, the 503 Funnelcake answers while its search index is
+  /// down, a timeout, an unreadable answer, or the relays failing to load the
+  /// sounds it found. A later page has no fallback and throws what failed,
+  /// since a list cannot switch to another order halfway down.
+  ///
+  /// With a [kind], only sounds of that kind are found: Funnelcake judges
+  /// them by its audio analysis, the relay search by their tags
+  /// ([AudioEventKind.soundKind]), which most sounds lack.
+  ///
+  /// With [SoundListSort.recent], Funnelcake orders equally good matches
+  /// newest first, ahead of Divine's own, for the New tab; the best matches
+  /// still lead.
+  /// [SoundListSort.trending], like no [sort], keeps its blended rank of use
+  /// and trend. The relays' answer is newest first either way.
+  ///
+  /// Whoever answers, sounds by authors the viewer blocked or muted are left
+  /// out, and the sounds found are cached like any other fetch.
+  ///
+  /// Throws a [FunnelcakeNotConfiguredException] for a [cursor] without a
+  /// Funnelcake client: only Funnelcake hands out cursors. A page for a
+  /// [cursor] that fails with an [Exception] throws a
+  /// [SoundSearchPageException] that names only why, since the request's own
+  /// exceptions carry its URL and with it the query.
+  Future<SoundSearchResults> searchSounds(
+    String query, {
+    SoundKind? kind,
+    SoundListSort? sort,
+    int? limit,
+    String? cursor,
+  }) async {
+    final terms = searchTermsOf(query);
+    if (terms.isEmpty) {
+      Log.debug(
+        'Nothing to search for sounds',
+        name: 'SoundsRepository',
+        category: LogCategory.api,
+      );
+      return _relayResults(const [], SoundSearchRelays.notAsked);
+    }
+
+    final client = _funnelcakeApiClient;
+    if (cursor != null) {
+      if (client == null) throw const FunnelcakeNotConfiguredException();
+      try {
+        return await _searchFunnelcake(
+          client,
+          terms,
+          kind: kind,
+          sort: sort,
+          limit: limit ?? searchPageSize,
+          cursor: cursor,
+        );
+      } on Exception catch (e) {
+        throw SoundSearchPageException(_failureReason(e));
+      }
+    }
+    if (client != null && client.isAvailable) {
+      try {
+        return await _searchFunnelcake(
+          client,
+          terms,
+          kind: kind,
+          sort: sort,
+          limit: limit ?? searchPageSize,
+        );
+      } on Exception catch (e) {
+        final reason = _failureReason(e);
+        Log.warning(
+          'Funnelcake could not search sounds ($reason), searching the relays',
+          name: 'SoundsRepository',
+          category: LogCategory.api,
+        );
+      }
+    }
+    return _searchRelays(
+      query,
+      terms,
+      kind: kind,
+      limit: limit ?? maxSearchResults,
+    );
+  }
+
+  /// A page of Funnelcake's sound search for [terms]; see [searchSounds].
+  Future<SoundSearchResults> _searchFunnelcake(
+    FunnelcakeApiClient client,
+    List<String> terms, {
+    required SoundKind? kind,
+    required SoundListSort? sort,
+    required int limit,
+    String? cursor,
+  }) async {
+    final page = await _indexPage(
+      await client.searchSounds(
+        query: terms.join(' '),
+        kind: kind,
+        sort: sort,
+        limit: limit,
+        cursor: cursor,
+      ),
+    );
+
+    Log.debug(
+      'Funnelcake sound search for ${terms.length} term(s) found '
+      '${page.sounds.length} on this page, more: ${page.nextCursor != null}',
+      name: 'SoundsRepository',
+      category: LogCategory.api,
+    );
+
+    return (
+      sounds: page.sounds,
+      source: SoundSearchSource.funnelcake,
+      relays: SoundSearchRelays.notAsked,
+      usageCounts: page.usageCounts,
+      nextCursor: page.nextCursor,
+    );
+  }
+
+  /// Sounds matching [query], drawn from the relays and from this cache: the
+  /// search [searchSounds] falls back to.
   ///
   /// Two sources, because neither answers the question alone. A relay `#t`
   /// filter is the only way to reach a sound outside the window
@@ -622,7 +1166,8 @@ class SoundsRepository {
   ///
   /// Full-text search finds names and descriptions without a warm cache.
   /// Tag search also finds relays' hashtag matches; [AudioEvent.matchesSearch]
-  /// requires every query term across the sound's searchable fields.
+  /// requires every query term across the sound's searchable fields, so a
+  /// typo matches nothing.
   ///
   /// Newest first, except that a video's own audio left untitled and
   /// uncredited that no other account used follows the rest
@@ -638,27 +1183,20 @@ class SoundsRepository {
   /// times out or reaches no relay, the second query is skipped and every
   /// unnamed match follows the rest, as it does when that query cannot tell.
   /// Anything that is not an [Exception] still propagates, from either
-  /// query. Results are cached like any other fetch.
+  /// query.
   ///
   /// The result says how the relays answered, so a caller can tell the
   /// cached matches standing in for a failed relay query from a relay answer.
-  Future<SoundSearchResults> searchSounds(
-    String query, {
-    int limit = maxSearchResults,
+  Future<SoundSearchResults> _searchRelays(
+    String query,
+    List<String> terms, {
+    required SoundKind? kind,
+    required int limit,
   }) async {
-    final terms = searchTermsOf(query);
-    if (terms.isEmpty) {
-      Log.debug(
-        'Blank sound search query',
-        name: 'SoundsRepository',
-        category: LogCategory.api,
-      );
-      return (sounds: const <AudioEvent>[], relays: SoundSearchRelays.notAsked);
-    }
-
+    bool wanted(AudioEvent sound) => sound.matchesSearch(query);
     final matches = <String, AudioEvent>{
       for (final sound in _cache.values)
-        if (sound.matchesSearch(query)) sound.id: sound,
+        if (wanted(sound)) sound.id: sound,
     };
 
     SoundSearchRelays relays;
@@ -686,7 +1224,7 @@ class SoundsRepository {
           ? SoundSearchRelays.timedOut
           : SoundSearchRelays.answered;
       for (final sound in _processAndCacheEvents(read.events)) {
-        if (sound.matchesSearch(query)) matches[sound.id] = sound;
+        if (wanted(sound)) matches[sound.id] = sound;
       }
     } on Exception catch (e) {
       relays = SoundSearchRelays.failed;
@@ -697,8 +1235,10 @@ class SoundsRepository {
       );
     }
 
-    final newestFirst = withoutBlockedAuthors(matches.values.toList())
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final newestFirst = withoutBlockedAuthors([
+      for (final sound in matches.values)
+        if (kind == null || sound.soundKind == kind) sound,
+    ])..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     // Relays that just failed or ran out the search would most likely do the
     // same to the reuse lookup, so the unnamed sounds go last without it.
     final results = relays == SoundSearchRelays.answered
@@ -712,7 +1252,139 @@ class SoundsRepository {
       category: LogCategory.api,
     );
 
-    return (sounds: List<AudioEvent>.unmodifiable(results), relays: relays);
+    return _relayResults(results, relays);
+  }
+
+  /// A relay answer to [searchSounds]: one page of [sounds].
+  SoundSearchResults _relayResults(
+    List<AudioEvent> sounds,
+    SoundSearchRelays relays,
+  ) => (
+    sounds: List<AudioEvent>.unmodifiable(sounds),
+    source: SoundSearchSource.relays,
+    relays: relays,
+    usageCounts: const <String, int>{},
+    nextCursor: null,
+  );
+
+  /// How many sounds [fetchSoundsForVideo] suggests at most.
+  static const maxVideoSoundMatches = 12;
+
+  /// How many music matches [fetchSoundsForVideo] picks its suggestions
+  /// from, so videos with the same moods do not all get the same sounds.
+  @visibleForTesting
+  static const videoSoundPoolSize = 36;
+
+  /// How many sounds named after a video's subject [fetchSoundsForVideo]
+  /// mixes in, at most.
+  @visibleForTesting
+  static const maxSubjectMatches = 3;
+
+  /// Sounds that suit the video [query] describes, at most
+  /// [maxVideoSoundMatches].
+  ///
+  /// The music is picked at random from up to [videoSoundPoolSize] tracks
+  /// whose tags carry the video's moods, so two videos of people do not get
+  /// the same twelve. The sound library tags its music with a few feel words
+  /// each, so all of them together can match only a handful; then tracks
+  /// with the first two moods fill the pool. Up to [maxSubjectMatches]
+  /// sounds found by the query's subject, often a community sound titled
+  /// after it, are mixed in as every third sound.
+  ///
+  /// Each search is [searchSounds]'s, relay fallback included, so the
+  /// answer may be empty but is not an error for a search Funnelcake could
+  /// not answer.
+  Future<VideoSoundMatches> fetchSoundsForVideo(VideoSoundQuery query) async {
+    final subject = query.subject;
+    final (music, named) = await (
+      _musicForMoods(query.moods),
+      subject == null
+          ? Future.value(_noVideoMatches)
+          : _searchForVideo(subject, limit: maxSubjectMatches * 2),
+    ).wait;
+
+    final musicIds = {for (final sound in music.sounds) sound.id};
+    final namedSounds = named.sounds
+        .where((sound) => !musicIds.contains(sound.id))
+        .take(maxSubjectMatches)
+        .toList();
+    final sounds = <AudioEvent>[];
+    var nextMusic = 0;
+    var nextNamed = 0;
+    while (sounds.length < maxVideoSoundMatches) {
+      final namedTurn = sounds.length % 3 == 2;
+      if (nextNamed < namedSounds.length &&
+          (namedTurn || nextMusic >= music.sounds.length)) {
+        sounds.add(namedSounds[nextNamed++]);
+      } else if (nextMusic < music.sounds.length) {
+        sounds.add(music.sounds[nextMusic++]);
+      } else {
+        break;
+      }
+    }
+    return (
+      sounds: List<AudioEvent>.unmodifiable(sounds),
+      usageCounts: {...named.usageCounts, ...music.usageCounts},
+    );
+  }
+
+  static const VideoSoundMatches _noVideoMatches = (
+    sounds: <AudioEvent>[],
+    usageCounts: <String, int>{},
+  );
+
+  /// Up to [videoSoundPoolSize] tracks with all of [moods], then with the
+  /// first two while that leaves room, in a random order that puts tracks
+  /// more videos use first more often.
+  Future<VideoSoundMatches> _musicForMoods(List<String> moods) async {
+    final all = await _searchForVideo(
+      moods.join(' '),
+      kind: SoundKind.music,
+      limit: videoSoundPoolSize,
+    );
+    final wider = moods.length <= 2 || all.sounds.length >= videoSoundPoolSize
+        ? _noVideoMatches
+        : await _searchForVideo(
+            moods.take(2).join(' '),
+            kind: SoundKind.music,
+            limit: videoSoundPoolSize,
+          );
+    final found = <String>{};
+    final pool = [
+      ...all.sounds,
+      ...wider.sounds,
+    ].where((sound) => found.add(sound.id)).take(videoSoundPoolSize);
+    final usageCounts = {...wider.usageCounts, ...all.usageCounts};
+    // A weighted shuffle: each track draws a key of u^(1/weight), and the
+    // highest keys come first. A track used in 200 videos weighs about six
+    // times one nobody has used yet, so popular music leads without
+    // crowding out the rest.
+    final keyed = [
+      for (final sound in pool)
+        (
+          sound: sound,
+          key: pow(
+            _random.nextDouble(),
+            1 / (1 + log(1 + (usageCounts[sound.id] ?? 0))),
+          ),
+        ),
+    ]..sort((a, b) => b.key.compareTo(a.key));
+    return (
+      sounds: [for (final entry in keyed) entry.sound],
+      usageCounts: usageCounts,
+    );
+  }
+
+  /// The first page [searchSounds] finds for [query]. It never fails for
+  /// want of an answer: without Funnelcake it searches the relays, and a
+  /// relay that fails leaves fewer sounds rather than an error.
+  Future<VideoSoundMatches> _searchForVideo(
+    String query, {
+    required int limit,
+    SoundKind? kind,
+  }) async {
+    final results = await searchSounds(query, kind: kind, limit: limit);
+    return (sounds: results.sounds, usageCounts: results.usageCounts);
   }
 
   /// Fetch a specific sound by event ID.
@@ -758,50 +1430,7 @@ class SoundsRepository {
         return null;
       }
 
-      if (event.kind == audioEventKind) {
-        final audioEvent = AudioEvent.fromNostrEvent(event);
-        _cacheSound(audioEvent);
-        return audioEvent;
-      }
-
-      // A video's "original sound" is not a standalone Kind 1063 event — it is
-      // the audio track of the source Kind 34236 video. When a reusing video
-      // references that source video as its audio, synthesize the
-      // original-sound attribution so the original creator is credited
-      // instead of the reusing user. Title is left null so the reader
-      // localizes "Original sound" and resolves the creator name from the
-      // synthesized pubkey. Cached under [eventId] directly (not via
-      // [_cacheSound]) so it is not surfaced in the sounds-browser stream.
-      if (NIP71VideoKinds.isVideoKind(event.kind)) {
-        try {
-          final audioEvent = AudioEvent.fromVideoOriginalSound(
-            VideoEvent.fromNostrEvent(event),
-          );
-          _cache[eventId] = audioEvent;
-          return audioEvent;
-        } on Object catch (e) {
-          // coverage:ignore-start
-          // Defensive net for adversarial relay data. For a video-kind event
-          // `VideoEvent.fromNostrEvent` does not throw (the kind is already
-          // validated by the `isVideoKind` gate above and `Event.tags` is
-          // strictly typed), so this is unreachable in practice; kept to
-          // downgrade a hypothetical parse failure to a warning + null instead
-          // of the outer error + rethrow.
-          _logUnresolvedSoundOnce(
-            eventId,
-            'Failed to synthesize original sound from video $eventId: $e',
-          );
-          return null;
-          // coverage:ignore-end
-        }
-      }
-
-      _logUnresolvedSoundOnce(
-        eventId,
-        'Event $eventId is not a Kind $audioEventKind audio event '
-        '(got Kind ${event.kind})',
-      );
-      return null;
+      return _soundFromEvent(event);
     } catch (e) {
       Log.error(
         'Error fetching sound by ID: $e',
@@ -812,10 +1441,89 @@ class SoundsRepository {
     }
   }
 
-  Future<AudioEvent?> _fetchVideoOriginalSound(String soundId) async {
-    final match = RegExp(r'^video_([0-9a-fA-F]{64})(?:-.*)?$').firstMatch(
-      soundId,
+  /// Fetches a sound by asking only Divine's server whether it exists.
+  ///
+  /// Unlike [fetchSoundById], null always means the server answered that it
+  /// has no such sound, because it was never there, was deleted, or is hidden
+  /// by moderation. A copy on a relay or in the cache does not count.
+  ///
+  /// When [eventId] is a video that has since been edited, this returns the
+  /// original sound of its newest version, whose id differs from [eventId].
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<AudioEvent?> fetchSoundByIdConfirmed(String eventId) async {
+    final client = _funnelcakeApiClient;
+    if (client == null) throw const FunnelcakeNotConfiguredException();
+    final event =
+        await client.getEvent(eventId) ??
+        await _newestVideoRevision(client, eventId);
+    return event == null ? null : _soundFromEvent(event);
+  }
+
+  /// The version that replaced the video [eventId], or null when it was never
+  /// replaced or its newest version is deleted or hidden.
+  Future<Event?> _newestVideoRevision(
+    FunnelcakeApiClient client,
+    String eventId,
+  ) async {
+    final revisions = await client.getVideoRevisions(eventId);
+    if (revisions.isEmpty || revisions.last == eventId) return null;
+    return client.getEvent(revisions.last);
+  }
+
+  /// The sound [event] is or carries, or null when it is neither a sound nor
+  /// a video.
+  AudioEvent? _soundFromEvent(Event event) {
+    if (event.kind == audioEventKind) {
+      final audioEvent = AudioEvent.fromNostrEvent(event);
+      _cacheSound(audioEvent);
+      return audioEvent;
+    }
+
+    // A video's "original sound" is not a standalone Kind 1063 event — it is
+    // the audio track of the source Kind 34236 video. When a reusing video
+    // references that source video as its audio, synthesize the
+    // original-sound attribution so the original creator is credited
+    // instead of the reusing user. Title is left null so the reader
+    // localizes "Original sound" and resolves the creator name from the
+    // synthesized pubkey. Cached under [event.id] directly (not via
+    // [_cacheSound]) so it is not surfaced in the sounds-browser stream.
+    if (NIP71VideoKinds.isVideoKind(event.kind)) {
+      try {
+        final audioEvent = AudioEvent.fromVideoOriginalSound(
+          VideoEvent.fromNostrEvent(event),
+        );
+        _cache[event.id] = audioEvent;
+        return audioEvent;
+      } on Object catch (e) {
+        // coverage:ignore-start
+        // Defensive net for adversarial relay data. For a video-kind event
+        // `VideoEvent.fromNostrEvent` does not throw (the kind is already
+        // validated by the `isVideoKind` gate above and `Event.tags` is
+        // strictly typed), so this is unreachable in practice; kept to
+        // downgrade a hypothetical parse failure to a warning + null instead
+        // of the outer error + rethrow.
+        _logUnresolvedSoundOnce(
+          event.id,
+          'Failed to synthesize original sound from video ${event.id}: $e',
+        );
+        return null;
+        // coverage:ignore-end
+      }
+    }
+
+    _logUnresolvedSoundOnce(
+      event.id,
+      'Event ${event.id} is not a Kind $audioEventKind audio event '
+      '(got Kind ${event.kind})',
     );
+    return null;
+  }
+
+  Future<AudioEvent?> _fetchVideoOriginalSound(String soundId) async {
+    final match = RegExp(
+      r'^video_([0-9a-fA-F]{64})(?:-.*)?$',
+    ).firstMatch(soundId);
     if (match == null) return null;
     final videoId = match.group(1)!;
     final api = _funnelcakeApiClient;
@@ -919,92 +1627,6 @@ class SoundsRepository {
     }
   }
 
-  /// Fetch reuse counts for many sounds in a single relay round trip.
-  ///
-  /// [fetchVideosUsingSoundCount] costs one COUNT request per sound, so a list
-  /// that renders a count per row would fan out one relay request per row. This
-  /// issues a single query filtered on every requested id and tallies the `e`
-  /// tags client-side, so a list costs one round trip no matter how many sounds
-  /// it shows.
-  ///
-  /// A video is counted for an id when it carries an `e` tag holding that id —
-  /// the same match the relay applies to `#e`, so a batched entry equals what
-  /// [fetchVideosUsingSoundCount] would report for the same sound. A video that
-  /// repeats the same reference is still counted once.
-  ///
-  /// The result holds an entry for every non-empty requested id, mapping to 0
-  /// when nothing references it. Returns an empty map without querying when
-  /// [audioEventIds] contains no non-empty id.
-  ///
-  /// Counts saturate at [limit], which caps the video events pulled for the
-  /// whole batch rather than per sound, so a batch whose true total exceeds it
-  /// under-reports. That is the trade for the single round trip; raise it only
-  /// with the extra bandwidth in mind, since these are full video events.
-  ///
-  /// Throws whatever the underlying query throws; callers that would rather
-  /// show no counts than an error should catch it.
-  Future<Map<String, int>> fetchVideosUsingSoundCounts(
-    Iterable<String> audioEventIds, {
-    int limit = maxBatchedUsageCountScan,
-  }) async {
-    final ids = {
-      for (final id in audioEventIds)
-        if (id.isNotEmpty) id,
-    };
-    if (ids.isEmpty) {
-      Log.debug(
-        'No audio event ids provided to fetchVideosUsingSoundCounts',
-        name: 'SoundsRepository',
-        category: LogCategory.api,
-      );
-      return const {};
-    }
-
-    Log.debug(
-      'Fetching batched video counts for ${ids.length} sounds',
-      name: 'SoundsRepository',
-      category: LogCategory.api,
-    );
-
-    try {
-      final events = await _nostrClient.queryEvents([
-        Filter(
-          kinds: const [NIP71VideoKinds.addressableShortVideo],
-          e: ids.toList(),
-          limit: limit,
-        ),
-      ]);
-
-      final counts = {for (final id in ids) id: 0};
-      for (final event in events) {
-        final referenced = <String>{};
-        for (final tag in event.tags) {
-          if (tag.length >= 2 && tag[0] == 'e' && counts.containsKey(tag[1])) {
-            referenced.add(tag[1]);
-          }
-        }
-        for (final id in referenced) {
-          counts[id] = counts[id]! + 1;
-        }
-      }
-
-      Log.debug(
-        'Batched video counts resolved from ${events.length} video events',
-        name: 'SoundsRepository',
-        category: LogCategory.api,
-      );
-
-      return counts;
-    } catch (e) {
-      Log.error(
-        'Error fetching batched video counts: $e',
-        name: 'SoundsRepository',
-        category: LogCategory.api,
-      );
-      rethrow;
-    }
-  }
-
   /// Fetch videos that use a specific sound.
   ///
   /// Returns a list of video event IDs that reference the audio event.
@@ -1058,26 +1680,31 @@ class SoundsRepository {
       category: LogCategory.relay,
     );
 
-    _subscriptionId = 'sounds_repo_audio_events';
+    final subscriptionId = _subscriptionId = 'sounds_repo_audio_events';
 
-    final eventStream = _nostrClient.subscribe([
-      Filter(kinds: const [audioEventKind], m: audioMimeTypes, limit: 100),
-    ], subscriptionId: _subscriptionId);
-
-    _subscription = eventStream.listen(
-      (event) {
+    // A pending reopen of an earlier subscription would outlive dispose.
+    unawaited(_subscription?.cancel());
+    _subscription = RefusalRetryingSubscription(
+      open: () => _nostrClient.subscribe([
+        Filter(kinds: const [audioEventKind], m: audioMimeTypes, limit: 100),
+      ], subscriptionId: subscriptionId),
+      onEvent: (event) {
         if (event.kind == audioEventKind) {
           _processAndCacheEvent(event);
         }
       },
-      onError: (Object error) {
-        Log.error(
-          'Audio events subscription error: $error',
-          name: 'SoundsRepository',
-          category: LogCategory.relay,
-        );
-      },
-    );
+      onRefused: (reasonCategory, retryIn) => Log.warning(
+        'Every relay refused the audio events subscription '
+        '(reason=$reasonCategory); retrying in ${retryIn.inSeconds}s',
+        name: 'SoundsRepository',
+        category: LogCategory.relay,
+      ),
+      onError: (error) => Log.error(
+        'Audio events subscription error: $error',
+        name: 'SoundsRepository',
+        category: LogCategory.relay,
+      ),
+    )..start();
   }
 
   /// Process and cache a single Nostr event as an AudioEvent.

@@ -29,6 +29,9 @@ void main() {
       bool? semanticToggled,
       String? semanticIdentifier,
       String? semanticLongPressHint,
+      bool? slashed,
+      bool? spin,
+      DivineIconSwapTransitionBuilder? iconSwapTransition,
       ThemeData? theme,
     }) {
       return MaterialApp(
@@ -49,6 +52,10 @@ void main() {
               semanticToggled: semanticToggled,
               semanticIdentifier: semanticIdentifier,
               semanticLongPressHint: semanticLongPressHint,
+              slashed: slashed,
+              spin: spin,
+              spinTurns: -0.5,
+              iconSwapTransition: iconSwapTransition,
             ),
           ),
         ),
@@ -64,6 +71,96 @@ void main() {
         expect(find.byType(DivineIcon), findsOneWidget);
         expect(find.byType(SvgPicture), findsOneWidget);
         expect(find.byType(DivineIconButton), findsOneWidget);
+      });
+
+      testWidgets('strikes the icon through in its own color when slashed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            onPressed: () {},
+            type: DivineIconButtonType.ghostOverMedia,
+            slashed: true,
+          ),
+        );
+
+        final slash = tester.widget<DivineIconSlash>(
+          find.byType(DivineIconSlash),
+        );
+        expect(slash.slashed, isTrue);
+        expect(slash.color, VineTheme.onSurface);
+      });
+
+      testWidgets('draws the icon without a slash when slashed is null', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(onPressed: () {}));
+
+        expect(find.byType(DivineIconSlash), findsNothing);
+        expect(find.byType(DivineIconSpin), findsNothing);
+      });
+
+      testWidgets('spins the icon by spinTurns when spin is set', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(onPressed: () {}, spin: false),
+        );
+
+        final spinner = tester.widget<DivineIconSpin>(
+          find.byType(DivineIconSpin),
+        );
+        expect(spinner.spin, isFalse);
+        expect(spinner.turns, -0.5);
+      });
+
+      testWidgets('animates an icon change through iconSwapTransition', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            icon: DivineIconName.playFill,
+            onPressed: () {},
+            iconSwapTransition: DivineIconSwap.popTransition,
+          ),
+        );
+        await tester.pumpWidget(
+          buildTestWidget(
+            icon: DivineIconName.pauseFill,
+            onPressed: () {},
+            iconSwapTransition: DivineIconSwap.popTransition,
+          ),
+        );
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        final icons = tester
+            .widgetList<DivineIcon>(find.byType(DivineIcon))
+            .map((icon) => icon.icon);
+        expect(icons, [DivineIconName.playFill, DivineIconName.pauseFill]);
+
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.pauseFill,
+        );
+      });
+
+      testWidgets('swaps the icon at once without iconSwapTransition', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(icon: DivineIconName.playFill, onPressed: () {}),
+        );
+        await tester.pumpWidget(
+          buildTestWidget(icon: DivineIconName.pauseFill, onPressed: () {}),
+        );
+
+        expect(find.byType(DivineIconSwap), findsNothing);
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.pauseFill,
+        );
       });
 
       testWidgets('applies semantic label', (tester) async {
@@ -317,6 +414,51 @@ void main() {
           );
         },
       );
+
+      testWidgets(
+        'compact size is 40px with or without a border, tap target included',
+        (tester) async {
+          // Compact is for mouse and trackpad screens: no touch padding, and
+          // a border comes out of the padding instead of growing the button.
+          final sizes = <DivineIconButtonType, Size>{};
+          for (final type in [
+            DivineIconButtonType.secondary,
+            DivineIconButtonType.primary,
+            DivineIconButtonType.ghost,
+          ]) {
+            await tester.pumpWidget(
+              buildTestWidget(
+                size: DivineIconButtonSize.compact,
+                type: type,
+                onPressed: () {},
+              ),
+            );
+            sizes[type] = tester.getSize(find.byType(DivineIconButton));
+            expect(tester.getSize(find.byType(InkWell)), const Size(40, 40));
+          }
+
+          expect(
+            sizes.values,
+            everyElement(const Size(40, 40)),
+            reason: 'got $sizes',
+          );
+        },
+      );
+
+      testWidgets('compact size keeps the 24px icon and a 16px radius', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            size: DivineIconButtonSize.compact,
+            onPressed: () {},
+          ),
+        );
+
+        expect(tester.getSize(find.byType(DivineIcon)), const Size(24, 24));
+        final inkWell = tester.widget<InkWell>(find.byType(InkWell));
+        expect(inkWell.borderRadius, BorderRadius.circular(16));
+      });
 
       testWidgets(
         'base size: InkWell tap target matches the 48px pill exactly',

@@ -24,6 +24,7 @@ const _pubkeyHex =
 const _conversationId =
     '3333333333333333333333333333333333333333333333333333333333333333';
 const _listId = 'weekend-picks';
+const _collabRoomId = '0123456789abcdef0123456789abcdef';
 const _announcementId = 'cc3897b7-a83f-4d9f-9ce4-a7daa7c07a63';
 final String _npub = NostrKeyUtils.encodePubKey(_pubkeyHex);
 final String _challengeNaddr = NIP19Tlv.encodeNaddr(
@@ -53,28 +54,33 @@ final _locations = <String, List<String>>{
     RoutePaths.postAnalytics(_eventId),
     RoutePaths.postAnalytics(_eventId, coordinate: 'a&b=c+d?e/f g'),
   ],
+  'yearInReview': [RoutePaths.yearInReview],
+  'watchHistory': [RoutePaths.watchHistory],
   'crosspostingSettings': [RoutePaths.crosspostingSettings],
   'developerOptions': [RoutePaths.developerOptions],
   'discoverLists': [RoutePaths.discoverLists],
   'dmInboxTabsPrototype': [RoutePaths.dmInboxTabsPrototype],
   'emailVerification': [RoutePaths.emailVerification],
   'explore': [RoutePaths.explore],
+  'explorePopular': [RoutePaths.explorePopular],
+  'findPeople': [RoutePaths.findPeople],
   'followedHashtags': [RoutePaths.followedHashtags],
   'followingNew': [RoutePaths.followingNew],
   'generalSettings': [RoutePaths.generalSettings],
   'inbox': [RoutePaths.inbox],
+  'inviteFriends': [RoutePaths.inviteFriends],
   'keyImport': [RoutePaths.keyImport],
   'keyManagement': [RoutePaths.keyManagement],
   'legal': [RoutePaths.legal],
+  'libraryBackup': [RoutePaths.libraryBackup],
   'libraryClips': [RoutePaths.libraryClips],
   'libraryClipsOnly': [RoutePaths.libraryClipsOnly],
   'libraryDrafts': [RoutePaths.libraryDrafts],
+  'librarySeriesGuide': [RoutePaths.librarySeriesGuide],
+  'libraryNewSeries': [RoutePaths.libraryNewSeries],
   'librarySounds': [RoutePaths.librarySounds],
   'messageRequests': [RoutePaths.messageRequests],
   'minorAccountReview': [RoutePaths.minorAccountReview],
-  'minorAccountReviewConsentRecord': [
-    RoutePaths.minorAccountReviewConsentRecord,
-  ],
   'minorAccountReviewWelcome': [RoutePaths.minorAccountReviewWelcome],
   'monetizationLinksSettings': [RoutePaths.monetizationLinksSettings],
   'nip05Settings': [RoutePaths.nip05Settings],
@@ -98,7 +104,9 @@ final _locations = <String, List<String>>{
   'settingsHelpAbout': [RoutePaths.settingsHelpAbout],
   'settingsNostrNetwork': [RoutePaths.settingsNostrNetwork],
   'settingsViewing': [RoutePaths.settingsViewing],
+  'storageFixProblems': [RoutePaths.storageFixProblems],
   'storageManagement': [RoutePaths.storageManagement],
+  'storageVideoCache': [RoutePaths.storageVideoCache],
   'supportCenter': [RoutePaths.supportCenter],
   'supportReportBug': [RoutePaths.supportReportBug],
   'videoEditor': [RoutePaths.videoEditor],
@@ -112,17 +120,36 @@ final _locations = <String, List<String>>{
   ],
   'appDetailForSlug': [RoutePaths.appDetailForSlug('sample-app')],
   'categoryGalleryFor': [RoutePaths.categoryGalleryFor('Wild Life')],
+  'collabRoomFor': [RoutePaths.collabRoomFor(_collabRoomId)],
+  'collabRoomPartFor': [RoutePaths.collabRoomPartFor(_collabRoomId)],
   'conversationForId': [RoutePaths.conversationForId(_conversationId)],
+  'creatorSeriesFor': [RoutePaths.creatorSeriesFor(_pubkeyHex)],
+  'seriesAddEpisodesFor': [
+    RoutePaths.seriesAddEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
+  'seriesManageEpisodesFor': [
+    RoutePaths.seriesManageEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
+    RoutePaths.curatedListByAuthorFor(
+      pubkey: _pubkeyHex,
+      listId: _listId,
+      play: 0,
+    ),
   ],
   'curatedListFeedForId': [RoutePaths.curatedListFeedForId(_listId)],
+  'exploreFeaturedCampaign': [
+    RoutePaths.exploreFeaturedCampaign('ft_a1b2c3d4'),
+  ],
   'exploreForIndex': [
     RoutePaths.exploreForIndex(null),
     RoutePaths.exploreForIndex(3),
   ],
   'followersForPubkey': [RoutePaths.followersForPubkey(_pubkeyHex)],
   'followingForPubkey': [RoutePaths.followingForPubkey(_pubkeyHex)],
+  'groupMembersForId': [RoutePaths.groupMembersForId(_conversationId)],
+  'renameGroupForId': [RoutePaths.renameGroupForId(_conversationId)],
   'hashtagForTag': [RoutePaths.hashtagForTag('music')],
   // Without an index this returns `notifications`, excluded below.
   'notificationsForIndex': [RoutePaths.notificationsForIndex(1)],
@@ -142,9 +169,11 @@ final _locations = <String, List<String>>{
   ],
   'profileForIndex': [RoutePaths.profileForIndex(_npub, 4)],
   'profileForNpub': [RoutePaths.profileForNpub(_npub)],
+  'profileVideoSearchFor': [RoutePaths.profileVideoSearchFor(_pubkeyHex)],
   'profileUnavailablePinsForNpub': [
     RoutePaths.profileUnavailablePinsForNpub(_npub),
   ],
+  'profileUsernameFor': [RoutePaths.profileUsernameFor('alice')],
   'shortLinkForCode': [RoutePaths.shortLinkForCode('Abc12345')],
   'soundDetailForId': [RoutePaths.soundDetailForId(_eventId)],
   'subtitleEditorFor': [RoutePaths.subtitleEditorFor(_eventId)],
@@ -164,6 +193,7 @@ const _notLocations = {
   'challenge',
   // Prefixes the builders extend. No route is registered at the bare prefix.
   'announcementDetailBase',
+  'collabRoomBase',
   'curatedListFeedBase',
   'followersBase',
   'followingBase',
@@ -177,6 +207,11 @@ const _notLocations = {
   'questionAnswerBase',
   'videoRepliesBase',
   // Route patterns with a placeholder; their builders are checked instead.
+  'collabRoom',
+  'collabRoomPart',
+  'creatorSeries',
+  'seriesAddEpisodes',
+  'seriesManageEpisodes',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.
@@ -184,10 +219,14 @@ const _notLocations = {
   'addSoundSubpath',
   'monetizationLinksSettingsSubpath',
   'nip05SettingsSubpath',
+  'storageFixProblemsSubpath',
+  'storageVideoCacheSubpath',
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
-  // A route pattern with an :npub placeholder; its builder is checked instead.
+  // Route patterns with placeholders; their builders are checked instead.
   'profileUnavailablePins',
+  'profileVideoSearch',
+  'profileUsername',
   // Alias route pattern; the complete shortLinkForCode location is checked above.
   'shortLink',
   // Web and Share addresses. No route is registered at them: the deep-link
@@ -201,6 +240,10 @@ const _notLocations = {
   // to welcome or the home feed, `notifications` to /notifications/0.
   'notifications',
   'root',
+  // Compile-time gated behind kZapWalletCompiled (ENABLE_ZAP_WALLET=true).
+  // Absent from the default route table so App Store / Play builds tree-shake
+  // the wallet feature out.
+  'wallet',
 };
 
 void main() {

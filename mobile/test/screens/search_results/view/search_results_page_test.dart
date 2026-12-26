@@ -18,14 +18,19 @@ import 'package:openvine/blocs/search_results_filter/search_results_filter.dart'
 import 'package:openvine/blocs/user_search/user_search_bloc.dart';
 import 'package:openvine/blocs/video_search/video_search_bloc.dart';
 import 'package:openvine/constants/search_constants.dart';
+import 'package:openvine/observability/screen_frame_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/search_results/view/search_results_view.dart';
 import 'package:openvine/screens/search_results/widgets/widgets.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:openvine/services/og_viner_cache_service.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
+import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:profile_repository/profile_repository.dart';
@@ -33,6 +38,7 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../../helpers/large_screen_layout.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -162,6 +168,311 @@ void main() {
         ],
       );
     }
+
+    group('OG Viner badges from video search', () {
+      VideoEvent archiveVideo(
+        String key, {
+        bool verified = false,
+        bool unknown = false,
+      }) => VideoEvent(
+        id: key * 64,
+        pubkey: key * 64,
+        createdAt: 1451606400,
+        timestamp: DateTime.utc(2016),
+        content: '',
+        authorName: 'Archive creator $key',
+        rawTags: const {'platform': 'vine'},
+        isVerifiedArchive: verified,
+        isArchiveVerificationUnknown: unknown,
+      );
+
+      Finder badgeFor(VideoEvent video) => find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is SearchVideoTile && widget.video.pubkey == video.pubkey,
+        ),
+        matching: find.byType(OgVinerBadge),
+      );
+
+      Future<OgVinerCacheService> mountSearch(
+        WidgetTester tester,
+        List<VideoEvent> videos, {
+        Stream<List<VideoEvent>>? resultBatches,
+        Future<({List<VideoEvent> videos, int totalCount, bool hasMore})>?
+        nextPage,
+      }) async {
+        final cache = OgVinerCacheService();
+        when(
+          () => mockVideosRepository.searchVideos(
+            query: 'archive',
+            sort: any(named: 'sort'),
+          ),
+        ).thenAnswer((_) => resultBatches ?? Stream.value(videos));
+        when(
+          () => mockVideosRepository.searchVideosViaApi(
+            query: 'archive',
+            offset: 50,
+            sort: any(named: 'sort'),
+            onContentFiltered: any(named: 'onContentFiltered'),
+          ),
+        ).thenAnswer(
+          (_) =>
+              nextPage ??
+              Future.value((
+                videos: <VideoEvent>[],
+                totalCount: videos.length,
+                hasMore: false,
+              )),
+        );
+        when(
+          () => mockVideosRepository.deduplicateVideosPreservingOrder(any()),
+        ).thenAnswer((call) {
+          final videos = call.positionalArguments.single as List<VideoEvent>;
+          final seen = <String>{};
+          return videos.where((video) => seen.add(video.feedDedupKey)).toList();
+        });
+        // With no AdaptiveLayoutScope above it the grid draws two columns at
+        // any width, so in the 800 px default window the third tile is below
+        // the window and never built.
+        setTestWindowSize(tester, 402, height: 874);
+        await tester.pumpWidget(
+          createTestWidget(
+            flagOverrides: [
+              ogVinerCacheServiceProvider.overrideWith((ref) => cache),
+            ],
+          ),
+        );
+        final context = tester.element(find.byType(SearchResultsView));
+        context.read<SearchResultsFilterCubit>().filterChanged(.videos);
+        context.read<VideoSearchBloc>().add(
+          const VideoSearchQueryChanged('archive'),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        await tester.pump();
+        return cache;
+      }
+
+      testWidgets('badges a verified search creator from an empty cache', (
+        tester,
+      ) async {
+        final video = archiveVideo('a', verified: true);
+        final cache = await mountSearch(tester, [video]);
+
+        expect(find.byType(SearchVideoTile), findsOneWidget);
+        expect(badgeFor(video), findsOneWidget);
+        expect(cache.isOgViner(video.pubkey), isTrue);
+      });
+
+      testWidgets(
+        'badges a same-ID search result when archive verification arrives',
+        (
+          tester,
+        ) async {
+          final cached = archiveVideo('a');
+          final batches = StreamController<List<VideoEvent>>();
+          addTearDown(batches.close);
+          batches.add([cached]);
+          final cache = await mountSearch(
+            tester,
+            [cached],
+            resultBatches: batches.stream,
+          );
+          final bloc = tester
+              .element(find.byType(SearchResultsView))
+              .read<VideoSearchBloc>();
+          expect(bloc.state.status, VideoSearchStatus.searching);
+          expect(find.byType(SearchVideoTile), findsOneWidget);
+          expect(badgeFor(cached), findsNothing);
+          expect(cache.isOgViner(cached.pubkey), isFalse);
+
+          batches.add([cached.copyWith(isVerifiedArchive: true)]);
+          await tester.pump();
+          await tester.pump();
+
+          expect(bloc.state.status, VideoSearchStatus.searching);
+          expect(badgeFor(cached), findsOneWidget);
+          expect(cache.isOgViner(cached.pubkey), isTrue);
+          expect(bloc.state.videos.single.isVerifiedArchive, isTrue);
+          expect(
+            tester
+                .widget<SearchVideoTile>(find.byType(SearchVideoTile))
+                .video
+                .isVerifiedArchive,
+            isTrue,
+          );
+        },
+      );
+
+      testWidgets('badges a newly verified creator on the next search page', (
+        tester,
+      ) async {
+        final first = archiveVideo('a', verified: true);
+        final second = archiveVideo('b', verified: true);
+        final nextPage =
+            Completer<
+              ({List<VideoEvent> videos, int totalCount, bool hasMore})
+            >();
+        final cache = await mountSearch(
+          tester,
+          [first],
+          nextPage: nextPage.future,
+        );
+        expect(badgeFor(first), findsOneWidget);
+        expect(cache.isOgViner(second.pubkey), isFalse);
+
+        tester
+            .element(find.byType(SearchResultsView))
+            .read<VideoSearchBloc>()
+            .add(const VideoSearchLoadMore());
+        await tester.pump();
+        nextPage.complete((videos: [second], totalCount: 2, hasMore: false));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SearchVideoTile), findsNWidgets(2));
+        expect(badgeFor(second), findsOneWidget);
+        expect(cache.isOgViner(second.pubkey), isTrue);
+      });
+
+      testWidgets('badges the creator when a later page replaces a revision', (
+        tester,
+      ) async {
+        final first = archiveVideo('a');
+        final cached = archiveVideo('b').copyWith(
+          addressableDTag: 'archived-clip',
+          audioEventId: 'd' * 64,
+        );
+        final replacement = cached.copyWith(
+          id: 'e' * 64,
+          isVerifiedArchive: true,
+          audioEventId: 'f' * 64,
+        );
+        final nextPage =
+            Completer<
+              ({List<VideoEvent> videos, int totalCount, bool hasMore})
+            >();
+        final cache = await mountSearch(
+          tester,
+          [first, cached],
+          nextPage: nextPage.future,
+        );
+        expect(badgeFor(cached), findsNothing);
+        expect(cache.isOgViner(cached.pubkey), isFalse);
+
+        tester
+            .element(find.byType(SearchResultsView))
+            .read<VideoSearchBloc>()
+            .add(const VideoSearchLoadMore());
+        await tester.pump();
+        nextPage.complete((
+          videos: [replacement],
+          totalCount: 2,
+          hasMore: false,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        final tiles = tester.widgetList<SearchVideoTile>(
+          find.byType(SearchVideoTile),
+        );
+        expect(tiles.map((tile) => tile.video.id), [first.id, replacement.id]);
+        expect(tiles.last.video.audioEventId, replacement.audioEventId);
+        expect(badgeFor(replacement), findsOneWidget);
+        expect(cache.isOgViner(replacement.pubkey), isTrue);
+      });
+
+      testWidgets('hydrates a cached result found again on the next API page', (
+        tester,
+      ) async {
+        final first = archiveVideo('a', verified: true);
+        final cached = archiveVideo('b').copyWith(audioEventId: 'd' * 64);
+        final verified = archiveVideo('b', verified: true).copyWith(
+          addressableDTag: 'archived-clip',
+        );
+        final newResult = archiveVideo('c');
+        final nextPage =
+            Completer<
+              ({List<VideoEvent> videos, int totalCount, bool hasMore})
+            >();
+        final cache = await mountSearch(
+          tester,
+          [first, cached],
+          nextPage: nextPage.future,
+        );
+        expect(badgeFor(cached), findsNothing);
+
+        tester
+            .element(find.byType(SearchResultsView))
+            .read<VideoSearchBloc>()
+            .add(const VideoSearchLoadMore());
+        await tester.pump();
+        nextPage.complete((
+          videos: [newResult, verified],
+          totalCount: 3,
+          hasMore: false,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        final tiles = tester.widgetList<SearchVideoTile>(
+          find.byType(SearchVideoTile),
+        );
+        expect(tiles.map((tile) => tile.video.id), [
+          first.id,
+          cached.id,
+          newResult.id,
+        ]);
+        expect(tiles.elementAt(1).video.audioEventId, cached.audioEventId);
+        expect(badgeFor(cached), findsOneWidget);
+        expect(cache.isOgViner(cached.pubkey), isTrue);
+      });
+
+      testWidgets(
+        'keeps tag-only and unknown archive search creators unbadged',
+        (
+          tester,
+        ) async {
+          final verified = archiveVideo('a', verified: true);
+          final tagged = archiveVideo('c');
+          final unknown = archiveVideo('d', unknown: true);
+          final cache = await mountSearch(tester, [verified, tagged, unknown]);
+
+          expect(find.byType(SearchVideoTile), findsNWidgets(3));
+          expect(badgeFor(verified), findsOneWidget);
+          expect(badgeFor(tagged), findsNothing);
+          expect(badgeFor(unknown), findsNothing);
+          expect(cache.isOgViner(tagged.pubkey), isFalse);
+          expect(cache.isOgViner(unknown.pubkey), isFalse);
+        },
+      );
+    });
+
+    testWidgets('traces the page as search while profiles get ready', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(
+          profileRepositoryOverride: profileRepositoryProvider
+              .overrideWithValue(null),
+        ),
+      );
+      await tester.pump();
+
+      // Above the readiness gate, whose muted tickers are not a route on top.
+      expect(
+        tester
+            .widget<ScreenFrameTraceScope>(find.byType(ScreenFrameTraceScope))
+            .screen,
+        TracedScreen.search,
+      );
+      expect(
+        TickerMode.valuesOf(
+          tester.element(find.byType(ScreenFrameTraceScope)),
+        ).enabled,
+        isTrue,
+      );
+    });
 
     testWidgets(
       'offstage search cannot claim focus before profiles are ready',
@@ -300,7 +611,7 @@ void main() {
           ),
         ).thenAnswer((_) async => const <String>[]);
         when(() => mockCuratedListRepository.searchAllLists(any()))
-            .thenAnswer((_) => Stream.value(const <CuratedList>[]));
+            .thenAnswer((_) => Stream.value(const <CuratedListSearchResult>[]));
 
         final first = UserProfile(
           pubkey: 'a' * 64,
@@ -461,7 +772,8 @@ void main() {
       ) async {
         final replacement = _MockCuratedListRepository();
         final replacementProfile = createMockProfileRepository();
-        final pending = StreamController<List<CuratedList>>.broadcast();
+        final pending =
+            StreamController<List<CuratedListSearchResult>>.broadcast();
         addTearDown(pending.close);
         final now = DateTime.utc(2026);
         final row = CuratedList(
@@ -474,7 +786,7 @@ void main() {
           updatedAt: now,
         );
         when(() => mockCuratedListRepository.searchAllLists(any()))
-            .thenAnswer((_) => Stream.value([row]));
+            .thenAnswer((_) => Stream.value([CuratedListSearchResult(row)]));
         when(() => replacement.searchAllLists(any()))
             .thenAnswer((_) => pending.stream);
         when(
@@ -539,7 +851,7 @@ void main() {
           ),
         ];
         expect(
-          oldBloc.state.videoResults.single.thumbnailUrls,
+          oldBloc.state.videoResults.single.list.thumbnailUrls,
           row.thumbnailUrls,
         );
         final category = BlocProvider.of<SearchResultsFilterCubit>(
@@ -588,9 +900,11 @@ void main() {
         verify(() => replacement.searchAllLists('dance')).called(1);
         expect(newBloc.state.query, 'dance');
         expect(newBloc.state.videoResults, isEmpty);
-        pending.add([row.copyWith(thumbnailUrls: const [])]);
+        pending.add([
+          CuratedListSearchResult(row.copyWith(thumbnailUrls: const [])),
+        ]);
         await tester.pump();
-        expect(newBloc.state.videoResults.single.thumbnailUrls, isEmpty);
+        expect(newBloc.state.videoResults.single.list.thumbnailUrls, isEmpty);
 
         container.read(_profileReadinessSelection.notifier).state = 1;
         await tester.pump();
@@ -608,7 +922,7 @@ void main() {
           tester.element(find.byType(SearchResultsView)),
         );
         expect(readyBloc, same(newBloc));
-        expect(readyBloc.state.videoResults.single.thumbnailUrls, isEmpty);
+        expect(readyBloc.state.videoResults.single.list.thumbnailUrls, isEmpty);
         expect(
           BlocProvider.of<SearchResultsFilterCubit>(
             tester.element(find.byType(SearchResultsView)),
@@ -625,10 +939,12 @@ void main() {
         await tester.pump();
         verifyNever(() => replacement.searchAllLists('dance'));
         expect(readyBloc.state.query, 'dance');
-        expect(readyBloc.state.videoResults.single.thumbnailUrls, isEmpty);
-        pending.add([row.copyWith(thumbnailUrls: const [])]);
+        expect(readyBloc.state.videoResults.single.list.thumbnailUrls, isEmpty);
+        pending.add([
+          CuratedListSearchResult(row.copyWith(thumbnailUrls: const [])),
+        ]);
         await tester.pump();
-        expect(readyBloc.state.videoResults.single.thumbnailUrls, isEmpty);
+        expect(readyBloc.state.videoResults.single.list.thumbnailUrls, isEmpty);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 350));
         expect(category.isClosed, isTrue);
@@ -639,9 +955,11 @@ void main() {
     testWidgets(
       'current list policy refreshes search without replacing the repository',
       (tester) async {
-        final original = StreamController<List<CuratedList>>.broadcast();
+        final original =
+            StreamController<List<CuratedListSearchResult>>.broadcast();
         addTearDown(original.close);
-        final pending = StreamController<List<CuratedList>>.broadcast();
+        final pending =
+            StreamController<List<CuratedListSearchResult>>.broadcast();
         addTearDown(pending.close);
         final row = CuratedList(
           id: 'dance',
@@ -693,7 +1011,7 @@ void main() {
         await tester.runAsync(() async {});
         await tester.pump();
         var context = tester.element(find.byType(SearchResultsView));
-        original.add([row]);
+        original.add([CuratedListSearchResult(row)]);
         await tester.pump();
         final oldBloc = BlocProvider.of<ListSearchBloc>(context);
         final oldVideoBloc = BlocProvider.of<VideoSearchBloc>(context);
@@ -706,7 +1024,7 @@ void main() {
         category.filterChanged(SearchResultsFilter.lists);
         await tester.pump();
         expect(
-          oldBloc.state.videoResults.single.thumbnailUrls,
+          oldBloc.state.videoResults.single.list.thumbnailUrls,
           row.thumbnailUrls,
         );
         final container = ProviderScope.containerOf(
@@ -730,7 +1048,7 @@ void main() {
           same(mockCuratedListRepository),
         );
         expect(current.state.videoResults, isEmpty);
-        original.add([row]);
+        original.add([CuratedListSearchResult(row)]);
         await tester.pump();
         expect(current.state.videoResults, isEmpty);
         expect(
@@ -747,9 +1065,11 @@ void main() {
         await tester.pump();
         verify(() => mockCuratedListRepository.searchAllLists('dance'))
             .called(2);
-        pending.add([row.copyWith(thumbnailUrls: const [])]);
+        pending.add([
+          CuratedListSearchResult(row.copyWith(thumbnailUrls: const [])),
+        ]);
         await tester.pump();
-        expect(current.state.videoResults.single.thumbnailUrls, isEmpty);
+        expect(current.state.videoResults.single.list.thumbnailUrls, isEmpty);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 350));
         expect(current.isClosed, isTrue);
@@ -760,7 +1080,7 @@ void main() {
       'searches people lists alongside video lists without experimental flags',
       (tester) async {
         when(() => mockCuratedListRepository.searchAllLists(any()))
-            .thenAnswer((_) => Stream.value(const <CuratedList>[]));
+            .thenAnswer((_) => Stream.value(const <CuratedListSearchResult>[]));
         when(
           () => mockPeopleListsRepository.searchPublicLists(
             any(),
@@ -910,6 +1230,62 @@ void main() {
       await tester.pump();
 
       expect(bloc.state.results, [ownProfile]);
+    });
+
+    testWidgets("drops the previous term's people while a new term loads", (
+      tester,
+    ) async {
+      final alice = UserProfile(
+        pubkey: 'a' * 64,
+        displayName: 'Alice',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+        eventId: 'event-alice',
+        rawData: const {},
+      );
+      final pendingBob = StreamController<ProgressiveSearchResult>();
+      addTearDown(pendingBob.close);
+      when(
+        () => mockProfileRepository.searchUsersProgressive(
+          query: any(named: 'query'),
+          limit: any(named: 'limit'),
+          offset: any(named: 'offset'),
+          sortBy: any(named: 'sortBy'),
+          hasVideos: any(named: 'hasVideos'),
+          boostPubkeys: any(named: 'boostPubkeys'),
+          cancellationToken: any(named: 'cancellationToken'),
+        ),
+      ).thenAnswer(
+        (invocation) => invocation.namedArguments[#query] == 'alice'
+            ? Stream.value(
+                ProgressiveSearchResult(
+                  profiles: [alice],
+                  sources: const {},
+                  isComplete: true,
+                ),
+              )
+            : pendingBob.stream,
+      );
+
+      await tester.pumpWidget(createTestWidget());
+      final bloc = BlocProvider.of<UserSearchBloc>(
+        tester.element(find.byType(SearchResultsView)),
+      );
+      bloc.add(const UserSearchQueryChanged('alice'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(bloc.state.results, [alice]);
+
+      bloc.add(const UserSearchQueryChanged('bob'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(bloc.state.status, UserSearchStatus.loading);
+      expect(bloc.state.query, 'bob');
+      expect(bloc.state.results, isEmpty);
+
+      // Dispose and drain pending debounce timers.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('shows a waiting state while the profile repository is null', (
@@ -1062,7 +1438,7 @@ void main() {
       ).thenAnswer((_) async => const <String>[]);
       when(
         () => mockCuratedListRepository.searchAllLists(any()),
-      ).thenAnswer((_) => Stream.value(const <CuratedList>[]));
+      ).thenAnswer((_) => Stream.value(const <CuratedListSearchResult>[]));
       when(
         () => mockPeopleListsRepository.searchPublicLists(any()),
       ).thenAnswer((_) => Stream.value(const <PeopleListSearchResult>[]));
@@ -1104,6 +1480,76 @@ void main() {
           limit: any(named: 'limit'),
         ),
       ).called(greaterThanOrEqualTo(2));
+
+      // Dispose and drain pending debounce timers.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    // #10644: typing back to the same text left the placeholders up for good.
+    testWidgets('shows results when a letter is typed and deleted while they '
+        'load', (tester) async {
+      final tags = Completer<List<String>>();
+      final videos = StreamController<List<VideoEvent>>();
+      when(
+        () => mockHashtagRepository.searchHashtags(
+          query: any(named: 'query'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((_) => tags.future);
+      when(
+        () => mockVideosRepository.searchVideos(
+          query: any(named: 'query'),
+          sort: any(named: 'sort'),
+        ),
+      ).thenAnswer((_) => videos.stream);
+      when(
+        () => mockProfileRepository.searchUsersProgressive(
+          query: any(named: 'query'),
+          limit: any(named: 'limit'),
+          offset: any(named: 'offset'),
+          sortBy: any(named: 'sortBy'),
+          hasVideos: any(named: 'hasVideos'),
+          boostPubkeys: any(named: 'boostPubkeys'),
+          cancellationToken: any(named: 'cancellationToken'),
+        ),
+      ).thenAnswer((_) => const Stream<ProgressiveSearchResult>.empty());
+      when(
+        () => mockCuratedListRepository.searchAllLists(any()),
+      ).thenAnswer((_) => Stream.value(const <CuratedListSearchResult>[]));
+      when(
+        () => mockPeopleListsRepository.searchPublicLists(any()),
+      ).thenAnswer((_) => Stream.value(const <PeopleListSearchResult>[]));
+
+      setTestWindowSize(tester, 402, height: 874);
+      await tester.pumpWidget(createTestWidget());
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.byType(SearchTagChip), findsNothing);
+      expect(find.byType(SearchVideoTile), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'abcd');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.pump(const Duration(milliseconds: 400));
+      tags.complete(['abc', 'abcnews']);
+      videos.add([
+        VideoEvent(
+          id: 'e' * 64,
+          pubkey: _viewerPubkey,
+          createdAt: 1700000000,
+          timestamp: DateTime.utc(2023, 11, 14),
+          content: '',
+          title: 'abc',
+        ),
+      ]);
+      unawaited(videos.close());
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(SearchTagChip), findsNWidgets(2));
+      expect(find.byType(SearchVideoTile), findsOneWidget);
 
       // Dispose and drain pending debounce timers.
       await tester.pumpWidget(const SizedBox.shrink());

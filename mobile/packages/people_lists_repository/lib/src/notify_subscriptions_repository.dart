@@ -44,9 +44,9 @@ class NotifySubscriptionsUnavailableException implements Exception {
 abstract interface class NotifySubscriptionsRepository {
   /// Creators [ownerPubkey] is subscribed to, newest known state.
   ///
-  /// Returns an empty set when the user has no notify list yet. Reads are
-  /// served from an in-memory snapshot once loaded; call [refresh] to
-  /// re-read from relays.
+  /// Returns an empty set when the user has no notify list yet, or once the
+  /// list's NIP-40 expiration has passed. Reads are served from an in-memory
+  /// snapshot once loaded; call [refresh] to re-read from relays.
   ///
   /// Throws [NotifySubscriptionsUnavailableException] when the list could
   /// not be read — an unreachable relay pool is not an empty list.
@@ -55,7 +55,8 @@ abstract interface class NotifySubscriptionsRepository {
   /// Emits the subscription set for [ownerPubkey] on every change.
   ///
   /// Emits the current set immediately on subscribe so a late listener (e.g.
-  /// a bell rebuilt after navigation) does not render a stale state.
+  /// a bell rebuilt after navigation) does not render a stale state. A list
+  /// whose NIP-40 expiration has passed by then is emitted as empty.
   ///
   /// Emits **only** sets that were actually read or published. A failed read
   /// emits nothing, so a listener can keep its control disabled instead of
@@ -91,6 +92,38 @@ abstract interface class NotifySubscriptionsRepository {
   Future<PeopleListPublishResult> unsubscribe({
     required String ownerPubkey,
     required String creatorPubkey,
+  });
+
+  /// Emits the series [ownerPubkey] gets new-episode notifications for, on
+  /// every change.
+  ///
+  /// A series is its list's coordinate, `30005:<pubkey>:<d>`, written to the
+  /// notify list as an `a` tag. The set holds every `a` tag of the list, so
+  /// a coordinate written by another client is kept too.
+  ///
+  /// Like [watchSubscriptions], emits only sets that were actually read or
+  /// published.
+  Stream<Set<String>> watchSeriesSubscriptions({required String ownerPubkey});
+
+  /// Adds the series at [seriesCoordinate] and publishes the replacement
+  /// list.
+  ///
+  /// Returns [PeopleListPublishStatus.noop] when already subscribed, or when
+  /// the series is [ownerPubkey]'s own. Returns
+  /// [PeopleListPublishStatus.failed] without publishing anything when the
+  /// current list could not be read.
+  Future<PeopleListPublishResult> subscribeToSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  });
+
+  /// Removes the series at [seriesCoordinate] and publishes the replacement
+  /// list.
+  ///
+  /// Returns [PeopleListPublishStatus.noop] when not subscribed.
+  Future<PeopleListPublishResult> unsubscribeFromSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
   });
 
   /// Republishes the list if any removal is still outstanding.

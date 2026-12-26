@@ -4,10 +4,10 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
@@ -56,6 +56,28 @@ Uint8List _jpegBytesWithGps(String latitudeRef) {
   return img.injectJpgExif(jpgBytes, exif) ?? Uint8List.fromList(jpgBytes);
 }
 
+// Upload transport tests simulate successful native processing. Stripper
+// failures and the no-network guarantee live in image_upload_privacy_test.dart.
+Uint8List _validJpegBytes() => img.encodeJpg(img.Image(width: 2, height: 2));
+
+void _stubNativeImageStripper() {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('image_metadata_stripper'),
+        (call) async {
+          final arguments = call.arguments as Map;
+          final input = File(arguments['inputPath'] as String);
+          if (img.decodeImage(await input.readAsBytes()) == null) {
+            throw const FormatException('Invalid synthetic native image');
+          }
+          await input.copy(
+            arguments['outputPath'] as String,
+          );
+          return null;
+        },
+      );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,6 +85,14 @@ void main() {
     registerFallbackValue(Uri.parse('https://example.com'));
     registerFallbackValue(Options());
     registerFallbackValue(<String, String>{});
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('image_metadata_stripper'),
+          null,
+        );
   });
 
   group('BlossomUploadService', () {
@@ -125,7 +155,7 @@ void main() {
 
     group('Upload Validation', () {
       // Note: When Blossom is disabled, uploads succeed using the default
-      // Divine server (blossom.divine.video), so there's no "not enabled"
+      // Divine server (media.divine.video), so there's no "not enabled"
       // error case.
 
       test('should fail upload if no server is configured', () async {
@@ -279,13 +309,14 @@ void main() {
 
         // Assert
         expect(result.success, isTrue);
-        // URL is now constructed client-side: {defaultBlossomServer}/{sha256}
-        // per Blossom spec (BUD-01), regardless of server response URL
+        // URL is constructed client-side as {server}/{sha256} per Blossom spec
+        // (BUD-01) on the server that stored the blob, regardless of the
+        // server response URL.
         const expectedHash =
             '74f81fe167d99b4cb41d6d0ccda82278caee9f3e2f25d5e5a3936ff3dcec60d0';
         expect(
           result.cdnUrl,
-          equals('https://media.divine.video/$expectedHash'),
+          equals('https://cdn.satellite.earth/$expectedHash'),
         );
         expect(result.videoId, equals(expectedHash));
       });
@@ -1206,7 +1237,9 @@ void main() {
           throw StateError('Unexpected PUT url: $url');
         });
 
+        var starts = 0;
         final result = await service.uploadVideo(
+          onTransferStart: () => starts++,
           videoFile: videoFile,
           nostrPubkey: testPublicKey,
           title: 'Divine Resumable Fallback Video',
@@ -1216,6 +1249,7 @@ void main() {
         );
 
         expect(result.success, isTrue);
+        expect(starts, 2, reason: 'The fallback starts a new progress window');
 
         verify(
           () => mockDio.post<dynamic>(
@@ -2666,6 +2700,22 @@ void main() {
             );
           });
 
+          test('returns network for an aborted connection', () {
+            // What Android reports when the network switches mid-request.
+            expect(
+              BlossomUploadFailureReason.fromDioException(
+                DioException(
+                  requestOptions: RequestOptions(path: '/upload'),
+                  error: HttpException(
+                    'Software caused connection abort',
+                    uri: Uri.parse('https://upload.divine.video/sessions/s1'),
+                  ),
+                ),
+              ),
+              equals(BlossomUploadFailureReason.network),
+            );
+          });
+
           test('returns network for unknown OSError socket close detail', () {
             expect(
               BlossomUploadFailureReason.fromDioException(
@@ -3082,6 +3132,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -3120,7 +3171,7 @@ void main() {
           'image_upload_fail_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -3153,6 +3204,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -3167,7 +3219,7 @@ void main() {
           'image_upload_classification_',
         );
         return File('${tempDir.path}/$name')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
       }
 
       void arrangeAuthenticated() {
@@ -3373,21 +3425,6 @@ void main() {
         SharedPreferences.setMockInitialValues({});
       });
 
-      // Minimal 2x2 JPEG produced by image_metadata_stripper test fixtures
-      // would couple the two packages; produce one inline so this test
-      // doesn't depend on stripping internals.
-      Uint8List makeJpegBytes() {
-        // SOI + APP0 (JFIF) + SOS-ish marker + EOI; the real round-trip
-        // doesn't need to be a valid JPEG because the stripper falls
-        // through to `decodeImage` and back to the original bytes.
-        return Uint8List.fromList([
-          0xFF, 0xD8, // SOI
-          0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, // APP0 JFIF
-          0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
-          0xFF, 0xD9, // EOI
-        ]);
-      }
-
       void arrangeAuth() {
         when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
         when(
@@ -3424,7 +3461,7 @@ void main() {
           when(() => mockAuthProvider.isAuthenticated).thenReturn(false);
 
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
           );
 
@@ -3472,15 +3509,15 @@ void main() {
 
           final progress = <double>[];
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
             filename: 'avatar.jpg',
             onProgress: progress.add,
           );
 
           expect(result.success, isTrue);
-          // The canonical URL is always derived from the default Divine
-          // server + sha256, so it does not depend on the response body.
+          // The canonical URL is built from the server that stored the blob
+          // + sha256, so it does not depend on the response body.
           expect(
             result.url,
             equals(result.fallbackUrl),
@@ -3524,13 +3561,12 @@ void main() {
         ).thenAnswer((_) async => mockResponse);
 
         final result = await service.uploadImageBytes(
-          bytes: makeJpegBytes(),
+          bytes: _validJpegBytes(),
           nostrPubkey: _testPublicKey,
         );
 
         expect(result.success, isTrue);
-        // Default 'upload.jpg' lands in the JPEG branch of the stripper,
-        // so the upload still succeeds end-to-end.
+        // Unnamed valid image bytes still succeed end-to-end.
       });
 
       test('uploads bytes via resumable chunk flow on capable hosts', () async {
@@ -3603,7 +3639,7 @@ void main() {
           );
         });
 
-        final bytes = makeJpegBytes();
+        final bytes = _validJpegBytes();
         final result = await service.uploadImageBytes(
           bytes: bytes,
           nostrPubkey: _testPublicKey,
@@ -3675,7 +3711,7 @@ void main() {
           ).thenThrow(StateError('boom'));
 
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
           );
 
@@ -4766,6 +4802,188 @@ void main() {
       });
     });
 
+    group('blob URL on a custom server', () {
+      const customServer = 'https://blossom.example.com';
+      late _MockDio mockDio;
+
+      setUp(() async {
+        mockDio = _MockDio();
+        service = BlossomUploadService(
+          authProvider: mockAuthProvider,
+          dio: mockDio,
+        );
+        await service.setBlossomEnabled(true);
+        await service.setBlossomServer(customServer);
+
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer(
+          (_) async => _signedEvent(_testPublicKey, 24242, const [], 'upload'),
+        );
+        // No resumable extension advertised, so every upload is one PUT.
+        when(
+          () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/upload'),
+            statusCode: 200,
+            headers: Headers(),
+          ),
+        );
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            onSendProgress: any(named: 'onSendProgress'),
+          ),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/upload'),
+            statusCode: 200,
+            data: {'url': '$customServer/response.bin'},
+          ),
+        );
+      });
+
+      void expectBlobOnServer(BlossomUploadResult result, String server) {
+        expect(result.success, isTrue);
+        final hash = result.videoId;
+        expect(hash, hasLength(64));
+        expect(result.url, equals('$server/$hash'));
+        expect(result.fallbackUrl, equals('$server/$hash'));
+      }
+
+      void verifyPutTo(String uploadUrl) {
+        verify(
+          () => mockDio.put<dynamic>(
+            uploadUrl,
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            onSendProgress: any(named: 'onSendProgress'),
+          ),
+        ).called(1);
+      }
+
+      File createTempFile(String name, List<int> bytes) {
+        final directory = Directory.systemTemp.createTempSync('custom_blob_');
+        addTearDown(() => directory.delete(recursive: true));
+        return File('${directory.path}/$name')..writeAsBytesSync(bytes);
+      }
+
+      test('uploadImageBytes returns the URL on the server that stored '
+          'the image', () async {
+        final result = await service.uploadImageBytes(
+          bytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 2, height: 2)),
+          ),
+          nostrPubkey: _testPublicKey,
+        );
+
+        verifyPutTo('$customServer/upload');
+        expectBlobOnServer(result, customServer);
+      });
+
+      test('uploads to and links the saved server without its trailing '
+          'slash', () async {
+        await service.setBlossomServer('$customServer/');
+
+        final result = await service.uploadImageBytes(
+          bytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 2, height: 2)),
+          ),
+          nostrPubkey: _testPublicKey,
+        );
+
+        verifyPutTo('$customServer/upload');
+        expectBlobOnServer(result, customServer);
+      });
+
+      test('keeps credentials, query and fragment out of the upload request '
+          'and the link', () async {
+        const publicBase = 'https://blossom.example.com:8443/media';
+        await service.setBlossomServer(
+          'https://user:secret@blossom.example.com:8443/media/'
+          '?token=abc#frag',
+        );
+
+        final result = await service.uploadImageBytes(
+          bytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 2, height: 2)),
+          ),
+          nostrPubkey: _testPublicKey,
+        );
+
+        verifyPutTo('$publicBase/upload');
+        expectBlobOnServer(result, publicBase);
+      });
+
+      test('uploads to the default server when the saved server is not an '
+          'http(s) URL', () async {
+        await service.setBlossomServer('ftp://blossom.example.com');
+
+        final result = await service.uploadImageBytes(
+          bytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 2, height: 2)),
+          ),
+          nostrPubkey: _testPublicKey,
+        );
+
+        verifyPutTo('https://media.divine.video/upload');
+        expectBlobOnServer(result, 'https://media.divine.video');
+      });
+
+      test('uploadVideo returns the URL on the server that stored '
+          'the video', () async {
+        final result = await service.uploadVideo(
+          videoFile: createTempFile('video.mp4', [1, 2, 3]),
+          nostrPubkey: _testPublicKey,
+          title: 'test',
+          description: null,
+          hashtags: null,
+          proofManifestJson: null,
+        );
+
+        verifyPutTo('$customServer/upload');
+        expectBlobOnServer(result, customServer);
+      });
+
+      test('uploadAudio returns the URL on the server that stored '
+          'the audio', () async {
+        final result = await service.uploadAudio(
+          audioFile: createTempFile('audio.aac', [4, 5, 6]),
+        );
+
+        verifyPutTo('$customServer/upload');
+        expectBlobOnServer(result, customServer);
+      });
+
+      test('uploadSubtitleVtt returns the URL on the server that stored '
+          'the subtitles', () async {
+        final result = await service.uploadSubtitleVtt(
+          bytes: Uint8List.fromList(utf8.encode('WEBVTT\n')),
+        );
+
+        verifyPutTo('$customServer/upload');
+        expectBlobOnServer(result, customServer);
+      });
+
+      test('uploadEncryptedFile returns the URL on the server that stored '
+          'the file', () async {
+        final result = await service.uploadEncryptedFile(
+          ciphertextFile: createTempFile('ciphertext', [7, 8, 9]),
+        );
+
+        verifyPutTo('$customServer/upload');
+        expectBlobOnServer(result, customServer);
+      });
+    });
+
     group('getBlossomServer edge cases', () {
       test('returns default when empty string stored', () async {
         SharedPreferences.setMockInitialValues({'blossom_server_url': ''});
@@ -5195,6 +5413,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -5218,7 +5437,7 @@ void main() {
           'image_success_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5282,7 +5501,7 @@ void main() {
             'image_resumable_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5355,7 +5574,9 @@ void main() {
                 requestOptions: RequestOptions(path: '/sessions/up_image'),
                 statusCode: 204,
                 headers: Headers.fromMap({
-                  DivineUploadHeaders.uploadOffset: ['3'],
+                  DivineUploadHeaders.uploadOffset: [
+                    imageFile.lengthSync().toString(),
+                  ],
                 }),
               );
             }
@@ -5403,7 +5624,7 @@ void main() {
             'image_single_put_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           // The server advertises resumable support...
           when(
@@ -5490,7 +5711,7 @@ void main() {
             'image_no_capability_probe_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           // Stubbed so a stray probe would surface as a verify failure rather
           // than a null-return crash.
@@ -5540,6 +5761,80 @@ void main() {
       );
 
       test(
+        'sends in-memory image bytes as one PUT when allowResumable is false',
+        () async {
+          when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+          when(
+            () => mockAuthProvider.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                _signedEvent(_testPublicKey, 24242, const [], 'upload'),
+          );
+
+          // Stubbed so a stray probe would surface as a verify failure rather
+          // than a null-return crash.
+          when(
+            () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+          ).thenAnswer(
+            (_) async => Response(
+              requestOptions: RequestOptions(path: '/upload'),
+              statusCode: 200,
+              headers: Headers.fromMap({
+                DivineUploadHeaders.extensions: [
+                  DivineUploadExtensions.resumableSessions,
+                ],
+                DivineUploadHeaders.dataHost: ['https://upload.divine.video'],
+              }),
+            ),
+          );
+
+          final putUrls = <String>[];
+          when(
+            () => mockDio.put<dynamic>(
+              any(),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+              onSendProgress: any(named: 'onSendProgress'),
+            ),
+          ).thenAnswer((invocation) async {
+            putUrls.add(invocation.positionalArguments.first as String);
+            return Response(
+              requestOptions: RequestOptions(path: '/upload'),
+              statusCode: 200,
+              data: {
+                'url': 'https://media.divine.video/hash',
+                'fallbackUrl': 'https://media.divine.video/hash',
+              },
+            );
+          });
+
+          final result = await service.uploadImageBytes(
+            bytes: _validJpegBytes(),
+            nostrPubkey: _testPublicKey,
+            filename: 'thumbnail.jpg',
+            allowResumable: false,
+          );
+
+          expect(result.success, isTrue);
+          expect(putUrls, contains('https://media.divine.video/upload'));
+          verifyNever(
+            () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+          );
+          verifyNever(
+            () => mockDio.post<dynamic>(
+              any(),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+            ),
+          );
+        },
+      );
+
+      test(
         'falls back to legacy upload when Divine image resumable init fails',
         () async {
           when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
@@ -5558,7 +5853,7 @@ void main() {
             'image_resumable_init_fallback_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5641,7 +5936,7 @@ void main() {
             'image_resumable_result_fallback_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5710,7 +6005,9 @@ void main() {
                 requestOptions: RequestOptions(path: '/sessions/up_image'),
                 statusCode: 204,
                 headers: Headers.fromMap({
-                  DivineUploadHeaders.uploadOffset: ['3'],
+                  DivineUploadHeaders.uploadOffset: [
+                    imageFile.lengthSync().toString(),
+                  ],
                 }),
               );
             }
@@ -5758,7 +6055,7 @@ void main() {
           'image_single_fallback_attempt_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5852,7 +6149,7 @@ void main() {
           'image_third_party_no_fallback_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5946,7 +6243,7 @@ void main() {
           'image_exc_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5995,6 +6292,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         // No-op sleep: assertions in this group are about attempt counts and
         // final state, not backoff timing. Skipping the real 1s/2s waits cuts
@@ -6038,7 +6336,7 @@ void main() {
           'image_retry_test_${tag}_',
         );
         return File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
       }
 
       DioException dioBadResponse(int statusCode) => DioException(
@@ -6429,7 +6727,9 @@ void main() {
               requestOptions: RequestOptions(path: '/sessions/up_retry_dio'),
               statusCode: 204,
               headers: Headers.fromMap({
-                DivineUploadHeaders.uploadOffset: ['3'],
+                DivineUploadHeaders.uploadOffset: [
+                  imageFile.lengthSync().toString(),
+                ],
               }),
             ),
           );
@@ -6592,7 +6892,9 @@ void main() {
             requestOptions: RequestOptions(path: '/sessions/up_retry_timeout'),
             statusCode: 204,
             headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: ['3'],
+              DivineUploadHeaders.uploadOffset: [
+                imageFile.lengthSync().toString(),
+              ],
             }),
           ),
         );
@@ -6957,7 +7259,9 @@ void main() {
             requestOptions: RequestOptions(path: '/sessions/up_resumable_408'),
             statusCode: 204,
             headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: ['3'],
+              DivineUploadHeaders.uploadOffset: [
+                imageFile.lengthSync().toString(),
+              ],
             }),
           ),
         );
@@ -7854,6 +8158,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -7877,7 +8182,7 @@ void main() {
           'progress_409_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         // HEAD for capability (non-resumable)
         when(

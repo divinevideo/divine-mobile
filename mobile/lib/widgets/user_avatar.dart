@@ -339,6 +339,11 @@ class _AvatarSvgContent extends StatelessWidget {
       },
       child: BlocBuilder<AvatarSvgCubit, AvatarSvgState>(
         builder: (context, state) {
+          if (state.status == AvatarSvgStatus.initial ||
+              state.status == AvatarSvgStatus.loading) {
+            return placeholderBuilder();
+          }
+
           final bytes = state.bytes;
           if (state.status != AvatarSvgStatus.ready || bytes == null) {
             return placeholderBuilder();

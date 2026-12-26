@@ -21,40 +21,27 @@ import 'package:openvine/features/people_lists/view/people_list_member_tile.dart
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
-import 'package:openvine/providers/video_events_providers.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/follow_list_button.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
+import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/finders.dart';
 import '../helpers/test_provider_overrides.dart';
+import '../test_data/video_test_data.dart';
 
 class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
     implements PeopleListsBloc {}
 
-class _MockVideosRepository extends Mock implements VideosRepository {
-  _MockVideosRepository() {
-    when(
-      () => applyContentPreferences(any()),
-    ).thenAnswer((call) => call.positionalArguments.single as List<VideoEvent>);
-  }
-}
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockPeopleListsRepository extends Mock
     implements PeopleListsRepository {}
-
-/// An empty feed pool, so the members feed has nothing to paint before its
-/// fetch answers.
-class _EmptyVideoEventsPool extends VideoEvents {
-  @override
-  Stream<List<VideoEvent>> build() async* {
-    yield const [];
-  }
-}
 
 const _ownerPubkey =
     'f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0';
@@ -362,20 +349,15 @@ void main() {
         ),
       );
       final repository = _MockVideosRepository();
-      when(() => repository.applyContentPreferences(any())).thenAnswer(
-        (invocation) =>
-            invocation.positionalArguments.single as List<VideoEvent>,
-      );
       const error = RelayReadUnavailableException('the read timed out');
       when(
-        () => repository.getVideosByAuthors(authorPubkeys: list.pubkeys),
-      ).thenThrow(error);
+        () => repository.watchVideosByAuthors(authorPubkeys: list.pubkeys),
+      ).thenAnswer((_) => Stream.error(error));
 
       await tester.pumpWidget(
         testProviderScope(
           additionalOverrides: [
             videosRepositoryProvider.overrideWithValue(repository),
-            videoEventsProvider.overrideWith(_EmptyVideoEventsPool.new),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -395,8 +377,8 @@ void main() {
 
       final retriedRead = Completer<List<VideoEvent>>();
       when(
-        () => repository.getVideosByAuthors(authorPubkeys: list.pubkeys),
-      ).thenAnswer((_) => retriedRead.future);
+        () => repository.watchVideosByAuthors(authorPubkeys: list.pubkeys),
+      ).thenAnswer((_) => Stream.fromFuture(retriedRead.future));
       await tester.tap(find.text(l10n.commonRetry));
       await tester.pump();
       await tester.pump();
@@ -408,7 +390,7 @@ void main() {
       expect(find.text(l10n.peopleListsFailedToLoadVideos), findsNothing);
       expect(find.text(l10n.commonRetry), findsNothing);
       verify(
-        () => repository.getVideosByAuthors(authorPubkeys: list.pubkeys),
+        () => repository.watchVideosByAuthors(authorPubkeys: list.pubkeys),
       ).called(2);
     });
 
@@ -575,27 +557,24 @@ void main() {
         final videosRepository = _MockVideosRepository();
         var attempts = 0;
         final retryResult = Completer<List<VideoEvent>>();
-        when(() => videosRepository.applyContentPreferences(any())).thenAnswer(
-          (invocation) =>
-              invocation.positionalArguments.single as List<VideoEvent>,
-        );
         when(
-          () => videosRepository.getVideosByAuthors(
+          () => videosRepository.watchVideosByAuthors(
             authorPubkeys: any(named: 'authorPubkeys'),
           ),
-        ).thenAnswer((_) async {
+        ).thenAnswer((_) {
           attempts++;
           if (attempts == 1) {
-            throw const RelayReadUnavailableException('relay down');
+            return Stream.error(
+              const RelayReadUnavailableException('relay down'),
+            );
           }
-          return retryResult.future;
+          return Stream.fromFuture(retryResult.future);
         });
 
         await tester.pumpWidget(
           testProviderScope(
             additionalOverrides: [
               videosRepositoryProvider.overrideWithValue(videosRepository),
-              videoEventsProvider.overrideWith(_EmptyVideoEventsPool.new),
             ],
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -630,6 +609,66 @@ void main() {
         expect(find.text(l10n.peopleListsFailedToLoadVideos), findsNothing);
       },
     );
+
+    testWidgets('opens the tapped video when a newer relay post arrives', (
+      tester,
+    ) async {
+      final list = _buildList(pubkeys: const [_ownerPubkey]);
+      final bloc = _MockPeopleListsBloc();
+      whenListen(
+        bloc,
+        const Stream<PeopleListsState>.empty(),
+        initialState: PeopleListsState(
+          status: PeopleListsStatus.ready,
+          ownerPubkey: _ownerPubkey,
+          lists: [list],
+        ),
+      );
+      final indexed = createTestVideoEvent(
+        id: 'a' * 64,
+        pubkey: _ownerPubkey,
+      );
+      final fromRelay = createTestVideoEvent(
+        id: 'b' * 64,
+        pubkey: _ownerPubkey,
+        createdAt: 1704067300,
+      );
+      final feed = StreamController<List<VideoEvent>>();
+      addTearDown(() => unawaited(feed.close()));
+      final videoEventService = createMockVideoEventService();
+      when(() => videoEventService.shouldHideVideo(indexed)).thenReturn(false);
+      when(() => videoEventService.shouldHideVideo(fromRelay))
+          .thenReturn(false);
+      await _pumpPeopleListScreen(
+        tester,
+        bloc: bloc,
+        list: list,
+        overrides: [
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          userListMemberVideosProvider(list.pubkeys).overrideWith(
+            (ref) => feed.stream,
+          ),
+        ],
+      );
+      feed.add([indexed]);
+      await tester.pump();
+      final grid = tester.widget<ComposableVideoGrid>(
+        find.byType(ComposableVideoGrid),
+      );
+
+      grid.onVideoTap(grid.videos, 0, () => null);
+      feed.add([fromRelay, indexed]);
+      await tester.pump();
+
+      final player = tester.widget<ListVideoPlayerMode>(
+        find.byType(ListVideoPlayerMode),
+      );
+      expect(player.videos.map((video) => video.id), [
+        fromRelay.id,
+        indexed.id,
+      ]);
+      expect(player.videos[player.activeIndex].id, indexed.id);
+    });
 
     group('Follow', () {
       const listOwner =
@@ -690,10 +729,10 @@ void main() {
         );
         final videosRepository = _MockVideosRepository();
         when(
-          () => videosRepository.getVideosByAuthors(
+          () => videosRepository.watchVideosByAuthors(
             authorPubkeys: any(named: 'authorPubkeys'),
           ),
-        ).thenAnswer((_) async => const []);
+        ).thenAnswer((_) => Stream.value(const []));
 
         await tester.pumpWidget(
           testProviderScope(
@@ -706,7 +745,6 @@ void main() {
               ),
               peopleListsRepositoryProvider.overrideWithValue(repository),
               videosRepositoryProvider.overrideWithValue(videosRepository),
-              videoEventsProvider.overrideWith(_EmptyVideoEventsPool.new),
             ],
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -1144,7 +1182,7 @@ void main() {
         expect(previewPubkeys(tester), equals([blocked, kept]));
 
         await blocklist.blockUser(blocked);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(previewPubkeys(tester), equals([kept]));
       });

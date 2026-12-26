@@ -1,0 +1,22 @@
+name: rsvp_repository
+description: >
+  NIP-52 calendar events on Divine videos — the event an RSVP sticker
+  publishes with a video, and the RSVPs viewers send to say they come.
+version: 0.1.0+1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  equatable: ^2.0.5
+  nostr_client:
+    path: ../nostr_client
+  nostr_sdk:
+    path: ../nostr_sdk
+
+dev_dependencies:
+  mocktail: ^1.0.4
+  test: ^1.26.3
+  very_good_analysis: ^10.2.0

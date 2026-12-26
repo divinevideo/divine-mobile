@@ -48,6 +48,7 @@ void main() {
     SocialCounts? socialCounts,
     bool hasSocialCounts = true,
     Set<AnalyticsDataSource> failedSources = const {},
+    bool videoCatalogTruncated = false,
     List<CreatorSound> sounds = const [],
     MockGoRouter? goRouter,
   }) async {
@@ -77,6 +78,7 @@ void main() {
           videosHydratedByViewsEndpoint: 0,
           sourcesUsed: const {AnalyticsDataSource.bulkVideoStats},
           failedSources: failedSources,
+          videoCatalogTruncated: videoCatalogTruncated,
           fetchedAt: now,
         ),
       ),
@@ -166,8 +168,9 @@ void main() {
     int? nostrLikeCount,
     int? nostrCommentCount,
     int? nostrRepostCount,
+    Duration age = Duration.zero,
   }) {
-    final now = DateTime.now();
+    final now = DateTime.now().subtract(age);
     return VideoEvent(
       id: id,
       pubkey: 'a' * 64,
@@ -830,6 +833,62 @@ void main() {
         expect(newerTop, lessThan(olderTop));
       },
     );
+
+    group('when older videos are missing', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      testWidgets('says so only in ranges the missing videos belong to', (
+        tester,
+      ) async {
+        await pumpAnalyticsScreen(
+          tester,
+          videos: [
+            analyticsVideo(id: 'new', views: 10),
+            analyticsVideo(id: 'old', views: 5, age: const Duration(days: 60)),
+          ],
+          videoCatalogTruncated: true,
+        );
+
+        // 28 days: the loaded videos reach back further, so none is missing.
+        expect(find.text(l10n.analyticsOlderVideosMissing), findsNothing);
+
+        await tester.tap(find.text(l10n.analyticsWindowAll));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.analyticsOlderVideosMissing), findsOneWidget);
+      });
+
+      testWidgets('warns when a failed next page could contain recent posts', (
+        tester,
+      ) async {
+        await pumpAnalyticsScreen(
+          tester,
+          videos: [
+            analyticsVideo(
+              id: 'yesterday',
+              views: 10,
+              age: const Duration(days: 1),
+            ),
+          ],
+          videoCatalogTruncated: true,
+          failedSources: const {AnalyticsDataSource.authorVideos},
+        );
+
+        expect(find.text(l10n.analyticsOlderVideosMissing), findsOneWidget);
+      });
+
+      testWidgets('stays quiet when every video was loaded', (tester) async {
+        await pumpAnalyticsScreen(
+          tester,
+          videos: [analyticsVideo(id: 'new', views: 10)],
+        );
+
+        await tester.tap(find.text(l10n.analyticsWindowAll));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.analyticsOlderVideosMissing), findsNothing);
+      });
+    });
 
     testWidgets('renders non-empty failed sources diagnostics', (tester) async {
       final l10n = lookupAppLocalizations(const Locale('en'));

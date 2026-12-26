@@ -27,14 +27,17 @@ import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/library/clip_category_chips.dart';
 import 'package:openvine/widgets/library/clips_tab.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
 import 'package:openvine/widgets/library/pinch_zoom_grid.dart';
 import 'package:openvine/widgets/library/trashed_clips_list.dart';
 import 'package:openvine/widgets/video_clip/video_clip_preview.dart';
@@ -43,6 +46,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 
 import '../../helpers/divine_video_player_channel.dart';
 import '../../helpers/go_router.dart';
+import '../../helpers/large_screen_layout.dart';
 
 class _MockClipsLibraryBloc
     extends MockBloc<ClipsLibraryEvent, ClipsLibraryState>
@@ -53,6 +57,9 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockAppDatabase extends Mock implements AppDatabase {}
 
 class _MockClipLibraryService extends Mock implements ClipLibraryService {}
+
+class _MockVideoClipImportService extends Mock
+    implements VideoClipImportService {}
 
 class _EmptyClipManager extends ClipManagerNotifier {
   @override
@@ -142,6 +149,21 @@ void main() {
         ),
       );
     }
+
+    /// The clips tab under the app's adaptive layout scope, in a window the
+    /// caller sized.
+    Widget wideWidget() => largeScreenLayoutApp(
+      theme: VineTheme.theme,
+      home: Scaffold(
+        body: BlocProvider<ClipsLibraryBloc>.value(
+          value: mockBloc,
+          child: const ClipsTab(
+            showRecordButton: false,
+            backgroundColor: VineTheme.surfaceBackground,
+          ),
+        ),
+      ),
+    );
 
     group('renders', () {
       testWidgets('the clips of the scope it stands for', (tester) async {
@@ -349,7 +371,7 @@ void main() {
         await tester.pumpWidget(buildWidget(showCategoryManagement: true));
 
         expect(find.byType(TrashedClipsList), findsOneWidget);
-        expect(find.byType(MasonryGridView), findsNothing);
+        expect(find.bySubtype<MasonryGridView>(), findsNothing);
       });
 
       testWidgets('the chip row, with built-in filters only when managing', (
@@ -463,6 +485,28 @@ void main() {
         expect(
           tester.getSize(find.byType(VideoClipThumbnailCard).first).width,
           closeTo(398, 0.5),
+        );
+      });
+
+      testWidgets('a column more per breakpoint on a wide window', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ClipsLibraryState(
+            status: ClipsLibraryStatus.loaded,
+            clips: [clip1, clip2],
+            sortedClips: [clip1, clip2],
+          ),
+        );
+        setTestWindowSize(tester, 1000);
+
+        await tester.pumpWidget(wideWidget());
+
+        // The default 3 plus 2 for the two breakpoints 1000 px crosses, less
+        // four 4px gutters.
+        expect(
+          tester.getSize(find.byType(VideoClipThumbnailCard).first).width,
+          closeTo((1000 - 16) / 5, 0.5),
         );
       });
 
@@ -709,6 +753,12 @@ void main() {
     });
 
     group('interactions', () {
+      setUpAll(
+        () => registerFallbackValue(
+          const ClipsLibraryGridColumnsChanged(3),
+        ),
+      );
+
       testWidgets('toggles selection when clip is tapped', (tester) async {
         when(() => mockBloc.state).thenReturn(
           ClipsLibraryState(
@@ -777,6 +827,96 @@ void main() {
         ).called(1);
         expect(announcements, [en.libraryGridSizeColumns(2)]);
       });
+
+      testWidgets('pinching on a wide window keeps the choice in phone terms', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ClipsLibraryState(
+            status: ClipsLibraryStatus.loaded,
+            clips: [clip1, clip2],
+            sortedClips: [clip1, clip2],
+          ),
+        );
+        setTestWindowSize(tester, 1000);
+        await tester.pumpWidget(wideWidget());
+
+        // The window shows 3 + 2 columns. Pinching them to 7, the most it
+        // allows, stores 5, the most a phone shows.
+        final centre = tester.getCenter(find.byType(ClipsTab));
+        final first = await tester.startGesture(centre - const Offset(80, 0));
+        final second = await tester.startGesture(centre + const Offset(80, 0));
+        await tester.pump();
+        await first.moveTo(centre - const Offset(46, 0));
+        await second.moveTo(centre + const Offset(46, 0));
+        await tester.pump();
+        await first.up();
+        await second.up();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBloc.add(const ClipsLibraryGridColumnsChanged(5)),
+        ).called(1);
+      });
+
+      for (final echoBeforeResize in [false, true]) {
+        testWidgets(
+          'resizes during pinch settle with the persistence echo '
+          '${echoBeforeResize ? 'before' : 'after'} the resize',
+          (tester) async {
+            final initialState = ClipsLibraryState(
+              status: ClipsLibraryStatus.loaded,
+              clips: [clip1, clip2],
+              sortedClips: [clip1, clip2],
+            );
+            final updates = StreamController<ClipsLibraryState>();
+            addTearDown(updates.close);
+            whenListen(mockBloc, updates.stream, initialState: initialState);
+            setTestWindowSize(tester, 550);
+            await tester.pumpWidget(wideWidget());
+
+            final tile = find.byType(VideoClipThumbnailCard).first;
+            expect(tester.getSize(tile).width, closeTo((550 - 8) / 3, 0.5));
+
+            final centre = tester.getCenter(find.byType(ClipsTab));
+            final first = await tester.startGesture(
+              centre - const Offset(80, 0),
+            );
+            final second = await tester.startGesture(
+              centre + const Offset(80, 0),
+            );
+            await tester.pump();
+            await first.moveTo(centre - const Offset(60, 0));
+            await second.moveTo(centre + const Offset(60, 0));
+            await tester.pump();
+            await first.up();
+            await second.up();
+            verify(
+              () => mockBloc.add(const ClipsLibraryGridColumnsChanged(4)),
+            ).called(1);
+
+            final persistedState = initialState.copyWith(gridColumnCount: 4);
+            if (echoBeforeResize) {
+              updates.add(persistedState);
+              await tester.pump();
+            }
+            tester.view.physicalSize = const Size(650, 900);
+            await tester.pumpAndSettle();
+            expect(tester.getSize(tile).width, closeTo((650 - 16) / 5, 0.5));
+
+            if (!echoBeforeResize) {
+              updates.add(persistedState);
+              await tester.pumpAndSettle();
+              expect(tester.getSize(tile).width, closeTo((650 - 16) / 5, 0.5));
+            }
+            verifyNever(
+              () => mockBloc.add(
+                any(that: isA<ClipsLibraryGridColumnsChanged>()),
+              ),
+            );
+          },
+        );
+      }
 
       testWidgets('the grid still pinches after a filter switch', (
         tester,
@@ -908,7 +1048,7 @@ void main() {
 
         await tester.pumpWidget(buildWidget());
 
-        final grid = tester.getRect(find.byType(MasonryGridView));
+        final grid = tester.getRect(find.bySubtype<MasonryGridView>());
         final gesture = await tester.startGesture(
           tester.getCenter(find.byType(VideoClipThumbnailCard).at(1)),
         );
@@ -1201,6 +1341,67 @@ void main() {
           navigator.pop();
           await coveringPage;
           await tester.pumpAndSettle();
+        },
+      );
+
+      testWidgets(
+        'Record reaction does not start with an import without a camera proof',
+        (tester) async {
+          final messenger =
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(
+            const MethodChannel('divine_video_player'),
+            (call) async => call.method == 'create'
+                ? <String, Object?>{'textureId': 1}
+                : null,
+          );
+          installMockDivineVideoPlayer();
+          addTearDown(() {
+            messenger.setMockMethodCallHandler(
+              const MethodChannel('divine_video_player'),
+              null,
+            );
+          });
+          final imported = clip1.copyWith(id: 'video_earlier');
+          final importService = _MockVideoClipImportService();
+          when(() => importService.checkImportedClip(imported)).thenAnswer(
+            (_) async => const VideoClipImportFailure(
+              VideoClipImportFailureReason.noCameraProof,
+            ),
+          );
+          var started = false;
+          final editor = _GatedEditor(() => started = true);
+          when(() => mockBloc.isClosed).thenReturn(false);
+          when(() => mockBloc.state).thenReturn(
+            ClipsLibraryState(
+              status: ClipsLibraryStatus.loaded,
+              clips: [imported],
+              sortedClips: [imported],
+            ),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                videoClipImportServiceProvider.overrideWithValue(importService),
+                videoEditorProvider.overrideWith(() => editor),
+              ],
+              child: ImportedClipCheckProvider(
+                child: buildWidget(
+                  selectionEnabled: false,
+                  offersRecordReaction: true,
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.byType(VideoClipThumbnailCard).first);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text(en.libraryRecordReaction));
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.libraryClipNoCameraProof), findsOneWidget);
+          expect(started, isFalse);
         },
       );
     });

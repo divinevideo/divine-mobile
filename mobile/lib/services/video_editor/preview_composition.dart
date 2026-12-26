@@ -32,6 +32,7 @@ class PreviewComposition {
     runDetached,
     required VoidCallback onSeamRendered,
     required VoidCallback onSpeedClipRendered,
+    DivineVideoClip? Function(DivineVideoClip clip)? stopMotionStandIn,
     TransitionSeamRenderService? seamService,
     ClipSpeedRenderService? speedRenderService,
   }) {
@@ -41,6 +42,7 @@ class PreviewComposition {
       runDetached: runDetached,
       onSeamRendered: onSeamRendered,
       onSpeedClipRendered: onSpeedClipRendered,
+      stopMotionStandIn: stopMotionStandIn,
       seamService:
           seamService ?? TransitionSeamRenderService(renderSlots: renderSlots),
       speedRenderService:
@@ -55,12 +57,14 @@ class PreviewComposition {
     runDetached,
     required VoidCallback onSeamRendered,
     required VoidCallback onSpeedClipRendered,
+    required DivineVideoClip? Function(DivineVideoClip clip)? stopMotionStandIn,
     required TransitionSeamRenderService seamService,
     required ClipSpeedRenderService speedRenderService,
   }) : _readClips = readClips,
        _runDetached = runDetached,
        _onSeamRendered = onSeamRendered,
        _onSpeedClipRendered = onSpeedClipRendered,
+       _stopMotionStandIn = stopMotionStandIn,
        _seamService = seamService,
        _speedRenderService = speedRenderService;
 
@@ -68,6 +72,10 @@ class PreviewComposition {
   final void Function(Future<void> operation, String description) _runDetached;
   final VoidCallback _onSeamRendered;
   final VoidCallback _onSpeedClipRendered;
+
+  /// The video the player plays in place of a frames-only stop-motion clip,
+  /// or `null` while it has none (see `StopMotionPreviewRenderService`).
+  final DivineVideoClip? Function(DivineVideoClip clip)? _stopMotionStandIn;
 
   /// Renders and caches transition seams so the preview can splice them in
   /// between the trimmed neighbour clips (instead of compositing live).
@@ -98,10 +106,18 @@ class PreviewComposition {
     _cachedSeamTimeline = null;
   }
 
-  List<DivineVideoClip> _previewClips(List<DivineVideoClip> clips) =>
-      _isEditingClipMotion
-      ? [for (final clip in clips) clip.copyWith(clearTransition: true)]
-      : clips;
+  List<DivineVideoClip> _previewClips(List<DivineVideoClip> clips) {
+    final standIn = _stopMotionStandIn;
+    final playable = standIn == null || !clips.any((c) => c.isStopMotion)
+        ? clips
+        : [
+            for (final clip in clips)
+              if (clip.isStopMotion) standIn(clip) ?? clip else clip,
+          ];
+    return _isEditingClipMotion
+        ? [for (final clip in playable) clip.copyWith(clearTransition: true)]
+        : playable;
+  }
 
   /// Seam renders this composition started and that have not finished yet,
   /// keyed by [TransitionSeamRenderService.seamKey]. The value identifies the
@@ -408,6 +424,10 @@ class PreviewComposition {
   /// blend. A Flutter transform would move that blended texture a second time.
   bool isSeamAt(Duration timelinePosition) =>
       _seamTimeline.isSeamAt(timelinePosition);
+
+  /// Where on the editor timeline the player shows rendered transitions.
+  List<({Duration start, Duration end})> get seamWindows =>
+      _seamTimeline.seamWindows;
 
   /// Drops both render caches and stops reporting renders that land later.
   void dispose() {

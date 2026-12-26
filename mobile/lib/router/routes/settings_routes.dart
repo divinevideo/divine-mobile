@@ -6,8 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/feature_flags/screens/feature_flag_screen.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -18,11 +17,13 @@ import 'package:openvine/router/providers/support_route_trail_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/dm_inbox_prototype_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
+import 'package:openvine/router/routes/wallet_routes.dart';
 import 'package:openvine/screens/badges/badge_award_screen.dart';
 import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/badge_editor_screen.dart';
 import 'package:openvine/screens/badges/badge_videos_screen.dart';
 import 'package:openvine/screens/badges/badges_screen.dart';
+import 'package:openvine/screens/badges/profile_badge_award_screen.dart';
 import 'package:openvine/screens/blossom_settings_screen.dart';
 import 'package:openvine/screens/clip_recovery_screen.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
@@ -46,13 +47,18 @@ import 'package:openvine/screens/settings/monetization_links_settings_screen.dar
 import 'package:openvine/screens/settings/nip05_settings_screen.dart';
 import 'package:openvine/screens/settings/nostr_settings_screen.dart';
 import 'package:openvine/screens/settings/privacy_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
+import 'package:openvine/screens/settings/storage/library_backup_page.dart';
+import 'package:openvine/screens/settings/storage/storage_fix_problems_page.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
+import 'package:openvine/screens/settings/storage/video_cache_settings_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/widgets/bug_report_dialog.dart';
 import 'package:openvine/widgets/feature_request_dialog.dart';
 
@@ -68,6 +74,7 @@ List<RouteBase> settingsRoutes() => [
   // A const gate here, not only the default parameter, is what lets a
   // release build drop the prototype's code and fixtures entirely.
   if (kDebugMode) ...dmInboxPrototypeRoutes(),
+  if (kZapWalletCompiled) ...walletRoutes(),
 ];
 
 /// The Settings hub, with the feature-flag screen nested under it so back
@@ -106,11 +113,18 @@ class FeatureFlagRouteData extends GoRouteData with $FeatureFlagRouteData {
 )
 class SettingsAccountRouteData extends GoRouteData
     with $SettingsAccountRouteData {
-  const SettingsAccountRouteData();
+  const SettingsAccountRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsScreen(accountOnly: true);
+      SettingsSearchDestination(
+        setting: setting,
+        child: const SettingsScreen(accountOnly: true),
+      );
 }
 
 @TypedGoRoute<ViewingSettingsRouteData>(
@@ -119,11 +133,18 @@ class SettingsAccountRouteData extends GoRouteData
 )
 class ViewingSettingsRouteData extends GoRouteData
     with $ViewingSettingsRouteData {
-  const ViewingSettingsRouteData();
+  const ViewingSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const ViewingSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const ViewingSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<AppPreferencesSettingsRouteData>(
@@ -145,11 +166,18 @@ class AppPreferencesSettingsRouteData extends GoRouteData
 )
 class CreatingSettingsRouteData extends GoRouteData
     with $CreatingSettingsRouteData {
-  const CreatingSettingsRouteData();
+  const CreatingSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const CreatingSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const CreatingSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<ConnectionsSettingsRouteData>(
@@ -172,11 +200,18 @@ class ConnectionsSettingsRouteData extends GoRouteData
 )
 class NostrNetworkSettingsRouteData extends GoRouteData
     with $NostrNetworkSettingsRouteData {
-  const NostrNetworkSettingsRouteData();
+  const NostrNetworkSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NostrSettingsScreen(networkOnly: true);
+      SettingsSearchDestination(
+        setting: setting,
+        child: const NostrSettingsScreen(networkOnly: true),
+      );
 }
 
 @TypedGoRoute<HelpAboutSettingsRouteData>(
@@ -185,11 +220,18 @@ class NostrNetworkSettingsRouteData extends GoRouteData
 )
 class HelpAboutSettingsRouteData extends GoRouteData
     with $HelpAboutSettingsRouteData {
-  const HelpAboutSettingsRouteData();
+  const HelpAboutSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const HelpAboutSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const HelpAboutSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<BadgesRouteData>(
@@ -286,7 +328,30 @@ class BadgeAwardRouteData extends GoRouteData with $BadgeAwardRouteData {
   );
 }
 
-/// Builds a badge route's screen from its `naddr` path parameter.
+/// The viewer's own badges, each awardable to the person at `npub` in one tap.
+///
+/// Opened from that person's profile menu. An identifier that does not decode
+/// to a pubkey falls back to the badge dashboard, as [_badgeScreen] does.
+@TypedGoRoute<ProfileBadgeAwardRouteData>(
+  path: ProfileBadgeAwardScreen.path,
+  name: ProfileBadgeAwardScreen.routeName,
+)
+class ProfileBadgeAwardRouteData extends GoRouteData
+    with $ProfileBadgeAwardRouteData {
+  const ProfileBadgeAwardRouteData({required this.npub});
+
+  final String npub;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final pubkey = npubToHexOrNull(npub);
+    if (pubkey == null) return const BadgesScreen();
+    return ProfileBadgeAwardScreen(recipientPubkey: pubkey);
+  }
+}
+
+/// Builds a badge route's screen from its `naddr` path parameter, which holds
+/// an naddr or, for an identifier too long for NIP-19, a raw coordinate.
 ///
 /// A reference that does not decode to a badge definition coordinate — a
 /// truncated share link, or an `naddr` for another kind — falls back to the
@@ -390,11 +455,13 @@ class FeatureRequestRouteData extends GoRouteData
   name: LegalScreen.routeName,
 )
 class LegalRouteData extends GoRouteData with $LegalRouteData {
-  const LegalRouteData();
+  const LegalRouteData({@TypedQueryParameter(name: 'setting') this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const LegalScreen();
+      SettingsSearchDestination(setting: setting, child: const LegalScreen());
 }
 
 @TypedGoRoute<ContentPreferencesRouteData>(
@@ -469,24 +536,94 @@ class ChangePasswordRouteData extends GoRouteData
 )
 class AppearanceSettingsRouteData extends GoRouteData
     with $AppearanceSettingsRouteData {
-  const AppearanceSettingsRouteData();
+  const AppearanceSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AppearanceSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const AppearanceSettingsScreen(),
+      );
 }
 
+/// The Storage screen, with its video-cache and troubleshooting screens
+/// nested under it so back from a cold entry returns to Storage.
 @TypedGoRoute<StorageManagementRouteData>(
   path: StorageManagementPage.path,
   name: StorageManagementPage.routeName,
+  routes: [
+    TypedGoRoute<StorageVideoCacheRouteData>(
+      path: VideoCacheSettingsPage.subpath,
+      name: VideoCacheSettingsPage.routeName,
+    ),
+    TypedGoRoute<StorageFixProblemsRouteData>(
+      path: StorageFixProblemsPage.subpath,
+      name: StorageFixProblemsPage.routeName,
+    ),
+  ],
 )
 class StorageManagementRouteData extends GoRouteData
     with $StorageManagementRouteData {
-  const StorageManagementRouteData();
+  const StorageManagementRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const StorageManagementPage();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const StorageManagementPage(),
+      );
+}
+
+class StorageVideoCacheRouteData extends GoRouteData
+    with $StorageVideoCacheRouteData {
+  const StorageVideoCacheRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SettingsSearchDestination(
+        setting: setting,
+        child: const VideoCacheSettingsPage(),
+      );
+}
+
+class StorageFixProblemsRouteData extends GoRouteData
+    with $StorageFixProblemsRouteData {
+  const StorageFixProblemsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SettingsSearchDestination(
+        setting: setting,
+        child: const StorageFixProblemsPage(),
+      );
+}
+
+@TypedGoRoute<LibraryBackupRouteData>(
+  path: LibraryBackupPage.path,
+  name: LibraryBackupPage.routeName,
+)
+class LibraryBackupRouteData extends GoRouteData with $LibraryBackupRouteData {
+  const LibraryBackupRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const LibraryBackupPage();
 }
 
 @TypedGoRoute<MonetizationLinksSettingsRouteData>(
@@ -496,12 +633,6 @@ class StorageManagementRouteData extends GoRouteData
 class MonetizationLinksSettingsRouteData extends GoRouteData
     with $MonetizationLinksSettingsRouteData {
   const MonetizationLinksSettingsRouteData();
-
-  @override
-  String? redirect(BuildContext context, GoRouterState state) =>
-      monetizationLinksRedirectIfDisabled(
-        ProviderScope.containerOf(context, listen: false),
-      );
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
@@ -636,11 +767,18 @@ class BlossomSettingsRouteData extends GoRouteData
 )
 class NotificationSettingsRouteData extends GoRouteData
     with $NotificationSettingsRouteData {
-  const NotificationSettingsRouteData();
+  const NotificationSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NotificationSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const NotificationSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<KeyManagementRouteData>(
@@ -674,11 +812,18 @@ class RelayDiagnosticRouteData extends GoRouteData
 )
 class SafetySettingsRouteData extends GoRouteData
     with $SafetySettingsRouteData {
-  const SafetySettingsRouteData();
+  const SafetySettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SafetySettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const SafetySettingsScreen(),
+      );
 }
 
 @TypedGoRoute<PrivacySettingsRouteData>(
@@ -687,11 +832,18 @@ class SafetySettingsRouteData extends GoRouteData
 )
 class PrivacySettingsRouteData extends GoRouteData
     with $PrivacySettingsRouteData {
-  const PrivacySettingsRouteData();
+  const PrivacySettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const PrivacySettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const PrivacySettingsScreen(),
+      );
 }
 
 @TypedGoRoute<ContentFiltersRouteData>(
@@ -752,14 +904,6 @@ class DeveloperOptionsRouteData extends GoRouteData
               ),
             ),
       );
-}
-
-String? monetizationLinksRedirectIfDisabled(ProviderContainer container) {
-  final enabled = container.read(
-    isFeatureEnabledProvider(FeatureFlag.profileMonetizationLinks),
-  );
-  if (enabled) return null;
-  return SettingsScreen.path;
 }
 
 String? supporterRedirectIfUnavailable(ProviderContainer container) {

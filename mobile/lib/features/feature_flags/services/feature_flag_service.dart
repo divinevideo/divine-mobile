@@ -22,12 +22,21 @@ class FeatureFlagService extends ChangeNotifier {
   final bool Function() _canOverrideInternalFlags;
   late FeatureFlagState _currentState;
 
+  /// Whether [initialize] has applied the stored flag values. Until then a
+  /// flag reads its build default, which a caller that would act on "off"
+  /// for good must not take as the user's choice.
+  bool get isLoaded => _loaded;
+  bool _loaded = false;
+
   bool _defaultValue(FeatureFlag flag) =>
       isAvailable(flag) && _buildConfig.getDefault(flag);
 
-  bool isAvailable(FeatureFlag flag) =>
-      flag != FeatureFlag.minorConsentInAppRecording ||
-      _buildConfig.consentDeliveryVerified;
+  /// Whether this build can offer [flag] at all. A flag it cannot offer stays
+  /// off, is left off the flag screen and ignores any stored override.
+  bool isAvailable(FeatureFlag flag) => switch (flag) {
+    FeatureFlag.songCatalog => _buildConfig.songCatalogConfigured,
+    _ => true,
+  };
 
   static bool _denyInternal() => false;
 
@@ -58,6 +67,7 @@ class FeatureFlagService extends ChangeNotifier {
     }
 
     _currentState = FeatureFlagState(flags);
+    _loaded = true;
     notifyListeners();
   }
 

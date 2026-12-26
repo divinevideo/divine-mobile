@@ -23,6 +23,7 @@ class ColorSwatchButton extends StatelessWidget {
     this.child,
     this.borderColor,
     this.borderWidth = 1,
+    this.hitPadding = EdgeInsets.zero,
     super.key,
   });
 
@@ -50,6 +51,10 @@ class ColorSwatchButton extends StatelessWidget {
 
   /// Thickness of [borderColor].
   final double borderWidth;
+
+  /// Room around the fill that takes taps too, for a swatch drawn smaller than
+  /// a finger needs.
+  final EdgeInsets hitPadding;
 
   /// Radius of the fill. The ring around it is drawn one step rounder.
   static const double fillRadius = 20;
@@ -85,42 +90,49 @@ class ColorSwatchButton extends StatelessWidget {
       onTap: onTap,
       child: ExcludeSemantics(
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Stack(
-            fit: StackFit.expand,
-            // The ring sits outside the fill and the badge overhangs it.
-            clipBehavior: Clip.none,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(fillRadius + _ringGap),
-                  border: isSelected
-                      ? Border.all(
-                          strokeAlign: BorderSide.strokeAlignOutside,
-                          color: VineTheme.primary,
-                          width: ringWidth,
-                        )
-                      : null,
-                ),
-                child: Padding(
-                  padding: isSelected
-                      ? const EdgeInsets.all(_ringGap)
-                      : EdgeInsets.zero,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(fillRadius),
-                      border: isSelected || borderColor == null
-                          ? null
-                          : Border.all(color: borderColor!, width: borderWidth),
+          child: Padding(
+            padding: hitPadding,
+            child: Stack(
+              fit: StackFit.expand,
+              // The ring sits outside the fill and the badge overhangs it.
+              clipBehavior: Clip.none,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(fillRadius + _ringGap),
+                    border: isSelected
+                        ? Border.all(
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                            color: VineTheme.primary,
+                            width: ringWidth,
+                          )
+                        : null,
+                  ),
+                  child: Padding(
+                    padding: isSelected
+                        ? const EdgeInsets.all(_ringGap)
+                        : EdgeInsets.zero,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(fillRadius),
+                        border: isSelected || borderColor == null
+                            ? null
+                            : Border.all(
+                                color: borderColor!,
+                                width: borderWidth,
+                              ),
+                      ),
+                      child: child == null ? null : Center(child: child),
                     ),
-                    child: child == null ? null : Center(child: child),
                   ),
                 ),
-              ),
-              if (isSelected)
-                const Positioned(bottom: -4, right: -4, child: _CheckBadge()),
-            ],
+                if (isSelected)
+                  const Positioned(bottom: -4, right: -4, child: _CheckBadge()),
+              ],
+            ),
           ),
         ),
       ),

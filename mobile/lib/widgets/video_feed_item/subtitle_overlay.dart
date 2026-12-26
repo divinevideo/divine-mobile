@@ -61,6 +61,10 @@ class _SubtitleCueStreamPillState extends ConsumerState<SubtitleCueStreamPill> {
     return cuesAsync.when(
       skipLoadingOnReload: true,
       data: (track) {
+        // The picture already shows these captions, but a screen reader
+        // cannot read them there. A translation of them is the only text in
+        // the viewer's language, so it stays visible.
+        final isInPicture = track.isBurnedIn && !track.isMachineTranslated;
         final cues = track.cues;
         final initialPositionMs =
             _latestPositionMs ?? widget.initialPosition.inMilliseconds;
@@ -75,11 +79,16 @@ class _SubtitleCueStreamPillState extends ConsumerState<SubtitleCueStreamPill> {
           builder: (context, snapshot) {
             final display = snapshot.data ?? const _SubtitleCueDisplay.hidden();
             if (display.text == null) return const SizedBox.shrink();
-            return CaptionPill(
-              text: display.text!,
-              label: track.isMachineTranslated
-                  ? context.l10n.subtitleMachineTranslated
-                  : null,
+            return Opacity(
+              opacity: isInPicture ? 0 : 1,
+              alwaysIncludeSemantics: true,
+              child: CaptionPill(
+                blur: false,
+                text: display.text!,
+                label: track.isMachineTranslated
+                    ? context.l10n.subtitleMachineTranslated
+                    : null,
+              ),
             );
           },
         );

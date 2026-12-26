@@ -1,10 +1,15 @@
 // ABOUTME: Tests the profile routes registered by profileRoutes.
 // ABOUTME: Pins their locations against the path builders and their extra hints.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -13,19 +18,26 @@ import 'package:openvine/router/widgets/following_screen_router.dart';
 import 'package:openvine/router/widgets/other_profile_screen_router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_setup/profile_setup.dart';
+import 'package:openvine/screens/profile_video_search/profile_video_search_page.dart';
+import 'package:openvine/screens/verify/verify_confirmation_screen.dart';
 import 'package:openvine/screens/verify/verify_connect_screen.dart';
 import 'package:openvine/screens/verify/verify_screen.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 
 class _FakeGoRouterState extends Fake implements GoRouterState {
   _FakeGoRouterState({
     required String location,
     this.pathParameters = const {},
     this.extra,
+    this.name,
   }) : uri = Uri.parse(location),
        matchedLocation = Uri.parse(location).path,
        fullPath = Uri.parse(location).path,
        pageKey = ValueKey<String>(location);
+
+  @override
+  final String? name;
 
   @override
   final Uri uri;
@@ -118,6 +130,13 @@ void main() {
         );
       });
 
+      test('a video search location matches RoutePaths', () {
+        expect(
+          const ProfileVideoSearchRouteData(pubkey: _pubkey).location,
+          equals(RoutePaths.profileVideoSearchFor(_pubkey)),
+        );
+      });
+
       test('the profile editors and verify keep their paths', () {
         expect(
           const EditProfileRouteData().location,
@@ -128,6 +147,17 @@ void main() {
           equals(ProfileSetupScreen.setupPath),
         );
         expect(const VerifyRouteData().location, equals(VerifyPage.path));
+      });
+
+      test('the confirmation screen sits under /verify', () {
+        expect(
+          const VerifyConfirmationRouteData().location,
+          equals('/verify/confirmation'),
+        );
+        expect(
+          '${VerifyPage.path}/${VerifyConfirmationPage.path}',
+          equals('/verify/confirmation'),
+        );
       });
 
       // The platform key comes from the verifier service, and the hand-written
@@ -149,6 +179,50 @@ void main() {
           );
         });
       }
+    });
+
+    group('confirmation route', () {
+      Future<BuildContext> scoped(WidgetTester tester, bool flagOn) async {
+        late BuildContext scopedContext;
+        final overrides = <Override>[
+          featureFlagStateProvider.overrideWithValue({
+            FeatureFlag.confirmationSignIn: flagOn,
+          }),
+        ];
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: overrides,
+            child: Builder(
+              builder: (c) {
+                scopedContext = c;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        return scopedContext;
+      }
+
+      final state = _FakeGoRouterState(location: '/verify/confirmation');
+
+      testWidgets('redirects to /verify with the flag off', (tester) async {
+        final c = await scoped(tester, false);
+
+        expect(
+          const VerifyConfirmationRouteData().redirect(c, state),
+          VerifyPage.path,
+        );
+      });
+
+      testWidgets('opens with the flag on', (tester) async {
+        final c = await scoped(tester, true);
+
+        expect(const VerifyConfirmationRouteData().redirect(c, state), isNull);
+        expect(
+          routeNamed(VerifyConfirmationPage.routeName).builder!(c, state),
+          isA<VerifyConfirmationPage>(),
+        );
+      });
     });
 
     group('builders', () {
@@ -238,6 +312,46 @@ void main() {
         );
       });
 
+      testWidgets('video search takes the profile as hex or npub', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        for (final id in [_pubkey, npub]) {
+          expect(
+            build(
+              'profileVideoSearch',
+              RoutePaths.profileVideoSearchFor(id),
+              pathParameters: {'pubkey': id},
+            ),
+            isA<ProfileVideoSearchPage>().having(
+              (s) => s.pubkey,
+              'pubkey',
+              _pubkey,
+            ),
+          );
+        }
+      });
+
+      testWidgets('video search shows its own message for a bad profile id', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        expect(
+          build(
+            'profileVideoSearch',
+            RoutePaths.profileVideoSearchFor('nobody'),
+            pathParameters: const {'pubkey': 'nobody'},
+          ),
+          isA<RouteErrorScreen>().having(
+            (s) => s.message,
+            'message',
+            context.l10n.routeInvalidProfileId,
+          ),
+        );
+      });
+
       testWidgets('followers reads a display-name hint', (tester) async {
         await captureContext(tester);
 
@@ -322,6 +436,59 @@ void main() {
                 'avatarUrlHint',
                 'https://example.com/a.png',
               ),
+        );
+      });
+
+      testWidgets('an other profile opened from its card grows out of it', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        final expansion = ProfileCardExpansion(
+          displayNameHint: 'Alice',
+          avatarUrlHint: 'https://example.com/a.png',
+        );
+        final route = routeNamed(OtherProfileScreen.routeName);
+        final state = _FakeGoRouterState(
+          location: OtherProfileScreen.pathForNpub(npub),
+          pathParameters: {'npub': npub},
+          extra: expansion,
+          name: OtherProfileScreen.routeName,
+        );
+
+        expect(
+          route.pageBuilder!(context, state),
+          isA<ProfileCardExpansionPage>()
+              .having((p) => p.key, 'key', state.pageKey)
+              .having((p) => p.name, 'name', OtherProfileScreen.routeName)
+              .having((p) => p.expansion, 'expansion', same(expansion)),
+        );
+        expect(
+          route.builder!(context, state),
+          isA<OtherProfileScreenRouter>()
+              .having((s) => s.displayNameHint, 'displayNameHint', 'Alice')
+              .having(
+                (s) => s.avatarUrlHint,
+                'avatarUrlHint',
+                'https://example.com/a.png',
+              ),
+        );
+      });
+
+      testWidgets('an other profile opened any other way is a usual page', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        expect(
+          routeNamed(OtherProfileScreen.routeName).pageBuilder!(
+            context,
+            _FakeGoRouterState(
+              location: OtherProfileScreen.pathForNpub(npub),
+              pathParameters: {'npub': npub},
+              extra: const <String, dynamic>{'displayName': 'Alice'},
+            ),
+          ),
+          isNot(isA<ProfileCardExpansionPage>()),
         );
       });
 

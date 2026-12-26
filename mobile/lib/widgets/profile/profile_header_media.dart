@@ -25,74 +25,6 @@ const double _avatarHeroCornerRatio =
 /// Matches the profile editor's locked banner crop and upload shape.
 const double _profileBannerAspectRatio = 3;
 
-class _AboutText extends StatefulWidget {
-  const _AboutText({required this.about});
-
-  final String about;
-
-  /// Maximum lines to show when collapsed.
-  static const int _collapsedMaxLines = 3;
-
-  @override
-  State<_AboutText> createState() => _AboutTextState();
-}
-
-class _AboutTextState extends State<_AboutText> {
-  bool _isExpanded = false;
-  bool _needsExpansion = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final textStyle = VineTheme.bodyMediumFont(
-      color: context.vineColors.onSurfaceVariant,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Measure if text exceeds max lines
-        final textSpan = TextSpan(text: widget.about, style: textStyle);
-        final textPainter = TextPainter(
-          text: textSpan,
-          maxLines: _AboutText._collapsedMaxLines,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: constraints.maxWidth);
-
-        _needsExpansion = textPainter.didExceedMaxLines;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_isExpanded)
-              SelectableLinkifiedText(text: widget.about, style: textStyle)
-            else
-              LinkifiedText(
-                text: widget.about,
-                style: textStyle,
-                maxLines: _AboutText._collapsedMaxLines,
-                overflow: TextOverflow.ellipsis,
-              ),
-            if (_needsExpansion)
-              GestureDetector(
-                onTap: () => setState(() => _isExpanded = !_isExpanded),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    _isExpanded
-                        ? context.l10n.profileShowLess
-                        : context.l10n.profileShowMore,
-                    style: VineTheme.bodySmallFont(
-                      color: context.vineColors.accentPositive,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 /// The 334px background banner area. Shows a banner image, a color gradient,
 /// or a plain dark background depending on what the profile provides.
 ///
@@ -244,182 +176,6 @@ class _BannerImage extends StatelessWidget {
   }
 }
 
-/// Stats row displaying Followers, Following, Likes, and Loops with dividers.
-///
-/// Shows a skeleton for up to [_ProfileStatsRowState._skeletonTimeout] while
-/// stats are being fetched. After the timeout the row keeps its columns
-/// visible but renders a `—` placeholder for each count, rather than
-/// shimmering indefinitely or collapsing the row (which would shift the
-/// surrounding profile layout).
-///
-/// Whether Loops is shown is the viewer's choice ([StatsVisibilityPreferences]
-/// `showTotalLoops`, on by default), applied to every profile including the
-/// viewer's own. While stats load the column is reserved; a visitor's profile
-/// whose total then arrives as zero drops it, so the row can lose a column.
-class _ProfileStatsRow extends ConsumerStatefulWidget {
-  const _ProfileStatsRow({
-    required this.userIdHex,
-    required this.displayName,
-    required this.isOwnProfile,
-    this.profileStats,
-  });
-
-  final String userIdHex;
-
-  /// Whether the signed-in viewer owns this profile.
-  ///
-  /// Owners get the tap-through to the creator dashboard when the Loops column
-  /// is visible; visibility itself is governed by the viewer's stats choice.
-  final bool isOwnProfile;
-
-  final String? displayName;
-  final ProfileStats? profileStats;
-
-  @override
-  ConsumerState<_ProfileStatsRow> createState() => _ProfileStatsRowState();
-}
-
-class _ProfileStatsRowState extends ConsumerState<_ProfileStatsRow> {
-  static const _skeletonTimeout = Duration(seconds: 7);
-
-  /// Two-digit placeholder painted behind the Skeletonizer shimmer while the
-  /// real stats load. The number itself is never visible — it only sets the
-  /// width of the skeleton bar.
-  static const _skeletonPlaceholderCount = 99;
-
-  Timer? _timer;
-  bool _timeoutExpired = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.profileStats == null) {
-      _timer = Timer(_skeletonTimeout, () {
-        if (mounted) setState(() => _timeoutExpired = true);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final statsVisibility = ref.watch(statsVisibilityPreferencesProvider);
-
-    return ListenableBuilder(
-      listenable: statsVisibility,
-      builder: (context, _) {
-        final isLoading = widget.profileStats == null;
-
-        final hasLikes = widget.profileStats?.totalLikes != null;
-        final totalViews = widget.profileStats?.totalViews;
-        // The viewer controls whether totals appear. Keep a known zero hidden
-        // on visitor profiles so new creators do not get a public "0 loops"
-        // label; creators can still see their own zero as before.
-        final showLoopsColumn =
-            statsVisibility.showTotalLoops &&
-            (isLoading ||
-                (totalViews != null &&
-                    (widget.isOwnProfile || totalViews > 0)));
-
-        final l10n = context.l10n;
-        final columns = <Widget>[
-          if (showLoopsColumn)
-            ProfileStatColumn(
-              count: isLoading ? _skeletonPlaceholderCount : totalViews!,
-              label: l10n.profileLoopsLabel,
-              isLoading: isLoading && _timeoutExpired,
-              // Loops is the owner's own reach figure, so it is where a creator
-              // looks first for the detail behind it. Visitors get no tap: the
-              // dashboard is the owner's, and Settings keeps its own entry.
-              onTap: widget.isOwnProfile && !isLoading
-                  ? () => context.push(RoutePaths.creatorAnalytics)
-                  : null,
-            ),
-          if (hasLikes || isLoading)
-            ProfileStatColumn(
-              count: isLoading
-                  ? _skeletonPlaceholderCount
-                  : widget.profileStats!.totalLikes,
-              label: l10n.profileLikesLabel,
-              isLoading: isLoading && _timeoutExpired,
-            ),
-          // Followers / Following always render: the BLoC-backed columns own
-          // their own loading state, and a null cached count means "not known
-          // yet" rather than zero.
-          if (isLoading)
-            ProfileStatColumn(
-              count: _skeletonPlaceholderCount,
-              label: l10n.profileFollowingLabel,
-              isLoading: _timeoutExpired,
-              onTap: () => FollowingRouteData(
-                pubkey: widget.userIdHex,
-              ).push<void>(context),
-            )
-          else
-            ProfileFollowingStat(
-              pubkey: widget.userIdHex,
-              displayName: widget.displayName,
-              isOwnProfile: widget.isOwnProfile,
-              initialCount: widget.profileStats!.following,
-            ),
-          if (isLoading)
-            ProfileStatColumn(
-              count: _skeletonPlaceholderCount,
-              label: l10n.profileFollowersLabel,
-              isLoading: _timeoutExpired,
-              onTap: () => FollowersRouteData(
-                pubkey: widget.userIdHex,
-              ).push<void>(context),
-            )
-          else
-            ProfileFollowersStat(
-              pubkey: widget.userIdHex,
-              displayName: widget.displayName,
-              isOwnProfile: widget.isOwnProfile,
-              initialCount: widget.profileStats!.followers,
-            ),
-        ];
-
-        return Skeletonizer(
-          enabled: isLoading && !_timeoutExpired,
-          enableSwitchAnimation: true,
-          effect: vineSkeletonEffectOf(context),
-          child: Semantics(
-            identifier: SemanticIds.profileStatsRow,
-            child: Row(
-              children: [
-                for (int i = 0; i < columns.length; i++) ...[
-                  if (i > 0) const _StatDivider(),
-                  Expanded(child: columns[i]),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Vertical divider between stat columns.
-class _StatDivider extends StatelessWidget {
-  const _StatDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 2,
-      height: 44,
-      child: ColoredBox(color: context.vineColors.outlineMuted),
-    );
-  }
-}
-
 /// [_ProfileAvatarWithColor] with the account's pending actions.
 ///
 /// Builds the action list here rather than in the header, because only below
@@ -435,6 +191,7 @@ class _ProfileAvatarWithPendingActions extends StatelessWidget {
     required this.isOwnProfile,
     required this.isAccountEnforced,
     required this.isAnonymous,
+    required this.hasRegisteredKeyConflict,
     required this.hasAnyProfileInfo,
     required this.secureAccountPromptDismissal,
     required this.supporterPromptDismissal,
@@ -448,6 +205,7 @@ class _ProfileAvatarWithPendingActions extends StatelessWidget {
   final bool isOwnProfile;
   final bool isAccountEnforced;
   final bool isAnonymous;
+  final bool hasRegisteredKeyConflict;
   final bool hasAnyProfileInfo;
   final SecureAccountPromptDismissalStore secureAccountPromptDismissal;
   final SupporterPromptDismissalStore supporterPromptDismissal;
@@ -464,11 +222,20 @@ class _ProfileAvatarWithPendingActions extends StatelessWidget {
         return state != null && !state.isSupporter && state.isConfirmedInactive;
       },
     );
+    final isEmailUnconfirmed = context.select<EmailConfirmationCubit?, bool>(
+      (cubit) => cubit?.state.isUnconfirmed ?? false,
+    );
+    final isEmailMissing = context.select<EmailConfirmationCubit?, bool>(
+      (cubit) => cubit?.state.hasNoEmail ?? false,
+    );
     final pendingActions =
         ProfileActionType.pending(
           isOwnProfile: isOwnProfile,
           isAccountEnforced: isAccountEnforced,
           isAnonymous: isAnonymous,
+          isEmailUnconfirmed: isEmailUnconfirmed,
+          isEmailMissing: isEmailMissing,
+          hasRegisteredKeyConflict: hasRegisteredKeyConflict,
           hasAnyProfileInfo: hasAnyProfileInfo,
           canBecomeSupporter: isConfirmedNonSupporter,
         ).where((action) {
@@ -478,6 +245,9 @@ class _ProfileAvatarWithPendingActions extends StatelessWidget {
             ProfileActionType.becomeSupporter =>
               !supporterPromptDismissal.isDismissed(),
             ProfileActionType.accountRestricted ||
+            ProfileActionType.confirmEmail ||
+            ProfileActionType.addEmail ||
+            ProfileActionType.recoverAccount ||
             ProfileActionType.completeProfile => true,
           };
         }).toList();
@@ -694,9 +464,21 @@ class _ProfileActionLabel extends StatelessWidget {
         DivineIconName.warning,
         context.l10n.profileAccountRestricted,
       ),
+      ProfileActionType.confirmEmail => (
+        DivineIconName.envelopeSimple,
+        context.l10n.emailConfirmationTitle,
+      ),
+      ProfileActionType.addEmail => (
+        DivineIconName.envelopeSimplePlus,
+        context.l10n.emailConfirmationAddEmailTitle,
+      ),
       ProfileActionType.secureAccount => (
         DivineIconName.lockSimple,
         context.l10n.profileSecureYourAccount,
+      ),
+      ProfileActionType.recoverAccount => (
+        DivineIconName.signIn,
+        context.l10n.authSignInButton,
       ),
       ProfileActionType.completeProfile => (
         DivineIconName.pencilSimple,
@@ -712,7 +494,10 @@ class _ProfileActionLabel extends StatelessWidget {
     final chip = switch (action) {
       ProfileActionType.accountRestricted =>
         context.vineColors.accentChipOrange,
+      ProfileActionType.confirmEmail ||
+      ProfileActionType.addEmail ||
       ProfileActionType.secureAccount ||
+      ProfileActionType.recoverAccount ||
       ProfileActionType.completeProfile => context.vineColors.accentChipYellow,
       // A brand fill, the same in both appearances, paired as on primary
       // buttons so the label stays legible.
@@ -889,21 +674,58 @@ void _pushAvatarLightbox(
   // (branch) and the lightbox (root) are matched. A PageRoute — not a
   // PopupRoute like showGeneralDialog — is required for the HeroController.
   _runProfileDetached(
-    _awaitProfileResult(
-      Navigator.of(context, rootNavigator: true).push<void>(
-        PageRouteBuilder<void>(
-          opaque: false,
-          barrierColor: VineTheme.transparent,
-          barrierDismissible: true,
-          barrierLabel: context.l10n.profileAvatarLightboxBarrierLabel,
-          pageBuilder: (_, _, _) => lightbox,
-          transitionsBuilder: (context, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
+    _pushAvatarLightboxRoute(
+      context,
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierColor: VineTheme.transparent,
+        barrierDismissible: true,
+        barrierLabel: context.l10n.profileAvatarLightboxBarrierLabel,
+        pageBuilder: (_, _, _) => lightbox,
+        transitionsBuilder: (context, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     ),
     description,
   );
+}
+
+/// Shares lightbox visibility between the header avatar and banner behind it.
+/// The lightbox is pushed on the root navigator, which does not change the
+/// current route of a profile hosted in a shell branch.
+class ProfileAvatarLightboxScope
+    extends InheritedNotifier<ValueNotifier<PageRoute<void>?>> {
+  const ProfileAvatarLightboxScope({
+    required ValueNotifier<PageRoute<void>?> openRoute,
+    required super.child,
+    super.key,
+  }) : super(notifier: openRoute);
+
+  static bool _isOpenOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<ProfileAvatarLightboxScope>()
+          ?.notifier
+          ?.value !=
+      null;
+}
+
+Future<void> _pushAvatarLightboxRoute(
+  BuildContext context,
+  PageRoute<void> route,
+) async {
+  final scope = context
+      .getElementForInheritedWidgetOfExactType<ProfileAvatarLightboxScope>();
+  final openRoute = (scope?.widget as ProfileAvatarLightboxScope?)?.notifier;
+  final popped = Navigator.of(context, rootNavigator: true).push<void>(route);
+  openRoute?.value = route;
+  await popped;
+  if (openRoute == null) return;
+
+  // The blurred backdrop stays on screen through the reverse transition.
+  await route.completed;
+  if (scope!.mounted && identical(openRoute.value, route)) {
+    openRoute.value = null;
+  }
 }
 
 class _AvatarLightbox extends StatelessWidget {

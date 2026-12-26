@@ -1,8 +1,7 @@
 // ABOUTME: Tests for FeatureFlagScreen settings and management interface
 // ABOUTME: Validates screen behavior, flag toggling, and override indicators
 
-import 'dart:ui' show Tristate;
-
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +60,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('lists no Video Replies, Profile Monetization Links or '
+        'Enhanced Analytics flag', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(buildSubject(isDeveloperMode: true));
+      await initializeFeatureFlags(tester);
+
+      expect(
+        find.text(FeatureFlag.blueskyPublishing.displayName),
+        findsOneWidget,
+      );
+      expect(find.text('Enhanced Analytics'), findsNothing);
+      expect(find.text('Video Replies'), findsNothing);
+      expect(find.text('Profile Monetization Links'), findsNothing);
+    });
+
     testWidgets('constrains menu content width on wide screens', (
       tester,
     ) async {
@@ -88,7 +108,7 @@ void main() {
       await initializeFeatureFlags(tester);
 
       expect(
-        find.text(FeatureFlag.enhancedAnalytics.displayName),
+        find.text(FeatureFlag.blueskyPublishing.displayName),
         findsOneWidget,
       );
       expect(
@@ -105,7 +125,7 @@ void main() {
       // The E2E flow both taps this anchor and reads its on/off state back,
       // so asserting the identifier merely exists is not enough: the node it
       // resolves to has to carry the tap action and the toggled flag. An
-      // identifier stranded on a wrapper above Card's own semantics boundary
+      // identifier stranded on a wrapper above the row's own semantics boundary
       // satisfies `findsOneWidget` and neither of those.
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1;
@@ -121,8 +141,15 @@ void main() {
       expect(anchor, findsOneWidget);
 
       expect(
-        tester.getSemantics(anchor).flagsCollection.isToggled,
-        Tristate.isFalse,
+        tester.getSemantics(anchor),
+        isSemantics(
+          label:
+              '${FeatureFlag.accountSwitching.displayName}\n'
+              '${FeatureFlag.accountSwitching.description}',
+          hasTapAction: true,
+          hasToggledState: true,
+          isToggled: false,
+        ),
       );
 
       await tester.tap(anchor);
@@ -133,8 +160,8 @@ void main() {
             mockPrefs.setBool('ff_${FeatureFlag.accountSwitching.name}', true),
       ).called(1);
       expect(
-        tester.getSemantics(anchor).flagsCollection.isToggled,
-        Tristate.isTrue,
+        tester.getSemantics(anchor),
+        isSemantics(hasToggledState: true, isToggled: true),
       );
     });
 
@@ -150,7 +177,7 @@ void main() {
       await initializeFeatureFlags(tester);
 
       expect(
-        find.text(FeatureFlag.enhancedAnalytics.displayName),
+        find.text(FeatureFlag.blueskyPublishing.displayName),
         findsOneWidget,
       );
       expect(
@@ -159,6 +186,28 @@ void main() {
       );
       expect(find.text(FeatureFlag.feedTuning.displayName), findsOneWidget);
       expect(find.text(FeatureFlag.groupMessages.displayName), findsOneWidget);
+    });
+
+    testWidgets('does not list Short Links as an experiment', (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(buildSubject(isDeveloperMode: true));
+      await initializeFeatureFlags(tester);
+
+      // Devices may still hold an ff_shortLinksSharing override, which a
+      // re-added flag of that name would bring back.
+      expect(
+        FeatureFlag.values.map((flag) => flag.name),
+        isNot(contains('shortLinksSharing')),
+      );
+      expect(
+        find.text(FeatureFlag.blueskyPublishing.displayName),
+        findsOneWidget,
+      );
+      expect(find.text('Short Links'), findsNothing);
     });
 
     testWidgets('should show app bar with title', (tester) async {
@@ -212,9 +261,9 @@ void main() {
 
     testWidgets('should show override indicators', (tester) async {
       // Set up one flag as having user override
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -236,11 +285,11 @@ void main() {
       await service.initialize();
       await tester.pumpAndSettle();
 
-      // Find the switch for enhancedAnalytics specifically
+      // Find the switch for blueskyPublishing specifically
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Enhanced Analytics'),
-          matching: find.byType(Card),
+          of: find.text('Bluesky Publishing'),
+          matching: find.byType(DivineSwitchTile),
         ),
         matching: find.byType(Switch),
       );
@@ -293,9 +342,9 @@ void main() {
 
     testWidgets('should handle individual flag reset', (tester) async {
       // Set up a flag with user override
-      when(() => mockPrefs.getBool('ff_enhancedAnalytics')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_enhancedAnalytics'),
+        () => mockPrefs.containsKey('ff_blueskyPublishing'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -327,7 +376,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      verify(() => mockPrefs.remove('ff_enhancedAnalytics')).called(1);
+      verify(() => mockPrefs.remove('ff_blueskyPublishing')).called(1);
     });
 
     testWidgets('should be scrollable with many flags', (tester) async {

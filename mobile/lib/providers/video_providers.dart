@@ -8,7 +8,7 @@ import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart' show TableUpdateQuery, UpdateKind;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show Notifier, NotifierProvider, Provider;
+    show Notifier, NotifierProvider, Provider, ProviderListenableSelect;
 import 'package:image_picker/image_picker.dart';
 import 'package:likes_repository/likes_repository.dart';
 import 'package:openvine/blocs/gallery_clip_import/gallery_clip_import_cubit.dart';
@@ -27,6 +27,7 @@ import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -42,14 +43,17 @@ import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/services/audio_reuse_consent_resolver.dart';
-import 'package:openvine/services/auth_service.dart' show AuthState;
+import 'package:openvine/services/auth_service.dart'
+    show AuthService, AuthState;
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
+import 'package:openvine/services/dm_audio_fetcher.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
@@ -59,11 +63,13 @@ import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/event_api_client.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/feed_unavailability_gate.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/published_event_local_echo.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/share_recents_store.dart';
 import 'package:openvine/services/subscribed_list_video_cache.dart';
 import 'package:openvine/services/subscription_manager.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
@@ -78,6 +84,8 @@ import 'package:openvine/services/video_sharing_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/services/view_event_publisher.dart';
+import 'package:openvine/utils/video_update_stream.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -160,6 +168,7 @@ SeenVideosService seenVideosService(Ref ref) {
     db = null;
   }
   final service = SeenVideosService(
+    saveDebounceDuration: SeenVideosService.productionSaveDebounceDuration,
     database: db,
     performanceMonitor: ref.watch(performanceMonitoringServiceProvider),
   );
@@ -255,9 +264,7 @@ VideoEventService videoEventService(Ref ref) {
   service.setBlocklistRepository(blocklistRepository);
   service.setLikesRepository(likesRepository);
   service.setContentFilterService(ref.watch(contentFilterServiceProvider));
-  service.setCurrentUserPubkeyProvider(
-    () => authService.currentPublicKeyHex ?? nostrService.publicKey,
-  );
+  service.setCurrentUserPubkeyProvider(() => _signedInViewer(ref, authService));
   service.setModerationLabelService(moderationLabelService);
   service.setDivineHostFilterService(divineHostFilterService);
   service.setProvenanceFilterService(provenanceFilterService);
@@ -285,7 +292,8 @@ VideoEventService videoEventService(Ref ref) {
   // Teach the OG Viner badge cache from every video that flows through the
   // service. The cache filters internally (only videos funnelcake marks
   // `isVerifiedArchive` contribute pubkeys), so it's safe to feed it every
-  // batch — popular, new, classics, profile, hashtag, search, anything.
+  // batch: popular, new, classics, profile, hashtag. Search results never pass
+  // through filterVideoList, so the search results page teaches the cache.
   final ogVinerCache = ref.read(ogVinerCacheServiceProvider);
   final disposeObserver = service.addVideoObserver(
     (videos) => unawaited(ogVinerCache.learnFromVideos(videos)),
@@ -307,8 +315,9 @@ VideoEventPublisher videoEventPublisher(Ref ref) {
   final profileRepository = ref.watch(profileRepositoryProvider);
   final profileStatsDao = ref.watch(databaseProvider).profileStatsDao;
   final savedSoundsService = ref.watch(savedSoundsServiceProvider);
+  final videosRepository = ref.watch(videosRepositoryProvider);
   final consentResolver = AudioReuseConsentResolver(
-    videosRepository: ref.watch(videosRepositoryProvider),
+    videosRepository: videosRepository,
   );
 
   // REST-first publish: POST the signed event to {eventPublishBaseUrl}/api/events with
@@ -351,6 +360,14 @@ VideoEventPublisher videoEventPublisher(Ref ref) {
     publishedEventLocalEcho: PublishedEventLocalEcho(
       (event) => ref.read(videoLocalStorageProvider).saveEventsBatch([event]),
     ),
+    // The watch above already rebuilds this provider with the repository, so
+    // hand over that instance. Reading `ref` here would throw for a publish
+    // still in flight on the instance that rebuild replaced.
+    videosRepositoryGetter: () => videosRepository,
+    // ref.read at call time, not watch, for the same reason as
+    // soundSyncRepositoryGetter: this keepAlive provider must not rebuild.
+    rsvpRepositoryGetter: () => ref.read(rsvpRepositoryProvider),
+    appVersion: ref.watch(appVersionProvider),
   );
 }
 
@@ -451,6 +468,31 @@ SubscribedListVideoCache? subscribedListVideoCache(Ref ref) {
   return cache;
 }
 
+final shareRecentsStoreProvider = Provider<ShareRecentsStore>((ref) {
+  return ShareRecentsStore(
+    ref.watch(sharedPreferencesProvider),
+    loadProfiles: (keys) async =>
+        await ref
+            .read(profileReadRepositoryProvider)
+            ?.getCachedProfiles(pubkeys: keys) ??
+        [],
+  );
+});
+
+final shareRecentsWarmProvider = Provider<void>((ref) {
+  final owner = ref.watch(nostrSessionProvider.select((state) => state.pubkey));
+  if (owner == null ||
+      owner.isEmpty ||
+      ref.watch(profileReadRepositoryProvider) == null) {
+    return;
+  }
+  runProviderDetached(
+    ref.watch(shareRecentsStoreProvider).warm(owner),
+    'warm local share recents',
+    logName: 'ShareRecentsStore',
+  );
+});
+
 /// Video sharing service
 ///
 /// Returns `null` until an identity is known, because it is built from
@@ -475,7 +517,7 @@ VideoSharingService? videoSharingService(Ref ref) {
 
   return VideoSharingService(
     authService: authService,
-    profileRepository: profileRepository,
+    recentsStore: ref.watch(shareRecentsStoreProvider),
     dmRepository: dmRepository,
     shortLinkClient: ref.watch(shortLinkClientProvider),
   );
@@ -539,6 +581,13 @@ final videoDmOutboxProvider = Provider<VideoDmOutbox>((ref) {
   final outbox = VideoDmOutbox(
     sendService: () => ref.read(dmVideoSendServiceProvider),
     isAccountCurrent: ownsSession,
+    onGroupVideoSent: () => ref.read(reportQuestActionProvider)(
+      QuestAppAction.videoSharedToGroup,
+    ),
+    keepSentPreview: (messageId, frame) async {
+      if (!ownsSession()) return null;
+      return ref.read(dmVideoStoreProvider)?.keepSentPreview(messageId, frame);
+    },
     waitUntilReady: waitUntilReady,
     clipVerifier: () => ref.read(clipProvenanceVerifierProvider),
     signOwnRecordings: NativeProofModeService.signOwnRecordings,
@@ -585,9 +634,11 @@ final dmVideoStoreProvider = Provider<DmVideoStore?>((ref) {
   final owner = ref.watch(currentAccountIdProvider);
   if (owner == null || owner.isEmpty) return null;
   final db = ref.watch(databaseProvider);
+  final decryptor = ref.watch(dmVideoDecryptorProvider);
   final store = DmVideoStore(
     ownerPubkey: owner,
-    fetchVideo: ref.watch(dmVideoDecryptorProvider).decrypt,
+    fetchVideo: decryptor.decrypt,
+    fetchAudio: dmAudioFetcherFor(decryptor),
     isMessageGone: dmVideoMessageGone(db, owner),
     isConversationRemoved: dmVideoConversationRemoved(db, owner),
     findMessageLocation: (messageId) async {
@@ -842,20 +893,37 @@ VideoEventResolver videoEventResolver(Ref ref) {
 /// Service that orchestrates the video-metadata-edit republish flow.
 @riverpod
 VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
+  final nostrClient = ref.watch(nostrServiceProvider);
+  final flashCheckService = ref.watch(flashCheckServiceProvider);
+  final profileRepository = ref.watch(profileRepositoryProvider);
   return VideoMetadataUpdateService(
     authService: ref.watch(authServiceProvider),
     blossomService: ref.watch(blossomUploadServiceProvider),
     relayPublisher: SignedEventRelayPublisher(
-      nostrClient: ref.watch(nostrServiceProvider),
+      nostrClient: nostrClient,
       trustedRelayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
     ),
     personalEventCache: ref.watch(personalEventCacheServiceProvider),
     videoEventService: ref.watch(videoEventServiceProvider),
+    readLatestRevision: ref
+        .watch(videosRepositoryProvider)
+        .fetchLatestVideoRevision,
     collaboratorInviteService: CollaboratorInviteService(
       dmRepository: ref.watch(dmRepositoryProvider),
       l10n: currentAppL10n(ref.read(sharedPreferencesProvider)),
     ),
     liveActivity: ref.watch(postLiveActivityRepositoryProvider),
+    mentionResolutionService: profileRepository == null
+        ? null
+        : MentionResolutionService(profileRepository: profileRepository),
+    checkPublishedVideoFlashes: (video) async {
+      final videoUrl = video.videoUrl;
+      if (videoUrl == null || videoUrl.isEmpty) return null;
+      return flashCheckService.checkPublishedVideo(
+        videoUrl: videoUrl,
+        cacheKey: video.id,
+      );
+    },
   );
 }
 
@@ -878,6 +946,7 @@ Future<BrokenVideoTracker> brokenVideoTracker(Ref ref) async {
   ref.watch(currentAuthStateProvider);
   final ownerPubkey = ref.watch(authServiceProvider).currentPublicKeyHex;
   final tracker = BrokenVideoTracker(ownerPubkey: ownerPubkey);
+  ref.onDispose(tracker.dispose);
   await tracker.initialize();
   return tracker;
 }
@@ -925,6 +994,7 @@ Future<DeadMediaFeedGuard> deadMediaFeedGuard(Ref ref) async {
 @Riverpod(keepAlive: true)
 FeedUnavailabilityGate feedUnavailabilityGate(Ref ref) {
   final gate = FeedUnavailabilityGate();
+  ref.onDispose(gate.dispose);
   ref.listen(videoEventServiceProvider, (_, next) {
     gate.attachVideoEventService(next);
   }, fireImmediately: true);
@@ -950,15 +1020,28 @@ VideoLocalStorage videoLocalStorage(Ref ref) {
   return DbVideoLocalStorage(dao: db.nostrEventsDao);
 }
 
+/// The signed-in account, for a filter that runs per video after [ref]'s
+/// provider may have rebuilt.
+///
+/// The session knows the account before the client's key cache fills
+/// (#8321). A replaced provider's Ref can no longer read it, but a feed that
+/// captured the old instance keeps using it: signer readiness alone rebuilds
+/// this provider for the same account. Those reads fall back to the auth
+/// service's live identity, so the owner keeps the owner's exemptions.
+String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
+    ? ref.read(nostrSessionProvider).signedInPubkey
+    : authService.currentPublicKeyHex;
+
 /// Provider for VideosRepository instance
 ///
 /// Creates a VideosRepository for loading video feeds with pagination.
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, or Divine-host filter preferences change. The version providers
-/// act as rebuild triggers since the underlying services are long-lived
-/// ChangeNotifiers that don't themselves cause provider invalidation.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -969,11 +1052,12 @@ VideoLocalStorage videoLocalStorage(Ref ref) {
 @Riverpod(keepAlive: true)
 VideosRepository videosRepository(Ref ref) {
   // Watch version providers to trigger rebuild on preference changes.
-  // These increment when ContentFilterService or FeedAspectRatioPreference
+  // These increment when a filter service or FeedAspectRatioPreference
   // notifies, ensuring a fresh repository (with empty InMemoryFeedCache)
   // is created after any filter toggle.
   ref.watch(contentFilterVersionProvider);
   ref.watch(divineHostFilterVersionProvider);
+  ref.watch(videoProvenanceFilterVersionProvider);
 
   final nostrClient = ref.watch(nostrServiceProvider);
   final authService = ref.watch(authServiceProvider);
@@ -984,8 +1068,11 @@ VideosRepository videosRepository(Ref ref) {
   final seenVideosService = ref.watch(seenVideosServiceProvider);
   final clientSeenFilteringEnabled = () {
     try {
-      final flagService = ref.watch(featureFlagServiceProvider);
-      return flagService.isEnabled(FeatureFlag.clientSeenFiltering);
+      // The service keeps its identity when flags change. Watch the resolved
+      // flag so toggling it replaces this repository and its feed cache.
+      return ref.watch(
+        isFeatureEnabledProvider(FeatureFlag.clientSeenFiltering),
+      );
     } catch (_) {
       return true;
     }
@@ -1002,8 +1089,7 @@ VideosRepository videosRepository(Ref ref) {
   final nsfwFilter = createNsfwFilter(
     contentFilterService,
     moderationLabelService: moderationLabelService,
-    viewerPubkey: () =>
-        authService.currentPublicKeyHex ?? nostrClient.publicKey,
+    viewerPubkey: () => _signedInViewer(ref, authService),
   );
 
   final repository = VideosRepository(
@@ -1012,24 +1098,28 @@ VideosRepository videosRepository(Ref ref) {
     blockFilter: createBlockedAuthorFilter(ref),
     deletedFilter: videoEventService.isVideoEventKnownDeleted,
     removedVideoIds: videoEventService.removedVideoIds,
+    replacedVideos: videoUpdatesOf(videoEventService),
     contentFilter: (video) =>
         nsfwFilter(video) ||
         VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
           video,
           divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
           verifiedOnly: provenanceFilterService.showVerifiedOnly,
-          viewerPubkey:
-              authService.currentPublicKeyHex ?? nostrClient.publicKey,
+          viewerPubkey: _signedInViewer(ref, authService),
         ),
     feedShapeFilter: feedAspectRatioPreference.shouldHideVideo,
     warningLabelsResolver: createNsfwWarnLabels(
       contentFilterService,
       moderationLabelService: moderationLabelService,
-      viewerPubkey: () =>
-          authService.currentPublicKeyHex ?? nostrClient.publicKey,
+      viewerPubkey: () => _signedInViewer(ref, authService),
     ),
     funnelcakeApiClient: funnelcakeClient,
-    classicRecommendationsEnabled: ref.watch(adaptiveClassicsEnabledProvider),
+    // The build switch is fixed for the process; the account gate is read per
+    // request so resolving protected-minor status never rebuilds this
+    // repository (and resets its feeds) after cold start.
+    classicRecommendationsEnabled: adaptiveClassicsEnabled,
+    classicRecommendationsAllowed: () =>
+        ref.mounted && ref.read(adaptiveClassicsEnabledProvider),
     // These run per read, after this provider may have rebuilt. A replaced
     // repository's Ref can no longer read providers, so it reports no viewer
     // and a context that never matches: its reads end as superseded.
@@ -1046,12 +1136,12 @@ VideosRepository videosRepository(Ref ref) {
       return (analytics, analytics.privacyGeneration);
     },
     inMemoryFeedCache: InMemoryFeedCache(),
-    viewerPubkey: () =>
-        authService.currentPublicKeyHex ?? nostrClient.publicKey,
+    viewerPubkey: () => _signedInViewer(ref, authService),
     seenVideoLookup: clientSeenFilteringEnabled
         ? SeenVideoLookup(
             wasSeenRecently: seenVideosService.wasSeenRecently,
             initialize: seenVideosService.initializeForFeed,
+            initializePage: seenVideosService.initializeForFeed,
           )
         : null,
   );
@@ -1285,6 +1375,7 @@ RepostsRepository repostsRepository(Ref ref) {
 
   final repository = RepostsRepository(
     nostrClient: nostrClient,
+    funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     localStorage: localStorage,
     blockFilter: createBlockedAuthorFilter(ref),
     errorReporter: (error, stackTrace, {required site}) {

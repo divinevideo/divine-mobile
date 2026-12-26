@@ -92,6 +92,15 @@ void main() {
                     'previewHandlesTransform': true,
                   },
               };
+            case 'setSlowMotionFrameRate':
+              final frameRate = args?['frameRate'] as int?;
+              return {
+                'isInitialized': true,
+                'lens': 'back',
+                'textureId': 1,
+                'slowMotionFrameRates': [60, 120],
+                'slowMotionFrameRate': ?frameRate,
+              };
             case 'startRecording':
               return null;
             case 'stopRecording':
@@ -235,6 +244,149 @@ void main() {
       expect(result, isTrue);
     });
 
+    test('setPictureSettings sends the settings and reads the state', () async {
+      Map<dynamic, dynamic>? sentArgs;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'setPictureSettings') {
+              sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+              return {
+                'isInitialized': true,
+                'pictureSettings': {
+                  'exposureOffset': 0.5,
+                  'isExposureLocked': true,
+                  'whiteBalanceMode': 'daylight',
+                },
+                'minExposureOffset': -2.0,
+                'maxExposureOffset': 2.0,
+                'exposureOffsetStep': 0.5,
+                'isExposureLockSupported': true,
+                'availableWhiteBalanceModes': ['auto', 'daylight'],
+              };
+            }
+            return null;
+          });
+
+      const settings = CameraPictureSettings(
+        exposureOffset: 0.6,
+        isExposureLocked: true,
+        whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+      );
+      final state = await platform.setPictureSettings(settings);
+
+      expect(sentArgs, settings.toMap());
+      expect(
+        state?.pictureSettings,
+        const CameraPictureSettings(
+          exposureOffset: 0.5,
+          isExposureLocked: true,
+          whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+        ),
+      );
+      expect(state?.pictureCapabilities.isExposureOffsetSupported, isTrue);
+      expect(state?.pictureCapabilities.availableWhiteBalanceModes, const [
+        DivineWhiteBalanceMode.auto,
+        DivineWhiteBalanceMode.daylight,
+      ]);
+    });
+
+    test(
+      'setLowLightBoostEnabled sends the choice and reads the state',
+      () async {
+        Map<dynamic, dynamic>? sentArgs;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (methodCall) async {
+              if (methodCall.method == 'setLowLightBoostEnabled') {
+                sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+                return {
+                  'isInitialized': true,
+                  'isLowLightBoostSupported': true,
+                };
+              }
+              return null;
+            });
+
+        final state = await platform.setLowLightBoostEnabled(enabled: true);
+
+        expect(sentArgs, {'enabled': true});
+        expect(state?.pictureCapabilities.isLowLightBoostSupported, isTrue);
+      },
+    );
+
+    test('getAudioInputs reads the microphones it knows', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'getAudioInputs') {
+              return [
+                {'id': 'builtIn', 'name': '', 'type': 'builtIn'},
+                {'id': 'car', 'name': 'Car', 'type': 'carAudio'},
+                {'id': 'bluetooth', 'name': 'Buds', 'type': 'bluetooth'},
+              ];
+            }
+            return null;
+          });
+
+      expect(await platform.getAudioInputs(), const [
+        CameraAudioInput(
+          id: 'builtIn',
+          name: '',
+          type: DivineAudioInputType.builtIn,
+        ),
+        CameraAudioInput(
+          id: 'bluetooth',
+          name: 'Buds',
+          type: DivineAudioInputType.bluetooth,
+        ),
+      ]);
+    });
+
+    test('getAudioInputs is empty when the platform lists none', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.getAudioInputs(), isEmpty);
+    });
+
+    test('setAudioInput sends the chosen id', () async {
+      Map<dynamic, dynamic>? sentArgs;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'setAudioInput') {
+              sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+              return true;
+            }
+            return null;
+          });
+
+      expect(await platform.setAudioInput('usb'), isTrue);
+      expect(sentArgs, {'id': 'usb'});
+    });
+
+    test('setAudioInput reads no answer as not applied', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.setAudioInput(null), isFalse);
+    });
+
+    test('setLowLightBoostEnabled returns null without a camera', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.setLowLightBoostEnabled(enabled: false), isNull);
+    });
+
+    test('setPictureSettings returns null when nothing applied', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      final state = await platform.setPictureSettings(
+        const CameraPictureSettings(),
+      );
+
+      expect(state, isNull);
+    });
+
     test('setExposurePoint returns true', () async {
       final result = await platform.setExposurePoint(const Offset(0.3, 0.7));
 
@@ -279,6 +431,20 @@ void main() {
 
       expect(state.isDualCameraEnabled, isFalse);
       expect(state.secondaryCamera, isNull);
+    });
+
+    test('setSlowMotionFrameRate sends the rate and parses it', () async {
+      final state = await platform.setSlowMotionFrameRate(120);
+
+      expect(state.slowMotionFrameRates, equals([60, 120]));
+      expect(state.slowMotionFrameRate, equals(120));
+    });
+
+    test('setSlowMotionFrameRate off reports no rate', () async {
+      final state = await platform.setSlowMotionFrameRate(null);
+
+      expect(state.isSlowMotionEnabled, isFalse);
+      expect(state.isSlowMotionSupported, isTrue);
     });
 
     test('switchCamera returns updated CameraState', () async {
@@ -613,6 +779,22 @@ void main() {
             (e) => e.code,
             'code',
             'DUAL_CAMERA_FAILED',
+          ),
+        ),
+      );
+    });
+
+    test('setSlowMotionFrameRate throws when result is null', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      await expectLater(
+        platform.setSlowMotionFrameRate(120),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'SLOW_MOTION_FAILED',
           ),
         ),
       );
@@ -1020,6 +1202,85 @@ void main() {
 
     test('ignores a call with null arguments without throwing', () async {
       await expectLater(dispatchNativeLog(null), completes);
+    });
+  });
+
+  group('MethodChannelDivineCamera gravityUpdates', () {
+    const gravityChannel = EventChannel('divine_camera/gravity');
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(gravityChannel, null);
+    });
+
+    test('maps each [x, y, z] event to a $DeviceGravity', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            gravityChannel,
+            MockStreamHandler.inline(
+              onListen: (_, events) {
+                events
+                  ..success([0.0, -1.0, 0.0])
+                  ..success([0.5, -0.5, 0.7])
+                  ..endOfStream();
+              },
+            ),
+          );
+
+      final readings = await MethodChannelDivineCamera()
+          .gravityUpdates()
+          .toList();
+
+      expect(readings, [
+        const DeviceGravity(x: 0, y: -1, z: 0),
+        const DeviceGravity(x: 0.5, y: -0.5, z: 0.7),
+      ]);
+    });
+
+    test(
+      'keeps a new listener fed when an old one stops after it starts',
+      () async {
+        // The recorder rebuilds its preview on every camera rebuild: the new
+        // level listens before the old one is disposed.
+        late MockStreamHandlerEventSink sink;
+        var cancels = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockStreamHandler(
+              gravityChannel,
+              MockStreamHandler.inline(
+                onListen: (_, events) => sink = events,
+                onCancel: (_) => cancels++,
+              ),
+            );
+        final platform = MethodChannelDivineCamera();
+        final old = platform.gravityUpdates().listen((_) {});
+        final received = <DeviceGravity>[];
+        final current = platform.gravityUpdates().listen(received.add);
+        await pumpEventQueue();
+
+        await old.cancel();
+        sink.success([0.0, -1.0, 0.0]);
+        await pumpEventQueue();
+
+        expect(cancels, 0);
+        expect(received, [const DeviceGravity(x: 0, y: -1, z: 0)]);
+        await current.cancel();
+      },
+    );
+
+    test('reports a missing sensor as an error', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            gravityChannel,
+            MockStreamHandler.inline(
+              onListen: (_, events) => events.error(code: 'unavailable'),
+            ),
+          );
+
+      await expectLater(
+        MethodChannelDivineCamera().gravityUpdates(),
+        emitsError(isA<PlatformException>()),
+      );
     });
   });
 }

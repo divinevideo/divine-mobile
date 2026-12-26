@@ -37,4 +37,7 @@ const Map<ContentLabel, ContentFilterPreference> contentFilterDefaults = {
   ContentLabel.flashingLights: ContentFilterPreference.warn,
   ContentLabel.spoiler: ContentFilterPreference.warn,
   ContentLabel.misleading: ContentFilterPreference.warn,
+  // Sensitive Content: Divine's catch-all label, and what a creator warning
+  // with no reason records (NIP-36 makes the reason optional).
+  ContentLabel.other: ContentFilterPreference.warn,
 };

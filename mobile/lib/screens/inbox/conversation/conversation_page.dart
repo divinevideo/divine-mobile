@@ -6,22 +6,27 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/conversation/collaborator_invite_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_refile_cubit.dart';
+import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
+import 'package:openvine/router/route_arrival.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/email_confirmation/email_confirmation_gate.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Conversation detail page (single DM thread).
@@ -34,6 +39,7 @@ class ConversationPage extends ConsumerWidget {
     required this.conversationId,
     required this.participantPubkeys,
     this.subject,
+    this.messageId,
     super.key,
   });
 
@@ -49,6 +55,7 @@ class ConversationPage extends ConsumerWidget {
 
   /// Subject carried from an inbox row to avoid a second read before render.
   final String? subject;
+  final String? messageId;
 
   /// Route name for this screen.
   static const routeName = 'conversation';
@@ -108,19 +115,28 @@ class ConversationPage extends ConsumerWidget {
         );
         return cubit;
       },
-      child: _ConversationPageContent(
-        conversationId: conversationId,
-        subject: subject,
+      child: EmailConfirmationGate(
+        standalone: true,
+        child: _ConversationPageContent(
+          conversationId: conversationId,
+          subject: subject,
+          messageId: messageId,
+        ),
       ),
     );
   }
 }
 
 class _ConversationPageContent extends ConsumerWidget {
-  const _ConversationPageContent({required this.conversationId, this.subject});
+  const _ConversationPageContent({
+    required this.conversationId,
+    this.subject,
+    this.messageId,
+  });
 
   final String conversationId;
   final String? subject;
+  final String? messageId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -130,7 +146,8 @@ class _ConversationPageContent extends ConsumerWidget {
     >(
       builder: (context, state) {
         return switch (state.status) {
-          ConversationParticipantsStatus.denied => const _DeniedConversation(),
+          ConversationParticipantsStatus.denied =>
+            const DeniedConversationRedirect(),
           ConversationParticipantsStatus.loading => const Scaffold(
             body: Center(child: DivineCircularProgressIndicator()),
           ),
@@ -138,6 +155,7 @@ class _ConversationPageContent extends ConsumerWidget {
             conversationId: conversationId,
             participantPubkeys: state.participantPubkeys,
             subject: subject,
+            messageId: messageId,
           ),
         };
       },
@@ -147,24 +165,14 @@ class _ConversationPageContent extends ConsumerWidget {
 
 /// Bounces a DM-restricted user back to the inbox, where the filtered
 /// conversation list still reaches anything they may access (#176).
-class _DeniedConversation extends StatefulWidget {
-  const _DeniedConversation();
+class DeniedConversationRedirect extends StatelessWidget {
+  const DeniedConversationRedirect({super.key});
 
   @override
-  State<_DeniedConversation> createState() => _DeniedConversationState();
-}
-
-class _DeniedConversationState extends State<_DeniedConversation> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(InboxPage.path);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: SizedBox.shrink());
+  Widget build(BuildContext context) => const RouteArrivalRedirect(
+    location: InboxPage.path,
+    child: Scaffold(body: SizedBox.shrink()),
+  );
 }
 
 class _ConversationBlocScope extends ConsumerWidget {
@@ -172,11 +180,13 @@ class _ConversationBlocScope extends ConsumerWidget {
     required this.conversationId,
     required this.participantPubkeys,
     this.subject,
+    this.messageId,
   });
 
   final String conversationId;
   final List<String> participantPubkeys;
   final String? subject;
+  final String? messageId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -190,8 +200,11 @@ class _ConversationBlocScope extends ConsumerWidget {
     final confirmationRepository = ref.watch(
       collaboratorConfirmationRepositoryProvider,
     );
+    final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final authService = ref.watch(authServiceProvider);
     final currentPubkey = authService.currentPublicKeyHex ?? '';
+    // A send can be queued after this route closes, and still counts.
+    final creditQuest = ref.read(startQuestActionProvider)();
 
     return MultiBlocProvider(
       providers: [
@@ -218,6 +231,9 @@ class _ConversationBlocScope extends ConsumerWidget {
             dmRepository: dmRepository,
             conversationId: conversationId,
             videoOutbox: videoOutbox,
+            onMessageSent: () => creditQuest(QuestAppAction.messageSent),
+            onGroupChatCreated: () =>
+                creditQuest(QuestAppAction.groupChatCreated),
           )..add(const ConversationStarted()),
         ),
         // Qualifies the empty state: `watchMessages` is a local DB stream, so
@@ -275,11 +291,33 @@ class _ConversationBlocScope extends ConsumerWidget {
             conversationId: conversationId,
           ),
         ),
+        // Leave group from the "…" sheet. Same identity-keying as
+        // ConversationBloc: a stale repository would remove the thread from
+        // the previous account's inbox.
+        BlocProvider<ConversationActionsCubit>(
+          key: ValueKey((dmRepository, blocklistRepository, currentPubkey)),
+          create: (_) => ConversationActionsCubit(
+            dmRepository: dmRepository,
+            contentBlocklistRepository: blocklistRepository,
+            currentUserPubkey: currentPubkey,
+          ),
+        ),
       ],
-      child: _FollowRefiledMessages(
-        child: ConversationView(
-          participantPubkeys: participantPubkeys,
-          subject: subject,
+      child: BlocListener<ConversationBloc, ConversationState>(
+        listenWhen: (previous, current) =>
+            previous.status != current.status &&
+            current.status == ConversationStatus.loaded,
+        // Tells a chat that is slow to load from an app that hangs.
+        listener: (_, _) => ref
+            .read(screenAnalyticsServiceProvider)
+            .markDataLoaded(ConversationPage.routeName),
+        child: _FollowRefiledMessages(
+          child: ConversationView(
+            conversationId: conversationId,
+            participantPubkeys: participantPubkeys,
+            subject: subject,
+            messageId: messageId,
+          ),
         ),
       ),
     );
@@ -311,17 +349,19 @@ class _FollowRefiledMessagesState extends State<_FollowRefiledMessages> {
       (ConversationRefileCubit cubit) => cubit.state,
     );
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
-    if (movedTo.isNotEmpty && isCurrent && !_followed) {
-      _followed = true;
+    if (movedTo.length == 1 && isCurrent && !_followed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (movedTo.length == 1) {
-          ConversationRouteData(id: movedTo.single).pushReplacement(context);
-        } else {
-          context.go(InboxPage.path);
+        if (!mounted || _followed || ModalRoute.isCurrentOf(context) == false) {
+          return;
         }
+        _followed = true;
+        ConversationRouteData(id: movedTo.single).pushReplacement(context);
       });
     }
-    return widget.child;
+    return RouteArrivalRedirect(
+      enabled: movedTo.length > 1 && !_followed,
+      location: InboxPage.path,
+      child: widget.child,
+    );
   }
 }

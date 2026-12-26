@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [ -z "${RELEASE_EXPECTED_SHA:-}" ]; then
-  echo 'Direct Codemagic native starts are unsupported: start iOS TestFlight Release or Android Store Release in GitHub Actions on main so scoped credentials refresh.' >&2
+  echo 'Missing GitHub release source. In Codemagic choose Start new build on main, then Start iOS TestFlight Release, Start Android Store Release, or Start macOS TestFlight Release. Retrying an automated worker cannot refresh credentials.' >&2
   exit 1
 fi
 head_sha=$(git rev-parse HEAD)

@@ -128,18 +128,17 @@ class CuratedDefaultPublicationAuthority {
         CuratedListConverter.isEncryptedItemPayload(event.content)) {
       return;
     }
-    final tags = items.status == UnsealItemTagsStatus.unsealed
-        ? items.tags
-        : event.tags
-              .where(
-                (tag) => tag.isNotEmpty && (tag[0] == 'e' || tag[0] == 'a'),
-              )
-              .toList();
-    if (!_fullyKnownItems(tags)) return;
+    final isSealed = items.status == UnsealItemTagsStatus.unsealed;
+    if (!CuratedListConverter.hasFullyKnownItemTags(
+      isSealed ? items.tags : event.tags,
+      isSealed: isSealed,
+    )) {
+      return;
+    }
     final decoded = CuratedListConverter.fromEvent(
       event,
       privateTags: items.tags,
-      isPrivateEvent: items.status == UnsealItemTagsStatus.unsealed,
+      isPrivateEvent: isSealed,
     );
     if (decoded == null || decoded.pubkey != owner || decoded.id != defaultId) {
       return;
@@ -164,18 +163,6 @@ class CuratedDefaultPublicationAuthority {
       authenticates(event, _currentOwner()) &&
       _decodedBaseline?.nostrEventId == event.id;
 
-  bool _fullyKnownItems(List<List<String>>? tags) =>
-      tags != null &&
-      tags.every(
-        (tag) =>
-            tag.length >= 2 &&
-            ((tag[0] == 'e' && RegExp(r'^[0-9a-f]{64}$').hasMatch(tag[1])) ||
-                (tag[0] == 'a' &&
-                    RegExp(
-                      r'^(34235|34236):[0-9a-f]{64}:.+$',
-                    ).hasMatch(tag[1]))),
-      );
-
   /// Cached event IDs never establish this right by themselves.
   bool canMutate(CuratedList list) =>
       list.id != defaultId ||
@@ -189,23 +176,18 @@ class CuratedDefaultPublicationAuthority {
                   _intent?.value == _value(list.publicationTarget))));
 
   String _value(CuratedList list) {
-    // A public list without a description is published with this content, and
-    // decoding fills the missing description from that content.
-    final target = list.isPublic && list.description == null
-        ? list.copyWith(description: 'Curated video list: ${list.name}')
-        : list;
     return jsonEncode([
-      target.pubkey,
-      target.id,
-      target.isPublic,
-      if (target.isPublic)
-        CuratedListConverter.toEventTags(target)
+      list.pubkey,
+      list.id,
+      list.isPublic,
+      if (list.isPublic)
+        CuratedListConverter.toEventTags(list)
       else
-        CuratedListConverter.toPrivateMetadataTags(target),
-      if (target.isPublic)
-        target.description
+        CuratedListConverter.toPrivateMetadataTags(list),
+      if (list.isPublic)
+        list.description
       else
-        CuratedListConverter.toItemTags(target),
+        CuratedListConverter.toSealedTags(list),
     ]);
   }
 
@@ -220,7 +202,9 @@ class CuratedDefaultPublicationAuthority {
     }
     if (previous.authorScopedId != target.authorScopedId ||
         !canMutate(previous) ||
-        !_fullyKnownItems(CuratedListConverter.toItemTags(target))) {
+        !CuratedListConverter.hasFullyKnownItemTags(
+          CuratedListConverter.toItemTags(target),
+        )) {
       return null;
     }
     final before = _intent;
@@ -306,7 +290,9 @@ class CuratedDefaultPublicationAuthority {
         owner == null ||
         !_owns(owner) ||
         _newestObserved != null ||
-        !_fullyKnownItems(CuratedListConverter.toItemTags(target)) ||
+        !CuratedListConverter.hasFullyKnownItemTags(
+          CuratedListConverter.toItemTags(target),
+        ) ||
         !permit.consumeFor(owner)) {
       return false;
     }

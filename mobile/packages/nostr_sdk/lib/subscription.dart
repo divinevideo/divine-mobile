@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'event.dart';
 import 'filter.dart';
+import 'relay/read_scope.dart';
 import 'utils/hash_util.dart';
 import 'utils/string_util.dart';
 
@@ -43,13 +44,22 @@ class Subscription {
   final String _id;
   final List<Map<String, dynamic>> filters;
   Function onEvent;
+  final ReadScope? readScope;
 
-  /// Callback invoked when EOSE (End of Stored Events) is received from all
-  /// relays for this subscription.
+  /// Callback invoked when EOSE (End of Stored Events) has been received from
+  /// every relay serving this subscription's current REQ.
+  ///
+  /// The first time, the relays that still owe EOSE after another relay sent
+  /// one hold it only while they keep sending this subscription events: once
+  /// they have sent nothing for `RelayPool.subscriptionEoseSettleWindow` and
+  /// their received events have finished verifying, it fires without them.
+  /// After that it fires again only once every relay has sent EOSE since it
+  /// last fired, as after a reconnect replays the REQ everywhere.
   void Function()? onEose;
 
   /// Callback invoked when every relay serving this subscription has ended
-  /// its REQ with a `CLOSED` frame.
+  /// its REQ with a `CLOSED` frame and no relay still connecting or replaying
+  /// subscriptions can take it.
   void Function(String reason)? onClosed;
 
   /// Callback invoked when stored events start arriving again: a relay
@@ -66,9 +76,17 @@ class Subscription {
   /// (EOSE or `CLOSED`), no relay owes the rest of a batch it started, and
   /// every event received so far has been handed to [onEvent].
   ///
-  /// Unlike [onEose], a relay that is not connected does not hold this up.
-  /// See [StoredEventsEnd] for what it reports.
+  /// A relay that drops before starting a batch does not hold this up. A
+  /// silent relay still able to answer, or a relay with an unfinished batch,
+  /// can hold it open.
+  /// [onEose] differs on both: until it first fires, any relay that owes EOSE
+  /// holds it, but only for `RelayPool.subscriptionEoseSettleWindow` of
+  /// silence. See [StoredEventsEnd] for what it reports.
   void Function(StoredEventsEnd end)? onStoredEventsEnd;
+
+  /// Reports current per-relay coverage independently of stored-phase timing.
+  /// Reconnects, AUTH retries and refusals invalidate a prior complete answer.
+  void Function(SubscriptionCoverage coverage)? onCoverageChanged;
 
   /// [filters] parsed once at construction.
   ///
@@ -101,6 +119,8 @@ class Subscription {
     this.onClosed,
     this.onStoredEventsStart,
     this.onStoredEventsEnd,
+    this.onCoverageChanged,
+    this.readScope,
   }) : assert(
          id == null ||
              (id.isNotEmpty && id.length <= nip01MaxSubscriptionIdLength),
@@ -126,7 +146,8 @@ class Subscription {
       json.add(filter);
     }
 
-    return json;
+    final scope = readScope;
+    return scope == null ? json : ScopedReadRequest(json, scope);
   }
 }
 
@@ -156,4 +177,43 @@ class StoredEventsEnd {
   /// withheld. The value is null when a batch held no event matching the
   /// filters, so no stamp bounds what the relay withheld.
   final Map<String, int?> possiblyCappedRelays;
+}
+
+/// What the current held request proves about one relay's stored history.
+enum SubscriptionRelayCoverageState {
+  pending,
+  complete,
+  possiblyCapped,
+  closed,
+  authBlocked,
+  disconnected,
+}
+
+/// Immutable evidence for the request currently held at one relay URL.
+class SubscriptionRelayCoverage {
+  const SubscriptionRelayCoverage({
+    required this.connectionGeneration,
+    required this.requestRevision,
+    required this.state,
+    this.storedEventsComplete = false,
+  });
+
+  final int connectionGeneration;
+  final int requestRevision;
+  final SubscriptionRelayCoverageState state;
+
+  /// Positive evidence: an empty completed answer or valid NIP-67 finish.
+  /// [state] alone can classify a short answer below an advertised upper limit.
+  final bool storedEventsComplete;
+}
+
+/// Immutable current coverage plus the number of events delivered so far.
+class SubscriptionCoverage {
+  SubscriptionCoverage({
+    required this.deliveredEventCount,
+    required Map<String, SubscriptionRelayCoverage> relays,
+  }) : relays = Map.unmodifiable(relays);
+
+  final int deliveredEventCount;
+  final Map<String, SubscriptionRelayCoverage> relays;
 }

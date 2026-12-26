@@ -133,16 +133,21 @@ class RelayListRepository {
   /// stored edits, or conservatively add configured relays when none are
   /// stored; absence from this device's connection pool never implies the user
   /// removed a relay on another client.
+  ///
+  /// The edit belongs to the account resolved when it is made, so a switch
+  /// while an earlier write is queued skips it rather than applying it to the
+  /// next account.
   Future<RelayListPublishResult> publishConfiguredRelayList({
     String? addedRelay,
     String? removedRelay,
   }) {
-    final pubkey = _nostrClient.publicKey;
+    // Started now, awaited in the queue: the write keeps its place in order.
+    final owner = _nostrClient.resolvePublicKey();
     final configured = List<String>.of(_nostrClient.configuredRelays);
     return serializeRelayListWrite(
       _nostrClient,
-      () => _publishConfiguredRelayList(
-        pubkey,
+      () async => _publishConfiguredRelayList(
+        await owner,
         configured,
         addedRelay: addedRelay,
         removedRelay: removedRelay,
@@ -151,14 +156,12 @@ class RelayListRepository {
   }
 
   Future<RelayListPublishResult> _publishConfiguredRelayList(
-    String pubkey,
+    String? pubkey,
     List<String> configured, {
     String? addedRelay,
     String? removedRelay,
   }) async {
-    if (!_nostrClient.hasKeys ||
-        pubkey.isEmpty ||
-        _nostrClient.publicKey != pubkey) {
+    if (pubkey == null || _nostrClient.publicKey != pubkey) {
       return const RelayListPublishResult.skippedNoKeys();
     }
 

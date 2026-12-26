@@ -3,15 +3,20 @@
 
 import 'dart:async';
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iap_repository/iap_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
+import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/auth/secure_account_screen.dart';
 import 'package:openvine/screens/profile_setup/profile_setup.dart';
 import 'package:openvine/screens/settings/account_status_screen.dart';
@@ -19,8 +24,18 @@ import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/services/supporter_repository.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../helpers/go_router.dart';
+import '../../../helpers/test_pubkeys.dart';
+
+class _MockEmailConfirmationCubit extends MockCubit<EmailConfirmationState>
+    implements EmailConfirmationCubit {}
+
+class _SignedOutSession extends NostrSession {
+  @override
+  NostrSessionReadiness build() => const NostrSessionReadiness.signedOut();
+}
 
 void main() {
   group(ProfileActionsSheetContent, () {
@@ -28,6 +43,8 @@ void main() {
       required List<ProfileActionType> actions,
       void Function(ProfileActionType action)? onMaybeLater,
       MockGoRouter? goRouter,
+      EmailConfirmationCubit? emailConfirmationCubit,
+      TextScaler? textScaler,
     }) {
       // The button sits in a nested navigator, like a tab of the app shell,
       // so a sheet shown on the nearest navigator would stay inside it.
@@ -35,6 +52,12 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: textScaler == null
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
           home: Scaffold(
             body: Navigator(
               onGenerateRoute: (_) => MaterialPageRoute<void>(
@@ -55,8 +78,14 @@ void main() {
           ),
         ),
       );
-      if (goRouter == null) return app;
-      return MockGoRouterProvider(goRouter: goRouter, child: app);
+      final scoped = emailConfirmationCubit == null
+          ? app
+          : BlocProvider<EmailConfirmationCubit>.value(
+              value: emailConfirmationCubit,
+              child: app,
+            );
+      if (goRouter == null) return scoped;
+      return MockGoRouterProvider(goRouter: goRouter, child: scoped);
     }
 
     group('presentation', () {
@@ -142,6 +171,12 @@ void main() {
           primaryLabel: l10n.profileCompletePrimaryButton,
           route: ProfileSetupScreen.setupPath,
         ),
+        (
+          action: ProfileActionType.addEmail,
+          title: l10n.emailConfirmationAddEmailTitle,
+          primaryLabel: l10n.emailConfirmationAddEmailButton,
+          route: const ChangeEmailRouteData().location,
+        ),
       ];
 
       for (final destination in destinations) {
@@ -200,6 +235,177 @@ void main() {
         // Sheet should be dismissed
         expect(find.text('Secure Your Account'), findsNothing);
         expect(dismissed, [ProfileActionType.secureAccount]);
+      });
+    });
+
+    group('confirmEmail', () {
+      late _MockEmailConfirmationCubit emailConfirmationCubit;
+      const account =
+          'a3c1e0b6f7d2948e5c1b0a9f8e7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c';
+      const email = 'you@example.com';
+
+      setUp(() {
+        emailConfirmationCubit = _MockEmailConfirmationCubit();
+        when(() => emailConfirmationCubit.state).thenReturn(
+          const EmailConfirmationState(
+            account: account,
+            status: EmailConfirmationStatus.unconfirmed,
+            email: email,
+          ),
+        );
+        when(
+          () => emailConfirmationCubit.resend(account: account),
+        ).thenAnswer((_) async {});
+      });
+
+      testWidgets('steps on to the next action once the email is confirmed', (
+        tester,
+      ) async {
+        final states = StreamController<EmailConfirmationState>();
+        addTearDown(states.close);
+        const unconfirmed = EmailConfirmationState(
+          account: account,
+          status: EmailConfirmationStatus.unconfirmed,
+          email: email,
+        );
+        whenListen(
+          emailConfirmationCubit,
+          states.stream,
+          initialState: unconfirmed,
+        );
+        await tester.pumpWidget(
+          buildApp(
+            actions: [
+              ProfileActionType.confirmEmail,
+              ProfileActionType.completeProfile,
+            ],
+            emailConfirmationCubit: emailConfirmationCubit,
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.emailConfirmationTitle), findsOneWidget);
+
+        states.add(
+          const EmailConfirmationState(
+            account: account,
+            status: EmailConfirmationStatus.confirmed,
+            email: email,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.emailConfirmationTitle), findsNothing);
+        expect(find.text(l10n.profileCompleteYourProfile), findsOneWidget);
+      });
+
+      testWidgets('names the address waiting for confirmation', (tester) async {
+        await tester.pumpWidget(
+          buildApp(
+            actions: [ProfileActionType.confirmEmail],
+            emailConfirmationCubit: emailConfirmationCubit,
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.emailConfirmationTitle), findsOneWidget);
+        expect(
+          find.text(l10n.emailConfirmationProfileSubtitle(email)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('gives instructions when the address is unknown', (
+        tester,
+      ) async {
+        when(() => emailConfirmationCubit.state).thenReturn(
+          const EmailConfirmationState(
+            account: account,
+            status: EmailConfirmationStatus.unconfirmed,
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildApp(
+            actions: [ProfileActionType.confirmEmail],
+            emailConfirmationCubit: emailConfirmationCubit,
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.emailConfirmationCheckInbox), findsOneWidget);
+        expect(
+          find.text(l10n.emailConfirmationProfileSubtitle('')),
+          findsNothing,
+        );
+        expect(find.text(l10n.emailConfirmationResendButton), findsOneWidget);
+      });
+
+      testWidgets('shows resend feedback inside the open sheet', (
+        tester,
+      ) async {
+        final states = StreamController<EmailConfirmationState>();
+        addTearDown(states.close);
+        final initial = emailConfirmationCubit.state;
+        whenListen(
+          emailConfirmationCubit,
+          states.stream,
+          initialState: initial,
+        );
+        await tester.pumpWidget(
+          buildApp(
+            actions: [ProfileActionType.confirmEmail],
+            emailConfirmationCubit: emailConfirmationCubit,
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.emailConfirmationResendButton));
+        states.add(
+          initial.copyWith(resendStatus: EmailConfirmationResendStatus.failed),
+        );
+        await tester.pumpAndSettle();
+
+        verify(() => emailConfirmationCubit.resend(account: account)).called(1);
+        expect(find.text(l10n.emailConfirmationTitle), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ProfileActionsSheetContent),
+            matching: find.text(l10n.emailConfirmationResendFailed),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text(l10n.emailConfirmationResendButton));
+        states.add(
+          initial.copyWith(resendStatus: EmailConfirmationResendStatus.sent),
+        );
+        await tester.pumpAndSettle();
+
+        verify(() => emailConfirmationCubit.resend(account: account)).called(1);
+        expect(find.text(l10n.emailConfirmationResendFailed), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(ProfileActionsSheetContent),
+            matching: find.text(l10n.emailConfirmationResendSent),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Maybe Later'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.emailConfirmationTitle), findsOneWidget);
+        expect(find.text(l10n.emailConfirmationResendSent), findsNothing);
       });
     });
 
@@ -319,17 +525,31 @@ void main() {
           prefs: await SharedPreferences.getInstance(),
         );
         addTearDown(repository.dispose);
+        // The halo watches its visibility; report at once so no timer
+        // outlives a test.
+        final controller = VisibilityDetectorController.instance;
+        final interval = controller.updateInterval;
+        controller.updateInterval = Duration.zero;
+        addTearDown(() => controller.updateInterval = interval);
       });
 
       Widget buildSupporterApp({
         required List<ProfileActionType> actions,
         void Function(ProfileActionType action)? onMaybeLater,
+        TextScaler? textScaler,
+        EmailConfirmationCubit? emailConfirmationCubit,
       }) => ProviderScope(
         overrides: [
           supporterRepositoryProvider.overrideWithValue(repository),
           supporterStoreBillingAvailableProvider.overrideWithValue(true),
+          nostrSessionProvider.overrideWith(_SignedOutSession.new),
         ],
-        child: buildApp(actions: actions, onMaybeLater: onMaybeLater),
+        child: buildApp(
+          actions: actions,
+          onMaybeLater: onMaybeLater,
+          textScaler: textScaler,
+          emailConfirmationCubit: emailConfirmationCubit,
+        ),
       );
 
       testWidgets('opens the tall sheet on the root navigator too', (
@@ -407,33 +627,90 @@ void main() {
         expect(find.text(l10n.profileMaybeLaterLabel), findsOneWidget);
       });
 
-      testWidgets('Maybe Later reports the dismissal and closes the sheet', (
+      testWidgets(
+        'Maybe Later is immediately visible, reports dismissal, and closes',
+        (tester) async {
+          final dismissed = <ProfileActionType>[];
+          await tester.pumpWidget(
+            buildSupporterApp(
+              actions: [ProfileActionType.becomeSupporter],
+              onMaybeLater: dismissed.add,
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+
+          final viewport =
+              tester.view.physicalSize / tester.view.devicePixelRatio;
+          final maybeLaterButton = find.widgetWithText(
+            DivineButton,
+            l10n.profileMaybeLaterLabel,
+          );
+          expect(
+            tester.getRect(maybeLaterButton).bottom,
+            lessThanOrEqualTo(viewport.height),
+          );
+          expect(maybeLaterButton.hitTestable(), findsOneWidget);
+
+          await tester.tap(maybeLaterButton);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SupporterContent), findsNothing);
+          expect(dismissed, [ProfileActionType.becomeSupporter]);
+        },
+      );
+
+      testWidgets(
+        'keeps Maybe Later visible above the bottom inset on a compact '
+        'viewport with scaled text',
+        (tester) async {
+          const bottomInset = 34.0;
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1.0;
+          tester.view.padding = const FakeViewPadding(bottom: bottomInset);
+          tester.view.viewPadding = const FakeViewPadding(bottom: bottomInset);
+          addTearDown(tester.view.reset);
+
+          final dismissed = <ProfileActionType>[];
+          await tester.pumpWidget(
+            buildSupporterApp(
+              actions: [ProfileActionType.becomeSupporter],
+              onMaybeLater: dismissed.add,
+              textScaler: const TextScaler.linear(2),
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+
+          final maybeLaterButton = find.widgetWithText(
+            DivineButton,
+            l10n.profileMaybeLaterLabel,
+          );
+          expect(
+            tester.getRect(maybeLaterButton).bottom,
+            lessThanOrEqualTo(568 - bottomInset),
+          );
+          expect(maybeLaterButton.hitTestable(), findsOneWidget);
+
+          await tester.tap(maybeLaterButton);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SupporterContent), findsNothing);
+          expect(dismissed, [ProfileActionType.becomeSupporter]);
+        },
+      );
+
+      testWidgets('does not chain after dismissing completeProfile', (
         tester,
       ) async {
         final dismissed = <ProfileActionType>[];
-        await tester.pumpWidget(
-          buildSupporterApp(
-            actions: [ProfileActionType.becomeSupporter],
-            onMaybeLater: dismissed.add,
-          ),
-        );
-        await tester.tap(find.text('Open'));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text(l10n.profileMaybeLaterLabel));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(SupporterContent), findsNothing);
-        expect(dismissed, [ProfileActionType.becomeSupporter]);
-      });
-
-      testWidgets('comes after a pending setup action', (tester) async {
         await tester.pumpWidget(
           buildSupporterApp(
             actions: [
               ProfileActionType.completeProfile,
               ProfileActionType.becomeSupporter,
             ],
+            onMaybeLater: dismissed.add,
           ),
         );
         await tester.tap(find.text('Open'));
@@ -444,8 +721,85 @@ void main() {
         await tester.tap(find.text(l10n.profileMaybeLaterLabel));
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.profileCompleteYourProfile), findsNothing);
-        expect(find.byType(SupporterContent), findsOneWidget);
+        expect(find.byType(ProfileActionsSheetContent), findsNothing);
+        expect(find.byType(SupporterContent), findsNothing);
+        expect(dismissed, [ProfileActionType.completeProfile]);
+      });
+
+      testWidgets(
+        'still chains setup actions before stopping ahead of becomeSupporter',
+        (tester) async {
+          final dismissed = <ProfileActionType>[];
+          await tester.pumpWidget(
+            buildSupporterApp(
+              actions: [
+                ProfileActionType.secureAccount,
+                ProfileActionType.completeProfile,
+                ProfileActionType.becomeSupporter,
+              ],
+              onMaybeLater: dismissed.add,
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.profileSecureYourAccount), findsOneWidget);
+
+          await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.profileCompleteYourProfile), findsOneWidget);
+          expect(find.byType(SupporterContent), findsNothing);
+
+          await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ProfileActionsSheetContent), findsNothing);
+          expect(find.byType(SupporterContent), findsNothing);
+          expect(dismissed, [
+            ProfileActionType.secureAccount,
+            ProfileActionType.completeProfile,
+          ]);
+        },
+      );
+
+      testWidgets('closes when the email confirms ahead of the invitation', (
+        tester,
+      ) async {
+        final account = testPubkeyFromSeed(1);
+        final unconfirmed = EmailConfirmationState(
+          account: account,
+          status: EmailConfirmationStatus.unconfirmed,
+        );
+        final emailConfirmationCubit = _MockEmailConfirmationCubit();
+        final states = StreamController<EmailConfirmationState>();
+        addTearDown(states.close);
+        whenListen(
+          emailConfirmationCubit,
+          states.stream,
+          initialState: unconfirmed,
+        );
+        await tester.pumpWidget(
+          buildSupporterApp(
+            actions: [
+              ProfileActionType.confirmEmail,
+              ProfileActionType.becomeSupporter,
+            ],
+            emailConfirmationCubit: emailConfirmationCubit,
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.emailConfirmationTitle), findsOneWidget);
+
+        states.add(
+          EmailConfirmationState(
+            account: account,
+            status: EmailConfirmationStatus.confirmed,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfileActionsSheetContent), findsNothing);
+        expect(find.byType(SupporterContent), findsNothing);
       });
     });
   });

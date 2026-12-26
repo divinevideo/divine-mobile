@@ -13,10 +13,14 @@ import 'package:models/models.dart' show AspectRatio, StickerData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
+import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/capture_look_filters.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
@@ -37,6 +41,8 @@ import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_layer_
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/secondary_camera_layers.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart'
+    show maxStickerAvatars;
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -69,9 +75,10 @@ class DraftOverlayRestoreException implements Exception {
 /// drawings, no timed filters or tune adjustments, and no added music.
 ///
 /// Everything needed to rebuild them survives elsewhere in the draft —
-/// `editorStateHistory` keeps the layers, filters and tune, the audio timeline
-/// lives in the parameters' own `meta`, and a recorder-picked sound sits on the
-/// draft itself. Only the *rasterized* layer bytes are unrecoverable from
+/// `editorStateHistory` keeps the layers, filters and tune, its active entry's
+/// metadata the effects, the audio timeline and the captions (see
+/// [DraftEditMeta.editMeta]), and a recorder-picked sound sits on the draft
+/// itself. Only the *rasterized* layer bytes are unrecoverable from
 /// storage, which is what [LayerRasterizer] regenerates by briefly mounting the
 /// layers offscreen.
 class DraftRenderParametersService {
@@ -107,6 +114,8 @@ class DraftRenderParametersService {
       parameters: parameters,
       editorStateHistory: draft.editorStateHistory,
       taskId: draft.id,
+      maxOutputDuration:
+          draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
     );
     return draft.copyWith(
       finalRenderedClip: clip,
@@ -136,22 +145,33 @@ class DraftRenderParametersService {
   /// The second camera of a dual-camera take gets its picture-in-picture
   /// layer here when the editor never placed one: the editor places it when
   /// a session opens, and a draft posted without one, or after a session
-  /// that saved no edit, would otherwise publish without it.
+  /// that saved no edit, would otherwise publish without it. The look a clip
+  /// was recorded with gets its filter and Adjust set here for the same
+  /// reason.
   Future<CompleteParameters?> buildForDraft(DivineVideoDraft draft) async {
     // `selectedSound` counts: a sound picked in the recorder is stored on the
     // draft alone, so a draft that never entered the editor still has audio to
     // carry into the render. So does a dual-camera take, whose window only
-    // becomes a layer here.
+    // becomes a layer here, and a recorded look, which only becomes a filter
+    // and an Adjust set here.
     if (draft.editorEditingParameters.isEmpty &&
         draft.editorStateHistory.isEmpty &&
         draft.selectedSound == null &&
-        !draft.clips.any((clip) => clip.secondaryCamera != null)) {
+        !draft.clips.any(
+          (clip) => clip.secondaryCamera != null || clip.captureLook != null,
+        )) {
       return null;
     }
 
-    final base = draft.editorEditingParameters.isNotEmpty
-        ? completeParametersFromDraftMap(draft.editorEditingParameters)
-        : CompleteParameters.fromMap(const {});
+    // The effects, timeline sounds and captions come from the history's
+    // active entry, as layers and filters do below: the parameters are only
+    // written on Next, so a draft saved by backing out of the editor has none
+    // of them there, and one backed out of again keeps an earlier edit's.
+    final base =
+        (draft.editorEditingParameters.isNotEmpty
+                ? completeParametersFromDraftMap(draft.editorEditingParameters)
+                : CompleteParameters.fromMap(const {}))
+            .copyWith(meta: draft.editMeta);
 
     final audioTracks = buildRenderAudioTracks(
       metaTracks: base.audioTracksFromMeta,
@@ -166,20 +186,19 @@ class DraftRenderParametersService {
     final history = _importHistory(draft.editorStateHistory, stickers);
     final entry = _activeEntry(history);
 
-    // `bodySize` only reaches storage through the editor's complete callback,
-    // which fires on Done — a draft saved by backing out has its layers but no
-    // parameters at all. The exported history carries the size those layers
-    // were laid out against, so it is the fallback; both the capture and the
-    // render read whichever one we settle on, so they stay consistent either
-    // way. `safeParseSize` yields `Size.zero` for a history that carries no
-    // size, which is no more usable than none at all.
+    // The size the saved layers were laid out against. The exported history
+    // carries it, and only that one is sure to belong to these layers: the
+    // parameters' `bodySize` is the canvas at Done, and layers last saved
+    // while a panel made the canvas smaller are smaller than that.
+    // `safeParseSize` yields `Size.zero` for a history that carries no size,
+    // which is no more usable than none at all.
     final historySize = history?.lastRenderedImgSize;
     final editorLayers = entry?.layers ?? const <Layer>[];
     // A draft with no editor layers may never have had an editor surface; its
     // picture-in-picture layers then get the one the editor would lay out.
     final bodySize =
-        base.bodySize ??
         (historySize != null && !historySize.isEmpty ? historySize : null) ??
+        base.bodySize ??
         (editorLayers.isEmpty ? _unopenedEditorRenderSize(draft) : null);
 
     // The active entry is the one rendered, and later entries inherit its
@@ -196,6 +215,28 @@ class DraftRenderParametersService {
             poster: true,
           );
 
+    // As for the windows above, the active entry's record decides.
+    final placedLooks = entry == null
+        ? const <String>{}
+        : placedCaptureLookClipIdsOf(entry.meta);
+    final lookFilters = [
+      for (final run in captureLookFilters(
+        clips: draft.clips,
+        placedClipIds: placedLooks,
+      ))
+        run.filter,
+    ];
+    final filterStates = [...?entry?.filters, ...lookFilters];
+    final lookTunes = [
+      for (final set in captureLookTuneSets(
+        clips: draft.clips,
+        newSetId: TuneSet.newId,
+        placedClipIds: placedLooks,
+      ))
+        ...set.members,
+    ];
+    final tuneAdjustments = [...?entry?.tuneAdjustments, ...lookTunes];
+
     final capturedLayers = await _rasterizeLayers(
       layers: [...editorLayers, for (final take in takeLayers) take.layer],
       stickers: stickers,
@@ -208,8 +249,11 @@ class DraftRenderParametersService {
     Log.info(
       'Restored draft render parameters: ${capturedLayers.length} layer(s) '
       '(${takeLayers.length} second-camera take(s) placed), '
-      '${entry?.filters.length ?? 0} filter(s), '
-      '${entry?.tuneAdjustments.length ?? 0} tune adjustment(s), '
+      '${filterStates.length} filter(s) '
+      '(${lookFilters.length} from recorded looks), '
+      '${tuneAdjustments.length} tune adjustment(s) '
+      '(${lookTunes.length} from recorded looks), '
+      '${base.videoEffectEntriesFromCompleteMeta.length} effect(s), '
       '${audioTracks.length} audio track(s)',
       name: _logName,
       category: LogCategory.video,
@@ -217,8 +261,8 @@ class DraftRenderParametersService {
 
     return base.copyWith(
       capturedLayers: capturedLayers,
-      filterStates: entry?.filters ?? const [],
-      tuneAdjustments: entry?.tuneAdjustments ?? const [],
+      filterStates: filterStates,
+      tuneAdjustments: tuneAdjustments,
       audioTracks: audioTracks,
       blur: entry?.blur ?? base.blur,
       // The render scales and centres the captured layers against this, so it
@@ -473,7 +517,7 @@ class DraftRenderParametersService {
   /// of it lands in the first build the rasterizer measures: the fonts the
   /// text layers name, images for stickers, the fonts and emoji info stickers
   /// draw with, and the fonts of social stickers, their emoji font included,
-  /// and the picture of a reply sticker.
+  /// and the pictures of reply and crew stickers.
   Future<void> _prepareLayerContent(
     List<Layer> layers,
     List<StickerData> stickers,
@@ -485,7 +529,7 @@ class DraftRenderParametersService {
           .nonNulls,
     ),
     _precacheStickers(stickers),
-    _precacheReplyPictures(layers),
+    _precacheStickerPictures(layers),
     preloadInfoStickerContent(layers.map(InfoStickerData.of).nonNulls),
     if (layers.any(SocialStickerData.isSocialStickerLayer))
       preloadInfoStickerFonts(),
@@ -496,12 +540,17 @@ class DraftRenderParametersService {
     ]),
   ]);
 
-  /// Loads the avatar or thumbnail of every reply sticker among [layers] into
-  /// the cache the sticker reads it from, so the capture does not take the
-  /// initial it shows meanwhile. One that cannot load keeps the initial.
-  Future<void> _precacheReplyPictures(List<Layer> layers) async {
+  /// Loads the avatar or thumbnail of every reply sticker among [layers], and
+  /// the avatars of every crew, into the cache the sticker reads them from,
+  /// so the capture does not take what it shows meanwhile. One that cannot
+  /// load keeps that.
+  Future<void> _precacheStickerPictures(List<Layer> layers) async {
     final urls = {
-      for (final layer in layers) ?SocialStickerData.of(layer)?.replyImageUrl,
+      for (final sticker in layers.map(SocialStickerData.of).nonNulls) ...[
+        ?sticker.replyImageUrl,
+        for (final person in sticker.people.take(maxStickerAvatars))
+          ?person.pictureUrl,
+      ],
     };
     await Future.wait(
       urls.map((url) async {
@@ -511,7 +560,7 @@ class DraftRenderParametersService {
           );
         } catch (error) {
           Log.warning(
-            'Could not preload a reply sticker picture for render: $error',
+            'Could not preload a sticker picture for render: $error',
             name: _logName,
             category: LogCategory.video,
           );
@@ -527,6 +576,9 @@ class DraftRenderParametersService {
   /// either finishes yields a blank layer. Warming the cache first makes the
   /// mounted widget resolve on its first build, which also skips the fade
   /// (`AnimatedOpacity` does not animate into its initial value).
+  ///
+  /// An animated sticker needs only its still image here: the export swaps
+  /// the capture for the frames of its loop, see `withStickerFrames`.
   ///
   /// Failures are logged and swallowed: one unreachable sticker should cost
   /// that sticker, not the whole publish.
@@ -545,9 +597,13 @@ class DraftRenderParametersService {
                 cacheManager: openVineImageCache,
               ),
             );
-          } else if (assetPath != null) {
+          } else if (assetPath != null && isLegacySvgStickerAsset(assetPath)) {
             // Populates flutter_svg's own cache, which SvgPicture.asset reads.
             await SvgAssetLoader(assetPath).loadBytes(null);
+          } else if (assetPath != null) {
+            // The widget the render mounts decodes the asset at full size,
+            // under this same key.
+            await _resolveImage(AssetImage(assetPath));
           }
         } catch (error) {
           Log.warning(

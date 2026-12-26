@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:firebase_messaging/firebase_messaging.dart'
     show AuthorizationStatus;
@@ -19,7 +20,10 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_helpers.dart'
     show NotificationWireValues, localNotificationTapPayload;
+import 'package:openvine/services/notification_preferences_service.dart'
+    show DmTicketRead;
 import 'package:openvine/services/notification_service.dart';
+import 'package:openvine/services/push_device_metadata.dart';
 import 'package:post_live_activity_repository/post_live_activity_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -58,7 +62,8 @@ enum PushRegistrationResult {
 /// visible to the push service's key pair.
 ///
 /// Event kinds:
-/// - 3079: Registration — encrypted FCM token sent to push service
+/// - 3079: Registration — encrypted FCM token, timezone, campaign target
+///   types and install metadata sent to push service
 /// - 3080: Deregistration — removes device from push service
 /// - 3083: Preferences — encrypted notification kind preferences
 class PushNotificationService {
@@ -86,17 +91,28 @@ class PushNotificationService {
     required EnvironmentConfig environmentConfig,
     required Future<String?> Function() getToken,
     FutureOr<bool> Function()? isCurrent,
+    PushDeviceMetadata? deviceMetadata,
+    bool Function()? readSupportsYearInReview,
     int Function()? timeZoneOffsetMinutes,
     Future<String?> Function()? timeZoneIdentifier,
+    DateTime Function()? now,
+    Future<int?> Function(String pubkey)? readLastPreferencesCreatedAt,
+    Future<void> Function(String pubkey, int createdAt)?
+    writeLastPreferencesCreatedAt,
   }) : _authService = authService,
        _nostrClient = nostrClient,
        _notificationService = notificationService,
        _environmentConfig = environmentConfig,
        _getToken = getToken,
        _isCurrent = isCurrent,
+       _deviceMetadata = deviceMetadata,
+       _readSupportsYearInReview = readSupportsYearInReview,
        _timeZoneOffsetMinutes =
            timeZoneOffsetMinutes ?? _deviceTimeZoneOffsetMinutes,
-       _timeZoneIdentifier = timeZoneIdentifier ?? _deviceTimeZoneIdentifier;
+       _timeZoneIdentifier = timeZoneIdentifier ?? _deviceTimeZoneIdentifier,
+       _now = now ?? DateTime.now,
+       _readLastPreferencesCreatedAt = readLastPreferencesCreatedAt,
+       _writeLastPreferencesCreatedAt = writeLastPreferencesCreatedAt;
 
   final AuthService _authService;
   final NostrClient _nostrClient;
@@ -104,9 +120,78 @@ class PushNotificationService {
   final EnvironmentConfig _environmentConfig;
   final Future<String?> Function() _getToken;
   final FutureOr<bool> Function()? _isCurrent;
+  final PushDeviceMetadata? _deviceMetadata;
+  final bool Function()? _readSupportsYearInReview;
   final int Function() _timeZoneOffsetMinutes;
   final Future<String?> Function() _timeZoneIdentifier;
+  final DateTime Function() _now;
+  final Future<int?> Function(String pubkey)? _readLastPreferencesCreatedAt;
+  final Future<void> Function(String pubkey, int createdAt)?
+  _writeLastPreferencesCreatedAt;
+  final _lastPreferencesCreatedAt = <String, int>{};
   ({int offset, String? name})? _registeredTimezone;
+  ({bool enabled, int createdAt})? _lastRecapRegistration;
+
+  /// The signed event of each push-control kind that no relay has confirmed
+  /// or refused yet, with the request it carries.
+  ///
+  /// Kinds 3079 and 3083 are regular, so a relay keeps every distinct one it
+  /// stores, and a missing `OK` does not mean nothing was stored (#8380). A
+  /// retry of the same request re-sends this event, which such a relay answers
+  /// as a duplicate instead of storing a second one. A refusal stored nothing,
+  /// so the next attempt signs afresh.
+  ///
+  /// One slot per kind and action keeps only the latest attempt, which holds
+  /// because callers run one attempt of an action at a time: preferences
+  /// through `NotificationPreferencesService`'s publication chain,
+  /// registration through the session coordinator's single operation. A Live
+  /// Activity registration shares the registration kind but is sent on its own
+  /// schedule, so it has its own slot and cannot displace the device's.
+  ///
+  /// A kept event lives only as long as this instance, which serves one
+  /// session. Re-sending a kept registration is safe only while no
+  /// deregistration (kind 3080) comes between: the push service orders the two
+  /// by `created_at`, so it would ignore the older registration while the
+  /// relay confirmed it. Every deregistration first calls
+  /// [deactivateRegistration], after which this instance registers nothing.
+  /// The push service also ignores events older than its 7-day replay window;
+  /// a kept event reaches that age only if one session retries the same
+  /// unconfirmed request for a week.
+  final _unconfirmedEvents =
+      <({int kind, String action}), ({String request, Event event})>{};
+
+  static String _pushControlRequest(
+    NostrIdentity identity,
+    String pushServicePubkey,
+    String plaintext,
+  ) => jsonEncode([identity.pubkey, pushServicePubkey, plaintext]);
+
+  Event? _unconfirmedEvent(int kind, String action, String request) {
+    final kept = _unconfirmedEvents[(kind: kind, action: action)];
+    if (kept == null || kept.request != request) return null;
+    Log.info(
+      'Re-sending unconfirmed push event ${kept.event.id} (kind $kind) '
+      'instead of signing a new one',
+      name: 'PushNotificationService',
+      category: LogCategory.system,
+    );
+    return kept.event;
+  }
+
+  void _keepIfUnconfirmed(
+    int kind,
+    String action,
+    String request,
+    Event event,
+    PublishOutcome outcome,
+  ) {
+    final slot = (kind: kind, action: action);
+    if (outcome.confirmed || outcome.rejectedBy.isNotEmpty) {
+      _unconfirmedEvents.remove(slot);
+    } else {
+      _unconfirmedEvents[slot] = (request: request, event: event);
+    }
+  }
 
   static Future<String?> _deviceTimeZoneIdentifier() async =>
       (await FlutterTimezone.getLocalTimezone()).identifier;
@@ -387,29 +472,96 @@ class PushNotificationService {
 
   /// Updates notification preferences on the divine push service.
   ///
-  /// NIP-44 encrypts the list of enabled Nostr event kinds and publishes a
-  /// kind [pushPreferencesKind] event to the push service pubkey.
+  /// NIP-44 encrypts the list of enabled Nostr event kinds, campaign consent
+  /// and the delivery mode (`deliveryMode`: `instant` or `summarized`), and
+  /// publishes a kind [pushPreferencesKind] event to the push service pubkey.
   ///
+  /// When [dmTickets] is given, this publishes only DM push-ticket fields,
+  /// omitting kinds, campaign consent and the delivery mode. Background
+  /// maintenance must not overwrite a newer preference choice another device
+  /// published. The push service must support ticket-only updates before
+  /// issuance is enabled.
+  /// The fields are: `dmTicketHashes`, the hashes the push service accepts a DM alert
+  /// for, and `dmTicketRevokedHashes`, the hashes no device may register
+  /// again. Only a ticket publish passes them. Without them the payload has
+  /// neither key, which leaves the push service's ticket registration as it
+  /// was, so an ordinary preference change never needs a ticket read first.
+  /// Both lists are sent in the order given. Revocations take priority
+  /// within the combined wire limit.
+  /// An empty active list is sent as an explicit `[]`: it clears the
+  /// registration, which a missing key never does. A `null` revoked list is
+  /// left out, leaving the push service's revoked list as it was.
+  ///
+  /// [isTicketWorkCurrent] rechecks eligibility for this ticket payload after
+  /// signer waits and before an unconfirmed event is retried.
   /// Does nothing on web ([kIsWeb] is true).
-  Future<bool> updatePreferences(NotificationPreferences prefs) async {
+  Future<bool> updatePreferences(
+    NotificationPreferences prefs, {
+    ({Set<String> active, Set<String>? revoked})? dmTickets,
+    bool Function()? isTicketWorkCurrent,
+  }) async {
     if (kIsWeb) return false;
     final identity = _authService.currentIdentity;
     if (identity == null) return false;
 
+    // Sample synchronously after each awaited session check and immediately
+    // before encrypting, signing or submitting the (possibly cached) event.
+    bool workCurrent() =>
+        dmTickets == null || (isTicketWorkCurrent?.call() ?? true);
+
     final pushServicePubkey = _configuredPushServicePubkey();
     if (pushServicePubkey == null) return false;
-    if (!await _isIdentityCurrent(identity, null)) return false;
-    final kinds = prefs.toKindsList();
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
     final plaintext = jsonEncode({
-      'kinds': kinds,
-      'campaignsEnabled': prefs.campaignsEnabled,
+      if (dmTickets == null) ...{
+        'kinds': prefs.toKindsList(),
+        'campaignsEnabled': prefs.campaignsEnabled,
+        'deliveryMode': prefs.deliveryMode,
+      },
+      if (dmTickets != null) 'dmTicketHashes': dmTickets.active.toList(),
+      if (dmTickets?.revoked case final revoked?)
+        'dmTicketRevokedHashes': revoked.toList(),
     });
+    final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
+    final unconfirmed = _unconfirmedEvent(
+      pushPreferencesKind,
+      'preferences',
+      request,
+    );
+    if (unconfirmed != null) {
+      return _publishPreferencesEvent(
+        unconfirmed,
+        request,
+        identity.pubkey,
+        canPublish: dmTickets == null ? null : isTicketWorkCurrent,
+      );
+    }
+
+    int? persistedFloor;
+    try {
+      persistedFloor = await _readLastPreferencesCreatedAt?.call(
+        identity.pubkey,
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Failed to read last preferences timestamp: $error',
+        name: 'PushNotificationService',
+        category: LogCategory.system,
+      );
+    }
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     final encrypted = await identity.nip44Encrypt(
       pushServicePubkey,
       plaintext,
     );
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     if (encrypted == null) {
       Log.error(
@@ -420,6 +572,23 @@ class PushNotificationService {
       return false;
     }
 
+    final memoryFloor = _lastPreferencesCreatedAt[identity.pubkey];
+    final floor = switch ((memoryFloor, persistedFloor)) {
+      (final a?, final b?) => math.max(a, b),
+      (final a?, null) => a,
+      (null, final b?) => b,
+      (null, null) => null,
+    };
+    final baseCreatedAt = NostrTimestamp.fromDateTime(
+      _now(),
+      driftTolerance: NostrTimestamp.getDriftToleranceForKind(
+        pushPreferencesKind,
+      ),
+    );
+    final createdAt = (floor != null && baseCreatedAt <= floor)
+        ? floor + 1
+        : baseCreatedAt;
+
     final event = await _authService.createAndSignEvent(
       kind: pushPreferencesKind,
       content: encrypted,
@@ -427,8 +596,11 @@ class PushNotificationService {
         ['p', pushServicePubkey],
         ['app', pushAppIdentifier],
       ],
+      createdAt: createdAt,
     );
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     if (event == null) {
       Log.error(
@@ -438,9 +610,241 @@ class PushNotificationService {
       );
       return false;
     }
-    if (!await _isIdentityCurrent(identity, null)) return false;
 
-    return (await _publishPushControlEvent(event, 'preferences')).confirmed;
+    return _publishPreferencesEvent(
+      event,
+      request,
+      identity.pubkey,
+      canPublish: dmTickets == null ? null : isTicketWorkCurrent,
+    );
+  }
+
+  /// How many kind [pushPreferencesKind] events one page of
+  /// [fetchPublishedTicketState] asks for.
+  @visibleForTesting
+  static const ticketReadLimit = 10;
+
+  /// How many pages [fetchPublishedTicketState] reads before giving up.
+  @visibleForTesting
+  static const ticketReadMaxPages = 30;
+
+  /// The DM push-ticket state the account last published.
+  ///
+  /// Pages back from the newest kind [pushPreferencesKind] event to find
+  /// the latest value of each ticket field. An ordinary preference change
+  /// omits both fields, and an active-only restriction clear omits the
+  /// revocations. The push service keeps each omitted field as it was.
+  ///
+  /// * `active` and `latestRevoked` are the latest lists, newest first.
+  /// * `revoked` is the union over every event read, newest first: that
+  ///   includes the first event that supplies the last missing field.
+  ///   `revokedAt` gives each the `created_at` of the newest event that listed
+  ///   it. Nothing older is decrypted, and an event is decrypted once per run.
+  /// * `found` is `false` when the relay ran out of events without one
+  ///   carrying ticket fields. Whether that means "never published" is the
+  ///   caller's call: a relay that dropped older events looks the same.
+  ///   `activeFound` and `revokedFound` track each list independently.
+  ///
+  /// `null` when the relay could not answer, an event could not be
+  /// decrypted, a full same-second page prevents proving its winning
+  /// snapshot, or a field is still unknown after [ticketReadMaxPages] pages.
+  /// In these cases the caller cannot safely replace the real state.
+  Future<DmTicketRead?> fetchPublishedTicketState() async {
+    if (kIsWeb) return null;
+    final identity = _authService.currentIdentity;
+    if (identity == null) return null;
+    final pushServicePubkey = _configuredPushServicePubkey();
+    if (pushServicePubkey == null) return null;
+    final seen = <String>{};
+    final revokedAt = <String, int>{};
+    Set<String>? newestActive;
+    Set<String>? newestRevoked;
+    DmTicketRead state() => (
+      active: newestActive ?? <String>{},
+      latestRevoked: newestRevoked ?? <String>{},
+      revoked: {...revokedAt.keys},
+      revokedAt: revokedAt,
+      found: newestActive != null || newestRevoked != null,
+      activeFound: newestActive != null,
+      revokedFound: newestRevoked != null,
+    );
+    int? until;
+    for (var page = 0; page < ticketReadMaxPages; page++) {
+      final ({List<Event> events, bool timedOut, bool noRelays}) result;
+      try {
+        result = await _nostrClient.queryEventsDetailed(
+          [
+            Filter(
+              authors: [identity.pubkey],
+              kinds: const [pushPreferencesKind],
+              p: [pushServicePubkey],
+              limit: ticketReadLimit,
+              until: until,
+            ),
+          ],
+          // The relay the preferences are published to, and only that one:
+          // another pool relay never holds them, so waiting on it could only
+          // turn a readable answer into a timeout.
+          tempRelays: [_environmentConfig.relayUrl],
+          relayTypes: const [RelayType.temp],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+      } on Object catch (error) {
+        Log.warning(
+          'Could not read published push preferences: ${error.runtimeType}',
+          name: 'PushNotificationService',
+          category: LogCategory.system,
+        );
+        return null;
+      }
+      if (!await _isIdentityCurrent(identity, null)) return null;
+      if (result.noRelays || result.timedOut) return null;
+      final fullPage = result.events.length >= ticketReadLimit;
+      // A full page may omit a lower-ID event at its oldest second. Only
+      // newer seconds are complete; defer that boundary without marking its
+      // IDs seen until an inclusive page also reaches an older second or ends.
+      final boundary = fullPage
+          ? result.events.map((event) => event.createdAt).reduce(math.min)
+          : null;
+      final own =
+          [
+            for (final event in result.events)
+              if (event.pubkey == identity.pubkey &&
+                  event.kind == pushPreferencesKind &&
+                  !seen.contains(event.id) &&
+                  (boundary == null || event.createdAt > boundary))
+                event,
+          ]..sort((a, b) {
+            final timeOrder = b.createdAt.compareTo(a.createdAt);
+            // Match the push service's per-field stamp: lower full event ID wins
+            // when two snapshots share a second.
+            return timeOrder != 0 ? timeOrder : a.id.compareTo(b.id);
+          });
+      // A full bucket with no safe events cannot establish its winning
+      // snapshot. Never decrement until and silently skip a possible clear.
+      if (fullPage && (own.isEmpty || (until != null && boundary! >= until))) {
+        return null;
+      }
+      for (final event in own) {
+        seen.add(event.id);
+        var fields = _ticketFieldsByEventId[event.id];
+        if (fields == null) {
+          final Map<String, dynamic> decoded;
+          try {
+            final plaintext = await identity.nip44Decrypt(
+              pushServicePubkey,
+              event.content,
+            );
+            if (plaintext == null) return null;
+            final json = jsonDecode(plaintext);
+            if (json is! Map<String, dynamic>) return null;
+            decoded = json;
+          } on Object catch (error) {
+            Log.warning(
+              'Could not decrypt published push preferences: '
+              '${error.runtimeType}',
+              name: 'PushNotificationService',
+              category: LogCategory.system,
+            );
+            return null;
+          }
+          if (!await _isIdentityCurrent(identity, null)) return null;
+          fields = (
+            active: _hashList(decoded['dmTicketHashes']),
+            revoked: _hashList(decoded['dmTicketRevokedHashes']),
+          );
+          _rememberTicketFields(event.id, fields);
+        }
+        newestActive ??= fields.active;
+        newestRevoked ??= fields.revoked;
+        for (final hash in fields.revoked ?? const <String>{}) {
+          revokedAt.putIfAbsent(hash, () => event.createdAt);
+        }
+        if (newestActive != null && newestRevoked != null) return state();
+      }
+      // A short page proves its oldest second complete and ends the read.
+      if (!fullPage) return state();
+      // Inclusive: the boundary was deferred, so its events remain unseen.
+      until = boundary;
+    }
+    return null;
+  }
+
+  /// The ticket fields of kind [pushPreferencesKind] events already
+  /// decrypted, by event id, oldest first. An event never changes, and each
+  /// decryption is a signer operation, a round trip for a remote signer.
+  /// Hashes only, in memory only.
+  final _ticketFieldsByEventId =
+      <String, ({Set<String>? active, Set<String>? revoked})>{};
+
+  /// How many events [_ticketFieldsByEventId] keeps.
+  @visibleForTesting
+  static const ticketFieldCacheSize = 64;
+
+  void _rememberTicketFields(
+    String eventId,
+    ({Set<String>? active, Set<String>? revoked}) fields,
+  ) {
+    _ticketFieldsByEventId[eventId] = fields;
+    while (_ticketFieldsByEventId.length > ticketFieldCacheSize) {
+      _ticketFieldsByEventId.remove(_ticketFieldsByEventId.keys.first);
+    }
+  }
+
+  // Sixteen bytes encode as 21 full base64url digits and two final bits.
+  // Only these four final digits have zeroes in all four unused bit positions.
+  static final _canonicalHash = RegExp(r'^[A-Za-z0-9_-]{21}[AQgw]$');
+
+  /// Only an array replaces the field, including one with no valid hashes.
+  static Set<String>? _hashList(Object? value) {
+    if (value is! List) return null;
+    return {
+      for (final hash in value)
+        if (hash is String &&
+            hash.length == 22 &&
+            _canonicalHash.hasMatch(hash))
+          hash,
+    };
+  }
+
+  Future<bool> _publishPreferencesEvent(
+    Event event,
+    String request,
+    String pubkey, {
+    bool Function()? canPublish,
+  }) async {
+    final outcome = await _publishPushControlEvent(
+      event,
+      'preferences',
+      canPublish: canPublish,
+    );
+    _keepIfUnconfirmed(
+      pushPreferencesKind,
+      'preferences',
+      request,
+      event,
+      outcome,
+    );
+    if (outcome.confirmed || outcome.noResponseFrom.isNotEmpty) {
+      final previous = _lastPreferencesCreatedAt[pubkey];
+      final updated = previous == null
+          ? event.createdAt
+          : math.max(previous, event.createdAt);
+      _lastPreferencesCreatedAt[pubkey] = updated;
+      if (previous == null || updated > previous) {
+        try {
+          await _writeLastPreferencesCreatedAt?.call(pubkey, updated);
+        } on Object catch (error) {
+          Log.warning(
+            'Failed to persist last preferences timestamp: $error',
+            name: 'PushNotificationService',
+            category: LogCategory.system,
+          );
+        }
+      }
+    }
+    return outcome.confirmed;
   }
 
   /// Handles a foreground FCM message by displaying a local notification.
@@ -502,13 +906,48 @@ class PushNotificationService {
         case final failure?) {
       return failure;
     }
+    final supportsYearInReview = _readSupportsYearInReview?.call() ?? false;
+    final previousRecapRegistration = _lastRecapRegistration;
+    final recapChangedAfter =
+        previousRecapRegistration != null &&
+            previousRecapRegistration.enabled != supportsYearInReview
+        ? previousRecapRegistration.createdAt
+        : null;
+    // The push service resolves same-second registrations by event ID. Let
+    // the coordinator retry a capability change in a later second, without
+    // dating a registration ahead of a possible sign-out.
+    if (recapChangedAfter != null &&
+        _now().millisecondsSinceEpoch ~/ 1000 <= recapChangedAfter) {
+      return PushRegistrationResult.retryableFailure;
+    }
     final plaintext = jsonEncode({
       'token': token,
       'timezoneOffsetMinutes': timezone.offset,
-      'campaignTargetTypes': NotificationWireValues.campaignTargetTypes,
+      'campaignTargetTypes': [
+        ...NotificationWireValues.campaignTargetTypes,
+        if (supportsYearInReview) NotificationWireValues.yearInReview,
+      ],
+      ...?_deviceMetadata?.toJson(),
+      if (_deviceMetadata?.supportsDirectMessageRouting ?? false)
+        'directMessageRouting': true,
       if (timezone.name != null) 'timezone': timezone.name,
       ...extraPayload,
     });
+    final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
+    final unconfirmed = _unconfirmedEvent(
+      pushRegistrationKind,
+      action,
+      request,
+    );
+    if (unconfirmed != null) {
+      return _publishRegistrationEvent(
+        unconfirmed,
+        request,
+        timezone,
+        action: action,
+        recordsTimezone: recordsTimezone,
+      );
+    }
 
     String? encrypted;
     try {
@@ -570,7 +1009,35 @@ class PushNotificationService {
       return _signerUnavailableResult();
     }
 
+    if (recapChangedAfter != null && event.createdAt <= recapChangedAfter) {
+      return PushRegistrationResult.retryableFailure;
+    }
+    if (_readSupportsYearInReview != null &&
+        (previousRecapRegistration == null ||
+            event.createdAt >= previousRecapRegistration.createdAt)) {
+      _lastRecapRegistration = (
+        enabled: supportsYearInReview,
+        createdAt: event.createdAt,
+      );
+    }
+    return _publishRegistrationEvent(
+      event,
+      request,
+      timezone,
+      action: action,
+      recordsTimezone: recordsTimezone,
+    );
+  }
+
+  Future<PushRegistrationResult> _publishRegistrationEvent(
+    Event event,
+    String request,
+    ({int offset, String? name}) timezone, {
+    required String action,
+    required bool recordsTimezone,
+  }) async {
     final outcome = await _publishPushControlEvent(event, action);
+    _keepIfUnconfirmed(pushRegistrationKind, action, request, event, outcome);
     if (outcome.confirmed) {
       // A Live Activity registration does not refresh the device's
       // notification timezone, so it must not hide a later change from
@@ -625,12 +1092,14 @@ class PushNotificationService {
     Event event,
     String action, {
     NostrClient? publishClient,
+    bool Function()? canPublish,
   }) async {
     final relayUrl = _environmentConfig.relayUrl;
     final outcome = await (publishClient ?? _nostrClient).publishEventAwaitOk(
       event,
       targetRelays: [relayUrl],
       timeout: _pushControlPublishTimeout,
+      canPublish: canPublish,
     );
 
     final outcomeDetails =

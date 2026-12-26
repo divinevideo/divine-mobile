@@ -69,6 +69,21 @@ void main() {
         expect(find.text(l10n.videoMetadataGenerationFailed), findsNothing);
       });
 
+      testWidgets('that an animation is missing when an animated sticker could '
+          'not be fetched', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            renderFailed: true,
+            reason: VideoRenderFailureReason.stickerUnavailable,
+          ),
+        );
+
+        expect(
+          find.text(l10n.videoMetadataAnimatedStickersMissingTitle),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('what to change when the device ran out of decoders', (
         tester,
       ) async {

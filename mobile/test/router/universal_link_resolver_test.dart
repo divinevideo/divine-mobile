@@ -9,6 +9,9 @@ import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/deep_link_service.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
+
+import '../helpers/test_pubkeys.dart';
 
 void main() {
   // Uri.parse accepts these, but each holds a percent-escape that is not
@@ -65,8 +68,7 @@ void main() {
     });
 
     test('maps authored list links to the internal list route', () {
-      const authorPubkey =
-          'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
+      const authorPubkey = syntheticTestPubkey;
       expect(
         divineUrlToPushRoute(
           Uri.parse('https://divine.video/list/$authorPubkey/my-vines'),
@@ -76,8 +78,7 @@ void main() {
     });
 
     test('maps shared people list links to the internal route', () {
-      const ownerPubkey =
-          'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
+      const ownerPubkey = syntheticTestPubkey;
       expect(
         divineUrlToPushRoute(
           Uri.parse(
@@ -88,6 +89,66 @@ void main() {
       );
     });
 
+    test('maps legacy /v/ and root /{npub} links', () {
+      expect(
+        divineUrlToPushRoute(Uri.parse('https://divine.video/v/vine123')),
+        equals('/video/vine123'),
+      );
+      expect(
+        divineUrlToPushRoute(
+          Uri.parse('https://divine.video/$syntheticTestNpub'),
+        ),
+        equals('/profile/$syntheticTestNpub'),
+      );
+    });
+
+    test('maps web list playback links to the requested video index', () {
+      const path = '/list/$syntheticTestPubkey/loops';
+      for (final (suffix, destination) in const [
+        ('', path),
+        ('/play', '$path?play=0'),
+        ('/play#3', '$path?play=2'),
+        ('/play?start=4', '$path?play=4'),
+        ('/play?start=4#3', '$path?play=2'),
+      ]) {
+        final uri = Uri.parse('https://divine.video$path$suffix');
+        expect(divineUrlToPushRoute(uri), destination, reason: suffix);
+        expect(universalLinkToRouterPath(uri), destination, reason: suffix);
+      }
+    });
+
+    test(
+      'accepts creator subdomain content links and rejects service hosts',
+      () {
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse('https://alice.divine.video/video/abc123'),
+          ),
+          equals('/video/abc123'),
+        );
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse(
+              'https://alice.divine.video/list/$syntheticTestPubkey/my-vines',
+            ),
+          ),
+          equals('/list/$syntheticTestPubkey/my-vines'),
+        );
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse('https://login.divine.video/video/abc123'),
+          ),
+          isNull,
+        );
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse('https://about.divine.video/video/abc123'),
+          ),
+          isNull,
+        );
+      },
+    );
+
     // A throw here leaves a tapped link in a message doing nothing, where
     // null lets the launcher open it outside the app.
     for (final url in undecodableUrls) {
@@ -95,6 +156,65 @@ void main() {
         expect(divineUrlToPushRoute(Uri.parse(url)), isNull);
       });
     }
+  });
+
+  group('divineProfileUsernameForUri', () {
+    test('extracts username from creator subdomain and /u/ profile URLs', () {
+      expect(
+        divineProfileUsernameForUri(Uri.parse('https://alice.divine.video')),
+        equals('alice'),
+      );
+      expect(
+        divineProfileUsernameForUri(
+          Uri.parse('https://Alice.divine.video/play'),
+        ),
+        equals('alice'),
+      );
+      expect(
+        divineProfileUsernameForUri(Uri.parse('https://divine.video/u/alice')),
+        equals('alice'),
+      );
+      expect(
+        divineProfileUsernameForUri(
+          Uri.parse('https://www.divine.video/u/alice/play'),
+        ),
+        equals('alice'),
+      );
+    });
+
+    test('returns null for reserved hosts, NIP-19 keys, content subpaths, and other domains', () {
+      const sampleNsec =
+          'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+      for (final raw in const [
+        'https://about.divine.video',
+        'https://badges.divine.video',
+        'https://apps.divine.video',
+        'https://crossposter.divine.video',
+        'https://media.divine.video',
+        'https://login.divine.video',
+        'https://www.divine.video',
+        'https://alice.divine.video/video/abc123',
+        'https://a.b.divine.video',
+        'https://divine.video/u/about',
+        'https://divine.video/u/badges',
+        'https://divine.video/u/%20about',
+        'https://divine.video/u/login%20',
+        'https://$sampleNsec.divine.video',
+        'https://divine.video/u/$sampleNsec',
+        'https://divine.video/u/%20$sampleNsec',
+        'https://divine.video/u/$sampleNsec%20',
+        'https://divine.video/u/%20$syntheticTestNpub',
+        'https://divine.video/u/$syntheticTestNpub/',
+        'httpfoo://alice.divine.video',
+        'https://example.com/u/alice',
+      ]) {
+        expect(
+          divineProfileUsernameForUri(Uri.parse(raw)),
+          isNull,
+          reason: raw,
+        );
+      }
+    });
   });
 
   group('universalLinkToRouterPath', () {
@@ -145,6 +265,30 @@ void main() {
           ),
           isNull,
         );
+      });
+
+      test('rewrites legacy /v/:id universal links to /video/:id', () {
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/v/vine123'),
+          ),
+          equals('/video/vine123'),
+        );
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/video/abc123'),
+          ),
+          isNull,
+        );
+      });
+
+      test('keeps the author hint when rewriting a legacy Vine video link', () {
+        final uri = Uri.parse(
+          'https://divine.video/v/vine123?author=$syntheticTestPubkey',
+        );
+        const expected = '/video/vine123?author=$syntheticTestPubkey';
+        expect(universalLinkToRouterPath(uri), expected);
+        expect(divineUrlToPushRoute(uri), expected);
       });
     });
 
@@ -221,8 +365,7 @@ void main() {
     });
 
     group('list', () {
-      const authorPubkey =
-          'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
+      const authorPubkey = syntheticTestPubkey;
 
       test('maps a shared people list link to its owner-qualified route', () {
         expect(
@@ -274,6 +417,34 @@ void main() {
       test('returns null for /list without a list id', () {
         expect(
           universalLinkToRouterPath(Uri.parse('https://divine.video/list')),
+          isNull,
+        );
+      });
+    });
+
+    group('series', () {
+      test("maps /series/:pubkey to the creator's series route", () {
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/series/$syntheticTestNpub'),
+          ),
+          equals(RoutePaths.creatorSeriesFor(syntheticTestPubkey)),
+        );
+      });
+
+      test('returns null for a creator that is not a key', () {
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/series/not-a-pubkey'),
+          ),
+          isNull,
+        );
+      });
+
+      test('returns null for a custom-scheme series link with a non-key '
+          'creator', () {
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///series/not-a-pubkey')),
           isNull,
         );
       });
@@ -441,6 +612,83 @@ void main() {
         customSchemeToRouterPath(Uri.parse('divine:///list/my-vines')),
         isNotNull,
       );
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///series/$syntheticTestPubkey'),
+        ),
+        equals(RoutePaths.creatorSeriesFor(syntheticTestPubkey)),
+      );
+    });
+
+    test('maps a shared people list to its route with the author', () {
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///people-lists/$syntheticTestPubkey/crew'),
+        ),
+        equals(
+          RoutePaths.peopleListForId('crew', ownerPubkey: syntheticTestPubkey),
+        ),
+      );
+    });
+
+    test('does not open a people list that names no author', () {
+      expect(
+        customSchemeToRouterPath(Uri.parse('divine:///people-lists/crew')),
+        isNull,
+      );
+    });
+
+    test('resolves a people list editor path as its https form does', () {
+      final target = customSchemeToRouterPath(
+        Uri.parse('divine:///people-lists/crew/edit'),
+      );
+
+      expect(target, isNot(RoutePaths.peopleListEditForId('crew')));
+      expect(
+        target,
+        equals(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/people-lists/crew/edit'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects a people list that names two authors as https does', () {
+      final first = testPubkeyFromSeed(1);
+      final second = testPubkeyFromSeed(2);
+      final target = customSchemeToRouterPath(
+        Uri.parse('divine:///people-lists/crew?owner=$first&owner=$second'),
+      );
+
+      expect(
+        target,
+        isNot(RoutePaths.peopleListForId('crew', ownerPubkey: first)),
+      );
+      expect(
+        target,
+        isNot(RoutePaths.peopleListForId('crew', ownerPubkey: second)),
+      );
+      expect(
+        target,
+        equals(
+          universalLinkToRouterPath(
+            Uri.parse(
+              'https://divine.video/people-lists/crew'
+              '?owner=$first&owner=$second',
+            ),
+          ),
+        ),
+      );
+    });
+
+    test('returns null for a people list query that cannot be decoded', () {
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///people-lists/crew?owner=%FF'),
+        ),
+        isNull,
+      );
     });
 
     test('rewrites /search/* to the internal search-results route', () {
@@ -483,6 +731,24 @@ void main() {
         isNull,
       );
     });
+
+    test(
+      'resolves valid divine:///l/{code} and rejects malformed short links',
+      () {
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///l/Abc12345')),
+          equals('/l/Abc12345'),
+        );
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///l/notvalid123')),
+          isNull,
+        );
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///l/%FF')),
+          isNull,
+        );
+      },
+    );
 
     test('returns null for a divine.video universal link', () {
       expect(

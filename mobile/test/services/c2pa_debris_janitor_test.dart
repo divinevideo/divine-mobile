@@ -217,5 +217,54 @@ void main() {
         returnsNormally,
       );
     });
+
+    test(
+      'deleteStaleDebrisInBackground removes stale debris and keeps live files',
+      () async {
+        final staleAge =
+            C2paDebrisJanitor.staleDebrisAge + const Duration(seconds: 5);
+        final staleEmpty = writeFile(
+          'c2pa_signed_1786964993571.mp4',
+          age: staleAge,
+        );
+        final signed = writeFile(
+          'VID_1786964993572.mp4',
+          age: staleAge,
+          bytes: const [1, 2, 3],
+        );
+        final redundantOriginal = writeFile(
+          'VID_1786964993572.mp4.old',
+          age: staleAge,
+          bytes: const [1, 2, 3],
+        );
+        final freshEmpty = writeFile(
+          'c2pa_signed_1786964993573.mp4',
+          age: C2paDebrisJanitor.staleDebrisAge - const Duration(seconds: 5),
+        );
+
+        await C2paDebrisJanitor.deleteStaleDebrisInBackground(
+          tempDir,
+          now: now,
+        );
+
+        expect(staleEmpty.existsSync(), isFalse);
+        expect(redundantOriginal.existsSync(), isFalse);
+        expect(signed.existsSync(), isTrue);
+        expect(freshEmpty.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'deleteStaleDebrisInBackground handles missing directories without '
+      'throwing',
+      () async {
+        final missing = Directory(p.join(tempDir.path, 'missing_bg'));
+
+        await expectLater(
+          C2paDebrisJanitor.deleteStaleDebrisInBackground(missing, now: now),
+          completes,
+        );
+      },
+    );
   });
 }

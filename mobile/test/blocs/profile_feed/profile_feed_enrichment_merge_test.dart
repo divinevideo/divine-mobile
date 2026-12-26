@@ -19,12 +19,14 @@ VideoEvent _video({
   List<List<String>> nostrEventTags = const [],
   List<String> hashtags = const [],
   String? title,
+  String? videoUrl,
   int? nostrLikeCount,
   int? nostrCommentCount,
   int? nostrRepostCount,
   List<String> categories = const [],
   List<String> moderationLabels = const [],
   ProofVerificationSummary? proofSummary,
+  String? seriesCoordinate,
 }) {
   return VideoEvent(
     id: id,
@@ -42,12 +44,14 @@ VideoEvent _video({
     nostrEventTags: nostrEventTags,
     hashtags: hashtags,
     title: title,
+    videoUrl: videoUrl,
     nostrLikeCount: nostrLikeCount,
     nostrCommentCount: nostrCommentCount,
     nostrRepostCount: nostrRepostCount,
     categories: categories,
     moderationLabels: moderationLabels,
     proofSummary: proofSummary,
+    seriesCoordinate: seriesCoordinate,
   );
 }
 
@@ -157,6 +161,7 @@ void main() {
         ],
         hashtags: const ['stale'],
         title: 'Stale title',
+        videoUrl: 'https://media.divine.video/clip.mp4',
         nostrLikeCount: 11,
         nostrCommentCount: 7,
         nostrRepostCount: 3,
@@ -179,6 +184,7 @@ void main() {
         ],
         hashtags: const ['current'],
         title: 'Current title',
+        videoUrl: 'https://media.divine.video/clip.mp4',
       );
 
       final merged = mergeProfileFeedEnrichment(
@@ -198,6 +204,117 @@ void main() {
       expect(merged.single.categories, ['comedy']);
       expect(merged.single.moderationLabels, ['label']);
       expect(merged.single.proofSummary, current.proofSummary);
+    });
+
+    test("does not take the answer about another file's proof", () {
+      final current = _video(
+        id: 'rest',
+        vineId: 'video-d-tag',
+        eventCreatedAt: 100,
+        videoUrl: 'https://media.divine.video/before.mp4',
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          version: 1,
+        ),
+      );
+      final enriched = _video(
+        id: 'nostr',
+        vineId: 'video-d-tag',
+        eventCreatedAt: 101,
+        videoUrl: 'https://media.divine.video/after.mp4',
+      );
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [enriched],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.id, equals('nostr'));
+      expect(merged.single.proofSummary, isNull);
+    });
+
+    test('keeps the series of a copy enrichment passed through', () {
+      // A compact REST row names its series only through the API field, and
+      // enrichment returns the rows it could not fetch unchanged.
+      final author = 'a' * 64;
+      final series = '30005:$author:our-story';
+      final current = _video(
+        id: 'rest',
+        pubkey: author,
+        vineId: 'episode-3',
+        seriesCoordinate: series,
+      );
+      expect(current.nostrEventTags, isEmpty);
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [current],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.seriesCoordinate, equals(series));
+    });
+
+    test('does not bring back a series the current tags dropped', () {
+      final author = 'a' * 64;
+      final current = _video(
+        id: 'edited',
+        pubkey: author,
+        vineId: 'episode-3',
+        eventCreatedAt: 102,
+        nostrEventTags: const [
+          ['d', 'episode-3'],
+        ],
+      );
+      final enriched = _video(
+        id: 'original',
+        pubkey: author,
+        vineId: 'episode-3',
+        eventCreatedAt: 101,
+        seriesCoordinate: '30005:$author:our-story',
+      );
+      expect(enriched.seriesCoordinate, isNotNull);
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [enriched],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.seriesCoordinate, isNull);
+    });
+
+    test('ignores a stale series when the current revision has no tags', () {
+      final author = 'a' * 64;
+      final current = _video(
+        id: 'edited',
+        pubkey: author,
+        vineId: 'episode-3',
+        eventCreatedAt: 102,
+      );
+      final enriched = _video(
+        id: 'original',
+        pubkey: author,
+        vineId: 'episode-3',
+        eventCreatedAt: 101,
+        nostrEventTags: [
+          ['d', 'episode-3'],
+          ['a', '30005:$author:our-story', '', videoSeriesTagMarker],
+        ],
+      );
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [enriched],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.seriesCoordinate, isNull);
     });
 
     test('keeps raw tags from a newer current event', () {
@@ -229,6 +346,20 @@ void main() {
 
       expect(merged.single.nostrEventTags, current.nostrEventTags);
       expect(merged.single.id, current.id);
+    });
+
+    test('keeps the higher live loops of both copies', () {
+      final current = _video(id: 'video').copyWith(liveLoops: 400);
+      final enriched = _video(id: 'video').copyWith(liveLoops: 2);
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [enriched],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.liveLoops, 400);
     });
   });
 }

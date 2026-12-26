@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart'
@@ -10,9 +9,17 @@ import 'package:flutter/foundation.dart'
         kIsWeb,
         setEquals,
         visibleForTesting;
+import 'package:flutter/gestures.dart'
+    show
+        GestureBinding,
+        PointerDeviceKind,
+        PointerScrollEvent,
+        PointerSignalEvent;
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 import 'package:infinite_video_feed/src/models/builders.dart';
 import 'package:infinite_video_feed/src/models/feed_first_frame_metric.dart';
+import 'package:infinite_video_feed/src/models/feed_playback_session_metric.dart';
 import 'package:infinite_video_feed/src/models/feed_playback_telemetry.dart';
 import 'package:infinite_video_feed/src/models/video_error_type.dart';
 import 'package:infinite_video_feed/src/models/video_retry_result.dart';
@@ -21,11 +28,14 @@ import 'package:infinite_video_feed/src/services/derivative_failure_cache.dart';
 import 'package:infinite_video_feed/src/services/disk_prefetcher.dart';
 import 'package:infinite_video_feed/src/services/load_watchdog.dart';
 import 'package:infinite_video_feed/src/services/playback_source_registry.dart';
+import 'package:infinite_video_feed/src/services/pointer_scroll_pager.dart';
 import 'package:infinite_video_feed/src/services/stale_playback_detector.dart';
 import 'package:infinite_video_feed/src/utils/canonical_divine_url.dart';
+import 'package:infinite_video_feed/src/utils/display_aspect_ratio.dart';
 import 'package:infinite_video_feed/src/utils/playback_failure_log.dart';
 import 'package:infinite_video_feed/src/utils/playback_sources.dart';
 import 'package:infinite_video_feed/src/utils/source_loader.dart';
+import 'package:infinite_video_feed/src/widgets/priority_pointer_signal_listener.dart';
 import 'package:infinite_video_feed/src/widgets/video_item.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart';
@@ -53,29 +63,39 @@ class InfiniteVideoFeed extends StatefulWidget {
     this.urlResolver,
     this.preferB2Original = false,
     this.bunnyPlaybackPaths = const {},
+    this.bunnyPlaybackSelector,
     this.loadingBuilder,
     this.errorBuilder,
     this.overlayBuilder,
     this.scrollPhysics,
+    this.interstitialIndex,
+    this.interstitialBuilder,
+    this.onInterstitialChanged,
     this.initialIndex = 0,
     this.initialVolume = 1.0,
     this.onVolumeChanged,
     this.scrollDirection = Axis.vertical,
     this.keepPreviousAlive = true,
     this.keepNextAlive = true,
+    this.preloadWrapToStart = false,
     this.releaseNeighboursWhenInactive = false,
     this.releaseCurrentWhenInactive = false,
     this.prefetchCount = 8,
     this.shouldPortraitExpand = true,
+    this.letterboxAlignment = Alignment.center,
     this.maxPlaybackDuration,
     this.onActiveVideoChanged,
     this.onNearEnd,
-    this.nearEndThreshold = 10,
+    this.onForwardBoundary,
+    this.nearEndThreshold = 15,
+    this.prefetchOnMount = false,
     this.onVideoLoopCompleted,
     this.onVideoStalled,
     this.slowLoadThreshold = const Duration(seconds: 8),
     this.preloadGracePeriod = const Duration(seconds: 3),
     this.isActive = true,
+    this.isHostForeground = true,
+    this.isSurfaceVisible = true,
     this.canAutoPlay,
     this.autoRetryMaxAttempts = 4,
     this.autoRetryBaseDelay = const Duration(seconds: 2),
@@ -85,15 +105,17 @@ class InfiniteVideoFeed extends StatefulWidget {
 
   /// Whether the native video player is supported on the current platform.
   ///
-  /// Returns `true` on Android, iOS, macOS, Linux, and web. Returns `false`
-  /// on Windows and every other unsupported platform.
+  /// Returns `true` on Android, iOS, macOS, Linux, Windows, and web.
   static bool get isSupported =>
       _isSupportedOverrideForTesting ??
       (kIsWeb ||
-          Platform.isAndroid ||
-          Platform.isIOS ||
-          Platform.isMacOS ||
-          Platform.isLinux); // coverage:ignore-line
+          {
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+            TargetPlatform.macOS,
+            TargetPlatform.linux,
+            TargetPlatform.windows,
+          }.contains(defaultTargetPlatform));
 
   static bool? _isSupportedOverrideForTesting;
 
@@ -125,11 +147,20 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Internal original-only mirror canary, after normal rendition selection.
   /// Only a selected B2 original bypasses event-ID disk caching and prefetch.
   /// Switching this off rebuilds subsequent playback with canonical sources.
+  /// Ignored for a slot retried with viewer-auth headers.
   final bool preferB2Original;
 
-  /// Verified progressive MP4 paths for the Bunny canary on this test device.
+  /// Verified original, progressive MP4 and HLS master paths for this device.
   /// An empty set disables the canary.
   final Set<String> bunnyPlaybackPaths;
+
+  /// Fetches the server-selected public playback inventory. Null disables it.
+  /// `opensCachedBytes` is true when the slot would otherwise play disk bytes.
+  final Future<Set<String>> Function(
+    VideoEvent video, {
+    bool opensCachedBytes,
+  })?
+  bunnyPlaybackSelector;
 
   /// Builder for the loading state shown while a video initializes.
   final LoadingBuilder? loadingBuilder;
@@ -154,6 +185,18 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// When `null`, a tuned default is used for short-video feeds.
   final ScrollPhysics? scrollPhysics;
 
+  /// Optional non-video page inserted before this logical video index.
+  /// Ignored unless a builder exists and the index lies inside the video list.
+  /// Video indices, controller keys and callbacks remain video-only.
+  final int? interstitialIndex;
+
+  /// Builds the optional non-video page. No player or video telemetry is
+  /// allocated for it; playback pauses while the page is visible.
+  final WidgetBuilder? interstitialBuilder;
+
+  /// Reports entering or leaving the non-video page.
+  final ValueChanged<bool>? onInterstitialChanged;
+
   /// The cache manager used for disk prefetching and cached playback.
   ///
   /// Must be initialized before passing it in.
@@ -174,6 +217,23 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// internal resume/play side effects until it becomes active again.
   final bool isActive;
 
+  /// Whether the host window is currently foregrounded and focused for
+  /// playback.
+  ///
+  /// Defaults to `true`. On hosts with
+  /// [DivineVideoPlayerController.requiresExplicitPlayback] (Mac-hosted apps),
+  /// a foregrounded feed autoplays on open, navigation, and auto-advance, but
+  /// losing host foreground pauses playback and holds it paused on return until
+  /// the viewer explicitly plays or navigates to another video. Ordinary in-app
+  /// deactivation ([isActive] becoming `false` while [isHostForeground] stays
+  /// `true`, such as switching tabs or opening a sheet) still resumes on
+  /// return.
+  final bool isHostForeground;
+
+  /// Whether the current page is visible enough to repaint on app foreground.
+  /// Leave enabled for overlays that pause playback while the video is visible.
+  final bool isSurfaceVisible;
+
   /// Per-video autoplay gate consulted before the feed starts playback.
   ///
   /// Return `false` to keep a video paused while it is the active page —
@@ -182,7 +242,9 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Once the gate opens, call [InfiniteVideoFeedState.resumeCurrentPlayback]
   /// to start playback without a page change.
   ///
-  /// When `null`, every video is allowed to play.
+  /// When `null`, every video is allowed to play. On a Mac host that lost
+  /// focus or slept, playback still waits for explicit Play or navigation;
+  /// see [InfiniteVideoFeedState.resumeCurrentPlayback].
   final bool Function(VideoEvent video)? canAutoPlay;
 
   /// Hook: Called when the playback volume changes (mute/unmute/setVolume).
@@ -207,6 +269,13 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// When `true`, the controller for index `currentIndex + 1` stays
   /// initialized alongside the current one. Defaults to `true`.
   final bool keepNextAlive;
+
+  /// Whether playing the last video keeps the first video's player warm in the
+  /// live window so wrapping back to index `0` starts without a cold load.
+  ///
+  /// Only takes effect while [keepNextAlive] is `true` and neighbours are not
+  /// released. Defaults to `false`.
+  final bool preloadWrapToStart;
 
   /// Whether the neighbour players and disk prefetch are released while the
   /// feed is inactive (see [isActive]).
@@ -254,6 +323,11 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Defaults to `true`.
   final bool shouldPortraitExpand;
 
+  /// Where a contained (letterboxed) video sits in the feed viewport.
+  ///
+  /// A covering video is always centered. Defaults to [Alignment.center].
+  final Alignment letterboxAlignment;
+
   /// Hard cap on how long each video plays before the native player loops.
   ///
   /// Applied as the clip end position ([VideoClip.end]) on every source the
@@ -271,8 +345,17 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Called when the user is near the end of the list.
   final VoidCallback? onNearEnd;
 
+  /// Handles a wheel scroll or next-page action past the last video.
+  ///
+  /// Supply this while more videos can be requested. With no handler, a
+  /// forward wheel scroll at the boundary is left to the enclosing scrollable.
+  final VoidCallback? onForwardBoundary;
+
   /// How many videos from the end should trigger [onNearEnd].
   final int nearEndThreshold;
+
+  /// Whether to check [onNearEnd] when the opening list mounts.
+  final bool prefetchOnMount;
 
   /// Called each time the active video completes a loop.
   ///
@@ -352,9 +435,12 @@ class InfiniteVideoFeed extends StatefulWidget {
 /// failover, slow-load detection, stalled-playback recovery, and
 /// per-controller stream subscriptions.
 ///
-/// Exposes [pauseActive], [resumeActive], [animateToPage], and
-/// [currentIndex] for owning widgets that need to drive the feed
-/// imperatively.
+/// Exposes [pauseActive], [resumeActive], [animateToPage], [jumpToPage],
+/// [nextPage], [previousPage] and [currentIndex] for owning widgets that need
+/// to drive the feed imperatively.
+///
+/// A mouse wheel notch, or a trackpad swipe a browser reports as wheel events,
+/// moves exactly one video (see [PointerScrollPager]).
 class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   static const _logName = 'InfiniteVideoFeed';
   static const _loopEndThreshold = Duration(seconds: 1);
@@ -362,7 +448,20 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   static const _pageJumpDuration = Duration(milliseconds: 300);
   static const Cubic _pageJumpCurve = Curves.easeInOut;
 
+  /// How far a trackpad swipe reported as wheel events has to scroll before it
+  /// moves a video, so a small, accidental trackpad movement does not.
+  ///
+  /// A mouse wheel notch moves a video however small its delta: a slow notch
+  /// in a browser on macOS reports only about 4 pixels.
+  static const _trackpadScrollStepThreshold = 40.0;
+
   late final PageController _pageController;
+  final _pointerScrollPager = PointerScrollPager();
+
+  /// The physical page a [nextPage] or [previousPage] animation is heading for,
+  /// so a second key press during the animation moves on from there rather than
+  /// repeating the step it is still finishing.
+  int? _stepTargetPage;
 
   /// One revision counter per page index; the page's subtree listens to it.
   ///
@@ -382,8 +481,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   // UI-facing state — drives build(). Stays on the State.
   final _errors = <int>{};
+  final _loadingSourceFailures = <int>{};
   final _errorTypes = <int, VideoErrorType>{};
   final _terminalErrorTypesByVideoId = <String, VideoErrorType>{};
+  final _terminalPlaybackErrorsByVideoId = <String, FeedPlaybackError>{};
   // Viewer auth headers per index, applied to every resolved playback source
   // for that index. The age-gate token is a hash-bound BUD-01 (kind 24242)
   // auth, valid for any variant URL of the same blob, so one header set covers
@@ -408,6 +509,89 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   final _networkSubscriptions =
       <int, StreamSubscription<Map<String, Object?>>>{};
   int _currentIndex = 0;
+  bool _interstitialVisible = false;
+  bool _ignoringTransientInterstitial = false;
+  bool _suppressSameVideoActivationOnJump = false;
+
+  /// Whether the visible page is the optional non-video interstitial.
+  bool get isShowingInterstitial => _interstitialVisible;
+
+  /// Whether an optional interstitial sits immediately before [videoIndex].
+  bool hasInterstitialBefore(int videoIndex) => _slotFor(widget) == videoIndex;
+
+  int? _slotFor(InfiniteVideoFeed feed) {
+    final index = feed.interstitialIndex;
+    return feed.interstitialBuilder != null &&
+            index != null &&
+            index > 0 &&
+            index < feed.videos.length
+        ? index
+        : null;
+  }
+
+  int _pageForVideo(int index) {
+    final slot = _slotFor(widget);
+    return slot != null && index >= slot ? index + 1 : index;
+  }
+
+  int get _physicalPageCount =>
+      widget.videos.length + (_slotFor(widget) == null ? 0 : 1);
+
+  int get _currentPhysicalPage {
+    final slot = _slotFor(widget);
+    if (_interstitialVisible && slot != null) return slot;
+    return _pageForVideo(_currentIndex);
+  }
+
+  void _onPhysicalPageChanged(int page) {
+    final slot = _slotFor(widget);
+    if (slot != null && page == slot) {
+      if (_ignoringTransientInterstitial || _interstitialVisible) return;
+      _interstitialVisible = true;
+      _setPlaybackActive(false);
+      _watchdog.stop(_currentIndex);
+      _staleDetector.stop();
+      _rebuildPage(_currentIndex);
+      widget.onInterstitialChanged?.call(true);
+      return;
+    }
+    final targetVideoIndex = slot != null && page > slot ? page - 1 : page;
+    if (_interstitialVisible) {
+      _interstitialVisible = false;
+      widget.onInterstitialChanged?.call(false);
+      if (targetVideoIndex == _currentIndex) {
+        // Returning to the same video paused behind the card: resume through
+        // _setPlaybackActive (which skips first-frame timing for an already
+        // painted frame) without re-running _onPageChanged or duplicating
+        // onActiveVideoChanged.
+        _setPlaybackActive(_ownerWantsPlayback);
+        _rebuildPage(_currentIndex);
+        return;
+      }
+      // Activate the incoming video's controller below, without briefly
+      // resuming the outgoing video behind the card.
+      _isActive = _ownerWantsPlayback;
+    } else if (_suppressSameVideoActivationOnJump &&
+        targetVideoIndex == _currentIndex) {
+      _suppressSameVideoActivationOnJump = false;
+      return;
+    }
+    _suppressSameVideoActivationOnJump = false;
+    _onPageChanged(targetVideoIndex);
+  }
+
+  void _jumpToCurrentVideo() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.videos.isEmpty || !_pageController.hasClients) {
+        return;
+      }
+      final target = _pageForVideo(_currentIndex);
+      if (_pageController.page?.round() != target) {
+        _pageController.jumpToPage(target);
+      }
+      _suppressSameVideoActivationOnJump = false;
+    });
+  }
 
   /// The autoplay-gate answer this widget last acted on for [_currentIndex].
   ///
@@ -419,10 +603,25 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// applied yet, so there is no transition to react to.
   bool? _lastAppliedGate;
 
+  /// Whether a player with
+  /// [DivineVideoPlayerController.requiresExplicitPlayback] must wait for an
+  /// explicit Play or navigation before starting.
+  ///
+  /// Starts `false` while the host is foregrounded so Mac-hosted feeds autoplay
+  /// on open, swipe, and auto-advance. Becomes `true` when the host loses
+  /// focus, hides, or sleeps — or when the viewer explicitly pauses — so
+  /// refocusing, waking, or a background failover never starts playback on its
+  /// own. Cleared by explicit Play, by navigating to another page while
+  /// foregrounded, or by a full feed replacement while foregrounded.
+  bool _awaitingExplicitResume = false;
+  StreamSubscription<bool>? _hostForegroundSubscription;
+
   // Current playback volume applied to the active controller and all
   // controllers that become active. Seeded from widget.initialVolume.
   late double _volume;
   late bool _isActive;
+  // Distinguish the owner's playback request from the temporary card pause.
+  late bool _ownerWantsPlayback;
 
   // Set when a full drain (releaseCurrentWhenInactive) tore down the current
   // controller while inactive. The next activation re-initializes the window
@@ -452,9 +651,20 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   late final StalePlaybackDetector _staleDetector;
   late final ControllerSubscriptions _subscriptions;
 
+  /// Whether a wait for data after playback started still goes through the
+  /// stale detector's recovery: on iOS and macOS, where AVPlayer reported
+  /// such waits as playing until it reported them as buffering.
+  static bool get _staleDetectorWatchesBuffering =>
+      !kIsWeb &&
+      {
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }.contains(defaultTargetPlatform);
+
   // ─── Public API ─────────────────────────────────────────────────────────
 
-  /// The feed index of the currently active (visible) video.
+  /// Logical index of the last active video, retained while the card is
+  /// visible.
   int get currentIndex => _currentIndex;
 
   /// The feed indices that currently have a live player controller.
@@ -486,12 +696,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   /// Pauses the currently active video without changing the page.
   void pauseActive() {
+    _ownerWantsPlayback = false;
     _setPlaybackActive(false);
   }
 
   /// Resumes the currently active video without changing the page.
   void resumeActive() {
-    _setPlaybackActive(true);
+    _ownerWantsPlayback = true;
+    _setPlaybackActive(!_interstitialVisible);
   }
 
   /// Re-evaluates playback for the active video and starts it if allowed.
@@ -500,8 +712,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// use it after an external [InfiniteVideoFeed.canAutoPlay] gate opens
   /// (e.g. the user dismissed a content warning) so the already
   /// initialized controller starts playing without a page change.
-  void resumeCurrentPlayback() {
-    _resumeCurrentPlaybackIfReady();
+  ///
+  /// Pass [explicitPlay] when the viewer explicitly asked to play (tap, Space,
+  /// enabling Auto, or dismissing a content warning). On a Mac host that was
+  /// paused by losing focus, sleeping, or an explicit pause, this clears the
+  /// resume hold so playback starts again. The [InfiniteVideoFeed.canAutoPlay]
+  /// gate applies either way.
+  void resumeCurrentPlayback({bool explicitPlay = false}) {
+    _resumeCurrentPlaybackIfReady(explicitPlay: explicitPlay);
   }
 
   /// Pauses the active video without changing the page or the feed's active
@@ -538,22 +756,150 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     if (!mounted || widget.videos.isEmpty) return;
 
     final targetIndex = index.clamp(0, widget.videos.length - 1);
-    await _pageController.animateToPage(
-      targetIndex,
-      duration: _pageJumpDuration,
-      curve: _pageJumpCurve,
+    _ignoringTransientInterstitial = true;
+    try {
+      await _pageController.animateToPage(
+        _pageForVideo(targetIndex),
+        duration: _pageJumpDuration,
+        curve: _pageJumpCurve,
+      );
+    } finally {
+      _ignoringTransientInterstitial = false;
+    }
+  }
+
+  /// Jumps the page view directly to [index] without a scroll animation.
+  void jumpToPage(int index) {
+    if (!mounted || widget.videos.isEmpty) return;
+    if (!_pageController.hasClients) return;
+
+    final targetIndex = index.clamp(0, widget.videos.length - 1);
+    final targetPage = _pageForVideo(targetIndex);
+    _ignoringTransientInterstitial = true;
+    try {
+      _pageController.jumpToPage(targetPage);
+    } finally {
+      _ignoringTransientInterstitial = false;
+    }
+  }
+
+  /// Animates to the next page (video or armed interstitial), or calls
+  /// [InfiniteVideoFeed.onForwardBoundary] when already on the last video.
+  Future<void> nextPage() => _stepPage(1);
+
+  /// Animates to the previous page (video or armed interstitial). Does nothing
+  /// on the first one.
+  Future<void> previousPage() => _stepPage(-1);
+
+  Future<void> _stepPage(int step) async {
+    if (!mounted || widget.videos.isEmpty) return;
+    final currentPage = _currentPhysicalPage;
+    final from = _stepTargetPage ?? currentPage;
+    final target = (from + step).clamp(0, _physicalPageCount - 1);
+    if (target == from) {
+      if (step > 0 && from == currentPage) {
+        widget.onForwardBoundary?.call();
+      }
+      return;
+    }
+    _stepTargetPage = target;
+    try {
+      await _pageController.animateToPage(
+        target,
+        duration: _pageJumpDuration,
+        curve: _pageJumpCurve,
+      );
+    } finally {
+      if (_stepTargetPage == target) _stepTargetPage = null;
+    }
+  }
+
+  /// Claims wheel and browser trackpad scrolls before the nested page view.
+  ///
+  /// The page view would apply raw deltas and cut short an ongoing animation.
+  /// The enclosing scrollable can handle input when the feed is at a true end.
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final modifiers = ScrollConfiguration.of(context).pointerAxisModifiers;
+    final scrollsAcross =
+        event.kind == PointerDeviceKind.mouse &&
+        HardwareKeyboard.instance.logicalKeysPressed.any(modifiers.contains);
+    final Offset(:dx, :dy) = event.scrollDelta;
+    final (along, across) = widget.scrollDirection == Axis.vertical
+        ? (dy, dx)
+        : (dx, dy);
+    final position = _pageController.position;
+    final acceptsOffset = position.physics.shouldAcceptUserOffset(position);
+    final direction = axisDirectionIsReversed(position.axisDirection) ? -1 : 1;
+    final delta = !scrollsAcross && along.abs() > across.abs()
+        ? along * direction
+        : 0.0;
+    if (delta == 0) {
+      // Keep the burst together even when some of it goes sideways. A
+      // Scrollable can still bid on one component of the rejected delta.
+      _pointerScrollPager.observe(event.timeStamp);
+      final nativeDelta = (scrollsAcross ? across : along) * direction;
+      final target = (position.pixels + nativeDelta).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if (acceptsOffset && nativeDelta != 0 && target != position.pixels) {
+        // Block the native PageView fallback. Raw listeners, including
+        // horizontal feed tuning, still see the event before it resolves.
+        GestureBinding.instance.pointerSignalResolver.register(
+          event,
+          (rejected) => rejected.respond(allowPlatformDefault: true),
+        );
+      }
+      return;
+    }
+
+    final atEnd = delta < 0
+        ? position.pixels <= position.minScrollExtent
+        : position.pixels >= position.maxScrollExtent;
+    if (!acceptsOffset ||
+        (atEnd && (delta < 0 || widget.onForwardBoundary == null))) {
+      _pointerScrollPager.observe(event.timeStamp);
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => _onPointerScroll(event, delta),
     );
+  }
+
+  void _onPointerScroll(PointerScrollEvent scroll, double delta) {
+    final step = _pointerScrollPager.add(
+      delta,
+      timeStamp: scroll.timeStamp,
+      threshold: scroll.kind == PointerDeviceKind.trackpad
+          ? _trackpadScrollStepThreshold
+          : 0,
+      canStep: !_pageController.position.isScrollingNotifier.value,
+    );
+    // Keeps a browser from also scrolling the page the app is embedded in.
+    scroll.respond(allowPlatformDefault: false);
+    if (step != 0) unawaited(_stepPage(step));
   }
 
   /// Activates [index] without waiting for a scroll animation.
   ///
   /// Device benchmarks use this hook because a continuously-rendering native
   /// texture prevents the integration-test binding from settling a synthetic
-  /// drag. Production callers should use [animateToPage].
+  /// drag. Production callers should use [animateToPage] or [jumpToPage].
   @visibleForTesting
   void debugActivatePage(int index) {
     if (!mounted || widget.videos.isEmpty) return;
-    _onPageChanged(index.clamp(0, widget.videos.length - 1));
+    _onPhysicalPageChanged(
+      _pageForVideo(index.clamp(0, widget.videos.length - 1)),
+    );
+  }
+
+  /// Marks [index] as having hit a source failure during loading, for widget
+  /// tests that run without platform player channels.
+  @visibleForTesting
+  void debugMarkLoadingSourceFailed(int index) {
+    _markLoadingSourceFailed(index);
   }
 
   void _syncPagePosition() {
@@ -563,8 +909,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     } else {
       page = _currentIndex.toDouble(); // coverage:ignore-line
     }
-    if ((_pagePosition.value - page).abs() < 0.0001) return;
-    _pagePosition.value = page;
+    final slot = _slotFor(widget);
+    final videoPosition = slot == null || page <= slot - 1
+        ? page
+        : page <= slot
+        ? (slot - 1).toDouble()
+        : page - 1;
+    if ((_pagePosition.value - videoPosition).abs() < 0.0001) return;
+    _pagePosition.value = videoPosition;
   }
 
   // ─── Lifecycle ──────────────────────────────────────────────────────────
@@ -575,8 +927,15 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _currentIndex = _clampIndex(widget.initialIndex);
     _volume = widget.initialVolume;
     _isActive = widget.isActive;
+    _ownerWantsPlayback = widget.isActive;
+    _awaitingExplicitResume = !widget.isHostForeground;
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((foreground) {
+          if (!foreground) _awaitingExplicitResume = true;
+        });
     _pagePosition = ValueNotifier<double>(_currentIndex.toDouble());
-    _pageController = PageController(initialPage: _currentIndex)
+    _pageController = PageController(initialPage: _pageForVideo(_currentIndex))
       ..addListener(_syncPagePosition);
 
     _sources = PlaybackSourceRegistry();
@@ -598,31 +957,60 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         _retryWithNextSource(index, detectedStall: true),
       ),
       log: _log,
+      watchesBuffering: _staleDetectorWatchesBuffering,
     );
     // coverage:ignore-end
     _subscriptions = ControllerSubscriptions();
 
     _beginFirstFrameMeasurement(_currentIndex);
     unawaited(_onIndexChanged(_currentIndex));
+    if (widget.prefetchOnMount) _scheduleNearEndCheckIfNeeded();
   }
 
   @override
   void didUpdateWidget(InfiniteVideoFeed oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_slotFor(widget) != _slotFor(oldWidget)) {
+      if (_interstitialVisible) {
+        _interstitialVisible = false;
+        _suppressSameVideoActivationOnJump = true;
+        _setPlaybackActive(_ownerWantsPlayback);
+        _rebuildPage(_currentIndex);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onInterstitialChanged?.call(false);
+        });
+      }
+      _jumpToCurrentVideo();
+    }
+    if (widget.isHostForeground != oldWidget.isHostForeground &&
+        !widget.isHostForeground) {
+      _awaitingExplicitResume = true;
+    }
     if (widget.isActive != oldWidget.isActive) {
-      _setPlaybackActive(widget.isActive);
+      _ownerWantsPlayback = widget.isActive;
+      _setPlaybackActive(widget.isActive && !_interstitialVisible);
     } else if (!widget.isActive) {
       _reconcileInactiveReleasePolicy(oldWidget);
     }
     _syncCurrentAutoPlayGate();
+    if (widget.isSurfaceVisible != oldWidget.isSurfaceVisible) {
+      _updateSurfaceActivity(_currentIndex);
+    }
     final bunnyPathsChanged = !setEquals(
       widget.bunnyPlaybackPaths,
       oldWidget.bunnyPlaybackPaths,
     );
+    final bunnyRoutingChanged =
+        widget.bunnyPlaybackSelector != oldWidget.bunnyPlaybackSelector ||
+        bunnyPathsChanged;
     final routingChanged =
-        bunnyPathsChanged ||
+        bunnyRoutingChanged ||
         widget.preferB2Original != oldWidget.preferB2Original;
     if (widget.videos == oldWidget.videos && !routingChanged) {
+      if (widget.preloadWrapToStart != oldWidget.preloadWrapToStart &&
+          widget.videos.isNotEmpty) {
+        unawaited(_updatePlayerWindow(_currentIndex));
+      }
       return;
     }
 
@@ -649,6 +1037,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           .toList()
           .forEach(_disposeAt);
       unawaited(_onIndexChanged(_currentIndex));
+      if (widget.videos.length != oldWidget.videos.length) {
+        _scheduleNearEndCheckIfNeeded();
+      }
       return;
     }
 
@@ -663,13 +1054,26 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     );
 
     _terminalErrorTypesByVideoId.clear();
+    _terminalPlaybackErrorsByVideoId.clear();
+    _endPlaybackSession(FeedPlaybackSessionEnd.replaced);
     final sameVideos = identical(widget.videos, oldWidget.videos);
-    _teardownAllControllers(keepViewerHeaders: sameVideos && bunnyPathsChanged);
+    _teardownAllControllers(
+      keepViewerHeaders: sameVideos && bunnyRoutingChanged,
+    );
 
+    _suppressSameVideoActivationOnJump = false;
+    if (_interstitialVisible) {
+      _interstitialVisible = false;
+      _isActive = _ownerWantsPlayback;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onInterstitialChanged?.call(false);
+      });
+    }
     _currentIndex = _clampIndex(
-      sameVideos && bunnyPathsChanged ? _currentIndex : widget.initialIndex,
+      sameVideos && bunnyRoutingChanged ? _currentIndex : widget.initialIndex,
     );
     _lastAppliedGate = null;
+    _awaitingExplicitResume = !widget.isHostForeground;
     _pagePosition.value = _currentIndex.toDouble();
     _beginFirstFrameMeasurement(_currentIndex);
 
@@ -685,11 +1089,30 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!mounted) return;
       if (widget.videos.isEmpty) return;
       if (!_pageController.hasClients) return;
-      if (_pageController.page?.round() == _currentIndex) return;
-      _pageController.jumpToPage(_currentIndex);
+      final target = _pageForVideo(_currentIndex);
+      if (_pageController.page?.round() == target) return;
+      _pageController.jumpToPage(target);
     });
 
     unawaited(_onIndexChanged(_currentIndex));
+    if (widget.videos.length != oldWidget.videos.length) {
+      _scheduleNearEndCheckIfNeeded();
+    }
+  }
+
+  /// Requests the next page after frame commit when the opening or updated
+  /// list leaves at most [InfiniteVideoFeed.nearEndThreshold] videos ahead.
+  void _scheduleNearEndCheckIfNeeded() {
+    if (widget.onNearEnd == null || widget.videos.isEmpty) return;
+    final distanceFromEnd = widget.videos.length - _currentIndex - 1;
+    if (distanceFromEnd > widget.nearEndThreshold) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.videos.isEmpty) return;
+      final remaining = widget.videos.length - _currentIndex - 1;
+      if (remaining <= widget.nearEndThreshold) {
+        widget.onNearEnd?.call();
+      }
+    });
   }
 
   String? _resolvedSourceFor(
@@ -730,12 +1153,15 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ) {
     for (var i = startIndex; i < oldWidget.videos.length; i++) {
       _terminalErrorTypesByVideoId.remove(oldWidget.videos[i].id);
+      _terminalPlaybackErrorsByVideoId.remove(oldWidget.videos[i].id);
     }
     for (var i = startIndex; i < newWidget.videos.length; i++) {
       _terminalErrorTypesByVideoId.remove(newWidget.videos[i].id);
+      _terminalPlaybackErrorsByVideoId.remove(newWidget.videos[i].id);
     }
     for (var i = startIndex; i < oldWidget.videos.length; i++) {
       _errors.remove(i);
+      _loadingSourceFailures.remove(i);
       _errorTypes.remove(i);
       _cancelAutoRetry(i);
     }
@@ -743,7 +1169,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   @override
   void dispose() {
-    _activeFirstFrameTimer?.finish(outcome: FeedPlaybackOutcome.cancelled);
+    unawaited(_hostForegroundSubscription?.cancel());
+    _hostForegroundSubscription = null;
+    _endPlaybackSession(FeedPlaybackSessionEnd.closed);
     _cancelPreloadGraceTimers();
     _telemetryLoads.clear();
     for (final subscription in _networkSubscriptions.values) {
@@ -775,6 +1203,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
     _controllers.clear();
     _controllerInitGenerations.clear();
+    _selectedBunnyPaths.clear();
     super.dispose();
   }
 
@@ -798,18 +1227,45 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ValueNotifier<int> _pageRevision(int index) =>
       _pageRevisions.putIfAbsent(index, () => ValueNotifier<int>(0));
 
+  /// Keeps native foreground repainting limited to the visible current page,
+  /// including while a sheet or composer pauses playback over it.
+  void _updateSurfaceActivity(int index) {
+    final controller = _controllers[index];
+    if (controller == null || !controller.isInitialized) return;
+    unawaited(
+      controller.setSurfaceActive(
+        active: widget.isSurfaceVisible && index == _currentIndex,
+      ),
+    );
+  }
+
   void _setPlaybackActive(bool isActive) {
-    if (_isActive == isActive) return;
+    if (_isActive == isActive) {
+      // A card already pauses playback, but an owner hiding the feed still
+      // needs to release its players, including a simultaneous codec drain.
+      if (!isActive) _releasePlayersForInactiveOwner();
+      return;
+    }
     _isActive = isActive;
+    _rebuildPage(_currentIndex);
     if (_isActive) {
       final currentController = _controllers[_currentIndex];
       // A player that kept its painted frame while the feed was hidden has no
       // first frame left to wait for, so timing it would publish a ~0 ms
-      // sample for a video the viewer never waited on.
+      // sample for a video the viewer never waited on. Likewise, an already
+      // failed slot that will not re-initialize on reactivation is not
+      // starting a new playback attempt, so timing it would emit a bogus
+      // abandoned sample when the viewer leaves the error tile.
       final alreadyPainted =
           currentController != null &&
           currentController.state.isFirstFrameRendered;
-      if (alreadyPainted) {
+      final alreadyFailed =
+          _errors.contains(_currentIndex) &&
+          !_needsReinitOnActivate &&
+          !(widget.releaseNeighboursWhenInactive &&
+              currentController == null &&
+              !_hasTerminalError(_currentIndex));
+      if (alreadyPainted || alreadyFailed) {
         _activeFirstFrameTimer = null;
       } else {
         _beginFirstFrameMeasurement(_currentIndex);
@@ -833,15 +1289,23 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         unawaited(_onIndexChanged(_currentIndex));
       }
     } else {
-      _activeFirstFrameTimer?.finish(outcome: FeedPlaybackOutcome.cancelled);
+      _endPlaybackSession(FeedPlaybackSessionEnd.hidden);
       _cancelPreloadGraceTimers();
-      _pauseCurrentPlayback();
+      _pauseActiveController(
+        requireExplicitResume: !widget.isHostForeground,
+      );
       _cancelAutoRetry(_currentIndex);
-      if (widget.releaseCurrentWhenInactive) {
-        _fullyReleaseWhileInactive();
-      } else if (widget.releaseNeighboursWhenInactive) {
-        _releaseNeighboursAndPrefetch();
-      }
+      _releasePlayersForInactiveOwner();
+    }
+  }
+
+  void _releasePlayersForInactiveOwner() {
+    // An in-feed card is not a backgrounded feed. Keep its next video warm.
+    if (_ownerWantsPlayback) return;
+    if (widget.releaseCurrentWhenInactive) {
+      _fullyReleaseWhileInactive();
+    } else if (widget.releaseNeighboursWhenInactive) {
+      _releaseNeighboursAndPrefetch();
     }
   }
 
@@ -910,6 +1374,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   }
 
   void _pauseCurrentPlayback() {
+    _pauseActiveController(requireExplicitResume: true);
+  }
+
+  void _pauseActiveController({required bool requireExplicitResume}) {
+    if (requireExplicitResume) _awaitingExplicitResume = true;
+    _subscriptions.resetLoopDetection(_currentIndex);
     _watchdog.stop(_currentIndex);
     _staleDetector.stop();
     final controller = _controllers[_currentIndex];
@@ -918,20 +1388,38 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
   }
 
-  void _resumeCurrentPlaybackIfReady() {
+  void _resumeCurrentPlaybackIfReady({bool explicitPlay = false}) {
     final controller = _controllers[_currentIndex];
     if (controller == null || !controller.isInitialized) return;
-    unawaited(_activateCurrentController(controller, _currentIndex));
+    unawaited(
+      _activateCurrentController(
+        controller,
+        _currentIndex,
+        explicitPlay: explicitPlay,
+      ),
+    );
   }
 
   /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
-  /// to start playing. Defaults to `true` when no gate is provided.
-  bool _canAutoPlayAt(int index) {
+  /// to play, ignoring the host explicit-Play requirement.
+  bool _canAutoPlayGateAllows(int index) {
     final gate = widget.canAutoPlay;
     if (gate == null) return true;
     if (index < 0 || index >= widget.videos.length) return true;
     return gate(widget.videos[index]);
   }
+
+  /// Whether the feed may start the video at [index] on its own: the
+  /// [InfiniteVideoFeed.canAutoPlay] gate allows it, and a player that waits
+  /// for an explicit Play has had one since the feed last paused it.
+  bool _canAutoPlayAt(int index) =>
+      _viewerAllowsPlayback(_controllers[index]) &&
+      _canAutoPlayGateAllows(index);
+
+  bool _viewerAllowsPlayback(DivineVideoPlayerController? controller) =>
+      controller == null ||
+      !controller.requiresExplicitPlayback ||
+      (widget.isHostForeground && !_awaitingExplicitResume);
 
   /// Starts or stops the current video when its autoplay gate has flipped
   /// since the last decision this widget applied.
@@ -942,28 +1430,37 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// external change (#6899).
   ///
   /// Deliberately acts only on a transition. The caller may pause the active
-  /// controller directly — a tap-to-pause never reaches this widget — so
-  /// reconciling against actual playback state on every rebuild would resume
-  /// a video the viewer deliberately paused.
+  /// controller directly — outside an explicit-Play host a tap-to-pause never
+  /// reaches this widget — so reconciling against actual playback state on
+  /// every rebuild would resume a video the viewer deliberately paused.
+  ///
+  /// Only the [InfiniteVideoFeed.canAutoPlay] gate counts: an explicit-Play
+  /// host holding its player is no transition, and a warning that arrives
+  /// after the viewer pressed Play must still pause.
   void _syncCurrentAutoPlayGate() {
     if (!_isActive) return;
     final wasAllowed = _lastAppliedGate;
-    final isAllowed = _canAutoPlayAt(_currentIndex);
+    final isAllowed = _canAutoPlayGateAllows(_currentIndex);
     _lastAppliedGate = isAllowed;
     if (wasAllowed == null || wasAllowed == isAllowed) return;
+    _firstFrameTimerFor(_currentIndex)?.markAutoPlay(
+      allowed: isAllowed && _canAutoPlayAt(_currentIndex),
+    );
     if (isAllowed) {
       _resumeCurrentPlaybackIfReady();
     } else {
       _activeFirstFrameTimer?.finish(outcome: FeedPlaybackOutcome.cancelled);
       _cancelPreloadGraceTimers();
-      _pauseCurrentPlayback();
+      _pauseActiveController(requireExplicitResume: false);
     }
   }
 
   Future<void> _activateCurrentController(
     DivineVideoPlayerController controller,
-    int index,
-  ) async {
+    int index, {
+    bool applyVolume = true,
+    bool explicitPlay = false,
+  }) async {
     // The captured [controller] can be disposed mid-await by a window update,
     // failover, or re-init — each removes it from [_controllers] before
     // disposing. Re-checking identity (not just _isActive/_currentIndex, which
@@ -978,14 +1475,35 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         identical(_controllers[index], controller);
 
     if (!stillOwnsController() || !controller.isInitialized) return;
-    final allowed = _canAutoPlayAt(index);
-    if (index == _currentIndex) _lastAppliedGate = allowed;
+    final gateAllowed = _canAutoPlayGateAllows(index);
+    if (index == _currentIndex) _lastAppliedGate = gateAllowed;
+    if (explicitPlay &&
+        gateAllowed &&
+        widget.isHostForeground &&
+        controller.requiresExplicitPlayback) {
+      _awaitingExplicitResume = false;
+    }
+    final epoch = DivineVideoPlayerController.hostPlaybackEpoch;
+    final allowed = gateAllowed && _viewerAllowsPlayback(controller);
+    _firstFrameTimerFor(index)?.markAutoPlay(allowed: allowed);
+    if (applyVolume) {
+      await controller.setVolume(_volume);
+      if (!stillOwnsController() ||
+          !_viewerAllowsPlayback(controller) ||
+          (controller.requiresExplicitPlayback &&
+              epoch != DivineVideoPlayerController.hostPlaybackEpoch)) {
+        return;
+      }
+    }
     if (!allowed) return;
-    await controller.setVolume(_volume);
-    if (!stillOwnsController()) return;
     _firstFrameTimerFor(index)?.markPlaybackRequested();
     await controller.play();
-    if (!stillOwnsController()) return;
+    if (!stillOwnsController() ||
+        !_viewerAllowsPlayback(controller) ||
+        (controller.requiresExplicitPlayback &&
+            epoch != DivineVideoPlayerController.hostPlaybackEpoch)) {
+      return;
+    }
     // Playback resumed cleanly — clear any auto-retry budget spent on this
     // slot so a later, unrelated stall starts from a fresh backoff.
     _autoRetryAttempts.remove(index);
@@ -993,17 +1511,26 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _staleDetector.start(index, controller);
   }
 
+  final _selectedBunnyPaths = <int, Set<String>>{};
+
   bool _hasViewerHeaders(int? index) =>
       _httpHeadersByIndex[index]?.isNotEmpty ?? false;
+
+  bool _canSelectBunny(VideoEvent video) =>
+      !widget.preferB2Original &&
+      bunnyProgressivePath(video.videoUrl) != null &&
+      unsignedCanonicalMediaPath(_resolveUrl(video)) != null;
 
   List<String> _playbackSources(VideoEvent video, {int? index}) =>
       resolvePlaybackSources(
         video,
         urlResolver: widget.urlResolver,
-        preferB2Original: widget.preferB2Original,
+        // The B2 canary serves public originals only. Signed retries need
+        // Blossom's canonical authorization path, including for the raw blob.
+        preferB2Original: widget.preferB2Original && !_hasViewerHeaders(index),
         bunnyPlaybackPaths: _hasViewerHeaders(index)
             ? const {}
-            : widget.bunnyPlaybackPaths,
+            : {...widget.bunnyPlaybackPaths, ...?_selectedBunnyPaths[index]},
         derivativeFailureCache: _derivativeFailures,
       );
 
@@ -1064,6 +1591,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           TargetPlatform.android,
           TargetPlatform.iOS,
           TargetPlatform.macOS,
+          TargetPlatform.windows,
         }.contains(defaultTargetPlatform) &&
         !(Uri.tryParse(source)?.path.toLowerCase().endsWith('.m3u8') ?? false);
     final load = FeedPlaybackTelemetry.startLoad(
@@ -1075,9 +1603,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       _telemetryLoads[index] = load;
     }
     _firstFrameTimerFor(index)?.attachLoad(load);
-    final bypassesCache =
-        widget.bunnyPlaybackPaths.isNotEmpty &&
-        _playbackSources(widget.videos[index], index: index).any(
+    final bypassesCache = _playbackSources(widget.videos[index], index: index)
+        .any(
           isBunnyPlaybackSource,
         );
     return {
@@ -1088,16 +1615,24 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     };
   }
 
+  /// Ends the active video's playback session, which publishes its sample.
+  void _endPlaybackSession(FeedPlaybackSessionEnd reason) {
+    final timer = _activeFirstFrameTimer;
+    if (timer == null) return;
+    _activeFirstFrameTimer = null;
+    timer.end(reason, loadedFromCache: _loadedFromCache.contains(timer.index));
+  }
+
   void _beginFirstFrameMeasurement(int index) {
-    _activeFirstFrameTimer?.finish(outcome: FeedPlaybackOutcome.cancelled);
-    if (index < 0 || index >= widget.videos.length || !_isActive) {
-      _activeFirstFrameTimer = null;
-      return;
-    }
-    _activeFirstFrameTimer = FeedFirstFrameMetrics.start(
-      videoId: widget.videos[index].id,
-      index: index,
-    )..attachLoad(_telemetryLoads[index]);
+    _endPlaybackSession(FeedPlaybackSessionEnd.swipe);
+    if (index < 0 || index >= widget.videos.length || !_isActive) return;
+    _activeFirstFrameTimer =
+        FeedFirstFrameMetrics.start(
+            videoId: widget.videos[index].id,
+            index: index,
+          )
+          ..attachLoad(_telemetryLoads[index])
+          ..markAutoPlay(allowed: _canAutoPlayAt(index));
   }
 
   FeedFirstFrameTimer? _firstFrameTimerFor(int index) {
@@ -1111,19 +1646,27 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ) async {
     final timer = _activeFirstFrameTimer;
     if (timer == null || timer.index != index) return;
-    await controller.firstFrameRendered;
+    final rendered = await controller.firstFrameRendered;
     // The feed can go inactive while the native player is still decoding. A
     // frame that lands afterwards did not cost the viewer this wait, so drop
     // the sample rather than reporting the hidden span as activation latency.
-    if (!mounted ||
+    if (!rendered ||
+        !mounted ||
         !_isActive ||
         index != _currentIndex ||
         !identical(_controllers[index], controller) ||
         !identical(_activeFirstFrameTimer, timer)) {
       return;
     }
-    timer.complete(loadedFromCache: _loadedFromCache.contains(index));
+    timer
+      ..complete(loadedFromCache: _loadedFromCache.contains(index))
+      ..observePlayback(controller, reportsStalls: _reportsStalls);
   }
+
+  /// Whether the player reports a wait for data as buffering. AVPlayer keeps
+  /// its rate while it waits, so iOS and macOS report such a wait as playing.
+  static bool get _reportsStalls =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<void> _updatePlayerWindow(int index) async {
     final generation = ++_playerWindowGeneration;
@@ -1133,11 +1676,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // video-list update while drained must not re-allocate a decoder the
     // camera/editor needs. Flag a re-init so the window rebuilds from the
     // current list once the feed becomes active again.
-    if (widget.releaseCurrentWhenInactive && !_isActive) {
+    if (widget.releaseCurrentWhenInactive && !_ownerWantsPlayback) {
       _controllers.keys.toList().forEach(_disposeAt);
       _needsReinitOnActivate = true;
       return;
     }
+    _needsReinitOnActivate = false;
 
     final lastIndex = widget.videos.length - 1;
     // Neighbour players are kept alive while the feed is active. When the feed
@@ -1145,17 +1689,26 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // ([InfiniteVideoFeed.releaseNeighboursWhenInactive]), the window collapses
     // to the current video so a background feed holds only one native player;
     // the neighbours re-initialize when it becomes active again.
-    final keepNeighbours = !widget.releaseNeighboursWhenInactive || _isActive;
+    final keepNeighbours =
+        !widget.releaseNeighboursWhenInactive || _ownerWantsPlayback;
     final start = widget.keepPreviousAlive && keepNeighbours
         ? (index - 1).clamp(0, lastIndex)
         : index;
     final end = widget.keepNextAlive && keepNeighbours
         ? (index + 1).clamp(0, lastIndex)
         : index;
+    final wrapTarget =
+        widget.preloadWrapToStart &&
+            widget.keepNextAlive &&
+            keepNeighbours &&
+            index == lastIndex &&
+            lastIndex > 0
+        ? 0
+        : null;
 
     // Dispose controllers outside the live window.
     _controllers.keys
-        .where((i) => i < start || i > end)
+        .where((i) => (i < start || i > end) && i != wrapTarget)
         .toList()
         .forEach(_disposeAt);
 
@@ -1166,12 +1719,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     if (_playerWindowGeneration != generation || !mounted) return;
 
+    final nextTarget = index + 1 <= lastIndex ? index + 1 : wrapTarget;
     if (widget.keepNextAlive &&
         keepNeighbours &&
-        index + 1 <= lastIndex &&
-        !_controllers.containsKey(index + 1) &&
-        !_restoreTerminalErrorAt(index + 1)) {
-      unawaited(_initController(index + 1).then((_) {}));
+        nextTarget != null &&
+        !_controllers.containsKey(nextTarget) &&
+        !_restoreTerminalErrorAt(nextTarget)) {
+      unawaited(_initController(nextTarget).then((_) {}));
     }
 
     // Give the current video a bandwidth head-start before loading the
@@ -1230,7 +1784,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // only, or a full drain under a codec-heavy surface) so it stops
     // downloading upcoming videos. It resumes from the current index on
     // reactivation.
-    if (!_isActive &&
+    if (!_ownerWantsPlayback &&
         (widget.releaseNeighboursWhenInactive ||
             widget.releaseCurrentWhenInactive)) {
       return;
@@ -1261,6 +1815,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       endIndex: prefetchEnd,
       videos: widget.videos,
       resolveUrls: (video) {
+        // Keep speculative downloads away from server-selected media.
+        if (widget.bunnyPlaybackSelector != null && _canSelectBunny(video)) {
+          return const [];
+        }
         final sources = _playbackSources(video);
         // Event-key disk bytes can mask the Bunny attempt or its policy denial.
         if (sources.any(isBunnyPlaybackSource)) return const [];
@@ -1299,6 +1857,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _processingRetryAttempts.clear();
     _loadedFromCache.clear();
     _errors.clear();
+    _loadingSourceFailures.clear();
     _errorTypes.clear();
     if (!keepViewerHeaders) _httpHeadersByIndex.clear();
     _telemetryLoads.clear();
@@ -1312,6 +1871,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
     _controllers.clear();
     _controllerInitGenerations.clear();
+    _selectedBunnyPaths.clear();
   }
 
   // coverage:ignore-start
@@ -1326,6 +1886,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _staleDetector.forget(index);
     _cancelAutoRetry(index);
     _errors.remove(index);
+    _loadingSourceFailures.remove(index);
     _failoverInFlight.remove(index);
     _processingRetryInFlight.remove(index);
     _processingRetryAttempts.remove(index);
@@ -1336,6 +1897,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _httpHeadersByIndex.remove(index);
     _sources.remove(index);
     _controllerInitGenerations.remove(index);
+    _selectedBunnyPaths.remove(index);
     unawaited(_controllers.remove(index)?.dispose());
     _rebuildPage(index);
   }
@@ -1353,20 +1915,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final initGeneration = (_controllerInitGenerations[index] ?? 0) + 1;
     _controllerInitGenerations[index] = initGeneration;
 
-    final playbackSources = _playbackSources(video, index: index);
-    final usesBunny = playbackSources.any(isBunnyPlaybackSource);
-    final cachedFile =
-        skipCache ||
-            _hasViewerHeaders(index) ||
-            _bypassesDiskCache(playbackSources)
-        ? null
-        : widget.cache.getCachedFileSync(video.id);
-    final fromCache = cachedFile != null;
-
-    _log(
-      'Init player index $index (${video.id}) — '
-      '${fromCache ? 'from cache' : 'from network'}',
-    );
+    var playbackSources = _playbackSources(video, index: index);
+    var usesBunny = playbackSources.any(isBunnyPlaybackSource);
 
     // Render through Android's `SurfaceProducer` (ImageReader-backed, the
     // controller's default), not the legacy `SurfaceTextureEntry` this feed
@@ -1419,11 +1969,46 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     String? lastFailedSource;
     void rememberFailedSource(String source) {
       lastFailedSource = source;
+      if (ownsInit()) {
+        _markLoadingSourceFailed(index);
+      }
     }
 
     try {
+      final selector = widget.bunnyPlaybackSelector;
+      final canSelect =
+          selector != null &&
+          !_hasViewerHeaders(index) &&
+          _canSelectBunny(video);
+      final preselectedCachedFile = canSelect && !skipCache
+          ? widget.cache.getCachedFileSync(video.id)
+          : null;
+      if (canSelect) {
+        final paths = await selector(
+          video,
+          opensCachedBytes: preselectedCachedFile != null,
+        );
+        if (!guardInitOwnership('Bunny selection')) return false;
+        _selectedBunnyPaths[index] = paths;
+      }
+      playbackSources = _playbackSources(video, index: index);
+      usesBunny = playbackSources.any(isBunnyPlaybackSource);
+      final cachedFile =
+          skipCache ||
+              _hasViewerHeaders(index) ||
+              _bypassesDiskCache(playbackSources)
+          ? null
+          : canSelect
+          ? preselectedCachedFile
+          : widget.cache.getCachedFileSync(video.id);
+      final fromCache = cachedFile != null;
+      _log(
+        'Init player index $index (${video.id}) — '
+        '${fromCache ? 'from cache' : 'from network'}',
+      );
       await controller.initialize();
       if (!guardInitOwnership('initialize')) return false;
+      _updateSurfaceActivity(index);
       unawaited(_networkSubscriptions.remove(index)?.cancel());
       _networkSubscriptions[index] = controller.playbackNetworkEvents.listen((
         sample,
@@ -1560,7 +2145,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (index == _currentIndex && _isActive) {
         _log('Playing index $index (${video.id})');
         unawaited(_recordFirstFrame(index, controller));
-        await _activateCurrentController(controller, index);
+        await _activateCurrentController(
+          controller,
+          index,
+          applyVolume: false,
+        );
         if (!guardInitOwnership('play')) return false;
       }
 
@@ -1573,6 +2162,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         guardInitOwnership('error handling');
         return false;
       }
+      _loadingSourceFailures.remove(index);
       _firstFrameTimerFor(index)?.finish(
         outcome: FeedPlaybackOutcome.error,
         errorCategory: FeedPlaybackError.initialization,
@@ -1606,7 +2196,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
             nativePlayerErrorCodeFromError(e),
             e.toString(),
           )) {
-        _stopAndMarkTerminalError(index, errorType);
+        _stopAndMarkTerminalError(
+          index,
+          errorType,
+          errorCategory: FeedPlaybackError.initialization,
+        );
       } else {
         _errorTypes[index] = errorType;
         _errors.add(index);
@@ -1646,9 +2240,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// not currently in an error state.
   ///
   /// Mirrors the value handed to `errorBuilder`, so a caller that just awaited
-  /// [retryAt] can tell a repeated auth rejection apart from an unrelated
-  /// playback failure (network drop, decode error) that happened to land on
-  /// the same reload.
+  /// [retryAt] can tell a terminal response (401, 404) apart from a
+  /// transient failure (network drop, decode error) on the same reload.
   VideoErrorType? errorTypeAt(int index) {
     if (!_errors.contains(index)) return null;
     return _terminalErrorTypeAt(index) ??
@@ -1680,12 +2273,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     Map<String, String> httpHeaders = const {},
   }) async {
     _errors.remove(index);
+    _loadingSourceFailures.remove(index);
     _errorTypes.remove(index);
     _processingRetryInFlight.remove(index);
     _processingRetryAttempts.remove(index);
     final videoId = _videoIdAt(index);
     if (videoId != null) {
       _terminalErrorTypesByVideoId.remove(videoId);
+      _terminalPlaybackErrorsByVideoId.remove(videoId);
     }
     if (httpHeaders.isEmpty) {
       _httpHeadersByIndex.remove(index);
@@ -1699,6 +2294,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _subscriptions.unsubscribe(index);
     unawaited(_controllers.remove(index)?.dispose());
     _rebuildPage(index);
+    if (index == _currentIndex && _isActive && _activeFirstFrameTimer == null) {
+      _beginFirstFrameMeasurement(index);
+    }
     // Skip cache on manual retry so a corrupt cached file does not loop
     // the same failure indefinitely.
     final initialized = await _initController(index, skipCache: true);
@@ -1754,6 +2352,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       _onVideoStalled(index);
       return;
     }
+    _markLoadingSourceFailed(index);
 
     final changesBunny = failedOnBunny || isBunnyPlaybackSource(nextSource);
     if (changesBunny) {
@@ -1799,6 +2398,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
 
     var retryUnavailableBunny = false;
+    // A processing (202/422) answer while opening the next source follows the
+    // same rule as the runtime path: advance while another source is queued,
+    // otherwise wait and retry the last one.
+    Object? processingFailure;
+    var processingCanAdvance = false;
     _failoverInFlight.add(index);
     try {
       await controller.stop();
@@ -1814,15 +2418,17 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!ownsFailover()) return;
       if (index == _currentIndex && _isActive && _canAutoPlayAt(index)) {
         await controller.setVolume(_volume);
+        if (!ownsFailover() || !_viewerAllowsPlayback(controller)) return;
         await controller.play();
-        if (!ownsFailover()) return;
+        if (!ownsFailover() || !_viewerAllowsPlayback(controller)) return;
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
-          _staleDetector.resetGrace();
+          _staleDetector.start(index, controller);
         }
       }
     } on Object catch (e, stackTrace) {
       if (!ownsFailover(e)) return;
+      _subscriptions.recheckPlaybackErrors(index, handledByCommand: true);
       final errorCode = nativePlayerErrorCodeFromError(e);
       if (changesBunny) {
         _log(
@@ -1841,7 +2447,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           isBunnyPlaybackSource(nextSource) &&
           canFailOverBunny(errorCode: errorCode, errorMessage: e.toString()) &&
           _sources.canAdvance(index);
-      if (!retryUnavailableBunny) {
+      if (!changesBunny &&
+          isMediaProcessingError(e) &&
+          !_canaryStopsFallback(index, nextSource, errorCode, e.toString())) {
+        processingFailure = e;
+        processingCanAdvance = _sources.canAdvance(index);
+      }
+      if (!retryUnavailableBunny && processingFailure == null) {
         _onVideoStalled(
           index,
           isTerminal:
@@ -1857,10 +2469,17 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     } finally {
       if (identical(_controllers[index], controller)) {
         _failoverInFlight.remove(index);
+        if (mounted) _subscriptions.recheckPlaybackErrors(index);
       }
     }
     if (retryUnavailableBunny && ownsFailover()) {
       await _retryWithNextSource(index, bunnyTransientFailure: true);
+    } else if (processingFailure != null && ownsFailover()) {
+      if (processingCanAdvance) {
+        await _retryWithNextSource(index, recordSourceFailure: true);
+      } else {
+        await _retryCurrentProcessingSource(index, processingFailure);
+      }
     }
   }
 
@@ -1910,6 +2529,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final delay = _runtimeProcessingRetryDelays[attempt];
     _processingRetryAttempts[index] = attempt + 1;
     _processingRetryInFlight.add(index);
+    _markLoadingSourceFailed(index);
     var retryProcessingAgain = false;
     _log(
       'Processing retry index $index: '
@@ -1933,20 +2553,27 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!guardRetryOwnership('setSource')) return;
       if (index == _currentIndex && _isActive && _canAutoPlayAt(index)) {
         await controller.setVolume(_volume);
-        if (!guardRetryOwnership('setVolume')) return;
+        if (!guardRetryOwnership('setVolume') ||
+            !_viewerAllowsPlayback(controller)) {
+          return;
+        }
         await controller.play();
-        if (!guardRetryOwnership('play')) return;
+        if (!guardRetryOwnership('play') ||
+            !_viewerAllowsPlayback(controller)) {
+          return;
+        }
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
-          _staleDetector.resetGrace();
+          _staleDetector.start(index, controller);
         }
       }
-      _processingRetryAttempts.remove(index);
+      if (!controller.state.hasError) _processingRetryAttempts.remove(index);
     } on Object catch (e, stackTrace) {
       if (!ownsRetry()) {
         guardRetryOwnership('error handling');
         return;
       }
+      _subscriptions.recheckPlaybackErrors(index, handledByCommand: true);
       _log('Processing retry failed index $index source=$source: $e');
       logPlaybackFailure(
         'Processing retry failed',
@@ -1969,6 +2596,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     } finally {
       if (ownsRetry()) {
         _processingRetryInFlight.remove(index);
+        _subscriptions.recheckPlaybackErrors(index);
       }
     }
     if (retryProcessingAgain && ownsRetry()) {
@@ -2018,6 +2646,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       errorCategory: FeedPlaybackError.playback,
     );
     unawaited(_controllers[index]?.stop());
+    _loadingSourceFailures.remove(index);
     _errors.add(index);
     _errorTypes[index] ??= type;
     _rebuildPage(index);
@@ -2026,17 +2655,23 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   /// Like [_stopAndMarkError] but records the failure as terminal for this
   /// video id, so it will not auto-retry and is restored on revisit.
-  void _stopAndMarkTerminalError(int index, VideoErrorType type) {
+  void _stopAndMarkTerminalError(
+    int index,
+    VideoErrorType type, {
+    FeedPlaybackError errorCategory = FeedPlaybackError.playback,
+  }) {
     _firstFrameTimerFor(index)?.finish(
       outcome: FeedPlaybackOutcome.error,
-      errorCategory: FeedPlaybackError.playback,
+      errorCategory: errorCategory,
     );
     final videoId = _videoIdAt(index);
     if (videoId != null) {
       _terminalErrorTypesByVideoId[videoId] = type;
+      _terminalPlaybackErrorsByVideoId[videoId] = errorCategory;
     }
     _cancelAutoRetry(index);
     unawaited(_controllers[index]?.stop());
+    _loadingSourceFailures.remove(index);
     _errors.add(index);
     _errorTypes[index] = type;
     _rebuildPage(index);
@@ -2062,6 +2697,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _firstFrameTimerFor(index)?.finish(
       outcome: FeedPlaybackOutcome.error,
       errorCategory: FeedPlaybackError.source,
+      sessionErrorCategory: _terminalPlaybackErrorsByVideoId[videoId],
     );
     _rebuildPage(index);
     return true;
@@ -2081,6 +2717,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _seekKick(int index, int positionMs) {
     final controller = _controllers[index];
     if (controller == null) return;
+    _subscriptions.resetLoopDetection(index);
     unawaited(controller.seekTo(Duration(milliseconds: positionMs)));
   }
   // coverage:ignore-end
@@ -2148,7 +2785,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       ..subscribeToFirstFrame(
         index,
         controller,
-        onFirstFrame: () => _rebuildPage(index),
+        onFirstFrame: () {
+          _rebuildPage(index);
+          unawaited(_recordFirstFrame(index, controller));
+        },
       )
       ..subscribeToPlaybackErrors(
         index,
@@ -2189,7 +2829,19 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
               !isBunny &&
               (errorCode == NativePlayerErrorCode.mediaProcessing ||
                   isMediaProcessingError(errorMessage))) {
-            unawaited(_retryCurrentProcessingSource(index, errorMessage));
+            // Mirror source_loader: only wait-and-retry a processing (202/422)
+            // source when no fallback remains. While another source (e.g. raw
+            // blob) is queued, advance immediately instead of stalling ~19s.
+            if (_sources.hasSources(index) && _sources.canAdvance(index)) {
+              unawaited(
+                _retryWithNextSource(
+                  index,
+                  recordSourceFailure: true,
+                ),
+              );
+            } else {
+              unawaited(_retryCurrentProcessingSource(index, errorMessage));
+            }
             return;
           }
 
@@ -2235,7 +2887,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         controller,
         endThreshold: _loopEndThreshold,
         startThreshold: _loopStartThreshold,
-        isCurrent: () => index == _currentIndex,
+        isCurrent: () => _isActive && index == _currentIndex,
         onLoopCompleted: () => widget.onVideoLoopCompleted!.call(index),
       );
     }
@@ -2250,8 +2902,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // not pause/play against real initialized platform controllers.
   void _onPageChanged(int index) {
     final previousIndex = _currentIndex;
+    _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
+    _awaitingExplicitResume = !widget.isHostForeground;
+    if (previousIndex != index) _updateSurfaceActivity(previousIndex);
+    _updateSurfaceActivity(index);
     _beginFirstFrameMeasurement(index);
     _lastAppliedGate = null;
 
@@ -2301,30 +2957,55 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // coverage:ignore-end
 
   // Determine if the video is square from the controller's resolved
-  // dimensions. False until dimensions are available.
-  bool _isSquareVideo(DivineVideoPlayerController? controller) {
-    if (controller == null) return false;
-    final state = controller.state;
+  // dimensions. Until they are available, only a video that may be a legacy
+  // stretched rendition counts as square: its event already says it will be
+  // laid out square, so the loading layer keeps one fit throughout.
+  bool _isSquareVideo(
+    DivineVideoPlayerController? controller,
+    VideoEvent video,
+  ) {
+    final mayHaveLegacyStretch = mayHaveLegacyStretchedRendition(video);
+    if (controller == null || controller.state.aspectRatio <= 0) {
+      return mayHaveLegacyStretch;
+    }
+    final aspectRatio = displayAspectRatio(
+      controller.state,
+      mayHaveLegacyStretch: mayHaveLegacyStretch,
+    );
     // Media3 pixel ratios arrive rounded to float32 precision.
-    return (state.aspectRatio - 1.0).abs() < 1e-6;
+    return (aspectRatio - 1.0).abs() < 1e-6;
   }
 
   // ─── Build ──────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    return PageView.builder(
-      allowImplicitScrolling: true,
-      controller: _pageController,
-      physics: widget.scrollPhysics,
-      scrollDirection: widget.scrollDirection,
-      onPageChanged: _onPageChanged,
-      itemCount: widget.videos.length,
-      itemBuilder: (context, index) => ValueListenableBuilder<int>(
-        valueListenable: _pageRevision(index),
-        builder: (context, _, _) => _buildPage(context, index),
+    return PriorityPointerSignalListener(
+      onPointerSignal: _onPointerSignal,
+      child: PageView.builder(
+        allowImplicitScrolling: true,
+        controller: _pageController,
+        physics: widget.scrollPhysics,
+        scrollDirection: widget.scrollDirection,
+        onPageChanged: _onPhysicalPageChanged,
+        itemCount: widget.videos.length + (_slotFor(widget) == null ? 0 : 1),
+        itemBuilder: (context, page) {
+          final slot = _slotFor(widget);
+          if (page == slot) return widget.interstitialBuilder!(context);
+          final index = slot != null && page > slot ? page - 1 : page;
+          return ValueListenableBuilder<int>(
+            valueListenable: _pageRevision(index),
+            builder: (context, _, _) => _buildPage(context, index),
+          );
+        },
       ),
     );
+  }
+
+  void _markLoadingSourceFailed(int index) {
+    if (_loadingSourceFailures.add(index)) {
+      _rebuildPage(index);
+    }
   }
 
   /// One page of the feed: loading layer, video, overlay and error layer.
@@ -2339,16 +3020,19 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       context,
       index,
       controller,
-      isActive: index == _currentIndex,
+      isActive: index == _currentIndex && !_interstitialVisible,
     );
+    final video = widget.videos[index];
     final videoItem = VideoItemWidget(
       controller: controller,
       shouldPortraitExpand: widget.shouldPortraitExpand,
+      letterboxAlignment: widget.letterboxAlignment,
+      mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
     );
 
     final hasVideoSize =
         controller != null && controller.state.videoHeight != 0;
-    return Stack(
+    final page = Stack(
       fit: StackFit.expand,
       children: [
         // Loading layer — shown while the video surface is not yet
@@ -2359,7 +3043,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ?widget.loadingBuilder?.call(
             context,
             index,
-            isSquare: _isSquareVideo(controller),
+            isSquare: _isSquareVideo(controller, video),
+            hasSourceFailure: _loadingSourceFailures.contains(index),
           ),
 
         if (!hasError && hasVideoSize)
@@ -2388,6 +3073,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ),
         // coverage:ignore-end
       ],
+    );
+    return TickerMode(
+      enabled: _isActive && index == _currentIndex,
+      child: page,
     );
   }
 }

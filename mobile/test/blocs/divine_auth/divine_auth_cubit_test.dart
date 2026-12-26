@@ -2,27 +2,69 @@
 // ABOUTME: Verifies form state, validation, sign-in, sign-up, and error handling
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/repositories/email_confirmation_repository.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/validators.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
 class _MockAuthService extends Mock implements AuthService {}
 
+class _MockEmailConfirmationRepository extends Mock
+    implements EmailConfirmationRepository {}
+
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
 
+class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
 class _FakeKeycastSession extends Fake implements KeycastSession {}
+
+class _RecordingAnalyticsSink implements AnalyticsEventSink {
+  final List<Map<String, Object>> events = [];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    events.add({
+      'name': name,
+      'parameters': Map<String, Object>.from(parameters),
+    });
+  }
+
+  @override
+  Future<void> logScreenView({
+    required String screenName,
+    String? screenClass,
+    Map<String, Object>? parameters,
+  }) async {}
+
+  @override
+  Future<void> setUserId(String? userId) async {}
+}
 
 /// Captures errors routed through [Bloc.observer] so a test can assert that a
 /// flow reported none.
@@ -40,6 +82,7 @@ class _RecordingBlocObserver extends BlocObserver {
 
 void main() {
   setUpAll(() {
+    registerFallbackValue(const EmailConfirmation.unknown());
     registerFallbackValue(_FakeKeycastSession());
     registerFallbackValue(
       const OAuthConfig(
@@ -65,6 +108,7 @@ void main() {
       await LogCaptureService().clearAllLogs();
       mockOAuth = _MockKeycastOAuth();
       mockAuthService = _MockAuthService();
+      when(() => mockAuthService.isAuthenticated).thenReturn(true);
       mockPendingVerification = _MockPendingVerificationService();
       when(() => mockOAuth.config).thenReturn(
         const OAuthConfig(
@@ -75,13 +119,24 @@ void main() {
       );
     });
 
-    DivineAuthCubit buildCubit({String? appVersion}) {
+    DivineAuthCubit buildCubit({
+      String? appVersion,
+      KeycastOAuth? oauthClient,
+      EmailConfirmationRepository? emailConfirmationRepository,
+      SharedPreferences? sharedPreferences,
+      PendingVerificationService? pendingVerificationService,
+      AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
+    }) {
       return DivineAuthCubit(
-        oauthClient: mockOAuth,
+        oauthClient: oauthClient ?? mockOAuth,
         authService: mockAuthService,
-        pendingVerificationService: mockPendingVerification,
+        pendingVerificationService:
+            pendingVerificationService ?? mockPendingVerification,
+        emailConfirmationRepository: emailConfirmationRepository,
+        sharedPreferences: sharedPreferences,
         appVersion: appVersion,
         validationMessages: AuthValidationMessages.englishDefaults,
+        analyticsTracker: analyticsTracker,
       );
     }
 
@@ -304,6 +359,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -315,6 +371,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).thenAnswer(
               (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
@@ -345,12 +402,14 @@ void main() {
                 email: testEmail,
                 password: testPassword,
                 scope: 'policy:full',
+                instantAccess: true,
               ),
             ).called(1);
             verify(
               () => mockOAuth.exchangeCode(
                 code: testCode,
                 verifier: testVerifier,
+                persistSession: false,
               ),
             ).called(1);
             verify(
@@ -367,6 +426,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -378,6 +438,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).thenAnswer(
               (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
@@ -399,6 +460,7 @@ void main() {
                 email: testEmail,
                 password: testPassword,
                 scope: 'policy:full',
+                instantAccess: true,
               ),
             ).called(1);
           },
@@ -421,6 +483,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -432,6 +495,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).thenAnswer(
               (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
@@ -468,6 +532,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -511,6 +576,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -555,6 +621,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -598,6 +665,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -653,6 +721,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (HeadlessLoginResult(success: true), testVerifier),
@@ -689,6 +758,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -700,6 +770,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).thenAnswer(
               (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
@@ -740,6 +811,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -751,6 +823,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).thenThrow(OAuthException('Token exchange failed'));
           },
@@ -786,6 +859,7 @@ void main() {
                 email: any(named: 'email'),
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -797,6 +871,7 @@ void main() {
               () => mockOAuth.exchangeCode(
                 code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
+                persistSession: false,
               ),
             ).thenThrow(Exception('network timeout'));
           },
@@ -825,6 +900,380 @@ void main() {
         );
       });
 
+      group('confirmation status', () {
+        late _MockEmailConfirmationRepository confirmations;
+        const pubkey =
+            'a3c1e0b6f7d2948e5c1b0a9f8e7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c';
+
+        setUp(() {
+          confirmations = _MockEmailConfirmationRepository();
+          when(
+            () => confirmations.remember(any(), any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockOAuth.exchangeCode(
+              code: any(named: 'code'),
+              verifier: any(named: 'verifier'),
+              persistSession: false,
+            ),
+          ).thenAnswer(
+            (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+          );
+          when(
+            () => mockAuthService.signInWithDivineOAuth(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        void stubSuccessfulUnconfirmedSignIn() {
+          when(
+            () => mockOAuth.headlessLogin(
+              email: any(named: 'email'),
+              password: any(named: 'password'),
+              scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessLoginResult(
+                success: true,
+                code: testCode,
+                pubkey: pubkey,
+                emailVerified: false,
+              ),
+              testVerifier,
+            ),
+          );
+        }
+
+        test(
+          'records an instant sign-up as unconfirmed before signing in',
+          () async {
+            when(
+              () => mockOAuth.headlessRegister(
+                email: any(named: 'email'),
+                password: any(named: 'password'),
+                scope: any(named: 'scope'),
+                marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
+              ),
+            ).thenAnswer(
+              (_) async => (
+                HeadlessRegisterResult(
+                  success: true,
+                  pubkey: pubkey,
+                  verificationRequired: false,
+                  code: testCode,
+                  email: testEmail,
+                ),
+                testVerifier,
+              ),
+            );
+            when(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
+            ).thenAnswer((_) async {});
+            final cubit = buildCubit(emailConfirmationRepository: confirmations)
+              ..initialize()
+              ..updateEmail(testEmail)
+              ..updatePassword(testPassword);
+
+            await cubit.submit();
+
+            verifyInOrder([
+              () => confirmations.remember(
+                pubkey,
+                const EmailConfirmation.unconfirmed(testEmail),
+              ),
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
+            ]);
+            await cubit.close();
+          },
+        );
+
+        test('records what sign-in reports about the email', () async {
+          stubSuccessfulUnconfirmedSignIn();
+          final cubit = buildCubit(emailConfirmationRepository: confirmations)
+            ..initialize(isSignIn: true)
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+
+          verify(
+            () => mockOAuth.headlessLogin(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              instantAccess: true,
+            ),
+          ).called(1);
+          verifyInOrder([
+            () => confirmations.remember(
+              pubkey,
+              const EmailConfirmation.unconfirmed(testEmail),
+            ),
+            () => mockAuthService.signInWithDivineOAuth(any()),
+          ]);
+          await cubit.close();
+        });
+
+        for (final isSignIn in [true, false]) {
+          test(
+            'abandoned ${isSignIn ? 'sign-in' : 'sign-up'} leaves the cache clear',
+            () async {
+              final requested = Completer<void>();
+              final reply = Completer<void>();
+              if (isSignIn) {
+                when(
+                  () => mockOAuth.headlessLogin(
+                    email: any(named: 'email'),
+                    password: any(named: 'password'),
+                    scope: any(named: 'scope'),
+                    instantAccess: any(named: 'instantAccess'),
+                  ),
+                ).thenAnswer((_) async {
+                  requested.complete();
+                  await reply.future;
+                  return (
+                    HeadlessLoginResult(
+                      success: true,
+                      code: testCode,
+                      pubkey: pubkey,
+                      emailVerified: false,
+                    ),
+                    testVerifier,
+                  );
+                });
+              } else {
+                when(
+                  () => mockOAuth.headlessRegister(
+                    email: any(named: 'email'),
+                    password: any(named: 'password'),
+                    scope: any(named: 'scope'),
+                    marketingConsent: any(named: 'marketingConsent'),
+                    instantAccess: any(named: 'instantAccess'),
+                  ),
+                ).thenAnswer((_) async {
+                  requested.complete();
+                  await reply.future;
+                  return (
+                    HeadlessRegisterResult(
+                      success: true,
+                      pubkey: pubkey,
+                      verificationRequired: false,
+                      code: testCode,
+                      email: testEmail,
+                    ),
+                    testVerifier,
+                  );
+                });
+              }
+
+              SharedPreferences.setMockInitialValues({});
+              final preferences = await SharedPreferences.getInstance();
+              final repository = EmailConfirmationRepository(
+                oauthClient: mockOAuth,
+                readAccessToken: (_) async => null,
+                preferences: preferences,
+              );
+              await repository.remember(
+                pubkey,
+                const EmailConfirmation.unconfirmed(testEmail),
+              );
+              final cubit = buildCubit(emailConfirmationRepository: repository)
+                ..initialize(isSignIn: isSignIn)
+                ..updateEmail(testEmail)
+                ..updatePassword(testPassword);
+
+              final submission = cubit.submit();
+              await requested.future;
+              await cubit.close();
+              await UserDataCleanupService(preferences).clearUserSpecificData(
+                userPubkey: pubkey,
+                forgetAccount: true,
+              );
+              expect(
+                repository.remembered(pubkey),
+                const EmailConfirmation.unknown(),
+              );
+
+              reply.complete();
+              await submission;
+              await preferences.reload();
+
+              expect(
+                preferences.containsKey(
+                  EmailConfirmationRepository.storageKey(pubkey),
+                ),
+                isFalse,
+              );
+              verifyNever(
+                () => mockOAuth.exchangeCode(
+                  code: any(named: 'code'),
+                  verifier: any(named: 'verifier'),
+                  persistSession: any(named: 'persistSession'),
+                ),
+              );
+            },
+          );
+        }
+
+        test(
+          'failed token exchange preserves the existing confirmation',
+          () async {
+            stubSuccessfulUnconfirmedSignIn();
+            const original = EmailConfirmation.confirmed(
+              'previous@example.com',
+            );
+            SharedPreferences.setMockInitialValues({});
+            final preferences = await SharedPreferences.getInstance();
+            final repository = EmailConfirmationRepository(
+              oauthClient: mockOAuth,
+              readAccessToken: (_) async => null,
+              preferences: preferences,
+            );
+            await repository.remember(pubkey, original);
+            when(
+              () => mockOAuth.exchangeCode(
+                code: testCode,
+                verifier: testVerifier,
+                persistSession: false,
+              ),
+            ).thenThrow(OAuthException('Token exchange failed'));
+            final cubit = buildCubit(emailConfirmationRepository: repository)
+              ..initialize(isSignIn: true)
+              ..updateEmail(testEmail)
+              ..updatePassword(testPassword);
+            addTearDown(cubit.close);
+
+            await cubit.submit();
+
+            await preferences.reload();
+            expect(repository.remembered(pubkey), original);
+            verifyNever(() => mockAuthService.signInWithDivineOAuth(any()));
+          },
+        );
+
+        test(
+          'does not activate the account after closing during a cache write',
+          () async {
+            stubSuccessfulUnconfirmedSignIn();
+            final writing = Completer<void>();
+            final written = Completer<void>();
+            when(() => confirmations.remember(any(), any())).thenAnswer((_) {
+              writing.complete();
+              return written.future;
+            });
+            final cubit = buildCubit(emailConfirmationRepository: confirmations)
+              ..initialize(isSignIn: true)
+              ..updateEmail(testEmail)
+              ..updatePassword(testPassword);
+
+            final submission = cubit.submit();
+            await writing.future;
+            await cubit.close();
+            written.complete();
+            await submission;
+
+            verifyNever(() => mockAuthService.signInWithDivineOAuth(any()));
+          },
+        );
+
+        test(
+          'abandoned instant signup leaves credentials empty after exchange',
+          () async {
+            final exchanging = Completer<void>();
+            final exchanged = Completer<http.Response>();
+            final storage = MemoryKeycastStorage();
+            final oauth = KeycastOAuth(
+              config: mockOAuth.config,
+              storage: storage,
+              httpClient: MockClient((request) async {
+                if (request.url.path == '/api/headless/register') {
+                  return http.Response(
+                    jsonEncode({
+                      'success': true,
+                      'pubkey': pubkey,
+                      'verification_required': false,
+                      'code': testCode,
+                    }),
+                    201,
+                  );
+                }
+                expect(request.url.path, '/api/oauth/token');
+                exchanging.complete();
+                return exchanged.future;
+              }),
+            );
+            addTearDown(oauth.close);
+            final cubit =
+                buildCubit(
+                    oauthClient: oauth,
+                    emailConfirmationRepository: confirmations,
+                  )
+                  ..initialize()
+                  ..updateEmail(testEmail)
+                  ..updatePassword(testPassword);
+
+            final submission = cubit.submit();
+            await exchanging.future;
+            await cubit.close();
+            exchanged.complete(
+              http.Response(
+                jsonEncode({
+                  'bunker_url': 'bunker://test',
+                  'access_token': 'test-access-token',
+                  'refresh_token': 'test-refresh-token',
+                  'authorization_handle': 'test-handle',
+                }),
+                200,
+              ),
+            );
+            await submission;
+
+            verifyNever(() => mockAuthService.signInWithDivineOAuth(any()));
+            expect(await oauth.getSession(), isNull);
+            expect(await oauth.getAuthorizationHandle(), isNull);
+            expect(await storage.read('keycast_refresh_token'), isNull);
+            verifyNever(() => confirmations.remember(any(), any()));
+          },
+        );
+
+        test('records nothing when the server does not report it', () async {
+          when(
+            () => mockOAuth.headlessLogin(
+              email: any(named: 'email'),
+              password: any(named: 'password'),
+              scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessLoginResult(
+                success: true,
+                code: testCode,
+                pubkey: pubkey,
+              ),
+              testVerifier,
+            ),
+          );
+          final cubit = buildCubit(emailConfirmationRepository: confirmations)
+            ..initialize(isSignIn: true)
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+
+          verifyNever(() => confirmations.remember(any(), any()));
+          await cubit.close();
+        });
+      });
+
       group('sign up', () {
         // Duplicate registrations are not cosmetic: each one mints a separate
         // pending row with its own token, so the first email's link dies and
@@ -840,6 +1289,7 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer((_) => registered.future);
             when(
@@ -847,8 +1297,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final cubit = buildCubit()
               ..initialize()
@@ -877,6 +1336,7 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).called(1);
 
@@ -894,6 +1354,7 @@ void main() {
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
                 appVersion: any(named: 'appVersion'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -912,8 +1373,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final cubit = buildCubit(appVersion: '1.2.3')
               ..initialize()
@@ -930,6 +1400,7 @@ void main() {
                 scope: any(named: 'scope'),
                 marketingConsent: true,
                 appVersion: '1.2.3',
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).called(1);
 
@@ -938,7 +1409,7 @@ void main() {
         );
 
         blocTest<DivineAuthCubit, DivineAuthState>(
-          'emits $DivineAuthEmailVerification when verification is required',
+          'signs in straight away when Keycast grants instant access',
           setUp: () {
             when(
               () => mockOAuth.headlessRegister(
@@ -946,24 +1417,33 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
                 HeadlessRegisterResult(
                   success: true,
                   pubkey: 'test-pubkey',
-                  verificationRequired: true,
-                  deviceCode: testDeviceCode,
+                  verificationRequired: false,
+                  code: testCode,
                   email: testEmail,
                 ),
                 testVerifier,
               ),
             );
             when(
-              () => mockPendingVerification.save(
-                deviceCode: any(named: 'deviceCode'),
+              () => mockOAuth.exchangeCode(
+                code: any(named: 'code'),
                 verifier: any(named: 'verifier'),
-                email: any(named: 'email'),
+                persistSession: false,
+              ),
+            ).thenAnswer(
+              (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+            );
+            when(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: any(named: 'newlyRegistered'),
               ),
             ).thenAnswer((_) async {});
           },
@@ -979,25 +1459,100 @@ void main() {
               password: testPassword,
               isSubmitting: true,
             ),
-            const DivineAuthEmailVerification(
-              email: testEmail,
-              deviceCode: testDeviceCode,
-              verifier: testVerifier,
-            ),
+            isA<DivineAuthSuccess>(),
           ],
           verify: (_) {
             verify(
-              () => mockPendingVerification.save(
-                deviceCode: testDeviceCode,
-                verifier: testVerifier,
+              () => mockOAuth.headlessRegister(
                 email: testEmail,
+                password: testPassword,
+                scope: any(named: 'scope'),
+                marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: true,
               ),
             ).called(1);
+            verify(
+              () => mockOAuth.exchangeCode(
+                code: testCode,
+                verifier: testVerifier,
+                persistSession: false,
+              ),
+            ).called(1);
+            verify(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: true,
+              ),
+            ).called(1);
+            verifyNever(
+              () => mockPendingVerification.save(
+                deviceCode: any(named: 'deviceCode'),
+                verifier: any(named: 'verifier'),
+                email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
+              ),
+            );
+          },
+        );
+
+        test(
+          'keeps an instant sign-up enrolled in Classics when the exchange '
+          'fails',
+          () async {
+            const pubkey =
+                'a3c1e0b6f7d2948e5c1b0a9f8e7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c';
+            SharedPreferences.setMockInitialValues({});
+            final preferences = await SharedPreferences.getInstance();
+            when(
+              () => mockOAuth.headlessRegister(
+                email: any(named: 'email'),
+                password: any(named: 'password'),
+                scope: any(named: 'scope'),
+                marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
+              ),
+            ).thenAnswer(
+              (_) async => (
+                HeadlessRegisterResult(
+                  success: true,
+                  pubkey: pubkey,
+                  verificationRequired: false,
+                  code: testCode,
+                  email: testEmail,
+                ),
+                testVerifier,
+              ),
+            );
+            when(
+              () => mockOAuth.exchangeCode(
+                code: testCode,
+                verifier: testVerifier,
+                persistSession: false,
+              ),
+            ).thenThrow(OAuthException('Token exchange failed'));
+            final cubit = buildCubit(sharedPreferences: preferences)
+              ..initialize()
+              ..updateEmail(testEmail)
+              ..updatePassword(testPassword);
+            addTearDown(cubit.close);
+
+            await cubit.submit();
+
+            expect(
+              ClassicsWarmup.startsInClassics(preferences, pubkey),
+              isTrue,
+            );
+            verifyNever(
+              () => mockAuthService.signInWithDivineOAuth(
+                any(),
+                newlyRegistered: any(named: 'newlyRegistered'),
+              ),
+            );
           },
         );
 
         blocTest<DivineAuthCubit, DivineAuthState>(
-          'normalizes email before sign up and pending verification',
+          'emits $DivineAuthEmailVerification when verification is required',
           setUp: () {
             when(
               () => mockOAuth.headlessRegister(
@@ -1005,6 +1560,7 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -1023,8 +1579,88 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
+          },
+          build: buildCubit,
+          seed: () => const DivineAuthFormState(
+            email: testEmail,
+            password: testPassword,
+          ),
+          act: (cubit) => cubit.submit(),
+          expect: () => [
+            const DivineAuthFormState(
+              email: testEmail,
+              password: testPassword,
+              isSubmitting: true,
+            ),
+            const DivineAuthEmailVerification(
+              attemptId: 'pending_verification_record_test',
+              email: testEmail,
+              deviceCode: testDeviceCode,
+              verifier: testVerifier,
+            ),
+          ],
+          verify: (_) {
+            verify(
+              () => mockPendingVerification.save(
+                deviceCode: testDeviceCode,
+                verifier: testVerifier,
+                email: testEmail,
+                isCurrentActivation: any(named: 'isCurrentActivation'),
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<DivineAuthCubit, DivineAuthState>(
+          'normalizes email before sign up and pending verification',
+          setUp: () {
+            when(
+              () => mockOAuth.headlessRegister(
+                email: any(named: 'email'),
+                password: any(named: 'password'),
+                scope: any(named: 'scope'),
+                marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
+              ),
+            ).thenAnswer(
+              (_) async => (
+                HeadlessRegisterResult(
+                  success: true,
+                  pubkey: 'test-pubkey',
+                  verificationRequired: true,
+                  deviceCode: testDeviceCode,
+                  email: testEmail,
+                ),
+                testVerifier,
+              ),
+            );
+            when(
+              () => mockPendingVerification.save(
+                deviceCode: any(named: 'deviceCode'),
+                verifier: any(named: 'verifier'),
+                email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
+              ),
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
           },
           build: buildCubit,
           seed: () => const DivineAuthFormState(
@@ -1039,6 +1675,7 @@ void main() {
                 password: testPassword,
                 scope: 'policy:full',
                 marketingConsent: false,
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).called(1);
             verify(
@@ -1046,6 +1683,7 @@ void main() {
                 deviceCode: testDeviceCode,
                 verifier: testVerifier,
                 email: testEmail,
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
             ).called(1);
           },
@@ -1061,6 +1699,7 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -1103,6 +1742,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1146,6 +1786,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1192,6 +1833,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1232,6 +1874,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1272,6 +1915,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1312,6 +1956,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1352,6 +1997,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1392,6 +2038,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1436,6 +2083,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1477,6 +2125,7 @@ void main() {
                   password: any(named: 'password'),
                   scope: any(named: 'scope'),
                   marketingConsent: any(named: 'marketingConsent'),
+                  instantAccess: any(named: 'instantAccess'),
                 ),
               ).thenAnswer(
                 (_) async => (
@@ -1518,6 +2167,7 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenThrow(Exception('network failure'));
           },
@@ -1543,6 +2193,85 @@ void main() {
         );
 
         test(
+          'a closed signup cannot retire a newer saved verification',
+          () async {
+            final originalStore = SharedPreferencesStorePlatform.instance;
+            addTearDown(() {
+              SharedPreferences.resetStatic();
+              SharedPreferencesStorePlatform.instance = originalStore;
+            });
+            SharedPreferences.setMockInitialValues({});
+            final preferences = await SharedPreferences.getInstance();
+            final storage = _MockFlutterSecureStorage();
+            final records = <String, String>{};
+            when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+              (call) async => records[call.namedArguments[#key]! as String],
+            );
+            when(
+              () => storage.write(
+                key: any(named: 'key'),
+                value: any(named: 'value'),
+              ),
+            ).thenAnswer((call) async {
+              records[call.namedArguments[#key]! as String] =
+                  call.namedArguments[#value]! as String;
+            });
+            when(() => storage.delete(key: any(named: 'key'))).thenAnswer(
+              (call) async => records.remove(
+                call.namedArguments[#key]! as String,
+              ),
+            );
+            final pending = PendingVerificationService(
+              storage,
+              preferences,
+              storageQueue: PendingVerificationStorageQueue(),
+            );
+            final entered = Completer<void>();
+            final registered = Completer<(HeadlessRegisterResult, String)>();
+            when(
+              () => mockOAuth.headlessRegister(
+                email: any(named: 'email'),
+                password: any(named: 'password'),
+                scope: any(named: 'scope'),
+                marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
+              ),
+            ).thenAnswer((_) {
+              entered.complete();
+              return registered.future;
+            });
+            final cubit = buildCubit(pendingVerificationService: pending)
+              ..initialize()
+              ..updateEmail(testEmail)
+              ..updatePassword(testPassword);
+            final submitting = cubit.submit();
+            await entered.future;
+            await cubit.close();
+            final newer = (await pending.save(
+              deviceCode: 'newer-device',
+              verifier: 'newer-verifier',
+              email: 'newer@example.com',
+            ))!;
+
+            registered.complete((
+              HeadlessRegisterResult(
+                success: true,
+                pubkey: 'test-pubkey',
+                verificationRequired: true,
+                deviceCode: testDeviceCode,
+                email: testEmail,
+              ),
+              testVerifier,
+            ));
+            await submitting;
+
+            expect((await pending.load())?.attemptId, newer.attemptId);
+            expect((await pending.load())?.deviceCode, 'newer-device');
+            expect(records, contains(newer.attemptId));
+          },
+        );
+
+        test(
           'closing mid-sign-up reports no error to the bloc observer',
           () async {
             // The sign-up path emits DivineAuthEmailVerification after two
@@ -1556,6 +2285,7 @@ void main() {
                 password: any(named: 'password'),
                 scope: any(named: 'scope'),
                 marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
               ),
             ).thenAnswer((_) => registered.future);
             when(
@@ -1563,8 +2293,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final observed = <Object>[];
             final previousObserver = Bloc.observer;
@@ -1947,7 +2686,10 @@ void main() {
           deviceCode: testDeviceCode,
           verifier: testVerifier,
         );
-        expect(state.props, equals([testEmail, testDeviceCode, testVerifier]));
+        expect(
+          state.props,
+          equals([testEmail, testDeviceCode, testVerifier, null]),
+        );
       });
 
       test('two states with same values are equal', () {
@@ -1963,6 +2705,754 @@ void main() {
         );
         expect(a, equals(b));
       });
+    });
+
+    group('auth analytics', () {
+      test('records failed session activation as an email failure', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult(success: true, code: testCode),
+            testVerifier,
+          ),
+        );
+        when(
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenAnswer(
+          (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+        );
+        when(
+          () => mockAuthService.signInWithDivineOAuth(any()),
+        ).thenAnswer((_) async {});
+        when(() => mockAuthService.isAuthenticated).thenReturn(false);
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'session_activation_failed',
+            },
+          },
+        ]);
+      });
+
+      test('records email sign-in started and failure reason', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult.error(
+              'Network error',
+              code: 'network_error',
+            ),
+            testVerifier,
+          ),
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'network',
+            },
+          },
+        ]);
+      });
+
+      test(
+        'records email sign-up started and verification_required',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => mockOAuth.headlessRegister(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              marketingConsent: any(named: 'marketingConsent'),
+              appVersion: any(named: 'appVersion'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessRegisterResult(
+                success: true,
+                pubkey: '',
+                deviceCode: testDeviceCode,
+                verificationRequired: true,
+              ),
+              testVerifier,
+            ),
+          );
+          when(
+            () => mockPendingVerification.save(
+              deviceCode: any(named: 'deviceCode'),
+              verifier: any(named: 'verifier'),
+              email: any(named: 'email'),
+              isCurrentActivation: any(named: 'isCurrentActivation'),
+            ),
+          ).thenAnswer(
+            (_) async => PendingVerification(
+              attemptId: 'attempt-1',
+              deviceCode: testDeviceCode,
+              verifier: testVerifier,
+              email: testEmail,
+              createdAt: DateTime(2026),
+            ),
+          );
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit
+            ..initialize()
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'email', 'flow': 'sign_up'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'email',
+                'flow': 'sign_up',
+                'outcome': 'verification_required',
+              },
+            },
+          ]);
+        },
+      );
+
+      test('records an email sign-in as a returning account', () async {
+        final sink = _RecordingAnalyticsSink();
+        var authenticated = false;
+        when(
+          () => mockAuthService.isAuthenticated,
+        ).thenAnswer((_) => authenticated);
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult(success: true, code: testCode),
+            testVerifier,
+          ),
+        );
+        when(
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenAnswer(
+          (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+        );
+        when(() => mockAuthService.signInWithDivineOAuth(any())).thenAnswer(
+          (_) async => authenticated = true,
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'success',
+              'newly_registered': 0,
+            },
+          },
+        ]);
+      });
+
+      test('records an instant email sign-up as a new account', () async {
+        final sink = _RecordingAnalyticsSink();
+        var authenticated = false;
+        when(
+          () => mockAuthService.isAuthenticated,
+        ).thenAnswer((_) => authenticated);
+        when(
+          () => mockOAuth.headlessRegister(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            marketingConsent: any(named: 'marketingConsent'),
+            appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessRegisterResult(
+              success: true,
+              pubkey: syntheticTestPubkey,
+              verificationRequired: false,
+              code: testCode,
+              email: testEmail,
+            ),
+            testVerifier,
+          ),
+        );
+        when(
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenAnswer(
+          (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+        );
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenAnswer((_) async => authenticated = true);
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize()
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_up',
+              'outcome': 'success',
+              'newly_registered': 1,
+            },
+          },
+        ]);
+      });
+
+      test('records why an email sign-up was refused', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessRegister(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            marketingConsent: any(named: 'marketingConsent'),
+            appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessRegisterResult.error(
+              'Email already registered',
+              code: 'EMAIL_ALREADY_EXISTS',
+            ),
+            testVerifier,
+          ),
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize()
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_up',
+              'outcome': 'failure',
+              'failure_reason': 'emailAlreadyRegistered',
+            },
+          },
+        ]);
+      });
+
+      test('starts an email attempt only once the form is valid', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult.error('Network error', code: 'network_error'),
+            testVerifier,
+          ),
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail('not-an-email')
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+        expect(sink.events, isEmpty);
+
+        cubit.updateEmail(testEmail);
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(
+          sink.events.where((event) => event['name'] == 'auth_method_started'),
+          hasLength(1),
+        );
+      });
+
+      test('records anonymous sign-up started and success', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockAuthService.createAnonymousAccount(),
+        ).thenAnswer((_) async {});
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit.initialize();
+
+        await cubit.skipWithAnonymousAccount();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'anonymous', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'anonymous',
+              'flow': 'sign_up',
+              'outcome': 'success',
+              'newly_registered': 1,
+            },
+          },
+        ]);
+      });
+
+      test('records an unexpected exchange error', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult(success: true, code: testCode),
+            testVerifier,
+          ),
+        );
+        when(
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenThrow(Exception('connection reset'));
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'exchange_unexpected',
+            },
+          },
+        ]);
+      });
+
+      test('records a failed anonymous sign-up', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockAuthService.createAnonymousAccount(),
+        ).thenThrow(Exception('key generation failed'));
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit.initialize();
+
+        await cubit.skipWithAnonymousAccount();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'anonymous', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'anonymous',
+              'flow': 'sign_up',
+              'outcome': 'failure',
+              'failure_reason': 'anonymous_creation_failed',
+            },
+          },
+        ]);
+      });
+
+      test('records a sign-in request that throws', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenThrow(Exception('connection reset'));
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'unexpected',
+            },
+          },
+        ]);
+      });
+
+      test(
+        'records a refused account cleanup during an email sign-in',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => mockOAuth.headlessLogin(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessLoginResult(success: true, code: testCode),
+              testVerifier,
+            ),
+          );
+          when(
+            () => mockOAuth.exchangeCode(
+              code: testCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
+          ).thenAnswer(
+            (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+          );
+          when(() => mockAuthService.signInWithDivineOAuth(any())).thenThrow(
+            const UserDataCleanupException('Could not clear account cache'),
+          );
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit
+            ..initialize(isSignIn: true)
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'email', 'flow': 'sign_in'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'email',
+                'flow': 'sign_in',
+                'outcome': 'failure',
+                'failure_reason': 'accountCleanupFailed',
+              },
+            },
+          ]);
+        },
+      );
+
+      test(
+        'records a rejected OAuth exchange during an email sign-in',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => mockOAuth.headlessLogin(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessLoginResult(success: true, code: testCode),
+              testVerifier,
+            ),
+          );
+          when(
+            () => mockOAuth.exchangeCode(
+              code: testCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
+          ).thenThrow(OAuthException('invalid_grant'));
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit
+            ..initialize(isSignIn: true)
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'email', 'flow': 'sign_in'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'email',
+                'flow': 'sign_in',
+                'outcome': 'failure',
+                'failure_reason': 'oauth_exchange_failed',
+              },
+            },
+          ]);
+        },
+      );
+
+      test(
+        'records a refused account cleanup during an anonymous sign-up',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(() => mockAuthService.createAnonymousAccount()).thenThrow(
+            const UserDataCleanupException('Account cache unavailable'),
+          );
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit.initialize();
+
+          await cubit.skipWithAnonymousAccount();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'anonymous', 'flow': 'sign_up'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'anonymous',
+                'flow': 'sign_up',
+                'outcome': 'failure',
+                'failure_reason': 'accountCleanupFailed',
+              },
+            },
+          ]);
+        },
+      );
     });
   });
 }

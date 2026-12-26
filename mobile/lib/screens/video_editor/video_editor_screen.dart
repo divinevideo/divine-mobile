@@ -1,6 +1,7 @@
 // ABOUTME: Main screen for the video editor with layer editing capabilities.
 // ABOUTME: Orchestrates BLoC providers, sticker precaching, and editor canvas.
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -9,11 +10,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/blocs/video_editor/captions_editor/captions_editor_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -26,6 +31,7 @@ import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bl
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/blocs/video_editor/voice_over/voice_over_cubit.dart';
 import 'package:openvine/blocs/video_editor/voice_over/voice_over_take_placement.dart';
+import 'package:openvine/collab_room/call/collab_room_call_providers.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/di/loop_alignment_dependencies.dart';
@@ -35,7 +41,11 @@ import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
+import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_frames.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/codec_heavy_surface_guard.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -44,28 +54,34 @@ import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/effect_shortcuts_provider.dart';
+import 'package:openvine/providers/filter_favorites_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
+import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/library_screen.dart';
+import 'package:openvine/screens/video_editor/editor_camera_return.dart';
 import 'package:openvine/screens/video_editor/video_editor_split_screen_layout_screen.dart';
 import 'package:openvine/screens/video_editor/voice_over_recorder_screen.dart';
 import 'package:openvine/screens/video_editor/voice_over_take_commit.dart';
@@ -74,11 +90,15 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_text_fonts.dart';
+import 'package:openvine/utils/emoji_picture.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
+import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_sheet.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/captions_live_preview.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/video_editor_captions_editor.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_sheet.dart';
@@ -91,7 +111,6 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_shee
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_captions_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/utils/cancel_live_volume_preview.dart';
 import 'package:openvine/widgets/video_editor/video_editor_scaffold.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -100,6 +119,8 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// The route the editor opens the camera recorder in.
 ///
+/// Opens with the fade-upwards transition the recorder has everywhere else.
+///
 /// Opaque, unlike the editor's tool overlays: the recorder covers the whole
 /// screen, and a non-opaque route kept the editor — its video textures,
 /// colour filter and live icons — composited under every camera frame. A
@@ -107,14 +128,18 @@ import 'package:unified_logger/unified_logger.dart';
 PageRouteBuilder<bool> editorRecorderRoute(Widget recorder) {
   return PageRouteBuilder<bool>(
     settings: const RouteSettings(name: 'video_recorder'),
-    barrierDismissible: true,
     barrierColor: VineTheme.transparent,
     pageBuilder: (_, _, _) => recorder,
     // The camera records in portrait, even over an editor turned sideways.
     // Locked around the transition, so the page stays the recorder itself.
-    transitionsBuilder: (_, animation, _, child) {
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return PortraitOrientationLock(
-        child: FadeTransition(opacity: animation, child: child),
+        child: fadeUpwardsTransition(
+          context,
+          animation,
+          secondaryAnimation,
+          child,
+        ),
       );
     },
   );
@@ -130,6 +155,7 @@ class VideoEditorScreen extends ConsumerStatefulWidget {
     this.draftId,
     this.fromLibrary = false,
     this.analyticsSession,
+    this.openRequest,
   });
 
   /// Optional draft ID to load an existing draft.
@@ -141,6 +167,9 @@ class VideoEditorScreen extends ConsumerStatefulWidget {
 
   /// Continues the funnel of the reaction that opened this editor.
   final CreationAnalyticsSession? analyticsSession;
+
+  /// When the recorder asked for this editor, timed into `editor_ready`.
+  final EditorOpenRequest? openRequest;
 
   /// Route name for this screen.
   static const routeName = 'video-editor';
@@ -190,9 +219,21 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// video editor provider finishes loading (especially for drafts).
   late final ClipEditorBloc _clipEditorBloc;
 
+  /// Hands the timeline's cuts back to the session; see
+  /// [ClipEditorState.seriesCuts].
+  late final StreamSubscription<List<Duration>> _seriesCutsSubscription;
+
   /// Manually managed so [_extractWaveform] can dispatch events without
   /// needing a child context below [MultiBlocProvider].
   late final TimelineOverlayBloc _timelineOverlayBloc;
+
+  /// Finds the sounds that fit the clips as the editor opens, so the sound
+  /// picker lists them as soon as it opens. Manually managed, like
+  /// [_stickerBloc], because the picker is a bottom sheet outside this tree.
+  ///
+  /// Its dependencies are read once: the one search it runs happens right
+  /// after opening, and the account cannot change while the editor is open.
+  late final VideoSoundMatchCubit _videoSoundMatchCubit;
   late final CreationAnalyticsTracker _creationAnalyticsTracker;
 
   /// Times this open until the editor is usable; the canvas reports its
@@ -219,6 +260,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// The timeline clip mask being changed, which the canvas previews.
   final _liveClipMaskNotifier = ValueNotifier<LiveClipMask?>(null);
   final _liveClipKeyframesNotifier = ValueNotifier<LiveClipKeyframes?>(null);
+  final _liveCaptionTrackNotifier = ValueNotifier<CaptionTrack?>(null);
 
   /// How tall the mask editor's panel is, which the canvas makes room for.
   final _canvasToolPanelHeightNotifier = ValueNotifier<double>(0);
@@ -279,6 +321,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         hasDraft: widget.draftId != null,
         fromLibrary: widget.fromLibrary,
       ),
+      openRequest: widget.openRequest,
     );
     _creationAnalyticsTracker = ref.read(creationAnalyticsTrackerProvider);
     if (widget.analyticsSession case final session?) {
@@ -296,6 +339,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     _stickerBloc = VideoEditorStickerBloc(
       stickerRepository: StickerRepository(),
       onPrecacheStickers: _precacheStickers,
+    );
+    _videoSoundMatchCubit = VideoSoundMatchCubit(
+      labeler: ref.read(frameLabelerProvider),
+      soundsRepository: ref.read(soundsRepositoryProvider),
+      readLook: videoSoundMatchLook,
     );
     // Captured while mounted: long clip renders (reverse / transform /
     // chroma-key, ~15-20s) can finish after this State unmounts. `ref` is
@@ -363,6 +411,28 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
     _timelineOverlayBloc = TimelineOverlayBloc();
 
+    // Where the export stops: a 60s recording, or a restored draft of one,
+    // edits a minute. Followed for the session, since a draft restore and a
+    // trip back to the camera both set it after the editor opens.
+    ref.listenManual(
+      clipManagerProvider.select((state) => state.maxOutputDuration),
+      (_, maxOutputDuration) => _clipEditorBloc.add(
+        ClipEditorMaxOutputDurationChanged(maxOutputDuration),
+      ),
+      fireImmediately: true,
+    );
+    // Where a 60s recording is cut into its parts: a restored draft brings
+    // its cuts to the timeline, and the timeline's edits go back to the
+    // session, which saves them with the draft.
+    ref.listenManual(
+      clipManagerProvider.select((state) => state.seriesCuts),
+      (_, cuts) => _clipEditorBloc.add(ClipEditorSeriesCutsChanged(cuts)),
+      fireImmediately: true,
+    );
+    _seriesCutsSubscription = _clipEditorBloc.seriesCutsChanges.listen(
+      clipManager.setSeriesCuts,
+    );
+
     // For non-draft flows clips are already available.
     final initialClips = ref.read(clipManagerProvider).clips;
     if (initialClips.isNotEmpty) {
@@ -372,6 +442,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     if (!_isLoadingDraft.value) _reportClipsLoaded(initialClips);
 
     addPostFrameCallbackIfMounted(() {
+      // A room part's editor follows the camera, which let go of the
+      // microphone: the room's call comes back to talk while editing.
+      _comeBackToCall();
       _runDetached(
         _initializeEditor().onError<Object>((error, stackTrace) {
           // Only a draft's canvas waits for this; it never shows now.
@@ -436,6 +509,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       // Clips are now loaded — initialize the clip editor BLoC.
       final clips = ref.read(clipManagerProvider).clips;
       _clipEditorBloc.add(ClipEditorInitialized(clips));
+      // Looked at now rather than when the sound picker opens, so its
+      // suggestions are ready by then.
+      _runDetached(
+        _videoSoundMatchCubit.suggest(() => loadVideoSoundMatchFrames(clips)),
+        'find sounds that fit the video',
+      );
 
       _isLoadingDraft.value = false;
       _reportClipsLoaded(clips);
@@ -503,6 +582,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       category: LogCategory.video,
     );
     _runDetached(_stickerBloc.close(), 'close sticker bloc');
+    _runDetached(_videoSoundMatchCubit.close(), 'close video sound match');
+    _runDetached(_seriesCutsSubscription.cancel(), 'stop syncing cuts');
     _runDetached(_clipEditorBloc.close(), 'close clip editor bloc');
     _runDetached(_timelineOverlayBloc.close(), 'close timeline overlay bloc');
     _isLoadingDraft.dispose();
@@ -514,6 +595,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     _liveEqualizerNotifier.dispose();
     _liveClipMaskNotifier.dispose();
     _liveClipKeyframesNotifier.dispose();
+    _liveCaptionTrackNotifier.dispose();
     _canvasToolPanelHeightNotifier.dispose();
     _previewReleasedNotifier.dispose();
     _layerCaptureNotifier.dispose();
@@ -530,6 +612,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       overlayState: _timelineOverlayBloc.state,
     );
   }
+
+  /// Brings a room part's call back once the camera or the voice-over
+  /// recorder let go of the microphone.
+  void _comeBackToCall() => _runDetached(
+    comeBackCollabRoomPartCall(ref),
+    'bring the collab room call back to the editor',
+  );
 
   void _runDetached(Future<void> operation, String description) {
     runDetached(
@@ -553,8 +642,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     final estimatedSize = MediaQuery.sizeOf(context) / 3;
 
     for (final sticker in stickers) {
-      // SVG assets are vector and don't need raster precaching.
-      if (sticker.networkUrl == null) continue;
+      final assetPath = sticker.assetPath;
+      if (sticker.networkUrl == null) {
+        // Legacy SVG assets are vector and don't need raster precaching.
+        if (assetPath != null && !isLegacySvgStickerAsset(assetPath)) {
+          _runDetached(
+            precacheStickerPickerImage(context, assetPath),
+            'precache sticker',
+          );
+        }
+        continue;
+      }
 
       _runDetached(
         precacheImage(
@@ -571,12 +669,14 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   ///
   /// Snapshots the current clip IDs before opening so that any newly recorded
   /// clips can be rolled back if the user cancels (`result != true`).
-  /// On success or cancel, calls [_syncClipsToEditor] to keep the
+  /// On success or cancel, [settleEditorCameraReturn] keeps the
   /// [ClipEditorBloc] in sync.
   Future<void> _openCamera({
     required ClipEditorBloc clipEditorBloc,
     required Duration playhead,
   }) async {
+    await stepAsideCollabRoomPartCall(ref);
+    if (!mounted) return;
     final initialClips = ref.read(clipManagerProvider).clips;
     final initialIds = initialClips.map((c) => c.id).toSet();
     // A stop-motion composition adds the new stills into its single frames clip
@@ -597,78 +697,18 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     // A navigation back to a page below the editor disposes it before the
     // push resolves; `ref` and the clip editor bloc are gone then.
     if (!mounted) return;
+    _comeBackToCall();
 
-    final notifier = ref.read(clipManagerProvider.notifier);
-    if (result != true) {
-      final newClips = notifier.clips
-          .where((c) => !initialIds.contains(c.id))
-          .toList();
-      for (final clip in newClips) {
-        await notifier.removeClipById(clip.id);
-      }
-    } else if (stopMotionTarget != null) {
-      await _insertCapturedStopMotionFrames(
-        target: stopMotionTarget,
-        initialIds: initialIds,
-        playhead: playhead,
-      );
-    }
-
-    _syncClipsToEditor(clipEditorBloc: clipEditorBloc);
-  }
-
-  /// Splices stills captured over a stop-motion composition into its frames
-  /// clip [target] at the [playhead] position, then drops the throwaway clip
-  /// (and its library row) the recorder created for the capture session.
-  Future<void> _insertCapturedStopMotionFrames({
-    required DivineVideoClip target,
-    required Set<String> initialIds,
-    required Duration playhead,
-  }) async {
-    final notifier = ref.read(clipManagerProvider.notifier);
-    final clips = notifier.clips;
-    final added = clips
-        .where((c) => !initialIds.contains(c.id) && c.isStopMotion)
-        .toList();
-    final capturedFrames = [
-      for (final clip in added) ...?clip.stopMotionFrames,
-    ];
-    if (capturedFrames.isEmpty) return;
-
-    final targetFrames = target.stopMotionFrames ?? const [];
-    // Fresh captures arrive stretched to fill a second on their own
-    // ([StopMotionFrameOps.initialHold]) — one still added from here would
-    // splice into a long clip at a 1s hold — so the session's global default
-    // is re-applied, both to undo that stretch and to keep the new stills from
-    // drifting from the ones already in the clip.
-    final newFrames = StopMotionFrameOps.setGlobalHold(
-      capturedFrames,
-      StopMotionFrameOps.globalDefaultFramesPerImage(targetFrames),
+    await settleEditorCameraReturn(
+      context,
+      ref,
+      recorded: result == true,
+      initialIds: initialIds,
+      stopMotionTarget: stopMotionTarget,
+      playhead: playhead,
+      clipEditorBloc: clipEditorBloc,
+      editor: () => _editor,
     );
-    final index = StopMotionFrameOps.insertIndexAtPosition(
-      targetFrames,
-      playhead,
-    );
-    final merged = StopMotionFrameOps.clipWithFrames(
-      target,
-      StopMotionFrameOps.insertFramesAt(targetFrames, index, newFrames),
-    );
-
-    final addedIds = added.map((c) => c.id).toSet();
-    notifier.replaceClips([
-      for (final clip in clips)
-        if (clip.id == target.id)
-          merged
-        else if (!addedIds.contains(clip.id))
-          clip,
-    ]);
-
-    // The recorder saved each capture session as its own library set; those
-    // stills now live in [target], so drop the throwaway rows (files kept).
-    final libraryService = ref.read(clipLibraryServiceProvider);
-    for (final id in addedIds) {
-      await libraryService.deleteClipRow(id);
-    }
   }
 
   Future<void> _openClipsEditor({
@@ -764,10 +804,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       category: LogCategory.video,
     );
     clipEditorBloc.add(
-      ClipEditorSplitScreenLayoutInserted(
-        clip: layoutClip,
-        playhead: playhead,
-      ),
+      ClipEditorSplitScreenLayoutInserted(clip: layoutClip, playhead: playhead),
     );
   }
 
@@ -780,6 +817,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   Future<List<DivineVideoClip>?> _pickLayoutCellClips(
     BuildContext context, {
     required double cellAspectRatio,
+    required SplitScreenCellShape cellShape,
     required int maxClips,
   }) {
     return VineBottomSheet.show<List<DivineVideoClip>>(
@@ -793,6 +831,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         allowsMixedClipTypes: true,
         scrollController: scrollController,
         cropGuideAspectRatio: cellAspectRatio,
+        cropGuideShape: cellShape,
         maxSelectedClips: maxClips,
       ),
     );
@@ -808,8 +847,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   Future<List<DivineVideoClip>?> _recordLayoutCellClips(
     BuildContext context, {
     required double cellAspectRatio,
+    required SplitScreenCellShape cellShape,
     required int maxClips,
   }) async {
+    await stepAsideCollabRoomPartCall(ref);
+    if (!context.mounted) return null;
     final notifier = ref.read(clipManagerProvider.notifier);
     final initialIds = notifier.clips.map((c) => c.id).toSet();
 
@@ -819,10 +861,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           fromEditor: true,
           entryPoint: CreationEntryPoint.editor,
           cropGuideAspectRatio: cellAspectRatio,
+          cropGuideShape: cellShape,
         ),
       ),
     );
     if (!mounted) return null;
+    _comeBackToCall();
 
     final takes = notifier.clips
         .where((c) => !initialIds.contains(c.id))
@@ -842,41 +886,16 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     return finished;
   }
 
-  /// Syncs the current clip list from [clipManagerProvider] into the
-  /// [ClipEditorBloc] and appends a history entry to the pro_image_editor.
-  ///
-  /// The camera adds content — clips or stills shot from the editor — so the
-  /// composition can end up longer than the one a sound was clamped to when
-  /// it was added. [VideoEditorExtensions.setLengthenedClipState] carries a
-  /// window that ran to the old end onto the new one (#6401); a window the
-  /// user trimmed short is left alone. The clips picker takes the other
-  /// route: its import lands in the bloc first, and the scaffold's result
-  /// listener commits the same lengthened history entry from there.
-  void _syncClipsToEditor({required ClipEditorBloc clipEditorBloc}) {
-    // Read before the dispatch: this is the composition the audio windows were
-    // last clamped against.
-    final previousClips = clipEditorBloc.state.clips;
-
-    // Sync the updated clip list into the editor BLoC.
-    final updatedClips = ref.read(clipManagerProvider).clips;
-    clipEditorBloc.add(ClipEditorInitialized(updatedClips));
-
-    if (_editor != null) {
-      _editor!.setLengthenedClipState(
-        previousClips: previousClips,
-        clips: updatedClips,
-      );
-    }
-  }
-
   /// Opens the sticker picker sheet and adds the selected sticker as a layer.
   ///
   /// Resets the search query before opening and adds a [WidgetLayer] to the
-  /// editor canvas if a sticker is selected.
+  /// editor canvas if a sticker is selected. An info or social sticker is set
+  /// up in a sheet over the picker, which closes only once it is added.
   Future<void> _addStickers() async {
     // Reset search when opening the sheet
     _stickerBloc.add(const VideoEditorStickerSearch(''));
     final soundCredits = _soundCredits;
+    final challenge = _challengeSticker;
 
     final picked = await VineBottomSheet.show<Object>(
       context: context,
@@ -889,21 +908,30 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         child: VideoEditorStickerSheet(
           scrollController: scrollController,
           soundCredit: soundCredits.firstOrNull,
+          challenge: challenge,
           reply: _replySticker,
           hasInteractiveCard: _hasInteractiveCard,
           // A protected minor messages Divine alone, so answers could never
           // reach them.
           canAskQuestion: !ref.read(isDmRestrictedProvider),
+          // Protected minors are kept out of events, as out of messages.
+          canPlanEvent: !ref.read(isDmRestrictedProvider),
+          setUpInfoSticker: _setUpInfoSticker,
+          setUpSocialSticker: (kind) => _setUpSocialSticker(
+            kind,
+            soundCredits: soundCredits,
+            challenge: challenge,
+          ),
         ),
       ),
     );
 
-    if (picked is InfoStickerKind) {
-      if (mounted) await _addInfoSticker(picked);
+    if (picked is InfoStickerData) {
+      if (mounted) _placeInfoSticker(picked);
       return;
     }
-    if (picked is SocialStickerKind) {
-      if (mounted) await _addSocialSticker(picked, soundCredits: soundCredits);
+    if (picked is SocialStickerData) {
+      if (mounted) _placeSocialSticker(picked);
       return;
     }
     if (picked case final StickerData sticker) {
@@ -928,23 +956,38 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     }
   }
 
-  /// Opens the info sticker sheet for a new sticker of [kind] and adds the
-  /// sticker set up there, as large as a new image sticker.
-  Future<void> _addInfoSticker(InfoStickerKind kind) async {
+  /// How the creator's locale writes a date: their language, in their
+  /// region's conventions where the date data knows that pair, as an info
+  /// sticker writes it.
+  static DateStampLayout _dateStampLayoutOf(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    final region = View.of(context).platformDispatcher.locale.countryCode;
+    return DateStampLayout.forLocale(
+      region == null ? language : '${language}_$region',
+    );
+  }
+
+  /// Opens the info sticker sheet for a new sticker of [kind] and resolves
+  /// to the sticker set up there, or `null` when the creator backed out.
+  Future<InfoStickerData?> _setUpInfoSticker(InfoStickerKind kind) {
     final initial = InfoStickerData.initial(
       kind: kind,
       locale: Localizations.localeOf(context),
       use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       regionCode: View.of(context).platformDispatcher.locale.countryCode,
     );
-    final data = await showInfoStickerSheet(
+    return showInfoStickerSheet(
       context,
       initial: initial,
       isNew: true,
       clip: _clip,
     );
+  }
+
+  /// Adds the info sticker [data], as large as a new image sticker.
+  void _placeInfoSticker(InfoStickerData data) {
     final editor = _editor;
-    if (data == null || editor == null || !mounted) return;
+    if (editor == null) return;
     Log.debug(
       'Adding info sticker layer: ${data.kind.name}',
       name: 'VideoEditorScreen',
@@ -956,15 +999,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
   }
 
-  /// Sets up a new social sticker of [kind] and adds it, as large as a new
-  /// image sticker.
+  /// Sets up a new social sticker of [kind] and resolves to it, or to `null`
+  /// when the creator backed out.
   ///
   /// A mention starts with the people search; a sound credit starts from
   /// the first of [soundCredits], the credits for the video's sounds, and
-  /// can switch to the others.
-  Future<void> _addSocialSticker(
+  /// can switch to the others; a challenge points to [challenge], the one the
+  /// video is recorded for.
+  Future<SocialStickerData?> _setUpSocialSticker(
     SocialStickerKind kind, {
     required List<SocialStickerData> soundCredits,
+    SocialStickerData? challenge,
   }) async {
     final SocialStickerData initial;
     switch (kind) {
@@ -973,14 +1018,28 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           context,
           viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
         );
-        if (person == null || !mounted) return;
+        if (person == null || !mounted) return null;
         initial = SocialStickerData.mentionOf(person);
-      case SocialStickerKind.hashtag || SocialStickerKind.link:
+      case SocialStickerKind.crew:
+        // The first person picked opens the sheet, where more are added.
+        final person = await pickMentionedPerson(
+          context,
+          viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
+          title: context.l10n.videoEditorSocialStickerCrew,
+        );
+        if (person == null || !mounted) return null;
+        initial = SocialStickerData.crewOf([person]);
+      case SocialStickerKind.hashtag ||
+          SocialStickerKind.link ||
+          SocialStickerKind.playlist:
         initial = SocialStickerData(kind: kind);
       case SocialStickerKind.soundCredit:
         final first = soundCredits.firstOrNull;
-        if (first == null) return;
+        if (first == null) return null;
         initial = first;
+      case SocialStickerKind.challenge:
+        if (challenge == null) return null;
+        initial = challenge;
       case SocialStickerKind.countdown:
         initial = SocialStickerData.countdown(
           now: DateTime.now(),
@@ -989,7 +1048,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
       case SocialStickerKind.reply:
         final reply = _replySticker;
-        if (reply == null) return;
+        if (reply == null) return null;
         initial = reply;
       case SocialStickerKind.poll ||
           SocialStickerKind.quiz ||
@@ -1007,8 +1066,14 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           kind,
           prompt: context.l10n.videoEditorSocialStickerRepliesSample,
         );
+      case SocialStickerKind.rsvp:
+        initial = SocialStickerData.rsvp(
+          now: DateTime.now(),
+          localeName: Localizations.localeOf(context).toString(),
+          use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+        );
     }
-    final data = await showSocialStickerSheet(
+    return showSocialStickerSheet(
       context,
       initial: initial,
       isNew: true,
@@ -1018,8 +1083,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       ),
       soundChoices: soundCredits,
     );
+  }
+
+  /// Adds the social sticker [data], as large as a new image sticker or, for
+  /// an interactive card, as wide as one.
+  void _placeSocialSticker(SocialStickerData data) {
     final editor = _editor;
-    if (data == null || editor == null || !mounted) return;
+    if (editor == null) return;
     Log.debug(
       'Adding social sticker layer: ${data.kind.name}',
       name: 'VideoEditorScreen',
@@ -1039,6 +1109,19 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Whether the video has an interactive card, of which it carries one.
   bool get _hasInteractiveCard =>
       (_editor?.activeLayers ?? const <Layer>[]).any(isInteractiveCardLayer);
+
+  /// The sticker pointing to the challenge the video is recorded for, or
+  /// `null` when it is recorded for none or this build offers no challenges.
+  SocialStickerData? get _challengeSticker {
+    if (!challengesTestEnabled) return null;
+    final definition = ref
+        .read(videoEditorProvider.notifier)
+        .challengeContext
+        ?.definition;
+    return definition == null
+        ? null
+        : SocialStickerData.challengeOf(definition);
+  }
 
   /// The sticker showing what the video replies to, from the snapshot taken
   /// when the reply camera was opened, or `null` when it replies to nothing,
@@ -1092,6 +1175,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       prompt: addYours.prompt,
       hashtag: addYours.hashtag,
       chainRoot: addYours.chainRoot,
+      audience: addYours.audience,
     );
     if (!sticker.isComplete) return;
     Log.debug(
@@ -1145,8 +1229,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Opens the audio visualizer sheet and adds the visualizer picked there.
   ///
   /// A row of bars or a wave sits in the lower part of the video, over
-  /// [VideoEditorConstants.audioVisualizerWidthFactor] of its width; a ring
-  /// sits in the middle. Both are measured on the video as it shows, which
+  /// [VideoEditorConstants.audioVisualizerWidthFactor] of its width; a round
+  /// one sits in the middle. Both are measured on the video as it shows, which
   /// can be narrower than the canvas body around it. The sheet's preview
   /// follows the sound [soundLevels] reads.
   Future<void> _addAudioVisualizer(
@@ -1154,6 +1238,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   ) async {
     final data = await showAudioVisualizerSheet(
       context,
+      picturePath: _clip?.thumbnailPath,
       soundLevels: soundLevels,
     );
     final editor = _editor;
@@ -1172,7 +1257,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           video.width *
           VideoEditorConstants.audioVisualizerWidthFactor(data.style) /
           scale,
-      offset: data.style == AudioVisualizerStyle.circle
+      offset: data.style.isRound
           ? Offset.zero
           : Offset(
               0,
@@ -1221,8 +1306,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     return result.copyWith(scale: 1 / _fittedBoxScale);
   }
 
-  /// Opens the captions editor sheet. Captions are always published as CC;
-  /// the sheet's burn-in toggle decides whether they are also burned in.
+  /// Opens the captions editor. Captions are always published as CC; choosing
+  /// a style there also burns them into the video.
   Future<void> _openCaptions({
     required VideoEditorMainBloc mainBloc,
     required ClipEditorBloc clipEditorBloc,
@@ -1251,76 +1336,104 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         existingTrack?.languageTag ??
         Localizations.localeOf(context).toLanguageTag();
 
+    // A caption has its natural size on the canvas as it is now. The panel and
+    // the keyboard shrink the canvas, and the caption shrinks with it.
+    final openFrame = _keptFrameSize;
+    List<Layer> buildLayers(
+      CaptionTrack track,
+      Map<String, String> splitOrigins,
+    ) {
+      final frameSize = _keptFrameSize;
+      return buildCaptionLayers(
+        track,
+        frameSize: frameSize,
+        scale: frameSize.height / openFrame.height,
+        placed: editor.committedCaptionLayers,
+        splitOrigins: splitOrigins,
+      );
+    }
+
+    // A selected layer would keep its handles on the preview above the panel.
+    editor.unselectAllLayers();
+    final wasPlaying = mainBloc.state.isPlaying;
+    if (wasPlaying) {
+      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: true));
+    }
     mainBloc.add(const VideoEditorMainOpenSubEditor(.captions));
 
+    final preview = CaptionsLivePreview(
+      editor: editor,
+      liveTrack: _liveCaptionTrackNotifier,
+      canvasSize: _bodySizeNotifier,
+      buildLayers: buildLayers,
+    );
+    final clips = clipEditorBloc.state.clips;
+    final totalDuration = clipEditorBloc.state.totalDuration;
     // The cubit prefers server-side transcription (higher quality), falling
     // back to on-device per sound when the request fails.
-    final result = await showCaptionsEditorSheet(
+    final blossomUploadService = ref.read(blossomUploadServiceProvider);
+    final result = await openCaptionsEditor(
       context,
-      burnIn: burnIn,
-      presetId: presetId,
-      customStyle: existingTrack?.customStyle,
-      languageTag: languageTag,
-      clips: clipEditorBloc.state.clips,
-      totalDuration: clipEditorBloc.state.totalDuration,
-      initialCues: initialCues,
-      audioTracks: editor.stateManager.audioTracks,
+      mainBloc: mainBloc,
+      playTime: _playTimeNotifier,
+      totalDuration: totalDuration,
       canDeleteTrack: hasSession,
-      blossomUploadService: ref.read(blossomUploadServiceProvider),
+      onChanged: preview.show,
+      createCubit: () => CaptionsEditorCubit(
+        burnIn: burnIn,
+        presetId: presetId,
+        customStyle: existingTrack?.customStyle,
+        languageTag: languageTag,
+        clips: clips,
+        totalDuration: totalDuration,
+        initialCues: initialCues,
+        audioTracks: editor.stateManager.audioTracks,
+        blossomUploadService: blossomUploadService,
+      ),
     );
     // A navigation back to a page below the editor disposes it, closing its
-    // blocs, before the sheet's future resolves.
+    // blocs, before the captions editor's future resolves.
     if (!mounted) return;
 
+    preview.end();
     mainBloc.add(const VideoEditorMainSubEditorClosed());
+    if (wasPlaying) {
+      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: false));
+    }
     if (result == null) return;
-    _commitCaptionsResult(result);
+    _commitCaptionsResult(result, buildLayers: buildLayers);
   }
 
   /// Commits a captions-editor result as one history entry (one undo step):
   /// the track (cues + burn-in flag) goes into the `captions` meta key, and
   /// when burn-in is on the cues are also materialized as marked caption
-  /// layers. Delete removes both.
-  void _commitCaptionsResult(CaptionsEditorResult result) {
+  /// layers, made by [buildLayers]. Delete removes both.
+  void _commitCaptionsResult(
+    CaptionsEditorResult result, {
+    required CaptionLayersBuilder buildLayers,
+  }) {
     final editor = _editor;
     if (editor == null) return;
 
     switch (result) {
       case CaptionsDeleted():
         editor.commitCaptionState(track: null);
-      case CaptionsConfirmed(:final track) when !track.burnIn:
-        editor.commitCaptionState(track: track);
-      case CaptionsConfirmed(:final track, :final cues):
-        // A custom style wins over the built-in preset for the burned look.
-        final style =
-            track.customStyle?.resolve() ??
-            CaptionStylePreset.byId(track.presetId).style;
-        final frameSize = _keptFrameSize;
-        // Preserve any on-canvas position/rotation/scale the user already
-        // applied to a cue's layer, keyed by cue id, so re-editing captions
-        // doesn't reset their manual adjustments.
-        final existingByCueId = <String, Layer>{
-          for (final layer in editor.activeLayers)
-            ?captionCueIdOf(layer): layer,
-        };
+      case CaptionsConfirmed(:final track, :final splitOrigins):
         editor.commitCaptionState(
           track: track,
           captionLayers: [
-            for (final cue in cues)
-              preserveCaptionLayerTransform(
-                style.buildLayer(
-                  cue,
-                  frameSize: frameSize,
-                ),
-                existingByCueId[cue.id],
-              ),
+            if (track.burnIn) ...buildLayers(track, splitOrigins),
           ],
         );
     }
   }
 
   Future<void> _openMusicLibrary() async {
-    var result = await AudioSelectionBottomSheet.show(context);
+    var result = await AudioSelectionBottomSheet.show(
+      context,
+      videoSoundMatch: _videoSoundMatchCubit,
+      enableLoopLength: true,
+    );
     if (!mounted || result == null) return;
 
     // Nostr sounds sometimes carry no duration tag, which otherwise persists a
@@ -1332,14 +1445,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     final editor = _editorKey.currentState;
     if (editor == null) return;
 
-    final audioDuration = Duration(milliseconds: (durationSecs * 1000).toInt());
-    final clipDuration = _clipEditorBloc.state.totalDuration;
-    const maxDuration = VideoEditorConstants.maxDuration;
-    final endTime = [
-      audioDuration,
-      clipDuration,
-      maxDuration,
-    ].reduce((a, b) => a < b ? a : b);
+    final endTime = appendedSoundEndTime(
+      sound: result,
+      audioDuration: Duration(milliseconds: (durationSecs * 1000).toInt()),
+      clipDuration: _clipEditorBloc.state.totalDuration,
+      maxDuration: _clipEditorBloc.state.maxOutputDuration,
+    );
 
     result = result.copyWith(
       id: '${result.id}-${DateTime.now().millisecondsSinceEpoch}',
@@ -1347,11 +1458,14 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       endTime: endTime,
       duration: durationSecs > 0 ? durationSecs : null,
     );
-    editor.addHistory(
-      meta: buildAppendedAudioMeta(
-        activeMeta: editor.stateManager.activeMeta,
-        existingTracks: editor.stateManager.audioTracks,
-        newTracks: [result],
+    final added = result;
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.addHistory(
+        meta: buildAppendedAudioMeta(
+          activeMeta: editor.stateManager.activeMeta,
+          existingTracks: editor.stateManager.audioTracks,
+          newTracks: [added],
+        ),
       ),
     );
   }
@@ -1359,22 +1473,20 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Opens the voice-over recorder over the editor and appends the recorded
   /// takes to the editor timeline.
   ///
-  /// The recorder is a translucent route: the preview keeps playing beneath
-  /// it — muted, with the timeline stepped aside — so a take can be timed
-  /// against the picture. The recorder drives playback itself from the
-  /// [VideoEditorMainBloc] handed to it; here the editor is only paused up
-  /// front and, once the recorder closes, restarted from the beginning so the
-  /// new takes play back in place.
+  /// [openVoiceOverRecorder] pauses the preview while the recorder is open and
+  /// settles it again once it closes.
   ///
   /// Takes are laid back-to-back: the first starts at the beginning and each
   /// subsequent take starts where the previous one ended, or back at the
   /// beginning once the previous one reached the end, clamped to the clip
-  /// length (at most [VideoEditorConstants.maxDuration]). All takes are
+  /// length (at most [ClipEditorState.maxOutputDuration]). All takes are
   /// committed in a single history entry so one undo removes them together.
   Future<void> _openVoiceOver({required VideoEditorMainBloc mainBloc}) async {
+    await stepAsideCollabRoomPartCall(ref);
+    if (!mounted) return;
     final availableDuration = resolveVoiceOverAvailableDuration(
       clipDuration: _clipEditorBloc.state.totalDuration,
-      maxDuration: VideoEditorConstants.maxDuration,
+      maxDuration: _clipEditorBloc.state.maxOutputDuration,
     );
 
     // Count voice-over already on the timeline so the take numbering continues
@@ -1384,27 +1496,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       voiceOverIdPrefix: VoiceOverCubit.voiceOverIdPrefix,
     );
 
-    // Opening the sub-editor mutes the preview and clears the editor's own
-    // chrome from under the recorder; the pause holds it still until the
-    // first take starts.
-    mainBloc
-      ..add(const VideoEditorMainOpenSubEditor(.voiceOver))
-      ..add(const VideoEditorExternalPauseRequested(isPaused: true));
-    final takes = await Navigator.of(context).push<List<AudioEvent>>(
-      PageRouteBuilder<List<AudioEvent>>(
-        settings: const RouteSettings(name: 'voice_over_recorder'),
-        opaque: false,
-        pageBuilder: (_, _, _) => BlocProvider.value(
-          value: mainBloc,
-          child: VoiceOverRecorderScreen(
-            availableDuration: availableDuration,
-            priorTakeCount: priorTakeCount,
-            playTime: _playTimeNotifier,
-          ),
-        ),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
+    final takes = await openVoiceOverRecorder(
+      context,
+      mainBloc: mainBloc,
+      availableDuration: availableDuration,
+      priorTakeCount: priorTakeCount,
+      playTime: _playTimeNotifier,
     );
     // Committed (Done) takes whose files never reach the timeline belong to no
     // draft, so the deferred draft-scoped cleanup can't reclaim them. Delete
@@ -1414,11 +1511,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       await deleteVoiceOverTakeFiles(takes);
       return;
     }
-    // The recorder left the preview wherever its last take stopped.
-    mainBloc
-      ..add(const VideoEditorMainSubEditorClosed())
-      ..add(const VideoEditorSeekRequested(Duration.zero))
-      ..add(const VideoEditorExternalPauseRequested(isPaused: false));
+    _comeBackToCall();
     if (takes == null || takes.isEmpty) return;
 
     // The recorder's per-take duration is derived from amplitude-sample counts
@@ -1450,11 +1543,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       return;
     }
 
-    editor.addHistory(
-      meta: buildAppendedAudioMeta(
-        activeMeta: editor.stateManager.activeMeta,
-        existingTracks: editor.stateManager.audioTracks,
-        newTracks: placed,
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.addHistory(
+        meta: buildAppendedAudioMeta(
+          activeMeta: editor.stateManager.activeMeta,
+          existingTracks: editor.stateManager.audioTracks,
+          newTracks: placed,
+        ),
       ),
     );
   }
@@ -1512,7 +1607,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     if (editor == null) return;
 
     final clipDuration = _clipEditorBloc.state.totalDuration;
-    const maxDuration = VideoEditorConstants.maxDuration;
+    final maxDuration = _clipEditorBloc.state.maxOutputDuration;
     final healed = editor.stateManager.audioTracks.map((track) {
       final secs = resolved[track.id];
       if (secs == null) return track;
@@ -1528,13 +1623,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       return track.copyWith(duration: secs, endTime: endTime);
     }).toList();
 
-    editor.addHistory(
-      meta: {
-        ...editor.stateManager.activeMeta,
-        VideoEditorConstants.audioStateHistoryKey: healed
-            .map((e) => e.toJson())
-            .toList(),
-      },
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.addHistory(
+        meta: {
+          ...editor.stateManager.activeMeta,
+          VideoEditorConstants.audioStateHistoryKey: healed
+              .map((e) => e.toJson())
+              .toList(),
+        },
+      ),
     );
   }
 
@@ -1595,13 +1692,33 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Read here, not in the cubit's create, which may not depend on the
+    // locale's inherited widgets.
+    final dateStampLayout = _dateStampLayoutOf(context);
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VideoEditorMainBloc()),
         BlocProvider.value(value: _stickerBloc),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
         BlocProvider(create: (_) => VideoEditorTuneBloc()),
-        BlocProvider(create: (_) => VideoEditorEffectsCubit()),
+        BlocProvider(
+          create: (_) => VideoEditorEffectsCubit(
+            dateStampLayout: dateStampLayout,
+            drawEmoji: emojiPictureOf,
+          ),
+        ),
+        // Shared persistence owner so overlapping editors serialize writes to
+        // the favorite and recent effect preference keys.
+        BlocProvider(
+          create: (_) => EffectShortcutsCubit(
+            repository: ref.read(effectShortcutsRepositoryProvider),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => FilterFavoritesCubit(
+            repository: ref.read(filterFavoritesRepositoryProvider),
+          ),
+        ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),
         BlocProvider(create: (_) => VideoEditorDrawBloc()),
         BlocProvider(create: (_) => VideoEditorTextBloc()),
@@ -1610,6 +1727,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => LayerTrackingCubit()),
         BlocProvider(create: (_) => StyleClipboardCubit()),
         BlocProvider(create: (_) => TextWrapHintCubit()),
+        BlocProvider(create: (_) => AnimatedStickersCubit()),
         BlocProvider(
           create: (_) =>
               LoopSuggestionCubit(repository: createLoopAlignmentRepository()),
@@ -1658,6 +1776,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
               liveEqualizerNotifier: _liveEqualizerNotifier,
               liveClipMaskNotifier: _liveClipMaskNotifier,
               liveClipKeyframesNotifier: _liveClipKeyframesNotifier,
+              liveCaptionTrackNotifier: _liveCaptionTrackNotifier,
               canvasToolPanelHeightNotifier: _canvasToolPanelHeightNotifier,
               clipFrameTracker: _clipFrameTracker,
               previewReleasedNotifier: _previewReleasedNotifier,
@@ -1753,8 +1872,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
                 canPop: false,
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _isLoadingDraft,
-                  builder: (_, isLoading, _) =>
-                      VideoEditorScaffold(isLoading: isLoading),
+                  builder: (_, isLoading, _) => ScreenFrameTraceScope(
+                    screen: .editor,
+                    child: VideoEditorScaffold(isLoading: isLoading),
+                  ),
                 ),
               ),
             );

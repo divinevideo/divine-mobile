@@ -25,10 +25,12 @@ bool isMergeableDrawLayer(Layer? layer) =>
 ///
 /// The same rule as [isMergeableDrawLayer]: a layer with its own timeline
 /// window, animations, keyframes, shape mask or blend mode cannot share one
-/// with other stickers. A sticker that is already a combination can be combined again.
+/// with other stickers, and neither can an animated sticker, which would stop
+/// moving. A sticker that is already a combination can be combined again.
 bool isMergeableStickerLayer(Layer? layer) =>
     layer is WidgetLayer &&
     isStickerLayerMeta(layer.exportConfigs.meta ?? layer.meta) &&
+    !isAnimatedStickerMeta(layer.exportConfigs.meta ?? layer.meta) &&
     _isStatic(layer);
 
 bool _isStatic(Layer layer) =>
@@ -187,12 +189,14 @@ class TimelineOverlayItem extends Equatable {
   /// `null` for non-sound items.
   final AudioSource? audioSource;
 
-  /// How long a sound item fades in from silence. [Duration.zero] for
-  /// non-sound items and sounds that start at full volume.
+  /// How long a sound item fades in from silence, or an effect item from
+  /// nothing. [Duration.zero] for other items and for sounds and effects that
+  /// start at full strength.
   final Duration fadeIn;
 
-  /// How long a sound item fades out to silence. [Duration.zero] for
-  /// non-sound items and sounds that stop at full volume.
+  /// How long a sound item fades out to silence, or an effect item to
+  /// nothing. [Duration.zero] for other items and for sounds and effects that
+  /// stop at full strength.
   final Duration fadeOut;
 
   /// How many seconds of its audio source a sound item plays per second of
@@ -223,9 +227,9 @@ class TimelineOverlayItem extends Equatable {
   /// range, which still shape its motion but are not shown.
   final List<Duration> keyframeTimes;
 
-  /// When the keyframes of a layer item's shape mask sit, measured from
-  /// [startTime] and in order, like [keyframeTimes]. Empty for any other item
-  /// and a layer whose mask has none.
+  /// When the keyframes of a layer or effect item's shape mask sit, measured
+  /// from [startTime] and in order, like [keyframeTimes]. Empty for any other
+  /// item and one whose mask has none.
   final List<Duration> maskKeyframeTimes;
 
   /// Whether an effect item fires on the beat of the music, which its tile
@@ -240,7 +244,7 @@ class TimelineOverlayItem extends Equatable {
   /// clears this. Always `false` for sounds and captions.
   final bool runsToVideoEnd;
 
-  /// Whether a sound item fades in or out at all.
+  /// Whether a sound or effect item fades in or out at all.
   bool get hasFade => fadeIn > Duration.zero || fadeOut > Duration.zero;
 
   /// Whether this is a clip detached onto the canvas, which carries a sound

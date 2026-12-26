@@ -59,6 +59,7 @@ class VideoRecorderBlocState extends Equatable {
   const VideoRecorderBlocState({
     this.recorderMode = VideoRecorderMode.capture,
     this.modeBeforeUpload,
+    this.isCollabPart = false,
     this.recordingState = VideoRecorderState.idle,
     this.zoomLevel = 1.0,
     this.minZoomLevel = 1.0,
@@ -70,18 +71,25 @@ class VideoRecorderBlocState extends Equatable {
     this.canSwitchCamera = true,
     this.isFrontCamera = false,
     this.isSwitchingCamera = false,
+    this.isFlippingCamera = false,
     this.previewTextureId,
     this.isDualCameraSupported = false,
     this.isDualCameraEnabled = false,
     this.isDualCameraChosen = false,
     this.secondaryPreviewTextureId,
     this.dualCameraPipCenter = SecondaryCameraTake.defaultPipCenter,
+    this.dualCameraPipScale = 1.0,
+    this.dualCameraPipRotation = 0.0,
+    this.dualCameraPipAspectRatio = model.AspectRatio.vertical,
+    this.slowMotionFrameRates = const [],
+    this.slowMotionFrameRate,
+    this.chosenSlowMotionFrameRate,
     this.hasFlash = true,
     this.isScreenFlashActive = false,
     this.countdownValue = 0,
     this.cameraRebuildCount = 0,
     this.aspectRatio = model.AspectRatio.vertical,
-    this.flashMode = DivineFlashMode.auto,
+    this.flashMode = DivineFlashMode.off,
     this.videoStabilizationMode = DivineVideoStabilizationMode.off,
     this.availableVideoStabilizationModes = const [
       DivineVideoStabilizationMode.off,
@@ -89,15 +97,28 @@ class VideoRecorderBlocState extends Equatable {
     this.isVideoStabilizationSupported = false,
     this.timerDuration = TimerDuration.off,
     this.initializationError,
-    this.showLastClipOverlay = false,
+    this.ghostFrameMode = GhostFrameMode.off,
     this.showGridLines = false,
+    this.isLevelSupported = false,
+    this.showLevel = false,
+    this.showFilters = false,
+    this.isLowLightBoostEnabled = false,
+    this.audioInputs = const [],
+    this.selectedAudioInputId,
     this.isActionRailExpanded = false,
+    this.isCameraSettingsOpen = false,
+    this.isFocusPeaking = false,
+    this.pictureSettings = const CameraPictureSettings(),
+    this.pictureCapabilities = const CameraPictureCapabilities(),
+    this.captureLook = const CaptureLook(),
+    this.captureLookFromFilterScroll = false,
     this.isStartingRecording = false,
     this.isStoppingRecording = false,
     this.pendingStopAfterStart = false,
     this.recordingLockedForNavigation = false,
     this.editorNavigationInProgress = false,
-    this.isRemoteRecordPaused = false,
+    this.remoteRecordPauseCount = 0,
+    this.libraryRevision = 0,
     this.baseZoomLevel = 1.0,
     this.snappedTo1x = false,
     this.lastRawZoom = 1.0,
@@ -119,11 +140,21 @@ class VideoRecorderBlocState extends Equatable {
   /// Recorder mode from the camera.
   final VideoRecorderMode recorderMode;
 
-  /// The recording mode the Upload tab was entered from, or null outside it.
+  /// The recording mode the Upload or Together tab was entered from, or null
+  /// outside them.
   ///
   /// The session's clips belong to that mode: returning to it keeps them,
   /// moving on to any other recording mode discards them.
   final VideoRecorderMode? modeBeforeUpload;
+
+  /// Whether the recorder films someone's part of a collaborative room.
+  ///
+  /// The part is capped at the post length like a Classic take, and is cut
+  /// to the shape of the person's layout cell afterwards.
+  final bool isCollabPart;
+
+  /// Whether a take may not run past the post length.
+  bool get hasRecordingLimit => recorderMode.hasRecordingLimit || isCollabPart;
 
   /// Camera focus point in normalized coordinates (0.0-1.0).
   final Offset focusPoint;
@@ -151,6 +182,13 @@ class VideoRecorderBlocState extends Equatable {
   /// the UI overlays a brief blur over that frozen frame to soften the cut.
   final bool isSwitchingCamera;
 
+  /// Whether the switch under way is a flip to the other lens.
+  ///
+  /// [isSwitchingCamera] also covers rebinds that keep the lens, such as
+  /// turning dual camera on or off; this is true only from the moment a flip
+  /// is dispatched until the other lens has rebound.
+  final bool isFlippingCamera;
+
   /// Flutter texture id backing the live preview, or null before the camera
   /// is ready. A lens switch rebinds the incoming camera onto a fresh texture,
   /// so this changes on switch; the preview is keyed on it to pick up the new
@@ -177,9 +215,35 @@ class VideoRecorderBlocState extends Equatable {
   final int? secondaryPreviewTextureId;
 
   /// Where the second camera's window sits in the viewfinder: its center as
-  /// fractions of the frame. The editor places the picture-in-picture layer
-  /// there.
+  /// fractions of the picture the take keeps. The editor places the
+  /// picture-in-picture layer there.
   final Offset dualCameraPipCenter;
+
+  /// How much the creator pinched the second camera's window larger or
+  /// smaller; see [SecondaryCameraTake.pipScale].
+  final double dualCameraPipScale;
+
+  /// How far the creator turned the second camera's window, in radians
+  /// clockwise; see [SecondaryCameraTake.pipRotation].
+  final double dualCameraPipRotation;
+
+  /// The second camera's window shape, portrait or square; see
+  /// [SecondaryCameraTake.pipAspectRatio].
+  final model.AspectRatio dualCameraPipAspectRatio;
+
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  final List<int> slowMotionFrameRates;
+
+  /// The frame rate the camera records slow motion at, or null while it
+  /// records at normal speed.
+  final int? slowMotionFrameRate;
+
+  /// The slow-motion frame rate the creator chose in this recorder, or null.
+  ///
+  /// Like [isDualCameraChosen], it brings slow motion back when the camera
+  /// reopens, and only where the mode offers it.
+  final int? chosenSlowMotionFrameRate;
 
   /// Whether the camera has flash capability.
   final bool hasFlash;
@@ -216,6 +280,9 @@ class VideoRecorderBlocState extends Equatable {
   final model.AspectRatio aspectRatio;
 
   /// Current flash mode.
+  ///
+  /// Starts off, as every camera sync sets it, so the flash control does not
+  /// animate a change nobody made when the recorder opens.
   final DivineFlashMode flashMode;
 
   /// Current video stabilization mode.
@@ -241,19 +308,77 @@ class VideoRecorderBlocState extends Equatable {
   /// [CameraInitializationError].
   final CameraInitializationError? initializationError;
 
-  /// Whether to show a semi-transparent overlay of the last recorded clip
-  /// on the camera preview (ghost frame).
-  final bool showLastClipOverlay;
+  /// Which frame, if any, is laid semi-transparently over the camera preview
+  /// (the ghost frame).
+  final GhostFrameMode ghostFrameMode;
 
   /// Whether to show the rule-of-thirds grid overlay on the camera preview.
   final bool showGridLines;
 
+  /// Whether the device has the motion sensors the viewfinder level reads.
+  final bool isLevelSupported;
+
+  /// Whether the user turned the viewfinder level on. Persisted per device;
+  /// the level shows only where [isLevelSupported] is true as well.
+  final bool showLevel;
+
+  /// Whether the user turned the filters on: a strip of them over the
+  /// shutter, and a swipe across the viewfinder, pick the look's filter.
+  /// Persisted per device; only the modes that [offersCaptureLook] show
+  /// them, see [offersFilters].
+  final bool showFilters;
+
+  /// Whether the user turned the low-light boost on. Persisted per device;
+  /// it works only on a camera whose [pictureCapabilities] support it.
+  final bool isLowLightBoostEnabled;
+
+  /// The microphones connected when the camera settings page last opened.
+  final List<CameraAudioInput> audioInputs;
+
+  /// The [CameraAudioInput.id] of the microphone the user chose, or null to
+  /// let the camera pick. Kept until the recorder closes, and dropped when
+  /// the microphone is no longer connected.
+  final String? selectedAudioInputId;
+
   /// Whether the capture rail lists every control with its name, rather than
   /// only flash, lens and aspect ratio.
   ///
-  /// Folds back when a take or a stop-motion interval starts, and a recorder
-  /// opened anew starts folded.
+  /// Folds back when a take or a stop-motion interval starts or dual-camera
+  /// capture is turned on or off, and a recorder opened anew starts folded.
   final bool isActionRailExpanded;
+
+  /// Whether the camera settings page covers the recorder.
+  ///
+  /// Closes when a take, a stop-motion still or a stop-motion interval
+  /// starts, so the remote shutter never shoots behind it.
+  final bool isCameraSettingsOpen;
+
+  /// Whether the manual focus slider on the camera settings page is being
+  /// dragged, so the viewfinder highlights the sharp edges; see
+  /// [isFocusPeakingVisible].
+  final bool isFocusPeaking;
+
+  /// The picture settings the page shows: a change shows at once, then the
+  /// values the camera accepted replace it. While the camera is released
+  /// (the editor or the library is open) they are the values the next open
+  /// applies again.
+  final CameraPictureSettings pictureSettings;
+
+  /// Which picture settings the active camera supports.
+  final CameraPictureCapabilities pictureCapabilities;
+
+  /// The filter, contrast, saturation and sharpness the next takes carry: the
+  /// filter is picked on the filter strip or by a swipe across the
+  /// viewfinder, the rest on the camera settings page.
+  ///
+  /// Kept until the recorder closes, across camera flips, lens changes and
+  /// trips to the editor or the library, since it lives here rather than on
+  /// the camera. Only the modes that [offersCaptureLook] act on it: see
+  /// [activeCaptureLook].
+  final CaptureLook captureLook;
+
+  /// Whether the scrolling filter strip produced the last look change.
+  final bool captureLookFromFilterScroll;
 
   /// True while [VideoRecorderRecordingStartRequested] is in-flight (between
   /// pressing record and the camera reporting the first keyframe).
@@ -292,14 +417,26 @@ class VideoRecorderBlocState extends Equatable {
   /// "next" in that window would push a second editor over the first.
   final bool editorNavigationInProgress;
 
-  /// True while a sheet over the preview, the sound picker or the color mask
-  /// settings, has paused remote record control.
+  /// How many sheets over the preview, such as the sound picker or the
+  /// autosave offer, currently hold remote record control paused.
+  ///
+  /// A count rather than a flag because the sheets can overlap: the autosave
+  /// offer waits on an asynchronous lookup and can open over another sheet,
+  /// and closing it must not resume control under the one still open.
+  final int remoteRecordPauseCount;
+
+  /// Incremented when the persisted clip library changes under the open
+  /// recorder by something other than its own takes, such as discarding the
+  /// autosaved session, so a view previewing the library reads it again.
+  final int libraryRevision;
+
+  /// True while any sheet over the preview has paused remote record control.
   ///
   /// Kept apart from whether remote control is on: those sheets can open
   /// while the camera is still starting, before setup turns remote control
   /// on, and setup must keep it paused then, or a volume or Bluetooth press
   /// would start a take behind the sheet.
-  final bool isRemoteRecordPaused;
+  bool get isRemoteRecordPaused => remoteRecordPauseCount > 0;
 
   /// Zoom level captured at the start of the current pinch gesture.
   ///
@@ -309,8 +446,9 @@ class VideoRecorderBlocState extends Equatable {
   /// Whether the zoom is currently locked at 1.0x via the snap detent.
   final bool snappedTo1x;
 
-  /// Last zoom value computed by the scale update handler, after damping
-  /// and the 1x snap — feeds the detent edge detector.
+  /// Last pinch target computed by the scale update handler, clamped to the
+  /// camera range but before damping and the 1x snap — feeds the detent's
+  /// crossing detector.
   final double lastRawZoom;
 
   /// Time the snap-to-1x detent engaged. Used to enforce the snap
@@ -427,6 +565,69 @@ class VideoRecorderBlocState extends Equatable {
       isDualCameraSupported &&
       !isChromaKeyActive;
 
+  /// Whether the camera settings offer slow motion and takes may be slowed.
+  ///
+  /// Off in a part of a Together room, whose length is set by the room.
+  bool get supportsSlowMotion =>
+      recorderMode.supportsSlowMotion &&
+      slowMotionFrameRates.isNotEmpty &&
+      !isCollabPart;
+
+  /// The frame rate every take is saved at, slowed down or not.
+  static const recordingFrameRate = 30;
+
+  /// How many times slower a take recorded now plays: 1 at normal speed.
+  int get slowMotionFactor =>
+      (slowMotionFrameRate ?? recordingFrameRate) ~/ recordingFrameRate;
+
+  /// Whether the camera settings control shows: the mode offers a look or
+  /// slow motion, the active camera supports at least one picture setting,
+  /// or the device can show the level.
+  bool get offersCameraSettings =>
+      offersCaptureLook ||
+      supportsSlowMotion ||
+      pictureCapabilities.hasAny ||
+      isLevelSupported;
+
+  /// Whether the camera settings page offers [captureLook].
+  ///
+  /// Only modes that open the editor do: the look reaches a take as a filter
+  /// and an Adjust set the editor can change, never as processed footage.
+  bool get offersCaptureLook => recorderMode.hasVideoEditor;
+
+  /// The look the viewfinder previews and the takes recorded now carry, or
+  /// null when the mode does not offer one or it changes nothing.
+  ///
+  /// [captureLook] is kept across modes, so returning to a mode that offers
+  /// it finds the look as it was set.
+  CaptureLook? get activeCaptureLook =>
+      offersCaptureLook && !captureLook.isNeutral ? captureLook : null;
+
+  /// Whether the viewfinder highlights the sharp edges for manual focus.
+  ///
+  /// Only while the camera settings page is open, which a take closes, so
+  /// the highlight never shows while recording; it is drawn over the
+  /// viewfinder alone and never reaches the recording.
+  bool get isFocusPeakingVisible => isFocusPeaking && isCameraSettingsOpen;
+
+  /// Whether the viewfinder draws the level.
+  bool get isLevelVisible => showLevel && isLevelSupported;
+
+  /// Whether the recorder shows the filter strip and switches the filter on
+  /// a swipe across the viewfinder.
+  bool get offersFilters => showFilters && offersCaptureLook;
+
+  /// Whether any value on the camera settings page differs from its default,
+  /// so there is something to reset.
+  bool get isCameraSettingsCustomized =>
+      pictureSettings.isCustomized ||
+      showLevel ||
+      offersFilters ||
+      isLowLightBoostEnabled ||
+      selectedAudioInputId != null ||
+      activeCaptureLook != null ||
+      chosenSlowMotionFrameRate != null;
+
   /// Whether a wall measurement is running.
   bool get isMeasuringChromaKey =>
       chromaKeyMeasurementStatus == ChromaKeyMeasurementStatus.detecting;
@@ -442,6 +643,9 @@ class VideoRecorderBlocState extends Equatable {
       isChromaKeyStillOut
       ? ChromaKeyMeasurementStatus.superseded
       : ChromaKeyMeasurementStatus.idle;
+
+  /// Path of the first stop-motion frame of this session, if any.
+  String? get stopMotionFirstFrame => stopMotionFrames.firstOrNull;
 
   /// Path of the most recently captured stop-motion frame, if any.
   String? get stopMotionLastFrame => stopMotionFrames.lastOrNull;
@@ -485,6 +689,7 @@ class VideoRecorderBlocState extends Equatable {
     VideoRecorderMode? recorderMode,
     VideoRecorderMode? modeBeforeUpload,
     bool clearModeBeforeUpload = false,
+    bool? isCollabPart,
     VideoRecorderState? recordingState,
     double? zoomLevel,
     double? minZoomLevel,
@@ -496,6 +701,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? canSwitchCamera,
     bool? isFrontCamera,
     bool? isSwitchingCamera,
+    bool? isFlippingCamera,
     int? previewTextureId,
     bool? isDualCameraSupported,
     bool? isDualCameraEnabled,
@@ -503,6 +709,14 @@ class VideoRecorderBlocState extends Equatable {
     int? secondaryPreviewTextureId,
     bool clearSecondaryPreviewTextureId = false,
     Offset? dualCameraPipCenter,
+    double? dualCameraPipScale,
+    double? dualCameraPipRotation,
+    model.AspectRatio? dualCameraPipAspectRatio,
+    List<int>? slowMotionFrameRates,
+    int? slowMotionFrameRate,
+    bool clearSlowMotionFrameRate = false,
+    int? chosenSlowMotionFrameRate,
+    bool clearChosenSlowMotionFrameRate = false,
     bool? hasFlash,
     bool? isScreenFlashActive,
     int? countdownValue,
@@ -514,15 +728,29 @@ class VideoRecorderBlocState extends Equatable {
     bool? isVideoStabilizationSupported,
     TimerDuration? timerDuration,
     CameraInitializationError? initializationError,
-    bool? showLastClipOverlay,
+    GhostFrameMode? ghostFrameMode,
     bool? showGridLines,
+    bool? isLevelSupported,
+    bool? showLevel,
+    bool? showFilters,
+    bool? isLowLightBoostEnabled,
+    List<CameraAudioInput>? audioInputs,
+    String? selectedAudioInputId,
+    bool clearSelectedAudioInputId = false,
     bool? isActionRailExpanded,
+    bool? isCameraSettingsOpen,
+    bool? isFocusPeaking,
+    CameraPictureSettings? pictureSettings,
+    CameraPictureCapabilities? pictureCapabilities,
+    CaptureLook? captureLook,
+    bool captureLookFromFilterScroll = false,
     bool? isStartingRecording,
     bool? isStoppingRecording,
     bool? pendingStopAfterStart,
     bool? recordingLockedForNavigation,
     bool? editorNavigationInProgress,
-    bool? isRemoteRecordPaused,
+    int? remoteRecordPauseCount,
+    int? libraryRevision,
     double? baseZoomLevel,
     bool? snappedTo1x,
     double? lastRawZoom,
@@ -547,6 +775,7 @@ class VideoRecorderBlocState extends Equatable {
       modeBeforeUpload: clearModeBeforeUpload
           ? null
           : modeBeforeUpload ?? this.modeBeforeUpload,
+      isCollabPart: isCollabPart ?? this.isCollabPart,
       recordingState: recordingState ?? this.recordingState,
       zoomLevel: zoomLevel ?? this.zoomLevel,
       minZoomLevel: minZoomLevel ?? this.minZoomLevel,
@@ -559,6 +788,7 @@ class VideoRecorderBlocState extends Equatable {
       canSwitchCamera: canSwitchCamera ?? this.canSwitchCamera,
       isFrontCamera: isFrontCamera ?? this.isFrontCamera,
       isSwitchingCamera: isSwitchingCamera ?? this.isSwitchingCamera,
+      isFlippingCamera: isFlippingCamera ?? this.isFlippingCamera,
       previewTextureId: previewTextureId ?? this.previewTextureId,
       isDualCameraSupported:
           isDualCameraSupported ?? this.isDualCameraSupported,
@@ -568,6 +798,18 @@ class VideoRecorderBlocState extends Equatable {
           ? null
           : (secondaryPreviewTextureId ?? this.secondaryPreviewTextureId),
       dualCameraPipCenter: dualCameraPipCenter ?? this.dualCameraPipCenter,
+      dualCameraPipScale: dualCameraPipScale ?? this.dualCameraPipScale,
+      dualCameraPipRotation:
+          dualCameraPipRotation ?? this.dualCameraPipRotation,
+      dualCameraPipAspectRatio:
+          dualCameraPipAspectRatio ?? this.dualCameraPipAspectRatio,
+      slowMotionFrameRates: slowMotionFrameRates ?? this.slowMotionFrameRates,
+      slowMotionFrameRate: clearSlowMotionFrameRate
+          ? null
+          : (slowMotionFrameRate ?? this.slowMotionFrameRate),
+      chosenSlowMotionFrameRate: clearChosenSlowMotionFrameRate
+          ? null
+          : (chosenSlowMotionFrameRate ?? this.chosenSlowMotionFrameRate),
       hasFlash: hasFlash ?? this.hasFlash,
       isScreenFlashActive: isScreenFlashActive ?? this.isScreenFlashActive,
       countdownValue: countdownValue ?? this.countdownValue,
@@ -583,9 +825,26 @@ class VideoRecorderBlocState extends Equatable {
           isVideoStabilizationSupported ?? this.isVideoStabilizationSupported,
       timerDuration: timerDuration ?? this.timerDuration,
       initializationError: initializationError ?? this.initializationError,
-      showLastClipOverlay: showLastClipOverlay ?? this.showLastClipOverlay,
+      ghostFrameMode: ghostFrameMode ?? this.ghostFrameMode,
       showGridLines: showGridLines ?? this.showGridLines,
+      isLevelSupported: isLevelSupported ?? this.isLevelSupported,
+      showLevel: showLevel ?? this.showLevel,
+      showFilters: showFilters ?? this.showFilters,
+      isLowLightBoostEnabled:
+          isLowLightBoostEnabled ?? this.isLowLightBoostEnabled,
+      audioInputs: audioInputs ?? this.audioInputs,
+      selectedAudioInputId: clearSelectedAudioInputId
+          ? null
+          : selectedAudioInputId ?? this.selectedAudioInputId,
       isActionRailExpanded: isActionRailExpanded ?? this.isActionRailExpanded,
+      isCameraSettingsOpen: isCameraSettingsOpen ?? this.isCameraSettingsOpen,
+      isFocusPeaking: isFocusPeaking ?? this.isFocusPeaking,
+      pictureSettings: pictureSettings ?? this.pictureSettings,
+      pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
+      captureLook: captureLook ?? this.captureLook,
+      captureLookFromFilterScroll: captureLook == null
+          ? this.captureLookFromFilterScroll
+          : captureLookFromFilterScroll,
       isStartingRecording: isStartingRecording ?? this.isStartingRecording,
       isStoppingRecording: isStoppingRecording ?? this.isStoppingRecording,
       pendingStopAfterStart:
@@ -594,7 +853,9 @@ class VideoRecorderBlocState extends Equatable {
           recordingLockedForNavigation ?? this.recordingLockedForNavigation,
       editorNavigationInProgress:
           editorNavigationInProgress ?? this.editorNavigationInProgress,
-      isRemoteRecordPaused: isRemoteRecordPaused ?? this.isRemoteRecordPaused,
+      remoteRecordPauseCount:
+          remoteRecordPauseCount ?? this.remoteRecordPauseCount,
+      libraryRevision: libraryRevision ?? this.libraryRevision,
       baseZoomLevel: baseZoomLevel ?? this.baseZoomLevel,
       snappedTo1x: snappedTo1x ?? this.snappedTo1x,
       lastRawZoom: lastRawZoom ?? this.lastRawZoom,
@@ -626,6 +887,7 @@ class VideoRecorderBlocState extends Equatable {
   List<Object?> get props => [
     recorderMode,
     modeBeforeUpload,
+    isCollabPart,
     recordingState,
     zoomLevel,
     minZoomLevel,
@@ -637,12 +899,19 @@ class VideoRecorderBlocState extends Equatable {
     canSwitchCamera,
     isFrontCamera,
     isSwitchingCamera,
+    isFlippingCamera,
     previewTextureId,
     isDualCameraSupported,
     isDualCameraEnabled,
     isDualCameraChosen,
     secondaryPreviewTextureId,
     dualCameraPipCenter,
+    dualCameraPipScale,
+    dualCameraPipRotation,
+    dualCameraPipAspectRatio,
+    slowMotionFrameRates,
+    slowMotionFrameRate,
+    chosenSlowMotionFrameRate,
     hasFlash,
     isScreenFlashActive,
     countdownValue,
@@ -654,15 +923,28 @@ class VideoRecorderBlocState extends Equatable {
     isVideoStabilizationSupported,
     timerDuration,
     initializationError,
-    showLastClipOverlay,
+    ghostFrameMode,
     showGridLines,
+    isLevelSupported,
+    showLevel,
+    showFilters,
+    isLowLightBoostEnabled,
+    audioInputs,
+    selectedAudioInputId,
     isActionRailExpanded,
+    isCameraSettingsOpen,
+    isFocusPeaking,
+    pictureSettings,
+    pictureCapabilities,
+    captureLook,
+    captureLookFromFilterScroll,
     isStartingRecording,
     isStoppingRecording,
     pendingStopAfterStart,
     recordingLockedForNavigation,
     editorNavigationInProgress,
-    isRemoteRecordPaused,
+    remoteRecordPauseCount,
+    libraryRevision,
     baseZoomLevel,
     snappedTo1x,
     lastRawZoom,

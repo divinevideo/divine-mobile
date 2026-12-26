@@ -30,7 +30,7 @@ class SingleVideoFeedRepository implements FeedRepository {
 
   static const _maxPagesPerLoad = 3;
 
-  final VideoEvent _video;
+  VideoEvent _video;
   final DiscoveryPageLoader _loadPage;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
   final BehaviorSubject<List<VideoEvent>> _videos;
@@ -72,6 +72,13 @@ class SingleVideoFeedRepository implements FeedRepository {
     _videos.add(List.unmodifiable([_video, ...filtered]));
   }
 
+  /// Takes up a newer copy of the opened video, such as one with a content
+  /// warning that arrived later, and keeps the rest of the feed.
+  void updateVideo(VideoEvent video) {
+    _video = video;
+    refreshFilters();
+  }
+
   @override
   Future<void> loadMore(ViewSource source) async {
     _validateSource(source);
@@ -104,9 +111,7 @@ class SingleVideoFeedRepository implements FeedRepository {
           _hasMore.add(result.hasMore != false && _cursors.add(cursor));
           _cursor = cursor;
         } else {
-          // Like the home For You feed, stop when the source has no cursor.
-          // Popular is engagement-ordered, so its oldest publication time is
-          // not a safe boundary: it would skip newer, lower-ranked videos.
+          // The page loader owns continuation, including popular fallback.
           _hasMore.add(false);
         }
         final visibleAfter =

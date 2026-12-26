@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
@@ -75,6 +76,13 @@ internal class AudioOverlayManager(
             val overlay = ExoPlayer.Builder(
                 context,
                 TrackEqualizerRenderersFactory(context, equalizer),
+            ).setLoadControl(
+                // Kept behind the playhead, so the seek back to the start of
+                // the track when the video loops plays from memory instead of
+                // reloading it, which took ~0.45 s on a streamed song.
+                DefaultLoadControl.Builder()
+                    .setBackBuffer(BACK_BUFFER_MS, true)
+                    .build(),
             ).build()
             overlay.setMediaItem(MediaItem.fromUri(uri))
             overlay.prepare()
@@ -186,17 +194,27 @@ internal class AudioOverlayManager(
                     // Set the level before the first sample plays, so a
                     // start inside a fade in does not blip at full volume.
                     applyFadeGain(entry, expectedAudioMs)
-                    entry.player.seekTo(expectedAudioMs)
+                    entry.player.seekTo(entry.startTargetFor(expectedAudioMs))
                     entry.player.play()
                     entry.isActive = true
                 } else {
-                    // Correct drift, measured in video time: that is how far
-                    // the sound is off the picture, whatever the track's speed.
                     val actualMs = entry.player.currentPosition
-                    val drift = kotlin.math.abs(expectedAudioMs - actualMs) / entry.speed
-                    if (drift > DRIFT_THRESHOLD_MS) {
+                    val targetMs = entry.correctionSeekMs(
+                        expectedMs = expectedAudioMs,
+                        actualMs = actualMs,
+                        loadedToMs = loadedToMs(entry.player),
+                        thresholdMs = DRIFT_THRESHOLD_MS,
+                    )
+                    if (targetMs != null) {
+                        val offMs = entry.videoMsOf(expectedAudioMs - actualMs)
+                        val leadMs = entry.videoMsOf(entry.seekLeadMs)
+                        DivineVideoPlayerLog.debug(
+                            "Overlay $offMs ms off the picture; " +
+                                "seeking $leadMs ms ahead of it",
+                            name = "DivineVideoPlayer.Audio",
+                        )
                         applyFadeGain(entry, expectedAudioMs)
-                        entry.player.seekTo(expectedAudioMs)
+                        entry.player.seekTo(targetMs)
                     }
                 }
             } else {
@@ -259,6 +277,20 @@ internal class AudioOverlayManager(
         ).minOrNull()
     }
 
+    /**
+     * The position [player]'s file is loaded up to, or [Long.MAX_VALUE] once
+     * it is loaded to its end.
+     */
+    private fun loadedToMs(player: ExoPlayer): Long {
+        val bufferedMs = player.bufferedPosition
+        val durationMs = player.duration
+        return if (durationMs != C.TIME_UNSET && bufferedMs >= durationMs) {
+            Long.MAX_VALUE
+        } else {
+            bufferedMs
+        }
+    }
+
     private fun ensureFadeTicker() {
         if (overlays.any { it.isFading }) scheduleFadeTicker()
     }
@@ -271,6 +303,9 @@ internal class AudioOverlayManager(
 
     companion object {
         private const val DRIFT_THRESHOLD_MS = 250L
+
+        /** Covers a whole loop of the longest video, even at 4x track speed. */
+        private const val BACK_BUFFER_MS = 30_000
 
         /** How often a fading track's volume is stepped. */
         private const val FADE_TICK_MS = 20L
@@ -308,4 +343,106 @@ internal class AudioOverlayEntry(
 
     /** How long [fileMs] of the file takes to play, in video time. */
     fun videoMsOf(fileMs: Long): Long = Math.round(fileMs / speed)
+
+    /**
+     * How far past the picture a seek puts this track, in file milliseconds:
+     * what its last seek cost it before it sounded again.
+     *
+     * A seek stops the track until its audio output runs again, which left
+     * it about 0.3 s behind on a Galaxy S26, more than the drift
+     * [correctionSeekMs] allows. A seek to the picture itself therefore had
+     * to be redone every ~0.6 s for as long as it played, heard as a stutter.
+     *
+     * Only a seek ahead into data already loaded is learned. One that waits
+     * for the network, as a freshly added song does, would learn the whole
+     * load, and the next seek, into loaded data, would skip that far ahead.
+     */
+    var seekLeadMs: Long = 0L
+        private set
+
+    /**
+     * The last seek: the picture's file position then, where it went, and
+     * whether what it costs is learned as [seekLeadMs].
+     */
+    private data class PendingSeek(val fromMs: Long, val toMs: Long, val learnable: Boolean)
+
+    private var pendingSeek: PendingSeek? = null
+
+    /**
+     * Where to seek before starting this track so it sounds at [expectedMs].
+     *
+     * Starting from a pause takes the output longer than a seek while
+     * playing, so what it costs is not learned as [seekLeadMs].
+     */
+    fun startTargetFor(expectedMs: Long): Long {
+        pendingSeek = null
+        return expectedMs + seekLeadMs
+    }
+
+    /**
+     * Where to seek this track, at [actualMs] of its file and loaded up to
+     * [loadedToMs], so it sounds at [expectedMs], or null to let it play on.
+     *
+     * It plays on while it is off the picture by at most [thresholdMs] of
+     * video, and while it is still stopped at its last seek, for up to
+     * [MAX_SEEK_WAIT_MS] of video. Once it has played on from there, what it
+     * is still off by is how much more or less that seek cost than
+     * [seekLeadMs] allowed for, so the lead moves by that much, if that seek
+     * was learnable; see [playsFromMemory].
+     */
+    fun correctionSeekMs(
+        expectedMs: Long,
+        actualMs: Long,
+        loadedToMs: Long,
+        thresholdMs: Long,
+    ): Long? {
+        pendingSeek?.let { seek ->
+            // Learn only while the video has not looped back past the seek.
+            if (expectedMs >= seek.fromMs) {
+                if (actualMs <= seek.toMs) {
+                    val waitedMs = videoMsOf(expectedMs - seek.fromMs)
+                    if (waitedMs <= MAX_SEEK_WAIT_MS) return null
+                } else if (seek.learnable) {
+                    seekLeadMs = (seekLeadMs + expectedMs - actualMs)
+                        .coerceIn(0L, Math.round(MAX_SEEK_LEAD_MS * speed))
+                }
+            }
+            pendingSeek = null
+        }
+        val driftMs = kotlin.math.abs(expectedMs - actualMs) / speed
+        if (driftMs <= thresholdMs) return null
+        val targetMs = expectedMs + seekLeadMs
+        pendingSeek = PendingSeek(
+            fromMs = expectedMs,
+            toMs = targetMs,
+            learnable = playsFromMemory(actualMs, targetMs, loadedToMs),
+        )
+        return targetMs
+    }
+
+    /**
+     * Whether a seek from [actualMs] to [targetMs] sounds again without
+     * waiting for the network.
+     *
+     * ExoPlayer plays on at once from a seek inside its buffer that has
+     * [DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS] of playback loaded
+     * past it, or the rest of the file. Data behind the playhead may have
+     * been dropped by an earlier seek, which [loadedToMs] cannot tell, so a
+     * seek back is never counted.
+     */
+    private fun playsFromMemory(actualMs: Long, targetMs: Long, loadedToMs: Long): Boolean {
+        val neededMs = Math.round(DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS * speed)
+        return targetMs >= actualMs && targetMs + neededMs <= loadedToMs
+    }
+
+    private companion object {
+        /** How long, in video ms, a seek may stay silent before it is redone. */
+        const val MAX_SEEK_WAIT_MS = 1_000L
+
+        /**
+         * Caps [seekLeadMs] at this much video time, longer than any output
+         * takes to start.
+         */
+        const val MAX_SEEK_LEAD_MS = 1_000L
+    }
 }

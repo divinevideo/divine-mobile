@@ -2,13 +2,16 @@
 // ABOUTME: Handles native platform communication via Flutter method channels
 
 import 'package:divine_camera/divine_camera_platform_interface.dart';
-import 'package:divine_camera/src/models/audio_device.dart';
+import 'package:divine_camera/src/models/camera_audio_input.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/camera_zoom_state.dart';
+import 'package:divine_camera/src/models/device_gravity.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/photo_capture_result.dart';
 import 'package:divine_camera/src/models/remote_record_trigger.dart';
+import 'package:divine_camera/src/models/remote_recorder_state.dart';
 import 'package:divine_camera/src/models/video_quality.dart';
 import 'package:divine_camera/src/models/video_recording_result.dart';
 import 'package:divine_camera/src/models/video_stabilization_mode.dart';
@@ -26,6 +29,10 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   /// The method channel used to interact with the native platform.
   @visibleForTesting
   final methodChannel = const MethodChannel('divine_camera');
+
+  /// The event channel the motion sensors report gravity on.
+  @visibleForTesting
+  final gravityChannel = const EventChannel('divine_camera/gravity');
 
   /// Callback for when the native layer stops a recording on its own.
   void Function(VideoRecordingResult? result)? _onRecordingAutoStopped;
@@ -55,6 +62,16 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
     _onRemoteRecordTrigger = callback;
   }
 
+  /// Number of the recorder state last sent with
+  /// [updateRemoteRecorderState].
+  ///
+  /// The native side hears of a new state only after the recorder has moved
+  /// to it, so it can still forward a watch press made on the state before.
+  /// Such a press repeats the number of the state it was made on, and one
+  /// that is not this number is dropped: a Stop for one take must not stop
+  /// the next.
+  int _remoteStateId = 0;
+
   /// Callback for when the front-camera screen flash turns on or off.
   ValueChanged<bool>? _onScreenFlashChanged;
 
@@ -80,7 +97,7 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
         }
         return null;
       case 'onRemoteRecordTrigger':
-        final triggerType = call.arguments as String?;
+        final triggerType = _currentTriggerType(call.arguments);
         if (triggerType != null && _onRemoteRecordTrigger != null) {
           final trigger = RemoteRecordTrigger.fromNativeString(triggerType);
           _onRemoteRecordTrigger!(trigger);
@@ -97,6 +114,29 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
         if (args != null) {
           _forwardNativeLog(args);
         }
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  /// The trigger an `onRemoteRecordTrigger` call carries, or `null` when it
+  /// carries none or is a watch press made on a state since replaced.
+  ///
+  /// A volume key or Bluetooth button arrives as the trigger's name. A watch
+  /// press arrives with the number of the state it was made on.
+  String? _currentTriggerType(Object? arguments) {
+    switch (arguments) {
+      case final String triggerType:
+        return triggerType;
+      case {'trigger': final String triggerType, 'stateId': final int? stateId}:
+        if (stateId == _remoteStateId) return triggerType;
+        Log.debug(
+          'Watch shutter ignored: $triggerType was pressed on state '
+          '$stateId, the recorder is at $_remoteStateId',
+          name: 'DivineCameraMethodChannel',
+          category: LogCategory.video,
+        );
         return null;
       default:
         return null;
@@ -279,6 +319,48 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   }
 
   @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setPictureSettings',
+      settings.toMap(),
+    );
+    if (result == null) return null;
+    return CameraState.fromMap(result);
+  }
+
+  @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setLowLightBoostEnabled',
+      {'enabled': enabled},
+    );
+    if (result == null) return null;
+    return CameraState.fromMap(result);
+  }
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async {
+    final result = await methodChannel.invokeListMethod<dynamic>(
+      'getAudioInputs',
+    );
+    return [
+      for (final entry in result ?? const <dynamic>[])
+        ?CameraAudioInput.fromMap(entry as Map<dynamic, dynamic>),
+    ];
+  }
+
+  @override
+  Future<bool> setAudioInput(String? id) async {
+    final result = await methodChannel.invokeMethod<bool>(
+      'setAudioInput',
+      {'id': id},
+    );
+    return result ?? false;
+  }
+
+  @override
   Future<CameraState> switchCamera(DivineCameraLens lens) async {
     final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
       'switchCamera',
@@ -303,6 +385,21 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
       throw PlatformException(
         code: 'DUAL_CAMERA_FAILED',
         message: 'Failed to change dual-camera capture',
+      );
+    }
+    return CameraState.fromMap(result);
+  }
+
+  @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setSlowMotionFrameRate',
+      {'frameRate': frameRate},
+    );
+    if (result == null) {
+      throw PlatformException(
+        code: 'SLOW_MOTION_FAILED',
+        message: 'Failed to change slow motion',
       );
     }
     return CameraState.fromMap(result);
@@ -417,6 +514,17 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   }
 
   @override
+  Future<void> updateRemoteRecorderState(RemoteRecorderState? state) {
+    // Counted before the call is sent, so a press that reaches Dart after
+    // this is checked against the new state.
+    final stateId = ++_remoteStateId;
+    return methodChannel.invokeMethod<void>(
+      'updateRemoteRecorderState',
+      state == null ? null : {...state.toMap(), 'stateId': stateId},
+    );
+  }
+
+  @override
   Future<bool> setVolumeKeysEnabled({required bool enabled}) async {
     final result = await methodChannel.invokeMethod<bool>(
       'setVolumeKeysEnabled',
@@ -425,12 +533,16 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
     return result ?? false;
   }
 
+  /// One stream for every listener. An event channel carries one native
+  /// subscription: each `receiveBroadcastStream` call replaces the channel's
+  /// handler, and cancelling any of them stops the sensors for all. The
+  /// recorder's level listens anew before its previous one is disposed
+  /// (a camera rebuild rebuilds the preview), so separate streams would
+  /// leave the new level without readings.
+  late final Stream<DeviceGravity> _gravityUpdates = gravityChannel
+      .receiveBroadcastStream()
+      .map((event) => DeviceGravity.fromList(event as List<dynamic>));
+
   @override
-  Future<List<AudioDevice>> listAudioDevices() async {
-    final result = await methodChannel.invokeListMethod<Map<dynamic, dynamic>>(
-      'listAudioDevices',
-    );
-    if (result == null) return [];
-    return result.map(AudioDevice.fromMap).toList();
-  }
+  Stream<DeviceGravity> gravityUpdates() => _gravityUpdates;
 }

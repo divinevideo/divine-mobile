@@ -13,6 +13,9 @@ Future<String> getSharedDatabasePath() async {
   throw UnsupportedError('No database implementation found for this platform');
 }
 
+/// The fresh Android database startup path is native-only.
+Future<bool> hasAndroidDatabaseDirectory() async => false;
+
 /// Stub implementation - will be replaced by conditional imports
 QueryExecutor openEncryptedConnection({
   required String rawKeyHex,
@@ -36,6 +39,9 @@ Future<bool> salvageCorruptEncryptedDatabase({
 }) async {
   throw UnsupportedError('No database implementation found for this platform');
 }
+
+/// The native Mac app is the only platform with alternate database paths.
+Future<bool> hasAlternateMacOsSharedDatabase() async => false;
 
 /// Stub implementation - will be replaced by conditional imports
 Future<bool> encryptedDatabaseKeyDecrypts({

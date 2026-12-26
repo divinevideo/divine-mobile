@@ -13,6 +13,7 @@ import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/product_event_queue.dart';
 import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/services/view_event_retry_service.dart';
@@ -56,6 +57,16 @@ class _RecordingCollectionControl implements AnalyticsCollectionControl {
   @override
   Future<void> resetAnalyticsData() async {
     resetCount++;
+  }
+}
+
+/// Records what the consent switch asked of Firebase Performance.
+class _RecordingPerformanceConsent implements PerformanceConsentControl {
+  final List<bool> consent = [];
+
+  @override
+  Future<void> setAnalyticsConsent({required bool enabled}) async {
+    consent.add(enabled);
   }
 }
 
@@ -305,6 +316,59 @@ void main() {
       );
     });
 
+    test('people suggestions record actions without target identity', () async {
+      final queue = _MockProductEventQueue();
+      when(queue.clear).thenAnswer((_) async {});
+      when(() => queue.enqueue(any(), ownerPubkey: any(named: 'ownerPubkey')))
+          .thenAnswer((_) async {});
+      analyticsService.dispose();
+      analyticsService = AnalyticsService(
+        backgroundActivityManager: backgroundActivityManager,
+        productEventQueue: queue,
+        productAnalyticsEnabled: true,
+        consumptionAnalyticsEnabled: true,
+        currentUserPubkey: () =>
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      );
+      await analyticsService.initialize();
+      for (final action in ProductAnalyticsV2PeopleSuggestionAction.values) {
+        await analyticsService.peopleSuggestionRecorded(
+          discoverySource: ProductAnalyticsV2PeopleDiscoverySource.feedCard,
+          action: action,
+          position: 2,
+        );
+      }
+      final events = verify(
+        () =>
+            queue.enqueue(captureAny(), ownerPubkey: any(named: 'ownerPubkey')),
+      ).captured.cast<ProductAnalyticsV2Event>();
+      expect(events, hasLength(3));
+      expect(
+        events.map((event) => event.propertiesJson['action']),
+        unorderedEquals(['exposed', 'followed', 'dismissed']),
+      );
+      for (final event in events) {
+        expect(event.eventName, 'people_suggestion_recorded');
+        expect(event.propertiesJson, {
+          'discovery_source': 'feed_card',
+          'action': event.propertiesJson['action'],
+          'position': 2,
+        });
+      }
+      await analyticsService.setAnalyticsEnabled(false);
+      expect(
+        await analyticsService.peopleSuggestionRecorded(
+          discoverySource: ProductAnalyticsV2PeopleDiscoverySource.findPeople,
+          action: ProductAnalyticsV2PeopleSuggestionAction.exposed,
+          position: 0,
+        ),
+        isNull,
+      );
+      verifyNever(
+        () => queue.enqueue(any(), ownerPubkey: any(named: 'ownerPubkey')),
+      );
+    });
+
     test(
       'records a signed version-two impression with no raw identity',
       () async {
@@ -529,6 +593,19 @@ void main() {
           currentUserPubkey: () => 'a' * 64,
         );
         await analyticsService.initialize();
+
+        for (final shareContent in [null, 'b' * 64]) {
+          expect(
+            await analyticsService.recordEngagement(
+              action: ProductAnalyticsV2EngagementAction.shareTapped,
+              contentId: shareContent,
+            ),
+            isNull,
+          );
+        }
+        verifyNever(
+          () => queue.enqueue(any(), ownerPubkey: any(named: 'ownerPubkey')),
+        );
 
         for (final contentId in [
           '34236:${'c' * 64}:video',
@@ -1057,7 +1134,7 @@ void main() {
         eventType: 'view_end',
         watchDuration: const Duration(milliseconds: 2500),
         totalDuration: const Duration(seconds: 6),
-        loopCount: 1,
+        loopCount: 0.25,
         trafficSource: ViewTrafficSource.home,
         sourceDetail: 'following',
       );
@@ -1079,10 +1156,54 @@ void main() {
       );
       expect(retryable.single.watchDurationMs, 2500);
       expect(retryable.single.totalDurationMs, 6000);
-      expect(retryable.single.loopCount, 1);
+      expect(retryable.single.creditedLoops, 0.25);
       expect(retryable.single.trafficSource, 'home');
       expect(retryable.single.sourceDetail, 'following');
       expect(retryService.sweepCount, 1);
+    });
+
+    test('queues a capped segment with zero credit, not as a legacy row', () async {
+      final tempDir = Directory.systemTemp.createTempSync(
+        'analytics_pending_view_test_',
+      );
+      tempDbPath = '${tempDir.path}/test.db';
+      database = AppDatabase.test(NativeDatabase(File(tempDbPath!)));
+      analyticsService.dispose();
+      analyticsService = AnalyticsService(
+        backgroundActivityManager: BackgroundActivityManager(),
+        pendingViewEventsDao: database!.pendingViewEventsDao,
+        viewEventRetryService: _FakeViewEventRetryService(),
+      );
+      await analyticsService.initialize();
+      const viewer =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+      await analyticsService.trackDetailedVideoViewWithUser(
+        VideoEvent(
+          id: '22e73ca1faedb07dd3e24c1dca52d849aa75c6e4090eb60c532820b782c93da3',
+          pubkey:
+              'ae73ca1faedb07dd3e24c1dca52d849aa75c6e4090eb60c532820b782c93da3',
+          createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          content: 'Test video',
+          timestamp: DateTime.now(),
+          vineId: 'vine-id',
+          addressableDTag: 'the-d-tag',
+          eventKind: NIP71VideoKinds.addressableShortVideo,
+        ),
+        userId: viewer,
+        source: 'mobile',
+        eventType: 'view_end',
+        watchDuration: const Duration(seconds: 15),
+        totalDuration: const Duration(seconds: 6),
+        loopCount: 0,
+        trafficSource: ViewTrafficSource.home,
+      );
+
+      // A null credit would replay as a pre-v41 row and re-derive 2.5 loops
+      // from the watch time, past the session's cap.
+      final retryable = await database!.pendingViewEventsDao
+          .getRetryableForUser(userPubkey: viewer);
+      expect(retryable.single.creditedLoops, 0.0);
     });
 
     test(
@@ -1511,6 +1632,7 @@ void main() {
           '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
       late _RecordingCollectionControl collectionControl;
+      late _RecordingPerformanceConsent performanceConsent;
 
       PendingViewEventsDao openDao() {
         final tempDir = Directory.systemTemp.createTempSync(
@@ -1527,6 +1649,7 @@ void main() {
           backgroundActivityManager: BackgroundActivityManager(),
           pendingViewEventsDao: dao,
           analyticsCollectionControl: collectionControl,
+          performanceConsentControl: performanceConsent,
           currentUserPubkey: () => viewerPubkey,
         );
       }
@@ -1557,6 +1680,7 @@ void main() {
 
       setUp(() {
         collectionControl = _RecordingCollectionControl();
+        performanceConsent = _RecordingPerformanceConsent();
       });
 
       test(
@@ -1645,6 +1769,32 @@ void main() {
 
         expect(collectionControl.collectionEnabled, equals([false]));
         expect(collectionControl.resetCount, 1);
+      });
+
+      test(
+        'a stored opt-out reaches Firebase Performance at startup',
+        () async {
+          // #11398: Performance has its own SDK flag, so switching Analytics
+          // collection off left every performance trace reporting.
+          SharedPreferences.setMockInitialValues({'analytics_enabled': false});
+          final service = buildService();
+
+          await service.initialize();
+
+          expect(performanceConsent.consent, equals([false]));
+        },
+      );
+
+      test('withdrawal turns Firebase Performance off', () async {
+        SharedPreferences.setMockInitialValues({'analytics_enabled': true});
+        final service = buildService();
+        await service.initialize();
+        expect(performanceConsent.consent, equals([true]));
+        performanceConsent.consent.clear();
+
+        await service.setAnalyticsEnabled(false);
+
+        expect(performanceConsent.consent, equals([false]));
       });
 
       test('opting back in turns Firebase collection on again', () async {

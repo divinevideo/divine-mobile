@@ -1,11 +1,16 @@
 // ABOUTME: Passive cache of community content-warning labels per video (#4771).
 // ABOUTME: Prefetches crossed-threshold labels and exposes warn labels sync.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
+import 'package:openvine/services/community_content_warning_constants.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:pool/pool.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Caches community-suggested content-warning labels per video and exposes
 /// which of them should surface a warning for the current viewer.
@@ -38,45 +43,130 @@ class CommunityContentLabelService extends ChangeNotifier {
   final ContentFilterService _contentFilterService;
 
   final Map<String, _CommunityLabelCacheEntry> _cache = {};
-  final Set<String> _inFlight = {};
+  final Map<String, Future<void>> _inFlight = {};
+
+  // Keep seats for mounted previews even when local-list hydration is busy.
+  // Playback uses the relay pool directly and never enters either queue.
+  final _mountedPreviews = Pool(
+    CommunityContentWarningConstants.previewLookupSlots,
+  );
+  final _listThumbnails = _LabelLookupQueue();
 
   /// Maximum cached videos; oldest-inserted evicted first so a long session
   /// can't grow the map without bound.
-  static const _cacheMax = 500;
+  static const int _cacheMax =
+      CommunityContentWarningConstants.labelCacheMaxVideos;
   static const _cacheTtl = Duration(minutes: 5);
 
-  /// Fetches and caches the community-surfaced labels for [video], once.
-  ///
-  /// Idempotent: a video already cached or in flight is skipped, so this is
-  /// safe to call on every render of a feed item.
-  Future<void> prefetch(VideoEvent video) async {
+  /// Time before a cached lookup can be retried.
+  /// A partial result keeps known warnings without causing a retry on every
+  /// rebuild. A wholly unavailable lookup has no cache entry.
+  Duration? remainingValidity(VideoEvent video) {
+    final cached = _cache[video.id];
+    if (cached == null) return null;
+    final remaining = _cacheTtl - _now().difference(cached.cachedAt);
+    return remaining > Duration.zero ? remaining : null;
+  }
+
+  /// Whether the cached result can rule out further community warnings.
+  bool hasCompleteResultFor(VideoEvent video) =>
+      _cache[video.id]?.isComplete == true && remainingValidity(video) != null;
+
+  /// Starts or shares a lookup at once, outside the preview queues. Callers
+  /// can await it to learn an empty answer, which notifies no listener.
+  Future<void> prefetch(VideoEvent video) {
     final repository = _repository;
-    if (repository == null) return;
+    if (repository == null ||
+        _mountedPreviews.isClosed ||
+        remainingValidity(video) != null) {
+      return Future<void>.value();
+    }
+    return _inFlight.putIfAbsent(
+      video.id,
+      () => _fetch(video, repository).whenComplete(() {
+        final _ = _inFlight.remove(video.id);
+      }),
+    );
+  }
+
+  /// Starts a warning lookup when the preview is still mounted at admission.
+  Future<void> prefetchPreview(
+    VideoEvent video, {
+    required bool Function() isMounted,
+  }) {
+    final active = _inFlight[video.id];
+    if (active != null) return active;
+    if (_repository == null ||
+        _mountedPreviews.isClosed ||
+        remainingValidity(video) != null) {
+      return Future<void>.value();
+    }
+    // Each widget owns its queued request. A different widget still needs a
+    // lookup if the first unmounts. Once admitted, prefetch shares live reads.
+    return _mountedPreviews.withResource(() async {
+      if (isMounted()) await prefetch(video);
+    });
+  }
+
+  /// Checks a URL-only list preview on the list hydrator's own queue.
+  Future<void> prefetchListThumbnail(VideoEvent video) {
+    final active = _inFlight[video.id];
+    if (active != null) return active;
+    if (_repository == null ||
+        _listThumbnails.isClosed ||
+        remainingValidity(video) != null) {
+      return Future<void>.value();
+    }
+    // Register only after admission so playback can start a lookup for a
+    // video already waiting in the gallery queue.
+    return _listThumbnails.run(video.id, () => prefetch(video));
+  }
+
+  Future<void> _fetch(
+    VideoEvent video,
+    CommunityContentLabelRepository repository,
+  ) async {
     final id = video.id;
-    final cached = _cache[id];
-    if ((cached != null && !_isExpired(cached)) || _inFlight.contains(id)) {
-      return;
-    }
-    _inFlight.add(id);
+    Set<String> labels;
+    var isComplete = true;
     try {
-      final labels = await repository.communityLabelsForVideo(video);
-      if (_cache.length >= _cacheMax) {
-        _cache.remove(_cache.keys.first);
+      labels = await repository.communityLabelsForVideo(video);
+    } on CommunityLabelUnavailableException catch (error) {
+      labels = error.confirmedLabels;
+      if (labels.isEmpty) {
+        // Nothing is cached, so previews gated on this video stay hidden.
+        Log.warning(
+          'Community labels unavailable for video $id: $error',
+          name: 'CommunityContentLabelService',
+          category: LogCategory.system,
+        );
+        return;
       }
-      _cache[id] = _CommunityLabelCacheEntry(labels: labels, cachedAt: _now());
-      // Only notify when something visible changed. Empty is the common
-      // case while scrolling; notifying then would rebuild every mounted
-      // feed item for nothing.
-      if (labels.isNotEmpty) {
-        notifyListeners();
-      }
-    } on CommunityLabelUnavailableException {
-      // Degraded (transient relay/identity failure): leave the video
-      // uncached so the next prefetch retries, rather than freezing an empty
-      // "no warnings" that would suppress a real warning for the session.
-    } finally {
-      _inFlight.remove(id);
+      isComplete = false;
     }
+
+    if (_mountedPreviews.isClosed) return;
+    final previous = _cache[id];
+    if (previous == null && _cache.length >= _cacheMax) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[id] = _CommunityLabelCacheEntry(
+      labels: labels,
+      cachedAt: _now(),
+      isComplete: isComplete,
+    );
+    // Initial empty reads need no feed-wide rebuild. A completed retry can
+    // uncover a mounted preview even if the new label set is empty.
+    if ((labels.isNotEmpty || previous?.isComplete == false) && hasListeners) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_mountedPreviews.close());
+    _listThumbnails.close();
+    super.dispose();
   }
 
   /// Community labels for [video] that should surface a warning for the
@@ -86,7 +176,9 @@ class CommunityContentLabelService extends ChangeNotifier {
   /// [ContentFilterPreference.show]. Empty until [prefetch] completes.
   Set<String> warnLabelsFor(VideoEvent video) {
     final cached = _cache[video.id];
-    if (cached == null || _isExpired(cached) || cached.labels.isEmpty) {
+    if (cached == null ||
+        cached.labels.isEmpty ||
+        remainingValidity(video) == null) {
       return const {};
     }
     return cached.labels.where((value) {
@@ -96,17 +188,35 @@ class CommunityContentLabelService extends ChangeNotifier {
           ContentFilterPreference.show;
     }).toSet();
   }
+}
 
-  bool _isExpired(_CommunityLabelCacheEntry entry) =>
-      _now().difference(entry.cachedAt) >= _cacheTtl;
+/// A bounded source of preview requests. The network deadline starts after
+/// admission, and queued reads share their result for the same video.
+class _LabelLookupQueue {
+  final _slots = Pool(CommunityContentWarningConstants.previewLookupSlots);
+  final _pending = <String, Future<void>>{};
+
+  bool get isClosed => _slots.isClosed;
+
+  Future<void> run(String id, Future<void> Function() read) =>
+      _pending.putIfAbsent(
+        id,
+        () => _slots.withResource(read).whenComplete(() {
+          final _ = _pending.remove(id);
+        }),
+      );
+
+  void close() => unawaited(_slots.close());
 }
 
 class _CommunityLabelCacheEntry {
   const _CommunityLabelCacheEntry({
     required this.labels,
     required this.cachedAt,
+    required this.isComplete,
   });
 
   final Set<String> labels;
   final DateTime cachedAt;
+  final bool isComplete;
 }

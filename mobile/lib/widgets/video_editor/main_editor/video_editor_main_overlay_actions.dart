@@ -6,9 +6,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/collab_room/collab_room_providers.dart';
+import 'package:openvine/collab_room/view/collab_room_call_view.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
@@ -22,6 +25,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/stop_motion/stop_motion_frame_commands.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_control_bar.dart';
+import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar_chip.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -64,8 +68,8 @@ class _TopActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = VideoEditorScope.of(context);
-    final isFinishing = context.select(
-      (VideoEditorMainBloc b) => b.state.isFinishing,
+    final (isFinishing, openSubEditor) = context.select(
+      (VideoEditorMainBloc b) => (b.state.isFinishing, b.state.openSubEditor),
     );
     final hasLoopSuggestion = context.select(
       (LoopSuggestionCubit cubit) =>
@@ -75,6 +79,9 @@ class _TopActions extends ConsumerWidget {
     // does not change during the editor session.
     final isAutosavedDraft = ref.watch(
       videoEditorProvider.select((s) => s.isAutosavedDraft),
+    );
+    final isRoomPart = ref.watch(
+      collabRoomPartProvider.select((part) => part?.isActive ?? false),
     );
 
     // Frames-per-image control lives in the toolbar's center slot — top
@@ -131,12 +138,20 @@ class _TopActions extends ConsumerWidget {
         // The wrap hint is brief and only follows a text the user is
         // sizing, so it takes the slot over from the frames chip meanwhile.
         center: VideoEditorTextWrapHint(
-          fallback: stopMotionData == null
-              ? null
-              : _StopMotionFramesChip(
+          fallback: stopMotionData != null
+              ? _StopMotionFramesChip(
                   clipId: stopMotionData.clipId,
                   value: stopMotionData.value,
-                ),
+                )
+              // A room part's editor offers the room's call, to talk while
+              // editing.
+              : isRoomPart
+              ? const CollabRoomEditorCallButton()
+              : null,
+        ),
+        secondaryTrailing: VideoEditorTipsButton(
+          tipsContext: CameraTipsContext.fromSubEditor(openSubEditor),
+          enabled: !isFinishing,
         ),
         onClose: close,
         onDone: hasLoopSuggestion || isFinishing
@@ -309,6 +324,10 @@ class _BottomActions extends StatelessWidget {
       padding: const .only(bottom: 8),
       child: DivineIconButton(
         icon: isTimelineHiddenByUser ? .caretUp : .caretDown,
+        // One caret turning: down to up clockwise, and back.
+        iconSwapTransition: DivineIconSwap.turnTransition(
+          turns: isTimelineHiddenByUser ? 0.5 : -0.5,
+        ),
         onPressed: () => context.read<VideoEditorMainBloc>().add(
           const VideoEditorTimelineVisibilityToggled(),
         ),

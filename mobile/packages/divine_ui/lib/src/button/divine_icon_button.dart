@@ -1,5 +1,8 @@
 import 'package:divine_ui/src/app_bar/icon_source.dart';
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/icon/divine_icon_slash.dart';
+import 'package:divine_ui/src/icon/divine_icon_spin.dart';
+import 'package:divine_ui/src/icon/divine_icon_swap.dart';
 import 'package:divine_ui/src/icon/shadowed_divine_icon.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -43,10 +46,17 @@ enum DivineIconButtonType {
 
 /// The size of a [DivineIconButton].
 ///
-/// Both sizes have the same 48px total outer dimensions for consistent
-/// touch targets. The [small] variant wraps the visible button in 4px
-/// padding, making it appear 40px while keeping the 48px tap area.
+/// [small] and [base] have the same 48px total outer dimensions for
+/// consistent touch targets. The [small] variant wraps the visible button in
+/// 4px padding, making it appear 40px while keeping the 48px tap area.
+/// [compact] is that 40px button with no padding around it, for screens
+/// worked with a mouse or trackpad.
 enum DivineIconButtonSize {
+  /// Compact button: 40px in all, with no touch padding. 16px border radius,
+  /// 24px icon. For mouse and trackpad screens (desktop, web); it is below
+  /// the 48px touch target, so use [small] or [base] on touch screens.
+  compact,
+
   /// Small button: 4px outer padding, 8px inner padding, 16px border
   /// radius, 24px icon. Visual size 40px, tap target 48px.
   small,
@@ -106,6 +116,10 @@ class DivineIconButton extends StatelessWidget {
     this.semanticValue,
     this.semanticToggled,
     this.semanticLongPressHint,
+    this.slashed,
+    this.spin,
+    this.spinTurns = 0.5,
+    this.iconSwapTransition,
     super.key,
   }) : iconSource = null;
 
@@ -131,6 +145,10 @@ class DivineIconButton extends StatelessWidget {
     this.semanticValue,
     this.semanticToggled,
     this.semanticLongPressHint,
+    this.slashed,
+    this.spin,
+    this.spinTurns = 0.5,
+    this.iconSwapTransition,
     super.key,
   }) : icon = null,
        iconSource = icon;
@@ -202,6 +220,30 @@ class DivineIconButton extends StatelessWidget {
   /// Only meaningful when [onLongPress] is set.
   final String? semanticLongPressHint;
 
+  /// Strikes the icon through, for a toggle whose icon shows when it is off;
+  /// the slash animates in and out as this changes (see [DivineIconSlash]).
+  ///
+  /// `null` draws the icon as it is. Screen readers still need
+  /// [semanticToggled] to hear the state.
+  final bool? slashed;
+
+  /// Whether the action this button starts is under way; each time it turns
+  /// true the icon spins by [spinTurns] (see [DivineIconSpin]).
+  ///
+  /// `null` never spins the icon.
+  final bool? spin;
+
+  /// How far the icon turns each time [spin] turns true, in full turns; a
+  /// negative value turns it counter-clockwise.
+  final double spinTurns;
+
+  /// How the icon animates when it changes, such as
+  /// [DivineIconSwap.popTransition] for play and pause (see
+  /// [DivineIconSwap]). A change of colour alone does not animate.
+  ///
+  /// `null` swaps the icon at once.
+  final DivineIconSwapTransitionBuilder? iconSwapTransition;
+
   @override
   Widget build(BuildContext context) {
     return _DivineIconButtonContent(
@@ -220,6 +262,10 @@ class DivineIconButton extends StatelessWidget {
       semanticValue: semanticValue,
       semanticToggled: semanticToggled,
       semanticLongPressHint: semanticLongPressHint,
+      slashed: slashed,
+      spin: spin,
+      spinTurns: spinTurns,
+      iconSwapTransition: iconSwapTransition,
     );
   }
 }
@@ -241,6 +287,10 @@ class _DivineIconButtonContent extends StatelessWidget {
     this.semanticValue,
     this.semanticToggled,
     this.semanticLongPressHint,
+    this.slashed,
+    this.spin,
+    this.spinTurns = 0.5,
+    this.iconSwapTransition,
   });
 
   final DivineIconName? icon;
@@ -258,19 +308,25 @@ class _DivineIconButtonContent extends StatelessWidget {
   final String? semanticValue;
   final bool? semanticToggled;
   final String? semanticLongPressHint;
+  final bool? slashed;
+  final bool? spin;
+  final double spinTurns;
+  final DivineIconSwapTransitionBuilder? iconSwapTransition;
 
   static const _borderWidth = 2.0;
 
   bool get _isEnabled => onPressed != null || onLongPress != null;
 
-  /// Inner padding around the icon.
+  /// Inner padding around the icon. The compact size takes its border out
+  /// of the padding, so it is 40px with or without one.
   double get _padding => switch (size) {
+    DivineIconButtonSize.compact => _hasBorder ? 8 - _borderWidth : 8,
     DivineIconButtonSize.small => 8,
     DivineIconButtonSize.base => 12,
   };
 
   double get _borderRadius => switch (size) {
-    DivineIconButtonSize.small => 16,
+    DivineIconButtonSize.compact || DivineIconButtonSize.small => 16,
     DivineIconButtonSize.base => 20,
   };
 
@@ -377,6 +433,27 @@ class _DivineIconButtonContent extends StatelessWidget {
     final iconColor = _resolveIconColor(colors);
     final borderColor = _borderColor(colors);
     var iconWidget = _iconWidget(context, iconColor);
+    if (iconSwapTransition case final transition?) {
+      iconWidget = DivineIconSwap(
+        swapKey: icon ?? iconSource,
+        transitionBuilder: transition,
+        child: iconWidget,
+      );
+    }
+    if (spin case final spin?) {
+      iconWidget = DivineIconSpin(
+        spin: spin,
+        turns: spinTurns,
+        child: iconWidget,
+      );
+    }
+    if (slashed case final slashed?) {
+      iconWidget = DivineIconSlash(
+        slashed: slashed,
+        color: iconColor,
+        child: iconWidget,
+      );
+    }
     if (tooltip != null) {
       iconWidget = Tooltip(
         message: tooltip,
@@ -429,9 +506,10 @@ class _DivineIconButtonContent extends StatelessWidget {
         // Compensates the outer size a border adds, so bordered and
         // borderless buttons occupy the same box. The small variant needs
         // none: its explicit 48px tap-target box above already fixes the
-        // outer size, so adding it there would push the button to 52.
+        // outer size, so adding it there would push the button to 52. The
+        // compact variant is 40 with or without a border (see [_padding]).
         padding: .all(
-          _hasBorder || size == DivineIconButtonSize.small ? 0 : _borderWidth,
+          _hasBorder || size != DivineIconButtonSize.base ? 0 : _borderWidth,
         ),
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 150),

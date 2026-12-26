@@ -46,7 +46,20 @@ class MockDivineCameraPlatform
   Future<bool> setVolumeKeysEnabled({required bool enabled}) async => true;
 
   @override
-  Future<List<AudioDevice>> listAudioDevices() async => const [];
+  Stream<DeviceGravity> gravityUpdates() => const Stream.empty();
+
+  @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async =>
+      null;
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async => const [];
+
+  @override
+  Future<bool> setAudioInput(String? id) async => false;
+
+  @override
+  Future<void> updateRemoteRecorderState(RemoteRecorderState? state) async {}
 
   @override
   Future<String?> getPlatformVersion() => Future.value('42');
@@ -91,6 +104,11 @@ class MockDivineCameraPlatform
   }
 
   @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<void> disposeCamera() async {
     _state = const CameraState();
   }
@@ -118,6 +136,11 @@ class MockDivineCameraPlatform
   Future<bool> setVideoStabilizationMode(
     DivineVideoStabilizationMode mode,
   ) async => true;
+
+  @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async => _state = _state.copyWith(pictureSettings: settings);
 
   @override
   Future<CameraState> switchCamera(DivineCameraLens lens) async {

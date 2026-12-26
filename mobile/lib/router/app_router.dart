@@ -9,13 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/config/screenshot_mode.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
-import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/features/guest_classics/guest_classics_providers.dart';
 import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/product_analytics_navigation_observer.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
@@ -30,6 +29,8 @@ import 'package:openvine/router/routes/apps_routes.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/challenge_routes.dart';
 import 'package:openvine/router/routes/chat_routes.dart';
+import 'package:openvine/router/routes/collab_room_routes.dart';
+import 'package:openvine/router/routes/find_people_routes.dart';
 import 'package:openvine/router/routes/interactive_sticker_routes.dart';
 import 'package:openvine/router/routes/library_routes.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
@@ -40,7 +41,9 @@ import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/router/routes/shell.dart';
 import 'package:openvine/router/routes/short_link_routes.dart';
+import 'package:openvine/router/routes/username_profile_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/router/routes/year_in_review_routes.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/account_deletion_recovery_screen.dart';
 import 'package:openvine/screens/auth/email_verification_screen.dart';
@@ -50,8 +53,6 @@ import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/key_import_screen.dart';
-import 'package:openvine/screens/minor_account_review_parent_consent_screen.dart';
-import 'package:openvine/screens/minor_account_review_parent_contact_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_support_screen.dart';
@@ -60,7 +61,9 @@ import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/deep_link_service.dart';
+import 'package:openvine/ui/desktop/root_popup_route_observer.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
@@ -102,13 +105,17 @@ final routerInitialLocationProvider = Provider<String?>((_) => null);
 /// shared first segment, place it deliberately and guard the ordering.
 List<RouteBase> appRoutes(Ref ref) => [
   ...shortLinkRoutes(),
+  ...usernameProfileRoutes(),
   ...challengeRoutes(),
   ...videoRoutes(),
+  ...yearInReviewRoutes(),
   ...announcementRoutes(),
   ...shellRoutes(),
   ...searchRoutes(),
+  ...findPeopleRoutes(),
   ...messagingRoutes(),
   ...chatRoutes(ref),
+  ...collabRoomRoutes(),
   ...accountDeletionRecoveryRoutes(),
   ...interactiveStickerRoutes(),
   ...minorAccountReviewRoutes(),
@@ -199,15 +206,17 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     navigatorKey: NavigatorKeys.root,
     // Start at /welcome - redirect logic will navigate to appropriate route.
     initialLocation:
-        ref.read(routerInitialLocationProvider) ?? WelcomeScreen.path,
+        ref.read(routerInitialLocationProvider) ??
+        (ref.read(guestClassicsBaseProvider) == null
+            ? WelcomeScreen.path
+            : WelcomeScreen.guestEntryPath),
     observers: _buildRouterObservers(ref),
     // Refresh router when auth or account-review state changes
     refreshListenable: refreshListenable,
     // A refresh re-decodes the route state, which drops non-JSON extras
     // without a codec (#9292).
     extraCodec: RouteExtraCodec(),
-    errorBuilder: (context, state) =>
-        RouteErrorScreen(message: context.l10n.routeUnknownPath),
+    errorPageBuilder: routeErrorPage,
     redirect: (context, state) => appRouterRedirect(ref, state),
     routes: appRoutes(ref),
   );
@@ -224,6 +233,9 @@ List<NavigatorObserver> _buildRouterObservers(Ref ref) {
     ProductAnalyticsNavigationObserver(
       analytics: () => ref.read(analyticsServiceProvider),
     ),
+    // Lets the desktop rail, drawn beside the navigator, go behind a dialog
+    // or sheet as the screens do.
+    ref.read(rootPopupRouteObserverProvider),
   ];
 
   return observers;

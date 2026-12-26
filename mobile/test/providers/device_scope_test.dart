@@ -20,9 +20,11 @@ import 'package:openvine/providers/device_scope.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/log_message_batcher_provider.dart';
+import 'package:openvine/providers/pending_verification_storage_queue_provider.dart';
 import 'package:openvine/providers/player_cache_budget_provider.dart';
 import 'package:openvine/providers/post_live_activity_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shorebird_availability_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
@@ -30,6 +32,7 @@ import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
 import 'package:openvine/services/post_live_activity_channel.dart';
 import 'package:openvine/services/post_live_activity_registrar.dart';
+import 'package:openvine/services/post_live_activity_settings_store.dart';
 import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/utils/log_message_batcher.dart';
 import 'package:post_live_activity_repository/post_live_activity_repository.dart';
@@ -135,6 +138,26 @@ void main() {
 
       expect(a.read(databaseProvider), same(database));
       expect(b.read(databaseProvider), same(a.read(databaseProvider)));
+      expect(
+        b.read(profileVanishStateProvider),
+        same(a.read(profileVanishStateProvider)),
+      );
+    });
+
+    test('account containers share pending-verification storage ordering', () {
+      final a = buildAccountContainer(deviceScope);
+      addTearDown(a.dispose);
+      final b = buildAccountContainer(deviceScope);
+      addTearDown(b.dispose);
+
+      expect(
+        a.read(pendingVerificationStorageQueueProvider),
+        same(deviceScope.pendingVerificationStorageQueue),
+      );
+      expect(
+        b.read(pendingVerificationStorageQueueProvider),
+        same(a.read(pendingVerificationStorageQueueProvider)),
+      );
     });
 
     test('account containers share the curated cache write barrier', () {
@@ -264,7 +287,7 @@ void main() {
       final repository = PostLiveActivityRepository(
         platform: channel,
         registrar: registrar,
-        sharedPreferences: prefs,
+        settings: SharedPreferencesPostLiveActivitySettingsStore(prefs),
       );
       final scope = DeviceScope(
         database: database,
@@ -295,6 +318,25 @@ void main() {
       expect(a.read(postLiveActivityRepositoryProvider), same(repository));
       expect(b.read(postLiveActivityRepositoryProvider), same(repository));
       expect(a.read(postLiveActivityRegistrarProvider), same(registrar));
+    });
+
+    test('every container reads the same performance monitor', () {
+      // Startup initializes the monitor once. A per-container instance would
+      // never be, so an account switch would drop every later trace and an
+      // analytics opt-out made after it would not reach the SDK (#11398).
+      final a = buildAccountContainer(deviceScope);
+      addTearDown(a.dispose);
+      final b = buildAccountContainer(deviceScope);
+      addTearDown(b.dispose);
+
+      expect(
+        a.read(performanceMonitoringServiceProvider),
+        same(deviceScope.performanceMonitoring),
+      );
+      expect(
+        b.read(performanceMonitoringServiceProvider),
+        same(deviceScope.performanceMonitoring),
+      );
     });
 
     test('every container reads the same app version override', () {

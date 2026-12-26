@@ -57,10 +57,12 @@ the stored `rumor_event_json` and republish it verbatim:
 - `DmRepository.recoverSelfWrap` — replays the sender's cross-device copy
 
 Both preserve `id` and `created_at`, so a receiver collapses the retry on its
-rumor-id primary key. Every retry entry point routes through them — the
-background sweep, the red-bubble "resend", the partial-delivery self-wrap
-retry, and the inline reel-reply retry — and `outgoing_dm_retry_service.dart`
-contains no rumor-building call at all.
+rumor-id primary key. Every retry entry point for a queued send routes through
+them — the background sweep, the red-bubble "resend", the partial-delivery
+self-wrap retry, and the inline reel-reply retry — and
+`outgoing_dm_retry_service.dart` contains no rumor-building call at all. The
+video DM retry has no queue row and keeps the rumor id another way; see
+`sendFileMessage` below.
 
 Stated precisely: **Divine never re-mints a rumor it has stored.** Two paths do
 mint a fresh rumor for the same text, and neither is a retry of a stored one:
@@ -74,7 +76,7 @@ a doc comment, and a refactor that rebuilt the rumor through `buildRumor`
 instead would have silently turned Divine into a source of this defect for
 every peer it messages.
 
-Two more paths build a rumor and are not retries of a stored one:
+Three more paths build a rumor and are not retries of a stored one:
 
 - `DmRepository.enqueueSend(idempotencyKey:, createdAt:)` (#8053) rebuilds the
   rumor on every call from the caller's key and timestamp, so a durable intent
@@ -83,10 +85,33 @@ Two more paths build a rumor and are not retries of a stored one:
   halves: the same key and timestamp give the same rumor id, a different key
   gives a different one. It is retry-stable by construction rather than by
   replaying a stored row.
-- `sendFileMessage` (video DMs) has no queue row and builds the rumor inside
-  `sendPrivateMessage`. A second send encrypts the file again under a fresh key
-  and nonce (`dm_video_encryption.dart`), so its content and tags differ from
-  the first. It is a new message, not a re-mint of the old one.
+- `sendFileMessage` (video DMs) has no queue row. A new send encrypts the file
+  under a fresh key and nonce (`dm_video_encryption.dart`), producing a new
+  rumor. After the upload finishes, `VideoDmOutbox` keeps the upload and the
+  complete initial rumor from `onRumorCreated` in memory. A retry passes that
+  rumor back as `sendFileMessage(rumor:)`, preserving its id and original
+  ticket tag even if ticket or consent state changed. If the first attempt
+  could not build a rumor, for example because the recipient's inbox could
+  not be read, the retry builds the first rumor.
+- `sendGroupFileMessage` (video DMs in a group) builds a single rumor that
+  every member receives and keeps it the same way, through `rumor:` and
+  `onRumorCreated`.
+  `VideoDmOutbox` also keeps the members `onDelivered` reported, and a retry
+  passes them back as `deliveredPubkeys`, so only the members still missing
+  the message are sent to. The own copy is published, and the message stored,
+  only once every member has it; until then the outbox card stays failed and
+  can be retried.
+
+The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
+decided once when the rumor is built. A retry or replay keeps the stored
+rumor, with or without the marker, even if the preference changed since.
+Typing signals (#11819) are never retried or queued: one that does not go out
+within 30 seconds is dropped. A first send, a file send or a retry of a 1:1
+message stops a signal still in flight as its recipient publish starts; a slot
+already taken stays held until the recipient publish settles with an `OK true`.
+The publish may briefly wait for other relays after the first acceptance.
+The slot clears before the sender's own copy publishes (`sendRumor`'s
+`onRecipientAccepted`).
 
 One hop sits outside this repository. For a Keycast identity the rumor is
 wrapped by the `nip17_wrap_batch` RPC, which takes the client's whole rumor,
@@ -139,8 +164,10 @@ rumor") in three ways:
   non-conforming on day one.
 - **A rebuild with identical fields is allowed.** Divine's `enqueueSend`
   rebuilds its rumor from a caller-supplied key and timestamp rather than
-  replaying a stored row, and a library that cannot hand the rumor back can do
-  the same. What matters is that the `id` comes out the same, not how.
+  replaying a stored row, and the video DM retry rebuilds its rumor from the
+  same upload and the first attempt's `created_at`. A library that cannot hand
+  the rumor back can do the same. What matters is that the `id` comes out the
+  same, not how.
 - **The converse is stated.** Without it, "reuse the id" reads as "a repeat may
   share an id", and same-second identical sends would collapse. Divine's
   `batch` nonce exists for exactly that case (`_sendBatchTagKey`).

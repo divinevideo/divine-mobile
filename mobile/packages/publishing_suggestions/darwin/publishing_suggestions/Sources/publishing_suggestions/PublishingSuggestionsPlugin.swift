@@ -35,6 +35,23 @@ public final class PublishingSuggestionsPlugin: NSObject, FlutterPlugin {
       result(nil)
       return
     }
+    // Vision's classifier needs no system language model, so frames are
+    // labeled on every supported OS version.
+    if call.method == "labels" {
+      let args = call.arguments as? [String: Any] ?? [:]
+      let frames = (args["frames"] as? [FlutterStandardTypedData] ?? []).map { $0.data }
+      Task.detached(priority: .userInitiated) {
+        do {
+          let labels = try PublishingFrameLabels.scored(frames: frames)
+          await MainActor.run { result(labels) }
+        } catch {
+          await MainActor.run {
+            result(FlutterError(code: "unavailable", message: "Frame labels are unavailable", details: nil))
+          }
+        }
+      }
+      return
+    }
     if model.isSupported {
       let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {

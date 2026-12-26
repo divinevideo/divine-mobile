@@ -66,9 +66,11 @@ extension _AccountSessionSetup on AuthService {
     AuthenticationSource source, {
     required _ContinuingAccountSession? continuingSession,
     bool allowPubkeyOnlyIdentity = false,
+    bool restoredFromArchive = false,
     bool claimLegacyRows = true,
     bool followingKnownEmpty = false,
     _FreshAccountCreationOrigin? freshlyGenerated,
+    bool newlyRegistered = false,
   }) async {
     // Only an explicitly captured entry context permits live deferral.
     // Cold initialization, import and creation callers have no such context;
@@ -297,31 +299,15 @@ extension _AccountSessionSetup on AuthService {
           prefs.get('current_user_pubkey_hex') == pubkeyHex &&
           prefs.get(kAuthenticationSourceKey) == source.code &&
           prefs.get(kLastUsedNpubKey) == keyContainer.npub;
-      // Store identity keys for multi-account switching
-      try {
-        await _keyStorage.storeIdentityKeyContainer(
-          keyContainer.npub,
-          keyContainer,
-        );
-        ensureCurrent();
-        Log.debug(
-          '_setupUserSession: identity keys stored for multi-account',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      } on AccountActivationRetiredException {
-        rethrow;
-      } catch (e) {
-        // Best-effort — external signers may not have local keys to store
-        Log.debug(
-          '_setupUserSession: could not store identity keys '
-          '(expected for external signers): $e',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      }
 
       ensureCurrent();
+      if (newlyRegistered || identical(freshlyGenerated?.keys, keyContainer)) {
+        await coordinator.runGuardedStorage(
+          activation,
+          () => ClassicsWarmup.enroll(prefs, pubkeyHex),
+        );
+        ensureCurrent();
+      }
       await coordinator.markIdentityReady(activation);
       ensureCurrent();
       if (!_activation.awaitsHost) {
@@ -371,6 +357,38 @@ extension _AccountSessionSetup on AuthService {
       // when editing profile or publishing content.
       ensureCurrent();
       unawaited(_performDiscovery());
+
+      // Store identity keys for multi-account switching. This runs after the
+      // auth state flips because the native splash waits for that flip, and
+      // on a restore the write only repeats what an earlier session stored
+      // (#11993). Callers still await it before they touch PRIMARY again.
+      // An archive restore skips it: the archive supplied this identity and
+      // the PRIMARY readback confirmed its owner. A PRIMARY-only restore still
+      // writes it, in case the previous session stopped before saving it.
+      if (!restoredFromArchive) {
+        try {
+          await _keyStorage.storeIdentityKeyContainer(
+            keyContainer.npub,
+            keyContainer,
+          );
+          ensureCurrent();
+          Log.debug(
+            '_setupUserSession: identity keys stored for multi-account',
+            name: 'AuthService',
+            category: LogCategory.auth,
+          );
+        } on AccountActivationRetiredException {
+          rethrow;
+        } catch (e) {
+          // Best-effort — external signers may not have local keys to store
+          Log.debug(
+            '_setupUserSession: could not store identity keys '
+            '(expected for external signers): $e',
+            name: 'AuthService',
+            category: LogCategory.auth,
+          );
+        }
+      }
     } on UserDataCleanupException {
       if (identical(tentativeIdentity, _currentIdentity)) {
         _retireAccountActivation();

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:post_live_activity_repository/post_live_activity_repository.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 typedef _StartRequest = ({String owner, bool note, String? thumb});
 typedef _Update = ({
@@ -15,6 +14,16 @@ typedef _Update = ({
   String? eventId,
 });
 typedef _End = ({String id, bool immediate});
+
+class _FakeSettingsStore implements PostLiveActivitySettingsStore {
+  final _values = <String, bool>{};
+
+  @override
+  bool? getBool(String key) => _values[key];
+
+  @override
+  Future<void> setBool(String key, bool value) async => _values[key] = value;
+}
 
 class _FakePlatform implements LiveActivityPlatform {
   final _events = StreamController<LiveActivityPlatformEvent>();
@@ -167,12 +176,11 @@ void main() {
     final t0 = DateTime.utc(2026, 11, 19, 12);
     late _FakePlatform platform;
     late _FakeRegistrar registrar;
-    late SharedPreferences prefs;
+    late _FakeSettingsStore settings;
     late List<({Object error, String site})> reported;
 
-    setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      prefs = await SharedPreferences.getInstance();
+    setUp(() {
+      settings = _FakeSettingsStore();
       platform = _FakePlatform();
       registrar = _FakeRegistrar();
       reported = [];
@@ -182,7 +190,7 @@ void main() {
         PostLiveActivityRepository(
           platform: platform,
           registrar: registrar,
-          sharedPreferences: prefs,
+          settings: settings,
           now: () => t0.add(async.elapsed),
           errorReporter: (error, stack, {required site}) =>
               reported.add((error: error, site: site)),
@@ -231,7 +239,7 @@ void main() {
     group('starting', () {
       test('startPosting does nothing when the toggle is off', () {
         fakeAsync((async) {
-          unawaited(prefs.setBool(_enabledKey, false));
+          unawaited(settings.setBool(_enabledKey, false));
           build(async).startPosting(
             key: 'draft-1',
             ownerPubkey: _ownerA,
@@ -334,12 +342,12 @@ void main() {
           );
           async.flushMicrotasks();
           expect(platform.startRequests.single.note, isTrue);
-          expect(prefs.getBool(_noteKey), isNull);
+          expect(settings.getBool(_noteKey), isNull);
 
           platform.startError = null;
           started(async, repo);
           expect(platform.startRequests[1].note, isTrue);
-          expect(prefs.getBool(_noteKey), isTrue);
+          expect(settings.getBool(_noteKey), isTrue);
 
           started(async, repo, key: 'draft-2');
           expect(platform.startRequests[2].note, isFalse);
@@ -378,7 +386,7 @@ void main() {
             expect(platform.endedIds, ['act-late']);
             expect(platform.updates, isEmpty);
             expect(registrar.sent, isEmpty);
-            expect(prefs.getBool(_noteKey), isNull);
+            expect(settings.getBool(_noteKey), isNull);
           });
         });
 
@@ -408,7 +416,7 @@ void main() {
 
             expect(platform.endedIds, ['act-late']);
             expect(platform.updates, isEmpty);
-            expect(prefs.getBool(_noteKey), isNull);
+            expect(settings.getBool(_noteKey), isNull);
           });
         });
 
@@ -1068,7 +1076,7 @@ void main() {
           expect(platform.endedIds, [id, 'orphan']);
           expect(registrar.ended.single.activityId, id);
           expect(repo.isToggleOn, isFalse);
-          expect(prefs.getBool(_enabledKey), isFalse);
+          expect(settings.getBool(_enabledKey), isFalse);
         });
       });
 
@@ -1330,7 +1338,7 @@ void main() {
           async.flushMicrotasks();
 
           repo.featureEnabled = true;
-          unawaited(prefs.setBool(_enabledKey, false));
+          unawaited(settings.setBool(_enabledKey, false));
           platform.running = [candidate('toggled', const Duration(minutes: 5))];
           unawaited(repo.sweep(currentOwnerPubkey: _ownerA));
           async.flushMicrotasks();
@@ -1565,6 +1573,49 @@ void main() {
             'running 34236:x:none': false,
             'postedAt 34236:x:none': null,
           });
+        });
+      });
+
+      test('coordinateForEvent knows every id of a tracked post', () {
+        fakeAsync((async) {
+          final repo = build(async);
+          live(async, repo);
+          unawaited(
+            repo.noteEdited(postCoordinate: _coordA, newEventId: 'edited'),
+          );
+          async.flushMicrotasks();
+          platform.calls.clear();
+          final answers = <String?>[];
+          unawaited(repo.coordinateForEvent(_eventA).then(answers.add));
+          unawaited(repo.coordinateForEvent('edited').then(answers.add));
+          async.flushMicrotasks();
+
+          expect(answers, [_coordA, _coordA]);
+          expect(platform.calls, isNot(contains('list')));
+        });
+      });
+
+      test('coordinateForEvent falls back to list() before the sweep', () {
+        fakeAsync((async) {
+          final repo = build(async);
+          platform.running = [
+            _running(
+              'cold',
+              owner: _ownerA,
+              startedAt: t0,
+              coordinate: _coordA,
+              eventId: _eventA,
+            ),
+          ];
+          final answers = <String, String?>{};
+          for (final id in [_eventA, 'other']) {
+            unawaited(
+              repo.coordinateForEvent(id).then((found) => answers[id] = found),
+            );
+          }
+          async.flushMicrotasks();
+
+          expect(answers, {_eventA: _coordA, 'other': null});
         });
       });
 

@@ -13,6 +13,8 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/deep_link_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockAuthService extends Mock implements AuthService {}
 
 void main() {
@@ -32,11 +34,13 @@ void main() {
             '/video/:id',
             '/profile/:npub',
             '/l/:code',
+            '/u/:username',
             '/profile/:npub/:i',
             '/hashtag/:tag',
             '/search/:term',
             '/list/:pubkey/:id',
             '/people-lists/:id',
+            '/series/:pubkey',
             '/saved-videos',
             '/creator-analytics/:videoId',
           ])
@@ -67,6 +71,27 @@ void main() {
             const DeepLink(type: DeepLinkType.shortLink, shortCode: 'Other123'),
           ),
           equals('/l/Other123'),
+        );
+      });
+
+      test('routes username profile links through the guarded receiver', () {
+        expect(
+          handleAndReadLocation(
+            const DeepLink(
+              type: DeepLinkType.profileUsername,
+              username: 'alice',
+            ),
+          ),
+          equals('/u/alice'),
+        );
+        expect(
+          handleAndReadLocation(
+            const DeepLink(
+              type: DeepLinkType.profileUsername,
+              username: 'bob',
+            ),
+          ),
+          equals('/u/bob'),
         );
       });
 
@@ -113,6 +138,18 @@ void main() {
             ),
           ),
           equals('/people-lists/crew?owner=$ownerPubkey'),
+        );
+      });
+
+      test("routes a series link to the creator's series", () {
+        expect(
+          handleAndReadLocation(
+            const DeepLink(
+              type: DeepLinkType.series,
+              listPubkey: syntheticTestPubkey,
+            ),
+          ),
+          equals('/series/$syntheticTestPubkey'),
         );
       });
 

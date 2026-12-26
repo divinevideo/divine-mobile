@@ -33,18 +33,16 @@ double profileOuterScrollExtentFor({
 }
 
 /// The least content height a profile tab is given room for: one square tile
-/// of the [ProfileMasonryGrid] plus the bottom safe area.
+/// of a [ProfileMasonryGrid] with [columns] columns plus the bottom safe area.
 ///
 /// An empty, loading or short tab still scrolls far enough to show this much
 /// below the tabs, so its message is never squeezed against the bottom edge.
 double profileTabMinimumContentExtent({
   required double tabWidth,
+  required int columns,
   required double bottomSafeArea,
 }) =>
-    (tabWidth -
-            ProfileMasonryGrid.spacing *
-                (ProfileMasonryGrid.crossAxisCount - 1)) /
-        ProfileMasonryGrid.crossAxisCount +
+    (tabWidth - ProfileMasonryGrid.spacing * (columns - 1)) / columns +
     bottomSafeArea;
 
 /// Physics for the profile's outer scroll position.
@@ -124,6 +122,9 @@ class _CappedSimulation extends Simulation {
 /// The height of the content in the first viewport below [context], or
 /// `null` when it has not been laid out yet.
 ///
+/// Of two stacked viewports this is the one on top: the Lists tab keeps the
+/// kind of list not chosen underneath the other.
+///
 /// Empty, loading and error states fill the tab with [SliverFillRemaining],
 /// whose own extent is just the space it was given; those count as the
 /// natural height of their message instead, the same height the sliver
@@ -156,7 +157,9 @@ RenderViewportBase? _firstViewportBelow(RenderObject? root) {
   while (queue.isNotEmpty) {
     final node = queue.removeAt(0);
     if (node is RenderViewportBase) return node;
-    node.visitChildren(queue.add);
+    final children = <RenderObject>[];
+    node.visitChildren(children.add);
+    queue.addAll(children.reversed);
   }
   return null;
 }

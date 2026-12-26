@@ -12,6 +12,7 @@ import 'package:likes_repository/src/blocked_liker_filter.dart';
 import 'package:likes_repository/src/exceptions.dart';
 import 'package:likes_repository/src/likes_local_storage.dart';
 import 'package:likes_repository/src/likes_repository_reportable_sites.dart';
+import 'package:likes_repository/src/models/like_counts.dart';
 import 'package:likes_repository/src/models/like_record.dart';
 import 'package:likes_repository/src/models/likers_page.dart';
 import 'package:likes_repository/src/models/likes_sync_result.dart';
@@ -93,6 +94,14 @@ typedef _VoteSnapshot = ({
 /// chunk ran out of time or reached no relay.
 typedef _RelayRead = ({List<Event> events, bool isComplete});
 
+/// A count read: its events, whether every relay settled it, and the filter
+/// values a relay answered (#9223).
+typedef _CountRead = ({
+  List<Event> events,
+  bool isComplete,
+  Set<String> answeredValues,
+});
+
 /// One page from Funnelcake after the retraction check. `listedAnyone` says
 /// whether the API listed someone before that check removed anyone.
 typedef _ApiLikers = ({LikersPage page, bool listedAnyone});
@@ -102,6 +111,8 @@ final _eventIdPattern = RegExp(r'^[0-9a-f]{64}$');
 /// What this account's deletions say about some of its reactions, by id: the
 /// ones a deletion names, and the ones a short read leaves unknown.
 typedef _Retractions = ({Set<String> retracted, Set<String> undecided});
+
+typedef _VoteCounts = ({Map<String, int> upvotes, Map<String, int> downvotes});
 
 /// A relay check for this account's live like or downvote on one target: the
 /// newest one no deletion was seen for, if any, and whether the check proves
@@ -275,6 +286,10 @@ class LikesRepository {
   final Map<String, Object> _inFlightInteractions = {};
   int _nextInteractionRevision = 0;
 
+  /// REST totals cannot prove that they include a vote changed this session.
+  /// Keep those targets on the relay path until the account cache is cleared.
+  final Set<String> _locallyChangedVoteTargets = {};
+
   /// In-memory cache of downvote records keyed by target event ID.
   ///
   /// Mirror of [_likeRecords] for kind-7 reactions whose content is `-`.
@@ -340,6 +355,16 @@ class LikesRepository {
   /// therefore race the initial relay snapshot unless it joins this future.
   Future<void>? _startupReconciliationFuture;
 
+  /// Shared storage-only startup phase; never waits for relay reconciliation.
+  Completer<bool>? _localHydration;
+  int _cacheRevision = 0;
+  final _pendingVoteCorrections = <Completer<_VoteCounts>>{};
+
+  static const _VoteCounts _emptyVoteCounts = (
+    upvotes: <String, int>{},
+    downvotes: <String, int>{},
+  );
+
   /// Whether the last relay reconciliation proved its snapshot complete.
   ///
   /// It does when the reactions read finished without reaching its limit and
@@ -355,7 +380,7 @@ class LikesRepository {
   bool _isDisposed = false;
 
   /// Real-time sync subscription for cross-device synchronization.
-  StreamSubscription<Event>? _reactionSubscription;
+  RefusalRetryingSubscription? _reactionSubscription;
   String? _reactionSubscriptionId;
 
   /// Writes [record] into [_likeRecords] and, when its
@@ -373,6 +398,28 @@ class LikesRepository {
     final addressableId = record.addressableId;
     if (addressableId != null && addressableId.isNotEmpty) {
       _likeRecordsByAddressableId[addressableId] = record;
+    }
+  }
+
+  /// Loads stored records without undoing newer in-memory vote intents.
+  void _indexStoredLikeRecords(Iterable<LikeRecord> records) {
+    for (final record in records) {
+      final coordinate = record.addressableId;
+      if (_locallyChangedVoteTargets.contains(record.targetEventId) ||
+          _locallyChangedVoteTargets.contains(coordinate)) {
+        continue;
+      }
+      final current =
+          _likeRecords[record.targetEventId] ??
+          (coordinate == null ? null : _likeRecordForCoordinate(coordinate));
+      if (current == null || record.createdAt.isAfter(current.createdAt)) {
+        _indexLikeRecord(record);
+      } else if (current.reactionEventId == record.reactionEventId &&
+          (current.addressableId == null || current.addressableId!.isEmpty) &&
+          coordinate != null &&
+          coordinate.isNotEmpty) {
+        _indexLikeRecord(current.copyWith(addressableId: coordinate));
+      }
     }
   }
 
@@ -618,7 +665,15 @@ class LikesRepository {
     return _downvoteRecords[eventId];
   }
 
-  Object _beginInteraction(String eventId) {
+  void _markVoteCountChanged(String eventId, String? addressableId) {
+    _locallyChangedVoteTargets.add(eventId);
+    if (addressableId != null && addressableId.isNotEmpty) {
+      _locallyChangedVoteTargets.add(addressableId);
+    }
+  }
+
+  Object _beginInteraction(String eventId, {String? addressableId}) {
+    _markVoteCountChanged(eventId, addressableId);
     final token = Object();
     _inFlightInteractions[eventId] = token;
     return token;
@@ -806,7 +861,10 @@ class LikesRepository {
       throw AlreadyLikedException(eventId);
     }
 
-    final interactionToken = _beginInteraction(eventId);
+    final interactionToken = _beginInteraction(
+      eventId,
+      addressableId: addressableId,
+    );
     final interactionRevision = ++_nextInteractionRevision;
     try {
       // Snapshot for rollback if the network publish fails
@@ -1480,7 +1538,10 @@ class LikesRepository {
       addressableId: addressableId,
     );
 
-    final interactionToken = _beginInteraction(eventId);
+    final interactionToken = _beginInteraction(
+      eventId,
+      addressableId: addressableId,
+    );
     try {
       // 1. Optimistic-first: remove from memory + local storage and tick the
       // watchLikedEventIds stream BEFORE any network I/O (mirror of likeEvent).
@@ -1648,6 +1709,7 @@ class LikesRepository {
     String eventId, {
     String? addressableId,
   }) async {
+    _markVoteCountChanged(eventId, addressableId);
     // Usually gone: [unlikeEvent] removes the record before it queues this.
     var record = _likeRecords[eventId];
     if (record == null && addressableId != null && addressableId.isNotEmpty) {
@@ -1863,9 +1925,12 @@ class LikesRepository {
   /// (#6021). The two denominators are reconciled in divine-funnelcake#626.
   ///
   /// Returns `null` when the COUNT for a non-addressable event gets no
-  /// answer from any relay, or when the read for an addressable one runs out
-  /// of time or reaches no relay (#10846). Nothing is cached then, so the
-  /// next call asks again.
+  /// answer from any relay, or when no relay answers the read for an
+  /// addressable one (#10846), or when a missed retraction could change the
+  /// count. Nothing is cached then, so the next call asks again.
+  ///
+  /// A count that missed a readable relay is returned as a floor. It is not
+  /// cached, so the next call asks again (#9223).
   ///
   /// Note: This counts all likes, not just the current user's.
   Future<int?> getLikeCount(String eventId, {String? addressableId}) async {
@@ -1873,6 +1938,7 @@ class LikesRepository {
     if (cached != null) return cached;
 
     int count;
+    bool isComplete;
 
     if (addressableId != null && addressableId.isNotEmpty) {
       // Resolve the count from a filtered event fetch rather than NIP-45
@@ -1885,20 +1951,25 @@ class LikesRepository {
         addressableIds: {eventId: addressableId},
         waitForEveryRelay: false,
       );
-      if (!resolved.isComplete) return null;
+      if (!resolved.answeredEventIds.contains(eventId)) return null;
       count = resolved.likersByEvent[eventId]?.length ?? 0;
+      isComplete = resolved.isComplete;
     } else {
       // Query relays for the count of Kind 7 reactions on this event.
       final filterByE = Filter(kinds: const [EventKind.reaction], e: [eventId]);
       try {
         final result = await _nostrClient.countEvents([filterByE]);
         count = result.count;
+        isComplete = result.isComplete;
       } on CountUnavailableException {
         return null;
       }
     }
 
-    _writeCachedLikeCount(eventId, count, addressableId: addressableId);
+    // A count some relay did not settle is a floor: show it, then ask again.
+    if (isComplete) {
+      _writeCachedLikeCount(eventId, count, addressableId: addressableId);
+    }
     return count;
   }
 
@@ -1922,19 +1993,19 @@ class LikesRepository {
   /// batch composition, and whichever result lands first is cached for the
   /// session.
   ///
-  /// Returns a map of event ID to like count. Events with zero likes
-  /// are included with a count of 0. When the resolved distinct-liker read
-  /// runs out of time or reaches no relay, the ids it was asked about are
-  /// left out and nothing is cached for them, so the next call asks again
-  /// (#10846). That read does not wait for every relay, so like
-  /// [getLikeCount] it can fall below the true total.
+  /// Returns [LikeCounts] mapping event ID to like count. Events with zero
+  /// likes are included with a count of 0. When no relay answers the read,
+  /// the ids it was asked about are left out and nothing is cached for them,
+  /// so the next call asks again (#10846). When a relay answered but another
+  /// did not settle, the counts are returned as a floor, their ids are listed
+  /// in [LikeCounts.incompleteIds], and they are not cached (#9223).
   ///
   /// Note: This counts all likes, not just the current user's.
-  Future<Map<String, int>> getLikeCounts(
+  Future<LikeCounts> getLikeCounts(
     List<String> eventIds, {
     Map<String, String>? addressableIds,
   }) async {
-    if (eventIds.isEmpty) return {};
+    if (eventIds.isEmpty) return const LikeCounts(counts: {});
 
     // Separate cached vs uncached IDs to skip relay queries for known counts
     final counts = <String, int>{};
@@ -1951,7 +2022,7 @@ class LikesRepository {
       }
     }
 
-    if (uncachedIds.isEmpty) return counts;
+    if (uncachedIds.isEmpty) return LikeCounts(counts: counts);
 
     final uncachedAddressableIds = <String, String>{};
     if (addressableIds != null && addressableIds.isNotEmpty) {
@@ -1969,42 +2040,133 @@ class LikesRepository {
         addressableIds: uncachedAddressableIds,
         waitForEveryRelay: false,
       );
-      if (!resolved.isComplete) return counts;
-      for (final id in uncachedIds) {
+      for (final id in resolved.answeredEventIds) {
         final count = resolved.likersByEvent[id]?.length ?? 0;
         counts[id] = count;
-        _writeCachedLikeCount(
-          id,
-          count,
-          addressableId: uncachedAddressableIds[id],
-        );
+        if (resolved.isComplete) {
+          _writeCachedLikeCount(
+            id,
+            count,
+            addressableId: uncachedAddressableIds[id],
+          );
+        }
       }
-      return counts;
+      return LikeCounts(
+        counts: counts,
+        incompleteIds: resolved.isComplete
+            ? const {}
+            : resolved.answeredEventIds,
+      );
     }
 
     // NIP-45 COUNT with multiple event IDs returns total count, not per-event
     // So we need to fall back to querying events and counting client-side
-    final eventsByE = await _queryReactionsByEventIds(uncachedIds);
-
-    // Count reactions per target event from e-tag query
-    final uncachedIdSet = uncachedIds.toSet();
-    for (final id in uncachedIds) {
+    final read = await _queryChunkedDetailed(
+      uncachedIds,
+      (chunk) => Filter(kinds: const [EventKind.reaction], e: chunk),
+      waitForEveryRelay: false,
+    );
+    // Count only targets whose chunk received an answer, including zeroes.
+    final answeredIds = read.answeredValues;
+    for (final id in answeredIds) {
       counts[id] = 0;
     }
 
-    for (final event in eventsByE) {
+    for (final event in read.events) {
       final targetId = _extractTargetEventId(event);
-      if (targetId != null && uncachedIdSet.contains(targetId)) {
+      if (targetId != null && answeredIds.contains(targetId)) {
         counts[targetId] = (counts[targetId] ?? 0) + 1;
       }
     }
 
-    // Populate cache with fetched counts
-    for (final id in uncachedIds) {
+    // A read some relay did not settle is a floor: return it, cache nothing.
+    if (!read.isComplete) {
+      return LikeCounts(counts: counts, incompleteIds: answeredIds);
+    }
+    for (final id in answeredIds) {
       _writeCachedLikeCount(id, counts[id]!);
     }
+    return LikeCounts(counts: counts);
+  }
 
-    return counts;
+  /// Relay corrections for supplied REST totals on [eventIds].
+  ///
+  /// Clean targets need no aggregate relay read. Queued actions, locally
+  /// changed targets and stored own votes use [getVoteCounts], which counts
+  /// each voter once and applies the latest queued intent. A queued publish
+  /// already on the relay is therefore never added twice. Clean or unsettled
+  /// targets are omitted, so callers retain their supplied totals for them.
+  /// Joins persisted-record hydration, never the startup relay sync. An
+  /// unavailable local snapshot uses aggregate reads conservatively. Dispose
+  /// or a successful cache clear cancels pending corrections.
+  Future<({Map<String, int> upvotes, Map<String, int> downvotes})>
+  getVoteCountCorrections(
+    List<String> eventIds, {
+    Map<String, String> addressableIds = const {},
+  }) {
+    if (eventIds.isEmpty || _isDisposed) {
+      return Future.value(_emptyVoteCounts);
+    }
+    final result = Completer<_VoteCounts>();
+    _pendingVoteCorrections.add(result);
+    unawaited(
+      _completeVoteCorrections(
+        result,
+        eventIds,
+        addressableIds,
+        _cacheRevision,
+      ),
+    );
+    return result.future;
+  }
+
+  Future<void> _completeVoteCorrections(
+    Completer<_VoteCounts> result,
+    List<String> eventIds,
+    Map<String, String> addressableIds,
+    int revision,
+  ) async {
+    try {
+      final counts = await _readVoteCorrections(
+        eventIds,
+        addressableIds,
+        revision,
+      );
+      if (!result.isCompleted) result.complete(counts);
+    } on Object catch (error, stackTrace) {
+      if (!result.isCompleted) result.completeError(error, stackTrace);
+    } finally {
+      _pendingVoteCorrections.remove(result);
+    }
+  }
+
+  Future<_VoteCounts> _readVoteCorrections(
+    List<String> eventIds,
+    Map<String, String> addressableIds,
+    int revision,
+  ) async {
+    final hydrated = await _hydrateLocalRecords(
+      description: 'loading persisted reactions before REST reconciliation',
+      site: LikesRepositoryReportableSites.ensureInitializedLoadRecords,
+    );
+    if (!_isCurrentCache(revision)) return _emptyVoteCounts;
+    final queued = await _queuedLikesOn(eventIds.toSet());
+    if (!_isCurrentCache(revision)) return _emptyVoteCounts;
+    final refresh = [
+      for (final id in eventIds)
+        if (!hydrated ||
+            queued.containsKey(id) ||
+            _locallyChangedVoteTargets.contains(id) ||
+            _locallyChangedVoteTargets.contains(addressableIds[id]) ||
+            _likeRecords.containsKey(id) ||
+            (addressableIds[id] != null &&
+                _likeRecordForCoordinate(addressableIds[id]!) != null) ||
+            _lookupDownvoteRecord(id, addressableIds[id]) != null)
+          id,
+    ];
+    if (refresh.isEmpty) return _emptyVoteCounts;
+    final counts = await getVoteCounts(refresh, addressableIds: addressableIds);
+    return _isCurrentCache(revision) ? counts : _emptyVoteCounts;
   }
 
   /// Get vote counts (upvotes and downvotes) for multiple events.
@@ -2523,6 +2685,7 @@ class LikesRepository {
       createdAt: DateTime.now(),
       addressableId: addressableId,
     );
+    _markVoteCountChanged(eventId, addressableId);
     _indexDownvoteRecord(placeholder);
     _emitDownvotedIds();
 
@@ -2629,6 +2792,7 @@ class LikesRepository {
     // 1. Optimistic-first: remove from memory and tick the stream. Deindex by
     // the record's own target id: a coordinate hit can resolve to a record
     // filed under a superseded event id.
+    _markVoteCountChanged(eventId, addressableId);
     _deindexDownvoteRecord(snapshotRecord.targetEventId);
     _emitDownvotedIds();
 
@@ -2763,6 +2927,8 @@ class LikesRepository {
   Future<LikesSyncResult> syncUserReactions({
     bool requireCompleteRelaySnapshot = false,
   }) async {
+    final revision = _cacheRevision;
+    if (_isDisposed) return const LikesSyncResult.empty();
     if (requireCompleteRelaySnapshot) {
       // Completeness belongs to this attempt. A later timeout or exception
       // must not inherit success from an earlier forced reconciliation.
@@ -2779,8 +2945,9 @@ class LikesRepository {
         description: 'loading persisted reactions for sync',
         site: LikesRepositoryReportableSites.syncUserReactionsLoadRecords,
       );
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       if (records != null) {
-        records.forEach(_indexLikeRecord);
+        _indexStoredLikeRecords(records);
         _emitLikedIds();
       }
     }
@@ -2789,6 +2956,7 @@ class LikesRepository {
       // Signed out: keep whatever local storage gave us rather than throwing —
       // there is nothing to reconcile against, which is not a sync failure.
       final pubkey = await _currentUserPubkey();
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       if (pubkey == null) {
         Log.warning(
           'Skipping reaction sync: signer has no public key',
@@ -2810,6 +2978,7 @@ class LikesRepository {
         [reactionsFilter],
         requireAllRelaysSettled: true,
       );
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       final reactionEvents = reactionsRead.events;
       // Only a relay's EOSE says this account has no reactions (#11182).
       if (reactionsRead.answeredNetworkRelayCount == 0 &&
@@ -2820,6 +2989,7 @@ class LikesRepository {
         {for (final event in reactionEvents) event.id: event},
         pubkey: pubkey,
       );
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       if (requireCompleteRelaySnapshot) {
         _hasCompleteRelayReactionSnapshot =
             _provesAbsence(reactionsRead, reactionsFilter) &&
@@ -2936,6 +3106,7 @@ class LikesRepository {
           description: 'dropping a deleted reaction',
           site: LikesRepositoryReportableSites.syncUserReactionsDeleteRecord,
         );
+        if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       }
 
       // Remove deleted downvotes from in-memory cache (no local storage in v1)
@@ -2952,6 +3123,7 @@ class LikesRepository {
           description: 'persisting the synced reactions',
           site: LikesRepositoryReportableSites.syncUserReactionsSaveBatch,
         );
+        if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       }
 
       _emitLikedIds();
@@ -2967,6 +3139,7 @@ class LikesRepository {
 
       return _buildSyncResult();
     } catch (e, stackTrace) {
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       // If relay sync fails but we have local data, don't throw
       if (_likeRecords.isNotEmpty) {
         Log.warning(
@@ -2983,7 +3156,7 @@ class LikesRepository {
     }
   }
 
-  /// Fetch liked event IDs for any user from relays.
+  /// Fetch liked event IDs from the index with a relay fallback.
   ///
   /// Unlike [syncUserReactions], this method:
   /// - Does NOT cache results locally (since it's not the current user's data)
@@ -3006,7 +3179,17 @@ class LikesRepository {
     );
 
     try {
-      final events = await _readAnswered(filter);
+      ProfileActivityPage? page;
+      try {
+        page = await _funnelcakeApiClient?.getProfileActivity(
+          pubkey,
+          ProfileActivity.reactions,
+          limit: _defaultReactionFetchLimit,
+        );
+      } on FunnelcakeException {
+        // Older deployments and unreachable indexes still have relay reads.
+      }
+      final events = page?.events.toList() ?? await _readAnswered(filter);
       final likedEventIds = <String>[];
       final seenIds = <String>{};
 
@@ -3255,13 +3438,17 @@ class LikesRepository {
   /// The active likers of each of [eventIds], read from the relays, and
   /// whether the reaction reads finished.
   ///
-  /// With [waitForEveryRelay] a read finishes only once every relay settled;
-  /// without it, a settle window after the first relays answered, so only a
-  /// read that runs out of time or reaches no relay is unfinished.
-  ///
-  /// The deletion read that follows does not affect completeness: a
-  /// retraction it misses leaves someone listed, never anyone missing.
-  Future<({Map<String, List<String>> likersByEvent, bool isComplete})>
+  /// Lists use the settlement rules in [_queryChunkedDetailed] and apply
+  /// whatever retractions arrived. Counts require a settled retraction read
+  /// before reporting a target with candidate reactions: missing a retraction
+  /// could inflate the apparent floor.
+  Future<
+    ({
+      Map<String, List<String>> likersByEvent,
+      bool isComplete,
+      Set<String> answeredEventIds,
+    })
+  >
   _fetchResolvedLikersByEvent(
     List<String> eventIds, {
     required bool waitForEveryRelay,
@@ -3271,6 +3458,7 @@ class LikesRepository {
       return (
         likersByEvent: const <String, List<String>>{},
         isComplete: true,
+        answeredEventIds: const <String>{},
       );
     }
 
@@ -3300,6 +3488,11 @@ class LikesRepository {
       ),
     ]);
     final isComplete = reads.every((read) => read.isComplete);
+    final answeredEventIds = {
+      ...reads[0].answeredValues,
+      for (final coordinate in reads[1].answeredValues)
+        aTagToEventId[coordinate]!,
+    };
 
     final reactionsByTarget = {
       for (final eventId in eventIds) eventId: <String, Event>{},
@@ -3321,10 +3514,36 @@ class LikesRepository {
       return (
         likersByEvent: {for (final eventId in eventIds) eventId: <String>[]},
         isComplete: isComplete,
+        answeredEventIds: answeredEventIds,
       );
     }
 
-    final deletedReactionIds = await _deletedReactionIds(allReactionsById);
+    final reactionIds = allReactionsById.keys.toList();
+    Filter deletionFilter(List<String> chunk) =>
+        Filter(kinds: const [EventKind.eventDeletion], e: chunk);
+
+    final List<Event> deletions;
+    if (waitForEveryRelay) {
+      deletions = await _queryChunked(reactionIds, deletionFilter);
+    } else {
+      final read = await _readCountChunks(
+        reactionIds,
+        deletionFilter,
+        requireAllRelaysSettled: true,
+      );
+      if (!read.isComplete) {
+        return (
+          likersByEvent: const <String, List<String>>{},
+          isComplete: false,
+          answeredEventIds: {
+            for (final id in answeredEventIds)
+              if (reactionsByTarget[id]!.isEmpty) id,
+          },
+        );
+      }
+      deletions = read.events;
+    }
+    final deletedReactionIds = _deletedReactionIds(allReactionsById, deletions);
 
     return (
       likersByEvent: {
@@ -3335,32 +3554,17 @@ class LikesRepository {
           ),
       },
       isComplete: isComplete,
+      answeredEventIds: answeredEventIds,
     );
   }
 
   /// Resolves which of [reactionsById] their own author has since retracted.
   ///
-  /// Scopes the deletion query to the reaction ids already fetched, so an
-  /// `authors:` filter would be redundant (dropped to halve the frame size).
-  /// Chunks the `#e` list so a very high-engagement target can't build a
-  /// single REQ frame over the relay's `max_message_length` — an oversized
-  /// frame errors the socket and the query fails open, counting deletes
-  /// (#5751).
-  ///
-  /// Only honors a Kind 5 whose author matches the reaction's author —
-  /// otherwise anyone could suppress someone else's vote by publishing a
-  /// deletion that references the other user's reaction id.
-  Future<Set<String>> _deletedReactionIds(
+  /// Only honors a Kind 5 whose author matches the reaction's author.
+  Set<String> _deletedReactionIds(
     Map<String, Event> reactionsById,
-  ) async {
-    final reactionIds = reactionsById.keys.toList();
-    if (reactionIds.isEmpty) return const {};
-
-    final deletions = await _queryEventsByEIds(
-      reactionIds,
-      kind: EventKind.eventDeletion,
-    );
-
+    List<Event> deletions,
+  ) {
     final deleted = <String>{};
     for (final deletion in deletions) {
       for (final tag in deletion.tags) {
@@ -3376,29 +3580,12 @@ class LikesRepository {
     return deleted;
   }
 
-  /// Kind 7 reactions targeting any of [eventIds] via `#e`.
-  Future<List<Event>> _queryReactionsByEventIds(List<String> eventIds) {
-    return _queryEventsByEIds(eventIds, kind: EventKind.reaction);
-  }
-
-  /// Events of [kind] targeting any of [eventIds] via `#e`.
-  Future<List<Event>> _queryEventsByEIds(
-    List<String> eventIds, {
-    required int kind,
-  }) {
-    return _queryChunked(eventIds, (chunk) => Filter(kinds: [kind], e: chunk));
-  }
-
   /// Runs [buildFilter] over [values] in chunks capped at [_reqEidChunkSize]
   /// values and [_reqTagValueChunkBytes] bytes, so no single REQ frame can
   /// exceed the relay's message cap.
   ///
-  /// Deduplicates by event id once there is more than one chunk. Each chunk
-  /// is its own `queryEvents` call with its own dedup box, so an event that
-  /// tags targets in two different chunks comes back from both — and
-  /// [getLikeCounts] counts per e-tag occurrence, so a raw concatenation
-  /// would score that reaction twice. A single chunk is already deduped by
-  /// the client.
+  /// Deduplicates by event id across chunks. An event that tags targets in
+  /// two chunks can come back from both reads.
   Future<List<Event>> _queryChunked(
     List<String> values,
     Filter Function(List<String> chunk) buildFilter,
@@ -3416,31 +3603,49 @@ class LikesRepository {
     }.values.toList();
   }
 
-  /// [_queryChunked] that also says whether every chunk's read finished.
+  /// [_queryChunked] that also reports completeness and which chunks received
+  /// an answer.
   ///
   /// With [waitForEveryRelay] every chunk waits for every relay, so a list
   /// read does not pass a short answer off as the whole one (#10846): a slow
   /// relay is not cut off a settle window after a faster one answers, and a
   /// relay's terminal refusal counts as settled once another relay answered.
-  /// Without it a chunk settles a window after the first relays answer.
-  /// Either way the read is complete only when no chunk ran out of time and
-  /// each asked at least one relay. Unlike [_readChunked], a relay that may
-  /// have stopped at its result-size limit still counts as finished.
-  Future<_RelayRead> _queryChunkedDetailed(
+  /// The read is then complete only when no chunk ran out of time and each
+  /// asked at least one relay.
+  ///
+  /// Without it each chunk settles a window after the first relays answer,
+  /// read through `readEvents`. Each chunk must end [QueryEnd.complete]
+  /// and reach every readable network relay. A failed send, early settlement,
+  /// CLOSED refusal, dropped socket, deadline or evidence of truncation
+  /// leaves a floor (#9223).
+  Future<_CountRead> _queryChunkedDetailed(
     List<String> values,
     Filter Function(List<String> chunk) buildFilter, {
     required bool waitForEveryRelay,
   }) async {
-    if (values.isEmpty) return (events: const <Event>[], isComplete: true);
+    if (values.isEmpty) {
+      return (
+        events: const <Event>[],
+        isComplete: true,
+        answeredValues: const <String>{},
+      );
+    }
+
+    if (!waitForEveryRelay) return _readCountChunks(values, buildFilter);
+    final chunks = _chunkStrings(values, _reqEidChunkSize);
 
     final results = await Future.wait([
-      for (final chunk in _chunkStrings(values, _reqEidChunkSize))
+      for (final chunk in chunks)
         _nostrClient.queryEventsDetailed(
           [buildFilter(chunk)],
-          requireAllRelaysSettled: waitForEveryRelay,
-          acceptRelayClosedWhenOthersAnswered: waitForEveryRelay,
+          requireAllRelaysSettled: true,
+          acceptRelayClosedWhenOthersAnswered: true,
         ),
     ]);
+    final answeredValues = {
+      for (var i = 0; i < chunks.length; i++)
+        if (!results[i].timedOut && !results[i].noRelays) ...chunks[i],
+    };
     return (
       events: {
         for (final result in results)
@@ -3449,6 +3654,43 @@ class LikesRepository {
       isComplete: results.every(
         (result) => !result.timedOut && !result.noRelays,
       ),
+      answeredValues: answeredValues,
+    );
+  }
+
+  /// Reads chunked reaction or retraction filters and preserves count coverage.
+  Future<_CountRead> _readCountChunks(
+    List<String> values,
+    Filter Function(List<String> chunk) buildFilter, {
+    bool requireAllRelaysSettled = false,
+  }) async {
+    final chunks = _chunkStrings(values, _reqEidChunkSize);
+    final reads = await Future.wait([
+      for (final chunk in chunks)
+        _nostrClient.readEvents(
+          [buildFilter(chunk)],
+          requireAllRelaysSettled: requireAllRelaysSettled,
+        ),
+    ]);
+    return (
+      // A single read is already deduplicated by the client.
+      events: reads.length == 1
+          ? reads.first.events
+          : {
+              for (final read in reads)
+                for (final event in read.events) event.id: event,
+            }.values.toList(),
+      isComplete: reads.every(
+        (read) =>
+            read.isComplete &&
+            read.answeredNetworkRelayCount > 0 &&
+            read.unsentNetworkRelayCount == 0 &&
+            !read.hasCapEvidence,
+      ),
+      answeredValues: {
+        for (var i = 0; i < chunks.length; i++)
+          if (reads[i].answeredNetworkRelayCount > 0) ...chunks[i],
+      },
     );
   }
 
@@ -3642,46 +3884,38 @@ class LikesRepository {
   ///
   /// Safe to call multiple times (idempotent).
   Future<void> initialize() {
+    if (_isDisposed) return Future.value();
     final inFlight = _startupReconciliationFuture;
     if (inFlight != null) return inFlight;
     if (_isInitialized) return Future.value();
 
-    final initialization = _initializeWithFailureReset();
+    final initialization = _initializeWithFailureReset(_cacheRevision);
     _startupReconciliationFuture = initialization;
     return initialization;
   }
 
-  Future<void> _initializeWithFailureReset() async {
+  Future<void> _initializeWithFailureReset(int revision) async {
     try {
-      await _initialize();
+      await _initialize(revision);
     } on Object {
       // A failed attempt must not poison every later like with the same cached
       // rejected future. A failure before initialization remains retryable;
       // one after the local cache/subscription are ready leaves later likes on
       // their target-specific relay safety check.
-      _startupReconciliationFuture = null;
+      if (_isCurrentCache(revision)) _startupReconciliationFuture = null;
       rethrow;
     }
   }
 
-  Future<void> _initialize() async {
-    // Load from local storage first for immediate UI display. Best-effort:
-    // throwing here would skip _subscribeToReactions below, so an unreadable
-    // cache would also cost the session its cross-device sync.
-    final localStorage = _localStorage;
-    if (localStorage != null) {
-      final records = await _bestEffortLocalStorage(
-        localStorage.getAllLikeRecords,
-        description: 'loading persisted reactions at startup',
-        site: LikesRepositoryReportableSites.initializeLoadRecords,
-      );
-      if (records != null) {
-        records.forEach(_indexLikeRecord);
-        _emitLikedIds();
-      }
-    }
+  Future<void> _initialize(int revision) async {
+    await _hydrateLocalRecords(
+      description: 'loading persisted reactions at startup',
+      site: LikesRepositoryReportableSites.initializeLoadRecords,
+    );
+    if (!_isCurrentCache(revision)) return;
 
     final pubkey = await _currentUserPubkey();
+    if (!_isCurrentCache(revision)) return;
     if (pubkey != null) {
       _subscribeToReactions(pubkey);
     }
@@ -3708,25 +3942,32 @@ class LikesRepository {
   /// updates the local cache.
   void _subscribeToReactions(String currentUserPubkey) {
     // Use a deterministic subscription ID so we can unsubscribe later
-    _reactionSubscriptionId = scopedSubscriptionId(
+    final subscriptionId = _reactionSubscriptionId = scopedSubscriptionId(
       'likes_repo_reactions',
       currentUserPubkey,
     );
 
-    final eventStream = _nostrClient.subscribe([
-      Filter(
-        authors: [currentUserPubkey],
-        kinds: const [EventKind.reaction],
-        limit: 1,
+    // A pending reopen of an earlier subscription would outlive dispose.
+    unawaited(_reactionSubscription?.cancel());
+    _reactionSubscription = RefusalRetryingSubscription(
+      open: () => _nostrClient.subscribe([
+        Filter(
+          authors: [currentUserPubkey],
+          kinds: const [EventKind.reaction],
+          limit: 1,
+        ),
+      ], subscriptionId: subscriptionId),
+      onEvent: _processIncomingReaction,
+      onRefused: (reasonCategory, retryIn) => Log.warning(
+        'Every relay refused the live reactions subscription '
+        '(reason=$reasonCategory); retrying in ${retryIn.inSeconds}s',
+        name: 'LikesRepository',
       ),
-    ], subscriptionId: _reactionSubscriptionId);
-
-    _reactionSubscription = eventStream.listen(
-      _processIncomingReaction,
-      onError: (Object error) {
-        // Subscription errors are non-fatal; log and continue
-      },
-    );
+      onError: (error) => Log.warning(
+        'Live reactions subscription ended: $error',
+        name: 'LikesRepository',
+      ),
+    )..start();
   }
 
   /// Process an incoming Kind 7 reaction event from the subscription.
@@ -3870,12 +4111,14 @@ class LikesRepository {
   /// cache, but no stream emission is attempted.
   Future<void> clearCache() async {
     await _localStorage?.clearAll();
+    _invalidateLocalReads();
     _likeRecords.clear();
     _likeRecordsByAddressableId.clear();
     _inFlightLikePublishPlaceholders.clear();
     _unlikeRequestedWhilePending.clear();
     _downvoteRecords.clear();
     _downvoteRecordsByAddressableId.clear();
+    _locallyChangedVoteTargets.clear();
     _likeCountCache.clear();
     _likeCountCacheByAddressableId.clear();
     _emitLikedIds();
@@ -3891,6 +4134,7 @@ class LikesRepository {
   /// Should be called when the repository is no longer needed.
   void dispose() {
     _isDisposed = true;
+    _invalidateLocalReads();
     unawaited(_reactionSubscription?.cancel());
     if (_reactionSubscriptionId != null) {
       unawaited(_nostrClient.unsubscribe(_reactionSubscriptionId!));
@@ -3911,26 +4155,81 @@ class LikesRepository {
 
   /// Ensures the repository is initialized with data from storage.
   Future<void> _ensureInitialized() async {
-    if (_isInitialized) return;
+    if (_isInitialized || _isDisposed) return;
+    final revision = _cacheRevision;
+    await _hydrateLocalRecords(
+      description: 'loading persisted reactions',
+      site: LikesRepositoryReportableSites.ensureInitializedLoadRecords,
+    );
+    // Publish paths retain their existing in-memory fallback after a failed
+    // storage read. REST correction can retry the separate local phase later.
+    if (_isCurrentCache(revision)) _isInitialized = true;
+  }
 
-    // Degrade to an in-memory-only cache rather than failing the caller.
-    // Callers are publish paths: an unreadable cache costs a stale
-    // already-liked check, while throwing here costs the Kind 7.
-    final localStorage = _localStorage;
-    if (localStorage != null) {
-      final records = await _bestEffortLocalStorage(
-        localStorage.getAllLikeRecords,
-        description: 'loading persisted reactions',
-        site: LikesRepositoryReportableSites.ensureInitializedLoadRecords,
-      );
-      if (records != null) {
-        records.forEach(_indexLikeRecord);
+  bool _isCurrentCache(int revision) =>
+      !_isDisposed && revision == _cacheRevision;
+
+  Future<bool> _hydrateLocalRecords({
+    required String description,
+    required String site,
+  }) {
+    if (_isDisposed) return Future.value(false);
+    final existing = _localHydration;
+    if (existing != null) return existing.future;
+    final result = Completer<bool>();
+    _localHydration = result;
+    unawaited(
+      _loadLocalRecords(
+        result,
+        _cacheRevision,
+        description: description,
+        site: site,
+      ),
+    );
+    return result.future;
+  }
+
+  Future<void> _loadLocalRecords(
+    Completer<bool> result,
+    int revision, {
+    required String description,
+    required String site,
+  }) async {
+    try {
+      final storage = _localStorage;
+      final records = storage == null
+          ? const <LikeRecord>[]
+          : await _bestEffortLocalStorage(
+              storage.getAllLikeRecords,
+              description: description,
+              site: site,
+            );
+      if (!_isCurrentCache(revision)) return;
+      if (records != null && storage != null) {
+        _indexStoredLikeRecords(records);
         _emitLikedIds();
       }
+      // A failed read is uncertainty, not an empty cache. Retry on a later
+      // correction request while this request uses the aggregate relay path.
+      if (records == null && identical(_localHydration, result)) {
+        _localHydration = null;
+      }
+      if (!result.isCompleted) result.complete(records != null);
+    } on Object catch (error, stackTrace) {
+      if (identical(_localHydration, result)) _localHydration = null;
+      if (!result.isCompleted) result.completeError(error, stackTrace);
     }
-    // Latched on both paths: an unreadable database stays unreadable for the
-    // session, so retrying would re-throw on every call instead of degrading.
-    _isInitialized = true;
+  }
+
+  void _invalidateLocalReads() {
+    _cacheRevision++;
+    final hydration = _localHydration;
+    _localHydration = null;
+    if (hydration != null && !hydration.isCompleted) hydration.complete(false);
+    for (final pending in _pendingVoteCorrections) {
+      if (!pending.isCompleted) pending.complete(_emptyVoteCounts);
+    }
+    _pendingVoteCorrections.clear();
   }
 
   /// Runs a local-storage side effect that must never block a relay publish.

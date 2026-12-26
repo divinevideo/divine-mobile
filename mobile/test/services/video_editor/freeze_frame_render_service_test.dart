@@ -18,6 +18,8 @@ import 'package:pro_image_editor/pro_image_editor.dart'
     show LayerMask, LayerMaskShape;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import '../../helpers/video_editor/pro_video_editor_streams.dart';
+
 class _FakePathProviderPlatform extends Fake
     with MockPlatformInterfaceMixin
     implements PathProviderPlatform {
@@ -140,6 +142,7 @@ void main() {
 
       setUp(() {
         tempDir = Directory.systemTemp.createTempSync('freeze_frame');
+        installMockProVideoEditorStreams();
         originalProVideoEditor = ProVideoEditor.instance;
         originalPathProvider = PathProviderPlatform.instance;
         PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);

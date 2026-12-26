@@ -8,7 +8,7 @@ import 'package:post_live_activity_repository/src/live_activity_registrar.dart';
 import 'package:post_live_activity_repository/src/models/models.dart';
 import 'package:post_live_activity_repository/src/post_live_activity_prefs_keys.dart';
 import 'package:post_live_activity_repository/src/post_live_activity_reportable_sites.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:post_live_activity_repository/src/post_live_activity_settings_store.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 const _logName = 'PostLiveActivityRepository';
@@ -32,12 +32,12 @@ class PostLiveActivityRepository {
   PostLiveActivityRepository({
     required LiveActivityPlatform platform,
     required LiveActivityRegistrar registrar,
-    required SharedPreferences sharedPreferences,
+    required PostLiveActivitySettingsStore settings,
     DateTime Function()? now,
     PostLiveActivityErrorReporter? errorReporter,
   }) : _platform = platform,
        _registrar = registrar,
-       _prefs = sharedPreferences,
+       _settings = settings,
        _now = now ?? DateTime.now,
        _report = errorReporter {
     _events = platform.events.listen(_onEvent);
@@ -55,7 +55,7 @@ class PostLiveActivityRepository {
 
   final LiveActivityPlatform _platform;
   final LiveActivityRegistrar _registrar;
-  final SharedPreferences _prefs;
+  final PostLiveActivitySettingsStore _settings;
   final DateTime Function() _now;
   final PostLiveActivityErrorReporter? _report;
   late final StreamSubscription<LiveActivityPlatformEvent> _events;
@@ -76,19 +76,17 @@ class PostLiveActivityRepository {
 
   /// Whether the in-app toggle is on. On by default.
   bool get isToggleOn =>
-      _prefs.getBool(PostLiveActivityPrefsKeys.enabled) ?? true;
+      _settings.getBool(PostLiveActivityPrefsKeys.enabled) ?? true;
 
   /// Turns the in-app toggle on or off.
   ///
   /// Turning it off ends every running activity, as [endAll] does. Turning
   /// it on starts nothing: the next post starts the next activity.
-  // The interface the settings screen calls; a named flag would read worse.
-  // ignore: avoid_positional_boolean_parameters
   Future<void> setToggleOn(bool on) async {
     // endAll cancels pending starts before its first await, so a start in
     // flight cannot be tracked while the preference is written.
     final ending = on ? null : endAll();
-    await _prefs.setBool(PostLiveActivityPrefsKeys.enabled, on);
+    await _settings.setBool(PostLiveActivityPrefsKeys.enabled, on);
     await ending;
   }
 
@@ -222,6 +220,22 @@ class PostLiveActivityRepository {
     return null;
   }
 
+  /// The address of the post whose activity knows it as [eventId], for a
+  /// caller that has only the id.
+  ///
+  /// Falls back to the platform's list, which knows only the id the post was
+  /// published with. Null when no activity matches or the list fails.
+  Future<String?> coordinateForEvent(String eventId) async {
+    for (final tracked in _byId.values) {
+      if (tracked.postEventIds.contains(eventId)) return tracked.postCoordinate;
+    }
+    final listed = await _list() ?? const <RunningLiveActivity>[];
+    for (final activity in listed) {
+      if (activity.postEventId == eventId) return activity.postCoordinate;
+    }
+    return null;
+  }
+
   /// Re-registers the post at [postCoordinate] with [newEventId] appended
   /// after an edit.
   Future<void> noteEdited({
@@ -337,7 +351,7 @@ class PostLiveActivityRepository {
       final fileName = await _writeThumbnail(await bytes);
       if (pending.cancelled) return;
       final showNote =
-          !(_prefs.getBool(PostLiveActivityPrefsKeys.firstRunNoteShown) ??
+          !(_settings.getBool(PostLiveActivityPrefsKeys.firstRunNoteShown) ??
               false);
       final id = await _serial(
         () => _platform.start(
@@ -369,7 +383,10 @@ class PostLiveActivityRepository {
         name: _logName,
       );
       if (showNote) {
-        await _prefs.setBool(PostLiveActivityPrefsKeys.firstRunNoteShown, true);
+        await _settings.setBool(
+          PostLiveActivityPrefsKeys.firstRunNoteShown,
+          true,
+        );
       }
     } on Object catch (error, stack) {
       Log.warning(

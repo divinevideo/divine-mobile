@@ -3,21 +3,31 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show
+        CompleteParameters,
+        ExportedLayer,
+        WidgetLayer,
+        WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 import '../../mocks/mock_path_provider_platform.dart';
@@ -174,6 +184,28 @@ class _RecordingCrashReporter implements CrashReporter {
   }
 }
 
+/// Records which steps a render timed, in order, and the output it reported.
+class _RecordingGenerationRecorder implements VideoGenerationRecorder {
+  final phases = <VideoGenerationPhase>[];
+  final outputs = <({Duration duration, int width, int height, int? bytes})>[];
+
+  @override
+  Future<T> time<T>(VideoGenerationPhase phase, Future<T> Function() body) {
+    phases.add(phase);
+    return body();
+  }
+
+  @override
+  void recordOutput({
+    required Duration duration,
+    required int width,
+    required int height,
+    int? bytes,
+  }) => outputs.add(
+    (duration: duration, width: width, height: height, bytes: bytes),
+  );
+}
+
 Future<void> _flushStreamEvents() => pumpEventQueue();
 
 DivineVideoClip _createClip(int index) {
@@ -244,6 +276,88 @@ void main() {
       VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
       await proVideoEditor.dispose();
       ProVideoEditor.instance = originalProVideoEditor;
+    });
+
+    test('signs the export against the clips it shows', () async {
+      List<C2paEditSource>? signedFrom;
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/rendered-cut.mp4';
+      NativeProofModeService.proofFileOverride =
+          (
+            videoFile, {
+            required enableAdvancedCawgEmbedding,
+            creatorBindingAssertion,
+            cawgIdentityAssertion,
+            verifiedIdentityBundle,
+            clips,
+            editorStateHistory,
+            derivedFrom,
+          }) async {
+            signedFrom = derivedFrom;
+            return const model.NativeProofData(videoHash: 'rendered');
+          };
+
+      // The third clip starts at 8 s, after the export stops at 6.3 s.
+      await VideoEditorRenderService.renderVideoToClip(
+        clips: [
+          for (var i = 0; i < 3; i++)
+            _createClip(i).copyWith(duration: const Duration(seconds: 4)),
+        ],
+        editorStateHistory: const {},
+        taskId: 'cut-export',
+      );
+
+      expect(signedFrom, [
+        for (var i = 0; i < 2; i++)
+          C2paEditSource(path: '${Directory.systemTemp.path}/clip-$i.mp4'),
+      ]);
+    });
+
+    test('signs a 60s export against all of its clips', () async {
+      List<C2paEditSource>? signedFrom;
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/rendered-cut.mp4';
+      NativeProofModeService.proofFileOverride =
+          (
+            videoFile, {
+            required enableAdvancedCawgEmbedding,
+            creatorBindingAssertion,
+            cawgIdentityAssertion,
+            verifiedIdentityBundle,
+            clips,
+            editorStateHistory,
+            derivedFrom,
+          }) async {
+            signedFrom = derivedFrom;
+            return const model.NativeProofData(videoHash: 'rendered');
+          };
+
+      await VideoEditorRenderService.renderVideoToClip(
+        clips: [
+          for (var i = 0; i < 3; i++)
+            _createClip(i).copyWith(duration: const Duration(seconds: 4)),
+        ],
+        editorStateHistory: const {},
+        taskId: 'series-export',
+        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+      );
+
+      expect(signedFrom, [
+        for (var i = 0; i < 3; i++)
+          C2paEditSource(path: '${Directory.systemTemp.path}/clip-$i.mp4'),
+      ]);
     });
 
     test(
@@ -549,6 +663,301 @@ void main() {
       await secondCancellation;
       expect(VideoEditorRenderService.activeNativeTaskIdsForTesting, isEmpty);
     });
+  });
+
+  group('VideoEditorRenderService video_generation recorder', () {
+    late ProVideoEditor originalProVideoEditor;
+    late _ProgressProVideoEditor proVideoEditor;
+    late _RecordingGenerationRecorder recorder;
+
+    setUp(() {
+      originalProVideoEditor = ProVideoEditor.instance;
+      proVideoEditor = _ProgressProVideoEditor();
+      ProVideoEditor.instance = proVideoEditor;
+      StopMotionRenderService.probeDurationOverride = (_) async => null;
+      StopMotionRenderService.assembleOverride = ({
+        required frames,
+        required aspectRatio,
+        frameRate = StopMotionRenderService.defaultFrameRate,
+        String? taskId,
+      }) async => '${Directory.systemTemp.path}/assembled-$taskId.mp4';
+      NativeProofModeService.proofFileOverride = (
+        File videoFile, {
+        required bool enableAdvancedCawgEmbedding,
+        creatorBindingAssertion,
+        cawgIdentityAssertion,
+        verifiedIdentityBundle,
+        clips,
+        editorStateHistory,
+        derivedFrom,
+      }) async => const model.NativeProofData(videoHash: 'proof');
+      VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
+      recorder = _RecordingGenerationRecorder();
+    });
+
+    tearDown(() async {
+      VideoEditorRenderService.renderVideoOverride = null;
+      NativeProofModeService.proofFileOverride = null;
+      StopMotionRenderService.assembleOverride = null;
+      StopMotionRenderService.probeDurationOverride = null;
+      VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
+      await proVideoEditor.dispose();
+      ProVideoEditor.instance = originalProVideoEditor;
+    });
+
+    void renderTo(String? outputPath) {
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => outputPath;
+    }
+
+    DivineVideoClip stopMotionClip(String id) => DivineVideoClip(
+      id: id,
+      stopMotionFrames: const [
+        StopMotionClipFrame(
+          path: '/frames/f0.jpg',
+          duration: Duration(milliseconds: 83),
+        ),
+      ],
+      duration: const Duration(milliseconds: 83),
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+    );
+
+    test(
+      'times each step of a render in order and records its output',
+      () async {
+        renderTo('${Directory.systemTemp.path}/recorded-render.mp4');
+
+        await VideoEditorRenderService.renderVideoToClip(
+          clips: [_createClip(0), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'recorded-render',
+          recorder: recorder,
+        );
+
+        expect(recorder.phases, [
+          VideoGenerationPhase.render,
+          VideoGenerationPhase.metadata,
+          VideoGenerationPhase.proof,
+          VideoGenerationPhase.cover,
+        ]);
+        // The metadata the fake editor reports for every output.
+        expect(recorder.outputs, [
+          (
+            duration: const Duration(seconds: 6),
+            width: 1080,
+            height: 1920,
+            // The render override never writes the file.
+            bytes: null,
+          ),
+        ]);
+      },
+    );
+
+    test('times the assembly of every stop-motion clip', () async {
+      renderTo('${Directory.systemTemp.path}/recorded-stop-motion.mp4');
+
+      await VideoEditorRenderService.renderVideoToClip(
+        clips: [stopMotionClip('sm-0'), _createClip(1), stopMotionClip('sm-2')],
+        editorStateHistory: const {},
+        taskId: 'recorded-stop-motion',
+        recorder: recorder,
+      );
+
+      expect(recorder.phases, [
+        VideoGenerationPhase.assembly,
+        VideoGenerationPhase.assembly,
+        VideoGenerationPhase.render,
+        VideoGenerationPhase.metadata,
+        VideoGenerationPhase.proof,
+        VideoGenerationPhase.cover,
+      ]);
+    });
+
+    test('stops after the step that failed and records no output', () async {
+      renderTo(null);
+
+      await expectLater(
+        VideoEditorRenderService.renderVideoToClip(
+          clips: [_createClip(0)],
+          editorStateHistory: const {},
+          taskId: 'recorded-failure',
+          recorder: recorder,
+        ),
+        throwsA(
+          isA<VideoRenderFailedException>().having(
+            (e) => e.reason,
+            'reason',
+            VideoRenderFailureReason.nativeRender,
+          ),
+        ),
+      );
+
+      expect(recorder.phases, [VideoGenerationPhase.render]);
+      expect(recorder.outputs, isEmpty);
+    });
+  });
+
+  group('VideoEditorRenderService renderVideoToClip result', () {
+    late ProVideoEditor originalProVideoEditor;
+    late _ProgressProVideoEditor proVideoEditor;
+
+    setUp(() {
+      originalProVideoEditor = ProVideoEditor.instance;
+      proVideoEditor = _ProgressProVideoEditor();
+      ProVideoEditor.instance = proVideoEditor;
+      NativeProofModeService.proofFileOverride = (
+        File videoFile, {
+        required bool enableAdvancedCawgEmbedding,
+        creatorBindingAssertion,
+        cawgIdentityAssertion,
+        verifiedIdentityBundle,
+        clips,
+        editorStateHistory,
+        derivedFrom,
+      }) async => const model.NativeProofData(videoHash: 'proof');
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/final-render.mp4';
+      VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
+    });
+
+    tearDown(() async {
+      VideoEditorRenderService.renderVideoOverride = null;
+      NativeProofModeService.proofFileOverride = null;
+      VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
+      await proVideoEditor.dispose();
+      ProVideoEditor.instance = originalProVideoEditor;
+    });
+
+    test(
+      'marks the render when a clip has flashing effects baked in',
+      () async {
+        final (marked, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [
+            _createClip(0),
+            _createClip(1).copyWith(hasBakedFlashingEffects: true),
+          ],
+          editorStateHistory: const {},
+          taskId: 'final-render-marked',
+        );
+        final (unmarked, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [_createClip(0), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'final-render-unmarked',
+        );
+
+        expect(marked.hasBakedFlashingEffects, isTrue);
+        expect(unmarked.hasBakedFlashingEffects, isFalse);
+      },
+    );
+
+    test(
+      'marks the render when it shows a flash transition',
+      () async {
+        DivineVideoClip into(ClipTransitionType type) =>
+            _createClip(0).copyWith(
+              transition: ClipTransition(
+                type: type,
+                duration: const Duration(milliseconds: 300),
+              ),
+            );
+        final (flashed, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [into(ClipTransitionType.flash), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'final-render-flash-transition',
+        );
+        final (dissolved, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [into(ClipTransitionType.dissolve), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'final-render-dissolve-transition',
+        );
+
+        expect(flashed.hasBakedFlashingEffects, isTrue);
+        expect(dissolved.hasBakedFlashingEffects, isFalse);
+      },
+    );
+  });
+
+  group('final render detached video warnings', () {
+    late ProVideoEditor original;
+    late _ProgressProVideoEditor editor;
+    setUp(() {
+      original = ProVideoEditor.instance;
+      editor = _ProgressProVideoEditor();
+      ProVideoEditor.instance = editor;
+      NativeProofModeService.proofFileOverride = (
+        videoFile, {
+        required enableAdvancedCawgEmbedding,
+        creatorBindingAssertion,
+        cawgIdentityAssertion,
+        verifiedIdentityBundle,
+        clips,
+        editorStateHistory,
+        derivedFrom,
+      }) async => const model.NativeProofData(videoHash: 'proof');
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/detached-render.mp4';
+    });
+    tearDown(() async {
+      VideoEditorRenderService.renderVideoOverride = null;
+      NativeProofModeService.proofFileOverride = null;
+      await editor.dispose();
+      ProVideoEditor.instance = original;
+    });
+    for (final marked in [true, false]) {
+      test(
+        'propagates detached video mark $marked to the final output',
+        () async {
+          final meta = DetachedClipLayerData(
+            clip: _createClip(1).copyWith(hasBakedFlashingEffects: marked),
+            layerId: 'detached-1',
+          ).toMeta();
+          final parameters = CompleteParameters.fromMap(const {}).copyWith(
+            bodySize: const Size(100, 200),
+            capturedLayers: [
+              ExportedLayer(
+                layer: WidgetLayer(
+                  widget: const SizedBox.shrink(),
+                  meta: meta,
+                  exportConfigs: WidgetLayerExportConfigs(
+                    id: 'detached-1',
+                    meta: meta,
+                  ),
+                ),
+                bytes: Uint8List(0),
+                logicalSize: const Size(10, 10),
+              ),
+            ],
+          );
+          final (result, _) = await VideoEditorRenderService.renderVideoToClip(
+            clips: [_createClip(0)],
+            editorStateHistory: const {},
+            parameters: parameters,
+            taskId: 'detached-final-$marked',
+          );
+          expect(result.hasBakedFlashingEffects, marked);
+        },
+      );
+    }
   });
 
   group('VideoEditorRenderService limitClipDuration', () {

@@ -7,7 +7,7 @@ import '../../helpers/accessibility_guidelines.dart';
 void main() {
   group(DivineAuthTextField, () {
     Widget buildTestWidget({
-      String label = 'Test Label',
+      String? label = 'Test Label',
       TextEditingController? controller,
       FocusNode? focusNode,
       bool readOnly = false,
@@ -19,6 +19,7 @@ void main() {
       ValueChanged<String>? onSubmitted,
       VoidCallback? onTap,
       String? errorText,
+      String? hintText,
       FormFieldValidator<String>? validator,
     }) {
       return MaterialApp(
@@ -40,6 +41,7 @@ void main() {
                 onSubmitted: onSubmitted,
                 onTap: onTap,
                 errorText: errorText,
+                hintText: hintText,
                 validator: validator,
               ),
             ),
@@ -75,6 +77,36 @@ void main() {
         );
 
         expect(find.text('Username'), findsOneWidget);
+      });
+
+      testWidgets('takes a fill color until it has an error', (tester) async {
+        Future<Color?> fillWith({String? errorText}) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: Scaffold(
+                body: DivineAuthTextField(
+                  label: 'Link',
+                  fillColor: VineTheme.containerLow,
+                  errorText: errorText,
+                ),
+              ),
+            ),
+          );
+          final container = tester.widget<Container>(
+            find.ancestor(
+              of: find.byType(TextField),
+              matching: find.byType(Container),
+            ),
+          );
+          return (container.decoration! as BoxDecoration).color;
+        }
+
+        expect(await fillWith(), VineTheme.containerLow);
+        expect(
+          await fillWith(errorText: 'Wrong link'),
+          isNot(VineTheme.containerLow),
+        );
       });
 
       testWidgets('renders with container styling', (
@@ -906,30 +938,97 @@ void main() {
       expect(decorator.decoration.hintText, isNull);
     });
 
-    testWidgets('shows the hint once the label has floated', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: DivineAuthTextField(
-              label: 'Address',
-              hintText: 'you@example.com',
-            ),
-          ),
-        ),
-      );
+    group('hint', () {
+      const hint = 'you@example.com';
 
-      // Unfocused and empty: the label still occupies the field, so the hint
-      // is laid out but transparent.
-      expect(find.text('you@example.com'), findsOneWidget);
+      // Semantics leave out a hint that Material has faded out but keeps in the
+      // tree. They also miss one that is drawn but hidden from screen readers,
+      // so the checks that the hint is gone at rest use find.text.
+      Finder visibleHint() => find.bySemanticsLabel(RegExp(hint));
 
-      await tester.tap(find.byType(TextFormField));
-      await tester.pumpAndSettle();
+      testWidgets('is hidden while the label rests in the empty field', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(hintText: hint));
 
-      expect(find.text('you@example.com'), findsOneWidget);
-      final decorator = tester.widget<InputDecorator>(
-        find.byType(InputDecorator),
-      );
-      expect(decorator.decoration.hintText, 'you@example.com');
+        expect(find.text('Test Label'), findsOneWidget);
+        expect(find.text(hint), findsNothing);
+      });
+
+      testWidgets('shows below the label once focused', (tester) async {
+        await tester.pumpWidget(buildTestWidget(hintText: hint));
+
+        await tester.tap(find.byType(TextFormField));
+        await tester.pumpAndSettle();
+
+        expect(visibleHint(), findsOneWidget);
+        expect(
+          tester.getRect(find.text(hint)).top,
+          greaterThanOrEqualTo(tester.getRect(find.text('Test Label')).bottom),
+        );
+      });
+
+      testWidgets('is hidden again when the empty field loses focus', (
+        tester,
+      ) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await tester.pumpWidget(
+          buildTestWidget(focusNode: focusNode, hintText: hint),
+        );
+
+        focusNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(visibleHint(), findsOneWidget);
+
+        focusNode.unfocus();
+        await tester.pumpAndSettle();
+        expect(find.text(hint), findsNothing);
+      });
+
+      testWidgets('gives way to typed text', (tester) async {
+        await tester.pumpWidget(buildTestWidget(hintText: hint));
+
+        await tester.tap(find.byType(TextFormField));
+        await tester.pumpAndSettle();
+        expect(visibleHint(), findsOneWidget);
+
+        await tester.enterText(find.byType(TextFormField), 'sam');
+        await tester.pumpAndSettle();
+        expect(visibleHint(), findsNothing);
+      });
+
+      testWidgets('comes back when the text is deleted, until focus is lost', (
+        tester,
+      ) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await tester.pumpWidget(
+          buildTestWidget(focusNode: focusNode, hintText: hint),
+        );
+
+        await tester.enterText(find.byType(TextFormField), 'sam');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField), '');
+        await tester.pumpAndSettle();
+        expect(visibleHint(), findsOneWidget);
+
+        focusNode.unfocus();
+        await tester.pumpAndSettle();
+        expect(find.text(hint), findsNothing);
+      });
+
+      testWidgets('shows at rest when there is no label', (tester) async {
+        await tester.pumpWidget(buildTestWidget(label: null, hintText: hint));
+
+        expect(visibleHint(), findsOneWidget);
+      });
+
+      testWidgets('shows at rest when the label is empty', (tester) async {
+        await tester.pumpWidget(buildTestWidget(label: '', hintText: hint));
+
+        expect(visibleHint(), findsOneWidget);
+      });
     });
   });
 }

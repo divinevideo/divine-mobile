@@ -4,7 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart'
-    show LocalizedText, StickerData, StickerPackData;
+    show LocalizedText, StickerAnimation, StickerData, StickerPackData;
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -41,6 +41,20 @@ void main() {
       expect(layerMergeKindOf(drawing()), LayerMergeKind.drawing);
       expect(layerMergeKindOf(sticker()..mask = mask), isNull);
       expect(layerMergeKindOf(drawing()..mask = mask), isNull);
+    });
+
+    test('leaves out an animated sticker, which a combined one would stop '
+        'moving', () {
+      final animated = WidgetLayer(
+        widget: const SizedBox(),
+        meta: StickerData.fromJson(sticker().meta!)
+            .copyWith(
+              animation: const StickerAnimation(width: 512, height: 256),
+            )
+            .toJson(),
+      );
+
+      expect(layerMergeKindOf(animated), isNull);
     });
 
     test('leaves out a blended sticker or drawing, which blends with the video '

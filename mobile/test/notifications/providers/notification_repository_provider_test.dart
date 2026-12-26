@@ -29,6 +29,7 @@ import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/account_state_write_barrier.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -46,6 +47,11 @@ class _MockCacheDao extends Mock implements CacheDao {}
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 class _MockNip98AuthService extends Mock implements Nip98AuthService {}
+
+class _FakeNip98Token extends Fake implements Nip98Token {
+  @override
+  String get authorizationHeader => 'Nostr test-token';
+}
 
 class _MockAppDatabase extends Mock implements AppDatabase {}
 
@@ -94,6 +100,10 @@ class _HeldProviderReadStateDao extends AccountSyncDao {
 }
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(HttpMethod.get);
+  });
+
   group('notificationRepositoryProvider', () {
     late SharedPreferences preferences;
     setUp(() async {
@@ -174,6 +184,15 @@ void main() {
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(ownerPubkey);
 
+      final nip98AuthService = _MockNip98AuthService();
+      when(
+        () => nip98AuthService.createAuthToken(
+          url: any(named: 'url'),
+          method: any(named: 'method'),
+          payload: any(named: 'payload'),
+        ),
+      ).thenAnswer((_) async => _FakeNip98Token());
+
       final container = ProviderContainer(
         overrides: [
           chatMentionRepositoryProvider.overrideWithValue(mentions),
@@ -190,7 +209,7 @@ void main() {
           ),
           nostrServiceProvider.overrideWithValue(nostrClient),
           profileRepositoryProvider.overrideWithValue(profileRepository),
-          nip98AuthServiceProvider.overrideWithValue(_MockNip98AuthService()),
+          nip98AuthServiceProvider.overrideWithValue(nip98AuthService),
           databaseProvider.overrideWithValue(database),
           authServiceProvider.overrideWithValue(authService),
           contentBlocklistRepositoryProvider.overrideWithValue(
@@ -200,6 +219,10 @@ void main() {
             _MockContentPolicyEngine(),
           ),
           appVersionProvider.overrideWithValue('1.0.0'),
+          // Built inside each test's http.runWithClient, like http.Client().
+          instrumentedHttpClientFactoryProvider.overrideWithValue(
+            http.Client.new,
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -334,5 +357,66 @@ void main() {
         expect(client.sends, equals(1));
       });
     });
+
+    test(
+      'signs only inbox requests when both clients use the API host',
+      () async {
+        final requests = <http.BaseRequest>[];
+        final recordingClient = MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.contains('/notifications')) {
+            return http.Response(
+              jsonEncode({
+                'notifications': <Object>[],
+                'unread_count': 0,
+                'has_more': false,
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('', 404);
+        });
+
+        final container = createContainer();
+        final repository = http.runWithClient(
+          () => container.read(notificationRepositoryProvider)!,
+          () => recordingClient,
+        );
+        // Let cached-placeholder enrichment request video stats.
+        await pumpEventQueue();
+        // Trigger a notifications REST request.
+        await repository.refresh();
+
+        final apiBaseUrl = EnvironmentConfig.production.apiBaseUrl;
+        final statsRequests = requests
+            .where((request) => request.url.path.startsWith('/api/videos/'))
+            .toList();
+        expect(
+          statsRequests.map((request) => request.url.toString()),
+          equals(['$apiBaseUrl/api/videos/$videoEventId/stats']),
+          reason: 'Public video metadata lookups go to apiBaseUrl only.',
+        );
+        expect(
+          statsRequests.single.headers.keys.map((key) => key.toLowerCase()),
+          isNot(contains('authorization')),
+          reason: 'Public video metadata lookups carry no NIP-98 header.',
+        );
+        final inbox = requests.singleWhere(
+          (request) =>
+              request.url.path == '/api/users/$ownerPubkey/notifications',
+        );
+        expect(inbox.url.origin, apiBaseUrl);
+        expect(inbox.headers['Authorization'], 'Nostr test-token');
+        verify(
+          () => container
+              .read(nip98AuthServiceProvider)
+              .createAuthToken(
+                url: inbox.url.toString(),
+                method: HttpMethod.get,
+              ),
+        ).called(1);
+      },
+    );
   });
 }

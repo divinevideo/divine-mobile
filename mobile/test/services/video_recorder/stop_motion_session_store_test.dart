@@ -10,6 +10,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/services/video_recorder/stop_motion_session_store.dart';
 
@@ -383,6 +384,42 @@ void main() {
           ),
         ).called(1);
         verifyNever(() => clipManager.replaceClips(any()));
+      });
+
+      test('hands the look the stills were shot with to their clip', () {
+        const look = CaptureLook(saturation: -0.2);
+        when(
+          () => clipManager.addStopMotionClip(
+            id: any(named: 'id'),
+            frames: any(named: 'frames'),
+            originalAspectRatio: any(named: 'originalAspectRatio'),
+            targetAspectRatio: any(named: 'targetAspectRatio'),
+            duration: any(named: 'duration'),
+            thumbnailPath: any(named: 'thumbnailPath'),
+            lensMetadata: any(named: 'lensMetadata'),
+            captureLook: any(named: 'captureLook'),
+          ),
+        ).thenAnswer((_) => compositionClip('clip_sm_a', const []));
+        when(() => clipManager.clips).thenReturn(const []);
+
+        store.ingest(
+          [frameA],
+          aspectRatio: model.AspectRatio.square,
+          captureLook: look,
+        );
+
+        verify(
+          () => clipManager.addStopMotionClip(
+            id: 'clip_sm_a',
+            frames: any(named: 'frames'),
+            originalAspectRatio: any(named: 'originalAspectRatio'),
+            targetAspectRatio: any(named: 'targetAspectRatio'),
+            duration: any(named: 'duration'),
+            thumbnailPath: any(named: 'thumbnailPath'),
+            lensMetadata: any(named: 'lensMetadata'),
+            captureLook: look,
+          ),
+        ).called(1);
       });
 
       test('adds a clip of its own for the editor to splice in', () {

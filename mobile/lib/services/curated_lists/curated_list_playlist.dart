@@ -1,9 +1,56 @@
-// ABOUTME: Applies playlist ordering through the curated-list mutation boundary.
-// ABOUTME: Keeps manual validation and playback order modes together.
+// ABOUTME: Applies playlist ordering and removals through the curated-list
+// ABOUTME: mutation boundary, with manual validation and play order modes.
 
 part of '../curated_list_service.dart';
 
 extension _CuratedListPlaylist on CuratedListService {
+  Future<bool> _removeVideoFromList(
+    String listId,
+    String videoEventId, {
+    bool queued = true,
+  }) async {
+    try {
+      final listIndex = _listIndex(listId);
+      if (listIndex == -1) {
+        Log.warning(
+          'List not found: $listId',
+          name: 'CuratedListService',
+          category: LogCategory.system,
+        );
+        return false;
+      }
+
+      final list = _lists[listIndex];
+      final updatedVideoIds = list.videoEventIds
+          .where((id) => id != videoEventId)
+          .toList();
+
+      final updatedList = list.copyWith(
+        videoEventIds: updatedVideoIds,
+        updatedAt: clock.now(),
+      );
+
+      if (!await _commitListMutation(updatedList, queueUnsent: queued)) {
+        return false;
+      }
+
+      Log.debug(
+        '➖ Removed video from list "${list.name}": $videoEventId',
+        name: 'CuratedListService',
+        category: LogCategory.system,
+      );
+
+      return true;
+    } catch (e) {
+      Log.error(
+        'Failed to remove video from list: $e',
+        name: 'CuratedListService',
+        category: LogCategory.system,
+      );
+      return false;
+    }
+  }
+
   Future<bool> _reorderVideos(String listId, List<String> newOrder) async {
     try {
       final listIndex = _listIndex(listId);
@@ -60,6 +107,9 @@ extension _CuratedListPlaylist on CuratedListService {
   List<String> _getOrderedVideoIds(String listId) {
     final list = getListById(listId);
     if (list == null) return [];
+    // Series always play in creator order regardless of playOrder, while
+    // keeping raw list positions intact for shared/chip index lookups.
+    if (list.isSeries) return list.videoEventIds;
 
     switch (list.playOrder) {
       case PlayOrder.chronological:

@@ -25,9 +25,12 @@ String canonicalProfileFeedVideoKey(VideoEvent video) =>
 /// (`primary ?? secondary`); list fields take primary-if-non-empty; every
 /// engagement counter takes the per-counter max ([mergeNullableEngagementMax]);
 /// raw tags merge primary-wins except `views` and `unique_viewers`, which take
-/// the higher parsed count ([mergeVideoRawTagsPrimaryWins]). When neither copy
-/// carries a `publishedAt`, the merged `createdAt`/`timestamp` preserve the
-/// older value so re-merging is stable.
+/// the higher parsed count ([mergeVideoRawTagsPrimaryWins]); the backend's
+/// answer about the proof survives from either copy ([mergeProofSummary]), and
+/// its match in the Vine archive from either copy of the same event
+/// ([mergeArchiveAnswer]).
+/// When neither copy carries a `publishedAt`, the merged
+/// `createdAt`/`timestamp` preserve the older value so re-merging is stable.
 VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
   final incomingIsNewer =
       incoming.nostrCreatedAt > existing.nostrCreatedAt ||
@@ -42,8 +45,9 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
       secondary.publishedAt != null && secondary.publishedAt!.isNotEmpty;
   final preserveOriginalTimestamp =
       !primaryHasPublishedAt && !secondaryHasPublishedAt;
+  final eventMetadata = mergeProfileVideoEventMetadata(primary, secondary);
 
-  return primary.copyWith(
+  return mergeArchiveAnswer(primary, secondary).copyWith(
     createdAt: preserveOriginalTimestamp
         ? math.min(primary.createdAt, secondary.createdAt)
         : primary.createdAt,
@@ -56,6 +60,7 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
         ? primary.publishedAt
         : secondary.publishedAt,
     rawTags: mergeVideoRawTagsPrimaryWins(primary.rawTags, secondary.rawTags),
+    proofSummary: mergeProofSummary(primary, secondary),
     contentWarningLabels: primary.contentWarningLabels.isNotEmpty
         ? primary.contentWarningLabels
         : secondary.contentWarningLabels,
@@ -78,6 +83,10 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
     originalLoops: mergeNullableEngagementMax(
       primary.originalLoops,
       secondary.originalLoops,
+    ),
+    liveLoops: mergeNullableEngagementMax(
+      primary.liveLoops,
+      secondary.liveLoops,
     ),
     originalLikes: mergeNullableEngagementMax(
       primary.originalLikes,
@@ -108,15 +117,14 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
                 primary.textTrackRefs.isNotEmpty
             ? null
             : secondary.textTrackContent),
-    nostrEventTags: primary.nostrEventTags.isNotEmpty
-        ? primary.nostrEventTags
-        : secondary.nostrEventTags,
+    nostrEventTags: eventMetadata.tags,
     linkUrls: primary.linkUrls.isNotEmpty
         ? primary.linkUrls
         : secondary.linkUrls,
     stickerRegions: primary.stickerRegions.isNotEmpty
         ? primary.stickerRegions
         : secondary.stickerRegions,
+    seriesCoordinate: eventMetadata.seriesCoordinate,
     authorName: primary.authorName ?? secondary.authorName,
     authorAvatar: primary.authorAvatar ?? secondary.authorAvatar,
     nostrLikeCount: mergeNullableEngagementMax(
@@ -131,6 +139,34 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
       primary.nostrRepostCount,
       secondary.nostrRepostCount,
     ),
+  );
+}
+
+/// Selects tags and series for the primary copy in a profile feed merge.
+///
+/// Series membership belongs to the signed revision. Drop series tags when
+/// borrowing other metadata across revisions so `copyWith` cannot parse an
+/// old series back into the current revision.
+({List<List<String>> tags, String? seriesCoordinate})
+mergeProfileVideoEventMetadata(VideoEvent primary, VideoEvent secondary) {
+  final sameEvent = primary.id == secondary.id;
+  final primaryTags = primary.nostrEventTags;
+  final secondaryTags = secondary.nostrEventTags;
+  return (
+    tags: primaryTags.isNotEmpty
+        ? primaryTags
+        : sameEvent
+        ? secondaryTags
+        : [
+            for (final tag in secondaryTags)
+              if (tag.length < 4 ||
+                  tag[0] != 'a' ||
+                  tag[3] != videoSeriesTagMarker)
+                tag,
+          ],
+    seriesCoordinate:
+        primary.seriesCoordinate ??
+        (sameEvent ? secondary.seriesCoordinate : null),
   );
 }
 

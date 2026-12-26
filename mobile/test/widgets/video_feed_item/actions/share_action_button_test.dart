@@ -5,8 +5,12 @@
 import 'dart:async';
 
 import 'package:analytics/analytics.dart';
+import 'package:bloc_test/bloc_test.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,12 +21,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
 import 'package:openvine/blocs/share_sheet/share_sheet_bloc.dart';
 import 'package:openvine/blocs/video_content_actions/video_content_actions_bloc.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_cubit.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_state.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -32,32 +38,50 @@ import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
+import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
+import 'package:openvine/providers/watermark_download_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
+import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/instagram_story_share_service.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
 import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/services/video_sharing_service.dart';
+import 'package:openvine/services/watermark_download_service.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
+import 'package:openvine/widgets/find_people_sheet.dart';
+import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/actions/share_action_button.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../helpers/go_router.dart';
+import '../../../helpers/late_signer_quests.dart';
 import '../../../helpers/recording_consumption_analytics.dart';
 import '../../../helpers/retired_key_custody.dart';
 import '../../../helpers/scroll.dart';
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
+
+class _MockDmRepository extends Mock implements DmRepository {}
+
+class _MockEmailConfirmationCubit extends MockCubit<EmailConfirmationState>
+    implements EmailConfirmationCubit {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -66,7 +90,11 @@ class _MockRankingSignalsLoader extends Mock
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
-class _MockVideoSharingService extends Mock implements VideoSharingService {}
+class _MockVideoSharingService extends Mock implements VideoSharingService {
+  // Widget fixtures supply already-resolved recents through the snapshot.
+  @override
+  Future<void> warmRecents(String owner) async {}
+}
 
 class _MockVideoClipImportService extends Mock
     implements VideoClipImportService {}
@@ -98,6 +126,12 @@ class _FakeCuratedListsState extends CuratedListsState {
 
 class _FakeVideoEvent extends Fake implements VideoEvent {}
 
+class _MockInstagramStoryShareService extends Mock
+    implements InstagramStoryShareService {}
+
+class _MockWatermarkDownloadService extends Mock
+    implements WatermarkDownloadService {}
+
 class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
   _RecordingAnalyticsSink({this.pending});
 
@@ -127,8 +161,7 @@ void main() {
   });
 
   group(ShareActionButton, () {
-    const ownPubkey =
-        'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+    final ownPubkey = testPubkeyFromSeed(70);
 
     late VideoEvent testVideo;
     late _MockFollowRepository mockFollowRepository;
@@ -193,69 +226,76 @@ void main() {
       );
     });
 
-    testWidgets('delayed double copy does not pop source', (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-      final pending = Completer<String>();
-      when(() => mockVideoSharingService.generateShareUrl(any()))
-          .thenReturn('https://divine.video/video/synthetic');
-      when(() => mockVideoSharingService.shortenExternalUrl(any()))
-          .thenAnswer((_) => pending.future);
-      final router = GoRouter(
-        initialLocation: '/source',
-        routes: [
-          GoRoute(
-            path: '/source',
-            builder: (_, _) => const Scaffold(body: Text('origin')),
-          ),
-          GoRoute(
-            path: '/video',
-            builder: (_, _) =>
-                Scaffold(body: ShareActionButton(video: testVideo)),
-          ),
-        ],
-      );
-      await tester.pumpWidget(
-        testProviderScope(
-          additionalOverrides: [
-            userRankingSignalsLoaderProvider.overrideWithValue(
-              mockRankingSignalsLoader,
+    testWidgets(
+      'two pending copies preserve the source',
+      (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final pending = Completer<String>();
+        when(() => mockVideoSharingService.generateShareUrl(any()))
+            .thenReturn('https://divine.video/video/synthetic');
+        when(() => mockVideoSharingService.shortenExternalUrl(any()))
+            .thenAnswer((_) => pending.future);
+        final router = GoRouter(
+          initialLocation: '/source',
+          routes: [
+            GoRoute(
+              path: '/source',
+              builder: (_, _) => const Scaffold(body: Text('origin')),
             ),
-            videoSharingServiceProvider.overrideWith(
-              (ref) => mockVideoSharingService,
+            GoRoute(
+              path: '/video',
+              builder: (_, _) =>
+                  Scaffold(body: ShareActionButton(video: testVideo)),
             ),
           ],
-          mockAuthService: createMockAuthService(),
-          mockProfileRepository: mockProfileRepository,
-          child: MaterialApp.router(
-            routerConfig: router,
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
+        );
+        await tester.pumpWidget(
+          testProviderScope(
+            additionalOverrides: [
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                mockRankingSignalsLoader,
+              ),
+              videoSharingServiceProvider.overrideWith(
+                (ref) => mockVideoSharingService,
+              ),
+            ],
+            mockAuthService: createMockAuthService(),
+            mockProfileRepository: mockProfileRepository,
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      unawaited(router.push<void>('/video'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(ShareActionButton));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.shareSheetCopy));
-      await tester.pump();
-      await tester.tap(find.text(l10n.shareSheetCopy));
-      await tester.pump();
-      pending.complete('https://divine.video/l/Abc12345');
-      await tester.pumpAndSettle();
-      final sourcePresent = find
-          .byType(ShareActionButton)
-          .evaluate()
-          .isNotEmpty;
-      await tester.pumpWidget(const SizedBox());
-      router.dispose();
-      expect(
-        sourcePresent,
-        isTrue,
-        reason: 'double Copy must only dismiss the share sheet',
-      );
-    });
+        );
+        await tester.pumpAndSettle();
+        unawaited(router.push<void>('/video'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+        verifyNever(() => mockVideoSharingService.shortenExternalUrl(any()));
+        await tester.tap(find.text(l10n.shareSheetCopy));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.shareSheetCopy), findsNothing);
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.shareSheetCopy));
+        await tester.pump();
+        pending.complete('https://divine.video/l/Abc12345');
+        await tester.pumpAndSettle();
+        final sourcePresent = find
+            .byType(ShareActionButton)
+            .evaluate()
+            .isNotEmpty;
+        await tester.pumpWidget(const SizedBox());
+        router.dispose();
+        expect(
+          sourcePresent,
+          isTrue,
+          reason: 'double Copy must only dismiss the share sheet',
+        );
+      },
+    );
 
     testWidgets('copy completion after dismissal does not pop source', (
       tester,
@@ -305,9 +345,9 @@ void main() {
       await tester.tap(find.byType(ShareActionButton));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.shareSheetCopy));
-      await tester.pump();
-      router.pop();
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.shareSheetCopy), findsNothing);
+      verify(() => mockVideoSharingService.shortenExternalUrl(any())).called(1);
       pending.complete('https://divine.video/l/Abc12345');
       await tester.pumpAndSettle();
       final sourcePresent = find
@@ -395,46 +435,45 @@ void main() {
     });
 
     group('share menu', () {
-      testWidgets('records governed share intent without blocking the sheet', (
-        tester,
-      ) async {
-        final pending = Completer<void>();
-        final analytics = RecordingConsumptionAnalytics(
-          pending: pending.future,
-        );
-        addTearDown(analytics.dispose);
-        final sink = _RecordingAnalyticsSink();
-        await tester.pumpWidget(
-          testMaterialApp(
-            home: Scaffold(body: ShareActionButton(video: testVideo)),
-            additionalOverrides: [
-              videoSharingServiceProvider.overrideWith(
-                (ref) => mockVideoSharingService,
-              ),
-              consumptionAnalyticsTrackerProvider.overrideWithValue(
-                ConsumptionAnalyticsTracker(analytics: () => analytics),
-              ),
-              analyticsEventSinkProvider.overrideWithValue(sink),
-            ],
-            mockAuthService: createMockAuthService(),
-            mockProfileRepository: mockProfileRepository,
-          ),
-        );
-        await tester.tap(find.byType(ShareActionButton));
-        await tester.pumpAndSettle();
-        expect(find.text('Share with'), findsOneWidget);
-        expect(analytics.eventNames, ['engagement_recorded']);
-        expect(analytics.parameters.single, {
-          'action': 'share_tapped',
-          'content_id': testVideo.id,
-        });
-        expect(
-          sink.events.where((event) => event.name == 'share_tapped'),
-          isEmpty,
-        );
-        pending.complete();
-        await tester.pump();
-      });
+      testWidgets(
+        'opens the sheet without emitting content-attributed share analytics',
+        (
+          tester,
+        ) async {
+          final pending = Completer<void>();
+          final analytics = RecordingConsumptionAnalytics(
+            pending: pending.future,
+          );
+          addTearDown(analytics.dispose);
+          final sink = _RecordingAnalyticsSink();
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                consumptionAnalyticsTrackerProvider.overrideWithValue(
+                  ConsumptionAnalyticsTracker(analytics: () => analytics),
+                ),
+                analyticsEventSinkProvider.overrideWithValue(sink),
+              ],
+              mockAuthService: createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+          await tester.tap(find.byType(ShareActionButton));
+          await tester.pumpAndSettle();
+          expect(find.text('Share with'), findsOneWidget);
+          expect(analytics.eventNames, isEmpty);
+          expect(
+            sink.events.where((event) => event.name == 'share_tapped'),
+            isEmpty,
+          );
+          pending.complete();
+          await tester.pump();
+        },
+      );
 
       testWidgets('shows Share with section', (tester) async {
         final mockAuth = createMockAuthService();
@@ -490,6 +529,37 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Find\npeople'), findsOneWidget);
+      });
+
+      testWidgets('owner change closes the picker and its share sheet', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Scaffold(body: ShareActionButton(video: testVideo)),
+            additionalOverrides: [
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                mockRankingSignalsLoader,
+              ),
+              videoSharingServiceProvider.overrideWith(
+                (ref) => mockVideoSharingService,
+              ),
+            ],
+            mockAuthService: createMockAuthService(),
+            mockProfileRepository: mockProfileRepository,
+          ),
+        );
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+        final sheetContext = tester.element(find.text('Share with'));
+        final route = ModalRoute.of(sheetContext)!;
+        final bloc = sheetContext.read<ShareSheetBloc>();
+        await tester.tap(find.text('Find\npeople'));
+        await tester.pumpAndSettle();
+        bloc.add(const ShareSheetOwnerChanged());
+        await tester.pumpAndSettle();
+        expect(find.byType(ShareActionButton).hitTestable(), findsOneWidget);
+        expect(route.isActive, isFalse);
       });
 
       testWidgets('shows More actions section', (tester) async {
@@ -582,6 +652,454 @@ void main() {
         expect(find.text(l10n.shareSheetSaveVideo), findsOneWidget);
         expect(find.text(l10n.shareSheetCopy), findsOneWidget);
         expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+      });
+
+      group('Share via and 30 Days of Divine', () {
+        const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+        late String shareOutcome;
+        late List<QuestAppAction> questActions;
+        // Holds the sheet open until completed, like a person choosing an app.
+        Completer<String>? openSheet;
+
+        setUp(() {
+          shareOutcome = 'com.apple.UIKit.activity.Message';
+          questActions = [];
+          openSheet = null;
+          when(() => mockVideoSharingService.generateShareData(any()))
+              .thenReturn(
+                (
+                  shareUrl: 'https://divine.video/video/synthetic',
+                  title: 'Test Video',
+                  thumbnailUrl: null,
+                ),
+              );
+          when(
+            () => mockVideoSharingService.cachedShortUrl(any()),
+          ).thenReturn(null);
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(shareChannel, (call) async {
+                if (call.method != 'share') return null;
+                return openSheet?.future ?? shareOutcome;
+              });
+        });
+
+        tearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(shareChannel, null);
+        });
+
+        Future<void> shareVia(
+          WidgetTester tester, {
+          List<Override>? questOverrides,
+          MockAuthService? authService,
+        }) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  mockRankingSignalsLoader,
+                ),
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                ...questOverrides ??
+                    [
+                      reportQuestActionProvider.overrideWithValue(
+                        questActions.add,
+                      ),
+                    ],
+              ],
+              mockAuthService: authService ?? createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.shareSheetShareVia));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('reports a confirmed share outside the app', (
+          tester,
+        ) async {
+          await shareVia(tester);
+
+          expect(questActions, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('credits a signer that became ready while sharing', (
+          tester,
+        ) async {
+          openSheet = Completer();
+          final quests = LateSignerQuests();
+          await shareVia(tester, questOverrides: quests.overrides);
+
+          quests.signerReady(tester.element(find.byType(Scaffold).first));
+          openSheet!.complete('com.apple.UIKit.activity.Message');
+          await tester.pumpAndSettle();
+
+          expect(quests.reported, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('reports nothing when the account changed while sharing', (
+          tester,
+        ) async {
+          openSheet = Completer();
+          final auth = createMockAuthService();
+          when(
+            () => auth.currentPublicKeyHex,
+          ).thenReturn(testPubkeyFromSeed(1));
+          await shareVia(tester, authService: auth);
+
+          when(
+            () => auth.currentPublicKeyHex,
+          ).thenReturn(testPubkeyFromSeed(2));
+          openSheet!.complete('com.apple.UIKit.activity.Message');
+          await tester.pumpAndSettle();
+
+          expect(questActions, isEmpty);
+        });
+
+        testWidgets('reports nothing when the platform sheet is dismissed', (
+          tester,
+        ) async {
+          shareOutcome = '';
+
+          await shareVia(tester);
+
+          expect(questActions, isEmpty);
+        });
+      });
+
+      group('Instagram Stories', () {
+        late _MockInstagramStoryShareService instagramStoryShareService;
+        late _MockWatermarkDownloadService watermarkDownloadService;
+
+        setUp(() {
+          instagramStoryShareService = _MockInstagramStoryShareService();
+          watermarkDownloadService = _MockWatermarkDownloadService();
+        });
+
+        Future<void> pumpSheet(
+          WidgetTester tester, {
+          required bool instagramAvailable,
+        }) async {
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => instagramAvailable);
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  mockRankingSignalsLoader,
+                ),
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                instagramStoryShareServiceProvider.overrideWithValue(
+                  instagramStoryShareService,
+                ),
+                watermarkDownloadServiceProvider.overrideWithValue(
+                  watermarkDownloadService,
+                ),
+              ],
+              mockAuthService: createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('offers the action when Instagram can take a story', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
+        testWidgets('leaves the action out when Instagram cannot take a '
+            'story', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpSheet(tester, instagramAvailable: false);
+
+          // The row itself rendered, so the absence is the availability's.
+          expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+        });
+
+        testWidgets('asks again each time the share sheet opens', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await pumpSheet(tester, instagramAvailable: false);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+
+          Navigator.of(tester.element(find.text(l10n.shareSheetShareVia)))
+              .pop();
+          await tester.pumpAndSettle();
+          // Instagram installed while the share sheet was closed.
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => true);
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
+        testWidgets('tapping it closes the share sheet and prepares the '
+            'video for Instagram', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          // The share sheet is up, so its absence below is the tap's doing.
+          expect(find.text(l10n.shareSheetMoreActions), findsOneWidget);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          // The progress sheet spins until the render ends, so it never
+          // settles: pump the dismissal and the new sheet's entrance.
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+          expect(find.text(l10n.shareSheetMoreActions), findsNothing);
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+          verifyNever(() => instagramStoryShareService.shareVideo(any()));
+
+          // End the pending render so no work outlives the test.
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pump();
+        });
+
+        testWidgets('hands the prepared video to Instagram, then closes the '
+            'progress sheet', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => render.future);
+          when(
+            () => instagramStoryShareService.shareVideo(any()),
+          ).thenAnswer((_) async {});
+
+          await pumpSheet(tester, instagramAvailable: true);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+
+          render.complete(
+            const WatermarkDownloadSuccess('/tmp/watermarked.mp4'),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          verify(
+            () => instagramStoryShareService.shareVideo(
+              '/tmp/watermarked.mp4',
+            ),
+          ).called(1);
+          expect(find.byType(InstagramStoryShareView), findsNothing);
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
+        testWidgets('starts no share when the share sheet is closed during '
+            'the profile lookup', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          Navigator.of(tester.element(action)).pop();
+          // Still mounted while it slides away, so `mounted` alone would let
+          // the share through.
+          await tester.pump();
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsNothing,
+          );
+          verifyNever(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          );
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
+        testWidgets('two taps during profile lookup start one share', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          await tester.tap(action);
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsOneWidget,
+          );
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pumpAndSettle();
+        });
+
+        testWidgets("watermarks the creator's NIP-05 from the cached "
+            'profile', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer(
+            (_) async => UserProfile(
+              pubkey: testVideo.pubkey,
+              createdAt: DateTime.utc(2026),
+              eventId: 'e' * 64,
+              rawData: const {},
+              name: 'Carol',
+              nip05: '_@carol.divine.video',
+            ),
+          );
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@carol.divine.video',
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+        });
+
+        testWidgets('uses the video author when the profile cache read fails', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) async => throw StateError('Profile cache closed'));
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@Fixture Creator',
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+        });
       });
 
       testWidgets('copy action responds when tapping the icon-label gap', (
@@ -1578,10 +2096,8 @@ void main() {
               'fedcba9876543210fedcba9876543210',
           displayName: 'Alice',
         );
-        const bob = ShareableUser(
-          pubkey:
-              '11111111111111111111111111111111'
-              '11111111111111111111111111111111',
+        final bob = ShareableUser(
+          pubkey: testPubkeyFromSeed(72),
           displayName: 'Bob',
         );
 
@@ -1667,7 +2183,7 @@ void main() {
           ) async {
             await pumpWithContact(tester, vanished, isVanished: true);
 
-            await tester.tap(find.text(l10n.profileDeletedAccountName));
+            await tester.longPress(find.text(l10n.profileDeletedAccountName));
             await tester.pumpAndSettle();
 
             // The selection chip in the composer header names the recipient
@@ -1714,24 +2230,62 @@ void main() {
           });
         });
 
-        Future<void> pumpOpenSheet(WidgetTester tester) async {
-          final mockAuth = createMockAuthService();
+        final delivery = <String, StreamController<DmDeliveryState>>{};
+        setUp(delivery.clear);
 
-          await tester.pumpWidget(
-            testMaterialApp(
-              home: Scaffold(body: ShareActionButton(video: testVideo)),
-              additionalOverrides: [
-                userRankingSignalsLoaderProvider.overrideWithValue(
-                  mockRankingSignalsLoader,
-                ),
-                videoSharingServiceProvider.overrideWith(
-                  (ref) => mockVideoSharingService,
-                ),
-              ],
-              mockAuthService: mockAuth,
-              mockProfileRepository: mockProfileRepository,
-              mockFollowRepository: mockFollowRepository,
+        Future<void> pumpOpenSheet(
+          WidgetTester tester, {
+          List<Override> extraOverrides = const [],
+          EmailConfirmationCubit? confirmation,
+        }) async {
+          final mockAuth = createMockAuthService(
+            authState: AuthState.authenticated,
+            currentPublicKeyHex: testPubkeyFromSeed(71),
+          );
+          final identity = mockAuth.requireIdentity;
+          when(() => mockAuth.currentIdentity).thenReturn(identity);
+          final repository = _MockDmRepository();
+          when(
+            () => repository.watchDeliveryState(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              rumorId: any(named: 'rumorId'),
             ),
+          ).thenAnswer((call) {
+            final id = call.namedArguments[#rumorId] as String;
+            return delivery
+                .putIfAbsent(id, StreamController<DmDeliveryState>.broadcast)
+                .stream;
+          });
+          addTearDown(() async {
+            for (final stream in delivery.values) {
+              await stream.close();
+            }
+          });
+          final app = testProviderScope(
+            additionalOverrides: [
+              dmRepositoryProvider.overrideWithValue(repository),
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                mockRankingSignalsLoader,
+              ),
+              videoSharingServiceProvider.overrideWith(
+                (ref) => mockVideoSharingService,
+              ),
+              ...extraOverrides,
+            ],
+            mockAuthService: mockAuth,
+            mockProfileRepository: mockProfileRepository,
+            mockFollowRepository: mockFollowRepository,
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (_, child) => ShareDeliveryHost(child: child!),
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+            ),
+          );
+          await tester.pumpWidget(
+            confirmation == null
+                ? app
+                : BlocProvider.value(value: confirmation, child: app),
           );
 
           await tester.tap(find.byType(ShareActionButton));
@@ -1739,16 +2293,126 @@ void main() {
         }
 
         testWidgets(
-          'tapping a contact selects it and swaps more actions for the '
-          'message composer without sending',
+          'offers a tappable resend in the share sheet when email is unconfirmed',
           (tester) async {
-            await pumpOpenSheet(tester);
-            expect(find.text('More actions'), findsOneWidget);
+            final confirmation = _MockEmailConfirmationCubit();
+            final states = StreamController<EmailConfirmationState>();
+            addTearDown(states.close);
+            final unconfirmed = EmailConfirmationState(
+              account: ownPubkey,
+              status: EmailConfirmationStatus.unconfirmed,
+              email: 'you@example.com',
+              resendStatus: EmailConfirmationResendStatus.sent,
+            );
+            whenListen(
+              confirmation,
+              states.stream,
+              initialState: unconfirmed,
+            );
+            when(
+              () => confirmation.resend(account: ownPubkey),
+            ).thenAnswer((_) async {});
+
+            await pumpOpenSheet(tester, confirmation: confirmation);
+
+            expect(
+              find.text(l10n.emailConfirmationSendBlocked),
+              findsOneWidget,
+            );
+            expect(find.text(l10n.shareRecipientGestureHint), findsNothing);
+            expect(find.text(l10n.emailConfirmationResendSent), findsNothing);
 
             await tester.tap(find.text('Alice'));
             await tester.pumpAndSettle();
 
+            expect(
+              find.descendant(
+                of: find.byType(InputChip),
+                matching: find.text('Alice'),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.text(l10n.emailConfirmationSendBlocked),
+              findsOneWidget,
+            );
+            final resend = find.text(l10n.emailConfirmationResendButton);
+            expect(resend.hitTestable(), findsOneWidget);
+            await tester.tap(resend);
+            states.add(
+              unconfirmed.copyWith(
+                resendStatus: EmailConfirmationResendStatus.failed,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(l10n.emailConfirmationResendFailed),
+              findsOneWidget,
+            );
+            verify(() => confirmation.resend(account: ownPubkey)).called(1);
+            verifyNever(
+              () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                video: any(named: 'video'),
+                recipientPubkeys: any(named: 'recipientPubkeys'),
+                personalMessage: any(named: 'personalMessage'),
+              ),
+            );
+          },
+        );
+
+        testWidgets('tapping a contact sends the video to that person alone', (
+          tester,
+        ) async {
+          when(
+            () => mockVideoSharingService.shareVideoWithMultipleUsers(
+              video: any(named: 'video'),
+              recipientPubkeys: any(named: 'recipientPubkeys'),
+              personalMessage: any(named: 'personalMessage'),
+            ),
+          ).thenAnswer(
+            (_) async => {
+              alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+            },
+          );
+          await pumpOpenSheet(tester);
+
+          await tester.tap(find.text('Alice').first);
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockVideoSharingService.shareVideoWithMultipleUsers(
+              video: any(named: 'video'),
+              recipientPubkeys: [alice.pubkey],
+            ),
+          ).called(1);
+          expect(find.text(l10n.shareWithTitle), findsNothing);
+          expect(find.text(l10n.dmPendingVideoSending), findsOneWidget);
+        });
+
+        testWidgets(
+          'long-pressing a contact selects it and swaps more actions for the '
+          'message composer without sending',
+          (tester) async {
+            await pumpOpenSheet(tester);
+            expect(find.text('More actions'), findsOneWidget);
+            expect(
+              find.text(l10n.shareRecipientGestureHint),
+              findsOneWidget,
+            );
+
+            await tester.longPress(find.text('Alice').first);
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(l10n.shareRecipientGestureHint),
+              findsNothing,
+            );
             expect(find.byType(TextField), findsOneWidget);
+            expect(tester.testTextInput.isVisible, isFalse);
+            await tester.tap(find.byType(TextField));
+            await tester.pump();
+            expect(tester.testTextInput.isVisible, isTrue);
             expect(find.text('More actions'), findsNothing);
             verifyNever(
               () => mockVideoSharingService.shareVideoWithMultipleUsers(
@@ -1757,6 +2421,43 @@ void main() {
                 personalMessage: any(named: 'personalMessage'),
               ),
             );
+          },
+        );
+
+        testWidgets(
+          'a second tap while a send is in flight queues nothing more',
+          (tester) async {
+            final pending = Completer<Map<String, ShareResult>>();
+            when(
+              () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                video: any(named: 'video'),
+                recipientPubkeys: any(named: 'recipientPubkeys'),
+                personalMessage: any(named: 'personalMessage'),
+              ),
+            ).thenAnswer((_) => pending.future);
+            await pumpOpenSheet(tester);
+            final contact = find.text('Alice').first;
+            await tester.tap(contact);
+            await tester.pump();
+            await tester.tap(contact, warnIfMissed: false);
+            await tester.tap(find.text('Bob').first, warnIfMissed: false);
+            await tester.pump();
+            pending.complete({
+              alice.pubkey: const ShareResult.failure(ShareRefusal.blocked),
+            });
+            await tester.pumpAndSettle();
+
+            final recipients = verify(
+              () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                video: any(named: 'video'),
+                recipientPubkeys: captureAny(named: 'recipientPubkeys'),
+                personalMessage: any(named: 'personalMessage'),
+              ),
+            ).captured;
+            expect(recipients, [
+              [alice.pubkey],
+            ]);
+            expect(find.byType(TextField), findsOneWidget);
           },
         );
 
@@ -1792,27 +2493,68 @@ void main() {
           expect(find.byType(TextField), findsNothing);
         });
 
+        for (final removal in ['avatar', 'chip']) {
+          testWidgets(
+            'removing the last recipient via the $removal drops the draft',
+            (tester) async {
+              await pumpOpenSheet(tester);
+
+              final contact = find.text('Alice').first;
+              await tester.longPress(contact);
+              await tester.pumpAndSettle();
+              await tester.enterText(find.byType(TextField), 'draft text');
+
+              final remove = removal == 'avatar'
+                  ? contact
+                  : find.byTooltip(
+                      MaterialLocalizations.of(tester.element(contact))
+                          .deleteButtonTooltip,
+                    );
+              await tester.tap(remove);
+              await tester.pumpAndSettle();
+
+              expect(find.byType(TextField), findsNothing);
+              expect(find.text('More actions'), findsOneWidget);
+
+              await tester.longPress(contact);
+              await tester.pumpAndSettle();
+              final field = tester.widget<TextField>(find.byType(TextField));
+              expect(field.controller!.text, isEmpty);
+            },
+          );
+        }
+
         testWidgets(
-          'tapping the last selected contact again deselects, restores '
-          'more actions, and drops the draft',
-          (tester) async {
+          'removing the last recipient in Find people drops the draft',
+          (
+            tester,
+          ) async {
             await pumpOpenSheet(tester);
 
-            await tester.tap(find.text('Alice'));
+            final contact = find.text('Alice').first;
+            await tester.longPress(contact);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), 'draft text');
 
-            await tester.tap(find.text('Alice'));
+            await tester.tap(find.text(l10n.shareFindPeopleMultiline));
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.descendant(
+                of: find.byType(FindPeopleSheet),
+                matching: find.text('Alice'),
+              ),
+            );
             await tester.pumpAndSettle();
 
             expect(find.byType(TextField), findsNothing);
             expect(find.text('More actions'), findsOneWidget);
 
-            // Re-selecting shows an empty composer — the draft was dropped.
-            await tester.tap(find.text('Alice'));
+            await tester.longPress(contact);
             await tester.pumpAndSettle();
-            final field = tester.widget<TextField>(find.byType(TextField));
-            expect(field.controller!.text, isEmpty);
+            expect(
+              tester.widget<TextField>(find.byType(TextField)).controller!.text,
+              isEmpty,
+            );
           },
         );
 
@@ -1822,11 +2564,11 @@ void main() {
           (tester) async {
             await pumpOpenSheet(tester);
 
-            await tester.tap(find.text('Alice'));
+            await tester.longPress(find.text('Alice').first);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), 'draft text');
 
-            await tester.tap(find.text('Bob'));
+            await tester.tap(find.text('Bob').first);
             await tester.pumpAndSettle();
 
             final blocContext = tester.element(find.text('Share with'));
@@ -1846,13 +2588,13 @@ void main() {
           (tester) async {
             await pumpOpenSheet(tester);
 
-            await tester.tap(find.text('Alice'));
+            await tester.longPress(find.text('Alice').first);
             await tester.pumpAndSettle();
-            await tester.tap(find.text('Bob'));
+            await tester.tap(find.text('Bob').first);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), 'draft text');
 
-            await tester.tap(find.text('Alice'));
+            await tester.tap(find.text('Alice').first);
             await tester.pumpAndSettle();
 
             final blocContext = tester.element(find.text('Share with'));
@@ -1867,90 +2609,70 @@ void main() {
           },
         );
 
-        testWidgets(
-          'sending to multiple recipients shows the plural snackbar with '
-          'no View chat action',
-          (tester) async {
-            when(
-              () => mockVideoSharingService.shareVideoWithMultipleUsers(
-                video: any(named: 'video'),
-                recipientPubkeys: any(named: 'recipientPubkeys'),
-                personalMessage: any(named: 'personalMessage'),
-              ),
-            ).thenAnswer(
-              (_) async => {
-                alice.pubkey: ShareResult.createSuccess('msg-1'),
-                bob.pubkey: ShareResult.createSuccess('msg-2'),
-              },
-            );
+        group('tap to send', () {
+          Future<void> tabTo(
+            WidgetTester tester,
+            bool Function(Widget) matches,
+          ) async {
+            bool hasFocus() {
+              var found = false;
+              FocusManager.instance.primaryFocus?.context
+                  ?.visitAncestorElements((element) {
+                    found = matches(element.widget);
+                    return !found;
+                  });
+              return found;
+            }
 
-            await pumpOpenSheet(tester);
+            for (var i = 0; i < 12 && !hasFocus(); i++) {
+              await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+              await tester.pump();
+            }
+            expect(hasFocus(), isTrue);
+          }
 
-            await tester.tap(find.text('Alice'));
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('Bob'));
-            await tester.pumpAndSettle();
-
-            await tester.tap(
-              find.byWidgetPredicate(
-                (widget) =>
-                    widget is DivineIcon &&
-                    widget.icon == DivineIconName.arrowUp,
-              ),
-            );
-            await tester.pumpAndSettle();
-
-            expect(find.text('Share with'), findsNothing);
-            expect(find.text(l10n.sharePostSharedWithCount(2)), findsOneWidget);
-            expect(find.text(l10n.dmReelReplyViewChat), findsNothing);
-          },
-        );
-
-        testWidgets(
-          'send success dismisses the sheet and shows a snackbar with a '
-          'View chat action',
-          (tester) async {
-            when(
-              () => mockVideoSharingService.shareVideoWithMultipleUsers(
-                video: any(named: 'video'),
-                recipientPubkeys: any(named: 'recipientPubkeys'),
-                personalMessage: any(named: 'personalMessage'),
-              ),
-            ).thenAnswer(
-              (_) async => {
-                alice.pubkey: ShareResult.createSuccess(
-                  'msg-event-id',
-                  conversationId: 'conversation-1',
+          testWidgets(
+            'a contact can be focused and sent to from the keyboard',
+            (
+              tester,
+            ) async {
+              when(
+                () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                  video: any(named: 'video'),
+                  recipientPubkeys: any(named: 'recipientPubkeys'),
+                  personalMessage: any(named: 'personalMessage'),
                 ),
-              },
-            );
+              ).thenAnswer(
+                (_) async => {
+                  alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+                },
+              );
+              await pumpOpenSheet(tester);
 
-            await pumpOpenSheet(tester);
-
-            await tester.tap(find.text('Alice'));
-            await tester.pumpAndSettle();
-
-            await tester.tap(
-              find.byWidgetPredicate(
+              await tabTo(
+                tester,
                 (widget) =>
-                    widget is DivineIcon &&
-                    widget.icon == DivineIconName.arrowUp,
-              ),
-            );
-            await tester.pumpAndSettle();
+                    widget is Semantics &&
+                    widget.properties.label ==
+                        l10n.shareRecipientSendTo('Alice'),
+              );
 
-            expect(find.text('Share with'), findsNothing);
-            expect(
-              find.text(l10n.sharePostSharedWith('Alice')),
-              findsOneWidget,
-            );
-            expect(find.text(l10n.dmReelReplyViewChat), findsOneWidget);
-          },
-        );
+              await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+              await tester.pumpAndSettle();
 
-        testWidgets(
-          'send success without a conversation id shows no View chat action',
-          (tester) async {
+              verify(
+                () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                  video: any(named: 'video'),
+                  recipientPubkeys: [alice.pubkey],
+                ),
+              ).called(1);
+              expect(find.text(l10n.shareWithTitle), findsNothing);
+            },
+          );
+
+          testWidgets('shares with a message using the keyboard', (
+            tester,
+          ) async {
             when(
               () => mockVideoSharingService.shareVideoWithMultipleUsers(
                 video: any(named: 'video'),
@@ -1959,85 +2681,277 @@ void main() {
               ),
             ).thenAnswer(
               (_) async => {
-                alice.pubkey: ShareResult.createSuccess('msg-event-id'),
+                alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
               },
             );
-
             await pumpOpenSheet(tester);
 
-            await tester.tap(find.text('Alice'));
+            await tabTo(
+              tester,
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == l10n.shareFindPeople,
+            );
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
             await tester.pumpAndSettle();
 
-            await tester.tap(
-              find.byWidgetPredicate(
-                (widget) =>
-                    widget is DivineIcon &&
-                    widget.icon == DivineIconName.arrowUp,
+            final picker = find.byType(FindPeopleSheet);
+            expect(picker, findsOneWidget);
+            await tabTo(
+              tester,
+              (widget) =>
+                  widget is ListTile &&
+                  widget.title is Text &&
+                  (widget.title! as Text).data == 'Alice',
+            );
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+            await tester.pumpAndSettle();
+
+            expect(picker, findsNothing);
+            expect(find.byType(TextField), findsOneWidget);
+            verifyNever(
+              () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                video: any(named: 'video'),
+                recipientPubkeys: any(named: 'recipientPubkeys'),
+                personalMessage: any(named: 'personalMessage'),
               ),
             );
+
+            await tester.enterText(find.byType(TextField), 'For you');
+            await tabTo(
+              tester,
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == l10n.dmMessageSendLabel,
+            );
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
             await tester.pumpAndSettle();
 
-            expect(
-              find.text(l10n.sharePostSharedWith('Alice')),
-              findsOneWidget,
-            );
-            expect(find.text(l10n.dmReelReplyViewChat), findsNothing);
-          },
-        );
-
-        group('when not every recipient got the video', () {
-          late List<Map<Object?, Object?>> announcements;
-
-          setUp(() {
-            announcements = [];
+            verify(
+              () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                video: any(named: 'video'),
+                recipientPubkeys: [alice.pubkey],
+                personalMessage: 'For you',
+              ),
+            ).called(1);
+            expect(find.text(l10n.shareWithTitle), findsNothing);
           });
 
-          void captureAnnouncements(WidgetTester tester) {
-            tester.binding.defaultBinaryMessenger
-                .setMockDecodedMessageHandler<Object?>(
-                  SystemChannels.accessibility,
-                  (Object? message) async {
-                    if (message is Map) announcements.add(message);
-                    return null;
-                  },
-                );
-            addTearDown(
-              () => tester.binding.defaultBinaryMessenger
-                  .setMockDecodedMessageHandler<Object?>(
-                    SystemChannels.accessibility,
-                    null,
-                  ),
+          testWidgets('announces which recipient a tap sends to and that a '
+              'long-press adds a message', (tester) async {
+            final semantics = tester.ensureSemantics();
+            await pumpOpenSheet(tester);
+
+            final node = tester.getSemantics(
+              find.bySemanticsLabel(l10n.shareRecipientSendTo('Alice')),
             );
+
+            expect(node.label, l10n.shareRecipientSendTo('Alice'));
+            expect(node.flagsCollection.isButton, isTrue);
+            expect(
+              node.getSemanticsData().hasAction(SemanticsAction.tap),
+              isTrue,
+            );
+            expect(
+              node.getSemanticsData().hasAction(SemanticsAction.longPress),
+              isTrue,
+            );
+            expect(
+              node.hintOverrides?.onLongPressHint,
+              l10n.shareMessageHint,
+            );
+
+            node.owner!.performAction(node.id, SemanticsAction.longPress);
+            await tester.pumpAndSettle();
+
+            expect(find.byType(TextField), findsOneWidget);
+            expect(node.hintOverrides?.onLongPressHint, isNull);
+            semantics.dispose();
+          });
+
+          testWidgets(
+            'offers VoiceOver an add-message action that opens the composer',
+            (tester) async {
+              final semantics = tester.ensureSemantics();
+              await pumpOpenSheet(tester);
+
+              final contact = find.bySemanticsIdentifier(
+                SemanticIds.shareContact(0),
+              );
+              final node = tester.getSemantics(contact);
+              final initialNodeId = node.id;
+              expect(node.label, l10n.shareRecipientSendTo('Alice'));
+              final id = CustomSemanticsAction.getIdentifier(
+                CustomSemanticsAction(label: l10n.shareMessageHint),
+              );
+              expect(
+                node.getSemanticsData().customSemanticsActionIds,
+                contains(id),
+              );
+
+              node.owner!.performAction(
+                node.id,
+                SemanticsAction.customAction,
+                id,
+              );
+              await tester.pumpAndSettle();
+
+              expect(find.byType(TextField), findsOneWidget);
+              final selectedNode = tester.getSemantics(contact);
+              expect(selectedNode.id, isNot(initialNodeId));
+              expect(
+                selectedNode.getSemanticsData().customSemanticsActionIds ??
+                    const <int>[],
+                isNot(contains(id)),
+              );
+              semantics.dispose();
+            },
+            variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+          );
+
+          testWidgets(
+            'a contact a live block disables cannot be sent to or selected',
+            (tester) async {
+              final blocklist = ContentBlocklistRepository();
+              addTearDown(blocklist.dispose);
+              await pumpOpenSheet(
+                tester,
+                extraOverrides: [
+                  contentBlocklistRepositoryProvider.overrideWithValue(
+                    blocklist,
+                  ),
+                ],
+              );
+              when(
+                () => mockRankingSignalsLoader.isEligible(alice.pubkey),
+              ).thenReturn(false);
+              unawaited(blocklist.blockUser(alice.pubkey));
+              await tester.pumpAndSettle();
+
+              await tester.tap(find.text('Alice').first, warnIfMissed: false);
+              await tester.longPress(
+                find.text('Alice').first,
+                warnIfMissed: false,
+              );
+              await tester.pumpAndSettle();
+              verifyNever(
+                () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                  video: any(named: 'video'),
+                  recipientPubkeys: any(named: 'recipientPubkeys'),
+                  personalMessage: any(named: 'personalMessage'),
+                ),
+              );
+              final bloc = tester
+                  .element(find.text(l10n.shareWithTitle))
+                  .read<ShareSheetBloc>();
+              expect(bloc.state.disabledPubkeys, {alice.pubkey});
+              expect(bloc.state.attemptedRecipients, isEmpty);
+              expect(find.byType(TextField), findsNothing);
+            },
+          );
+
+          testWidgets(
+            'keeps naming refused recipients through a background contact '
+            'refresh',
+            (tester) async {
+              final unknownPubkey = testPubkeyFromSeed(73);
+              final hydration = Completer<Map<String, UserProfile>>();
+              when(
+                () => mockFollowRepository.followingPubkeys,
+              ).thenReturn([unknownPubkey]);
+              when(
+                () => mockProfileRepository.fetchBatchProfiles(
+                  pubkeys: [unknownPubkey],
+                ),
+              ).thenAnswer((_) => hydration.future);
+              when(
+                () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                  video: any(named: 'video'),
+                  recipientPubkeys: any(named: 'recipientPubkeys'),
+                  personalMessage: any(named: 'personalMessage'),
+                ),
+              ).thenAnswer(
+                (_) async => {
+                  alice.pubkey: const ShareResult.failure(
+                    ShareRefusal.blocked,
+                  ),
+                },
+              );
+              await pumpOpenSheet(tester);
+
+              await tester.tap(find.text('Alice').first);
+              await tester.pumpAndSettle();
+              final refusal = find.text(l10n.shareCouldNotSendTo('Alice'));
+              expect(refusal, findsOneWidget);
+
+              hydration.complete({
+                unknownPubkey: UserProfile(
+                  pubkey: unknownPubkey,
+                  createdAt: DateTime.utc(2026),
+                  eventId: 'e' * 64,
+                  rawData: const {},
+                  name: 'Carol',
+                ),
+              });
+              await tester.pumpAndSettle();
+
+              expect(find.text('Carol'), findsOneWidget);
+              expect(refusal, findsOneWidget);
+            },
+          );
+        });
+
+        group('share delivery feedback', () {
+          List<String> captureAnnouncements(WidgetTester tester) {
+            final announcements = <String>[];
+            final messenger = tester.binding.defaultBinaryMessenger;
+            messenger.setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              (message) async {
+                if (message case {
+                  'type': 'announce',
+                  'data': {'message': final String text},
+                }) {
+                  announcements.add(text);
+                }
+                return null;
+              },
+            );
+            addTearDown(
+              () => messenger.setMockDecodedMessageHandler<Object?>(
+                SystemChannels.accessibility,
+                null,
+              ),
+            );
+            return announcements;
           }
 
-          bool announced(String text) => announcements.any((message) {
-            final data = message['data'];
-            return message['type'] == 'announce' &&
-                data is Map &&
-                data['message'] == text;
-          });
-
-          bool snackbarIsError(WidgetTester tester) => tester
-              .widget<DivineSnackbarContainer>(
-                find.byType(DivineSnackbarContainer),
-              )
-              .error;
-
-          void stubSend(Map<String, ShareResult> results) {
+          void stubSend(Map<String, ShareResult> outcomes) {
             when(
               () => mockVideoSharingService.shareVideoWithMultipleUsers(
                 video: any(named: 'video'),
                 recipientPubkeys: any(named: 'recipientPubkeys'),
                 personalMessage: any(named: 'personalMessage'),
               ),
-            ).thenAnswer((_) async => results);
+            ).thenAnswer((_) async => outcomes);
           }
 
-          Future<void> send(WidgetTester tester, List<String> names) async {
+          Future<void> send(
+            WidgetTester tester,
+            List<String> names, {
+            String? note,
+          }) async {
             await pumpOpenSheet(tester);
-            for (final name in names) {
-              await tester.tap(find.text(name));
+            for (final (index, name) in names.indexed) {
+              if (index == 0) {
+                await tester.longPress(find.text(name));
+              } else {
+                await tester.tap(find.text(name));
+              }
               await tester.pumpAndSettle();
+            }
+            if (note != null) {
+              await tester.enterText(find.byType(TextField), note);
             }
             await tester.tap(
               find.byWidgetPredicate(
@@ -2050,24 +2964,162 @@ void main() {
           }
 
           testWidgets(
-            'names a refused recipient in an error snackbar instead of '
-            'reporting the share as sent (#8672)',
+            'pressed send waits for commit before one haptic and dismissal',
             (tester) async {
-              captureAnnouncements(tester);
-              stubSend({
-                alice.pubkey: ShareResult.createSuccess('msg-1'),
-                bob.pubkey: ShareResult.failure(
-                  'blocked: recipient not permitted by send policy',
+              final commit = Completer<Map<String, ShareResult>>();
+              when(
+                () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                  video: any(named: 'video'),
+                  recipientPubkeys: any(named: 'recipientPubkeys'),
+                  personalMessage: any(named: 'personalMessage'),
                 ),
+              ).thenAnswer((_) => commit.future);
+              await pumpOpenSheet(tester);
+              await tester.longPress(find.text('Alice').first);
+              await tester.pumpAndSettle();
+              final haptics = <Object?>[];
+              final messenger = tester.binding.defaultBinaryMessenger;
+              messenger.setMockMethodCallHandler(SystemChannels.platform, (
+                call,
+              ) async {
+                if (call.method == 'HapticFeedback.vibrate') {
+                  haptics.add(call.arguments);
+                }
+                return null;
               });
+              addTearDown(
+                () => messenger.setMockMethodCallHandler(
+                  SystemChannels.platform,
+                  null,
+                ),
+              );
+              await tester.tap(
+                find.byWidgetPredicate(
+                  (widget) =>
+                      widget is DivineIcon &&
+                      widget.icon == DivineIconName.arrowUp,
+                ),
+              );
+              await tester.pump();
+              expect(find.text(l10n.shareWithTitle), findsOneWidget);
+              expect(find.text(l10n.dmPendingVideoSending), findsNothing);
+              expect(
+                haptics,
+                isNot(contains('HapticFeedbackType.lightImpact')),
+              );
+              commit.complete({
+                alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+              });
+              await tester.pumpAndSettle();
+              expect(find.text(l10n.shareWithTitle), findsNothing);
+              expect(
+                haptics.where(
+                  (type) => type == 'HapticFeedbackType.lightImpact',
+                ),
+                hasLength(1),
+              );
+              delivery['rumor-a']!.add(DmDeliveryState.accepted);
+              await tester.pumpAndSettle();
+              expect(
+                haptics.where(
+                  (type) => type == 'HapticFeedbackType.lightImpact',
+                ),
+                hasLength(1),
+              );
+            },
+          );
 
+          for (final dismissBeforeCommit in [false, true]) {
+            testWidgets('keeps the committed delivery watch when the sheet is '
+                '${dismissBeforeCommit ? 'dismissed' : 'covered'}', (
+              tester,
+            ) async {
+              final commit = Completer<Map<String, ShareResult>>();
+              when(
+                () => mockVideoSharingService.shareVideoWithMultipleUsers(
+                  video: any(named: 'video'),
+                  recipientPubkeys: any(named: 'recipientPubkeys'),
+                  personalMessage: any(named: 'personalMessage'),
+                ),
+              ).thenAnswer((_) => commit.future);
+              await pumpOpenSheet(tester);
+              await tester.tap(find.text('Alice').first);
+              await tester.pump();
+              final sheetContext = tester.element(
+                find.text(l10n.shareWithTitle),
+              );
+              final sheetRoute = ModalRoute.of(sheetContext)!;
+              final navigator = sheetRoute.navigator!;
+              if (dismissBeforeCommit) navigator.pop();
+              final covering = MaterialPageRoute<void>(
+                builder: (_) => const Scaffold(body: Text('Covering route')),
+              );
+              navigator.push(covering);
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+              commit.complete({
+                alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+              });
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(covering.isCurrent, isTrue);
+              expect(sheetRoute.isActive, isFalse);
+              expect(delivery, contains('rumor-a'));
+              delivery['rumor-a']!.add(DmDeliveryState.accepted);
+              navigator.pop();
+              await tester.pumpAndSettle();
+              expect(find.text(l10n.shareSent), findsOneWidget);
+              expect(find.text(l10n.shareWithTitle), findsNothing);
+            });
+          }
+
+          testWidgets(
+            'a durable send dismisses the sheet with Sending and View chat until ACK',
+            (tester) async {
+              stubSend({
+                alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+              });
+              await send(tester, ['Alice']);
+              expect(find.text(l10n.shareWithTitle), findsNothing);
+              expect(find.text(l10n.dmPendingVideoSending), findsOneWidget);
+              expect(find.text(l10n.shareSent), findsNothing);
+              expect(find.text(l10n.dmReelReplyViewChat), findsOneWidget);
+
+              delivery['rumor-a']!.add(DmDeliveryState.accepted);
+              await tester.pumpAndSettle();
+              expect(find.text(l10n.shareSent), findsOneWidget);
+              expect(find.text(l10n.dmPendingVideoSending), findsNothing);
+              expect(find.byType(DivineSnackbarContainer), findsOneWidget);
+            },
+          );
+
+          testWidgets(
+            'partial refusal names both people and offers the queued chat only',
+            (tester) async {
+              final announcements = captureAnnouncements(tester);
+              stubSend({
+                alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+                bob.pubkey: const ShareResult.failure(ShareRefusal.blocked),
+              });
               await send(tester, ['Alice', 'Bob']);
-
-              final message =
-                  '${l10n.sharePostSharedWith('Alice')}\n'
-                  '${l10n.shareCouldNotSendTo('Bob')}';
-              expect(find.text('Share with'), findsNothing);
-              expect(find.text(message), findsOneWidget);
+              final refused = l10n.shareCouldNotSendTo('Bob');
+              expect(find.text(l10n.shareWithTitle), findsNothing);
+              expect(find.text(l10n.dmReelReplyViewChat), findsOneWidget);
+              expect(
+                find.text(
+                  '${l10n.shareDeliveryForRecipient('Alice', l10n.dmPendingVideoSending)}\n$refused',
+                ),
+                findsOneWidget,
+              );
+              expect(announcements, contains(contains(refused)));
+              delivery['rumor-a']!.add(DmDeliveryState.accepted);
+              await tester.pumpAndSettle();
+              expect(
+                find.text(
+                  '${l10n.shareDeliveryForRecipient('Alice', l10n.shareSent)}\n$refused',
+                ),
+                findsOneWidget,
+              );
               expect(
                 tester
                     .widget<DivineSnackbarContainer>(
@@ -2076,192 +3128,64 @@ void main() {
                     .error,
                 isTrue,
               );
+            },
+          );
+
+          testWidgets(
+            'one ACK in a two-recipient batch only confirms its recipient',
+            (tester) async {
+              stubSend({
+                alice.pubkey: const ShareResult.queued('rumor-a', 'chat-a'),
+                bob.pubkey: const ShareResult.queued('rumor-b', 'chat-b'),
+              });
+              await send(tester, ['Bob', 'Alice']);
               expect(find.text(l10n.dmReelReplyViewChat), findsNothing);
-              expect(announced(message), isTrue);
-            },
-          );
-
-          testWidgets(
-            'reports a lone queued share as still sending, not as failed',
-            (tester) async {
-              captureAnnouncements(tester);
-              stubSend({
-                alice.pubkey: ShareResult.retrying('no relay reached'),
-              });
-
-              await send(tester, ['Alice']);
-
-              final message = l10n.shareStillTryingToSendTo('Alice');
-              expect(find.text(message), findsOneWidget);
-              expect(find.text(l10n.shareFailedToSend), findsNothing);
-              expect(
-                tester
-                    .widget<DivineSnackbarContainer>(
-                      find.byType(DivineSnackbarContainer),
-                    )
-                    .error,
-                isFalse,
-              );
-              expect(announced(message), isTrue);
-            },
-          );
-
-          testWidgets('counts recipients who share an outcome', (tester) async {
-            stubSend({
-              alice.pubkey: ShareResult.failure('refused'),
-              bob.pubkey: ShareResult.failure('refused'),
-            });
-
-            await send(tester, ['Alice', 'Bob']);
-
-            expect(find.text(l10n.shareCouldNotSendToCount(2)), findsOneWidget);
-          });
-
-          testWidgets(
-            'uses the error style when the only recipient was refused',
-            (tester) async {
-              captureAnnouncements(tester);
-              stubSend({
-                alice.pubkey: ShareResult.failure(
-                  'blocked: recipient not permitted by send policy',
-                ),
-              });
-
-              await send(tester, ['Alice']);
-
-              final message = l10n.shareCouldNotSendTo('Alice');
-              expect(find.text(message), findsOneWidget);
-              expect(find.text(l10n.shareFailedToSend), findsNothing);
-              expect(snackbarIsError(tester), isTrue);
-              expect(announced(message), isTrue);
-            },
-          );
-
-          testWidgets(
-            'names a sent and a still-sending recipient without the error '
-            'style',
-            (tester) async {
-              captureAnnouncements(tester);
-              stubSend({
-                alice.pubkey: ShareResult.createSuccess('msg-1'),
-                bob.pubkey: ShareResult.retrying('no relay reached'),
-              });
-
-              await send(tester, ['Alice', 'Bob']);
-
-              final message =
-                  '${l10n.sharePostSharedWith('Alice')}\n'
-                  '${l10n.shareStillTryingToSendTo('Bob')}';
-              expect(find.text(message), findsOneWidget);
-              expect(snackbarIsError(tester), isFalse);
-              expect(find.text(l10n.dmReelReplyViewChat), findsNothing);
-              expect(announced(message), isTrue);
-            },
-          );
-
-          testWidgets(
-            'uses the error style when a still-sending share sits beside a '
-            'refusal',
-            (tester) async {
-              stubSend({
-                alice.pubkey: ShareResult.retrying('no relay reached'),
-                bob.pubkey: ShareResult.failure('refused'),
-              });
-
-              await send(tester, ['Alice', 'Bob']);
-
+              delivery['rumor-a']!.add(DmDeliveryState.accepted);
+              await tester.pumpAndSettle();
               expect(
                 find.text(
-                  '${l10n.shareStillTryingToSendTo('Alice')}\n'
-                  '${l10n.shareCouldNotSendTo('Bob')}',
+                  '${l10n.shareDeliveryForRecipient('Bob', l10n.dmPendingVideoSending)}\n${l10n.shareDeliveryForRecipient('Alice', l10n.shareSent)}',
                 ),
                 findsOneWidget,
               );
-              expect(snackbarIsError(tester), isTrue);
             },
           );
 
-          group('with three recipients', () {
-            const carol = ShareableUser(
-              pubkey:
-                  '22222222222222222222222222222222'
-                  '22222222222222222222222222222222',
-              displayName: 'Carol',
-            );
-
-            setUp(() {
-              when(
-                () => mockVideoSharingService.recentlySharedWith,
-              ).thenReturn([alice, bob, carol]);
-            });
-
-            testWidgets(
-              'lists sent, still-sending and refused recipients in that order',
-              (tester) async {
-                stubSend({
-                  alice.pubkey: ShareResult.createSuccess('msg-1'),
-                  bob.pubkey: ShareResult.retrying('no relay reached'),
-                  carol.pubkey: ShareResult.failure('refused'),
-                });
-
-                // Picked in reverse, so the order can only come from the
-                // outcome.
-                await send(tester, ['Carol', 'Bob', 'Alice']);
-
-                expect(
-                  find.text(
-                    '${l10n.sharePostSharedWith('Alice')}\n'
-                    '${l10n.shareStillTryingToSendTo('Bob')}\n'
-                    '${l10n.shareCouldNotSendTo('Carol')}',
-                  ),
-                  findsOneWidget,
-                );
-                expect(snackbarIsError(tester), isTrue);
-              },
-            );
-
-            testWidgets(
-              'counts the recipients who got the video beside a refusal',
-              (tester) async {
-                stubSend({
-                  alice.pubkey: ShareResult.createSuccess('msg-1'),
-                  bob.pubkey: ShareResult.createSuccess('msg-2'),
-                  carol.pubkey: ShareResult.failure('refused'),
-                });
-
-                await send(tester, ['Alice', 'Bob', 'Carol']);
-
-                expect(
-                  find.text(
-                    '${l10n.sharePostSharedWithCount(2)}\n'
-                    '${l10n.shareCouldNotSendTo('Carol')}',
-                  ),
-                  findsOneWidget,
-                );
-              },
-            );
-
-            testWidgets(
-              'counts the recipients still being sent to beside a refusal',
-              (tester) async {
-                stubSend({
-                  alice.pubkey: ShareResult.retrying('no relay reached'),
-                  bob.pubkey: ShareResult.retrying('no relay reached'),
-                  carol.pubkey: ShareResult.failure('refused'),
-                });
-
-                await send(tester, ['Alice', 'Bob', 'Carol']);
-
-                expect(
-                  find.text(
-                    '${l10n.shareStillTryingToSendToCount(2)}\n'
-                    '${l10n.shareCouldNotSendTo('Carol')}',
-                  ),
-                  findsOneWidget,
-                );
-              },
-            );
-          });
+          testWidgets(
+            'zero queued preserves note and selection and reports both refusals',
+            (tester) async {
+              stubSend({
+                alice.pubkey: const ShareResult.failure(ShareRefusal.blocked),
+                bob.pubkey: const ShareResult.failure(
+                  ShareRefusal.recipientRefused,
+                ),
+              });
+              await send(tester, ['Alice', 'Bob'], note: 'Keep this draft');
+              expect(find.text(l10n.shareWithTitle), findsOneWidget);
+              expect(
+                tester
+                    .widget<TextField>(find.byType(TextField))
+                    .controller!
+                    .text,
+                'Keep this draft',
+              );
+              final context = tester.element(find.text(l10n.shareWithTitle));
+              expect(context.read<ShareSheetBloc>().state.selectedRecipients, [
+                alice,
+                bob,
+              ]);
+              expect(
+                find.textContaining(l10n.shareCouldNotSendTo('Alice')),
+                findsOneWidget,
+              );
+              expect(
+                find.textContaining(l10n.shareCouldNotSendTo('Bob')),
+                findsOneWidget,
+              );
+              expect(find.text(l10n.dmReelReplyViewChat), findsNothing);
+              expect(delivery, isEmpty);
+            },
+          );
         });
       });
 
@@ -2328,6 +3252,212 @@ void main() {
           );
         },
       );
+    });
+
+    group('in the desktop layout', () {
+      const link = 'https://divine.video/video/synthetic';
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final friends = [
+        for (var i = 1; i <= 8; i++)
+          ShareableUser(
+            pubkey: testPubkeyFromSeed(i),
+            displayName: 'Friend $i',
+          ),
+      ];
+
+      setUp(() {
+        when(
+          () => mockVideoSharingService.generateShareUrl(any()),
+        ).thenReturn(link);
+        when(
+          () => mockVideoSharingService.cachedShortUrl(any()),
+        ).thenReturn(null);
+        when(
+          () => mockVideoSharingService.recentlySharedWith,
+        ).thenReturn(friends);
+      });
+
+      Future<void> openDialog(
+        WidgetTester tester, {
+        VideoEvent? video,
+      }) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: DesktopLayoutScope(
+              isActive: true,
+              child: Scaffold(
+                body: ShareActionButton(video: video ?? testVideo),
+              ),
+            ),
+            additionalOverrides: [
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                mockRankingSignalsLoader,
+              ),
+              videoSharingServiceProvider.overrideWith(
+                (ref) => mockVideoSharingService,
+              ),
+            ],
+            mockAuthService: createMockAuthService(),
+            mockProfileRepository: mockProfileRepository,
+          ),
+        );
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('opens a dialog with the video, its link and the ways to '
+          'share', (tester) async {
+        await openDialog(tester);
+
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+        expect(find.text('Test Video'), findsOneWidget);
+        expect(find.text('divine.video/video/synthetic'), findsOneWidget);
+        for (final label in [
+          l10n.desktopCopyLink,
+          l10n.shareSheetAddToList,
+          l10n.shareSheetShareVia,
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        // Saving a video for later is in its own menu, not here.
+        expect(find.text(l10n.shareSheetSave), findsNothing);
+      });
+
+      testWidgets('shares the link without loading a separate poster', (
+        tester,
+      ) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(
+            thumbnailUrl: 'https://example.com/poster.jpg',
+          ),
+        );
+
+        expect(find.text('Test Video'), findsOneWidget);
+        expect(find.text(l10n.desktopCopyLink), findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets('offers Save to Library, under that name', (tester) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(pubkey: testPubkeyFromSeed(71)),
+        );
+
+        expect(find.text(l10n.desktopShareSaveToLibrary), findsOneWidget);
+        expect(find.text(l10n.shareSheetAddToClips), findsNothing);
+      });
+
+      testWidgets('offers no Save to Library where the creator declined '
+          'remixes', (tester) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(
+            pubkey: testPubkeyFromSeed(71),
+            rawTags: const {'allow_video_reuse': 'false'},
+          ),
+        );
+
+        expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+        expect(find.text(l10n.desktopShareSaveToLibrary), findsNothing);
+      });
+
+      testWidgets(
+        'keeps contacts and Search reachable after a narrow desktop resize',
+        (tester) async {
+          await openDialog(tester);
+          tester.view.physicalSize = const Size(500, 900);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Friend 6').hitTestable(), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel(l10n.shareFindPeople));
+          await tester.pumpAndSettle();
+          expect(find.byType(FindPeopleSheet), findsOneWidget);
+        },
+      );
+
+      testWidgets('shows six people and a search for the rest', (
+        tester,
+      ) async {
+        await openDialog(tester);
+
+        expect(find.text('Friend 6'), findsOneWidget);
+        expect(find.text('Friend 7'), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel(l10n.shareFindPeople));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FindPeopleSheet), findsOneWidget);
+      });
+
+      testWidgets('picking someone swaps the actions for a message', (
+        tester,
+      ) async {
+        await openDialog(tester);
+
+        await tester.longPress(find.text('Friend 1'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.text(l10n.desktopCopyLink), findsNothing);
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+      });
+
+      testWidgets('Copy copies the link, closes and says so', (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied.add((call.arguments as Map)['text'] as String);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await openDialog(tester);
+
+        await tester.tap(find.text(l10n.shareSheetCopy));
+        await tester.pumpAndSettle();
+
+        expect(copied, equals([link]));
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+        expect(find.text(l10n.shareCopiedPostLink), findsOneWidget);
+      });
+
+      testWidgets('shows the short link once there is one', (tester) async {
+        when(
+          () => mockVideoSharingService.cachedShortUrl(link),
+        ).thenReturn('https://divine.video/l/Abc12345');
+
+        await openDialog(tester);
+
+        expect(find.text('divine.video/l/Abc12345'), findsOneWidget);
+      });
+
+      testWidgets('Esc and the close button close it', (tester) async {
+        await openDialog(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+      });
     });
   });
 }

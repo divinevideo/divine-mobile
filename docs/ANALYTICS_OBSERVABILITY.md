@@ -1,18 +1,20 @@
 # Analytics Observability
 
-Status: Current contract with semantic route screen views, comments sheet
-surface load instrumentation, authenticated identity, and creator funnel
-instrumentation live.
+Status: Current contract with semantic route screen views, surface load
+instrumentation for the comments sheet, the sound picker and the main screens,
+authenticated identity, and creator funnel instrumentation live.
 Baseline validated against:
 `mobile/packages/analytics/lib/src/screen_analytics_service.dart`,
 `mobile/packages/analytics/lib/src/page_load_observer.dart`,
-`mobile/lib/screens/comments/comments_screen.dart`.
+`mobile/lib/screens/comments/comments_screen.dart`,
+`mobile/lib/observability/screen_load_telemetry.dart`.
 
 Current code still contains legacy `screen_load` and `screen_data_loaded`
 analytics paths for compatibility. The required semantic `screen_view`
 parameters are implemented for routes, and `surface_load` is live for
-`comments_sheet`. Additional user-visible surfaces should use the same
-`surface_load` contract as they are instrumented.
+`comments_sheet`, `featured_tab`, `sound_picker`, and the
+[main screens](#main-screens). Additional user-visible surfaces should use the
+same `surface_load` contract as they are instrumented.
 
 ## Purpose
 
@@ -117,8 +119,63 @@ The comments sheet measures:
 - tap/open intent to first rendered sheet frame
 - tap/open intent to comments success, empty state, or failure
 - count loaded
-- whether video replies were enabled
+- `feature_flag`, which is always `video_replies_enabled` now that video
+  replies are always on
 - whether the user dismissed before data loaded
+
+## Main Screens
+
+The main screens report `surface_load` once per open: from the moment the
+screen's bloc starts its first load until the first state the screen renders
+as content, as its empty state, or as its error. That state is the boundary,
+not the request returning: a screen that shows cached or locally stored
+content first completes on it, even while a refresh is still in flight. A
+user who leaves before anything showed is reported `dismissed`. The adapter is
+`ScreenLoadTelemetry` (`mobile/lib/observability/screen_load_telemetry.dart`);
+the owning blocs call it, and widgets do not, except where Explore's feed tabs
+report their grid (below).
+
+None of these screens marks a first frame, so `visible_ms` is `-1` and
+`data_ms` equals `total_ms`. Read `total_ms`.
+
+| `surface_name` | Starts | Ends | `entry_point` |
+| --- | --- | --- | --- |
+| `profile` | The profile's video feed starts its first load | The Videos tab replaces its loading skeleton: videos from the persisted snapshot, the relay or REST, the empty state, or the load error | `own_profile` (the profile tab, grid mode) or `other_profile` |
+| `notifications` | The All list starts its first refresh | The first notifications show, cached ones included, or the first refresh settled on the empty state or the failure screen | `inbox_tab` or `notifications_route` |
+| `inbox` | The Messages pane first opens | The conversation list or its error shows; `item_count` includes the pinned support row | `messages_tab` |
+| `search_results` | A query, once typing pauses (the debounce is not included), or a new sort order | The first video results land, the search finished with none, or it failed; a query cleared or replaced first is `dismissed` | `query` or `sort_change`, with `sort_mode` |
+| `explore` | Explore first opens on its New or Trending tab | That tab's grid, empty state or error shows; switching tabs first is `dismissed` | `explore_tab`, with `tab` = `new` or `popular` |
+| `video_detail` | A link's video lookup starts, including the retries the lookup makes | The video, the notice that the viewer's settings hide it (`empty`), or the load error (`failure`, also for a video that was not found) | `link`, or `retry` for the Retry button |
+
+What is not measured, and why:
+
+- Each screen is timed on its first load only. Pull-to-refresh, pagination,
+  and returning to a tab the shell kept alive are not timed again.
+- A profile opened while another one is still loading takes the session over,
+  and the first is reported `dismissed`; the tracker keeps one session per
+  surface. The same holds for the own profile when the user opens a video
+  from its grid.
+- Notifications time only the All list. The filter tabs (Likes, Comments,
+  Follows, Reposts) would take the single session over.
+- Search times the video results, the section a query lands on. People, tags
+  and lists load in parallel and are not timed. A re-run after a block is not
+  timed either.
+- Explore's feed tabs are Riverpod providers that the tab widgets render, so
+  no bloc state marks their content. `ExploreTabsCubit` owns the session and
+  the New and Trending tabs report what their grid shows. An Explore that
+  opens on another tab, or through a featured-tab link, is not timed; the
+  featured tab has its own `featured_tab` surface.
+- `video_detail` times only lookups. A video handed over by the screen that
+  opened it shows at once and is not timed. The video's first frame is the
+  separate `video_first_frame` Performance trace.
+- The legacy `screen_load` and `screen_data_loaded` events for
+  `explore_screen`, `own_profile`, other profiles and `video_detail` keep
+  firing alongside; they carry no `result`.
+
+Each open adds one Analytics event. These are Analytics events, not Firebase
+Performance traces, and they draw nothing from the shared per-device
+Performance budget described in
+[UX performance monitoring](../mobile/docs/UX_PERFORMANCE_MONITORING.md#effect-on-the-existing-performance-traces).
 
 ## Sound Picker
 
@@ -214,6 +271,49 @@ The parameter values, deduplication, and the BigQuery engagement report are in
 contract, including how revisions and consent changes are measured, is in
 [mobile/docs/MARKETING_CAMPAIGNS.md](../mobile/docs/MARKETING_CAMPAIGNS.md).
 
+## Auth Method Funnel
+
+Recorded through `AuthAnalyticsTracker` (`mobile/lib/observability/auth_analytics_tracker.dart`)
+and the existing Firebase analytics sink and consent gate. Parameters use
+bounded enum tokens. The tracker checks the app-level analytics preference before sending.
+
+| Event | Parameters | Boundary |
+| --- | --- | --- |
+| `auth_method_started` | `method`, `flow` | User initiates an auth attempt (after client-side form validation for email) |
+| `auth_method_completed` | `method`, `flow`, `outcome`, optional `newly_registered` (`1` or `0`), optional `failure_reason`, optional `failure_stage` | Attempt succeeds, pauses for verification, reports a rejected mailbox code, is cancelled, or fails |
+
+- `method`: `google`, `apple`, `email`, `anonymous`, `nostr_amber`, `nostr_nip07`, `nostr_bunker`, or `nostr_key`
+- `flow`: `sign_up`, `sign_in`, or `social` (Google/Apple sign-in creates or links accounts on the server)
+- `outcome`: `success`, `cancelled`, `failure`, `verification_required`, or `verification_rejected`
+- `failure_stage`: for social sign-in failures or rejected mailbox codes, one of `terms`, `provider`, `keycast`, `mailbox_code`, `token_exchange`, or `session_activation`.
+
+Email registration and social sign-in can report a verification pause followed
+by a session activation result. A rejected social mailbox code leaves the same
+attempt open for a retry. Email verification for an existing account is outside
+this funnel.
+
+What the funnel does not show:
+
+- `nostr_nip07` is sent only on the web, where Firebase Analytics is off, so it never reaches the GA4 export.
+- `nostr_bunker` covers a pasted `bunker://` URL, from the Nostr Connect paste sheet or key import. The Connect Signer App QR flow (`nostrconnect://`) and the welcome screen's "Continue as" sign-in record nothing.
+- Only `google` and `apple` report `cancelled`. A request declined in Amber or a NIP-07 extension is a `failure` with `failure_reason` `nostr_sign_in_failed`.
+- An email sign-up that fails while its verification is pending, for example on an expired link, ends at `verification_required`.
+- `failure_reason` holds either an analytics reason in snake_case (`session_activation_failed`) or the name of the app's own failure value (`emailAlreadyRegistered`). Renaming one of those values in code changes what is reported.
+
+## Supporter Checkout
+
+Recorded by `SupporterCubit` (`mobile/lib/blocs/supporter/supporter_cubit.dart`):
+
+- `supporter_subscribe_tapped`: user tapped a supporter plan button
+- `supporter_subscribe_succeeded`: canonical server entitlement confirmed active
+- `supporter_subscribe_cancelled`: user dismissed the store payment sheet (`PurchaseFailedException` with `responseCode == 'cancelled'`)
+- `supporter_subscribe_offer_changed`: the store returned the plan with a price or offer that no longer matched the plan on screen, so checkout did not start and the plans reloaded
+- `supporter_subscribe_failed`: any other store, API, or verification failure, including a store that returned no details for the plan
+- `supporter_restore_tapped` / `supporter_restore_completed` / `supporter_restore_failed`
+
+The combined rollout, retention, onboarding, feed latency, and supporter
+BigQuery report lives in [analytics/experience_review_impact.md](analytics/experience_review_impact.md).
+
 ## Post-Publish Experiment
 
 The existing profile destination and published-video confirmation remain the
@@ -256,6 +356,12 @@ does not make them queryable as dimensions retroactively.
 3. Create event-scoped custom dimensions `tab` (for `surface_load`) and
    `source`, `outcome` and `searched` (for `sound_selected`) if the sound
    picker should break down in GA4 reports. BigQuery reads the raw event
+   parameters without them.
+4. Create event-scoped custom dimensions `method`, `flow`, `outcome`,
+   `newly_registered`, and `failure_reason` for `auth_method_started` /
+   `auth_method_completed` if breakdowns are needed in the GA4 UI. Skip
+   `outcome` if step 3 already created it: GA4 keeps one dimension per
+   parameter name, and that one covers both events. BigQuery reads raw event
    parameters without them.
 
 The GA4 reporting identity setting does not gate the BigQuery `user_id` field;
@@ -327,6 +433,35 @@ First target filter:
 ```text
 surface_name = comments_sheet
 ```
+
+For the main screens, split by `entry_point` before comparing `total_ms`: an
+own profile served from its persisted snapshot and another account's profile
+loaded cold are different waits.
+
+```sql
+SELECT
+  (SELECT value.string_value FROM UNNEST(event_params)
+    WHERE key = 'surface_name') AS surface_name,
+  (SELECT value.string_value FROM UNNEST(event_params)
+    WHERE key = 'entry_point') AS entry_point,
+  (SELECT value.string_value FROM UNNEST(event_params)
+    WHERE key = 'result') AS result,
+  COUNT(*) AS loads,
+  APPROX_QUANTILES(
+    (SELECT value.int_value FROM UNNEST(event_params)
+      WHERE key = 'total_ms'), 100)[OFFSET(50)] AS p50_ms,
+  APPROX_QUANTILES(
+    (SELECT value.int_value FROM UNNEST(event_params)
+      WHERE key = 'total_ms'), 100)[OFFSET(95)] AS p95_ms
+FROM `openvine-co.analytics_<property_id>.events_*`
+WHERE _TABLE_SUFFIX BETWEEN @start_suffix AND @end_suffix
+  AND event_name = 'surface_load'
+GROUP BY surface_name, entry_point, result
+ORDER BY surface_name, entry_point, result;
+```
+
+Read `dismissed` as a share, not a duration: its `total_ms` is how long the
+user waited before leaving.
 
 ## Divine Brain Check
 

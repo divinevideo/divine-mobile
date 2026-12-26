@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:db_client/db_client.dart';
@@ -7,10 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/classic_viner_seed_preload_service.dart';
 
 class _FakeAssetBundle extends CachingAssetBundle {
-  _FakeAssetBundle({required this.strings, required this.binaries});
+  _FakeAssetBundle({
+    required this.strings,
+    required this.binaries,
+    this.onLoadString,
+  });
 
   final Map<String, String> strings;
   final Map<String, Uint8List> binaries;
+  final Future<String> Function(String key)? onLoadString;
+  int loadStringCount = 0;
 
   @override
   Future<ByteData> load(String key) async {
@@ -23,6 +30,10 @@ class _FakeAssetBundle extends CachingAssetBundle {
 
   @override
   Future<String> loadString(String key, {bool cache = true}) async {
+    loadStringCount++;
+    if (onLoadString != null) {
+      return onLoadString!(key);
+    }
     final value = strings[key];
     if (value == null) {
       throw StateError('Missing string asset: $key');
@@ -232,6 +243,64 @@ void main() {
         await service.preloadAvatarImagesIfNeeded(cacheWriter: cacheWriter);
 
         expect(writerCalled, isFalse);
+      },
+    );
+
+    test(
+      'deduplicates concurrent manifest loads on a shared instance and '
+      'retries after a transient load failure',
+      () async {
+        var attempt = 0;
+        final gate = Completer<String>();
+        final bundle = _FakeAssetBundle(
+          strings: const {},
+          binaries: {
+            'assets/seed_media/classic_viner_avatars/jerome-jarre.png':
+                Uint8List.fromList([1]),
+            'assets/seed_media/classic_viner_avatars/brittany-furlan.png':
+                Uint8List.fromList([2]),
+          },
+          onLoadString: (_) async {
+            attempt++;
+            if (attempt == 1) {
+              throw StateError('transient bundle failure');
+            }
+            return gate.future;
+          },
+        );
+        final service = ClassicVinerSeedPreloadService(
+          assetBundle: bundle,
+          markerDirectoryProvider: () async => markerDirectory,
+        );
+
+        // First call fails transiently; failure must not stick on _manifestFuture.
+        await service.importProfilesIfNeeded(
+          userProfilesDao: database.userProfilesDao,
+          profileStatsDao: database.profileStatsDao,
+        );
+        expect(bundle.loadStringCount, 1);
+
+        // Second wave: profile import and avatar preload run concurrently on
+        // the same instance and must share one manifest load.
+        final profileImport = service.importProfilesIfNeeded(
+          userProfilesDao: database.userProfilesDao,
+          profileStatsDao: database.profileStatsDao,
+        );
+        final avatarPreload = service.preloadAvatarImagesIfNeeded(
+          cacheWriter: ({
+            required cacheKey,
+            required bytes,
+            required fileExtension,
+          }) async {},
+        );
+        gate.complete(_manifestJson);
+        await Future.wait([profileImport, avatarPreload]);
+
+        expect(bundle.loadStringCount, 2);
+        expect(
+          await database.userProfilesDao.getProfile(_pubkeyOne),
+          isNotNull,
+        );
       },
     );
   });

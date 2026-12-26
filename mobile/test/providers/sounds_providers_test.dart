@@ -2,6 +2,7 @@
 // ABOUTME: Verifies SoundsRepository provider, trending sounds, and selected sound state
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
@@ -10,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -27,6 +30,7 @@ import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:sounds_repository/sounds_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 // Mock classes
@@ -42,9 +46,6 @@ void _keepEverySound(MockSoundsRepository repository) {
         invocation.positionalArguments.single as List<AudioEvent>,
   );
   when(() => repository.withoutBlockedAuthors(any())).thenAnswer(
-    (invocation) => invocation.positionalArguments.single as List<AudioEvent>,
-  );
-  when(() => repository.withoutLibrarySounds(any())).thenAnswer(
     (invocation) => invocation.positionalArguments.single as List<AudioEvent>,
   );
 }
@@ -94,6 +95,28 @@ AudioEvent createTestAudioEvent({
   );
 }
 
+/// A page of a sound search that found [sounds], answered by [source].
+SoundSearchResults searchPage(
+  List<AudioEvent> sounds, {
+  SoundSearchSource source = SoundSearchSource.funnelcake,
+  SoundSearchRelays relays = SoundSearchRelays.notAsked,
+  Map<String, int> usageCounts = const {},
+  String? nextCursor,
+}) => (
+  sounds: sounds,
+  source: source,
+  relays: relays,
+  usageCounts: usageCounts,
+  nextCursor: nextCursor,
+);
+
+/// A page of a list from Funnelcake's sound index holding [sounds].
+SoundIndexPage indexPage(
+  List<AudioEvent> sounds, {
+  Map<String, int> usageCounts = const {},
+  String? nextCursor,
+}) => (sounds: sounds, usageCounts: usageCounts, nextCursor: nextCursor);
+
 /// [sounds] followed by enough others to fill the screen, so a list whose
 /// first page this is does not load more by itself.
 List<AudioEvent> filledUp(List<AudioEvent> sounds) => [
@@ -112,6 +135,7 @@ void main() {
     setUp(() {
       registerFallbackValue(const <String>[]);
       registerFallbackValue(const <AudioEvent>[]);
+      registerFallbackValue(SoundKind.music);
       mockNostrClient = MockNostrClient();
       mockRepository = MockSoundsRepository();
 
@@ -261,15 +285,18 @@ void main() {
         return container;
       }
 
-      /// Answers each newest-sounds fetch with the next of [pages].
+      /// Answers each newest-sounds fetch with the next of [pages], each
+      /// pointing at the one after it.
       void stubPages(List<List<AudioEvent>> pages) {
         var call = 0;
         when(
-          () => mockRepository.fetchTrendingSounds(
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
+          () => mockRepository.fetchNewestSounds(
+            cursor: any(named: 'cursor'),
           ),
-        ).thenAnswer((_) async => pages[call++]);
+        ).thenAnswer((_) async {
+          final index = call++;
+          return indexPage(pages[index], nextCursor: 'page-${index + 1}');
+        });
       }
 
       test('loads the newest page from the repository', () async {
@@ -286,60 +313,27 @@ void main() {
 
         expect(result.sounds.map((sound) => sound.id), ['trend-1', 'trend-2']);
         expect(result.hasMore, isTrue);
-        verify(
-          () => mockRepository.fetchTrendingSounds(limit: 100),
-        ).called(1);
+        verify(() => mockRepository.fetchNewestSounds()).called(1);
       });
 
-      test('leaves out the imported library', () async {
-        final community = createTestAudioEvent(id: 'community');
-        final imported = createTestAudioEvent(id: 'imported');
-        stubPages([
-          [community, imported],
-        ]);
+      test("keeps the index's usage counts", () async {
         when(
-          () => mockRepository.withoutLibrarySounds([community, imported]),
-        ).thenReturn([community]);
+          () => mockRepository.fetchNewestSounds(
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (_) async => indexPage(
+            filledUp([createTestAudioEvent(id: 'used')]),
+            usageCounts: {'used': 4},
+          ),
+        );
 
         final result = await buildContainer().read(
           trendingSoundsProvider.future,
         );
 
-        expect(result.sounds, [community]);
-      });
-
-      test('leaves out the unnamed sounds nobody reused', () async {
-        final named = createTestAudioEvent(id: 'named');
-        final unused = createTestAudioEvent(id: 'unused');
-        stubPages([
-          [named, unused],
-        ]);
-        when(
-          () => mockRepository.withoutUnusedOriginals([named, unused]),
-        ).thenAnswer((_) async => [named]);
-
-        final result = await buildContainer().read(
-          trendingSoundsProvider.future,
-        );
-
-        expect(result.sounds, [named]);
-      });
-
-      test('leaves out the sounds of authors the viewer blocked', () async {
-        final kept = createTestAudioEvent(id: 'kept');
-        final blocked = createTestAudioEvent(id: 'blocked');
-        stubPages([
-          [kept, blocked],
-        ]);
-        when(
-          () => mockRepository.withoutBlockedAuthors([kept, blocked]),
-        ).thenReturn([kept]);
-
-        final result = await buildContainer().read(
-          trendingSoundsProvider.future,
-        );
-
-        expect(result.sounds, [kept]);
+        expect(result.usageCounts, {'used': 4});
+        expect(result.hasMore, isFalse);
       });
 
       test('drops a newly blocked author from the loaded pages, '
@@ -377,9 +371,8 @@ void main() {
           ],
         );
         verify(
-          () => mockRepository.fetchTrendingSounds(
-            limit: any(named: 'limit'),
-            until: any(named: 'until', that: isNull),
+          () => mockRepository.fetchNewestSounds(
+            cursor: any(named: 'cursor'),
           ),
         ).called(1);
       });
@@ -411,19 +404,24 @@ void main() {
               rest,
             ]);
             expect(result.hasMore, isTrue);
+            verify(
+              () => mockRepository.fetchNewestSounds(cursor: 'page-2'),
+            ).called(1);
           },
         );
 
         test('stops after five pages that each kept little', () async {
           var call = 0;
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
           ).thenAnswer((_) async {
             call++;
-            return [createTestAudioEvent(id: 'sound-$call', createdAt: -call)];
+            return indexPage(
+              [createTestAudioEvent(id: 'sound-$call', createdAt: -call)],
+              nextCursor: 'page-$call',
+            );
           });
           final container = buildContainer();
 
@@ -442,11 +440,11 @@ void main() {
         final older = createTestAudioEvent(id: 'older', createdAt: 200);
         final oldest = createTestAudioEvent(id: 'oldest', createdAt: 100);
 
-        test('adds the sounds published up to the oldest it has', () async {
+        test('adds the page the cursor points at, without the sounds it '
+            'has', () async {
           final first = filledUp([newest, older]);
           stubPages([
             first,
-            // `until` takes in its own second, so the oldest comes again.
             [older, oldest],
           ]);
           final container = buildContainer();
@@ -462,20 +460,23 @@ void main() {
           expect(result.hasMore, isTrue);
           expect(result.isLoadingMore, isFalse);
           verify(
-            () => mockRepository.fetchTrendingSounds(limit: 100, until: 200),
+            () => mockRepository.fetchNewestSounds(cursor: 'page-1'),
           ).called(1);
         });
 
         test('keeps a block made while a page loaded', () async {
           final first = filledUp([newest, older]);
-          final page = Completer<List<AudioEvent>>();
+          final page = Completer<SoundIndexPage>();
           var call = 0;
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
-          ).thenAnswer((_) async => call++ == 0 ? first : page.future);
+          ).thenAnswer(
+            (_) async => call++ == 0
+                ? indexPage(first, nextCursor: 'next')
+                : page.future,
+          );
           final container = buildContainer();
           final subscription = container.listen(
             trendingSoundsProvider,
@@ -495,7 +496,7 @@ void main() {
             ],
           );
           container.read(blocklistVersionProvider.notifier).increment();
-          page.complete([oldest]);
+          page.complete(indexPage([oldest]));
           await loading;
 
           expect(
@@ -508,38 +509,38 @@ void main() {
           );
         });
 
-        test('ends the list once a page adds nothing new', () async {
-          stubPages([
-            [newest, older],
-            [older],
-          ]);
+        test('ends the list with the last page', () async {
+          var call = 0;
+          when(
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenAnswer(
+            (_) async => call++ == 0
+                ? indexPage([newest], nextCursor: 'next')
+                : indexPage([older]),
+          );
           final container = buildContainer();
           await container.read(trendingSoundsProvider.future);
+          await pumpEventQueue();
 
-          await container.read(trendingSoundsProvider.notifier).loadMore();
           await container.read(trendingSoundsProvider.notifier).loadMore();
 
           final result = container.read(trendingSoundsProvider).requireValue;
           expect(result.sounds, [newest, older]);
           expect(result.hasMore, isFalse);
-          verify(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
-            ),
-          ).called(2);
+          expect(call, 2);
         });
 
         test('keeps what loaded and ends the list when a page fails', () async {
           var call = 0;
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
           ).thenAnswer((_) async {
-            if (call++ > 0) throw Exception('relay down');
-            return [newest];
+            if (call++ > 0) throw Exception('index down');
+            return indexPage([newest], nextCursor: 'next');
           });
           final container = buildContainer();
           await container.read(trendingSoundsProvider.future);
@@ -554,14 +555,17 @@ void main() {
 
         test('asks once while a page is loading', () async {
           final first = filledUp([newest]);
-          final page = Completer<List<AudioEvent>>();
+          final page = Completer<SoundIndexPage>();
           var call = 0;
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
-          ).thenAnswer((_) async => call++ == 0 ? first : page.future);
+          ).thenAnswer(
+            (_) async => call++ == 0
+                ? indexPage(first, nextCursor: 'next')
+                : page.future,
+          );
           final container = buildContainer();
           await container.read(trendingSoundsProvider.future);
           final notifier = container.read(trendingSoundsProvider.notifier);
@@ -572,7 +576,7 @@ void main() {
             isTrue,
           );
           await notifier.loadMore();
-          page.complete([oldest]);
+          page.complete(indexPage([oldest]));
           await loading;
 
           expect(
@@ -583,17 +587,16 @@ void main() {
         });
 
         test('drops a page that lands after the list started over', () async {
-          final page = Completer<List<AudioEvent>>();
+          final page = Completer<SoundIndexPage>();
           var call = 0;
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
           ).thenAnswer(
             (_) async => switch (call++) {
               1 => page.future,
-              _ => [newest],
+              _ => indexPage(filledUp([newest]), nextCursor: 'next'),
             },
           );
           final container = buildContainer();
@@ -609,24 +612,24 @@ void main() {
               .loadMore();
           container.invalidate(trendingSoundsProvider);
           await container.read(trendingSoundsProvider.future);
-          page.complete([oldest]);
+          page.complete(indexPage([oldest]));
           await loading;
 
           expect(
             container.read(trendingSoundsProvider).requireValue.sounds,
-            [newest],
+            filledUp([newest]),
           );
         });
 
         test('waits for the list to load anew before paging', () async {
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
           ).thenAnswer(
-            (invocation) async =>
-                invocation.namedArguments[#until] == null ? [newest] : [older],
+            (invocation) async => invocation.namedArguments[#cursor] == null
+                ? indexPage(filledUp([newest]), nextCursor: 'next')
+                : indexPage([older]),
           );
           final container = buildContainer();
           final subscription = container.listen(
@@ -640,18 +643,17 @@ void main() {
           await container.read(trendingSoundsProvider.notifier).loadMore();
           final result = await container.read(trendingSoundsProvider.future);
 
-          // Paged while it reloaded, the list would ask for its first page
-          // twice, find nothing new in the second and end.
-          expect(result.sounds, [newest]);
+          // Paged while it reloaded, the list would ask for its second page
+          // before its first and end there.
+          expect(result.sounds, filledUp([newest]));
           expect(result.hasMore, isTrue);
         });
 
         test('does nothing before the first page is in', () async {
-          final first = Completer<List<AudioEvent>>();
+          final first = Completer<SoundIndexPage>();
           when(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
           ).thenAnswer((_) => first.future);
           final container = buildContainer();
@@ -664,12 +666,11 @@ void main() {
           await container.read(trendingSoundsProvider.notifier).loadMore();
 
           verify(
-            () => mockRepository.fetchTrendingSounds(
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+            () => mockRepository.fetchNewestSounds(
+              cursor: any(named: 'cursor'),
             ),
           ).called(1);
-          first.complete(const []);
+          first.complete(indexPage(const []));
         });
       });
     });
@@ -690,13 +691,14 @@ void main() {
         return container;
       }
 
-      /// A full page of the ranking, of which the relays returned [sounds].
-      RankedSounds rankedPage(List<AudioEvent> sounds, {int? ranked}) => (
-        sounds: sounds,
-        usageCounts: {
-          for (var i = 0; i < (ranked ?? SoundsRepository.popularPageSize); i++)
-            i < sounds.length ? sounds[i].id : 'ranked-$i': i,
-        },
+      /// A page of the ranking holding [sounds], each used once.
+      SoundIndexPage rankedPage(
+        List<AudioEvent> sounds, {
+        String? nextCursor,
+      }) => indexPage(
+        sounds,
+        usageCounts: {for (final sound in sounds) sound.id: 1},
+        nextCursor: nextCursor,
       );
 
       test('loads further down the ranking as it is scrolled', () async {
@@ -705,12 +707,12 @@ void main() {
         final second = createTestAudioEvent(id: 'second');
         when(
           () => mockRepository.fetchPopularSounds(
-            offset: any(named: 'offset'),
+            cursor: any(named: 'cursor'),
           ),
         ).thenAnswer(
-          (invocation) async => switch (invocation.namedArguments[#offset]) {
-            50 => rankedPage([again, second]),
-            _ => rankedPage([first, again]),
+          (invocation) async => switch (invocation.namedArguments[#cursor]) {
+            null => rankedPage([first, again], nextCursor: 'o:50'),
+            _ => rankedPage([again, second]),
           },
         );
         final container = buildContainer();
@@ -727,25 +729,28 @@ void main() {
           [second],
         ]);
         expect(result.usageCounts['second'], 1);
+        expect(result.hasMore, isFalse);
         // The ranking moved, so a sound from the first page came round again.
-        verify(() => mockRepository.fetchPopularSounds(offset: 50)).called(1);
+        verify(
+          () => mockRepository.fetchPopularSounds(cursor: 'o:50'),
+        ).called(1);
       });
 
       test('pages on from the top after the list started over', () async {
         final first = createTestAudioEvent(id: 'first');
         final second = createTestAudioEvent(id: 'second');
-        final stalePage = Completer<RankedSounds>();
+        final stalePage = Completer<SoundIndexPage>();
         var call = 0;
         when(
           () => mockRepository.fetchPopularSounds(
-            offset: any(named: 'offset'),
+            cursor: any(named: 'cursor'),
           ),
         ).thenAnswer((invocation) {
           // The first loadMore, overtaken by the rebuild below.
           if (call++ == 1) return stalePage.future;
-          return Future.value(switch (invocation.namedArguments[#offset]) {
-            50 => rankedPage([second]),
-            _ => rankedPage([first]),
+          return Future.value(switch (invocation.namedArguments[#cursor]) {
+            null => rankedPage([first], nextCursor: 'o:50'),
+            _ => rankedPage([second], nextCursor: 'o:100'),
           });
         });
         final container = buildContainer();
@@ -759,7 +764,7 @@ void main() {
         final stale = container.read(popularSoundsProvider.notifier).loadMore();
         container.invalidate(popularSoundsProvider);
         await container.read(popularSoundsProvider.future);
-        stalePage.complete(rankedPage([second]));
+        stalePage.complete(rankedPage([second], nextCursor: 'o:100'));
         await stale;
         await container.read(popularSoundsProvider.notifier).loadMore();
 
@@ -767,23 +772,9 @@ void main() {
           [first],
           [second],
         ]);
-        verify(() => mockRepository.fetchPopularSounds(offset: 50)).called(2);
-      });
-
-      test('ends where the ranking does', () async {
-        final last = createTestAudioEvent(id: 'last');
-        when(
-          () => mockRepository.fetchPopularSounds(
-            offset: any(named: 'offset'),
-          ),
-        ).thenAnswer((_) async => rankedPage([last], ranked: 3));
-
-        final result = await buildContainer().read(
-          popularSoundsProvider.future,
-        );
-
-        expect(result.sounds, [last]);
-        expect(result.hasMore, isFalse);
+        verify(
+          () => mockRepository.fetchPopularSounds(cursor: 'o:50'),
+        ).called(2);
       });
     });
 
@@ -959,10 +950,16 @@ void main() {
         when(() => mockRepository.initialize()).thenAnswer((_) async {});
         when(() => mockRepository.dispose()).thenAnswer((_) async {});
         when(
-          () => mockRepository.searchSounds(any(), limit: any(named: 'limit')),
+          () => mockRepository.searchSounds(
+            any(),
+            kind: any(named: 'kind'),
+            sort: any(named: 'sort'),
+            limit: any(named: 'limit'),
+          ),
         ).thenAnswer(
-          (_) async => (
-            sounds: [createTestAudioEvent(id: 'found')],
+          (_) async => searchPage(
+            [createTestAudioEvent(id: 'found')],
+            source: SoundSearchSource.relays,
             relays: SoundSearchRelays.timedOut,
           ),
         );
@@ -988,6 +985,40 @@ void main() {
         );
       });
 
+      test('narrows the search to the kind it is given', () async {
+        final container = ProviderContainer(
+          overrides: [
+            soundsRepositoryProvider.overrideWithValue(mockRepository),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(
+          soundSearchResultsProvider('rain', kind: SoundKind.effect).future,
+        );
+
+        verify(
+          () => mockRepository.searchSounds('rain', kind: SoundKind.effect),
+        ).called(1);
+      });
+
+      test('orders equal matches as it is told', () async {
+        final container = ProviderContainer(
+          overrides: [
+            soundsRepositoryProvider.overrideWithValue(mockRepository),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(
+          soundSearchResultsProvider('rain', sort: SoundListSort.recent).future,
+        );
+
+        verify(
+          () => mockRepository.searchSounds('rain', sort: SoundListSort.recent),
+        ).called(1);
+      });
+
       test('does not search for a query holding a private key', () async {
         final container = ProviderContainer(
           overrides: [
@@ -1008,6 +1039,358 @@ void main() {
           () => mockRepository.searchSounds(any(), limit: any(named: 'limit')),
         );
       });
+    });
+
+    group('soundSearchPagesProvider with Funnelcake failing a later page', () {
+      // The client's exceptions name the request's URL, and a search URL
+      // holds the words typed. A page that fails after the first must not
+      // put them in the captured logs.
+      const query = 'rainy lullaby';
+
+      for (final (name, failLater)
+          in <(String, Future<http.Response> Function())>[
+            ('an error status', () async => http.Response('down', 503)),
+            ('a timeout', () async => throw TimeoutException('slow')),
+          ]) {
+        test('keeps the query out of the logs after $name', () async {
+          var requests = 0;
+          final client = FunnelcakeApiClient(
+            baseUrl: 'https://api.example',
+            retryBaseDelay: Duration.zero,
+            httpClient: MockClient((request) async {
+              if (requests++ > 0) return failLater();
+              return http.Response(
+                jsonEncode({
+                  'data': <Object>[],
+                  'pagination': {'next_cursor': 'o:50', 'has_more': true},
+                }),
+                200,
+              );
+            }),
+          );
+          final repository = SoundsRepository(
+            nostrClient: MockNostrClient(),
+            funnelcakeApiClient: client,
+          );
+          addTearDown(repository.dispose);
+          final container = ProviderContainer(
+            overrides: [soundsRepositoryProvider.overrideWithValue(repository)],
+          );
+          addTearDown(container.dispose);
+          final provider = soundSearchPagesProvider(query);
+          final subscription = container.listen(provider, (_, _) {});
+          addTearDown(subscription.close);
+          final logsBefore =
+              (await LogCaptureService().getAllLogsAsText()).length;
+
+          expect((await container.read(provider.future)).hasMore, isTrue);
+          await container.read(provider.notifier).loadMore();
+
+          expect(container.read(provider).requireValue.hasMore, isFalse);
+          expect(requests, greaterThan(1));
+          final logs = (await LogCaptureService().getAllLogsAsText()).skip(
+            logsBefore,
+          );
+          expect(
+            logs.where((line) => line.contains('Could not load more sounds')),
+            isNotEmpty,
+          );
+          expect(logs.where((line) => line.contains('rainy')), isEmpty);
+        });
+      }
+    });
+
+    group('soundSearchPagesProvider', () {
+      setUp(() {
+        when(() => mockRepository.initialize()).thenAnswer((_) async {});
+        when(() => mockRepository.dispose()).thenAnswer((_) async {});
+      });
+
+      ProviderContainer buildContainer() {
+        final container = ProviderContainer(
+          overrides: [
+            soundsRepositoryProvider.overrideWithValue(mockRepository),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      void answerSearch(
+        SoundSearchResults Function(String? cursor) pageAt,
+      ) {
+        when(
+          () => mockRepository.searchSounds(
+            any(),
+            sort: any(named: 'sort'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (invocation) async =>
+              pageAt(invocation.namedArguments[#cursor] as String?),
+        );
+      }
+
+      test('asks for the next page in the same order', () async {
+        answerSearch(
+          (cursor) => cursor == null
+              ? searchPage([
+                  createTestAudioEvent(id: 'first'),
+                ], nextCursor: '50')
+              : searchPage([createTestAudioEvent(id: 'next')]),
+        );
+        final container = buildContainer();
+        final search = soundSearchPagesProvider(
+          'cool',
+          sort: SoundListSort.recent,
+        );
+        final subscription = container.listen(search, (_, _) {});
+        addTearDown(subscription.close);
+        await container.read(search.future);
+
+        await container.read(search.notifier).loadMore();
+
+        verify(
+          () => mockRepository.searchSounds(
+            'cool',
+            sort: SoundListSort.recent,
+            cursor: '50',
+          ),
+        ).called(1);
+      });
+
+      test('follows the cursor as the list is scrolled', () async {
+        final best = createTestAudioEvent(id: 'best');
+        final again = createTestAudioEvent(id: 'again');
+        final next = createTestAudioEvent(id: 'next');
+        answerSearch(
+          (cursor) => switch (cursor) {
+            null => searchPage(
+              [best, again],
+              usageCounts: {'best': 9, 'again': 2},
+              nextCursor: '50',
+            ),
+            _ => searchPage([again, next], usageCounts: {'next': 4}),
+          },
+        );
+        final container = buildContainer();
+        final subscription = container.listen(
+          soundSearchPagesProvider('cool'),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+
+        final first = await container.read(
+          soundSearchPagesProvider('cool').future,
+        );
+        expect(first.sounds, [best, again]);
+        expect(first.hasMore, isTrue);
+
+        await container
+            .read(soundSearchPagesProvider('cool').notifier)
+            .loadMore();
+
+        final result = container
+            .read(soundSearchPagesProvider('cool'))
+            .requireValue;
+        // The ranking moved, so a sound from the first page came round again.
+        expect(result.pages, [
+          [best, again],
+          [next],
+        ]);
+        expect(result.usageCounts, {'best': 9, 'again': 2, 'next': 4});
+        expect(result.hasMore, isFalse);
+        verify(() => mockRepository.searchSounds('cool', cursor: '50'))
+            .called(1);
+      });
+
+      test('keeps loading past a page that found nothing', () async {
+        final late = createTestAudioEvent(id: 'late');
+        answerSearch(
+          (cursor) => switch (cursor) {
+            null => searchPage(const [], nextCursor: '25'),
+            _ => searchPage([late]),
+          },
+        );
+        final container = buildContainer();
+        final subscription = container.listen(
+          soundSearchPagesProvider('cool'),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+
+        final first = await container.read(
+          soundSearchPagesProvider('cool').future,
+        );
+        expect(first.sounds, isEmpty);
+        expect(first.canLoadMore, isTrue);
+
+        await container
+            .read(soundSearchPagesProvider('cool').notifier)
+            .loadMore();
+
+        expect(
+          container.read(soundSearchPagesProvider('cool')).requireValue.sounds,
+          [late],
+        );
+      });
+
+      test('holds a relay answer as its only page', () async {
+        final found = createTestAudioEvent(id: 'found');
+        answerSearch(
+          (_) => searchPage(
+            [found],
+            source: SoundSearchSource.relays,
+            relays: SoundSearchRelays.answered,
+          ),
+        );
+
+        final result = await buildContainer().read(
+          soundSearchPagesProvider('cool').future,
+        );
+
+        expect(result.sounds, [found]);
+        expect(result.hasMore, isFalse);
+      });
+
+      test('reads no repository for a blank query', () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final result = await container.read(
+          soundSearchPagesProvider('  ').future,
+        );
+
+        expect(result.sounds, isEmpty);
+        expect(result.hasMore, isFalse);
+      });
+    });
+
+    group('soundsOfKindProvider', () {
+      late _MockFollowRepository followRepository;
+
+      setUp(() {
+        followRepository = _MockFollowRepository();
+        when(() => followRepository.followingPubkeys).thenReturn(const []);
+        _keepEverySound(mockRepository);
+        when(() => mockRepository.initialize()).thenAnswer((_) async {});
+        when(() => mockRepository.dispose()).thenAnswer((_) async {});
+      });
+
+      ProviderContainer buildContainer() {
+        final container = ProviderContainer(
+          overrides: [
+            soundsRepositoryProvider.overrideWithValue(mockRepository),
+            followRepositoryProvider.overrideWithValue(followRepository),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      SoundIndexPage indexPage(
+        List<AudioEvent> sounds, {
+        String? nextCursor,
+      }) => (
+        sounds: sounds,
+        usageCounts: {for (final sound in sounds) sound.id: 1},
+        nextCursor: nextCursor,
+      );
+
+      test('pages the popular sounds of a kind by their cursor', () async {
+        final first = createTestAudioEvent(id: 'first');
+        final again = createTestAudioEvent(id: 'again');
+        final next = createTestAudioEvent(id: 'next');
+        when(
+          () => mockRepository.fetchPopularSounds(
+            kind: SoundKind.effect,
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (invocation) async => switch (invocation.namedArguments[#cursor]) {
+            null => indexPage([first, again], nextCursor: 'o:50'),
+            _ => indexPage([again, next]),
+          },
+        );
+        final container = buildContainer();
+        final provider = soundsOfKindProvider(
+          SoundKind.effect,
+          SoundListOfKind.popular,
+        );
+        final subscription = container.listen(provider, (_, _) {});
+        addTearDown(subscription.close);
+
+        final firstPage = await container.read(provider.future);
+        expect(firstPage.hasMore, isTrue);
+        await container.read(provider.notifier).loadMore();
+
+        final result = container.read(provider).requireValue;
+        expect(result.pages, [
+          [first, again],
+          [next],
+        ]);
+        expect(result.hasMore, isFalse);
+        verify(
+          () => mockRepository.fetchPopularSounds(
+            kind: SoundKind.effect,
+            cursor: 'o:50',
+          ),
+        ).called(1);
+      });
+
+      test('lists the newest sounds of a kind', () async {
+        final newest = createTestAudioEvent(id: 'newest');
+        when(
+          () => mockRepository.fetchNewestSounds(
+            kind: SoundKind.music,
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer((_) async => indexPage([newest]));
+
+        final result = await buildContainer().read(
+          soundsOfKindProvider(SoundKind.music, SoundListOfKind.newest).future,
+        );
+
+        expect(result.sounds, [newest]);
+        expect(result.usageCounts, {'newest': 1});
+      });
+
+      test(
+        "lists the followed accounts' sounds without Divine's own",
+        () async {
+          when(
+            () => followRepository.followingPubkeys,
+          ).thenReturn(const ['alice', kHqPubkeyHex]);
+          final followed = createTestAudioEvent(id: 'followed');
+          final divine = createTestAudioEvent(
+            id: 'divine',
+            pubkey: kHqPubkeyHex,
+          );
+          when(
+            () => mockRepository.fetchFollowedSounds(
+              any(),
+              kind: SoundKind.effect,
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenAnswer((_) async => indexPage([followed, divine]));
+
+          final result = await buildContainer().read(
+            soundsOfKindProvider(
+              SoundKind.effect,
+              SoundListOfKind.followed,
+            ).future,
+          );
+
+          expect(result.sounds, [followed]);
+          verify(
+            () => mockRepository.fetchFollowedSounds(const [
+              'alice',
+              kHqPubkeyHex,
+            ], kind: SoundKind.effect),
+          ).called(1);
+        },
+      );
     });
 
     group('soundsByCreatorProvider', () {
@@ -1118,153 +1501,6 @@ void main() {
       });
     });
 
-    group('trendingSoundUsageCountsProvider', () {
-      const audioEventId1 =
-          'a1b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012';
-      const audioEventId2 =
-          'b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012a1';
-
-      ProviderContainer buildContainer(List<AudioEvent> trending) {
-        when(
-          () => mockRepository.fetchTrendingSounds(
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
-          ),
-        ).thenAnswer((_) async => trending);
-        _keepEverySound(mockRepository);
-        when(() => mockRepository.initialize()).thenAnswer((_) async {});
-        when(() => mockRepository.dispose()).thenAnswer((_) async {});
-
-        final container = ProviderContainer(
-          overrides: [
-            soundsRepositoryProvider.overrideWithValue(mockRepository),
-          ],
-        );
-        addTearDown(container.dispose);
-        return container;
-      }
-
-      test('resolves the whole list through one repository call', () async {
-        when(
-          () => mockRepository.fetchVideosUsingSoundCounts(any()),
-        ).thenAnswer((_) async => {audioEventId1: 7, audioEventId2: 0});
-
-        final container = buildContainer([
-          createTestAudioEvent(id: audioEventId1),
-          createTestAudioEvent(id: audioEventId2),
-        ]);
-
-        final counts = await container.read(
-          trendingSoundUsageCountsProvider.future,
-        );
-
-        expect(counts, {audioEventId1: 7, audioEventId2: 0});
-        final captured = verify(
-          () => mockRepository.fetchVideosUsingSoundCounts(captureAny()),
-        ).captured;
-        expect(captured, hasLength(1));
-        expect(
-          (captured.single as Iterable<String>).toSet(),
-          {audioEventId1, audioEventId2},
-        );
-      });
-
-      test('asks for the reused event id behind an original sound', () async {
-        when(
-          () => mockRepository.fetchVideosUsingSoundCounts(any()),
-        ).thenAnswer((_) async => {audioEventId1: 3});
-
-        final container = buildContainer([
-          createTestAudioEvent(id: 'video_$audioEventId1'),
-        ]);
-
-        await container.read(trendingSoundUsageCountsProvider.future);
-
-        final captured = verify(
-          () => mockRepository.fetchVideosUsingSoundCounts(captureAny()),
-        ).captured;
-        expect((captured.single as Iterable<String>).toSet(), {audioEventId1});
-      });
-
-      test('counts only the sounds a new page added', () async {
-        final older = createTestAudioEvent(id: audioEventId2, createdAt: 100);
-        when(
-          () => mockRepository.fetchVideosUsingSoundCounts(any()),
-        ).thenAnswer(
-          (invocation) async => {
-            for (final id
-                in invocation.positionalArguments.single as Iterable<String>)
-              id: id == audioEventId1 ? 7 : 2,
-          },
-        );
-        final newer = createTestAudioEvent(id: audioEventId1, createdAt: 200);
-        final container = buildContainer([newer]);
-        // The list holds less than a screenful, so it loads the older page
-        // by itself.
-        when(
-          () => mockRepository.fetchTrendingSounds(
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
-          ),
-        ).thenAnswer(
-          (invocation) async =>
-              invocation.namedArguments[#until] == null ? [newer] : [older],
-        );
-        final subscription = container.listen(
-          trendingSoundUsageCountsProvider,
-          (_, _) {},
-        );
-        addTearDown(subscription.close);
-        await container.read(trendingSoundUsageCountsProvider.future);
-        // The counts follow the new page once its change has gone round.
-        await pumpEventQueue();
-        final counts = await container.read(
-          trendingSoundUsageCountsProvider.future,
-        );
-
-        expect(counts, {audioEventId1: 7, audioEventId2: 2});
-        final captured = verify(
-          () => mockRepository.fetchVideosUsingSoundCounts(captureAny()),
-        ).captured;
-        expect(
-          [for (final ids in captured) (ids as Iterable<String>).toSet()],
-          [
-            {audioEventId1},
-            {audioEventId2},
-          ],
-        );
-      });
-
-      test('leaves out the counts it could not look up', () async {
-        when(
-          () => mockRepository.fetchVideosUsingSoundCounts(any()),
-        ).thenThrow(Exception('relay down'));
-
-        final container = buildContainer([
-          createTestAudioEvent(id: audioEventId1),
-        ]);
-
-        expect(
-          await container.read(trendingSoundUsageCountsProvider.future),
-          isEmpty,
-        );
-      });
-
-      test('never queries for sounds with no referenceable event', () async {
-        final container = buildContainer([
-          createTestAudioEvent(id: '${AudioEvent.bundledMarker}_wednesday'),
-          createTestAudioEvent(id: 'local-import-not-published'),
-        ]);
-
-        final counts = await container.read(
-          trendingSoundUsageCountsProvider.future,
-        );
-
-        expect(counts, isEmpty);
-        verifyNever(() => mockRepository.fetchVideosUsingSoundCounts(any()));
-      });
-    });
-
     group('divineSoundsProvider', () {
       test("hands over the repository's Divine sounds", () async {
         final divine = createTestAudioEvent(id: 'divine-sound');
@@ -1310,12 +1546,17 @@ void main() {
         Future<List<AudioEvent>> Function(Invocation invocation) answer,
       ) {
         when(
-          () => mockRepository.fetchSoundsByCreators(
+          () => mockRepository.fetchFollowedSounds(
             any(),
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
           ),
-        ).thenAnswer(answer);
+        ).thenAnswer((invocation) async {
+          final sounds = await answer(invocation);
+          return indexPage(
+            sounds,
+            nextCursor: sounds.isEmpty ? null : 'next',
+          );
+        });
       }
 
       test('asks for the sounds of everyone the viewer follows', () async {
@@ -1328,39 +1569,8 @@ void main() {
         expect(result.sounds, [followed]);
         expect(result.hasMore, isTrue);
         verify(
-          () => mockRepository.fetchSoundsByCreators(const [
-            'alice',
-            'bob',
-          ], limit: 100),
+          () => mockRepository.fetchFollowedSounds(const ['alice', 'bob']),
         ).called(1);
-      });
-
-      test('leaves out the imported library of a followed account', () async {
-        final followed = createTestAudioEvent(id: 'followed-sound');
-        final imported = createTestAudioEvent(id: 'imported');
-        stubCreatorSounds((_) async => [followed, imported]);
-        when(
-          () => mockRepository.withoutLibrarySounds([followed, imported]),
-        ).thenReturn([followed]);
-
-        final container = buildContainer(const ['alice']);
-
-        final result = await container.read(forYouSoundsProvider.future);
-        expect(result.sounds, [followed]);
-      });
-
-      test('leaves out the unnamed sounds nobody reused', () async {
-        final named = createTestAudioEvent(id: 'named');
-        final unused = createTestAudioEvent(id: 'unused');
-        stubCreatorSounds((_) async => [named, unused]);
-        when(
-          () => mockRepository.withoutUnusedOriginals([named, unused]),
-        ).thenAnswer((_) async => [named]);
-
-        final container = buildContainer(const ['alice']);
-
-        final result = await container.read(forYouSoundsProvider.future);
-        expect(result.sounds, [named]);
       });
 
       test(
@@ -1382,19 +1592,26 @@ void main() {
         },
       );
 
-      test('leaves out the sounds of authors the viewer blocked', () async {
-        final kept = createTestAudioEvent(id: 'kept');
-        final muted = createTestAudioEvent(id: 'muted');
-        stubCreatorSounds((_) async => [kept, muted]);
-        when(
-          () => mockRepository.withoutBlockedAuthors([kept, muted]),
-        ).thenReturn([kept]);
+      test(
+        'leaves out the library copies of the sounds the picker lists as '
+        'shipped',
+        () async {
+          final copy = createTestAudioEvent(
+            id: movedBundledSounds['freesound_yay']!.eventId,
+            pubkey: kSoundLibraryPubkeyHex,
+          ).copyWith(divineSoundId: 'freesound_yay');
+          final librarySound = createTestAudioEvent(
+            id: 'library-sound',
+            pubkey: kSoundLibraryPubkeyHex,
+          );
+          stubCreatorSounds((_) async => [copy, librarySound]);
 
-        final container = buildContainer(const ['alice']);
+          final container = buildContainer(const [kSoundLibraryPubkeyHex]);
 
-        final result = await container.read(forYouSoundsProvider.future);
-        expect(result.sounds, [kept]);
-      });
+          final result = await container.read(forYouSoundsProvider.future);
+          expect(result.sounds, [librarySound]);
+        },
+      );
 
       test('loads older sounds as it is scrolled', () async {
         final newer = createTestAudioEvent(id: 'newer', createdAt: 200);
@@ -1402,7 +1619,7 @@ void main() {
         final first = filledUp([newer]);
         stubCreatorSounds(
           (invocation) async =>
-              invocation.namedArguments[#until] == null ? first : [older],
+              invocation.namedArguments[#cursor] == null ? first : [older],
         );
         final container = buildContainer(const ['alice']);
         await container.read(forYouSoundsProvider.future);
@@ -1414,11 +1631,9 @@ void main() {
           [older],
         ]);
         verify(
-          () => mockRepository.fetchSoundsByCreators(
-            const ['alice'],
-            limit: 100,
-            until: 200,
-          ),
+          () => mockRepository.fetchFollowedSounds(const [
+            'alice',
+          ], cursor: 'next'),
         ).called(1);
       });
 
@@ -1433,10 +1648,9 @@ void main() {
           container.read(forYouSoundsProvider.future).ignore();
           async.flushMicrotasks();
           verify(
-            () => mockRepository.fetchSoundsByCreators(
+            () => mockRepository.fetchFollowedSounds(
               any(),
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
             ),
           ).called(1);
 
@@ -1444,10 +1658,9 @@ void main() {
           container.read(forYouSoundsProvider.future).ignore();
           async.flushMicrotasks();
           verify(
-            () => mockRepository.fetchSoundsByCreators(
+            () => mockRepository.fetchFollowedSounds(
               any(),
-              limit: any(named: 'limit'),
-              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
             ),
           ).called(1);
         });
@@ -1460,10 +1673,9 @@ void main() {
         expect(result.sounds, isEmpty);
         expect(result.hasMore, isFalse);
         verifyNever(
-          () => mockRepository.fetchSoundsByCreators(
+          () => mockRepository.fetchFollowedSounds(
             any(),
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
           ),
         );
       });
@@ -1532,14 +1744,16 @@ void main() {
         String? viewer,
       }) {
         when(
-          () => mockRepository.fetchTrendingSounds(
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
+          () => mockRepository.fetchNewestSounds(
+            cursor: any(named: 'cursor'),
           ),
-        ).thenAnswer((_) async => trending);
+        ).thenAnswer((_) async => indexPage(trending));
         _keepEverySound(mockRepository);
         when(() => mockRepository.initialize()).thenAnswer((_) async {});
         when(() => mockRepository.dispose()).thenAnswer((_) async {});
+        when(
+          () => mockRepository.sourceVideosFromIndex(any()),
+        ).thenReturn(const {});
 
         final container = ProviderContainer(
           overrides: [
@@ -1551,6 +1765,134 @@ void main() {
         addTearDown(container.dispose);
         return container;
       }
+
+      group('with the source videos Funnelcake sent', () {
+        final sentVideo = Event.fromJson({
+          'id': 'f' * 64,
+          'pubkey': authorA,
+          'created_at': 1704067200,
+          'kind': 34236,
+          'tags': [
+            ['d', 'clip-a'],
+          ],
+          'content': '',
+          'sig': 'c' * 128,
+        });
+
+        setUp(() => registerFallbackValue(sentVideo));
+
+        test('overlapping lists wait for the reuse policy before showing a '
+            'cover', () async {
+          final sounds = soundsFrom(const [verticalReference]);
+          final container = buildContainer(sounds);
+          final policyRequested = Completer<void>();
+          final policies = Completer<Map<String, AudioReusePolicy>>();
+          when(
+            () => mockRepository.sourceVideosFromIndex(any()),
+          ).thenReturn({verticalReference: sentVideo});
+          when(
+            () => videosRepository.visibleVideoFromEvent(
+              sentVideo,
+              includeFeedShape: false,
+            ),
+          ).thenReturn(sourceVideo(authorA, 'clip-a'));
+          when(
+            () => videosRepository.refreshAudioReusePolicies(any()),
+          ).thenAnswer((_) {
+            if (!policyRequested.isCompleted) policyRequested.complete();
+            return policies.future;
+          });
+
+          final trending = container.read(trendingSoundCoversProvider.future);
+          await policyRequested.future;
+          final saved = container.read(
+            savedSoundSourcesProvider(SoundSourceReferences(sounds)).future,
+          );
+          policies.complete({
+            verticalReference: const AudioReusePolicy(allowAudioReuse: false),
+          });
+
+          expect(await trending, {verticalReference: null});
+          expect(await saved, {verticalReference: null});
+        });
+
+        test('takes them and asks the relays only about the rest', () async {
+          final container = buildContainer(
+            soundsFrom(const [
+              verticalReference,
+              normalReference,
+              deletedReference,
+            ]),
+          );
+          when(
+            () => mockRepository.sourceVideosFromIndex(any()),
+          ).thenReturn({verticalReference: sentVideo, deletedReference: null});
+          when(
+            () => videosRepository.visibleVideoFromEvent(
+              any(),
+              includeFeedShape: any(named: 'includeFeedShape'),
+            ),
+          ).thenReturn(sourceVideo(authorA, 'clip-a'));
+          stubBothSourceVideos();
+
+          final covers = await container.read(
+            trendingSoundCoversProvider.future,
+          );
+
+          expect(covers, {
+            verticalReference: const SoundCover(
+              imageUrl: 'https://example.com/clip-a.jpg',
+            ),
+            normalReference: const SoundCover(
+              imageUrl: 'https://example.com/clip-b.jpg',
+            ),
+            deletedReference: null,
+          });
+          verify(
+            () => videosRepository.visibleVideoFromEvent(
+              sentVideo,
+              includeFeedShape: false,
+            ),
+          ).called(1);
+          final asked = verify(
+            () => videosRepository.getVideosFromRelaysByAddressableIds(
+              captureAny(),
+              includeFeedShape: false,
+            ),
+          ).captured;
+          expect(asked, [
+            [normalReference],
+          ]);
+        });
+
+        test('marks one this viewer may not see as gone, without asking '
+            'the relays', () async {
+          final container = buildContainer(
+            soundsFrom(const [verticalReference]),
+          );
+          when(
+            () => mockRepository.sourceVideosFromIndex(any()),
+          ).thenReturn({verticalReference: sentVideo});
+          when(
+            () => videosRepository.visibleVideoFromEvent(
+              any(),
+              includeFeedShape: any(named: 'includeFeedShape'),
+            ),
+          ).thenReturn(null);
+
+          final covers = await container.read(
+            trendingSoundCoversProvider.future,
+          );
+
+          expect(covers, {verticalReference: null});
+          verifyNever(
+            () => videosRepository.getVideosFromRelaysByAddressableIds(
+              any(),
+              includeFeedShape: any(named: 'includeFeedShape'),
+            ),
+          );
+        });
+      });
 
       test(
         'maps each sound to its source video through one lookup',
@@ -1620,13 +1962,13 @@ void main() {
         ).copyWith(sourceVideoReference: normalReference);
         final container = buildContainer([newer]);
         when(
-          () => mockRepository.fetchTrendingSounds(
-            limit: any(named: 'limit'),
-            until: any(named: 'until'),
+          () => mockRepository.fetchNewestSounds(
+            cursor: any(named: 'cursor'),
           ),
         ).thenAnswer(
-          (invocation) async =>
-              invocation.namedArguments[#until] == null ? [newer] : [older],
+          (invocation) async => invocation.namedArguments[#cursor] == null
+              ? indexPage([newer], nextCursor: 'next')
+              : indexPage([older]),
         );
         when(
           () => videosRepository.getVideosFromRelaysByAddressableIds(
@@ -1833,6 +2175,42 @@ void main() {
           isTrue,
         );
         verifyNever(() => videosRepository.getVideosByAddressableIds(any()));
+      });
+
+      test('covers the sounds of every page a search loaded', () async {
+        stubBothSourceVideos();
+        final [onFirstPage, onSecondPage] = soundsFrom(const [
+          verticalReference,
+          normalReference,
+        ]);
+        when(
+          () => mockRepository.searchSounds(
+            any(),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (invocation) async => invocation.namedArguments[#cursor] == null
+              ? searchPage([onFirstPage], nextCursor: '50')
+              : searchPage([onSecondPage]),
+        );
+        final container = buildContainer(const []);
+        final subscription = container.listen(
+          soundSearchCoversProvider('clip'),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await container.read(soundSearchCoversProvider('clip').future);
+
+        await container
+            .read(soundSearchPagesProvider('clip').notifier)
+            .loadMore();
+        await pumpEventQueue();
+        final covers = await container.read(
+          soundSearchCoversProvider('clip').future,
+        );
+
+        expect(covers.keys, containsAll([verticalReference, normalReference]));
       });
 
       group('reuse', () {

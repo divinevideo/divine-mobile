@@ -1,13 +1,27 @@
 // ABOUTME: Gesture-level test for left-trimming a sound overlay item.
 // ABOUTME: Verifies the start handle moves the start, never the end.
 
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_positioned_item.dart';
 
 typedef _TrimCall = ({Duration start, Duration end, bool isStart});
+
+class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
+    implements ClipEditorBloc {}
+
+/// The timeline sits below the clip editor, which a sound's tile reads.
+ClipEditorBloc _idleClipBloc() {
+  final bloc = _MockClipEditorBloc();
+  when(() => bloc.state).thenReturn(const ClipEditorState());
+  return bloc;
+}
 
 void main() {
   group('audio left trim', () {
@@ -22,45 +36,48 @@ void main() {
     }) async {
       calls = [];
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Stack(
-              children: [
-                TimelineOverlayPositionedItem(
-                  item: item,
-                  isDragging: false,
-                  isSelected: true,
-                  snappedStartMs: 0,
-                  dragDeltaY: 0,
-                  rowHeight: 56,
-                  pixelsPerSecond: pixelsPerSecond,
-                  totalDuration: totalDuration,
-                  clipEdgesMs: clipEdgesMs,
-                  color: Colors.blue,
-                  isCollapsed: false,
-                  trimExpansion: 16,
-                  onTap: () {},
-                  onLongPressStart: () {},
-                  onLongPressMoveUpdate: (_) {},
-                  onLongPressEnd: () {},
-                  onTrimDragChanged: (_) {},
-                  onTrimChanged:
-                      ({
-                        required item,
-                        required startTime,
-                        required endTime,
-                        required isStart,
-                      }) {
-                        calls.add((
-                          start: startTime,
-                          end: endTime,
-                          isStart: isStart,
-                        ));
-                      },
-                ),
-              ],
+        BlocProvider<ClipEditorBloc>.value(
+          value: _idleClipBloc(),
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  TimelineOverlayPositionedItem(
+                    item: item,
+                    isDragging: false,
+                    isSelected: true,
+                    snappedStartMs: 0,
+                    dragDeltaY: 0,
+                    rowHeight: 56,
+                    pixelsPerSecond: pixelsPerSecond,
+                    totalDuration: totalDuration,
+                    clipEdgesMs: clipEdgesMs,
+                    color: Colors.blue,
+                    isCollapsed: false,
+                    trimExpansion: 16,
+                    onTap: () {},
+                    onLongPressStart: () {},
+                    onLongPressMoveUpdate: (_) {},
+                    onLongPressEnd: () {},
+                    onTrimDragChanged: (_) {},
+                    onTrimChanged:
+                        ({
+                          required item,
+                          required startTime,
+                          required endTime,
+                          required isStart,
+                        }) {
+                          calls.add((
+                            start: startTime,
+                            end: endTime,
+                            isStart: isStart,
+                          ));
+                        },
+                  ),
+                ],
+              ),
             ),
           ),
         ),

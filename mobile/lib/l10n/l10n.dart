@@ -35,25 +35,21 @@ AppLocalizations lookupAppLocalizations(Locale locale) =>
 ///   wherever the locale is already compiled in, instead of the generated one,
 ///   which always waits for a deferred library. Only the web defers, so native
 ///   builds and tests still paint translated text in their first frame.
-/// * `flutter gen-l10n` has no notion of `material_ui` and always emits
-///   `flutter_localizations`' `Global*Localizations`. Those satisfy the
-///   framework's `MaterialLocalizations`, which since #8916 is a different
-///   type from the one `material_ui` widgets look up. On its own, that list
-///   leaves non-English locales without a supported `material_ui`
-///   `MaterialLocalizations` delegate. Widgets such as `DiVineAppBar` read
-///   `MaterialLocalizations.backButtonTooltip` unconditionally, so those
-///   locales would throw when rendering navigation semantics. The appended
-///   delegates provide the corresponding `material_ui` types.
-///
-/// The framework delegates are the generated list's own, in its order; a test
-/// pins that.
+/// * Flutter 3.50's `flutter gen-l10n` emits `material_ui`'s
+///   `GlobalMaterialLocalizations.delegates` (in its order; a test pins that).
+///   The framework `flutter_localizations` delegates stay appended for any
+///   third-party package that still reads the legacy framework
+///   `MaterialLocalizations` or `CupertinoLocalizations` types (#8916).
 const List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates =
     <LocalizationsDelegate<dynamic>>[
       _AppLocalizationsLoader(),
-      framework.GlobalMaterialLocalizations.delegate,
-      framework.GlobalCupertinoLocalizations.delegate,
-      framework.GlobalWidgetsLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
+      // Kept for third-party packages still reading framework MaterialLocalizations.
+      // ignore: deprecated_member_use
+      framework.GlobalMaterialLocalizations.delegate,
+      // Kept for third-party packages still reading framework CupertinoLocalizations.
+      // ignore: deprecated_member_use
+      framework.GlobalCupertinoLocalizations.delegate,
     ];
 
 /// Loads [AppLocalizations] synchronously when the locale is already

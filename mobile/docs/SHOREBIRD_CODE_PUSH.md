@@ -27,12 +27,21 @@ This is why the Play AAB and App Store IPA steps in `codemagic.yaml` call
 | Adding or upgrading a dependency with native code | No |
 | Flutter or engine version | No |
 
-Shorebird detects native and asset diffs and **refuses** to build the patch.
-That refusal is a correctness guard: a patch that disagrees with the binary it
-lands on produces crashes that are extremely hard to diagnose in the field.
+Divine's patch workflow rejects changes to native and asset sources. Keep the
+CLI's artifact checks enabled by leaving `--allow-native-diffs` and
+`--allow-asset-diffs` unset. Fixes that need native or bundled asset changes
+require a store release.
 
-`--allow-native-diffs` and `--allow-asset-diffs` override the guard. Do not add
-them. If a fix needs native changes, it needs a store release.
+Shorebird 1.6.159 can [ship changed Flutter assets](https://docs.shorebird.dev/code-push/assets/).
+Even a Dart icon change can alter the generated font. For Flutter 3.50.3,
+the patch workflow first runs the signed command in dry-run mode and rejects
+any changed or excluded asset, including empty files. The release configuration
+excludes every Flutter asset from upload and sets a zero-byte cap so the
+subsequent staging build cannot bundle assets. The dry-run report omits removed
+assets and generated registry files such as `FontManifest.json`; the patch
+source check covers those by rejecting asset and pubspec changes. Keep these
+settings when
+upgrading the CLI and verify the dry-run report format against the new pin.
 
 ## How Divine is set up
 
@@ -108,7 +117,7 @@ The bundled texts were copied from `shorebirdtech/updater` at commit
 to each local text asset (upstream license blob ids
 `6802bc4b80c0f8df1413d55b16267c0969e352c9` and
 `a7e77cb28d386ec6eddeaabf441f91473ddefa1e`). The store engine paired with the
-current Flutter 3.47.9 pin is `38855c84ca367c58165b8e3844dd7d6a99dec844`.
+current Flutter 3.50.3 pin is `26b7396d823ab8bd335f435ab4100534d11e6358`.
 
 When Flutter or Shorebird changes, re-check attribution without producing a
 store artifact:
@@ -132,20 +141,25 @@ duplicates the workflow's `flutter:` setting and is passed to
 bumping Flutter, confirm the target is in `shorebird flutter versions list`
 first — Shorebird supports a subset.
 
-The Codemagic installer also pins the Shorebird CLI version and its full source
-revision. That CLI must be the release that introduced support for the selected
-Flutter version or newer. Flutter 3.47.9 is paired with Shorebird 1.6.138 at
-revision `86b9685a87ba8945ddca2d1dfcd20b6828233f59`; update the pin and its
-configuration test together when either side moves.
+Codemagic pins each supported Flutter version to a specific Shorebird CLI
+release and source revision. New store builds use Flutter 3.50.3.
 
-The pin moves as one unit across the repo, every CI workflow, and every
-Codemagic workflow. The rule is not cosmetic: while the repo ran Flutter 3.44,
-Shorebird's 3.44.0 engine crashed at launch in the Dart async FFI path used by
-`cupertino_http`, and recovering meant moving every pin together to the
-refreshed 3.44.9 engine. Do not move the pin in one workflow independently.
+| Flutter | Shorebird CLI | CLI revision |
+|---|---|---|
+| 3.50.3 | 1.6.159 | `4a9958649e6c997fdfe07ac296de44894446beb8` |
+| 3.47.9 | 1.6.138 | `86b9685a87ba8945ddca2d1dfcd20b6828233f59` |
 
-Patch commands take no `--flutter-version`. A patch is compiled against
-whatever version its release used, which Shorebird resolves from the release.
+Move the app, CI, and store build pins together. During the Flutter 3.44
+release train, Shorebird's 3.44.0 engine crashed at launch in the Dart async
+FFI path used by `cupertino_http`. Recovery required moving every build pin
+to the refreshed 3.44.9 engine. Add new pairs to the installer and its
+configuration tests, and retain every pair still needed by a patchable release.
+
+For a patch, `PATCH_FLUTTER_VERSION` selects the SDK and its pinned CLI on the
+build machine. Both platforms check the Flutter version, CLI version, and full
+CLI revision against private release provenance before checking out the patch
+branch. Shorebird resolves the patch engine from the release itself, so the
+patch command takes no `--flutter-version`.
 
 ## Public community Rooms configuration
 
@@ -175,11 +189,21 @@ until removed from the workflow environment.
 
 ## Cutting a release
 
-Start `iOS TestFlight Release` or `Android Store Release` from GitHub Actions
-on `main`. These refresh the native build's private-ledger credential before
-starting Codemagic's `ios-build` or `android-build`. Direct native starts in
-Codemagic are unsupported and fail at the first source check. Both GitHub
-entrypoints retain backend, release channel, and GitHub publication inputs.
+Use `main` in either service. In Codemagic, choose **Start new build** and
+pick the request workflow in the middle column. In GitHub Actions, run the
+workflow in the last column directly.
+
+| Platform | Codemagic | GitHub Actions |
+| --- | --- | --- |
+| iOS | Start iOS TestFlight Release | [iOS TestFlight Release](https://github.com/divinevideo/divine-mobile/actions/workflows/ios_testflight_release.yml) |
+| Android | Start Android Store Release | [Android Store Release](https://github.com/divinevideo/divine-mobile/actions/workflows/android_store_release.yml) |
+| macOS | Start macOS TestFlight Release | [macOS TestFlight Release](https://github.com/divinevideo/divine-mobile/actions/workflows/macos_testflight_release.yml) |
+
+A green request means GitHub accepted the handoff. Open the linked Actions
+workflow and follow its run for the actual build and upload. GitHub checks the source and Mobile CI,
+refreshes scoped credentials, and starts a separate Codemagic job marked
+**Automated only**. Never restart that job from its play button. If a request
+times out, check Actions and Codemagic for a matching build before trying again.
 See [store operations](../../docs/superpowers/release-train-implementation-20261117.md)
 for token lifetime and partial-result recovery limits.
 
@@ -459,14 +483,27 @@ test-backed.
    isolated app source. Use:
    - `CONFIRM_PATCH` = `YES` (defaults to `NO`; the build aborts otherwise)
    - `RELEASE_VERSION` = the exact release string, e.g. `1.0.9+247`
+   - `PATCH_FLUTTER_VERSION` = the Flutter version in the original release
+     build log. The default is `3.50.3`. Select `3.47.9` for releases made
+     with Shorebird 1.6.138. If verification rejects the pair, check the
+     release record before retrying.
+   - iOS only: `XCODE_VERSION` = the Xcode version in the original release
+     build log; it defaults to the version `ios-build` pins. Releases recorded
+     with an Xcode build ID in provenance reject a patch built with any other.
+     Older releases carry none: verification prints a NOTE and accepts
+     whatever you select, so read the version from the release log yourself,
+     for example `26.5`.
    - `PATCH_BRANCH` = `shorebird-patch/<platform>/<RELEASE_VERSION>`
    - `RELEASE_COMMIT` = optional source assertion; normally leave it empty
    - `DEFAULT_ENV` = **the same value the release was built with**
 1. The workflow authenticates provenance and configuration before fetching the
-   exact remote patch branch. It then verifies the branch name, release
-   ancestry, linear history, that no patch commit is already on main, blocked
-   paths, and non-empty Dart diff. It prints
-   every included commit and Dart file. The incident owner and a mobile
+   exact remote patch branch. When the invite validator needs Dart packages,
+   it resolves them in a temporary copy of `main` so the selected SDK cannot
+   rewrite the checkout's lockfile. The workflow then verifies the branch
+   name, release ancestry, linear history, that no patch commit is already on
+   main, blocked paths, and non-empty Dart diff. It resolves dependencies with
+   `flutter pub get --enforce-lockfile` on the verified patch source. It
+   prints every included commit and Dart file. The incident owner and a mobile
    reviewer must read that complete output before proceeding; the relevant iOS
    or Android platform owner must approve promotion.
 1. The workflow publishes to `staging`, never directly to `stable`. Validate
@@ -645,7 +682,7 @@ Divine service identity is tracked in #7200.
 Installing the CLI:
 
 ```
-EXPECTED_SHOREBIRD_REVISION=45facdd4e4b3c39e0d260107977584f0b7c66bec
+EXPECTED_SHOREBIRD_REVISION=4a9958649e6c997fdfe07ac296de44894446beb8
 git init "$HOME/.shorebird"
 git -C "$HOME/.shorebird" remote add origin https://github.com/shorebirdtech/shorebird.git
 git -C "$HOME/.shorebird" fetch --depth 1 origin "$EXPECTED_SHOREBIRD_REVISION"
@@ -662,14 +699,16 @@ To upgrade Shorebird, review a tagged CLI revision, update the 40-character CLI
 SHA and expected version together, then run the CI configuration tests. Never
 replace the revision pin with a branch or tag.
 
-**Upgrading strands every release recorded under the old pin.** Provenance
-records `shorebird_cli_version` and `shorebird_cli_revision`, and the patch
-workflow refuses to patch a release whose recorded CLI does not match the
-pinned one. Moving the pin therefore makes every existing release permanently
-unpatchable — the record is create-only and must not be rewritten to match.
-Sequence an upgrade as: merge the pin bump, cut a **new** store release under
-the new pin, and patch only releases recorded under it. Never upgrade while a
-shipped release is the only thing standing between production and a hot fix.
+**Keep each supported release's patch pin.** New store releases can move to a
+newer toolchain while older releases keep their recorded Flutter version,
+Shorebird CLI version and revision. Removing a pair prevents patching its
+releases. Never rewrite an existing provenance record to match a newer pin.
+
+**Retiring an Xcode image strands iOS releases recorded under it.** Provenance
+records the Xcode build ID an iOS release was archived with, and patch
+verification rejects any other build. Once Codemagic stops offering that
+Xcode version, the release can no longer be patched; cut a new store release
+under a supported Xcode before relying on a patch.
 
 Then `shorebird login`. You need access to the Divine organization; membership
 is managed in the Shorebird console.

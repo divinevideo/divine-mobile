@@ -4,11 +4,13 @@ on:
     branches: [main]
     paths:
       - "mobile/packages/publishing_suggestions/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/publishing_suggestions.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/publishing_suggestions/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/publishing_suggestions.yaml"
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,16 +21,19 @@ jobs:
     with:
       run_bloc_lint: true
       working_directory: "mobile/packages/publishing_suggestions"
-      flutter_version: "3.47.9"
+      flutter_version: "3.50.3"
 
   android-tests:
     name: Android Native Tests
     runs-on: ubuntu-24.04
+    # A normal run takes under 10 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
@@ -37,7 +42,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: Setup Gradle
@@ -49,13 +54,18 @@ jobs:
         run: flutter pub get
       - name: Test publishing_suggestions Android plugin
         working-directory: mobile/packages/publishing_suggestions/android
-        run: gradle testDebugUnitTest
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
+        run: >-
+          gradle
+          --init-script ../../../android/gradle/maven_central_mirror.init.gradle.kts
+          testDebugUnitTest
 
   darwin-tests:
     name: Apple Native Tests
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: Select Xcode 26
         run: |
           xcode="$(printf '%s\n' /Applications/Xcode_26*.app | sort -V | tail -1)"
@@ -68,7 +78,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: Cache Apple engine frameworks

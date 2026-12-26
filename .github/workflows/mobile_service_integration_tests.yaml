@@ -40,7 +40,7 @@ jobs:
       focused: ${{ steps.resolved.outputs.focused }}
       app: ${{ steps.resolved.outputs.app }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: |
             mobile/scripts/ci/detect_mobile_ci_scope.sh
@@ -100,11 +100,11 @@ jobs:
       run:
         working-directory: mobile/
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       # `flutter test integration_test/...` runs in integration-test mode, which
@@ -119,6 +119,11 @@ jobs:
       # gstreamer-1.0 + gstreamer-pbutils-1.0 (pro_video_editor).
       - name: 🧰 Linux desktop toolchain
         run: |
+          # EC2 mirror downloads consumed 40 minutes in a timed-out run;
+          # change only that URI, preserving suites, components and signing.
+          sudo python3 ../.github/scripts/use_ubuntu_archive_mirror.py \
+            /etc/apt/sources.list.d/ubuntu.sources \
+            /etc/apt/apt-mirrors.txt
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             clang cmake ninja-build pkg-config \
@@ -174,6 +179,7 @@ jobs:
           app_suites=(
             integration_test/e2e/reel_reply_retry_double_send_test.dart
             integration_test/e2e/block_leaves_kind3_follow_test.dart
+            integration_test/e2e/dm_block_cancels_queued_sends_test.dart
           )
           app_launch_suites=(
             integration_test/e2e/video_creation_flow_test.dart

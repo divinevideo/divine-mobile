@@ -5,6 +5,7 @@ import 'dart:developer';
 import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:meta/meta.dart';
+import 'package:nostr_client/src/current_version_read.dart';
 import 'package:nostr_client/src/models/models.dart';
 import 'package:nostr_client/src/nip89_client_tag.dart';
 import 'package:nostr_client/src/publish_result.dart';
@@ -70,6 +71,20 @@ enum NostrClientInitializationStage {
 /// not fail client initialization.
 typedef NostrClientInitializationObserver =
     void Function(NostrClientInitializationStage stage);
+
+/// What a Kind 5 names for deletion: event ids and addressable coordinates.
+typedef _DeletionTargets = ({List<String> eventIds, List<AId> addressableIds});
+
+/// What a read over new connections brought back, and which of the relays it
+/// asked answered.
+typedef _FreshConnectionsRead = ({
+  List<Event> events,
+  bool timedOut,
+  bool noRelays,
+  List<String> answeredRelays,
+  List<String> unansweredRelays,
+  List<String> incompleteRelays,
+});
 
 /// {@template nostr_client}
 /// Abstraction layer for Nostr communication
@@ -299,10 +314,17 @@ class NostrClient {
     }
   }
 
+  /// Whether [event] is kept out of the local event cache on every path:
+  /// subscription, query and publish. A kind-21059 wrap carries a typing
+  /// signal, which is never stored.
+  static bool _neverCached(Event event) =>
+      event.kind == EventKind.ephemeralGiftWrap;
+
   /// Helper to cache an event with default expiry.
   ///
   /// Caching failures do not affect the send operation's success.
   void _cacheEvent(Event event) {
+    if (_neverCached(event)) return;
     _writeCacheInBackground(
       'cache sent event',
       () => _nostrEventsDao?.upsertEvent(event),
@@ -408,6 +430,20 @@ class NostrClient {
   }) async {
     if (deletionEvent.kind != EventKind.eventDeletion) return;
 
+    final targets = _rememberTombstones(deletionEvent);
+    if (targets.eventIds.isEmpty && targets.addressableIds.isEmpty) return;
+
+    await _deleteCachedEventsForDeletion(
+      eventIds: targets.eventIds,
+      addressableIds: targets.addressableIds,
+      deletionPubkey: deletionEvent.pubkey,
+      deletionCreatedAt: deletionEvent.createdAt,
+      publishedHere: publishedHere,
+    );
+  }
+
+  /// The event ids and addressable coordinates [deletionEvent] names.
+  static _DeletionTargets _deletionTargets(Event deletionEvent) {
     final targetEventIds = <String>[];
     final targetAddressableIds = <AId>[];
     for (final dynamic tag in deletionEvent.tags) {
@@ -424,44 +460,27 @@ class NostrClient {
         }
       }
     }
-
-    if (targetEventIds.isEmpty && targetAddressableIds.isEmpty) return;
-
-    _rememberTombstones(
-      eventIds: targetEventIds,
-      addressableIds: targetAddressableIds,
-      deletionPubkey: deletionEvent.pubkey,
-      deletionCreatedAt: deletionEvent.createdAt,
-    );
-
-    await _deleteCachedEventsForDeletion(
-      eventIds: targetEventIds,
-      addressableIds: targetAddressableIds,
-      deletionPubkey: deletionEvent.pubkey,
-      deletionCreatedAt: deletionEvent.createdAt,
-      publishedHere: publishedHere,
-    );
+    return (eventIds: targetEventIds, addressableIds: targetAddressableIds);
   }
 
   /// Records what a Kind 5 tombstoned so [_shouldSkipAutoCache] can keep the
-  /// auto-cache from writing the row back when a relay redelivers it.
+  /// auto-cache from writing the row back when a relay redelivers it, and
+  /// returns it.
   ///
   /// Bounded: the oldest entries are evicted past [_maxTrackedTombstones], so
   /// a long session cannot grow these sets without limit. Losing an old entry
   /// only costs a redundant row that the next deletion purges again.
-  void _rememberTombstones({
-    required List<String> eventIds,
-    required List<AId> addressableIds,
-    required String deletionPubkey,
-    required int deletionCreatedAt,
-  }) {
-    for (final eventId in eventIds) {
+  _DeletionTargets _rememberTombstones(Event deletionEvent) {
+    final targets = _deletionTargets(deletionEvent);
+    final deletionPubkey = deletionEvent.pubkey;
+    final deletionCreatedAt = deletionEvent.createdAt;
+    for (final eventId in targets.eventIds) {
       final key = _tombstoneEventKey(pubkey: deletionPubkey, eventId: eventId);
       _tombstonedEventKeys
         ..remove(key)
         ..add(key);
     }
-    for (final addressableId in addressableIds) {
+    for (final addressableId in targets.addressableIds) {
       if (addressableId.pubkey != deletionPubkey) continue;
       final key = _tombstoneCoordinateKey(
         kind: addressableId.kind,
@@ -481,6 +500,7 @@ class NostrClient {
     while (_tombstonedCoordinates.length > _maxTrackedTombstones) {
       _tombstonedCoordinates.remove(_tombstonedCoordinates.keys.first);
     }
+    return targets;
   }
 
   static String _tombstoneEventKey({
@@ -494,13 +514,15 @@ class NostrClient {
     required String dTag,
   }) => '$kind:${pubkey.toLowerCase()}:$dTag';
 
-  /// Whether the auto-cache must skip [event] because a Kind 5 already
-  /// removed it.
+  /// Whether the auto-cache must skip [event]: an ephemeral gift wrap, or an
+  /// event a Kind 5 already removed.
   ///
-  /// Without this the subscription callback re-inserts a deleted event the
-  /// moment any relay redelivers it, undoing the purge and re-serving the
-  /// clip from the local store on the next launch.
+  /// An ephemeral gift wrap is one of the events [_neverCached] names.
+  /// Without the tombstone check a subscription or a one-shot read re-inserts
+  /// a deleted event the moment any relay redelivers it, undoing the purge and
+  /// re-serving the clip from the local store on the next launch.
   bool _shouldSkipAutoCache(Event event) {
+    if (_neverCached(event)) return true;
     // The key carries the deletion author, so this only matches when the
     // event's own pubkey signed the deletion that named it.
     if (_tombstonedEventKeys.contains(
@@ -790,18 +812,25 @@ class NostrClient {
   /// - Regular events: Optimistic cache before send, rollback on failure
   /// - Replaceable events (0, 3, 10000-39999): Cache on success only
   ///   (upsert deletes old record, so rollback would lose data)
+  /// - Ephemeral gift wraps (21059): never cached
   /// - Deletion events (Kind 5): Removes target events from cache on success
   ///   and keeps the request itself, so a NIP-09 reader finds it before a
   ///   relay serves it back
   ///
   /// Returns a [PublishResult] describing the outcome:
-  /// - [PublishSuccess] — the event was broadcast to at least one relay.
+  /// - [PublishSuccess] — at least one relay's socket took the frame. That
+  ///   is not acceptance: use [publishEventAwaitOk] when the caller needs a
+  ///   relay's `OK` (#11524).
   /// - [PublishNoRelays] — no relays were connected even after retry.
   /// - [PublishFailed] — the relay pool was reachable but the SDK send
   ///   returned null (e.g. a serialisation error).
+  ///
+  /// When supplied, [canPublish] must still permit every socket write of
+  /// this EVENT, including a replay after authentication.
   Future<PublishResult> publishEvent(
     Event event, {
     List<String>? targetRelays,
+    bool Function()? canPublish,
   }) async {
     final effectiveTargets = _allowedRelays(targetRelays);
     await _prepareEventForPublish(event);
@@ -815,29 +844,25 @@ class NostrClient {
     final hasExplicitTargets =
         effectiveTargets != null && effectiveTargets.isNotEmpty;
 
-    // Checks health of relays, attempts reconnection if none connected,
-    // and exits if reconnect is unsuccessful. Explicit target relays use
-    // temporary SDK connections, so they do not require the configured pool
-    // to already have a connected relay.
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
-      await retryDisconnectedRelays();
-      if (_relayManager.connectedRelays.isEmpty) {
-        // Rollback optimistic cache on failure
-        if (useOptimisticCache) {
-          _rollbackCachedEvent(event.id);
-        }
-        return const PublishNoRelays();
-      }
+    // The default fan-out needs one working configured relay. An explicit
+    // publish can also go to targets outside the configured pool.
+    if (!hasExplicitTargets && !await _prepareConfiguredPublish()) {
+      if (useOptimisticCache) _rollbackCachedEvent(event.id);
+      return const PublishNoRelays();
     }
 
+    final recoveringTargets = effectiveTargets == null
+        ? const <String>{}
+        : await _relayManager.recoverSuspendedPublishTargets(effectiveTargets);
     final sentEvent = await _nostr.sendEvent(
       event,
+      canPublish: canPublish,
       targetRelays: effectiveTargets,
-      // Also pass as tempRelays so the SDK creates temporary connections
-      // to target relays not already in the connected pool. Without this,
-      // targetRelays only filters the existing pool and the event could
-      // be sent to zero relays.
-      tempRelays: effectiveTargets,
+      // A managed recovery owns that URL through the handshake. Opening a
+      // second socket would race its relay AUTH bookkeeping.
+      tempRelays: effectiveTargets
+          ?.where((target) => !recoveringTargets.contains(target))
+          .toList(),
     );
 
     if (sentEvent == null) {
@@ -871,7 +896,8 @@ class NostrClient {
   /// ## When the future completes
   ///
   /// Whichever of these happens first:
-  ///  * every relay the fan-out reached has answered, or
+  ///  * every relay the fan-out reached has answered or was lost with no
+  ///    socket left to answer on, or
   ///  * a short settle window elapses after the first answer, or
   ///  * [timeout] elapses.
   ///
@@ -896,8 +922,10 @@ class NostrClient {
   /// acceptance, never a durability guarantee. Do not surface it to a user as
   /// "saved".
   ///
-  /// Nothing in this client republishes to relays that did not accept, so a
-  /// partial publish stays partial. That makes
+  /// Nothing in this client republishes to relays that did not accept once
+  /// the publish has settled, so a partial publish stays partial. Before it
+  /// settles, an `EVENT` is sent again on a relay's new socket when the one it
+  /// went out on is replaced or reconnects. That makes
   /// [PublishOutcome.acceptedByAll] a poor gate for anything the user is
   /// waiting on: one pool member that is down, wedged, or refusing blocks it
   /// on every attempt, and the pool keeps relays it never managed to connect
@@ -910,11 +938,16 @@ class NostrClient {
   ///
   /// Ephemeral events (20000–29999) should use [publishEvent] because relays
   /// are not required to answer them with `OK`.
+  ///
+  /// [canPublish] is evaluated synchronously at the socket, including when
+  /// retrying the same signed EVENT after reconnect or authentication. A
+  /// transport that cannot evaluate it there leaves the frame unsent.
   Future<PublishOutcome> publishEventAwaitOk(
     Event event, {
     List<String>? targetRelays,
     Duration timeout = const Duration(seconds: 15),
     String? diagnosticTag,
+    bool Function()? canPublish,
   }) async {
     final effectiveTargets = _allowedRelays(targetRelays);
     await _prepareEventForPublish(event);
@@ -935,7 +968,9 @@ class NostrClient {
         effectiveTargets != null && effectiveTargets.isNotEmpty;
 
     var sendTimeout = timeout;
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
+    if (!hasExplicitTargets &&
+        (_relayManager.connectedRelays.isEmpty ||
+            _relayManager.needsBackgroundPublishRecovery)) {
       // One deadline for the reconnect and the send, as the read paths keep
       // (#7091). A settle window stays back for the send: a relay that
       // connects at the deadline must still get time to answer (#8451).
@@ -944,12 +979,10 @@ class NostrClient {
           : PublishTracker.defaultSettleWindow;
       final reconnecting = clock.stopwatch()..start();
       var abandoned = false;
-      await retryDisconnectedRelays().timeout(
-        timeout - reserve,
-        onTimeout: () {
-          abandoned = true;
-        },
-      );
+      final budget = timeout - reserve;
+      await _relayManager
+          .retryDisconnectedRelays(forPublish: true, publishBudget: budget)
+          .timeout(budget, onTimeout: () => abandoned = true);
       final left = timeout - reconnecting.elapsed;
       sendTimeout = left.isNegative ? Duration.zero : left;
       if (abandoned) {
@@ -961,7 +994,10 @@ class NostrClient {
           category: LogCategory.relay,
         );
       }
-      if (_relayManager.connectedRelays.isEmpty) {
+      // The sweep leaves an SDK-owned handshake in place. The pool's send
+      // waits for that socket within the remaining budget.
+      if (_relayManager.connectedRelays.isEmpty &&
+          !_relayManager.hasWritableRelayConnecting) {
         return rollbackOnFailure(
           PublishOutcome(
             eventId: event.id,
@@ -981,6 +1017,7 @@ class NostrClient {
             targetRelays: effectiveTargets,
             tempRelays: effectiveTargets,
             timeout: sendTimeout,
+            canPublish: canPublish,
           ) ??
           PublishOutcome(
             eventId: event.id,
@@ -1011,6 +1048,27 @@ class NostrClient {
     return outcome;
   }
 
+  /// Completes `true` once [relayUrl] answers `OK true` for [eventId], and
+  /// `false` when [within] passes first, the client is disposed, or
+  /// [relayUrl] is not a valid relay URL.
+  ///
+  /// [publishEventAwaitOk] settles a short window after the first relay
+  /// answers, so a slower relay's acceptance can be missing from its outcome.
+  /// This watches one relay on its own clock. Arm it before publishing.
+  Future<bool> watchRelayAcceptance(
+    String eventId, {
+    required String relayUrl,
+    required Duration within,
+  }) {
+    final url = normalizeRelayUrl(relayUrl);
+    if (url == null || _isDisposed || _isClosing) return Future.value(false);
+    return _nostr.watchAcceptance(
+      eventId: eventId,
+      relayUrl: url,
+      within: within,
+    );
+  }
+
   /// Queries events with health details for callers that must distinguish an
   /// empty result from an unreachable relay query.
   ///
@@ -1019,7 +1077,8 @@ class NostrClient {
   /// If [useCache] is `true` and cache is available, checks local cache first.
   /// Then queries via WebSocket and merges results.
   ///
-  /// Results from websocket are cached for future queries.
+  /// Results from websocket are cached for future queries, except ephemeral
+  /// gift wraps (kind 21059).
   ///
   /// Calling this on a disposed client is a no-op that returns an empty
   /// list. If the client is disposed while a call is in flight, the
@@ -1130,22 +1189,12 @@ class NostrClient {
       requireAllRelaysSettled: requireAllRelaysSettled,
       silentRelayTimeout: silentRelayTimeout,
     );
-    // Only a read that would otherwise report `timedOut` has anything for
-    // the refusals to settle.
-    if (!acceptRelayClosedWhenOthersAnswered ||
-        !first.timedOut ||
-        !_othersAnsweredDespiteRefusals(first.result)) {
-      return (
-        events: first.result.events,
-        timedOut: first.timedOut,
-        noRelays: first.noRelays,
-      );
-    }
-    final needsDeferredConfirmation = first.result.closedRelayReasons.values
-        .any(_deferredConfirmationRefusalCategories.contains);
     return (
       events: first.result.events,
-      timedOut: needsDeferredConfirmation,
+      timedOut:
+          first.timedOut &&
+          !(acceptRelayClosedWhenOthersAnswered &&
+              isSettledByRefusals(first.result)),
       noRelays: first.noRelays,
     );
   }
@@ -1182,14 +1231,81 @@ class NostrClient {
     Duration timeout = const Duration(seconds: 10),
     List<String> requiredRelays = const [],
   }) async {
+    final read = await _readOnFreshConnections(
+      filters,
+      timeout: timeout,
+      requiredRelays: requiredRelays,
+    );
+    return (
+      events: read.events,
+      timedOut: read.timedOut,
+      noRelays: read.noRelays,
+    );
+  }
+
+  /// Keeps the first spelling of each relay, preferring the caller's list.
+  static List<String> _distinctRelayUrls(Iterable<String> urls) {
+    final seen = <String>{};
+    return [
+      for (final url in urls)
+        if (seen.add(normalizeRelayUrl(url) ?? url)) url,
+    ];
+  }
+
+  /// The relays in [asked] that are not in [answered], however either side
+  /// spells them: the pool adds a trailing slash to some urls.
+  static List<String> _unansweredOf(
+    List<String> asked,
+    List<String> answered,
+  ) {
+    String spelled(String url) => normalizeRelayUrl(url) ?? url;
+    final known = answered.map(spelled).toSet();
+    return [
+      for (final url in asked)
+        if (!known.contains(spelled(url))) url,
+    ];
+  }
+
+  /// Where [url] points, without what can carry a secret: login, path, query.
+  static String _endpointForLog(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return '(unknown relay)';
+    return Uri(scheme: uri.scheme, host: uri.host, port: uri.port).toString();
+  }
+
+  /// The read behind [queryEventsOnFreshConnections], which also says which
+  /// relays answered it.
+  Future<_FreshConnectionsRead> _readOnFreshConnections(
+    List<Filter> filters, {
+    required Duration timeout,
+    required List<String> requiredRelays,
+  }) async {
     final relayUrls = _isClosing
         ? const <String>[]
         : {...requiredRelays, ...connectedRelays}.toList();
     if (relayUrls.isEmpty) {
-      return (events: const <Event>[], timedOut: false, noRelays: true);
+      return (
+        events: const <Event>[],
+        timedOut: false,
+        noRelays: true,
+        answeredRelays: const <String>[],
+        unansweredRelays: const <String>[],
+        incompleteRelays: const <String>[],
+      );
     }
-    if (requiredRelays.any((url) => !_relayManager.isRelayAllowed(url))) {
-      return (events: const <Event>[], timedOut: true, noRelays: false);
+    final disallowed = [
+      for (final url in requiredRelays)
+        if (!_relayManager.isRelayAllowed(url)) url,
+    ];
+    if (disallowed.isNotEmpty) {
+      return (
+        events: const <Event>[],
+        timedOut: true,
+        noRelays: false,
+        answeredRelays: const <String>[],
+        unansweredRelays: _distinctRelayUrls(disallowed),
+        incompleteRelays: const <String>[],
+      );
     }
     final pool = _nostr.relayPool;
     // A pool of its own: one sharing [_nostr]'s pool would reuse the pooled
@@ -1202,6 +1318,9 @@ class NostrClient {
       diagnosticsSink: pool.diagnosticsSink,
       signatureVerificationPolicy: pool.signatureVerificationPolicy,
     );
+    isolated.relayPool
+      ..eventVerifyWorker = _verifyWorker
+      ..isKnownVerifiedEvent = pool.isKnownVerifiedEvent;
     final scope = ReadScope();
     final leaveParent = ReadScope.current?.onEnd(scope.end);
     _freshConnectionReads[isolated] = scope;
@@ -1215,14 +1334,27 @@ class NostrClient {
           requireAllRelaysSettled: true,
         ),
       );
+      final asked = _distinctRelayUrls(relayUrls);
+      final unanswered = _unansweredOf(asked, result.answeredRelays);
+      final withheld = {
+        ...result.authRestrictedRelays,
+        ...result.moreRelays,
+      }.map((url) => normalizeRelayUrl(url) ?? url).toSet();
       return (
         events: result.events,
         // A connection that never took the REQ is left out of the pool's
-        // settlement, so the read can complete on the others: count answers.
-        timedOut:
-            !result.isComplete ||
-            result.answeredNetworkRelayCount < relayUrls.length,
+        // settlement, so the read can complete on the others: check answers.
+        timedOut: !result.isComplete || unanswered.isNotEmpty,
         noRelays: result.endedBy == QueryEnd.noRelay,
+        answeredRelays: [
+          for (final url in asked)
+            if (!unanswered.contains(url)) url,
+        ],
+        unansweredRelays: unanswered,
+        incompleteRelays: [
+          for (final url in asked)
+            if (withheld.contains(normalizeRelayUrl(url) ?? url)) url,
+        ],
       );
     } finally {
       leaveParent?.call();
@@ -1234,7 +1366,139 @@ class NostrClient {
     }
   }
 
-  /// `CLOSED` categories [queryEventsDetailed] never settles on: `error` and
+  /// How long [queryEventsHedged] waits for the shared connections before it
+  /// asks over new ones as well.
+  ///
+  /// A new connection to Divine's relay answers in about 0.7 s, while a read
+  /// queued on the shared connection behind the reads a profile's feed opens
+  /// with took 3.6 s on a phone.
+  static const Duration hedgeDelay = Duration(milliseconds: 500);
+
+  /// Reads [filters] on the shared connections and, when they have not
+  /// answered within [hedgeDelay], over new connections as well
+  /// ([queryEventsOnFreshConnections]): the first read that answers is taken
+  /// and the other ends.
+  ///
+  /// Divine's relay answers one connection's requests in order (#9335), so on
+  /// a shared connection a read waits behind whatever was asked before it,
+  /// such as the reads a profile's feed opens with, while a new connection is
+  /// answered at once. The new connections ask every configured relay, even
+  /// one whose shared connection is down. Use this for a read someone is
+  /// waiting to see: it can cost one new connection per relay.
+  ///
+  /// A read answers when every relay it asked did, or when it returned an
+  /// event [isAnswer] accepts. The shared read waits for every relay too
+  /// (`requireAllRelaysSettled`), so one cut short by a dropped socket or a
+  /// relay's `CLOSED` is no answer unless it holds such an event. Each read
+  /// gets [timeout].
+  ///
+  /// The result holds the events of every read that ended by the time one
+  /// answered, each event once even when both reads returned it. `timedOut`
+  /// says neither answered, and `noRelays` that neither could ask a relay.
+  ///
+  /// Throws whatever either read or [isAnswer] throws, which ends the other.
+  Future<({List<Event> events, bool timedOut, bool noRelays})>
+  queryEventsHedged(
+    List<Filter> filters, {
+    bool Function(Event event)? isAnswer,
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    bool answered(({List<Event> events, bool timedOut, bool noRelays}) read) =>
+        (!read.timedOut && !read.noRelays) ||
+        (isAnswer != null && read.events.any(isAnswer));
+
+    final sharedScope = ReadScope();
+    final shared = _inScope(
+      sharedScope,
+      () => queryEventsDetailed(
+        filters,
+        timeout: timeout,
+        requireAllRelaysSettled: true,
+      ),
+    );
+    final events = <Event>[];
+    final seen = <String>{};
+    void collect(List<Event> read) =>
+        events.addAll(read.where((event) => seen.add(event.id)));
+    ({List<Event> events, bool timedOut, bool noRelays})? early;
+    try {
+      early = await shared.timeout(hedgeDelay);
+    } on TimeoutException {
+      // Not answered yet: asked over new connections too, below.
+    }
+    // Outside the try, so a TimeoutException from isAnswer is not taken for
+    // the hedge timer.
+    final sharedEnded = early != null;
+    if (early != null) {
+      if (answered(early)) {
+        return (events: early.events, timedOut: false, noRelays: false);
+      }
+      collect(early.events);
+    }
+
+    final freshScope = ReadScope();
+    final fresh = _inScope(
+      freshScope,
+      () => queryEventsOnFreshConnections(
+        filters,
+        timeout: timeout,
+        requiredRelays: configuredRelays,
+      ),
+    );
+    final reads = [if (!sharedEnded) shared, fresh];
+    final first =
+        Completer<({List<Event> events, bool timedOut, bool noRelays})>();
+    var unanswered = reads.length;
+    var noRelays = true;
+    for (final read in reads) {
+      read
+          .then(
+            (read) {
+              if (first.isCompleted) return;
+              collect(read.events);
+              noRelays = noRelays && read.noRelays;
+              final bool isAnswered;
+              try {
+                isAnswered = answered(read);
+              } on Object catch (error, stackTrace) {
+                first.completeError(error, stackTrace);
+                return;
+              }
+              if (isAnswered) {
+                first.complete((
+                  events: events,
+                  timedOut: false,
+                  noRelays: false,
+                ));
+              } else if (--unanswered == 0) {
+                first.complete((
+                  events: events,
+                  timedOut: true,
+                  noRelays: noRelays,
+                ));
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              if (!first.isCompleted) first.completeError(error, stackTrace);
+            },
+          )
+          .ignore();
+    }
+    try {
+      return await first.future;
+    } finally {
+      sharedScope.end();
+      freshScope.end();
+    }
+  }
+
+  /// Runs [read] in [scope], which also ends when the caller's scope does.
+  static Future<T> _inScope<T>(ReadScope scope, Future<T> Function() read) {
+    final leaveParent = ReadScope.current?.onEnd(scope.end);
+    return scope.run(read).whenComplete(() => leaveParent?.call());
+  }
+
+  /// `CLOSED` categories [isSettledByRefusals] never settles on: `error` and
   /// `other` may be transient, and `auth-required` asks for NIP-42 rather than
   /// answering, so the gate may open moments later once a remote signer
   /// produces the signature.
@@ -1244,13 +1508,19 @@ class NostrClient {
     'other',
   };
 
-  /// Whether [result] ended on refusals alone while a non-cache relay
-  /// answered, with no relay still unanswered and none rate limited.
-  static bool _othersAnsweredDespiteRefusals(QueryResult result) =>
+  /// Whether [result] ended on refusals a retry would not change while a
+  /// non-cache relay answered, with no relay still unanswered.
+  ///
+  /// What [queryEventsDetailed] settles on when told to with
+  /// `acceptRelayClosedWhenOthersAnswered`, for a caller of [readEvents].
+  static bool isSettledByRefusals(QueryResult result) =>
       result.endedBy == QueryEnd.relayClosed &&
       result.answeredNetworkRelayCount > 0 &&
       result.unansweredRelayCount == 0 &&
-      result.rateLimitedRelayCount == 0;
+      result.rateLimitedRelayCount == 0 &&
+      !result.closedRelayReasons.values.any(
+        _deferredConfirmationRefusalCategories.contains,
+      );
 
   /// Reads the events [filters] match and reports how the read ended.
   ///
@@ -1275,6 +1545,11 @@ class NostrClient {
   /// network collector. Use [useCache] false for a bounded returned batch;
   /// excess network events are discarded and reported as possibly capped.
   ///
+  /// [preserveAllPageEvents] skips the final merged-result limit, retaining
+  /// every unique page row. Relay evidence still describes only the network;
+  /// cached events must never determine a history cursor. Collection budgets
+  /// are unchanged.
+  ///
   /// [silentRelayTimeout] works as on [queryEventsDetailed], and throws the
   /// same [ArgumentError] when it is not positive.
   Future<QueryResult> readEvents(
@@ -1290,6 +1565,7 @@ class NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     final read = await _read(
       filters,
@@ -1304,9 +1580,163 @@ class NostrClient {
       silentRelayTimeout: silentRelayTimeout,
       maxCollectedEvents: maxCollectedEvents,
       maxCollectedBytes: maxCollectedBytes,
+      preserveAllPageEvents: preserveAllPageEvents,
     );
     return read.result;
   }
+
+  /// Reads the current version of one replaceable or addressable event:
+  /// [kind] and [pubkey], plus [dTag] for an addressable kind.
+  ///
+  /// Build a replacement on this read and nothing else. Publishing a
+  /// replaceable event replaces it whole, so a replacement built from a read
+  /// that missed a relay deletes whatever only that relay held (#11317).
+  ///
+  /// * [CurrentVersionFound]: every relay the user publishes to, and each of
+  ///   [extraRelays], answered, and its event is the newest version any of
+  ///   them holds.
+  /// * [CurrentVersionAbsent]: every one of them answered with nothing.
+  /// * [CurrentVersionFailed]: a relay did not answer — it stayed silent,
+  ///   refused, dropped, could not be reached, ran out of time, or declared
+  ///   it withheld events — even if another relay returned a version. Do not
+  ///   publish. It names the relays with missing or incomplete answers.
+  ///
+  /// [extraRelays] names relays outside the user's set that the replacement
+  /// will also go to, such as the indexers a relay list is published to. A
+  /// publish replaces whatever each relay it reaches holds, so their answers
+  /// are needed too.
+  ///
+  /// It asks relays only: a cached copy the relays no longer hold must never
+  /// become the base of a republish. A version counts only when it matches
+  /// the address exactly and is validly signed by [pubkey], whatever a relay
+  /// sent or whether the pool checked signatures.
+  ///
+  /// A first read that leaves a relay unanswered, or finishes without one it
+  /// needs, is asked once more over new connections with every such relay
+  /// required ([queryEventsOnFreshConnections]): a relay busy behind a long
+  /// replay on the shared connection still answers, and one that cannot be
+  /// reached makes the read fail. Each read gets [timeout].
+  ///
+  /// Throws [ArgumentError] when [kind] is neither replaceable nor
+  /// addressable, when an addressable kind has no [dTag] or an empty one,
+  /// when a replaceable kind has one, or when [pubkey] is not a 64-character
+  /// lowercase hex key. Each would read as absent and invite a replacement
+  /// built from nothing: no `#d` filter matches a version without a `d` tag,
+  /// and no event matches a key in another encoding.
+  Future<CurrentVersionRead> readCurrentVersion({
+    required int kind,
+    required String pubkey,
+    String? dTag,
+    List<String> extraRelays = const [],
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final addressable = EventKind.isParameterizedReplaceable(kind);
+    if (!addressable && !EventKind.isReplaceable(kind)) {
+      throw ArgumentError.value(kind, 'kind', 'is not replaceable');
+    }
+    if (addressable && (dTag == null || dTag.isEmpty)) {
+      throw ArgumentError.value(
+        dTag,
+        'dTag',
+        'an addressable kind needs a non-empty one',
+      );
+    }
+    if (!addressable && dTag != null) {
+      throw ArgumentError.value(dTag, 'dTag', 'a replaceable kind has none');
+    }
+    if (!_lowercaseHexKey.hasMatch(pubkey)) {
+      throw ArgumentError.value(pubkey, 'pubkey', 'is not a lowercase hex key');
+    }
+    // No `limit`: on a one-filter read the client keeps only the newest
+    // `created_at`, which would drop a same-second rival before the lowest-id
+    // tie-break and a valid version hidden behind an invalid one.
+    final filter = Filter(
+      kinds: [kind],
+      authors: [pubkey],
+      d: dTag == null ? null : [dTag],
+    );
+    final requiredRelays = {
+      ..._relayManager.configuredRelays,
+      ...extraRelays,
+    }.toList();
+    final first = await readEvents(
+      [filter],
+      tempRelays: extraRelays.isEmpty ? null : extraRelays,
+      useCache: false,
+      requireAllRelaysSettled: true,
+      timeout: timeout,
+    );
+    // A NIP-67 auth or more hint explicitly says the relay may be holding
+    // back matching events, even when it sent EOSE.
+    if (first.isComplete &&
+        first.authRestrictedRelays.isEmpty &&
+        first.moreRelays.isEmpty &&
+        _unansweredOf(requiredRelays, first.answeredRelays).isEmpty) {
+      return _newestVersionOf(first.events, dTag);
+    }
+    final retry = await _readOnFreshConnections(
+      [filter],
+      timeout: timeout,
+      requiredRelays: requiredRelays,
+    );
+    if (retry.noRelays || retry.timedOut || retry.incompleteRelays.isNotEmpty) {
+      final silent = retry.unansweredRelays.map(_endpointForLog).join(', ');
+      final incomplete = retry.incompleteRelays.map(_endpointForLog).join(', ');
+      final why = retry.noRelays
+          ? 'no relay took the read'
+          : [
+              if (silent.isNotEmpty) 'no answer from $silent',
+              if (incomplete.isNotEmpty) 'incomplete answer from $incomplete',
+              if (silent.isEmpty && incomplete.isEmpty)
+                'time ran out while checking the answers',
+            ].join(', ');
+      Log.warning(
+        'Current version of kind $kind'
+        '${dTag == null ? '' : ' (d=$dTag)'} by ${pubkeyForLogs(pubkey)} '
+        'is unknown: $why',
+        name: 'NostrClient',
+        category: LogCategory.relay,
+      );
+      return CurrentVersionFailed(
+        noRelay: retry.noRelays,
+        answeredRelays: retry.answeredRelays,
+        unansweredRelays: retry.unansweredRelays,
+        incompleteRelays: retry.incompleteRelays,
+      );
+    }
+    return _newestVersionOf([...first.events, ...retry.events], dTag);
+  }
+
+  /// The newest version at the address among [events]: the latest
+  /// `created_at`, then the lowest id (NIP-01), counting only events with a
+  /// valid id and signature. The pool already dropped events off the filter,
+  /// but it admits one whose any `d` tag matches, and the address is the
+  /// first.
+  static CurrentVersionRead _newestVersionOf(
+    Iterable<Event> events,
+    String? dTag,
+  ) {
+    Event? newest;
+    for (final event in events) {
+      if (dTag != null && event.dTagValue != dTag) continue;
+      if (newest != null && !_isNewerVersion(event, newest)) continue;
+      // The pool marks only a signature it verified; check every other one.
+      if (!event.isValid || !(event.hasVerifiedSignature || event.isSigned)) {
+        continue;
+      }
+      newest = event;
+    }
+    return newest == null
+        ? const CurrentVersionAbsent()
+        : CurrentVersionFound(newest);
+  }
+
+  static bool _isNewerVersion(Event candidate, Event current) =>
+      candidate.createdAt != current.createdAt
+      ? candidate.createdAt > current.createdAt
+      : candidate.id.compareTo(current.id) < 0;
+
+  static final RegExp _lowercaseHexKey = RegExp(r'^[0-9a-f]{64}$');
 
   /// Zone key [observeSkippedReads] puts its listener under.
   static final Object _skippedReadListenerKey = Object();
@@ -1356,6 +1786,7 @@ class NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     final startedAt = clock.now();
     final scope = ReadScope.current;
@@ -1441,13 +1872,12 @@ class NostrClient {
     // A temp relay outside the pool answers on its own socket, so a lookup
     // that names one keeps its no-wait path. A temp relay that IS a pool
     // member does not: RelayPool resolves it to the pooled relay object, and
-    // with the pool idled out (the SDK drops every socket after 90s of
-    // silence and nothing reconnects it unasked) nobody takes the REQ. The DM
-    // history drain dials the account's own kind-10050 inbox this way, and
-    // for a divine account that list is the pool itself — so every page it
-    // issued into an idle pool failed within milliseconds as "no relay
-    // answered", and the Retry that re-issued the same page could never
-    // recover. See #8550.
+    // with the pool disconnected and nothing reconnecting it unasked, nobody
+    // takes the REQ. The DM history drain dials the account's own kind-10050
+    // inbox this way, and for a divine account that list is the pool itself —
+    // so every page it issued into an idle pool failed within milliseconds as
+    // "no relay answered", and the Retry that re-issued the same page could
+    // never recover. See #8550.
     final canAnswerWithoutPool =
         _relayManager.connectedRelays.isEmpty &&
         _hasRelayOutsidePool(effectiveTempRelays);
@@ -1598,11 +2028,19 @@ class NostrClient {
     }
     final websocketEvents = _eventsMatchingAnyFilter(network.events, filters);
 
+    // Recorded first, so a copy the same read returned is not cached either.
+    websocketEvents
+        .where((event) => event.kind == EventKind.eventDeletion)
+        .forEach(_rememberTombstones);
+
     // Cache websocket results (fire-and-forget)
-    if (websocketEvents.isNotEmpty) {
+    final cacheable = websocketEvents
+        .where((event) => !_shouldSkipAutoCache(event))
+        .toList();
+    if (cacheable.isNotEmpty) {
       _writeCacheInBackground(
         'cache query results',
-        () => _nostrEventsDao?.upsertEventsBatch(websocketEvents),
+        () => _nostrEventsDao?.upsertEventsBatch(cacheable),
       );
     }
 
@@ -1611,7 +2049,9 @@ class NostrClient {
     // each filter has its own limit and we shouldn't restrict the combined
     // result set (e.g., getVideosByAddressableIds sends N filters with limit=1
     // each, expecting N results total).
-    final limit = filters.length == 1 ? filters.first.limit : null;
+    final limit = !preserveAllPageEvents && filters.length == 1
+        ? filters.first.limit
+        : null;
     final events = _mergeEvents(cacheResults, websocketEvents, limit: limit);
 
     // How the read ended is the network leg's own account of it, whatever the
@@ -1622,10 +2062,18 @@ class NostrClient {
       events: events,
       endedBy: network.endedBy,
       answeredNetworkRelayCount: network.answeredNetworkRelayCount,
+      answeredRelays: network.answeredRelays,
+      unsentNetworkRelayCount: network.unsentNetworkRelayCount,
       unansweredRelayCount: network.unansweredRelayCount,
       rateLimitedRelayCount: network.rateLimitedRelayCount,
       closedRelayReasons: network.closedRelayReasons,
+      relays: network.relays,
+      cappedWithoutEvents: network.cappedWithoutEvents,
+      authRestrictedRelays: network.authRestrictedRelays,
+      moreRelays: network.moreRelays,
+      sentTo: network.sentTo,
       possiblyCapped: network.possiblyCapped,
+      hasCapEvidence: network.hasCapEvidence,
       confirmedExhaustive: network.confirmedExhaustive,
     );
 
@@ -1683,7 +2131,8 @@ class NostrClient {
   /// If [useCache] is `true` and cache is available, checks local cache first.
   /// Then queries via WebSocket and merges results.
   ///
-  /// Results from websocket are cached for future queries.
+  /// Results from websocket are cached for future queries, except ephemeral
+  /// gift wraps (kind 21059).
   ///
   /// A read that stops before it finishes — [timeout] elapsing, a relay
   /// closing the subscription, or a socket dropping — still returns whatever
@@ -1720,6 +2169,19 @@ class NostrClient {
     return result.events;
   }
 
+  /// Reads what the local cache holds for [filter], asking no relay.
+  ///
+  /// For showing something at once while [queryEvents] runs. An empty answer
+  /// means nothing is saved here, never that nothing exists. Empty too on a
+  /// disposed client and on one without a cache.
+  Future<List<Event>> readCachedEvents(Filter filter) async {
+    final dao = _nostrEventsDao;
+    if (_isDisposed || dao == null) return const [];
+    return _eventsMatchingAnyFilter(await dao.getEventsByFilter(filter), [
+      filter,
+    ]);
+  }
+
   /// Reads every event [filter] matches, a page of [pageSize] at a time,
   /// walking back through the relays' history.
   ///
@@ -1739,6 +2201,9 @@ class NostrClient {
   /// does not settle.
   /// [tempRelays] also lets public reads run before account relays initialize;
   /// like every other read leg, relays outside the environment are dropped.
+  /// With [relayTypes] of just [RelayType.temp] the walk asks them alone. A
+  /// relay that fails a page ends the walk for every relay in it, so a caller
+  /// that needs what each relay holds walks them one by one.
   Future<PagedQueryResult> readAllEvents(
     Filter filter, {
     int pageSize = 500,
@@ -1746,6 +2211,7 @@ class NostrClient {
     Duration pageTimeout = const Duration(seconds: 10),
     Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
+    List<int> relayTypes = RelayType.all,
   }) async {
     final startedAt = clock.now();
     final deadline = timeout == null ? null : startedAt.add(timeout);
@@ -1823,6 +2289,7 @@ class NostrClient {
         pageTimeout: pageTimeout,
         deadline: deadline,
         tempRelays: _allowedRelays(tempRelays),
+        relayTypes: relayTypes,
       );
       // Relay-supplied events are held to the filter here as they are on
       // every other read leg. How the walk went is the pager's own account of
@@ -1896,6 +2363,10 @@ class NostrClient {
   /// the pool went idle or every relay dropped, the relays are redialled once
   /// and the COUNT is asked again within what is left of it.
   ///
+  /// [CountResult.isComplete] is `false` when a relay timed out, refused with
+  /// CLOSED or could not be sent the COUNT while another answered: the count
+  /// is then a floor, to be shown but not cached.
+  ///
   /// Throws [CountUnavailableException] when no relay answered. The count is
   /// then unknown, and no number is substituted for it.
   ///
@@ -1964,6 +2435,7 @@ class NostrClient {
       return CountResult(
         count: _normalizeRelayCount(response.count),
         approximate: response.approximate,
+        isComplete: response.isComplete,
       );
     } on CountNotSupportedException catch (e) {
       throw CountUnavailableException(e.reason);
@@ -1977,7 +2449,8 @@ class NostrClient {
   /// If [useCache] is `true` and cache is available, checks local cache first.
   /// Falls back to WebSocket query if cache miss.
   ///
-  /// Results from websocket are cached for future queries.
+  /// Results from websocket are cached for future queries, except ephemeral
+  /// gift wraps (kind 21059).
   Future<Event?> fetchEventById(
     String eventId, {
     String? relayUrl,
@@ -2003,12 +2476,8 @@ class NostrClient {
       tempRelays: targetRelays,
     );
     if (events.isNotEmpty) {
-      // Cache websocket result (fire-and-forget)
-      _writeCacheInBackground(
-        'cache fetched event',
-        () => _nostrEventsDao?.upsertEvent(events.first),
-      );
-
+      // queryEvents already persists fetched websocket events via
+      // upsertEventsBatch, so avoid a redundant second write here.
       return events.first;
     }
     return null;
@@ -2041,11 +2510,8 @@ class NostrClient {
       useCache: false, // Already checked cache above
     );
     if (events.isNotEmpty) {
-      // Cache websocket result (fire-and-forget)
-      _writeCacheInBackground(
-        'cache fetched profile',
-        () => _nostrEventsDao?.upsertEvent(events.first),
-      );
+      // queryEvents already persists fetched websocket events via
+      // upsertEventsBatch, so avoid a redundant second write here.
       return events.first;
     }
     return null;
@@ -2059,8 +2525,8 @@ class NostrClient {
   /// stream is closed when its last listener cancels; call [subscribe] again
   /// instead of retaining and re-listening to the old stream.
   ///
-  /// Set [closeOnEose] for bounded reads. Their stream closes after every
-  /// serving relay reports EOSE, and the relay subscription is released.
+  /// Set [closeOnEose] for bounded reads. Their stream closes when [onEose]
+  /// would fire, and the relay subscription is released.
   ///
   /// A NIP-09 deletion request (kind 5) the subscription delivers removes the
   /// cached events its own signer wrote. Clear [handleDeletionRequests] for a
@@ -2068,13 +2534,15 @@ class NostrClient {
   /// receives them, and they leave the shared cache alone.
   ///
   /// The stream emits a [RelaySubscriptionRefusedException] if every serving
-  /// relay ends the REQ with `CLOSED`.
+  /// relay ends the REQ with `CLOSED` and no relay still connecting can take
+  /// it.
   ///
   /// [onStoredEventsEnd] fires when every relay that can still send stored
   /// events has finished, with the number of events this subscription has
   /// received so far and the relays whose batch may have stopped at their
-  /// result-size limit; unlike [onEose], an unreachable relay does not hold
-  /// it up. [onStoredEventsStart] fires when a relay sends them again, after a
+  /// result-size limit. A relay that drops before starting a batch does not
+  /// hold it up, but can hold [onEose] for the pool's EOSE settle window.
+  /// [onStoredEventsStart] fires when a relay sends them again, after a
   /// reconnect or a REQ re-sent after AUTH. See
   /// [Subscription.onStoredEventsEnd].
   /// Like [onEose], both belong to the call that opens the subscription: a
@@ -2092,6 +2560,7 @@ class NostrClient {
     bool handleDeletionRequests = true,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     final effectiveTempRelays = _allowedRelays(tempRelays);
     final effectiveTargetRelays = _allowedRelays(targetRelays);
@@ -2166,6 +2635,7 @@ class NostrClient {
       },
       onStoredEventsStart: onStoredEventsStart,
       onStoredEventsEnd: onStoredEventsEnd,
+      onCoverageChanged: onCoverageChanged,
       onClosed: (reason) {
         if (!controller.isClosed) {
           controller.addError(RelaySubscriptionRefusedException(reason));
@@ -2416,6 +2886,23 @@ class NostrClient {
     await _relayManager.retryDisconnectedRelays();
   }
 
+  /// Preserves the no-relays outcome for APIs that classify it before send.
+  Future<bool> _prepareConfiguredPublish() async {
+    final recoverWriter = _relayManager.needsBackgroundPublishRecovery;
+    if (!recoverWriter && connectedRelays.isNotEmpty) return true;
+    await _relayManager.retryDisconnectedRelays(forPublish: recoverWriter);
+    return connectedRelays.isNotEmpty ||
+        _relayManager.hasWritableRelayConnecting;
+  }
+
+  /// Releases spare relay sockets during extended background.
+  void suspendIdleRelayConnections() =>
+      _relayManager.suspendIdleRelayConnections();
+
+  /// Releases background suspension before the foreground redial.
+  void resumeIdleRelayConnections() =>
+      _relayManager.resumeIdleRelayConnections();
+
   /// Redials every relay on a fresh socket, replacing any dial in flight.
   ///
   /// Use this when WebSocket connections may have been silently dropped
@@ -2511,10 +2998,13 @@ class NostrClient {
   /// rejected is [PublishFailed]. When the default relay did not answer the
   /// pool publish in time, was unreachable, or is not in the pool, the event
   /// is sent to it alone after the pool accepts it, and that answer decides.
+  ///
+  /// [createdAt] stamps the event in Unix seconds and defaults to now.
   Future<PublishResult> sendProfileAwaitOk({
     required Map<String, dynamic> profileContent,
     List<List<String>> tags = const [],
     bool requireDefaultRelay = false,
+    int? createdAt,
   }) async {
     // Resolve the no-relays case up front. [publishEventAwaitOk] returns an
     // all-empty [PublishOutcome] both when no relay was ever connected AND
@@ -2524,11 +3014,8 @@ class NostrClient {
     // so detect it here, mirroring [publishEvent]'s connectivity check. Any
     // non-confirmed outcome afterwards means relays were reached but did not
     // persist the event, which is [PublishFailed].
-    if (_relayManager.connectedRelays.isEmpty) {
-      await retryDisconnectedRelays();
-      if (_relayManager.connectedRelays.isEmpty) {
-        return const PublishNoRelays();
-      }
+    if (connectedRelays.isEmpty && !await _prepareConfiguredPublish()) {
+      return const PublishNoRelays();
     }
 
     final event = Event(
@@ -2536,6 +3023,7 @@ class NostrClient {
       EventKind.metadata,
       tags.map(List<String>.from).toList(growable: false),
       jsonEncode(profileContent),
+      createdAt: createdAt,
     );
 
     final outcome = await publishEventAwaitOk(event);
@@ -2684,14 +3172,13 @@ class NostrClient {
     List<String>? targetRelays,
   }) async {
     final hasExplicitTargets = targetRelays != null && targetRelays.isNotEmpty;
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
-      await retryDisconnectedRelays();
-      if (_relayManager.connectedRelays.isEmpty) {
-        return SocialPublishResult(
-          status: SocialPublishStatus.noRelays,
-          event: event,
-        );
-      }
+    if (!hasExplicitTargets &&
+        connectedRelays.isEmpty &&
+        !await _prepareConfiguredPublish()) {
+      return SocialPublishResult(
+        status: SocialPublishStatus.noRelays,
+        event: event,
+      );
     }
 
     final PublishOutcome outcome;
@@ -2760,7 +3247,7 @@ class NostrClient {
     return null;
   }
 
-  /// Sends a contact list
+  /// Sends a contact list and returns it once a relay accepts it.
   ///
   /// Successfully sent events are cached locally with 1-day expiry.
   Future<Event?> sendContactList(
@@ -2776,14 +3263,11 @@ class NostrClient {
       content,
     );
 
-    final result = await publishEvent(
+    final result = await publishEventAwaitOk(
       contactListEvent,
       targetRelays: targetRelays ?? tempRelays,
     );
-    if (result case PublishSuccess(:final event)) {
-      return event;
-    }
-    return null;
+    return result.acceptedByAny ? contactListEvent : null;
   }
 
   /// Known NIP-50 compatible search relays.
@@ -2795,7 +3279,10 @@ class NostrClient {
 
   /// Searches for video events using NIP-50 search.
   ///
-  /// Includes known NIP-50 relays for better coverage.
+  /// Includes known NIP-50 relays for better coverage. The stream closes once
+  /// every relay has sent its stored results. A silent relay can hold that up
+  /// for the pool's EOSE settle window, or for good while no relay has
+  /// answered, so callers set their own limit.
   Stream<Event> searchVideos(
     String query, {
     List<String>? authors,
@@ -2812,7 +3299,11 @@ class NostrClient {
       search: query,
     );
 
-    return subscribe([filter], tempRelays: _nip50SearchRelays);
+    return subscribe(
+      [filter],
+      tempRelays: _nip50SearchRelays,
+      closeOnEose: true,
+    );
   }
 
   /// Searches for user profiles using NIP-50 search.
@@ -2931,18 +3422,25 @@ class NostrClient {
   /// Network events take precedence (considered fresher).
   ///
   /// If [limit] is provided, returns at most [limit] events sorted by
-  /// `created_at` descending (most recent first). This ensures the original
-  /// filter's limit is respected even when combining multiple sources.
+  /// `created_at` descending (most recent first), breaking ties by ascending
+  /// event ID as NIP-01 specifies for replaceable events. This ensures a
+  /// limited read cannot discard the winning same-second version when
+  /// combining multiple sources.
   List<Event> _mergeEvents(
     List<Event> cached,
     List<Event> network, {
     int? limit,
   }) {
+    int newestFirst(Event first, Event second) {
+      final order = second.createdAt.compareTo(first.createdAt);
+      return order != 0 ? order : first.id.compareTo(second.id);
+    }
+
     if (cached.isEmpty && network.isEmpty) return [];
     if (cached.isEmpty) {
       final result = List<Event>.of(network);
       if (limit != null && result.length > limit) {
-        result.sort((a, b) => b.createdAt - a.createdAt);
+        result.sort(newestFirst);
         return result.take(limit).toList();
       }
       return result;
@@ -2950,7 +3448,7 @@ class NostrClient {
     if (network.isEmpty) {
       final result = List<Event>.of(cached);
       if (limit != null && result.length > limit) {
-        result.sort((a, b) => b.createdAt - a.createdAt);
+        result.sort(newestFirst);
         return result.take(limit).toList();
       }
       return result;
@@ -2970,7 +3468,7 @@ class NostrClient {
 
     // Apply limit if specified, returning the most recent events
     if (limit != null && merged.length > limit) {
-      merged.sort((a, b) => b.createdAt - a.createdAt);
+      merged.sort(newestFirst);
       return merged.take(limit).toList();
     }
 

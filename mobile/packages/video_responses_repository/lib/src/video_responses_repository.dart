@@ -59,16 +59,25 @@ class RepliesCurationUnavailableException implements Exception {
 
 /// Whether the video an Add yours names as its chain's first starts that
 /// chain, as [VideoResponsesRepository.chainStart] reads it.
-enum AddYoursChainStart {
-  /// It carries an Add yours of its own with the hashtag.
-  starts,
+class AddYoursChainStart {
+  const AddYoursChainStart._(this.video);
+
+  /// The video that started the chain, from the same read that confirmed it.
+  const AddYoursChainStart.starts(VideoEvent video) : this._(video);
+
+  /// The confirmed first video, if there is one.
+  final VideoEvent? video;
 
   /// Every relay answered, and it carries no such Add yours, or is not there.
-  doesNotStart,
+  static const doesNotStart = AddYoursChainStart._(null);
 
   /// It was not read starting the chain, and a relay did not answer in full:
   /// that relay may hold it.
-  unconfirmed,
+  static const unconfirmed = _UnconfirmedAddYoursChainStart();
+}
+
+class _UnconfirmedAddYoursChainStart extends AddYoursChainStart {
+  const _UnconfirmedAddYoursChainStart() : super._(null);
 }
 
 /// Whether a video starts an Add yours chain could not be read: no relay
@@ -184,32 +193,33 @@ class VideoResponsesRepository {
   ///
   /// [filter], the viewer's, runs before each person's answer is picked, so a
   /// person whose newest answer it leaves out still shows by an older one.
+  ///
+  /// [firstVideo], the video at [chainRoot] when the caller has it, lets
+  /// Funnelcake find the chain by its event id. Funnelcake takes a d tag of
+  /// 64 hex characters, the kind Divine gives, for an event id it does not
+  /// know, so without it every Divine chain is read from the relays.
   Future<VideoResponses> fetchJoined({
     required String chainRoot,
     required String hashtag,
+    VideoEvent? firstVideo,
     int limit = 20,
     List<VideoEvent> Function(List<VideoEvent> answers)? filter,
   }) async {
-    bool joined(VideoEvent answer) =>
-        answer.addressableId != chainRoot &&
-        answer.hashtags.contains(hashtag) &&
-        answer.nostrEventTags.any(
-          (tag) =>
-              tag.length >= 4 &&
-              tag[0] == 'a' &&
-              tag[1] == chainRoot &&
-              tag[3].toLowerCase() == _mentionMarker,
-        );
+    bool joined(VideoEvent answer) => _joins(answer, chainRoot, hashtag);
 
     final dTag = chainRoot.split(':').skip(2).join(':');
     final server = await _fetchFromServer(
-      videoId: dTag,
+      // Funnelcake returns the answers that name the address of the event it
+      // finds, so the event id is used only when that address is chainRoot.
+      videoId: firstVideo != null && firstVideo.addressableId == chainRoot
+          ? firstVideo.id
+          : dTag,
       type: VideoResponseType.joined,
       hashtag: hashtag,
       limit: limit,
     );
-    // The server asks by the d tag, which another author's video may share,
-    // so what it returns is checked as the relays' answers are.
+    // A d tag may be another author's video's too, so what the server returns
+    // is checked as the relays' answers are.
     if (server != null) return _joinedOf(server, joined, filter: filter);
 
     final read = await _nostrClient.readEvents([
@@ -229,6 +239,63 @@ class VideoResponsesRepository {
       filter: filter,
     );
   }
+
+  /// Every answer [author] gave to the Add yours chain starting at the video
+  /// at [chainRoot], one part of their series each: those naming it in an
+  /// `a` tag marked `mention` and carrying [hashtag]. The newest first, at
+  /// most [limit] of them, and how many there are.
+  ///
+  /// Read from the relays alone: the server counts one answer per person.
+  Future<VideoResponses> fetchSeriesBy({
+    required String chainRoot,
+    required String hashtag,
+    required String author,
+    int limit = 50,
+  }) async {
+    final read = await _nostrClient.readEvents([
+      Filter(
+        kinds: [NIP71VideoKinds.addressableShortVideo],
+        authors: [author],
+        a: [chainRoot],
+        t: [hashtag],
+        limit: maxResponsesRead,
+      ),
+    ]);
+    return _responsesIn(
+      read.events,
+      limit: limit,
+      possiblyCapped: read.possiblyCapped,
+      where: (answer) =>
+          answer.pubkey.toLowerCase() == author.toLowerCase() &&
+          _joins(answer, chainRoot, hashtag),
+    );
+  }
+
+  /// The newest version of the video at [address], `<kind>:<pubkey>:<d>`,
+  /// or `null` when no relay has it or [address] is not one.
+  Future<VideoEvent?> fetchVideoAt(String address) async {
+    if (!RepliesCuration.isAddress(address)) return null;
+    final events = await _nostrClient.queryEvents([_filterFor(address)]);
+    return _responsesIn(
+      events,
+      limit: 1,
+      where: (video) => video.addressableId == address,
+    ).videos.firstOrNull;
+  }
+
+  /// Whether [answer] joined the Add yours chain starting at the video at
+  /// [chainRoot]: it names that video in an `a` tag marked `mention` and
+  /// carries [hashtag], and is not that video itself.
+  static bool _joins(VideoEvent answer, String chainRoot, String hashtag) =>
+      answer.addressableId != chainRoot &&
+      answer.hashtags.contains(hashtag) &&
+      answer.nostrEventTags.any(
+        (tag) =>
+            tag.length >= 4 &&
+            tag[0] == 'a' &&
+            tag[1] == chainRoot &&
+            tag[3].toLowerCase() == _mentionMarker,
+      );
 
   /// The videos that use a clip of the video at [addressableId]: those whose
   /// `a` tag marked `clip-source` names it. The newest version of each, the
@@ -316,7 +383,7 @@ class VideoResponsesRepository {
               region.promptHashtag == hashtag,
         ) ??
         false;
-    if (starts) return AddYoursChainStart.starts;
+    if (starts && first != null) return AddYoursChainStart.starts(first);
     return read.endedBy == QueryEnd.complete
         ? AddYoursChainStart.doesNotStart
         : AddYoursChainStart.unconfirmed;
@@ -447,25 +514,33 @@ class VideoResponsesRepository {
   /// replies to the video at [videoAddress], the ones they hid, and the
   /// accounts whose replies they hide on all their videos.
   ///
-  /// Throws a [RepliesCurationUnavailableException] when the relays timed out
-  /// or none could be asked and nothing came back.
+  /// The read is hedged ([NostrClient.queryEventsHedged]): one the shared
+  /// connections have not answered in time, or that ended without the
+  /// curation before every relay answered, is asked over new connections as
+  /// well, so a profile's feed reads do not hold it up.
+  ///
+  /// Throws:
+  ///
+  /// * [RepliesCurationUnavailableException] when no read found this video's
+  ///   curation and none was answered by every relay it asked: no relay could
+  ///   be asked, or the shared read and the one over new connections both
+  ///   ended unfinished.
+  /// * Whatever either read throws, which ends the other.
   Future<RepliesCuration> fetchCuration({
     required String creatorPubkey,
     required String videoAddress,
   }) async {
     final dTag = RepliesCuration.dTagFor(videoAddress);
     final key = '$creatorPubkey:$dTag';
+    final filter = Filter(
+      kinds: [RepliesCuration.kind],
+      authors: [creatorPubkey],
+      d: [dTag, RepliesCuration.hiddenAuthorsDTag],
+    );
+    bool isCuration(Event event) => _isCurationBy(event, creatorPubkey, dTag);
     final (:events, :timedOut, :noRelays) = await _nostrClient
-        .queryEventsDetailed([
-          Filter(
-            kinds: [RepliesCuration.kind],
-            authors: [creatorPubkey],
-            d: [dTag, RepliesCuration.hiddenAuthorsDTag],
-          ),
-        ]);
-    final eligible = events
-        .where((event) => _isCurationBy(event, creatorPubkey, dTag))
-        .toList();
+        .queryEventsHedged([filter], isAnswer: isCuration);
+    final eligible = events.where(isCuration).toList();
     final authorLists = events
         .where(
           (event) => _isCurationBy(

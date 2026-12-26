@@ -37,7 +37,8 @@ class VideoSourceVisibilityPolicy {
   /// * [divineHostedOnly] — hosting. Whether we serve the media and can
   ///   therefore moderate or take it down.
   /// * [verifiedOnly] — provenance. Whether the media carries a capture
-  ///   chain (C2PA / ProofMode) tracing it back to a camera.
+  ///   chain (C2PA / ProofMode) tracing it back to a camera, by the same rule
+  ///   as the Human-Made badge ([VideoEvent.hasAcceptedProof]).
   ///
   /// A creator can publish verified media on their own host, and unverified
   /// media can sit on ours, so satisfying one axis says nothing about the
@@ -47,7 +48,8 @@ class VideoSourceVisibilityPolicy {
   /// credentials by a decade, and without the exemption the preference would
   /// hide ~97% of the catalogue. Funnelcake's verification decides which
   /// videos those are ([VideoEvent.countsAsArchiveVine]); a `platform=vine`
-  /// tag stands in only while funnelcake cannot check its archive.
+  /// tag stands in only while funnelcake cannot check its archive, and on a
+  /// [VideoEvent.withArchiveClaim] copy.
   static bool isHiddenBySourcePreferences(
     VideoEvent video, {
     required bool divineHostedOnly,
@@ -61,7 +63,7 @@ class VideoSourceVisibilityPolicy {
     )) {
       return true;
     }
-    if (verifiedOnly && !video.hasProofMode && !video.countsAsArchiveVine) {
+    if (verifiedOnly && !video.hasAcceptedProof && !video.countsAsArchiveVine) {
       return true;
     }
     return false;

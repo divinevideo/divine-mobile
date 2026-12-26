@@ -26,14 +26,32 @@ class NostrRemoteResponse {
   ) async {
     var plaintext = await signer.nip44Decrypt(pubkey, ciphertext);
     if (StringUtil.isNotBlank(plaintext)) {
-      // print("plaintext $plaintext");
-      var jsonMap = jsonDecode(plaintext!);
+      final Object? jsonMap;
+      try {
+        jsonMap = jsonDecode(plaintext!);
+      } on FormatException {
+        // A parser exception includes its source, which may carry a pairing
+        // credential. Treat malformed JSON as an invalid response.
+        return null;
+      }
+      if (jsonMap is! Map<String, dynamic>) return null;
 
       var id = jsonMap["id"];
       var result = jsonMap["result"];
+      var error = jsonMap["error"];
 
-      if (id != null && id is String && result != null && result is String) {
-        return NostrRemoteResponse(id, result, error: jsonMap["error"]);
+      // NIP-46: the `error` field's "presence indicates an error with the
+      // request", so an error reply without a `result` is still a reply,
+      // even when the error is empty. An empty error beside a result is
+      // read as absent, since some bunkers send one with every success.
+      final hasError =
+          error is String && (error.isNotEmpty || result is! String);
+      if (id is String && (result is String || hasError)) {
+        return NostrRemoteResponse(
+          id,
+          result is String ? result : '',
+          error: hasError ? error : null,
+        );
       }
     }
 

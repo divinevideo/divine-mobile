@@ -2,10 +2,19 @@
 // ABOUTME: Verifies shouldShowContentWarningOverlay, contentWarningOverlayLabels,
 // ABOUTME: and humanizeContentLabel behavior.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+
+class _MockContentFilterService extends Mock implements ContentFilterService {}
 
 void main() {
   group('shouldShowContentWarningOverlay', () {
@@ -125,4 +134,149 @@ void main() {
       );
     });
   });
+
+  group(ContentWarningBlurOverlay, () {
+    testWidgets('omits $BackdropFilter when useBackdropBlur is false', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ContentWarningBlurOverlay(
+            labels: const ['nudity'],
+            onReveal: () {},
+            useBackdropBlur: false,
+          ),
+        ),
+      );
+
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(_scrimColor(tester).a, equals(1));
+    });
+
+    testWidgets('blurs by default off the web', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ContentWarningBlurOverlay(
+            labels: const ['nudity'],
+            onReveal: () {},
+          ),
+        ),
+      );
+
+      expect(find.byType(BackdropFilter), findsOneWidget);
+    });
+
+    testWidgets('includes $BackdropFilter when useBackdropBlur is true', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ContentWarningBlurOverlay(
+            labels: const ['nudity'],
+            onReveal: () {},
+            useBackdropBlur: true,
+          ),
+        ),
+      );
+
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(_scrimColor(tester).a, lessThan(1));
+    });
+  });
+
+  group('hideContentWarningsLikeThese', () {
+    late _MockContentFilterService filterService;
+
+    setUpAll(() {
+      registerFallbackValue(ContentLabel.nudity);
+      registerFallbackValue(ContentFilterPreference.show);
+    });
+
+    setUp(() {
+      filterService = _MockContentFilterService();
+      when(filterService.initialize).thenAnswer((_) async {});
+      when(
+        () => filterService.setPreference(any(), any()),
+      ).thenAnswer((_) async {});
+    });
+
+    Future<AppLocalizations> hideLikeThese(
+      WidgetTester tester,
+      List<String> labels,
+    ) async {
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            contentFilterServiceProvider.overrideWithValue(filterService),
+          ],
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => GestureDetector(
+                onTap: () => hideContentWarningsLikeThese(
+                  context: context,
+                  ref: ref,
+                  labels: labels,
+                ),
+                child: const Text('hide similar'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('hide similar'));
+      await tester.pumpAndSettle();
+      return AppLocalizations.of(tester.element(find.byType(Scaffold)));
+    }
+
+    testWidgets(
+      'hides Sensitive Content for a reason-less warning',
+      (tester) async {
+        final l10n = await hideLikeThese(tester, ['content-warning']);
+
+        verify(
+          () => filterService.setPreference(
+            ContentLabel.other,
+            ContentFilterPreference.hide,
+          ),
+        ).called(1);
+        expect(
+          find.text(l10n.contentWarningHiddenConfirmation),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('hides the named category for a known label (control)', (
+      tester,
+    ) async {
+      final l10n = await hideLikeThese(tester, ['flashing-lights']);
+
+      verify(
+        () => filterService.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.hide,
+        ),
+      ).called(1);
+      expect(find.text(l10n.contentWarningHiddenConfirmation), findsOneWidget);
+    });
+  });
+}
+
+/// The fill of the scrim laid over the video.
+Color _scrimColor(WidgetTester tester) {
+  final scrim = tester.widget<DecoratedBox>(
+    find
+        .descendant(
+          of: find.byType(ContentWarningBlurOverlay),
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+  );
+  return (scrim.decoration as BoxDecoration).color!;
 }

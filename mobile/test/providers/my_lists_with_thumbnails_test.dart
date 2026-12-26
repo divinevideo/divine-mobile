@@ -14,6 +14,7 @@ import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
@@ -35,6 +36,8 @@ const _eventA =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 const _eventB =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+const _listEvent =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
 class _Service extends Mock implements CuratedListService {}
 
@@ -51,6 +54,7 @@ class _GatedAgeVerification extends AgeVerificationService {
     required this.gate,
     required void Function() onChanged,
   }) : super(
+         hasProtectedMinorClearance: () => true,
          currentPubkeyHex: () => _ownerA,
          onAdultContentVerificationChanged: onChanged,
        );
@@ -103,6 +107,7 @@ CuratedList _list({
 }) => CuratedList(
   id: id,
   pubkey: owner,
+  nostrEventId: _listEvent,
   name: 'Own list',
   videoEventIds: videos ?? [_eventA],
   tags: List.of(const ['original']),
@@ -134,9 +139,15 @@ class _Fixture {
     auth = _Auth();
     when(() => auth.currentPublicKeyHex).thenAnswer((_) => owner);
     relay = _Relay();
-    when(() => relay.queryEvents(any())).thenAnswer((_) async {
+    when(
+      () => relay.queryEventsDetailed(
+        any(),
+        timeout: kListThumbnailRelayReadTimeout,
+        requireAllRelaysSettled: true,
+      ),
+    ).thenAnswer((_) async {
       relayReads++;
-      return [];
+      return (events: <Event>[], timedOut: false, noRelays: false);
     });
     client = relay;
     service = _newService();
@@ -508,7 +519,9 @@ void main() {
       expect(changed.description, 'Changed description');
       expect(changed.thumbnailEventId, _eventB);
       expect(changed.playOrder, PlayOrder.reverse);
-      expect(fixture.requests, hasLength(3));
+      // The list is private now, so only the relays are asked again.
+      expect(fixture.requests, hasLength(2));
+      expect(fixture.relayReads, 1);
     });
 
     test(

@@ -5,15 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_ghost_frame_menu.dart';
 
 class VideoRecorderClassicActionsBottom extends StatelessWidget {
   const VideoRecorderClassicActionsBottom({super.key});
-
-  void _showSnackBar(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(DivineSnackbarContainer.snackBar(message));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +18,10 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
         isRecording: b.state.isRecording,
         hasRecordingInFlight: b.state.hasRecordingInFlight,
         canSwitchCamera: b.state.canSwitchCamera,
+        isFlippingCamera: b.state.isFlippingCamera,
         isFrontCamera: b.state.isFrontCamera,
         showGridLines: b.state.showGridLines,
-        showLastClipOverlay: b.state.showLastClipOverlay,
+        ghostFrameMode: b.state.ghostFrameMode,
       ),
     );
 
@@ -42,6 +38,9 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
           children: [
             DivineIconButton(
               icon: .arrowsCounterClockwise,
+              // Turns the way its arrows point as soon as the flip starts.
+              spin: state.isFlippingCamera,
+              spinTurns: -0.5,
               semanticLabel: l10n.videoRecorderSwitchCameraLabel,
               semanticIdentifier: SemanticIds.cameraSwitchCameraButton,
               semanticValue: DivineCameraLens.allCamerasFaceUser
@@ -65,6 +64,7 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
               semanticLabel: l10n.videoRecorderToggleGridLabel,
               semanticIdentifier: SemanticIds.cameraGridButton,
               semanticToggled: state.showGridLines,
+              slashed: !state.showGridLines,
               size: .small,
               type: .ghostSecondary,
               onPressed: () => context.read<VideoRecorderBloc>().add(
@@ -73,23 +73,14 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
             ),
             DivineIconButton(
               icon: .ghost,
-              semanticLabel: l10n.videoRecorderToggleGhostFrameLabel,
+              semanticLabel: l10n.videoRecorderRailGhostFrameLabel,
               semanticIdentifier: SemanticIds.cameraGhostFrameButton,
-              semanticToggled: state.showLastClipOverlay,
+              semanticValue: ghostFrameModeLabel(l10n, state.ghostFrameMode),
+              semanticToggled: state.ghostFrameMode.isOn,
+              slashed: !state.ghostFrameMode.isOn,
               size: .small,
               type: .ghostSecondary,
-              onPressed: () {
-                final enabled = !state.showLastClipOverlay;
-                context.read<VideoRecorderBloc>().add(
-                  const VideoRecorderShowLastClipOverlayToggled(),
-                );
-                _showSnackBar(
-                  context,
-                  enabled
-                      ? l10n.videoRecorderGhostFrameEnabled
-                      : l10n.videoRecorderGhostFrameDisabled,
-                );
-              },
+              onPressed: () => showVideoRecorderGhostFrameMenu(context),
             ),
           ],
         ),

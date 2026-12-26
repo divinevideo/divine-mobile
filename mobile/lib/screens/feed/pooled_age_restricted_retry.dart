@@ -16,6 +16,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -30,8 +31,8 @@ typedef PooledAgeRestrictedSha256Resolver = String? Function({
 ///
 /// [status] distinguishes completed playback from an initialization that was
 /// skipped. [errorType] carries the player's classification after a completed
-/// failure. Only a repeated [VideoErrorType.ageRestricted] proves the age gate
-/// itself is unclearable; every other result must stay retryable. #6253
+/// failure. A 401 or 404 after a signed retry makes the video unavailable for
+/// this feed session; every other result stays retryable.
 typedef PooledRetryOutcome = ({
   VideoRetryResult status,
   VideoErrorType? errorType,
@@ -63,6 +64,11 @@ Future<void> retryAgeRestrictedPooledVideo({
   // cleared in `finally` regardless of which branch exits.
   final playbackStatusCubit = context.read<VideoPlaybackStatusCubit>();
   if (playbackStatusCubit.state.isVerifying(video.id)) {
+    return;
+  }
+  // A signed retry already got a 401 or 404; verifying again cannot clear it.
+  if (playbackStatusCubit.state.hasAuthRetryExhausted(video.id)) {
+    _showVideoUnavailable(context);
     return;
   }
   playbackStatusCubit.markVerifying(video.id);
@@ -112,7 +118,12 @@ Future<void> retryAgeRestrictedPooledVideo({
         // applies these headers to every resolved playback source
         // (optimized/HLS/raw) for the retried item.
         final outcome = await retryPlayback(headers);
-        if (!context.mounted) return;
+        // Reload can unmount the overlay that started the retry; the feed's
+        // cubit still owns the outcome after it does.
+        if (playbackStatusCubit.isClosed ||
+            !playbackStatusCubit.state.isVerifying(video.id)) {
+          return;
+        }
         if (outcome.status != VideoRetryResult.played) {
           Log.warning(
             'Age-gated playback retry ${outcome.status.name} for event '
@@ -120,16 +131,18 @@ Future<void> retryAgeRestrictedPooledVideo({
             name: _logName,
             category: LogCategory.video,
           );
-          if (!_isAuthRejection(outcome)) {
-            _showPlaybackStartFailed(context);
+          if (!_isUnavailableAfterViewerAuth(outcome)) {
+            if (context.mounted) _showPlaybackStartFailed(context);
             return;
           }
           playbackStatusCubit.markAuthRetryExhausted(video.id);
           playbackStatusCubit.report(video.id, PlaybackStatus.unavailable);
-          _showVideoUnavailable(context);
+          if (context.mounted) _showVideoUnavailable(context);
           return;
         }
-        playbackStatusCubit.report(video.id, PlaybackStatus.ready);
+        playbackStatusCubit
+          ..markViewerAuthAuthorized(video.id)
+          ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
         // A remote signer timed out — distinct from a verify failure, since the
         // remedy is checking the connection rather than re-verifying.
@@ -140,21 +153,31 @@ Future<void> retryAgeRestrictedPooledVideo({
         );
         _showSignerUnreachable(context);
       case ViewerAuthBlockedByPreference():
+        if (usesWebOnlyNsfwControls) return;
         // The viewer is verified but adult content is switched off in their
         // Content Filters (the default). Offer the jump to that screen instead
         // of implying verification failed. Unawaited so the "Verify age"
         // spinner clears as the sheet opens rather than when it closes.
         unawaited(_promptAdultContentHidden(context));
+      case ViewerAuthAccountStatusUnknown():
+        Log.warning(
+          'Age-gated playback still waiting on the account status for event '
+          '${video.id}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        _showVerifyAgeFailed(context);
       case ViewerAuthUnavailable():
-        // Unavailable covers both a deliberate decline (stay silent) and an
-        // accept-then-no-header case (surface feedback). Distinguish the two by
-        // the persisted verification flag so an auth failure isn't silent.
-        final accepted = ref
-            .read(ageVerificationServiceProvider)
-            .isAdultContentVerified;
-        if (accepted) {
+        // Unavailable covers a deliberate decline and a protected minor (both
+        // stay silent) and an accept-then-no-header case. It can also arrive
+        // while the account's status is unknown, if checking it failed or the
+        // account changed meanwhile. Surface feedback for all but the decline
+        // and the minor, so none of the others is a silent no-op.
+        final ageVerification = ref.read(ageVerificationServiceProvider);
+        if (ageVerification.isAdultContentVerified ||
+            ageVerification.isAwaitingAccountStatus) {
           Log.warning(
-            'Age-gated playback auth unavailable after verification for '
+            'Age-gated playback auth unavailable for '
             'event ${video.id}',
             name: _logName,
             category: LogCategory.video,
@@ -187,7 +210,10 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
   if (retryInput == null || retryInput.sha256 == null) return;
 
   final playbackStatusCubit = context.read<VideoPlaybackStatusCubit>();
-  if (playbackStatusCubit.state.isVerifying(video.id)) return;
+  if (playbackStatusCubit.state.isVerifying(video.id) ||
+      playbackStatusCubit.state.hasAuthRetryExhausted(video.id)) {
+    return;
+  }
 
   playbackStatusCubit.markVerifying(video.id);
   try {
@@ -202,16 +228,28 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
     switch (authResult) {
       case ViewerAuthAuthorized(:final headers):
         final outcome = await retryPlayback(headers);
-        if (!context.mounted) return;
+        if (playbackStatusCubit.isClosed ||
+            !playbackStatusCubit.state.isVerifying(video.id)) {
+          return;
+        }
         if (outcome.status != VideoRetryResult.played) {
-          if (!_isAuthRejection(outcome)) return;
+          Log.warning(
+            'Automatic age-gated playback retry ${outcome.status.name} for '
+            'event ${video.id}; errorType=${outcome.errorType}',
+            name: _logName,
+            category: LogCategory.video,
+          );
+          if (!_isUnavailableAfterViewerAuth(outcome)) return;
           playbackStatusCubit.markAuthRetryExhausted(video.id);
           playbackStatusCubit.report(video.id, PlaybackStatus.unavailable);
           return;
         }
-        playbackStatusCubit.report(video.id, PlaybackStatus.ready);
+        playbackStatusCubit
+          ..markViewerAuthAuthorized(video.id)
+          ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
       case ViewerAuthBlockedByPreference():
+      case ViewerAuthAccountStatusUnknown():
       case ViewerAuthUnavailable():
         break;
     }
@@ -231,7 +269,8 @@ void _showVerifyAgeFailed(BuildContext context) {
   );
 }
 
-/// Surfaces a neutral unavailable message after valid auth was rejected.
+/// Surfaces a neutral unavailable message once a signed retry cannot
+/// recover the video.
 ///
 /// Uses the body copy rather than the title so the snackbar reads as a
 /// sentence instead of repeating the overlay heading verbatim.
@@ -242,15 +281,12 @@ void _showVideoUnavailable(BuildContext context) {
   );
 }
 
-/// Whether a failed retry was the media server rejecting the signed request
-/// again, rather than an unrelated playback failure on the same reload.
-///
-/// A network drop, decode failure, or timeout also fails the retry, and
-/// treating those as an exhausted age gate would strand a recoverable video
-/// as permanently unavailable for the rest of the session.
-bool _isAuthRejection(PooledRetryOutcome outcome) =>
+/// Whether a signed retry ended in a 401 or 404, which verifying again
+/// cannot clear. Every other failure stays eligible for another attempt.
+bool _isUnavailableAfterViewerAuth(PooledRetryOutcome outcome) =>
     outcome.status == VideoRetryResult.failed &&
-    outcome.errorType == VideoErrorType.ageRestricted;
+    (outcome.errorType == VideoErrorType.ageRestricted ||
+        outcome.errorType == VideoErrorType.notFound);
 
 /// Tells a viewer that the player did not start after successful viewer auth.
 void _showPlaybackStartFailed(BuildContext context) {

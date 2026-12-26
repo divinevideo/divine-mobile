@@ -11,6 +11,7 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_actions_bottom.dart';
@@ -23,10 +24,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group(VideoRecorderClassicActionsBottom, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
     late _MockVideoRecorderBloc recorderBloc;
 
     setUp(() {
       recorderBloc = _MockVideoRecorderBloc();
+      when(() => recorderBloc.isClosed).thenReturn(false);
       when(() => recorderBloc.state).thenReturn(
         const VideoRecorderBlocState(
           isCameraInitialized: true,
@@ -39,10 +42,12 @@ void main() {
       VideoRecorderState recordingState = VideoRecorderState.idle,
       bool isStartingRecording = false,
       bool isStoppingRecording = false,
-      bool showLastClipOverlay = false,
+      GhostFrameMode ghostFrameMode = GhostFrameMode.off,
       bool showGridLines = false,
       bool isFrontCamera = false,
       bool canSwitchCamera = true,
+      bool isSwitchingCamera = false,
+      bool isFlippingCamera = false,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
@@ -51,10 +56,12 @@ void main() {
           isStoppingRecording: isStoppingRecording,
           isCameraInitialized: true,
           canRecord: true,
-          showLastClipOverlay: showLastClipOverlay,
+          ghostFrameMode: ghostFrameMode,
           showGridLines: showGridLines,
           isFrontCamera: isFrontCamera,
           canSwitchCamera: canSwitchCamera,
+          isSwitchingCamera: isSwitchingCamera,
+          isFlippingCamera: isFlippingCamera,
         ),
       );
       return ProviderScope(
@@ -71,6 +78,14 @@ void main() {
         ),
       );
     }
+
+    bool slashOf(WidgetTester tester, DivineIconName icon) => tester
+        .widget<DivineIconButton>(
+          find.byWidgetPredicate(
+            (w) => w is DivineIconButton && w.icon == icon,
+          ),
+        )
+        .slashed!;
 
     group('renders', () {
       testWidgets('renders $VideoRecorderClassicActionsBottom', (tester) async {
@@ -123,8 +138,6 @@ void main() {
     });
 
     group('semantics', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
       testWidgets('announces which camera is active', (tester) async {
         final handle = tester.ensureSemantics();
         await tester.pumpWidget(buildWidget(isFrontCamera: true));
@@ -153,6 +166,61 @@ void main() {
         handle.dispose();
       });
 
+      testWidgets('strikes the grid and ghost through while they are off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(slashOf(tester, DivineIconName.gridNine), isTrue);
+        expect(slashOf(tester, DivineIconName.ghost), isTrue);
+      });
+
+      testWidgets('shows the grid and ghost without a slash while on', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            showGridLines: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(slashOf(tester, DivineIconName.gridNine), isFalse);
+        expect(slashOf(tester, DivineIconName.ghost), isFalse);
+      });
+
+      DivineIconButton flipButton(WidgetTester tester) =>
+          tester.widget<DivineIconButton>(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is DivineIconButton &&
+                  w.icon == DivineIconName.arrowsCounterClockwise,
+            ),
+          );
+
+      testWidgets('spins the flip arrows counter-clockwise while flipping', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(isSwitchingCamera: true, isFlippingCamera: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(flipButton(tester).spin, isTrue);
+        expect(flipButton(tester).spinTurns, isNegative);
+      });
+
+      testWidgets('keeps the flip arrows still for a rebind on the same lens', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isSwitchingCamera: true));
+        await tester.pumpAndSettle();
+
+        expect(flipButton(tester).spin, isFalse);
+      });
+
       testWidgets('announces the ghost frame as untoggled when off', (
         tester,
       ) async {
@@ -161,9 +229,10 @@ void main() {
         await tester.pumpAndSettle();
 
         final node = tester.getSemantics(
-          find.bySemanticsLabel(l10n.videoRecorderToggleGhostFrameLabel),
+          find.bySemanticsLabel(l10n.videoRecorderRailGhostFrameLabel),
         );
         expect(node.flagsCollection.isToggled, Tristate.isFalse);
+        expect(node.value, l10n.videoRecorderGhostFrameOff);
 
         handle.dispose();
       });
@@ -233,11 +302,7 @@ void main() {
         verifyNever(
           () => recorderBloc.add(const VideoRecorderGridLinesToggled()),
         );
-        verifyNever(
-          () => recorderBloc.add(
-            const VideoRecorderShowLastClipOverlayToggled(),
-          ),
-        );
+        expect(find.text(l10n.videoRecorderGhostFrameLoopStart), findsNothing);
         expect(find.byType(SnackBar), findsNothing);
       });
 
@@ -288,62 +353,28 @@ void main() {
         );
       });
 
-      testWidgets('shows snackbar when ghost frame is toggled', (tester) async {
+      testWidgets('opens the ghost menu and sets the frame picked', (
+        tester,
+      ) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        // The ghost button is the third DivineIconButton
-        final ghostButtons = tester
-            .widgetList<DivineIconButton>(find.byType(DivineIconButton))
-            .toList();
-        expect(ghostButtons.length, equals(3));
+        await tester.tap(
+          find.byWidgetPredicate(
+            (w) => w is DivineIconButton && w.icon == DivineIconName.ghost,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-        // Tap the ghost button (third one)
-        await tester.tap(find.byType(DivineIconButton).at(2));
-        await tester.pump();
+        await tester.tap(find.text(l10n.videoRecorderGhostFrameLastTake));
+        await tester.pumpAndSettle();
 
-        // Should dispatch the ghost-frame toggle event
         verify(
           () => recorderBloc.add(
-            const VideoRecorderShowLastClipOverlayToggled(),
+            const VideoRecorderGhostFrameModeSet(GhostFrameMode.lastTake),
           ),
         ).called(1);
-
-        // Should show snackbar
-        expect(find.byType(SnackBar), findsOneWidget);
-      });
-
-      // Guards the async-ordering fix: the bloc event is async, so the snackbar
-      // copy must be derived from the negated CURRENT state (the new value),
-      // not re-read after dispatching (which would show the stale, inverted
-      // copy). With a MockBloc the state never changes on add(), so a regression
-      // to reading state post-dispatch flips these assertions.
-      testWidgets('snackbar shows the enabled copy when the overlay was off', (
-        tester,
-      ) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        await tester.pumpWidget(buildWidget());
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byType(DivineIconButton).at(2));
-        await tester.pump();
-
-        expect(find.text(l10n.videoRecorderGhostFrameEnabled), findsOneWidget);
-        expect(find.text(l10n.videoRecorderGhostFrameDisabled), findsNothing);
-      });
-
-      testWidgets('snackbar shows the disabled copy when the overlay was on', (
-        tester,
-      ) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        await tester.pumpWidget(buildWidget(showLastClipOverlay: true));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byType(DivineIconButton).at(2));
-        await tester.pump();
-
-        expect(find.text(l10n.videoRecorderGhostFrameDisabled), findsOneWidget);
-        expect(find.text(l10n.videoRecorderGhostFrameEnabled), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
       });
     });
   });

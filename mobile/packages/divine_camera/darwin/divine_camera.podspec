@@ -14,7 +14,11 @@ preview, video recording, flash control, and audio device management.
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Divine' => 'dev@divine.video' }
   s.source           = { :path => '.' }
-  s.source_files     = 'divine_camera/Sources/divine_camera/**/*.swift'
+  s.source_files     = [
+    'divine_camera/Sources/divine_camera/**/*.swift',
+    'divine_camera/Sources/divine_camera_objc/**/*.{h,m}',
+  ]
+  s.public_header_files = 'divine_camera/Sources/divine_camera_objc/include/**/*.h'
   s.ios.dependency       'Flutter'
   s.osx.dependency       'FlutterMacOS'
   s.ios.deployment_target = '16.0'

@@ -415,10 +415,10 @@ class _VideoEditorTimelineClipStripState
       var visibleEnd = clip.duration - clip.trimEnd;
       if (wrap.isActive) {
         if (clip.id == widget.clips.first.id) {
-          visibleStart += clip.headSourceSpan(wrap.consumedPerSide);
+          visibleStart += clip.headSourceSpan(wrap.headConsumed);
         }
         if (clip.id == widget.clips.last.id) {
-          visibleEnd -= clip.tailSourceSpan(wrap.consumedPerSide);
+          visibleEnd -= clip.tailSourceSpan(wrap.tailConsumed);
         }
       }
       final visibleMs = (visibleEnd - visibleStart).inMilliseconds;
@@ -1048,7 +1048,7 @@ class _NonTrimmingClipPositions extends StatelessWidget {
 
   /// Loop-wrap display geometry (or [LoopWrapDisplay.none]). The first clip's
   /// head plays inside the blend seam at the loop point, so its thumbnails start
-  /// [LoopWrapDisplay.consumedPerSide] later; the last clip's tail is clipped by
+  /// [LoopWrapDisplay.headConsumed] later; the last clip's tail is clipped by
   /// its shortened [layout] width.
   final LoopWrapDisplay wrap;
 
@@ -1096,7 +1096,7 @@ class _NonTrimmingClipPositions extends StatelessWidget {
                 // so they match the shortened strip (and the playhead). Skipped
                 // while reordering, where the tile is a fixed square slot.
                 wrapHeadOffset: !isReordering && wrap.isActive && i == 0
-                    ? wrap.consumedPerSide.inMilliseconds /
+                    ? wrap.headConsumed.inMilliseconds /
                           1000.0 *
                           pixelsPerSecond
                     : 0.0,

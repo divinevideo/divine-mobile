@@ -16,7 +16,7 @@ This NIP defines a standard for attaching cryptographic proof manifests to video
 Social media platforms are increasingly vulnerable to deepfakes, edited videos, and synthetic media. While blockchain timestamping exists, it doesn't prove video continuity or prevent frame-level manipulation. ProofMode solves this by:
 
 1. **Frame-level verification** - SHA256 hashes of captured frames prove recording continuity
-2. **Hardware attestation** - iOS App Attest and Android Play Integrity verify the recording device
+2. **Hardware attestation** - iOS App Attest and Android key attestation show that a genuine install of the app on a genuine device handled the file
 3. **Cryptographic signing** - PGP signatures ensure manifest authenticity
 4. **Tamper detection** - Any edit to the video invalidates the proof chain
 5. **Segment tracking** - Recording pauses are documented with sensor data
@@ -34,7 +34,7 @@ ProofMode data is attached to video events (typically Kind 34236) using the foll
 
 #### Optional Tags
 
-- `["device_attestation", "<token>"]` - Hardware attestation token from iOS App Attest or Android Play Integrity
+- `["device_attestation", "<token>"]` - Hardware attestation: an iOS App Attest payload or an Android key attestation certificate chain. The current payloads are specified in [NOSTR_VIDEO_EVENTS.md](../mobile/docs/NOSTR_VIDEO_EVENTS.md#device_attestation-payload-android)
 - `["pgp_fingerprint", "<fingerprint>"]` - PGP public key fingerprint used to sign the manifest
 
 ### Verification Levels
@@ -43,7 +43,7 @@ The `verification` tag indicates the strength of cryptographic proof:
 
 - `verified_mobile` - Highest level: has device attestation + PGP signature + complete manifest
 - `verified_web` - Medium level: has PGP signature + complete manifest (no hardware attestation)
-- `basic_proof` - Low level: has proof data but no cryptographic signature
+- `basic_proof` - Low level: has proof data but no cryptographic signature, or was edited from footage without a proof of its own
 - `unverified` - No meaningful proof data
 
 ### ProofManifest Structure
@@ -120,7 +120,7 @@ The `proofmode` tag contains a JSON object with the following structure:
     "createdAt": "<ISO8601_timestamp>",
     "challenge": "<challenge_nonce>",
     "metadata": {
-      "attestationType": "app_attest|play_integrity|fallback",
+      "attestationType": "app_attest|key_attestation|fallback",
       "deviceInfo": {
         "platform": "iOS",
         "model": "iPhone 15 Pro",
@@ -171,9 +171,9 @@ User interactions recorded throughout the session:
 - `finalVideoHash` - SHA256 hash of the complete rendered video file
 
 #### Device Attestation
-Platform-specific hardware attestation proving the device is genuine:
+Platform-specific hardware attestation proving that a genuine install of the app on a genuine device handled the file. It does not prove that the footage was shot with a camera:
 - **iOS**: Uses App Attest API (iOS 14+)
-- **Android**: Uses Play Integrity API
+- **Android**: Uses [key attestation](https://developer.android.com/privacy-and-security/security-key-attestation), a certificate chain from the Android Keystore
 - **Web/Other**: Fallback software attestation
 
 Fields:
@@ -281,11 +281,11 @@ To verify a ProofMode video, clients should:
 
 ProofMode protects against:
 - ✅ **Post-recording video editing** - Frame hashes detect any modifications
-- ✅ **Deepfakes and synthetic videos** - Hardware attestation proves real device
 - ✅ **Timestamp manipulation** - Device attestation includes trusted timestamps
 - ✅ **Replay attacks** - Challenge nonce prevents reuse of attestations
 
 ProofMode does NOT protect against:
+- ❌ **Synthetic footage** - Hardware attestation is about the app and the device, not about where the footage came from
 - ❌ **Screen recording** - A user can screen-record another video
 - ❌ **Camera lens manipulation** - Physical objects placed in front of camera
 - ❌ **Compromised devices** - Rooted/jailbroken devices may forge attestations
@@ -350,7 +350,7 @@ Possible future enhancements:
 - [NIP-01: Basic protocol flow description](https://github.com/nostr-protocol/nips/blob/master/01.md)
 - [NIP-71: Video Events](https://github.com/nostr-protocol/nips/blob/master/71.md)
 - [iOS App Attest](https://developer.apple.com/documentation/devicecheck/establishing_your_app_s_integrity)
-- [Android Play Integrity](https://developer.android.com/google/play/integrity)
+- [Android key attestation](https://developer.android.com/privacy-and-security/security-key-attestation)
 - [ProofMode Original Project](https://proofmode.org)
 
 ## Authors

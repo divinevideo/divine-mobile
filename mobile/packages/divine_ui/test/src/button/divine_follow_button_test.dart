@@ -1,6 +1,5 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,8 +48,8 @@ void main() {
       return (container.decoration! as BoxDecoration).color!;
     }
 
-    DivineIcon glyph(WidgetTester tester) =>
-        tester.widget<DivineIcon>(find.byType(DivineIcon));
+    ShadowedDivineIcon glyph(WidgetTester tester) =>
+        tester.widget<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon));
 
     /// Pumps until the cross-fade has completed and the switcher has dropped
     /// the outgoing disc. Frame-counting is brittle here: the change is built
@@ -64,6 +63,12 @@ void main() {
       ) async {
         await tester.pumpWidget(buildTestWidget());
 
+        expect(
+          tester
+              .widget<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon))
+              .shadows,
+          isEmpty,
+        );
         expect(discColor(tester), VineTheme.vineGreen);
         expect(glyph(tester).icon, DivineIconName.followPlus);
         expect(glyph(tester).size, DivineFollowButton.badgeSize);
@@ -122,7 +127,7 @@ void main() {
         );
 
         expect(tester.getRect(disc()).size, const Size(20, 20));
-        expect(tester.widget<SvgPicture>(find.byType(SvgPicture)).width, 20);
+        expect(tester.getSize(find.byType(ShadowedDivineIcon)).width, 20);
       });
     });
 

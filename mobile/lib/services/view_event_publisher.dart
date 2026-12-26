@@ -186,14 +186,22 @@ class ViewEventPublisher {
         // never gave.
         if (phase != ViewEventPhase.start)
           ['viewed', startSeconds.toString(), endSeconds.toString()],
-        // Traffic source (optional but recommended)
-        if (sourceDetail != null && sourceDetail.isNotEmpty)
+        // Traffic source (optional but recommended). A search view never
+        // carries a detail: this event goes to public relays, and views queued
+        // by older builds still hold what someone typed.
+        if (source != ViewTrafficSource.search &&
+            sourceDetail != null &&
+            sourceDetail.isNotEmpty)
           ['source', source.tagValue, sourceDetail]
         else
           ['source', source.tagValue],
-        // Loop count as playthrough fraction (optional, omitted if null or <= 0).
-        // Fractional to preserve partial passes (median 0.75) per spec.
-        if (phase != ViewEventPhase.start && loopCount != null && loopCount > 0)
+        // An end segment sends its credit even at zero, so the relay adds no
+        // loops the session did not credit instead of estimating them from
+        // watch time. Start reports never carry loops.
+        if (loopCount != null &&
+            (phase == ViewEventPhase.end
+                ? loopCount >= 0
+                : phase == null && loopCount > 0))
           ['loops', loopCount.toString()],
         // App version, so reporting regressions attribute to a release.
         if (version.isNotEmpty) ['version', version],

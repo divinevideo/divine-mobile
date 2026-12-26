@@ -2,6 +2,9 @@
 // ABOUTME: Every read keeps the events that arrived even when it stopped early.
 
 import '../event.dart';
+import 'query_relay_summary.dart';
+
+export 'query_relay_summary.dart';
 
 /// How a one-shot relay read ended.
 ///
@@ -70,11 +73,19 @@ class QueryResult {
     required this.events,
     required this.endedBy,
     this.answeredNetworkRelayCount = 0,
+    this.answeredRelays = const [],
+    this.unsentNetworkRelayCount = 0,
     this.unansweredRelayCount = 0,
     this.rateLimitedRelayCount = 0,
     this.closedRelayReasons = const {},
     this.possiblyCapped = false,
+    this.hasCapEvidence = false,
     this.confirmedExhaustive = false,
+    this.relays = const [],
+    this.cappedWithoutEvents = const [],
+    this.authRestrictedRelays = const [],
+    this.moreRelays = const [],
+    this.sentTo,
   });
 
   /// Events that had arrived by the time the read ended.
@@ -99,6 +110,18 @@ class QueryResult {
   /// Number of non-cache relays that sent `EOSE`, including relays with no
   /// matching events.
   final int answeredNetworkRelayCount;
+
+  /// The urls of the relays [answeredNetworkRelayCount] counts, as the pool
+  /// spells them.
+  ///
+  /// [relays] cannot stand in for it: a relay that answered with no matching
+  /// event has no summary there.
+  final List<String> answeredRelays;
+
+  /// Number of readable non-cache relays that could not take the `REQ`
+  /// and sent neither matching events nor a terminal frame for it.
+  /// [endedBy] describes the relays that took part.
+  final int unsentNetworkRelayCount;
 
   /// Number of participating relays, cache relays included, that sent no
   /// terminal frame and could still have answered: those serving the query on
@@ -141,12 +164,36 @@ class QueryResult {
   /// fully within its own cap and still call that "done".
   final bool possiblyCapped;
 
+  /// Whether the read hit a known limit or saw other evidence of a cap, as
+  /// described by [possiblyCapped]. A matching event from a relay with an
+  /// unknown limit is insufficient on its own.
+  final bool hasCapEvidence;
+
   /// `true` when every relay that answered explicitly confirmed it had no
   /// further matching events (a NIP-67 `finish` hint), rather than merely
   /// going quiet after its last event. A relay that also sent `more` or
   /// `auth`, answered outside the read's filters, or sent a frame the pool
   /// rejected, has not confirmed it.
   final bool confirmedExhaustive;
+
+  /// Each network relay's matching-event and cap evidence.
+  final List<QueryRelaySummary> relays;
+
+  /// Relays possibly capped without a matching event to page from.
+  final List<String> cappedWithoutEvents;
+
+  /// Non-cache relays whose NIP-67 answer declared authorization restrictions,
+  /// including empty answers that have no per-event relay summary. This does
+  /// not imply the read was exhaustive or remove any independent cap evidence.
+  final List<String> authRestrictedRelays;
+
+  /// Non-cache relays that explicitly reported more matching events (NIP-67),
+  /// including those that returned no events.
+  final List<String> moreRelays;
+
+  /// Relays that took the REQ, or null when the caller ended the read before
+  /// settlement established the complete fan-out.
+  final List<String>? sentTo;
 
   /// `true` only when every relay in the read finished on its own before the
   /// deadline — see [QueryEnd.complete].

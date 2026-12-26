@@ -240,6 +240,7 @@ void main() {
       );
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -249,14 +250,21 @@ void main() {
           recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
           selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          publishRefusal: any(named: 'publishRefusal'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
-      ).thenAnswer(
-        (invocation) async => NIP17SendResult.success(
-          rumorEventId: (invocation.namedArguments[#rumorEvent] as Event).id,
-          messageEventId: _wrapId,
-          recipientPubkey: _peer,
-        ),
-      );
+      ).thenAnswer((invocation) async {
+        final publishRefusal =
+            invocation.namedArguments[#publishRefusal]
+                as NIP17SendResult? Function()?;
+        return publishRefusal?.call() ??
+            NIP17SendResult.success(
+              rumorEventId:
+                  (invocation.namedArguments[#rumorEvent] as Event).id,
+              messageEventId: _wrapId,
+              recipientPubkey: _peer,
+            );
+      });
     });
 
     tearDown(() => db.close());
@@ -655,6 +663,7 @@ void main() {
             // recovery finds no queue row and stores nothing.
             when(
               () => messageService.sendRumor(
+                sessionRefusal: any(named: 'sessionRefusal'),
                 rumorEvent: any(named: 'rumorEvent'),
                 recipientPubkey: any(named: 'recipientPubkey'),
                 targetRelays: any(named: 'targetRelays'),
@@ -668,6 +677,7 @@ void main() {
                 ),
                 selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).thenAnswer((_) async {
               await OutgoingDmsDao(db).deleteById(rumorId);

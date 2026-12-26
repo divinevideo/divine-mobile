@@ -5,14 +5,17 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -81,10 +84,21 @@ class RequestTile extends ConsumerWidget {
     // to name the room, not the one member `namedPubkey` names it for.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: currentUserPubkey,
       isGroup: conversation.isGroup,
       peerName: peerName,
+      otherMemberNames: conversation.isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: dmConversationPeerPubkeys(
+                participantPubkeys: conversation.participantPubkeys,
+                currentUserPubkey: currentUserPubkey,
+              ),
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+              profileOf: userProfileReactiveProvider.call,
+            )
+          : const [],
       subject: conversation.subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves
@@ -115,10 +129,19 @@ class RequestTile extends ConsumerWidget {
         : '';
     // Any member, not the named one: a room is refused whole when any member
     // is, so a room that includes a retired key is closed wherever it sorts.
-    final isClosedThread = dmConversationPeerPubkeys(
+    final peers = dmConversationPeerPubkeys(
       participantPubkeys: conversation.participantPubkeys,
       currentUserPubkey: currentUserPubkey,
-    ).any(isRetiredModerationAccount);
+    );
+    final isClosedThread = peers.any(isRetiredModerationAccount);
+    final canToggleDismissed =
+        isDismissed ||
+        canDismissDm(
+          isModerationChat:
+              !conversation.isGroup && isModerationAccount(namedPubkey),
+          isRead: conversation.isRead,
+          isDmRestricted: () => ref.watch(isDmRestrictedProvider),
+        );
 
     return Semantics(
       button: true,
@@ -151,20 +174,15 @@ class RequestTile extends ConsumerWidget {
                   excludeSemantics: true,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: UserAvatar(
-                      // A group has no single member's photo to show; the room
-                      // icon matches the room title beside it.
-                      imageUrl: conversation.isGroup ? null : avatar.imageUrl,
-                      name: visualDisplayName,
-                      placeholderSeed: namedPubkey,
-                      size: 40,
-                      contentOverride: conversation.isGroup
-                          ? DivineIcon(
-                              icon: DivineIconName.users,
-                              color: context.vineColors.primaryText,
-                            )
-                          : avatar.contentOverride,
-                    ),
+                    child: conversation.isGroup
+                        ? GroupConversationAvatar(memberPubkeys: peers)
+                        : UserAvatar(
+                            imageUrl: avatar.imageUrl,
+                            name: visualDisplayName,
+                            placeholderSeed: namedPubkey,
+                            size: 40,
+                            contentOverride: avatar.contentOverride,
+                          ),
                   ),
                 ),
                 Expanded(
@@ -214,9 +232,7 @@ class RequestTile extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      if (onDismiss != null &&
-                          (conversation.isGroup ||
-                              !isModerationAccount(namedPubkey)))
+                      if (onDismiss != null && canToggleDismissed)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: DivineButton(

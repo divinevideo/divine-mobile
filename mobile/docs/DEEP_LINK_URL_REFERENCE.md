@@ -259,6 +259,8 @@ in-app route's own shape and is accepted as well.
 **Patterns**:
 - `https://divine.video/people-lists/{pubkey}/{listId}`
 - `https://divine.video/people-lists/{listId}?owner={pubkey}`
+- `divine:///people-lists/{pubkey}/{listId}` and
+  `divine:///people-lists/{listId}?owner={pubkey}`, like the https forms
 
 **Parameters**:
 - `pubkey` / `owner` (required): List author public key (hex, npub, or
@@ -276,6 +278,11 @@ https://divine.video/people-lists/crew?owner=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 **Mobile Behavior**:
 - Both shapes navigate to `/people-lists/{listId}?owner={pubkey}`, resolved
   from relays by author + d-tag
+- A `divine://` people-list path the https forms do not accept, such as one
+  without an author or the `/edit` metadata editor, does not open the
+  viewer's own list
+- The owner-qualified `members` and `add-people` views open over `divine://`
+  exactly as their https forms do
 
 ---
 
@@ -284,7 +291,40 @@ AASA association to claim `/people-lists/*`. Coordinate the app release with
 [divine-web #730](https://github.com/divinevideo/divine-web/pull/730); mobile
 parsing alone does not install that server association.
 
-### 10. Post Live Activity Link (`divine://` only)
+---
+
+### 10. Series Links
+
+Opens every series a creator made, in a grid, the screen "See all" opens
+from the series shelf on their profile.
+
+**Patterns**:
+- `https://divine.video/series/{pubkey}`
+- `divine:///series/{pubkey}`
+
+**Parameters**:
+- `pubkey` (required): The creator's public key (hex, npub, or nprofile).
+  Anything else is ignored.
+
+**Example**:
+```
+https://divine.video/series/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
+
+**Mobile Behavior**:
+- Navigates to `/series/{pubkey}` with the creator as lowercase hex
+- While the `seriesPlayer` flag is off, lands on the creator's profile
+  instead
+
+**Release coordination:** the `divine://` form works on its own. On Android
+the https link opens the app through the manifest's App Links claim on
+`/series/*`. On iOS it opens the app only once the deployed web AASA
+association claims `/series/*`. On both it needs a web page for the same
+address as its browser fallback.
+
+---
+
+### 11. Post Live Activity Link (`divine://` only)
 
 The iOS Live Activity for a post that is publishing opens that post's stats.
 There is no https form: custom schemes are deny-by-default (#11017), so this
@@ -326,6 +366,7 @@ route has its own exact-shape branch and is deliberately not in
 | `/list/{pubkey}/{listId}` | Grid | `/list/{pubkey}/{listId}` | Authored curated video list |
 | `/people-lists/{pubkey}/{listId}` | Grid | `/people-lists/{listId}?owner={pubkey}` | Shared people list (web address) |
 | `/people-lists/{listId}?owner={pubkey}` | Grid | `/people-lists/{listId}?owner={pubkey}` | Shared people list (in-app shape) |
+| `/series/{pubkey}` | Grid | `/series/{pubkey}` | Every series by a creator |
 
 ## Special Characters in URLs
 
@@ -419,7 +460,7 @@ URL.
 | `/original-sound/:pubkey` | source video | Creator resolves from the pubkey; the source-video card is omitted |
 | `/video-edit/:videoId`, `/subtitle-edit/:videoId` | prefetched video | Loaded by id |
 | `/creator-analytics/:videoId` | `VideoPerformance` | A URL-only entry, such as the post Live Activity link, has no `VideoPerformance` hint, so the screen resolves the post itself. It carries an optional `?coordinate=` (`kind:pubkey:d-tag`), the post's address for when an edit has retired the event id |
-| `/profile-view/:npub` | display name, avatar url | Read from the profile; the hint only covers accounts with no kind-0 |
+| `/profile-view/:npub` | display name, avatar url; or the profile card it grows from (`ProfileCardExpansion`) | Read from the profile; the hint only covers accounts with no kind-0. Without the card it opens with the usual page transition rather than growing from it |
 | `/followers/:pubkey`, `/following/:pubkey` | display name | Title falls back until the profile loads |
 | `/pooled-video-feed` | in-memory feed args | Redirects to `/video/:id` from the `?video=` parameter, else to the home feed |
 | `/video-recorder` | preselected sound (`RecorderSoundSelection`) | Opens with no sound selected; the entry point and auto-record still come from the query string |
@@ -520,3 +561,14 @@ payloads in `test/fixtures/deep_links/` for offline routing coverage tests.
 7. **Missing Video**: If video ID doesn't exist, show error page with link to home.
 
 8. **SEO**: Each URL should have unique title, description, and OG image for sharing.
+
+## Find people
+
+The internal discovery experiment adds `/find-people`, with an optional
+`source=onboarding` query parameter for the skippable account-setup step.
+The typed route honors `FeatureFlag.findPeople` (off by default); a link with
+the flag disabled returns to the home feed. Suggestions use the active account,
+local dismissal history and current follow/block policy, and never depend on
+route extras. Profile previews use the existing profile route; search opens the
+existing unified search screen. Restored Vine archive rows are labeled as
+archives and do not imply that the creator is currently active.

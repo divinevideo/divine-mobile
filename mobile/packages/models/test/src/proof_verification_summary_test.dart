@@ -247,6 +247,111 @@ void main() {
       );
     });
 
+    test('fromJson leaves out a timestamp and version it cannot read', () {
+      final summary = ProofVerificationSummary.fromJson(const {
+        'status': 'invalid',
+        'checked_at': '2026-05-23T00:00:00Z',
+        'version': 'v1',
+      });
+
+      expect(summary.verdict, ProofVerdict.rejected);
+      expect(summary.checkedAt, isNull);
+      expect(summary.version, 0);
+    });
+
+    group('maybeFromJson', () {
+      test('reads the summary of a row that has one', () {
+        final summary = ProofVerificationSummary.maybeFromJson(const {
+          'status': 'verified',
+          'version': 2,
+        });
+
+        expect(
+          summary,
+          equals(
+            const ProofVerificationSummary(status: 'verified', version: 2),
+          ),
+        );
+      });
+
+      test('returns null for a row without a readable summary', () {
+        expect(ProofVerificationSummary.maybeFromJson(null), isNull);
+        expect(ProofVerificationSummary.maybeFromJson('present'), isNull);
+      });
+    });
+
+    group('verdict', () {
+      ProofVerdict verdictOf(
+        String status, [
+        Map<String, bool?> checks = const {},
+      ]) => ProofVerificationSummary(
+        status: status,
+        version: 1,
+        checks: checks,
+      ).verdict;
+
+      const partChecks = [
+        'proofmode_parse_ok',
+        'pgp_signature_valid',
+        'device_attestation_valid',
+        'c2pa_manifest_valid',
+      ];
+
+      test('verified outranks a single failed check', () {
+        expect(verdictOf('verified'), equals(ProofVerdict.verified));
+        expect(
+          verdictOf('verified', const {'pgp_signature_valid': false}),
+          equals(ProofVerdict.verified),
+        );
+      });
+
+      test('invalid is a rejection even when every single check passed', () {
+        expect(
+          verdictOf('invalid', {for (final check in partChecks) check: true}),
+          equals(ProofVerdict.rejected),
+        );
+      });
+
+      test('present and unknown stay undecided without a failed check', () {
+        for (final status in ['present', 'unknown']) {
+          expect(verdictOf(status), equals(ProofVerdict.undecided));
+          expect(
+            verdictOf(status, const {'device_attestation_valid': true}),
+            equals(ProofVerdict.undecided),
+            reason: status,
+          );
+          expect(
+            verdictOf(status, const {'device_attestation_present': false}),
+            equals(ProofVerdict.undecided),
+            reason: 'a missing part of a $status proof is not a failed one',
+          );
+        }
+      });
+
+      test('present and unknown are rejected once a single check failed', () {
+        for (final status in ['present', 'unknown']) {
+          for (final check in partChecks) {
+            expect(
+              verdictOf(status, {check: false}),
+              equals(ProofVerdict.rejected),
+              reason: '$status with failed $check',
+            );
+          }
+        }
+      });
+
+      test('a status this version does not know is a rejection', () {
+        expect(verdictOf('unverified'), equals(ProofVerdict.rejected));
+      });
+
+      test('a row without a status stays undecided', () {
+        expect(
+          ProofVerificationSummary.fromJson(const {}).verdict,
+          equals(ProofVerdict.undecided),
+        );
+      });
+    });
+
     test('round-trips through toJson and fromJson', () {
       final summary = ProofVerificationSummary.fromJson(
         const ProofVerificationSummary(

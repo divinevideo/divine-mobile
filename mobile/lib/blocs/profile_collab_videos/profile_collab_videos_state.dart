@@ -23,10 +23,11 @@ enum ProfileCollabVideosStatus {
 /// Contains:
 /// - [videos]: The list of collab video events
 /// - [status]: The current loading status
-/// - [error]: Any error message
 /// - [isLoadingMore]: Whether more videos are being loaded (pagination)
 /// - [hasMoreContent]: Whether there are more videos to load
-/// - [paginationCursor]: Unix timestamp cursor for relay pagination
+/// - [listedCount]: How many of the videos the loaded pages brought
+/// - [nextOffset]: Where the next page starts
+/// - [emptyPages]: How many pages in a row brought no video
 final class ProfileCollabVideosState extends Equatable {
   const ProfileCollabVideosState({
     this.status = ProfileCollabVideosStatus.initial,
@@ -34,7 +35,9 @@ final class ProfileCollabVideosState extends Equatable {
     this.isLoadingMore = false,
     this.isRefreshing = false,
     this.hasMoreContent = true,
-    this.paginationCursor,
+    this.listedCount = 0,
+    this.nextOffset,
+    this.emptyPages = 0,
   });
 
   /// The current loading status.
@@ -53,8 +56,16 @@ final class ProfileCollabVideosState extends Equatable {
   /// Whether there are more videos to load.
   final bool hasMoreContent;
 
-  /// Unix timestamp cursor for relay `until` pagination.
-  final int? paginationCursor;
+  /// How many of [videos], from the start, came in the pages loaded since the
+  /// last refresh. The rest is from before it.
+  final int listedCount;
+
+  /// Where the next page starts in the server's list, if there is one
+  /// ([hasMoreContent]).
+  final int? nextOffset;
+
+  /// How many pages in a row, up to the last one, brought no video to show.
+  final int emptyPages;
 
   /// Whether data has been successfully loaded.
   bool get isLoaded => status == ProfileCollabVideosStatus.success;
@@ -62,19 +73,19 @@ final class ProfileCollabVideosState extends Equatable {
   /// Whether the state is currently loading.
   bool get isLoading => status == ProfileCollabVideosStatus.loading;
 
+  /// The videos counted by [listedCount].
+  List<VideoEvent> get listedVideos => videos.take(listedCount).toList();
+
   /// Create a copy with updated values.
-  ///
-  /// Pass [clearCursor] to reset [paginationCursor] back to `null` (the
-  /// end-of-feed signal) — a plain `paginationCursor: null` cannot do this
-  /// because the null-coalescing fallback would keep the old value.
   ProfileCollabVideosState copyWith({
     ProfileCollabVideosStatus? status,
     List<VideoEvent>? videos,
     bool? isLoadingMore,
     bool? isRefreshing,
     bool? hasMoreContent,
-    int? paginationCursor,
-    bool clearCursor = false,
+    int? listedCount,
+    int? nextOffset,
+    int? emptyPages,
   }) {
     return ProfileCollabVideosState(
       status: status ?? this.status,
@@ -82,9 +93,9 @@ final class ProfileCollabVideosState extends Equatable {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
-      paginationCursor: clearCursor
-          ? null
-          : (paginationCursor ?? this.paginationCursor),
+      listedCount: listedCount ?? this.listedCount,
+      nextOffset: nextOffset ?? this.nextOffset,
+      emptyPages: emptyPages ?? this.emptyPages,
     );
   }
 
@@ -95,6 +106,8 @@ final class ProfileCollabVideosState extends Equatable {
     isLoadingMore,
     isRefreshing,
     hasMoreContent,
-    paginationCursor,
+    listedCount,
+    nextOffset,
+    emptyPages,
   ];
 }

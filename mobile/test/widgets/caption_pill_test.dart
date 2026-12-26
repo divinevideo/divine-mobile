@@ -10,7 +10,11 @@ void main() {
   group(CaptionPill, () {
     const cueText = 'Hello there';
 
-    Widget buildSubject({required ThemeData theme, Widget? beneath}) {
+    Widget buildSubject({
+      required ThemeData theme,
+      Widget? beneath,
+      bool blur = true,
+    }) {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -18,7 +22,9 @@ void main() {
         home: Stack(
           children: [
             if (beneath != null) Positioned.fill(child: beneath),
-            const Center(child: CaptionPill(text: cueText)),
+            Center(
+              child: CaptionPill(text: cueText, blur: blur),
+            ),
           ],
         ),
       );
@@ -91,6 +97,24 @@ void main() {
         // At least 5:1, and no darker than the next alpha step requires.
         expect(contrast, inInclusiveRange(5.0, 5.05));
       });
+      testWidgets(
+        'keeps the scrim and its 5:1 contrast when the blur is off',
+        (tester) async {
+          await tester.pumpWidget(
+            buildSubject(theme: VineTheme.theme, blur: false),
+          );
+
+          expect(find.byType(BackdropFilter), findsNothing);
+          expect(tintBehindCue(tester), equals(VineTheme.scrim56));
+          final textLuminance = styleOf(tester).color!.computeLuminance();
+          final groundLuminance = Color.alphaBlend(
+            tintBehindCue(tester)!,
+            VineTheme.whiteText,
+          ).computeLuminance();
+          final contrast = (textLuminance + 0.05) / (groundLuminance + 0.05);
+          expect(contrast, greaterThanOrEqualTo(5.0));
+        },
+      );
     });
 
     group('interactions', () {

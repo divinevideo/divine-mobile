@@ -14,14 +14,7 @@ class BackgroundActivityManager {
   bool _isAppInForeground = true;
   final List<BackgroundAwareService> _registeredServices = [];
 
-  // Defensive bound on how long the manager will await a single service's
-  // onAppBackgrounded notification before logging and moving on. The
-  // [BackgroundAwareService.onAppBackgrounded] interface is currently
-  // synchronous `void`, so the timeout does not fire for any in-tree
-  // implementation — it exists to protect the immediate-background phase
-  // from iOS/Android watchdog kills if the interface is ever widened to
-  // `FutureOr<void>` (or an impl starts blocking the microtask chain).
-  static const Duration _suspendGracePeriod = Duration(seconds: 1);
+  int _lifecycleRevision = 0;
 
   // Timer for delayed actions
   Timer? _backgroundSuspensionTimer;
@@ -87,6 +80,7 @@ class BackgroundActivityManager {
 
   /// Handle app entering background
   void _onAppBackgrounded() {
+    final revision = ++_lifecycleRevision;
     Log.info(
       '📱 App entered background - suspending non-critical activities',
       name: 'BackgroundActivityManager',
@@ -97,11 +91,12 @@ class BackgroundActivityManager {
     _backgroundSuspensionTimer?.cancel();
 
     // Immediate actions for background state
-    _performImmediateBackgroundActions();
+    _performImmediateBackgroundActions(revision);
 
     // Delayed actions after 30 seconds in background
     _backgroundSuspensionTimer = Timer(const Duration(seconds: 30), () {
-      if (isAppInBackground) {
+      _backgroundSuspensionTimer = null;
+      if (revision == _lifecycleRevision) {
         _performDelayedBackgroundActions();
       }
     });
@@ -109,14 +104,15 @@ class BackgroundActivityManager {
 
   /// Handle app resuming from background
   void _onAppResumed() {
+    _lifecycleRevision++;
     Log.info(
       '📱 App resumed from background - restoring activities',
       name: 'BackgroundActivityManager',
       category: LogCategory.system,
     );
 
-    // Cancel background suspension timer
     _backgroundSuspensionTimer?.cancel();
+    _backgroundSuspensionTimer = null;
 
     // Restore all services
     _restoreServices();
@@ -124,6 +120,7 @@ class BackgroundActivityManager {
 
   /// Handle app termination
   void _onAppTerminating() {
+    _lifecycleRevision++;
     Log.info(
       '📱 App terminating - cleaning up resources',
       name: 'BackgroundActivityManager',
@@ -131,46 +128,38 @@ class BackgroundActivityManager {
     );
 
     _backgroundSuspensionTimer?.cancel();
+    _backgroundSuspensionTimer = null;
 
     // Force suspend all services
     _suspendAllServices();
   }
 
   /// Immediate actions when app goes to background
-  void _performImmediateBackgroundActions() {
+  void _performImmediateBackgroundActions(int revision) {
     Log.info(
       '🔄 Performing immediate background actions',
       name: 'BackgroundActivityManager',
       category: LogCategory.system,
     );
 
-    // Fan out per-service notifications onto microtasks so a slow or
-    // misbehaving service cannot block the suspend pass. See the comment on
-    // [_suspendGracePeriod] for why the .timeout() bound exists despite
-    // never firing against the current sync `void` interface.
     for (final service in _registeredServices) {
-      unawaited(
-        Future.microtask(() async {
-          try {
-            await Future(
-              service.onAppBackgrounded,
-            ).timeout(_suspendGracePeriod);
-          } on TimeoutException {
-            Log.warning(
-              'Service ${service.serviceName} exceeded '
-              '${_suspendGracePeriod.inSeconds}s suspend grace period',
-              name: 'BackgroundActivityManager',
-              category: LogCategory.system,
-            );
-          } catch (e) {
-            Log.error(
-              'Error suspending service ${service.serviceName}: $e',
-              name: 'BackgroundActivityManager',
-              category: LogCategory.system,
-            );
-          }
-        }),
-      );
+      scheduleMicrotask(() {
+        // A return to foreground or account teardown can land before the
+        // notification. Never pause a service owned by an earlier transition.
+        if (revision != _lifecycleRevision ||
+            !_registeredServices.contains(service)) {
+          return;
+        }
+        try {
+          service.onAppBackgrounded();
+        } catch (e) {
+          Log.error(
+            'Error suspending service ${service.serviceName}: $e',
+            name: 'BackgroundActivityManager',
+            category: LogCategory.system,
+          );
+        }
+      });
     }
   }
 
@@ -241,7 +230,9 @@ class BackgroundActivityManager {
   }
 
   void dispose() {
+    _lifecycleRevision++;
     _backgroundSuspensionTimer?.cancel();
+    _backgroundSuspensionTimer = null;
     _registeredServices.clear();
   }
 
@@ -253,9 +244,7 @@ class BackgroundActivityManager {
   /// (#6880).
   @visibleForTesting
   void resetForTesting() {
-    _backgroundSuspensionTimer?.cancel();
-    _backgroundSuspensionTimer = null;
-    _registeredServices.clear();
+    dispose();
     _isAppInForeground = true;
   }
 }

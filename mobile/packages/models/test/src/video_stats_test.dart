@@ -64,6 +64,23 @@ void main() {
     });
 
     group('fromJson', () {
+      test('preserves unavailable counters through VideoEvent conversion', () {
+        for (final value in [null, -1, 'unknown', '18446744073709551615']) {
+          final video = VideoStats.fromJson({
+            'reactions': value,
+            'comments': value,
+          }).toVideoEvent();
+          expect(video.nostrLikeCount, isNull, reason: '$value');
+          expect(video.nostrCommentCount, isNull, reason: '$value');
+        }
+        final measured = VideoStats.fromJson(const {
+          'reactions': 0,
+          'comments': '0',
+        }).toVideoEvent();
+        expect(measured.nostrLikeCount, 0);
+        expect(measured.nostrCommentCount, 0);
+      });
+
       test('parses basic flat JSON', () {
         final json = {
           'id': 'abc123',
@@ -277,6 +294,24 @@ void main() {
 
         expect(stats.dTag, equals('real-d-tag'));
         expect(stats.toVideoEvent().addressableDTag, equals('real-d-tag'));
+      });
+
+      test('keeps significant whitespace in the server d-tag', () {
+        final stats = VideoStats.fromJson(const {'d_tag': ' clip '});
+        expect(stats.toVideoEvent().addressableDTag, ' clip ');
+      });
+
+      test('uses the server date when a publication tag is nonpositive', () {
+        for (final value in ['0', '-1']) {
+          final stats = VideoStats.fromJson({
+            'created_at': 1788200570,
+            'published_at': 1784431685,
+            'tags': [
+              ['published_at', value],
+            ],
+          });
+          expect(stats.toVideoEvent().createdAt, 1784431685);
+        }
       });
 
       test('parses published_at from tags instead of REST fields', () {
@@ -758,6 +793,145 @@ void main() {
         },
       );
 
+      test(
+        'reads a comma-formatted loops tag when embedded_loops is a '
+        'placeholder 0',
+        () {
+          final formatted = VideoStats.fromJson(const {
+            'id': 'test-id-1',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-1',
+            'video_url': 'https://example.com/video-1.mp4',
+            'embedded_loops': 0,
+            'tags': [
+              ['loops', '123,000,000'],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(formatted.loops, equals(123000000));
+        },
+      );
+
+      test(
+        'rejects a loops tag with malformed comma separators',
+        () {
+          final malformed = VideoStats.fromJson(const {
+            'id': 'test-id-2',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-2',
+            'video_url': 'https://example.com/video-2.mp4',
+            'tags': [
+              ['loops', '1,,0,000'],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(malformed.loops, isNull);
+        },
+      );
+
+      test(
+        'skips sentinel and overflowing archival values for a later valid '
+        'loops tag',
+        () {
+          final sentinelFallback = VideoStats.fromJson(const {
+            'id': 'test-id-3',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-3',
+            'video_url': 'https://example.com/video-3.mp4',
+            'embedded_loops': '04,294,967,295',
+            'original_loops': '9,223,372,036,854,775,808',
+            'tags': [
+              ['loops', '4,294,967,295'],
+              ['loops', '9,007,199,254,740,992'],
+              ['loops', '9,223,372,036,854,775,807'],
+              ['loops', '75,000,000'],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(sentinelFallback.loops, equals(75000000));
+        },
+      );
+
+      test(
+        'skips fractional and negative archival values for a whole loops tag',
+        () {
+          final fractionalFallback = VideoStats.fromJson(const {
+            'id': 'test-id-4',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-4',
+            'video_url': 'https://example.com/video-4.mp4',
+            'embedded_loops': -0.5,
+            'original_loops': 12.9,
+            'tags': [
+              ['loops', 42.5],
+              ['loops', 42.0],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(fractionalFallback.loops, equals(42));
+        },
+      );
+
+      test(
+        'prefers a later positive embedded_loops over a placeholder 0 in '
+        'stats when the event has no loops tag',
+        () {
+          final stats = VideoStats.fromJson(const {
+            'event': {
+              'id': 'event-id',
+              'pubkey': 'event-pubkey',
+              'created_at': 1457922740,
+              'kind': 34236,
+              'd_tag': 'vine-placeholder',
+              'video_url': 'https://example.com/video.mp4',
+            },
+            'stats': {'embedded_loops': 0},
+            'embedded_loops': 5000000,
+          });
+
+          expect(stats.loops, equals(5000000));
+        },
+      );
+
+      test(
+        'skips a sentinel embedded_loops for a valid original_loops when '
+        'the event has no loops tag',
+        () {
+          final stats = VideoStats.fromJson(const {
+            'id': 'test-id',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-sentinel',
+            'video_url': 'https://example.com/video.mp4',
+            'embedded_loops': '04,294,967,295',
+            'original_loops': 75000000,
+          });
+
+          expect(stats.loops, equals(75000000));
+        },
+      );
+
       test("does not read a native row's live loops as archival loops", () {
         // Funnelcake list rows carry live watch-time loops in `loops`.
         final stats = VideoStats.fromJson(const {
@@ -777,6 +951,7 @@ void main() {
         });
 
         expect(stats.loops, isNull);
+        expect(stats.liveLoops, equals(68));
         expect(stats.views, equals(56));
       });
 
@@ -803,6 +978,7 @@ void main() {
         });
 
         expect(stats.loops, equals(8443388));
+        expect(stats.liveLoops, isNull);
       });
 
       test(
@@ -1279,6 +1455,73 @@ void main() {
         expect(stats.toVideoEvent().textTrackLang, 'ja');
       });
 
+      test('skips a chapters track before the caption track in event '
+          'tags', () {
+        final json = {
+          'text_track_ref': 'https://media.divine.video/chapters',
+          'event': {
+            'id': 'test-id',
+            'pubkey': 'test-pubkey',
+            'created_at': 1700000000,
+            'kind': 34236,
+            'tags': [
+              ['d', 'video-1'],
+              ['url', 'https://example.com/video.mp4'],
+              [
+                'text-track',
+                'https://media.divine.video/chapters',
+                '',
+                'chapters',
+                'fr',
+              ],
+              [
+                'text-track',
+                '39307:abc123:subtitles:video-1',
+                '',
+                'captions',
+                'ja-JP',
+              ],
+            ],
+          },
+          'stats': {
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          },
+        };
+
+        final stats = VideoStats.fromJson(json);
+
+        expect(stats.textTrackRef, equals('39307:abc123:subtitles:video-1'));
+        expect(stats.textTrackLang, 'ja');
+        expect(stats.toVideoEvent().textTrackRefs, [
+          '39307:abc123:subtitles:video-1',
+        ]);
+      });
+
+      test('keeps caption tag order and appends an indexed fallback', () {
+        const original = 'https://media.divine.video/edited.vtt';
+        const translation = 'https://media.divine.video/translated.vtt';
+        const indexed = '39307:abc123:subtitles:video-1';
+        final video = VideoStats.fromJson(const {
+          'id': 'test-id',
+          'pubkey': 'test-pubkey',
+          'created_at': 1700000000,
+          'd_tag': 'video-1',
+          'text_track_ref': indexed,
+          'tags': [
+            ['text-track', original, '', 'captions', 'ja-JP'],
+            ['text-track', translation, '', 'subtitles', 'en'],
+            ['text-track', original],
+          ],
+        }).toVideoEvent();
+
+        expect(video.textTrackRef, original);
+        expect(video.textTrackRefs, [original, translation, indexed]);
+        expect(video.textTrackLang, 'ja');
+      });
+
       test('normalizes empty text-track fields to null', () {
         final json = {
           'id': 'test-id',
@@ -1610,6 +1853,32 @@ void main() {
     });
 
     group('toVideoEvent', () {
+      test('preserves third-party audio references without text credit', () {
+        final audioId = '3' * 64;
+        const relay = 'wss://audio.example';
+        final event = Event(
+          '2' * 64,
+          34236,
+          [
+            ['d', 'clip-with-sound'],
+            ['e', '4' * 64, '', 'mention'],
+            ['e', audioId, relay, 'audio'],
+            ['url', 'https://example.com/video.mp4'],
+          ],
+          'A clip with no textual sound credit',
+          createdAt: 1700000100,
+        );
+
+        final video = VideoStats.fromJson({
+          'event': event.toJson(),
+        }).toVideoEvent();
+
+        expect(video.soundCredits, isEmpty);
+        expect(video.hasAudioReference, isTrue);
+        expect(video.audioEventId, audioId);
+        expect(video.audioEventRelay, relay);
+      });
+
       test('preserves the first relay r-tag through REST conversion', () {
         final stats = VideoStats.fromJson({
           'event': {
@@ -2112,6 +2381,37 @@ void main() {
         },
       );
 
+      test(
+        'records a bare content-warning tag from REST event data as the '
+        'generic label',
+        () {
+          final json = {
+            'event': {
+              'id': 'test-id',
+              'pubkey': 'test-pubkey',
+              'created_at': 1700000000,
+              'kind': 34236,
+              'content': 'Test',
+              'tags': [
+                ['d', 'video-1'],
+                ['url', 'https://example.com/video.mp4'],
+                ['content-warning'],
+              ],
+            },
+            'stats': {
+              'reactions': 0,
+              'comments': 0,
+              'reposts': 0,
+              'engagement_score': 0,
+            },
+          };
+
+          final event = VideoStats.fromJson(json).toVideoEvent();
+
+          expect(event.contentWarningLabels, equals(['content-warning']));
+        },
+      );
+
       test('handles empty strings by converting to null', () {
         final stats = VideoStats(
           id: 'test-id',
@@ -2346,12 +2646,13 @@ void main() {
           // Without a loops tag or embedded_loops the row carries no archival
           // loop count: `loops` is Funnelcake's live figure, never the archive.
           expect(videoEvent.originalLoops, isNull);
+          expect(videoEvent.liveLoops, isNull);
           expect(videoEvent.totalLoops, equals(3020));
           expect(videoEvent.totalLikes, equals(459878 + 387));
         },
       );
 
-      test("counts only a native video's views as its total loops", () {
+      test("counts the higher of a native video's loops and views", () {
         final videoEvent = VideoStats.fromJson(const {
           'id': 'test-id',
           'pubkey': 'test-pubkey',
@@ -2370,7 +2671,7 @@ void main() {
 
         expect(videoEvent.hasLoopMetadata, isTrue);
         expect(videoEvent.originalLoops, isNull);
-        expect(videoEvent.totalLoops, equals(56));
+        expect(videoEvent.totalLoops, equals(68));
       });
 
       test('prefers embedded_* fields over archival event tags', () {
@@ -2563,6 +2864,89 @@ void main() {
           expect(video.isArchiveVerificationUnknown, isTrue);
         });
       }
+    });
+
+    group('series', () {
+      final author = 'a' * 64;
+      final series = '30005:$author:our-story';
+
+      Map<String, dynamic> row({
+        Object? seriesField,
+        List<List<String>>? tags,
+      }) => {
+        'id': '1' * 64,
+        'pubkey': author,
+        'created_at': 1700000000,
+        'kind': 34236,
+        'd_tag': 'episode-3',
+        'title': 'Episode 3',
+        'video_url': 'https://example.com/episode-3.mp4',
+        'series': ?seriesField,
+        'tags': ?tags,
+      };
+
+      test('reads the series of a row that leaves its tags out', () {
+        final stats = VideoStats.fromJson(row(seriesField: series));
+
+        expect(stats.series, equals(series));
+        expect(stats.toVideoEvent().seriesCoordinate, equals(series));
+      });
+
+      test('reads the series from the tags of a row that has them', () {
+        final stats = VideoStats.fromJson(
+          row(
+            tags: [
+              ['d', 'episode-3'],
+              ['a', series, '', videoSeriesTagMarker],
+            ],
+          ),
+        );
+
+        expect(stats.series, isNull);
+        expect(stats.toVideoEvent().seriesCoordinate, equals(series));
+      });
+
+      test('drops a series that is a list by someone else', () {
+        final stats = VideoStats.fromJson(
+          row(seriesField: '30005:${'d' * 64}:their-story'),
+        );
+
+        expect(stats.toVideoEvent().seriesCoordinate, isNull);
+      });
+
+      test('prefers the series the row names over its tags', () {
+        final stats = VideoStats.fromJson(
+          row(
+            seriesField: series,
+            tags: [
+              ['a', '30005:$author:another-story', '', videoSeriesTagMarker],
+            ],
+          ),
+        );
+
+        expect(stats.toVideoEvent().seriesCoordinate, equals(series));
+      });
+
+      test("reads the tags when the row names someone else's list", () {
+        // An API row can name another creator's list; the tags still name ours.
+        final stats = VideoStats.fromJson(
+          row(
+            seriesField: '30005:${'d' * 64}:their-story',
+            tags: [
+              ['a', series, '', videoSeriesTagMarker],
+            ],
+          ),
+        );
+
+        expect(stats.toVideoEvent().seriesCoordinate, equals(series));
+      });
+
+      test('ignores a series that is not a string', () {
+        final stats = VideoStats.fromJson(row(seriesField: 42));
+
+        expect(stats.series, isNull);
+        expect(stats.toVideoEvent().seriesCoordinate, isNull);
+      });
     });
 
     group('toString', () {

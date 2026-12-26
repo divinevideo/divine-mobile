@@ -58,6 +58,7 @@ VideoEvent _fullVideo() => VideoEvent(
   isFlaggedContent: true,
   moderationStatus: 'approved',
   originalLoops: 13565,
+  liveLoops: 50,
   originalLikes: 732,
   originalComments: 24,
   originalReposts: 9,
@@ -126,6 +127,7 @@ VideoEvent _fullVideo() => VideoEvent(
   archiveAudioReuseEnabled: true,
   eventKind: 34236,
   sourceRelay: 'wss://relay.divine.video',
+  seriesCoordinate: '30005:$_pubkey:our-story',
 );
 
 const _expectedKeys = <String>{
@@ -160,6 +162,7 @@ const _expectedKeys = <String>{
   'isFlaggedContent',
   'moderationStatus',
   'originalLoops',
+  'liveLoops',
   'originalLikes',
   'originalComments',
   'originalReposts',
@@ -190,6 +193,7 @@ const _expectedKeys = <String>{
   'archiveAudioReuseEnabled',
   'eventKind',
   'sourceRelay',
+  'seriesCoordinate',
 };
 
 const _excludedDerivedGetters = <String>{
@@ -234,7 +238,9 @@ const _excludedDerivedGetters = <String>{
   'isVerifiedWeb',
   'hasBasicProof',
   'isOriginalVine',
+  'isClassicVine',
   'countsAsArchiveVine',
+  'withArchiveClaim',
   'hasUnknownOriginalDate',
   'isOriginalContent',
   'width',
@@ -425,6 +431,7 @@ void main() {
       expect(restored.proofSummary, equals(original.proofSummary));
       expect(restored.isVerifiedArchive, isTrue);
       expect(restored.archiveAudioReuseEnabled, isTrue);
+      expect(restored.seriesCoordinate, equals('30005:$_pubkey:our-story'));
     });
 
     test('round-trips an archive check the server could not make', () {

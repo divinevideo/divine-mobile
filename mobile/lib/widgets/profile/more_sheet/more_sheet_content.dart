@@ -3,6 +3,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/widgets/profile/more_sheet/block_confirmation_view.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
@@ -36,6 +37,7 @@ class MoreSheetContent extends StatefulWidget {
     this.showBlock = true,
     this.showCopy = true,
     this.showEmbedCode = false,
+    this.showAwardBadge = false,
     super.key,
   });
 
@@ -60,7 +62,7 @@ class MoreSheetContent extends StatefulWidget {
   /// Whether to show the "Report" action.
   ///
   /// Hidden on the current user's own profile, where reporting yourself
-  /// is meaningless.
+  /// is meaningless. The moderation account in use never shows it, nor "Block".
   final bool showReport;
 
   /// Whether to show the "Block"/"Unblock" action.
@@ -81,6 +83,12 @@ class MoreSheetContent extends StatefulWidget {
   /// Own-profile only. Defaults to false. Independent of [showBlock] — a
   /// caller that wants both sets both explicitly.
   final bool showEmbedCode;
+
+  /// Whether to show the "Award a badge" action.
+  ///
+  /// Other-profile only. Defaults to false: awarding needs one known
+  /// recipient, which a group DM or an unavailable profile cannot promise.
+  final bool showAwardBadge;
 
   @override
   State<MoreSheetContent> createState() => _MoreSheetContentState();
@@ -197,6 +205,8 @@ class _MoreSheetContentState extends State<MoreSheetContent>
   }
 
   Widget _buildMenu() {
+    // Unblock stays for a viewer who blocked the account before (#7381).
+    final isSupport = isCurrentModerationAccount(widget.userIdHex);
     return MoreSheetMenu(
       displayName: widget.displayName,
       isFollowing: widget.isFollowing,
@@ -205,7 +215,7 @@ class _MoreSheetContentState extends State<MoreSheetContent>
           ? () => Navigator.of(context).pop(MoreSheetResult.copy)
           : null,
       onUnfollow: () => Navigator.of(context).pop(MoreSheetResult.unfollow),
-      onBlockTap: widget.showBlock
+      onBlockTap: widget.showBlock && (!isSupport || widget.isBlocked)
           ? () {
               if (widget.isBlocked) {
                 _transitionTo(MoreSheetMode.unblockConfirmation);
@@ -217,11 +227,14 @@ class _MoreSheetContentState extends State<MoreSheetContent>
       onAddToList: widget.showAddToList
           ? () => Navigator.of(context).pop(MoreSheetResult.addToList)
           : null,
-      onReport: widget.showReport
+      onReport: widget.showReport && !isSupport
           ? () => Navigator.of(context).pop(MoreSheetResult.report)
           : null,
       onEmbedCode: widget.showEmbedCode
           ? () => Navigator.of(context).pop(MoreSheetResult.embedCode)
+          : null,
+      onAwardBadge: widget.showAwardBadge
+          ? () => Navigator.of(context).pop(MoreSheetResult.awardBadge)
           : null,
     );
   }

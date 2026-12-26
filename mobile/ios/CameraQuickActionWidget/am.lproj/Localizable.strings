@@ -1,6 +1,9 @@
 "divine_quick_actions_camera_widget_name" = "Divine";
 "divine_quick_actions_camera_widget_open_camera" = "Divine ካሜራ ክፈት";
 "divine_quick_actions_camera_widget_description" = "Divine ካሜራን ከዋናው ማያ ቀጥታ ይከፍታል።";
+"divine_camera_intent_title" = "Divine ካሜራ ክፈት";
+"divine_camera_intent_description" = "የDivine ካሜራን ለመቅረጽ ዝግጁ አድርጎ ይከፍታል።";
+"divine_camera_name" = "Divine ካሜራ";
 "divine_post_activity_your_post" = "የእርስዎ ልጥፍ";
 "divine_post_activity_posting" = "በመለጠፍ ላይ…";
 "divine_post_activity_live" = "ልጥፍዎ ታትሟል";

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_timer_duration.dart';
 
@@ -34,13 +35,13 @@ void main() {
     });
 
     group('supportsDualCamera', () {
-      test('offers dual-camera capture in Capture only', () {
+      test('offers dual-camera capture in Capture and 60s only', () {
         expect(
           [
             for (final mode in VideoRecorderMode.values)
               if (mode.supportsDualCamera) mode,
           ],
-          equals([VideoRecorderMode.capture]),
+          equals([VideoRecorderMode.capture, VideoRecorderMode.sixtySeconds]),
         );
       });
     });
@@ -146,14 +147,50 @@ void main() {
     });
 
     group('supportsGhostFrame', () {
-      test('is false only for upload', () {
+      test('is false only for the tabs that record nothing', () {
         for (final mode in VideoRecorderMode.values) {
           expect(
             mode.supportsGhostFrame,
-            mode != VideoRecorderMode.upload,
+            mode.recordsVideo,
             reason: mode.name,
           );
         }
+      });
+    });
+
+    group('recordsVideo', () {
+      test('is false only for Together and Upload', () {
+        expect(
+          [
+            for (final mode in VideoRecorderMode.values)
+              if (!mode.recordsVideo) mode,
+          ],
+          equals([VideoRecorderMode.together, VideoRecorderMode.upload]),
+        );
+      });
+    });
+
+    group('together', () {
+      test('sits between Stop Motion and 60s in the wheel', () {
+        expect(VideoRecorderMode.values, [
+          VideoRecorderMode.capture,
+          VideoRecorderMode.stopMotion,
+          VideoRecorderMode.together,
+          VideoRecorderMode.sixtySeconds,
+          VideoRecorderMode.classic,
+          VideoRecorderMode.upload,
+        ]);
+      });
+
+      test('is labelled "Together" and films nothing itself', () {
+        const mode = VideoRecorderMode.together;
+        expect(mode.label, equals('Together'));
+        expect(mode.hasRecordingLimit, isFalse);
+        expect(mode.hasVideoEditor, isFalse);
+        expect(mode.supportsCountdownTimer, isFalse);
+        expect(mode.supportGridLines, isFalse);
+        expect(mode.supportsVideoStabilization, isFalse);
+        expect(mode.defaultAspectRatio, model.AspectRatio.vertical);
       });
     });
 
@@ -186,11 +223,12 @@ void main() {
     });
 
     group('supportsChromaKey', () {
-      test('is true only for capture', () {
+      test('is true only for capture and 60s', () {
         for (final mode in VideoRecorderMode.values) {
           expect(
             mode.supportsChromaKey,
-            mode == VideoRecorderMode.capture,
+            mode == VideoRecorderMode.capture ||
+                mode == VideoRecorderMode.sixtySeconds,
             reason: mode.name,
           );
         }
@@ -198,14 +236,50 @@ void main() {
     });
 
     group('supportsSound', () {
-      test('is true only for capture', () {
+      test('is true only for capture and 60s', () {
         for (final mode in VideoRecorderMode.values) {
           expect(
             mode.supportsSound,
+            mode == VideoRecorderMode.capture ||
+                mode == VideoRecorderMode.sixtySeconds,
+            reason: mode.name,
+          );
+        }
+      });
+    });
+
+    group('supportsSlowMotion', () {
+      test('is true only for capture', () {
+        for (final mode in VideoRecorderMode.values) {
+          expect(
+            mode.supportsSlowMotion,
             mode == VideoRecorderMode.capture,
             reason: mode.name,
           );
         }
+      });
+    });
+
+    group('sixtySeconds', () {
+      test('is labelled "60s Series" and stops the take at a minute', () {
+        const mode = VideoRecorderMode.sixtySeconds;
+        expect(mode.label, equals('60s Series'));
+        expect(mode.hasRecordingLimit, isTrue);
+        expect(
+          mode.maxOutputDuration,
+          equals(VideoEditorConstants.seriesMaxDuration),
+        );
+      });
+
+      test('is the only mode that renders more than one post', () {
+        expect(
+          [
+            for (final mode in VideoRecorderMode.values)
+              if (mode.maxOutputDuration > VideoEditorConstants.maxDuration)
+                mode,
+          ],
+          equals([VideoRecorderMode.sixtySeconds]),
+        );
       });
     });
 

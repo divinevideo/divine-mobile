@@ -4,6 +4,7 @@
 // ABOUTME: pages and navigators, and how each route builds from its URL, with
 // ABOUTME: an extra or without one.
 
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,12 +13,15 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/video_engagement/video_engagement_bloc.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
 import 'package:openvine/features/creator_analytics/video_performance.dart';
+import 'package:openvine/features/creator_highlights/invite_friends_screen.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/recorder_sound_selection.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/router/video_tile_transition_page.dart';
 import 'package:openvine/router/widgets/sound_detail_loader.dart';
 import 'package:openvine/screens/creator_analytics_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -28,6 +32,7 @@ import 'package:openvine/screens/subtitle_editor/subtitle_editor_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/screens/video_engagement/video_engagement_list_screen.dart';
+import 'package:openvine/screens/video_lists/video_lists_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
@@ -35,6 +40,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/profile_video_feed_view.dart';
 import 'package:openvine/widgets/release_cached_images_on_dispose.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
 import '../../helpers/l10n.dart';
 
@@ -158,6 +164,7 @@ void main() {
           videoRoutes().map((route) => (route as GoRoute).path),
           equals([
             '/video-recorder',
+            '/invite-friends',
             '/creator-analytics',
             '/video/:id',
             '/sound/:id',
@@ -170,6 +177,7 @@ void main() {
             '/pooled-video-feed',
             '/video/:eventId/likers',
             '/video/:eventId/reposters',
+            '/video/:eventId/lists',
           ]),
           reason:
               'The engagement lists must stay flat and top-level: nested, '
@@ -183,6 +191,7 @@ void main() {
           _flatten(videoRoutes()).map((route) => route.name),
           equals([
             'video-recorder',
+            'invite-friends',
             'creator-analytics',
             'creator-analytics-post',
             'video',
@@ -196,6 +205,7 @@ void main() {
             'pooled-video-feed',
             'videoLikers',
             'videoReposters',
+            'videoLists',
           ]),
         );
       });
@@ -228,14 +238,22 @@ void main() {
         );
       });
 
+      test('the invite page covers the shell on the root navigator', () {
+        expect(
+          _routeNamed(InviteFriendsScreen.routeName).parentNavigatorKey,
+          same(NavigatorKeys.root),
+        );
+      });
+
       test("every other route uses the router's own navigator", () {
         final others = _flatten(videoRoutes()).where(
           (route) =>
               route.name != CreatorAnalyticsScreen.routeName &&
-              route.name != PostAnalyticsDetailScreen.routeName,
+              route.name != PostAnalyticsDetailScreen.routeName &&
+              route.name != InviteFriendsScreen.routeName,
         );
 
-        expect(others, hasLength(12));
+        expect(others, hasLength(13));
         for (final route in others) {
           expect(route.parentNavigatorKey, isNull, reason: route.path);
         }
@@ -382,6 +400,10 @@ void main() {
           const CreatorAnalyticsRouteData().location,
           equals('/creator-analytics'),
         );
+        expect(
+          const InviteFriendsRouteData().location,
+          equals('/invite-friends'),
+        );
         expect(const VideoEditorRouteData().location, equals('/video-editor'));
         expect(
           const VideoMetadataRouteData().location,
@@ -458,6 +480,15 @@ void main() {
         ).location;
 
         expect(location, equals('/video-editor?from=library'));
+      });
+
+      test('a sound reads for', () {
+        final location = const SoundDetailRouteData(
+          id: 'stable_id',
+          purpose: SoundDetailScreen.chooseForVideoPurpose,
+        ).location;
+
+        expect(location, equals('/sound/stable_id?for=video'));
       });
 
       test('the metadata screen reads mode', () {
@@ -546,6 +577,11 @@ void main() {
           expectRoundTrip(
             VideoRepostersRouteData(eventId: value).location,
             VideoEngagementListScreen.repostersRouteName,
+            'eventId',
+          );
+          expectRoundTrip(
+            VideoListsRouteData(eventId: value).location,
+            VideoListsScreen.routeName,
             'eventId',
           );
         });
@@ -960,7 +996,34 @@ void main() {
           ),
           isA<SoundDetailScreen>()
               .having((screen) => screen.sound, 'sound', same(sound))
-              .having((screen) => screen.sourceVideo, 'sourceVideo', isNull),
+              .having((screen) => screen.sourceVideo, 'sourceVideo', isNull)
+              .having(
+                (screen) => screen.choosesForVideo,
+                'choosesForVideo',
+                isFalse,
+              ),
+        );
+      });
+
+      test('a sound opened from the sound picker picks it for the video', () {
+        final sound = AudioEvent(id: _hexId, pubkey: _authorHex, createdAt: 1);
+
+        expect(
+          _build(
+            _videoRouter(),
+            const SoundDetailRouteData(
+              id: _hexId,
+              purpose: SoundDetailScreen.chooseForVideoPurpose,
+            ).location,
+            extra: sound,
+          ),
+          isA<SoundDetailScreen>()
+              .having((screen) => screen.sound, 'sound', same(sound))
+              .having(
+                (screen) => screen.choosesForVideo,
+                'choosesForVideo',
+                isTrue,
+              ),
         );
       });
 
@@ -1047,6 +1110,128 @@ void main() {
           isA<ProfileVideoFeedView>()
               .having((view) => view.userIdHex, 'userIdHex', _authorHex)
               .having((view) => view.videoIndex, 'videoIndex', 2),
+        );
+      });
+    });
+
+    group('fullscreen feed page', () {
+      Page<void> pageFor(VideoTileOrigin? origin, {bool fromProfile = true}) {
+        final Object extra;
+        if (fromProfile) {
+          extra = ProfilePooledFullscreenVideoFeedArgs(
+            userIdHex: _authorHex,
+            initialIndex: 0,
+            tileOrigin: origin,
+          );
+        } else {
+          extra = PooledFullscreenVideoFeedArgs(
+            source: SingleVideoViewSource(_video(_hexId)),
+            feedRepository: StaticFeedRepository(),
+            initialIndex: 0,
+            tileOrigin: origin,
+          );
+        }
+        final (:route, :state) = _resolve(
+          _videoRouter(),
+          const PooledFullscreenVideoFeedRouteData(video: _hexId).location,
+          extra: extra,
+        );
+        return route.pageBuilder!(_FakeBuildContext(), state);
+      }
+
+      /// The origin of a tile on screen showing the video.
+      Future<VideoTileOrigin> captureTile(WidgetTester tester) async {
+        late BuildContext tileContext;
+        await tester.pumpWidget(
+          Center(
+            child: SizedBox(
+              width: 120,
+              height: 180,
+              child: Builder(
+                builder: (context) {
+                  tileContext = context;
+                  return const VideoTileThumbnailBoundary(
+                    child: ColoredBox(color: Color(0xFF00FF00)),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        return VideoTileOrigin.capture(tileContext, videoId: _hexId)!;
+      }
+
+      test('swipes back from anywhere without a tile to grow out of', () {
+        expect(
+          pageFor(null),
+          isA<BackSwipePage>()
+              .having(
+                (page) => page.name,
+                'name',
+                PooledFullscreenVideoFeedScreen.routeName,
+              )
+              .having(
+                (page) => page.child,
+                'child',
+                isA<ProfileVideoFeedView>(),
+              ),
+        );
+        expect(
+          pageFor(null, fromProfile: false),
+          isA<BackSwipePage>().having(
+            (page) => page.child,
+            'child',
+            isA<PooledFullscreenVideoFeedScreen>(),
+          ),
+        );
+      });
+
+      testWidgets('grows a feed out of the tile it was opened from', (
+        tester,
+      ) async {
+        final origin = await captureTile(tester);
+
+        final page = pageFor(origin, fromProfile: false);
+
+        expect(
+          page,
+          isA<VideoTileTransitionPage>()
+              .having((page) => page.origin, 'origin', same(origin))
+              .having(
+                (page) => page.child,
+                'child',
+                isA<PooledFullscreenVideoFeedScreen>(),
+              ),
+        );
+      });
+
+      testWidgets('grows a profile feed out of the tile it was opened from', (
+        tester,
+      ) async {
+        final origin = await captureTile(tester);
+
+        final page = pageFor(origin) as VideoTileTransitionPage;
+
+        expect(page.name, equals(PooledFullscreenVideoFeedScreen.routeName));
+        expect(page.child, isA<ProfileVideoFeedView>());
+        expect(page.origin, same(origin));
+      });
+    });
+
+    group('video detail page', () {
+      test('swipes back from anywhere on the player', () {
+        final (:route, :state) = _resolve(
+          _videoRouter(),
+          const VideoDetailRouteData(id: _hexId).location,
+        );
+
+        final page = route.pageBuilder!(_FakeBuildContext(), state);
+
+        expect(
+          page,
+          isA<BackSwipePage>()
+              .having((page) => page.name, 'name', VideoDetailScreen.routeName)
+              .having((page) => page.child, 'child', isA<VideoDetailScreen>()),
         );
       });
     });

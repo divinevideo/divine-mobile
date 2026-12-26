@@ -4,6 +4,8 @@
 // ABOUTME: (event IDs + addressable coordinates).
 
 import 'package:equatable/equatable.dart';
+import 'package:models/src/nip71_video_kinds.dart';
+import 'package:models/src/video_event.dart';
 import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// Ordering options for playlist playback.
@@ -76,6 +78,9 @@ class CuratedList extends Equatable {
   /// argument(s): string is not well-formed UTF-16` out of Flutter's
   /// paragraph builder, so the constructor is the display boundary, matching
   /// `UserProfile` and `VideoEvent`.
+  ///
+  /// Only empty descriptions are absent. An owner may type text that looks
+  /// like a legacy public list placeholder.
   CuratedList({
     required this.id,
     required String name,
@@ -84,6 +89,7 @@ class CuratedList extends Equatable {
     required this.updatedAt,
     this.pubkey,
     String? description,
+    this.unresolvedDescription,
     this.imageUrl,
     this.isPublic = true,
     this.nostrEventId,
@@ -97,48 +103,100 @@ class CuratedList extends Equatable {
     this.allowedCollaborators = const [],
     this.thumbnailEventId,
     this.thumbnailUrls = const [],
+    this.thumbnailVideos = const [],
     this.playOrder = PlayOrder.chronological,
+    this.preservedTags = const [],
+    this.preservedPrivateTags = const [],
   }) : name = sanitizeUtf16(name),
-       description = sanitizeUtf16OrNull(description);
+       description = description == null || description.isEmpty
+           ? null
+           : sanitizeUtf16OrNull(description);
 
   /// Creates a [CuratedList] from a JSON map.
-  factory CuratedList.fromJson(Map<String, dynamic> json) => CuratedList(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    pubkey: json['pubkey'] as String?,
-    description: json['description'] as String?,
-    imageUrl: json['imageUrl'] as String?,
-    videoEventIds: List<String>.from(json['videoEventIds'] as List? ?? []),
-    createdAt: DateTime.parse(json['createdAt'] as String),
-    updatedAt: DateTime.parse(json['updatedAt'] as String),
-    isPublic: json['isPublic'] as bool? ?? true,
-    nostrEventId: json['nostrEventId'] as String?,
-    pendingRepublish: json['pendingRepublish'] as bool? ?? false,
-    hasRelayConflict: json['hasRelayConflict'] as bool? ?? false,
-    localEditDraft: json['localEditDraft'] == null
-        ? null
-        : CuratedListEditDraft.fromJson(
-            json['localEditDraft'] as Map<String, dynamic>,
-          ),
-    pendingVisibility: json['pendingVisibility'] == null
-        ? null
-        : CuratedListVisibility.fromJson(
-            json['pendingVisibility'] as Map<String, dynamic>,
-          ),
-    pendingPlaintextEventIds: List<String>.from(
-      json['pendingPlaintextEventIds'] as List? ?? const [],
-    ),
-    tags: List<String>.from(json['tags'] as List? ?? []),
-    isCollaborative: json['isCollaborative'] as bool? ?? false,
-    allowedCollaborators: List<String>.from(
-      json['allowedCollaborators'] as List? ?? [],
-    ),
-    thumbnailEventId: json['thumbnailEventId'] as String?,
-    thumbnailUrls: List<String>.from(json['thumbnailUrls'] as List? ?? []),
-    playOrder: PlayOrderExtension.fromString(
-      json['playOrder'] as String? ?? 'chronological',
-    ),
-  );
+  factory CuratedList.fromJson(Map<String, dynamic> json) {
+    final description = json['description'] as String?;
+    final draft = json['localEditDraft'] as Map<String, dynamic>?;
+    final ambiguous =
+        json['isPublic'] != false &&
+        json['explicitDescription'] != true &&
+        json['nostrEventId'] != null &&
+        description != null &&
+        _isGeneratedDescription(description) &&
+        // Before edit drafts, even a rename queued the whole row for
+        // republishing. The retry flag alone says nothing about this field.
+        (draft == null ||
+            CuratedListEditDraft._inheritsLegacyText(draft, description));
+    return CuratedList(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      pubkey: json['pubkey'] as String?,
+      description: ambiguous ? null : description,
+      unresolvedDescription: ambiguous
+          ? description
+          : json['unresolvedDescription'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+      videoEventIds: List<String>.from(json['videoEventIds'] as List? ?? []),
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      isPublic: json['isPublic'] as bool? ?? true,
+      nostrEventId: json['nostrEventId'] as String?,
+      pendingRepublish: json['pendingRepublish'] as bool? ?? false,
+      hasRelayConflict: json['hasRelayConflict'] as bool? ?? false,
+      localEditDraft: draft == null
+          ? null
+          : CuratedListEditDraft._restore(
+              draft,
+              unresolvedDescription: ambiguous ? description : null,
+            ),
+      pendingVisibility: json['pendingVisibility'] == null
+          ? null
+          : CuratedListVisibility.fromJson(
+              json['pendingVisibility'] as Map<String, dynamic>,
+            ),
+      pendingPlaintextEventIds: List<String>.from(
+        json['pendingPlaintextEventIds'] as List? ?? const [],
+      ),
+      tags: List<String>.from(json['tags'] as List? ?? []),
+      isCollaborative: json['isCollaborative'] as bool? ?? false,
+      allowedCollaborators: List<String>.from(
+        json['allowedCollaborators'] as List? ?? [],
+      ),
+      thumbnailEventId: json['thumbnailEventId'] as String?,
+      thumbnailUrls: List<String>.from(json['thumbnailUrls'] as List? ?? []),
+      playOrder: PlayOrderExtension.fromString(
+        json['playOrder'] as String? ?? 'chronological',
+      ),
+      preservedTags: _tagsFromJson(json['preservedTags']),
+      preservedPrivateTags: _tagsFromJson(json['preservedPrivateTags']),
+    );
+  }
+
+  /// The start of the content older app versions published for a public list
+  /// that had no description, followed by the list's name at the time.
+  static const _generatedDescriptionPrefix = 'Curated video list: ';
+
+  /// Whether [description] has the filler's shape: one line starting with
+  /// [_generatedDescriptionPrefix]. The name after it is not compared, since
+  /// the list may have been renamed since, so an owner's own one-line text
+  /// with this prefix counts as filler too.
+  static bool _isGeneratedDescription(String description) =>
+      description.startsWith(_generatedDescriptionPrefix) &&
+      !description.contains('\n') &&
+      !description.contains('\r');
+
+  /// Filters old public data with no reliable marker of author intent.
+  /// Never apply this to edits or private metadata.
+  static String? legacyPublicDescription(String? description) =>
+      description == null ||
+          description.isEmpty ||
+          _isGeneratedDescription(description)
+      ? null
+      : description;
+
+  static List<List<String>> _tagsFromJson(Object? json) => [
+    for (final dynamic tag in json as List? ?? const [])
+      List<String>.from(tag as List),
+  ];
 
   /// The list identifier (Nostr d-tag).
   final String id;
@@ -156,6 +214,11 @@ class CuratedList extends Equatable {
 
   /// Optional description of the list.
   final String? description;
+
+  /// An older cache stored both generated content and explicit tags here.
+  /// Keep this text out of the UI and wait for a signed revision or an
+  /// explicit owner edit before signing a replacement.
+  final String? unresolvedDescription;
 
   /// Optional cover image URL.
   final String? imageUrl;
@@ -219,6 +282,28 @@ class CuratedList extends Equatable {
       CuratedListVisibility.fromList(this) !=
           CuratedListVisibility.fromList(localEditDraft!.desired);
 
+  /// Whether the published version of this public list already names all
+  /// [videoRefs], so one request for them tells a server nothing new.
+  ///
+  /// [isPublic] alone does not say so: it stays true while an edit, or a
+  /// version from another device, waits. A followed list can be stored without
+  /// its event, so one by someone other than [viewer], the signed-in account,
+  /// needs none.
+  bool publiclyNames(Iterable<String> videoRefs, {required String? viewer}) {
+    final published = localEditDraft?.baseline ?? this;
+    final author = published.pubkey;
+    final isBySomeoneElse =
+        viewer != null && author != null && author != viewer;
+    return isPublic &&
+        published.isPublic &&
+        !hasRelayConflict &&
+        pendingVisibility?.isPublic != false &&
+        localEditDraft?.desired.isPublic != false &&
+        !published.pendingRepublish &&
+        (published.nostrEventId != null || isBySomeoneElse) &&
+        videoRefs.every(published.videoEventIds.toSet().contains);
+  }
+
   /// Includes deletion delivery, which does not require republishing the list.
   bool get needsSync =>
       hasRelayConflict ||
@@ -236,22 +321,107 @@ class CuratedList extends Equatable {
   /// Public keys allowed to collaborate on this list.
   final List<String> allowedCollaborators;
 
-  /// Featured video event ID used as thumbnail.
+  /// The video whose thumbnail stands for the list: its event ID, or the
+  /// address of one of a series' episodes (see [coverEpisode]).
   final String? thumbnailEventId;
 
   /// Resolved thumbnail URLs for the first videos in the list.
   ///
   /// Populated by the repository layer after resolving video event IDs
-  /// to their thumbnail images. Used by search cards for stacked previews.
+  /// to their thumbnail images, for surfaces that render plain URLs such as
+  /// My Lists. Search and discovery cards read [thumbnailVideos] instead.
   final List<String> thumbnailUrls;
+
+  /// Live preview candidates for a gallery that can check video warnings.
+  /// These are resolved from the list's references and are never persisted.
+  final List<VideoEvent> thumbnailVideos;
 
   /// How videos should be ordered during playback.
   final PlayOrder playOrder;
 
+  /// Tags of the list's last event that this app does not read, in their
+  /// original order, kept so that republishing the list does not drop them.
+  ///
+  /// These came from the event's public tags: a series marker or a NIP-32
+  /// label another client wrote. The app's own tags are never kept here, and
+  /// neither is another app's `client` tag: the signing path adds Divine's
+  /// unless the user opted out.
+  final List<List<String>> preservedTags;
+
+  /// Every non-video tag in a private list's encrypted content, kept unread,
+  /// including ones named like the app's own. A private list seals them
+  /// again; making the list public publishes them, except the app-named
+  /// ones, which are dropped.
+  final List<List<String>> preservedPrivateTags;
+
+  /// Whether the list is marked as a series (`["series", "true"]`), whose
+  /// videos are episodes in the creator's order.
+  bool get isSeries =>
+      [...preservedTags, ...preservedPrivateTags].any(_isSeriesMarker);
+
+  static bool _isSeriesMarker(List<String> tag) =>
+      tag.length >= 2 && tag[0] == 'series' && tag[1] == 'true';
+
+  /// The episodes of a series in its creator's order: the list's kind-34236
+  /// addresses by the list's own author.
+  ///
+  /// Anything else on the list, such as another creator's video or a video
+  /// referenced by event id, is not an episode. Empty for a list whose author
+  /// is not known yet.
+  List<String> get seriesEpisodes => videoEventIds.where(_isEpisode).toList();
+
+  bool _isEpisode(String reference) {
+    final owner = pubkey;
+    if (owner == null || owner.isEmpty) return false;
+    final prefix =
+        '${NIP71VideoKinds.addressableShortVideo}:${owner.toLowerCase()}:';
+    return reference.length > prefix.length && reference.startsWith(prefix);
+  }
+
+  /// Whether the creator of a series chose which episode covers it.
+  ///
+  /// [coverEpisode] then says what to show, so the cover follows the episode
+  /// and the viewer's content settings. The list publishes no image for it:
+  /// clients that read only an image would show it without those settings.
+  bool get hasChosenCover {
+    final chosen = thumbnailEventId;
+    return isSeries && chosen != null && _isEpisode(chosen);
+  }
+
+  /// The address of the episode that covers a series: the one its creator
+  /// chose while the series still holds it, else the first one. Null without
+  /// episodes.
+  String? get coverEpisode {
+    final episodes = seriesEpisodes;
+    return hasChosenCover && episodes.contains(thumbnailEventId)
+        ? thumbnailEventId
+        : episodes.firstOrNull;
+  }
+
+  /// This list without a chosen cover it can no longer carry, else itself.
+  ///
+  /// A private series does not say which episodes it holds, so it keeps no
+  /// cover, and an episode taken out of a series no longer covers it.
+  CuratedList withoutLapsedCover() {
+    if (!hasChosenCover ||
+        (isPublic && videoEventIds.contains(thumbnailEventId))) {
+      return this;
+    }
+    return copyWith(clearImageUrl: true, clearThumbnailEventId: true);
+  }
+
+  /// The place of the video at [address] among [seriesEpisodes], counting
+  /// from 1, or null when it is not one of them.
+  int? episodeNumberOf(String address) {
+    final index = seriesEpisodes.indexOf(address);
+    return index < 0 ? null : index + 1;
+  }
+
   /// Creates a copy of this list with the given fields replaced.
   ///
   /// Passing `null` leaves a nullable field unchanged. To null one out, set
-  /// its `clear*` flag to `true`.
+  /// its `clear*` flag to `true`. Replacing [thumbnailUrls] or
+  /// [videoEventIds] also drops [thumbnailVideos] unless new ones are given.
   CuratedList copyWith({
     String? id,
     String? name,
@@ -259,6 +429,7 @@ class CuratedList extends Equatable {
     String? description,
     bool clearDescription = false,
     String? imageUrl,
+    bool clearImageUrl = false,
     List<String>? videoEventIds,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -276,14 +447,21 @@ class CuratedList extends Equatable {
     bool? isCollaborative,
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
+    bool clearThumbnailEventId = false,
     List<String>? thumbnailUrls,
+    List<VideoEvent>? thumbnailVideos,
     PlayOrder? playOrder,
+    List<List<String>>? preservedTags,
+    List<List<String>>? preservedPrivateTags,
   }) => CuratedList(
     id: id ?? this.id,
     name: name ?? this.name,
     pubkey: pubkey ?? this.pubkey,
     description: clearDescription ? null : description ?? this.description,
-    imageUrl: imageUrl ?? this.imageUrl,
+    unresolvedDescription: clearDescription || description != null
+        ? null
+        : unresolvedDescription,
+    imageUrl: clearImageUrl ? null : imageUrl ?? this.imageUrl,
     videoEventIds: videoEventIds ?? this.videoEventIds,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -302,9 +480,18 @@ class CuratedList extends Equatable {
     tags: tags ?? this.tags,
     isCollaborative: isCollaborative ?? this.isCollaborative,
     allowedCollaborators: allowedCollaborators ?? this.allowedCollaborators,
-    thumbnailEventId: thumbnailEventId ?? this.thumbnailEventId,
+    thumbnailEventId: clearThumbnailEventId
+        ? null
+        : thumbnailEventId ?? this.thumbnailEventId,
     thumbnailUrls: thumbnailUrls ?? this.thumbnailUrls,
+    thumbnailVideos:
+        thumbnailVideos ??
+        (thumbnailUrls != null || videoEventIds != null
+            ? const []
+            : this.thumbnailVideos),
     playOrder: playOrder ?? this.playOrder,
+    preservedTags: preservedTags ?? this.preservedTags,
+    preservedPrivateTags: preservedPrivateTags ?? this.preservedPrivateTags,
   );
 
   /// Stages a privacy proposal while preserving the last accepted visibility.
@@ -348,6 +535,14 @@ class CuratedList extends Equatable {
     'name': name,
     'pubkey': pubkey,
     'description': description,
+    // The prefs store merges some legacy rows. Persist null to clear any
+    // unresolved value when the owner or the signed event resolves it.
+    'unresolvedDescription': unresolvedDescription,
+    // Distinguish a new explicit edit from a cached legacy placeholder.
+    if (isPublic &&
+        description != null &&
+        _isGeneratedDescription(description!))
+      'explicitDescription': true,
     'imageUrl': imageUrl,
     'videoEventIds': videoEventIds,
     'createdAt': createdAt.toIso8601String(),
@@ -367,6 +562,9 @@ class CuratedList extends Equatable {
     'thumbnailEventId': thumbnailEventId,
     'thumbnailUrls': thumbnailUrls,
     'playOrder': playOrder.value,
+    if (preservedTags.isNotEmpty) 'preservedTags': preservedTags,
+    if (preservedPrivateTags.isNotEmpty)
+      'preservedPrivateTags': preservedPrivateTags,
   };
 
   @override
@@ -375,6 +573,7 @@ class CuratedList extends Equatable {
     name,
     pubkey,
     description,
+    unresolvedDescription,
     imageUrl,
     videoEventIds,
     createdAt,
@@ -391,7 +590,10 @@ class CuratedList extends Equatable {
     allowedCollaborators,
     thumbnailEventId,
     thumbnailUrls,
+    thumbnailVideos,
     playOrder,
+    preservedTags,
+    preservedPrivateTags,
   ];
 }
 
@@ -473,7 +675,13 @@ class CuratedListEditDraft extends Equatable {
   }
 
   /// Restores intent without treating missing or nested data as an empty list.
-  factory CuratedListEditDraft.fromJson(Map<String, dynamic> json) {
+  factory CuratedListEditDraft.fromJson(Map<String, dynamic> json) =>
+      CuratedListEditDraft._restore(json);
+
+  factory CuratedListEditDraft._restore(
+    Map<String, dynamic> json, {
+    String? unresolvedDescription,
+  }) {
     final baseline = json['baseline'] as Map<String, dynamic>;
     final desired = json['desired'] as Map<String, dynamic>;
     if (json['version'] != 1 ||
@@ -481,11 +689,34 @@ class CuratedListEditDraft extends Equatable {
         desired['localEditDraft'] != null) {
       throw const FormatException('Invalid list edit draft');
     }
+    // Keep both snapshots aligned with the visible row. Filtering just one
+    // side can invent an edit on a visibility change or lose a later clear.
+    CuratedList restore(Map<String, dynamic> snapshot) => CuratedList.fromJson({
+      ...snapshot,
+      'explicitDescription': true,
+      if (unresolvedDescription != null) ...{
+        'description': null,
+        'unresolvedDescription': unresolvedDescription,
+      },
+    });
+
     return CuratedListEditDraft(
-      baseline: CuratedList.fromJson(baseline),
-      desired: CuratedList.fromJson(desired),
+      baseline: restore(baseline),
+      desired: restore(desired),
       canReplay: json['canReplay'] as bool? ?? true,
     );
+  }
+
+  // A rename queued by an older build copied the same text into both
+  // snapshots. A changed description or a private baseline is owner text.
+  static bool _inheritsLegacyText(Map<String, dynamic> json, String text) {
+    final baseline = json['baseline'] as Map<String, dynamic>;
+    final desired = json['desired'] as Map<String, dynamic>;
+    return baseline['isPublic'] != false &&
+        baseline['explicitDescription'] != true &&
+        desired['explicitDescription'] != true &&
+        baseline['description'] == text &&
+        desired['description'] == text;
   }
 
   static CuratedList _snapshot(CuratedList list) => list.copyWith(
@@ -496,7 +727,12 @@ class CuratedListEditDraft extends Equatable {
     tags: List.unmodifiable(list.tags),
     thumbnailUrls: List.unmodifiable(list.thumbnailUrls),
     pendingPlaintextEventIds: List.unmodifiable(list.pendingPlaintextEventIds),
+    preservedTags: _unmodifiableTags(list.preservedTags),
+    preservedPrivateTags: _unmodifiableTags(list.preservedPrivateTags),
   );
+
+  static List<List<String>> _unmodifiableTags(List<List<String>> tags) =>
+      List.unmodifiable(tags.map(List<String>.unmodifiable));
 
   /// False for older pending copies whose original delta cannot be proven.
   /// They require explicit discard/adopt rather than replaying a full snapshot.

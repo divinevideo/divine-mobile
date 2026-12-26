@@ -1,6 +1,7 @@
 // ABOUTME: Drives the split-screen layout screen: the layout, its gap and
 // ABOUTME: border colour, the clip in each cell, and its render into one clip
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:equatable/equatable.dart';
@@ -91,11 +92,21 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     emit(
       state.copyWith(
         preset: preset,
+        lastPresets: {...state.lastPresets, preset.cellCount: preset},
         selectedCellIndex: state.selectedCellIndex.clamp(
           0,
           preset.cellCount - 1,
         ),
       ),
+    );
+  }
+
+  /// Changes to a layout for [count] clips: the one last used for that many,
+  /// or the first there is.
+  void clipCountSelected(int count) {
+    if (count == state.preset.cellCount) return;
+    presetSelected(
+      state.lastPresets[count] ?? SplitScreenLayoutPreset.holding(count).first,
     );
   }
 
@@ -105,10 +116,16 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
   }
 
   /// The video has no alpha channel, so the colour is stored opaque — the
-  /// preview then shows the shade the render will.
+  /// preview then shows the shade the render will. A layout without a gap gets
+  /// one, or the colour would show nowhere.
   void borderColorChanged(Color color) {
     if (state.isApplying) return;
-    emit(state.copyWith(borderColor: color.withValues(alpha: 1)));
+    emit(
+      state.copyWith(
+        borderColor: color.withValues(alpha: 1),
+        gap: state.gap == 0 ? SplitScreenLayoutGeometry.defaultGap : null,
+      ),
+    );
   }
 
   void cellSelected(int index) {
@@ -118,19 +135,40 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     emit(state.copyWith(selectedCellIndex: index));
   }
 
-  /// Puts [clips] into the layout, the first into the selected cell and the
-  /// rest into the empty cells after it, wrapping round to the first.
+  /// Notes that clips are being asked for, and returns the number to hand to
+  /// [clipsPicked] with them.
+  int clipsRequested() {
+    final request = state.requestCount + 1;
+    emit(state.copyWith(requestCount: request));
+    return request;
+  }
+
+  /// Puts [clips] into the layout, the first into the cell at [cellIndex] and
+  /// the rest into the empty cells after it, wrapping round to the first.
+  ///
+  /// Without a [cellIndex] the first goes into the selected one. A cell the
+  /// layout no longer shows still takes its clip, for a bigger one. A cell
+  /// that a later request than [request] filled meanwhile keeps its clip, and
+  /// the first goes into an empty cell as well. A clip that came into the cell
+  /// after they were asked for, so instead of the [replaces] it had then, moves
+  /// to an empty cell, ahead of [clips] when there are too few.
   ///
   /// Picking several clips at once is how a whole grid gets filled in one go.
   /// What the layout has no cell for waits in the cells of the bigger layouts,
   /// so switching to one shows those clips straight away. The selection then
   /// moves to the next empty cell, if there is one, so the next pick lands
-  /// where the user is most likely to want it.
+  /// where the user is most likely to want it. A cell selected or filled since
+  /// the clips were asked for stays selected with its clip.
   ///
   /// Returns how many clips found no cell even in the biggest layout, so the
   /// screen can say so. A set whose stills are all gone is dropped without
   /// counting: there was nothing to place.
-  int clipsPicked(List<DivineVideoClip> clips) {
+  int clipsPicked(
+    List<DivineVideoClip> clips, {
+    int? cellIndex,
+    int? request,
+    DivineVideoClip? replaces,
+  }) {
     if (state.isApplying) return 0;
     final usable = [
       for (final clip in clips) ?StopMotionFrameOps.sanitizedClip(clip),
@@ -138,21 +176,41 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     if (usable.isEmpty) return 0;
 
     final shown = state.preset.cellCount;
-    final start = state.selectedCellIndex;
+    final asked = cellIndex ?? state.selectedCellIndex;
+    final pick = request ?? state.requestCount;
+    final isRefilled = (state.cells[asked]?.request ?? 0) > pick;
+    final isShown = asked < shown;
+    final movedOn =
+        (isRefilled || asked != state.selectedCellIndex) &&
+        state.selectedCell != null;
+    final start = isShown ? asked : state.selectedCellIndex;
     final targets = [
-      start,
-      for (var step = 1; step < shown; step++)
-        if (state.cells[(start + step) % shown] == null) (start + step) % shown,
-      for (var index = shown; index < state.cells.length; index++)
-        if (state.cells[index] == null) index,
+      if (!isRefilled) asked,
+      for (final index in [
+        for (var step = 0; step < shown; step++) (start + step) % shown,
+        for (var index = shown; index < state.cells.length; index++) index,
+      ])
+        if (index != asked && state.cells[index] == null) index,
     ];
 
     final cells = List<SplitScreenLayoutCell?>.of(state.cells);
-    final placed = usable.length < targets.length
-        ? usable.length
-        : targets.length;
-    for (var i = 0; i < placed; i++) {
-      cells[targets[i]] = SplitScreenLayoutCell(clip: usable[i]);
+    final current = cells[asked];
+    final keepsCurrent =
+        request != null &&
+        !isRefilled &&
+        current != null &&
+        current.clip.id != replaces?.id;
+    final placed = math.min(
+      usable.length,
+      targets.length - (keepsCurrent ? 1 : 0),
+    );
+    final placing = [
+      for (final clip in usable.take(placed))
+        SplitScreenLayoutCell(clip: clip, request: pick),
+      if (keepsCurrent) current,
+    ];
+    for (final (i, cell) in placing.indexed) {
+      cells[targets[i]] = cell;
     }
 
     final nextEmpty = [
@@ -162,7 +220,7 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     emit(
       state.copyWith(
         cells: List.unmodifiable(cells),
-        selectedCellIndex: nextEmpty ?? start,
+        selectedCellIndex: isShown && !movedOn ? nextEmpty ?? start : null,
       ),
     );
     return usable.length - placed;
@@ -223,10 +281,14 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
   Future<void> apply() async {
     if (!state.canApply) return;
 
-    final rects = state.cellRects;
+    final geometry = state.preset.cells(
+      aspectRatio: state.frameAspectRatio,
+      gap: state.gap,
+    );
     final picked = [
-      for (var i = 0; i < rects.length; i++)
-        if (state.cells[i] case final cell?) (cell: cell, rect: rects[i]),
+      for (final (i, (:rect, :shape)) in geometry.indexed)
+        if (state.cells[i] case final cell?)
+          (cell: cell, rect: rect, shape: shape),
     ];
     final stepCount =
         picked.where((entry) => entry.cell.clip.isStopMotion).length + 1;
@@ -267,7 +329,7 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
 
     try {
       final ready = <SplitScreenRenderCell>[];
-      for (final (:cell, :rect) in picked) {
+      for (final (:cell, :rect, :shape) in picked) {
         final clip = await _clipForCell(
           cell.clip,
           startStep: startStep,
@@ -280,6 +342,7 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
         ready.add((
           clip: clip,
           rect: rect,
+          shape: shape,
           alignment: cell.alignment,
           zoom: cell.zoom,
         ));

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:divine_camera/divine_camera.dart';
 import 'package:divine_camera/divine_camera_method_channel.dart';
 import 'package:divine_camera/divine_camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,16 @@ class MockDivineCameraPlatform
 
   /// The `enabled` argument of every [setDualCameraEnabled] call.
   final List<bool> setDualCameraCalls = [];
+
+  /// The slow-motion rates [initializeCamera] reports.
+  List<int> slowMotionFrameRates = const [60, 120];
+
+  /// Whether [setSlowMotionFrameRate] leaves the session unchanged, as a
+  /// native rebind that fell back to normal capture does.
+  bool ignoreSetSlowMotion = false;
+
+  /// The `frameRate` argument of every [setSlowMotionFrameRate] call.
+  final List<int?> setSlowMotionCalls = [];
   void Function(VideoRecordingResult? result)? _onRecordingAutoStopped;
   void Function(RemoteRecordTrigger trigger)? _onRemoteRecordTrigger;
 
@@ -78,12 +89,54 @@ class MockDivineCameraPlatform
     return true;
   }
 
+  /// The microphones [getAudioInputs] lists.
+  List<CameraAudioInput> audioInputs = const [
+    CameraAudioInput(
+      id: 'builtIn',
+      name: '',
+      type: DivineAudioInputType.builtIn,
+    ),
+  ];
+
+  /// The last microphone handed to [setAudioInput], or 'none' before one.
+  String? chosenAudioInput = 'none';
+
   @override
-  Future<List<AudioDevice>> listAudioDevices() async {
-    return const [
-      AudioDevice(id: 'mic-1', name: 'Built-in Microphone'),
-      AudioDevice(id: 'mic-2', name: 'External Microphone'),
-    ];
+  Future<List<CameraAudioInput>> getAudioInputs() async => audioInputs;
+
+  @override
+  Future<bool> setAudioInput(String? id) async {
+    chosenAudioInput = id;
+    return true;
+  }
+
+  /// The last low-light boost choice handed to the platform.
+  bool? lowLightBoostEnabled;
+
+  /// What [setLowLightBoostEnabled] answers; null for no running camera.
+  CameraState? lowLightBoostState = const CameraState(
+    pictureCapabilities: CameraPictureCapabilities(
+      isLowLightBoostSupported: true,
+    ),
+  );
+
+  @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async {
+    lowLightBoostEnabled = enabled;
+    return lowLightBoostState;
+  }
+
+  /// What [gravityUpdates] hands out.
+  final gravityController = StreamController<DeviceGravity>.broadcast();
+
+  @override
+  Stream<DeviceGravity> gravityUpdates() => gravityController.stream;
+
+  final remoteRecorderStates = <RemoteRecorderState?>[];
+
+  @override
+  Future<void> updateRemoteRecorderState(RemoteRecorderState? state) async {
+    remoteRecorderStates.add(state);
   }
 
   @override
@@ -112,6 +165,7 @@ class MockDivineCameraPlatform
       isFocusPointSupported: true,
       isExposurePointSupported: true,
       isDualCameraSupported: dualCameraSupported,
+      slowMotionFrameRates: slowMotionFrameRates,
       availableLenses: const [
         DivineCameraLens.front,
         DivineCameraLens.frontUltraWide,
@@ -134,6 +188,16 @@ class MockDivineCameraPlatform
           ? SecondaryCameraState(lens: _state.lens.opposite, textureId: 2)
           : null,
       clearSecondaryCamera: !enabled,
+    );
+  }
+
+  @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    setSlowMotionCalls.add(frameRate);
+    if (ignoreSetSlowMotion) return _state;
+    return _state = _state.copyWith(
+      slowMotionFrameRate: frameRate,
+      clearSlowMotionFrameRate: frameRate == null,
     );
   }
 
@@ -212,6 +276,32 @@ class MockDivineCameraPlatform
     DivineVideoStabilizationMode mode,
   ) async {
     return true;
+  }
+
+  /// Whether [setPictureSettings] applies nothing, as macOS does.
+  bool failPictureSettings = false;
+
+  /// What [setPictureSettings] reports the camera can do.
+  CameraPictureCapabilities pictureCapabilities =
+      const CameraPictureCapabilities(
+        minExposureOffset: -2,
+        maxExposureOffset: 2,
+        exposureOffsetStep: 1 / 3,
+        isExposureLockSupported: true,
+        isFocusLockSupported: true,
+        isWhiteBalanceLockSupported: true,
+        availableWhiteBalanceModes: DivineWhiteBalanceMode.values,
+      );
+
+  @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async {
+    if (failPictureSettings) return null;
+    return _state = _state.copyWith(
+      pictureSettings: settings,
+      pictureCapabilities: pictureCapabilities,
+    );
   }
 
   @override
@@ -305,6 +395,13 @@ void main() {
         );
       });
 
+      test('setPictureSettings throws', () {
+        expect(
+          () => basePlatform.setPictureSettings(const CameraPictureSettings()),
+          throwsUnimplementedError,
+        );
+      });
+
       test('onRemoteRecordTrigger setter throws', () {
         expect(
           () => basePlatform.onRemoteRecordTrigger = (_) {},
@@ -340,13 +437,45 @@ void main() {
         );
       });
 
-      test('listAudioDevices throws', () {
-        expect(() => basePlatform.listAudioDevices(), throwsUnimplementedError);
+      test('getAudioInputs throws', () {
+        expect(basePlatform.getAudioInputs, throwsUnimplementedError);
+      });
+
+      test('setAudioInput throws', () {
+        expect(
+          () => basePlatform.setAudioInput(null),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('setLowLightBoostEnabled throws', () {
+        expect(
+          () => basePlatform.setLowLightBoostEnabled(enabled: true),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('gravityUpdates throws', () {
+        expect(basePlatform.gravityUpdates, throwsUnimplementedError);
+      });
+
+      test('updateRemoteRecorderState throws', () {
+        expect(
+          () => basePlatform.updateRemoteRecorderState(null),
+          throwsUnimplementedError,
+        );
       });
 
       test('setDualCameraEnabled throws', () {
         expect(
           () => basePlatform.setDualCameraEnabled(enabled: true),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('setSlowMotionFrameRate throws', () {
+        expect(
+          () => basePlatform.setSlowMotionFrameRate(120),
           throwsUnimplementedError,
         );
       });
@@ -564,6 +693,174 @@ void main() {
       });
     });
 
+    group('picture settings', () {
+      const locked = CameraPictureSettings(
+        exposureOffset: 1,
+        isExposureLocked: true,
+        isFocusLocked: true,
+        isWhiteBalanceLocked: true,
+      );
+
+      test('applies the settings and what the camera supports', () async {
+        await DivineCamera.instance.initialize();
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        final success = await DivineCamera.instance.setPictureSettings(
+          locked,
+        );
+
+        expect(success, isTrue);
+        expect(DivineCamera.instance.state.pictureSettings, locked);
+        expect(
+          DivineCamera.instance.state.pictureCapabilities,
+          mockPlatform.pictureCapabilities,
+        );
+        expect(changes.last.pictureSettings, locked);
+      });
+
+      test('keeps the state when the platform applies nothing', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.failPictureSettings = true;
+
+        final success = await DivineCamera.instance.setPictureSettings(
+          locked,
+        );
+
+        expect(success, isFalse);
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(),
+        );
+      });
+
+      test('a focus tap releases the focus and exposure locks', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          locked.copyWith(isFocusLocked: false, isExposureLocked: false),
+        );
+      });
+
+      test('an exposure tap releases only the exposure lock', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+
+        await DivineCamera.instance.setExposurePoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          locked.copyWith(isExposureLocked: false),
+        );
+      });
+
+      test(
+        'cancelling metering releases the focus and exposure locks',
+        () async {
+          await DivineCamera.instance.initialize();
+          await DivineCamera.instance.setPictureSettings(locked);
+
+          await DivineCamera.instance.cancelFocusAndMetering();
+
+          expect(
+            DivineCamera.instance.state.pictureSettings,
+            locked.copyWith(isFocusLocked: false, isExposureLocked: false),
+          );
+        },
+      );
+
+      test('a focus tap puts manual focus and exposure back on auto', () async {
+        await DivineCamera.instance.initialize();
+        const manual = CameraPictureSettings(
+          manualExposure: CameraManualExposure(
+            iso: 400,
+            exposureDuration: Duration(microseconds: 16667),
+          ),
+          manualFocus: CameraManualFocus(position: 0.3),
+          manualWhiteBalance: CameraManualWhiteBalance(
+            temperature: 5000,
+            tint: 0,
+          ),
+        );
+        await DivineCamera.instance.setPictureSettings(manual);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualWhiteBalance: CameraManualWhiteBalance(
+              temperature: 5000,
+              tint: 0,
+            ),
+          ),
+        );
+      });
+
+      test('an exposure tap keeps manual focus', () async {
+        await DivineCamera.instance.initialize();
+        const manual = CameraPictureSettings(
+          manualExposure: CameraManualExposure(iso: 400),
+          manualFocus: CameraManualFocus(position: 0.3),
+        );
+        await DivineCamera.instance.setPictureSettings(manual);
+
+        await DivineCamera.instance.setExposurePoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualFocus: CameraManualFocus(position: 0.3),
+          ),
+        );
+      });
+
+      test('a tap without locks leaves the state alone', () async {
+        await DivineCamera.instance.initialize();
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(changes, isEmpty);
+      });
+
+      test('refresh reads what the camera in use supports', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+        // A lens change the platform made without reporting it.
+        const ultraWide = CameraPictureCapabilities(
+          minExposureOffset: -2,
+          maxExposureOffset: 2,
+          exposureOffsetStep: 1 / 3,
+        );
+        mockPlatform.pictureCapabilities = ultraWide;
+        await mockPlatform.setPictureSettings(locked);
+        expect(
+          DivineCamera.instance.state.pictureCapabilities,
+          isNot(ultraWide),
+        );
+
+        await DivineCamera.instance.refreshPictureSettings();
+
+        expect(DivineCamera.instance.state.pictureCapabilities, ultraWide);
+        expect(DivineCamera.instance.state.pictureSettings, locked);
+      });
+
+      test('refresh does nothing before the camera is open', () async {
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        await DivineCamera.instance.refreshPictureSettings();
+
+        expect(changes, isEmpty);
+      });
+    });
+
     group('focus and exposure', () {
       test('sets focus point successfully', () async {
         await DivineCamera.instance.initialize();
@@ -586,6 +883,70 @@ void main() {
 
         expect(success, isTrue);
         expect(mockPlatform.capturedExposurePoint, const Offset(0.3, 0.7));
+      });
+
+      // The preview keeps its last frame, and stays tappable, during a switch.
+      test('meters no tap while the camera switches', () async {
+        await DivineCamera.instance.initialize();
+        final gate = Completer<void>();
+        mockPlatform.switchGate = gate;
+        final switching = DivineCamera.instance.switchCamera();
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+
+        // The platform's state, read on resume, says nothing about the switch.
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+        // The recorder sets slow motion up again on resume, and gives up on a
+        // speed that is refused.
+        expect(DivineCamera.instance.state.isSwitchingCamera, isFalse);
+        expect(mockPlatform.capturedFocusPoint, isNull);
+        expect(mockPlatform.capturedExposurePoint, isNull);
+
+        gate.complete();
+        await switching;
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+        expect(mockPlatform.capturedFocusPoint, tap);
+      });
+
+      test('still meters no tap once slow motion is back before the switched '
+          'camera is', () async {
+        await DivineCamera.instance.initialize();
+        final gate = Completer<void>();
+        mockPlatform.switchGate = gate;
+        final switching = DivineCamera.instance.switchCamera();
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        expect(await DivineCamera.instance.setSlowMotionFrameRate(60), isTrue);
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+
+        gate.complete();
+        await switching;
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+      });
+
+      // iOS only answers the newest of two overlapping switches.
+      test('meters taps again after a switch that replaced another', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.switchGate = Completer<void>();
+        unawaited(DivineCamera.instance.switchCamera());
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        mockPlatform.switchGate = null;
+        await DivineCamera.instance.switchCamera();
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
       });
 
       test(
@@ -894,6 +1255,99 @@ void main() {
       });
     });
 
+    group('slow motion', () {
+      test('turns slow motion on at a supported rate', () async {
+        await DivineCamera.instance.initialize();
+
+        final enabled = await DivineCamera.instance.setSlowMotionFrameRate(120);
+
+        expect(enabled, isTrue);
+        expect(DivineCamera.instance.slowMotionFrameRates, equals([60, 120]));
+        expect(DivineCamera.instance.slowMotionFrameRate, equals(120));
+        expect(DivineCamera.instance.state.isSlowMotionEnabled, isTrue);
+        expect(DivineCamera.instance.isSwitchingCamera, isFalse);
+      });
+
+      test('turns slow motion off again', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setSlowMotionFrameRate(60);
+
+        final disabled = await DivineCamera.instance.setSlowMotionFrameRate(
+          null,
+        );
+
+        expect(disabled, isTrue);
+        expect(DivineCamera.instance.slowMotionFrameRate, isNull);
+        expect(mockPlatform.setSlowMotionCalls, equals([60, null]));
+      });
+
+      test('holds the preview frame while the session is rebuilt', () async {
+        await DivineCamera.instance.initialize();
+        final switching = <bool>[];
+        DivineCamera.instance.onStateChanged = (state) {
+          switching.add(state.isSwitchingCamera);
+        };
+
+        await DivineCamera.instance.setSlowMotionFrameRate(120);
+
+        expect(switching, equals([true, false]));
+      });
+
+      test(
+        'does nothing when the requested rate is already in effect',
+        () async {
+          await DivineCamera.instance.initialize();
+
+          final result = await DivineCamera.instance.setSlowMotionFrameRate(
+            null,
+          );
+
+          expect(result, isTrue);
+          expect(mockPlatform.setSlowMotionCalls, isEmpty);
+        },
+      );
+
+      test('refuses a rate the camera cannot record', () async {
+        mockPlatform.slowMotionFrameRates = const [120];
+        await DivineCamera.instance.initialize();
+
+        final result = await DivineCamera.instance.setSlowMotionFrameRate(60);
+
+        expect(result, isFalse);
+        expect(mockPlatform.setSlowMotionCalls, isEmpty);
+      });
+
+      test('refuses while dual-camera capture is on', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setDualCameraEnabled(enabled: true);
+
+        final result = await DivineCamera.instance.setSlowMotionFrameRate(120);
+
+        expect(result, isFalse);
+        expect(mockPlatform.setSlowMotionCalls, isEmpty);
+      });
+
+      test('refuses while recording', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.startRecording();
+
+        final result = await DivineCamera.instance.setSlowMotionFrameRate(120);
+
+        expect(result, isFalse);
+        expect(mockPlatform.setSlowMotionCalls, isEmpty);
+      });
+
+      test('reports false when the platform records normally', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.ignoreSetSlowMotion = true;
+
+        final result = await DivineCamera.instance.setSlowMotionFrameRate(120);
+
+        expect(result, isFalse);
+        expect(DivineCamera.instance.slowMotionFrameRate, isNull);
+      });
+    });
+
     group('setLens', () {
       test('switches to specific lens', () async {
         await DivineCamera.instance.initialize();
@@ -1107,15 +1561,79 @@ void main() {
       });
     });
 
-    group('listAudioDevices', () {
-      test('returns list of audio devices', () async {
-        final devices = await DivineCamera.instance.listAudioDevices();
+    group('audio inputs', () {
+      test('lists the microphones of a running camera', () async {
+        await DivineCamera.instance.initialize();
 
-        expect(devices, hasLength(2));
-        expect(devices.first.id, equals('mic-1'));
-        expect(devices.first.name, equals('Built-in Microphone'));
-        expect(devices.last.id, equals('mic-2'));
-        expect(devices.last.name, equals('External Microphone'));
+        expect(
+          await DivineCamera.instance.getAudioInputs(),
+          mockPlatform.audioInputs,
+        );
+      });
+
+      test('hands the chosen microphone to a running camera', () async {
+        await DivineCamera.instance.initialize();
+
+        expect(await DivineCamera.instance.setAudioInput('builtIn'), isTrue);
+        expect(mockPlatform.chosenAudioInput, 'builtIn');
+      });
+
+      test('does nothing before the camera runs', () async {
+        expect(await DivineCamera.instance.getAudioInputs(), isEmpty);
+        expect(await DivineCamera.instance.setAudioInput(null), isFalse);
+        expect(mockPlatform.chosenAudioInput, 'none');
+      });
+    });
+
+    group('setLowLightBoostEnabled', () {
+      test('hands the choice to the platform and reads what the camera '
+          'supports', () async {
+        await DivineCamera.instance.initialize();
+
+        final applied = await DivineCamera.instance.setLowLightBoostEnabled(
+          enabled: true,
+        );
+
+        expect(applied, isTrue);
+        expect(mockPlatform.lowLightBoostEnabled, isTrue);
+        expect(
+          DivineCamera
+              .instance
+              .state
+              .pictureCapabilities
+              .isLowLightBoostSupported,
+          isTrue,
+        );
+      });
+
+      test('reports false without a running camera', () async {
+        mockPlatform.lowLightBoostState = null;
+
+        expect(
+          await DivineCamera.instance.setLowLightBoostEnabled(enabled: true),
+          isFalse,
+        );
+      });
+    });
+
+    group('gravityUpdates', () {
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      test('forwards the platform readings on a phone', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const reading = DeviceGravity(x: 0, y: -1, z: 0);
+        final first = DivineCamera.instance.gravityUpdates.first;
+        mockPlatform.gravityController.add(reading);
+
+        expect(DivineCamera.instance.isGravitySupported, isTrue);
+        expect(await first, equals(reading));
+      });
+
+      test('is empty where there are no motion sensors', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+
+        expect(DivineCamera.instance.isGravitySupported, isFalse);
+        expect(await DivineCamera.instance.gravityUpdates.isEmpty, isTrue);
       });
     });
 
@@ -1156,6 +1674,23 @@ void main() {
         expect(result, isTrue);
         expect(DivineCamera.instance.remoteRecordControlEnabled, isFalse);
       });
+
+      test(
+        'updateRemoteRecorderState hands the state to the platform',
+        () async {
+          const state = RemoteRecorderState(
+            recorded: Duration(seconds: 2),
+            budget: Duration(milliseconds: 6300),
+            modeName: 'Capture',
+            isShutterActive: false,
+          );
+
+          await DivineCamera.instance.updateRemoteRecorderState(state);
+          await DivineCamera.instance.updateRemoteRecorderState(null);
+
+          expect(mockPlatform.remoteRecorderStates, equals([state, null]));
+        },
+      );
 
       test('setVolumeKeysEnabled enables volume keys', () async {
         await DivineCamera.instance.initialize();
@@ -1487,6 +2022,55 @@ void main() {
     });
   });
 
+  group('CameraState slow motion', () {
+    test('parses the rates and the active rate from a map', () {
+      final state = CameraState.fromMap(const {
+        'slowMotionFrameRates': [60, 120],
+        'slowMotionFrameRate': 60,
+      });
+
+      expect(state.slowMotionFrameRates, equals([60, 120]));
+      expect(state.slowMotionFrameRate, equals(60));
+      expect(state.isSlowMotionSupported, isTrue);
+      expect(state.isSlowMotionEnabled, isTrue);
+    });
+
+    test('defaults to no slow motion when the platform reports none', () {
+      final state = CameraState.fromMap(const {});
+
+      expect(state.isSlowMotionSupported, isFalse);
+      expect(state.isSlowMotionEnabled, isFalse);
+    });
+
+    test('round-trips through toMap', () {
+      const state = CameraState(
+        slowMotionFrameRates: [120],
+        slowMotionFrameRate: 120,
+      );
+
+      expect(CameraState.fromMap(state.toMap()), equals(state));
+      expect(state.toString(), contains('slowMotionFrameRate: 120'));
+    });
+
+    test('copyWith keeps, replaces and clears the rate', () {
+      const state = CameraState(
+        slowMotionFrameRates: [60, 120],
+        slowMotionFrameRate: 60,
+      );
+
+      expect(state.copyWith().slowMotionFrameRate, equals(60));
+      expect(state.copyWith(slowMotionFrameRate: 120).slowMotionFrameRate, 120);
+      expect(
+        state.copyWith(clearSlowMotionFrameRate: true).slowMotionFrameRate,
+        isNull,
+      );
+      expect(
+        state.copyWith(slowMotionFrameRates: const []).isSlowMotionSupported,
+        isFalse,
+      );
+    });
+  });
+
   group('DivineCameraFlashMode', () {
     test('toNativeString returns correct values', () {
       expect(DivineCameraFlashMode.off.toNativeString(), 'off');
@@ -1580,6 +2164,10 @@ void main() {
         RemoteRecordTrigger.fromNativeString('bluetooth'),
         equals(RemoteRecordTrigger.bluetooth),
       );
+      expect(
+        RemoteRecordTrigger.fromNativeString('watch'),
+        equals(RemoteRecordTrigger.watch),
+      );
     });
 
     test('fromNativeString defaults to volumeUp for unknown values', () {
@@ -1595,8 +2183,21 @@ void main() {
 
     test('all trigger values are distinct', () {
       const triggers = RemoteRecordTrigger.values;
-      expect(triggers.length, equals(3));
-      expect(triggers.toSet().length, equals(3));
+      expect(triggers.length, equals(6));
+      expect(triggers.toSet().length, equals(6));
+    });
+
+    test('round trips explicit Watch shutter actions', () {
+      expect(RemoteRecordTrigger.watchStart.toNativeString(), 'watchStart');
+      expect(RemoteRecordTrigger.watchStop.toNativeString(), 'watchStop');
+      expect(
+        RemoteRecordTrigger.fromNativeString('watchStart'),
+        RemoteRecordTrigger.watchStart,
+      );
+      expect(
+        RemoteRecordTrigger.fromNativeString('watchStop'),
+        RemoteRecordTrigger.watchStop,
+      );
     });
 
     test('toNativeString returns correct string for volumeUp', () {
@@ -1614,6 +2215,10 @@ void main() {
       expect(
         RemoteRecordTrigger.bluetooth.toNativeString(),
         equals('bluetooth'),
+      );
+      expect(
+        RemoteRecordTrigger.watch.toNativeString(),
+        equals('watch'),
       );
     });
   });
@@ -1680,7 +2285,7 @@ void main() {
 
       final props = state.props;
 
-      expect(props.length, 24);
+      expect(props.length, 28);
       expect(props[0], isTrue); // isInitialized
       expect(props[1], isFalse); // isRecording
       expect(props[4], DivineCameraLens.back); // lens
@@ -1691,6 +2296,8 @@ void main() {
         props[19],
         DivineVideoStabilizationMode.off,
       ); // videoStabilizationMode
+      expect(props[24], isEmpty); // slowMotionFrameRates
+      expect(props[25], isNull); // slowMotionFrameRate
     });
 
     test('equality works correctly', () {
@@ -1890,18 +2497,54 @@ void main() {
       },
     );
 
-    test('setFocusPoint returns false when not supported', () async {
-      // Create mock that doesn't support focus
-      final noFocusMock = _NoFocusSupportMock();
-      DivineCameraPlatform.instance = noFocusMock;
+    group('setFocusPoint', () {
+      // Many iPhone front cameras have no autofocus. A tap on a backlit face
+      // still has to reach the camera so it can meter the exposure there.
+      test('meters the exposure on a camera without autofocus', () async {
+        final noFocusMock = _NoFocusSupportMock();
+        DivineCameraPlatform.instance = noFocusMock;
+        await DivineCamera.instance.initialize();
 
-      await DivineCamera.instance.initialize();
+        final result = await DivineCamera.instance.setFocusPoint(
+          const Offset(0.2, 0.4),
+        );
 
-      final result = await DivineCamera.instance.setFocusPoint(
-        const Offset(0.5, 0.5),
-      );
+        expect(result, isTrue);
+        expect(noFocusMock.capturedFocusPoint, const Offset(0.2, 0.4));
+      });
 
-      expect(result, isFalse);
+      test('releases only the exposure without autofocus', () async {
+        DivineCameraPlatform.instance = _NoFocusSupportMock();
+        await DivineCamera.instance.initialize();
+        const settings = CameraPictureSettings(
+          isExposureLocked: true,
+          manualFocus: CameraManualFocus(position: 0.3),
+        );
+        await DivineCamera.instance.setPictureSettings(settings);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualFocus: CameraManualFocus(position: 0.3),
+          ),
+        );
+      });
+
+      test('returns false when neither focus nor exposure can be '
+          'metered', () async {
+        final noMeteringMock = _NoMeteringSupportMock();
+        DivineCameraPlatform.instance = noMeteringMock;
+        await DivineCamera.instance.initialize();
+
+        final result = await DivineCamera.instance.setFocusPoint(
+          const Offset(0.5, 0.5),
+        );
+
+        expect(result, isFalse);
+        expect(noMeteringMock.capturedFocusPoint, isNull);
+      });
     });
 
     test('setExposurePoint returns false when not supported', () async {
@@ -2357,49 +3000,6 @@ void main() {
     });
   });
 
-  group(AudioDevice, () {
-    test('fromMap creates instance from platform map', () {
-      final device = AudioDevice.fromMap(const <dynamic, dynamic>{
-        'id': 'mic-1',
-        'name': 'Built-in Microphone',
-      });
-
-      expect(device.id, equals('mic-1'));
-      expect(device.name, equals('Built-in Microphone'));
-    });
-
-    test('toString returns formatted string', () {
-      const device = AudioDevice(id: 'mic-1', name: 'Built-in Microphone');
-
-      expect(
-        device.toString(),
-        equals('AudioDevice(id: mic-1, name: Built-in Microphone)'),
-      );
-    });
-
-    test('equality is based on id', () {
-      const deviceA = AudioDevice(id: 'mic-1', name: 'Mic A');
-      const deviceB = AudioDevice(id: 'mic-1', name: 'Mic B');
-      const deviceC = AudioDevice(id: 'mic-2', name: 'Mic A');
-
-      expect(deviceA, equals(deviceB));
-      expect(deviceA, isNot(equals(deviceC)));
-    });
-
-    test('hashCode is based on id', () {
-      const deviceA = AudioDevice(id: 'mic-1', name: 'Mic A');
-      const deviceB = AudioDevice(id: 'mic-1', name: 'Mic B');
-
-      expect(deviceA.hashCode, equals(deviceB.hashCode));
-    });
-
-    test('is not equal to non-AudioDevice object', () {
-      const device = AudioDevice(id: 'mic-1', name: 'Mic A');
-
-      expect(device, isNot(equals('mic-1')));
-    });
-  });
-
   // MethodChannelDivineCamera Tests
   _runMethodChannelTests();
 }
@@ -2445,10 +3045,27 @@ class _NoFocusSupportMock extends MockDivineCameraPlatform {
     DivineVideoStabilizationMode videoStabilizationMode =
         DivineVideoStabilizationMode.off,
   }) async {
-    return const CameraState(
+    return _state = const CameraState(
       isInitialized: true,
       isExposurePointSupported: true,
     );
+  }
+}
+
+/// Mock that supports neither a focus nor an exposure point
+class _NoMeteringSupportMock extends MockDivineCameraPlatform {
+  @override
+  Future<CameraState> initializeCamera({
+    DivineCameraLens lens = DivineCameraLens.back,
+    DivineVideoQuality videoQuality = DivineVideoQuality.fhd,
+    bool enableScreenFlash = true,
+    bool mirrorFrontCameraOutput = false,
+    bool enableAutoLensSwitch = false,
+    bool preferUnprocessedAudio = false,
+    DivineVideoStabilizationMode videoStabilizationMode =
+        DivineVideoStabilizationMode.off,
+  }) async {
+    return const CameraState(isInitialized: true);
   }
 }
 
@@ -2564,6 +3181,44 @@ void _runMethodChannelTests() {
       expect(capturedCalls.first.arguments, {'enabled': false});
     });
 
+    test('updateRemoteRecorderState sends the recorder state', () async {
+      await methodChannelImpl.updateRemoteRecorderState(
+        RemoteRecorderState(
+          recorded: const Duration(milliseconds: 3900),
+          activeTakeStartedAt: DateTime.fromMillisecondsSinceEpoch(1700),
+          budget: const Duration(milliseconds: 6300),
+          modeName: 'Capture',
+          isShutterActive: true,
+          isShutterEnabled: false,
+          stillShutterCount: 3,
+        ),
+      );
+
+      expect(capturedCalls, hasLength(1));
+      expect(capturedCalls.first.method, 'updateRemoteRecorderState');
+      expect(capturedCalls.first.arguments, {
+        'recordedMs': 3900,
+        'activeTakeStartedAtMs': 1700,
+        'budgetMs': 6300,
+        'modeName': 'Capture',
+        'shutterActive': true,
+        'shutterEnabled': false,
+        'stillShutterCount': 3,
+        'stateId': 1,
+      });
+    });
+
+    test(
+      'updateRemoteRecorderState sends null for a closed recorder',
+      () async {
+        await methodChannelImpl.updateRemoteRecorderState(null);
+
+        expect(capturedCalls, hasLength(1));
+        expect(capturedCalls.first.method, 'updateRemoteRecorderState');
+        expect(capturedCalls.first.arguments, isNull);
+      },
+    );
+
     test('setVolumeKeysEnabled invokes method channel', () async {
       final result = await methodChannelImpl.setVolumeKeysEnabled(
         enabled: true,
@@ -2582,46 +3237,6 @@ void _runMethodChannelTests() {
 
       expect(result, isTrue);
       expect(capturedCalls.first.arguments, {'enabled': false});
-    });
-
-    group('listAudioDevices', () {
-      test('returns parsed devices from method channel', () async {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(methodChannelImpl.methodChannel, (
-              methodCall,
-            ) async {
-              capturedCalls.add(methodCall);
-              if (methodCall.method == 'listAudioDevices') {
-                return <Map<dynamic, dynamic>>[
-                  {'id': 'mic-1', 'name': 'Built-in Microphone'},
-                  {'id': 'mic-2', 'name': 'External Mic'},
-                ];
-              }
-              return null;
-            });
-
-        final devices = await methodChannelImpl.listAudioDevices();
-
-        expect(devices, hasLength(2));
-        expect(devices.first.id, equals('mic-1'));
-        expect(devices.first.name, equals('Built-in Microphone'));
-        expect(devices.last.id, equals('mic-2'));
-        expect(devices.last.name, equals('External Mic'));
-      });
-
-      test('returns empty list when platform returns null', () async {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(methodChannelImpl.methodChannel, (
-              methodCall,
-            ) async {
-              capturedCalls.add(methodCall);
-              return null;
-            });
-
-        final devices = await methodChannelImpl.listAudioDevices();
-
-        expect(devices, isEmpty);
-      });
     });
 
     group('handleMethodCall', () {
@@ -2647,6 +3262,76 @@ void _runMethodChannelTests() {
         );
 
         expect(receivedTrigger, equals(RemoteRecordTrigger.volumeDown));
+      });
+
+      group('a watch press', () {
+        const recorder = RemoteRecorderState(
+          recorded: Duration.zero,
+          budget: Duration(seconds: 6),
+          modeName: 'Capture',
+          isShutterActive: true,
+        );
+
+        Future<void> press(String trigger, int? stateId) {
+          const codec = StandardMethodCodec();
+          return TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                'divine_camera',
+                codec.encodeMethodCall(
+                  MethodCall('onRemoteRecordTrigger', {
+                    'trigger': trigger,
+                    'stateId': stateId,
+                  }),
+                ),
+                (_) {},
+              );
+        }
+
+        test('made on the state last sent is passed on', () async {
+          final triggers = <RemoteRecordTrigger>[];
+          methodChannelImpl.onRemoteRecordTrigger = triggers.add;
+          await methodChannelImpl.updateRemoteRecorderState(recorder);
+          final stateId =
+              (capturedCalls.single.arguments as Map)['stateId'] as int;
+
+          await press('watchStop', stateId);
+
+          expect(triggers, equals([RemoteRecordTrigger.watchStop]));
+        });
+
+        // Native accepted the press before it heard of the recorder's next
+        // take: a Stop shown for one take must not stop the next.
+        test('made on a state since replaced is dropped', () async {
+          final triggers = <RemoteRecordTrigger>[];
+          methodChannelImpl.onRemoteRecordTrigger = triggers.add;
+          await methodChannelImpl.updateRemoteRecorderState(recorder);
+          final firstTake =
+              (capturedCalls.single.arguments as Map)['stateId'] as int;
+          await methodChannelImpl.updateRemoteRecorderState(
+            const RemoteRecorderState(
+              recorded: Duration(seconds: 2),
+              budget: Duration(seconds: 6),
+              modeName: 'Capture',
+              isShutterActive: true,
+            ),
+          );
+
+          await press('watchStop', firstTake);
+
+          expect(triggers, isEmpty);
+        });
+
+        test('made on a closed recorder is dropped', () async {
+          final triggers = <RemoteRecordTrigger>[];
+          methodChannelImpl.onRemoteRecordTrigger = triggers.add;
+          await methodChannelImpl.updateRemoteRecorderState(null);
+
+          await press('watchStart', null);
+
+          expect(triggers, isEmpty);
+        });
       });
 
       test('handles onRemoteRecordTrigger with null callback', () async {

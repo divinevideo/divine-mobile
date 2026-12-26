@@ -21,7 +21,7 @@ part 'auth_routes.g.dart';
 /// The sign-in screens.
 ///
 /// The redirect gate decides who may reach them: it compares these paths and
-/// reads the `email` key on sign-in, so a change to either changes who is let
+/// reads recovery context on sign-in, so a change to either changes who is let
 /// through.
 List<RouteBase> authRoutes() => $appRoutes;
 
@@ -58,7 +58,10 @@ class WelcomeRouteData extends GoRouteData with $WelcomeRouteData {
   @override
   Widget build(BuildContext context, GoRouterState state) {
     _captureProductAnalyticsUtm(context, state);
-    return WelcomeScreen(initialSelectedPubkeyHex: selectedPubkey);
+    return WelcomeScreen(
+      initialSelectedPubkeyHex: selectedPubkey,
+      guestEntry: state.uri.toString() == WelcomeScreen.guestEntryPath,
+    );
   }
 }
 
@@ -76,7 +79,13 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   const LoginOptionsRouteData({
     @TypedQueryParameter(name: AuthQueryParameters.email) this.email,
     @TypedQueryParameter(name: AuthQueryParameters.error) this.error,
+    @TypedQueryParameter(name: AuthQueryParameters.recovery) this.recovery,
+    @TypedQueryParameter(name: AuthQueryParameters.method) this.method,
   });
+
+  const LoginOptionsRouteData.nostr() : this(method: _nostrMethod);
+
+  static const _nostrMethod = 'nostr';
 
   /// An email to prefill, from create-account recovery.
   ///
@@ -88,9 +97,25 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   /// A message to show above the form, from create-account recovery.
   final String? error;
 
+  /// Opens anonymous account recovery without carrying an email in the URL.
+  /// Only `true` signals recovery; other values leave normal sign-in intact.
+  final String? recovery;
+
+  /// Optional presentation for a specific sign-in method.
+  final String? method;
+
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      LoginOptionsScreen(initialEmail: email, initialError: error);
+  Widget build(BuildContext context, GoRouterState state) => LoginOptionsScreen(
+    initialEmail: email,
+    initialError: error,
+    // Keep the email form available when a recovery link prefills it or
+    // depends on the anonymous account recovery route.
+    nostrOnly:
+        method == _nostrMethod &&
+        email == null &&
+        error == null &&
+        recovery == null,
+  );
 }
 
 /// The password-reset form a reset link lands on.
@@ -162,7 +187,9 @@ class ResetPasswordDeepLinkRouteData extends GoRouteData
 /// Email verification, in two modes:
 /// - token mode, from a deep link: `/verify-email?token=xyz`
 /// - polling mode, after registration:
-///   `/verify-email?deviceCode=abc&verifier=def&email=user@example.com`
+///   `/verify-email?deviceCode=abc&verifier=def&email=user@example.com`,
+///   which the screen polls only when the codes are the ones this device
+///   saved when it registered
 @TypedGoRoute<EmailVerificationRouteData>(
   path: EmailVerificationScreen.path,
   name: EmailVerificationScreen.routeName,
@@ -170,6 +197,7 @@ class ResetPasswordDeepLinkRouteData extends GoRouteData
 class EmailVerificationRouteData extends GoRouteData
     with $EmailVerificationRouteData {
   const EmailVerificationRouteData({
+    @TypedQueryParameter(name: AuthQueryParameters.attempt) this.attempt,
     @TypedQueryParameter(name: AuthQueryParameters.token) this.token,
     @TypedQueryParameter(name: AuthQueryParameters.deviceCode) this.deviceCode,
     @TypedQueryParameter(name: AuthQueryParameters.verifier) this.verifier,
@@ -178,6 +206,7 @@ class EmailVerificationRouteData extends GoRouteData
   });
 
   final String? token;
+  final String? attempt;
   final String? deviceCode;
   final String? verifier;
   final String? email;
@@ -189,6 +218,7 @@ class EmailVerificationRouteData extends GoRouteData
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       EmailVerificationScreen(
+        attemptId: attempt,
         token: token,
         deviceCode: deviceCode,
         verifier: verifier,

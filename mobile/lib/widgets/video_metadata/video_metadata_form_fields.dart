@@ -1,10 +1,13 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_audio_sharing_section.dart';
@@ -16,6 +19,7 @@ import 'package:openvine/widgets/video_metadata/video_metadata_expiration_select
 import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_limit_warning_banner.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_schedule_selector.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_video_reuse_toggle.dart';
 import 'package:publishing_suggestions/publishing_suggestions.dart';
@@ -27,12 +31,13 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
     this.enableTags = true,
     this.enableExpiration = true,
     this.enableSchedule = true,
+    this.enableSeries = true,
     this.enableContentWarning = true,
     this.enableCollaborators = true,
     this.enableInspiredBy = true,
     this.enableAudioReuse = true,
     this.enableVideoReply = true,
-    this.enableCaptionMentionAutocomplete = true,
+    this.seriesPartIndex = 0,
   });
 
   final bool enableIdeas;
@@ -40,14 +45,23 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableExpiration;
 
   /// Whether the "Post time" tile is offered. Off when editing a published
-  /// video; a video reply hides it too.
+  /// video; replies, Together posts and 60s recordings hide it too.
   final bool enableSchedule;
+
+  /// Whether the "Series" tile is offered, behind [canPostIntoSeriesProvider].
+  /// Off when editing a published video; replies and Together posts hide it
+  /// too (#8105).
+  final bool enableSeries;
   final bool enableContentWarning;
   final bool enableCollaborators;
   final bool enableInspiredBy;
   final bool enableAudioReuse;
   final bool enableVideoReply;
-  final bool enableCaptionMentionAutocomplete;
+
+  /// The part of a 60s recording whose title and description the form
+  /// edits. Every part after the first has its own, shown over the first
+  /// part's as a hint; the other fields apply to the whole series.
+  final int seriesPartIndex;
 
   @override
   ConsumerState<VideoMetadataFormFields> createState() =>
@@ -61,15 +75,51 @@ class _VideoMetadataFormFieldsState
   final _titleFocusNode = FocusNode();
   final _descriptionFocusNode = FocusNode();
 
+  bool get _editsLaterPart => widget.seriesPartIndex > 0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final editorState = ref.read(videoEditorProvider);
+      _fillTextFields();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoMetadataFormFields oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seriesPartIndex != widget.seriesPartIndex) {
+      _fillTextFields();
+    }
+  }
+
+  /// Shows the title and description of the part the form edits.
+  void _fillTextFields() {
+    final editorState = ref.read(videoEditorProvider);
+    if (_editsLaterPart) {
+      final part = editorState.seriesParts[widget.seriesPartIndex];
+      _titleController.text = part?.title ?? '';
+      _descriptionController.text = part?.description ?? '';
+    } else {
       _titleController.text = editorState.title;
       _descriptionController.text = editorState.description;
-    });
+    }
+  }
+
+  void _onTitleChanged(String value) {
+    final notifier = ref.read(videoEditorProvider.notifier);
+    if (_editsLaterPart) {
+      notifier.updateSeriesPart(widget.seriesPartIndex, title: value);
+    } else {
+      notifier.updateMetadata(title: value);
+    }
+  }
+
+  void _onLaterPartDescriptionChanged(String value) {
+    ref
+        .read(videoEditorProvider.notifier)
+        .updateSeriesPart(widget.seriesPartIndex, description: value);
   }
 
   @override
@@ -86,9 +136,26 @@ class _VideoMetadataFormFieldsState
     final notifier = ref.read(videoEditorProvider.notifier);
     final changeTitle = field != IdeaField.description;
     final changeDescription = field != IdeaField.title;
+    final nextTitle = changeTitle ? idea.title : null;
+    final nextDescription = changeDescription ? idea.description : null;
+    if (!notifier.fitsMetadataLimit(
+      title: nextTitle,
+      description: nextDescription,
+      tags: before.tags,
+    )) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.videoMetadataLimitReachedWarning,
+            error: true,
+          ),
+        );
+      return;
+    }
     notifier.updateMetadata(
-      title: changeTitle ? idea.title : null,
-      description: changeDescription ? idea.description : null,
+      title: nextTitle,
+      description: nextDescription,
       tags: before.tags,
     );
     final applied = ref.read(videoEditorProvider);
@@ -114,6 +181,8 @@ class _VideoMetadataFormFieldsState
           if (restoreDescription) {
             notifier.restoreIdeasMentions(before.captionMentions);
           }
+          // Undo belongs to episode one, but the form may have switched.
+          if (_editsLaterPart) return;
           final restored = ref.read(videoEditorProvider);
           if (restoreTitle) _titleController.text = restored.title;
           if (restoreDescription) {
@@ -134,13 +203,38 @@ class _VideoMetadataFormFieldsState
     );
     // Gated here rather than with FeatureFlagWidget: an empty child would
     // still take a `spacing` gap and double the space above the tags.
+    // Ideas fill in the post's own text, which is the first part's.
     final showIdeas =
         widget.enableIdeas &&
+        !_editsLaterPart &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.publishingIdeas));
     // Gated for the same reason: most posts credit nobody else.
     final showClipCredits = VideoMetadataClipCredits.creditedCreators(
       ref,
     ).isNotEmpty;
+    final isReply = ref.watch(videoReplyContextProvider) != null;
+    // Gated for the same reason: replies and Together posts have no post
+    // time, since they are delivered to their thread or room when published.
+    // They are not episodes of a series either.
+    final isStandalonePost =
+        !isReply && ref.watch(collabRoomPostProvider) == null;
+    // The episodes of a 60s recording go out one after the other right away,
+    // so it is never offered a post time. One its draft already holds stays
+    // visible so it can be cleared: publishing refuses the pair.
+    final postsAsSeries = ref.watch(
+      clipManagerProvider.select((state) => state.postsAsSeries),
+    );
+    final hasPostTime = ref.watch(
+      videoEditorProvider.select((state) => state.scheduledAt != null),
+    );
+    final showSchedule =
+        widget.enableSchedule &&
+        isStandalonePost &&
+        (hasPostTime || !postsAsSeries);
+    final showSeries =
+        widget.enableSeries &&
+        isStandalonePost &&
+        ref.watch(canPostIntoSeriesProvider);
 
     return Padding(
       padding: const .symmetric(horizontal: 16),
@@ -161,11 +255,7 @@ class _VideoMetadataFormFieldsState
               primaryWhenFilled: true,
               minLines: 1,
               maxLines: 5,
-              onChanged: (value) {
-                ref
-                    .read(videoEditorProvider.notifier)
-                    .updateMetadata(title: value);
-              },
+              onChanged: _onTitleChanged,
               onSubmitted: (_) => _descriptionFocusNode.requestFocus(),
             ),
           ),
@@ -175,12 +265,20 @@ class _VideoMetadataFormFieldsState
             child: VideoMetadataCaptionField(
               controller: _descriptionController,
               focusNode: _descriptionFocusNode,
-              enableMentionAutocomplete:
-                  widget.enableCaptionMentionAutocomplete,
+              onSeriesPartChanged: _editsLaterPart
+                  ? _onLaterPartDescriptionChanged
+                  : null,
             ),
           ),
 
           if (showIdeas) PublishingIdeas(onApply: _applyIdea),
+
+          if (showSeries)
+            _InputWrapper(
+              child: VideoMetadataSeriesSelector(
+                seriesPartIndex: widget.seriesPartIndex,
+              ),
+            ),
 
           if (widget.enableTags)
             const _InputWrapper(child: VideoMetadataTagsSelector()),
@@ -188,8 +286,8 @@ class _VideoMetadataFormFieldsState
           if (widget.enableExpiration)
             const _InputWrapper(child: VideoMetadataExpirationSelector()),
 
-          if (widget.enableSchedule)
-            const _InputWrapper(child: _ScheduleSelectorGate()),
+          if (showSchedule)
+            const _InputWrapper(child: VideoMetadataScheduleSelector()),
 
           if (widget.enableCollaborators)
             const _InputWrapper(child: VideoMetadataCollaboratorsInput()),
@@ -208,7 +306,7 @@ class _VideoMetadataFormFieldsState
 
           const _InputWrapper(child: VideoMetadataVideoReuseToggle()),
 
-          if (widget.enableVideoReply)
+          if (widget.enableVideoReply && isReply)
             const _InputWrapper(child: _VideoReplyVisibilityToggle()),
 
           const SizedBox(height: 48),
@@ -218,28 +316,11 @@ class _VideoMetadataFormFieldsState
   }
 }
 
-/// Shows the "Post time" tile unless the recording is a video reply — a
-/// reply belongs to its thread now, and scheduled replies are out of scope
-/// (#3538).
-class _ScheduleSelectorGate extends ConsumerWidget {
-  const _ScheduleSelectorGate();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final replyContext = ref.watch(videoReplyContextProvider);
-    if (replyContext != null) return const SizedBox.shrink();
-    return const VideoMetadataScheduleSelector();
-  }
-}
-
 class _VideoReplyVisibilityToggle extends ConsumerWidget {
   const _VideoReplyVisibilityToggle();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final replyContext = ref.watch(videoReplyContextProvider);
-    if (replyContext == null) return const SizedBox.shrink();
-
     final shareReplyToFeed = ref.watch(
       videoEditorProvider.select((state) => state.shareReplyToFeed),
     );

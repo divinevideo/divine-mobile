@@ -10,6 +10,21 @@ class AppLocalizationsAm extends AppLocalizations {
   AppLocalizationsAm([String locale = 'am']) : super(locale);
 
   @override
+  String dmNotificationSwitchAccountPrompt(String account) {
+    return 'ይህን መልዕክት ለመክፈት ወደ $account ይቀየር?';
+  }
+
+  @override
+  String get notificationSettingsDirectMessages => 'የግል መልዕክቶች';
+
+  @override
+  String get notificationSettingsDirectMessagesSubtitle =>
+      'የላኪውን ስም ወይም መልዕክቱን ሳያሳዩ የግል ማሳወቂያ ያሳዩ።';
+
+  @override
+  String get dmNotificationMessageUnavailable => 'ይህ መልዕክት አይገኝም።';
+
+  @override
   String get devOptionsClipRecovery => 'የክሊፕ መልሶ ማግኛ';
 
   @override
@@ -315,11 +330,25 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get privacySettingsShareUsageSubtitle =>
-      'ሰዎች በእውነት ምን እንደሚጠቀሙ እንድናይ ይረዳናል። ካጠፉት በዚህ መሣሪያ ላይ የተሰለፈው ውሂብ ይሰረዛል።';
+      'ሰዎች በእውነት ምን እንደሚጠቀሙ እንድናይ ይረዳናል። ካጠፉት በዚህ መሣሪያ ላይ የተሰለፈው ውሂብ ይሰረዛል። ስህተቶችን ለማስተካከል የብልሽት ሪፖርቶች አሁንም ይላካሉ።';
 
   @override
   String get privacySettingsSaveFailed =>
       'ይህን ማስቀመጥ አልቻልንም። የአጠቃቀም መረጃ ለጊዜው ጠፍቶ ይቆያል።';
+
+  @override
+  String get privacySettingsMessagesSection => 'መልእክቶች';
+
+  @override
+  String get privacySettingsTypingIndicators => 'የመተየብ አመልካቾች';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'አንድ ሰው ወደ እርስዎ ሲተይብ ይመልከቱ። ዝማኔ Divine ይህን እንዲያጋራ ሲፈቅድ፣ እርስዎ ሲተይቡም እነሱ ያያሉ።';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'ይህን ማስቀመጥ አልቻልንም። የመተየብ አመልካቾች እንደነበሩ ይቆያሉ።';
 
   @override
   String get generalSettingsSectionIntegrations => 'ውህደቶች';
@@ -477,22 +506,6 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get contentPreferencesAudioInputDevice => 'የድምጽ ግቤት መሣሪያ';
-
-  @override
-  String get contentPreferencesAutoRecommended => 'ራስ-ሰር (የሚመከር)';
-
-  @override
-  String get contentPreferencesAutoSelectsBest =>
-      'በጣም ጥሩውን ማይክሮፎን በራስ-ሰር ይመርጣል';
-
-  @override
-  String get contentPreferencesSelectAudioInput => 'የድምጽ ግቤትን ይምረጡ';
-
-  @override
-  String get contentPreferencesUnknownMicrophone => 'ያልታወቀ ማይክሮፎን';
-
-  @override
   String get contentFiltersAdultContent => 'የአዋቂዎች ይዘት';
 
   @override
@@ -505,10 +518,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get contentFiltersOther => 'ሌላ';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'የአዋቂዎች ይዘት ማጣሪያዎችን ለመክፈት በደህንነት እና ግላዊነት ቅንብሮች ውስጥ እድሜዎን ያረጋግጡ';
-
-  @override
   String get contentFiltersShow => 'አሳይ';
 
   @override
@@ -516,6 +525,26 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'አጣራ';
+
+  @override
+  String get contentFiltersShowDescription => 'እንደተለመደው ይጫወታል';
+
+  @override
+  String get contentFiltersWarnDescription => 'አስቀድሞ ይጠይቃል';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'በጭራሽ አይታይም';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ';
+
+  @override
+  String get contentFiltersAgeGateBody => 'ይህ የቁልፍ ምልክት ያላቸውን ማጣሪያዎች ይከፍታል።';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage ይክፈቱ';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'ይህ መለያ አይገኝም';
@@ -618,6 +647,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileCollaboratorInviteRetryingAction => 'እንደገና በመሞከር ላይ';
+
+  @override
+  String get profileSaveFailedTitle => 'የመገለጫ ለውጦችዎ አልተላኩም';
+
+  @override
+  String get profileSaveFailedDetail => 'አስቀምጠናቸዋል። አሁን ለመላክ እንደገና ይሞክሩ።';
+
+  @override
+  String get profileSaveRetryAction => 'እንደገና ይሞክሩ';
+
+  @override
+  String get profileSaveRetryingAction => 'እንደገና በመሞከር ላይ';
 
   @override
   String get profileCollaboratorInviteRetryUnavailable =>
@@ -728,6 +769,26 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'ባጅ ስጥ';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ከ$days ቀናት በፊት',
+      one: 'ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ትናንት',
+      zero: 'ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ዛሬ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'ለ$displayName ባጅ ስጥ';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayNameን ወደ ዝርዝር ጨምር';
   }
@@ -813,6 +874,21 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => 'እስካሁን ምንም ቪዲዮዎች የሉም';
+
+  @override
+  String get profileVideoSearchLabel => 'ቪዲዮዎችን ፈልግ';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'ቪዲዮዎችዎን ይፈልጉ';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'የ$nameን ቪዲዮዎች ይፈልጉ';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'ማንኛውንም ቪዲዮ በርዕሱ፣ በመግለጫው ወይም በሃሽታጎቹ ያግኙ።';
 
   @override
   String get profileNoVideosOwnSubtitle =>
@@ -1064,7 +1140,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'ፊደላትን፣ ቁጥሮችን ወይም ሀሰረ መስመሮችን ተጠቀም። የተጠቃሚ ስምህ የdivine.video አድራሻ ይሆናል። ለክፍተቶች ወይም ምልክቶች የማሳያ ስምህን ተጠቀም።';
+      'a-z ፊደላትን፣ ቁጥሮችን እና ሰረዞችን (-) ብቻ ይጠቀሙ፦ ይህ የድር አድራሻዎ ይሆናል፣ yourname.divine.video። ክፍተቶችን እና ምልክቶችን በ\"የማሳያ ስም\" ውስጥ መጠቀም ይቻላል።';
 
   @override
   String get profileSetupSaveButton => 'አስቀምጥ';
@@ -1196,7 +1272,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'ፊደሎች፣ ቁጥሮች እና ሰረዞች ብቻ ይፈቀዳሉ።';
+      'a-z ፊደላት፣ ቁጥሮች እና ሰረዞች (-) ብቻ ይፈቀዳሉ።';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1244,6 +1320,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'የራስህን NIP-05 አድራሻ ተጠቀም';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'እንደ you@yourdomain.com ያለ፣ ወደ Nostr መለያዎ የሚያመራ ስም። የራስዎ ጎራ የለዎትም? ይህን ይዝለሉት፦ የdivine.video የተጠቃሚ ስምዎ ቀድሞውኑ ያገለግላል።';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 አድራሻ';
@@ -1327,7 +1407,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get nostrInfoNsecWarning => 'ሁልጊዜ በሚስጥር ይያዙት!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr የተጠቃሚ ስም፡-';
+  String get nostrInfoUsernameLabel => 'Nostr የተጠቃሚ ስም (የNIP-05 አድራሻ)፡-';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1367,7 +1447,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get exploreTabClassics => 'ክላሲኮች';
 
   @override
+  String get exploreTabLatest => 'የቅርብ ጊዜ';
+
+  @override
   String get exploreTabNew => 'አዲስ';
+
+  @override
+  String get exploreTabNewDiviners => 'አዲስ Diviners';
 
   @override
   String get exploreTabPopular => 'ታዋቂ';
@@ -1416,17 +1502,6 @@ class AppLocalizationsAm extends AppLocalizations {
       locale: localeName,
       other: '$count አዳዲስ ቪዲዮዎች',
       one: '$count አዲስ ቪዲዮ',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count አዳዲስ ቪዲዮዎች ጫን',
-      one: '$count አዲስ ቪዲዮ ጫን',
     );
     return '$_temp0';
   }
@@ -1650,9 +1725,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get communitySuggestAlready => 'ይህንን ጥቆማ አድርገዋል';
 
   @override
-  String get communitySuggestActionLabel => 'መድብ';
-
-  @override
   String get videoErrorNotFound => 'ቪዲዮ አልተገኘም።';
 
   @override
@@ -1719,6 +1791,16 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoDetailNotFoundBody =>
       'ተሰርዞ ሊሆን ይችላል፣ ከአቅም ውጭ ሊሆን ይችላል፣ ወይም በቅንብሮችህ ተደብቆ ሊሆን ይችላል።';
+
+  @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
 
   @override
   String get databaseCorruptionTitle => 'የአካባቢዎ ውሂብ ተበላሽቷል';
@@ -1794,51 +1876,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareVideoLabel => 'ቪዲዮ አጋራ';
 
   @override
-  String sharePostSharedWith(String recipientName) {
-    return 'ልጥፍ ለ$recipientName ተጋርቷል።';
-  }
-
-  @override
-  String sharePostSharedWithCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ልጥፍ ለ$count ሰዎች ተጋርቷል።',
-      one: 'ልጥፍ ለ$count ሰው ተጋርቷል።',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String shareStillTryingToSendTo(String recipientName) {
-    return 'ለ$recipientName ለመላክ አሁንም እየሞከርን ነው';
-  }
-
-  @override
-  String shareStillTryingToSendToCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ለ$count ሰዎች ለመላክ አሁንም እየሞከርን ነው',
-      one: 'ለ$count ሰው ለመላክ አሁንም እየሞከርን ነው',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String shareCouldNotSendTo(String recipientName) {
     return 'ለ$recipientName መላክ አልተቻለም';
-  }
-
-  @override
-  String shareCouldNotSendToCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ለ$count ሰዎች መላክ አልተቻለም',
-      one: 'ለ$count ሰው መላክ አልተቻለም',
-    );
-    return '$_temp0';
   }
 
   @override
@@ -1873,12 +1912,33 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareFindPeopleMultiline => 'አግኝ\nሰዎች';
 
   @override
+  String get shareDeliveryFailed => 'መላክ ገና አልተቻለም';
+
+  @override
+  String shareDeliveryHeld(String name) {
+    return '$name ሊደረስበት ሲችል ይላካል';
+  }
+
+  @override
+  String shareDeliveryForRecipient(String name, String status) {
+    return '$name — $status';
+  }
+
+  @override
   String get shareSent => 'ተልኳል።';
 
   @override
   String shareSelectedRecipientAnnouncement(String name) {
     return '$name ተመርጧል';
   }
+
+  @override
+  String shareRecipientSendTo(String name) {
+    return 'ወደ $name ላክ';
+  }
+
+  @override
+  String get shareRecipientGestureHint => 'ለመላክ ይንኩ። መልእክት ለመጨመር ተጭነው ይያዙ።';
 
   @override
   String get shareMessageHint => 'አማራጭ መልእክት አክል...';
@@ -1896,9 +1956,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoActionLikeLabel => 'እንደ';
 
   @override
-  String get videoActionReplyLabel => 'መልስ';
-
-  @override
   String get videoActionRepostLabel => 'እንደገና ይለጥፉ';
 
   @override
@@ -1911,7 +1968,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoActionReport => 'ቪዲዮውን ሪፖርት አድርግ';
 
   @override
-  String get videoActionEditLabel => 'አርትዕ';
+  String get videoActionSave => 'ቪዲዮውን አስቀምጥ';
 
   @override
   String get videoActionEdit => 'ቪዲዮውን አርትዕ';
@@ -2005,6 +2062,16 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'የፕሌይሊስት ተለጣፊ፣ $title ይከፍታል';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'የቻሌንጅ ተለጣፊ፣ $title ይከፍታል';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'የመጥቀሻ ተለጣፊ፣ መገለጫውን ይከፍታል';
 
   @override
@@ -2026,6 +2093,16 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'የምላሽ ተለጣፊ፣ ይህ ቪዲዮ የሚመልሰውን ይከፍታል';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'የቡድን ተለጣፊ፣ በዚህ ቪዲዮ ውስጥ ያሉትን ያሳያል';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'በዚህ ቪዲዮ ውስጥ';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'እዚህ የሚታይ ሰው የለም።';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2055,6 +2132,49 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'ጊዜው ደርሷል! ያስቀመጡት የኋሊት ቆጠራ አሁን አልቋል።';
+
+  @override
+  String get videoStickerRsvpButton => 'እገኛለሁ';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'ተመዝግበዋል';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ተሳታፊዎች',
+      one: '$count ተሳታፊ',
+      zero: 'ቀድመው ይመዝገቡ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count ተሳታፊዎች';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'እገኛለሁ፦ $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'እንደሚገኙ ለማሳወቅ ይግቡ።';
+
+  @override
+  String get videoStickerRsvpUnavailable => 'ዝግጅቶችን መቀላቀል ለመለያዎ አይገኝም።';
+
+  @override
+  String get videoStickerRsvpFailed => 'አልደረሰም። እንደገና ይሞክሩ።';
+
+  @override
+  String get videoStickerRsvpJoined => 'ተመዝግበዋል! ሲጀምር እናስታውስዎታለን።';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'አሁን እየጀመረ ነው። እንደሚገኙ አሳውቀዋል።';
 
   @override
   String get videoStickerQuizRightAnswer => 'ትክክለኛ መልስ';
@@ -2096,6 +2216,338 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoStickerAddYoursButton => 'የእርስዎ ተራ';
+
+  @override
+  String get videoStickerAddYoursWatchSeries => 'ተከታታዩን ይመልከቱ';
+
+  @override
+  String videoStickerAddYoursWatchSeriesSemanticLabel(String prompt) {
+    return 'ተከታታዩን ይመልከቱ፦ $prompt';
+  }
+
+  @override
+  String videoSeriesChipEpisode(String episode, String total) {
+    return 'ክፍል $episode ከ$total';
+  }
+
+  @override
+  String videoSeriesChipSemanticLabel(
+    String seriesName,
+    String episode,
+    String total,
+  ) {
+    return 'ተከታታይ $seriesName፣ ክፍል $episode ከ$total';
+  }
+
+  @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'ክፍል $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'ክፍል $episode';
+  }
+
+  @override
+  String get seriesStripLabel => 'ክፍሎች';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ክፍል $episode፣ የታየ';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ክፍል $episode፣ እየተጫወተ ነው';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ክፍል $episode፣ ገና ያልታየ';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ክፍል $episode፣ አዲስ';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ክፍል $episode፣ አይገኝም';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ክፍሎች',
+      one: '$formatted ክፍል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'የተከታታዩ ገጽ';
+
+  @override
+  String get seriesSheetPlaying => 'እየተጫወተ ነው';
+
+  @override
+  String get seriesSheetNew => 'አዲስ';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ከክፍል $episode ይጀምራሉ?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ከክፍል $first ይጀምሩ';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ክፍል $episode ሲወጣ ማሳወቂያ ያግኙ';
+  }
+
+  @override
+  String get seriesNotifyBellSubscribed => 'አዲስ ክፍሎች ሲወጡ እናሳውቅዎታለን።';
+
+  @override
+  String get seriesShelfTitle => 'ተከታታዮች';
+
+  @override
+  String get seriesShelfSeeAll => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'እስከ ክፍል $episode ከ$total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'እስካሁን ተከታታይ የለም';
+
+  @override
+  String get exploreTabSeries => 'ተከታታዮች';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'እስካሁን ተከታታይ የለም';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'ፈጣሪዎች ክፍሎችን መለጠፍ ሲጀምሩ ተከታታዮቻቸው እዚህ ይታያሉ።';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'ተከታታዮችን መጫን አልተቻለም';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesDiscoveryRetry => 'እንደገና ይሞክሩ';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'ተከታታዮችን በመጫን ላይ';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'ክፍል $episode፣ ቀጣይ';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
+  String get videoSeriesNotCreated =>
+      'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get videoSeriesPartTooShort =>
+      'ከመለጠፍዎ በፊት እያንዳንዱ ክፍል ቢያንስ ግማሽ ሰከንድ እንዲቆይ ያድርጉ።';
+
+  @override
+  String get videoSeriesScheduled =>
+      'የ60s ተከታታይ ወዲያውኑ ይለጠፋል፣ ስለዚህ የመለጠፊያ ሰዓት ሊኖረው አይችልም። የመለጠፊያ ሰዓቱን ወደ «አሁን» ይቀይሩት።';
+
+  @override
+  String get videoMetadataSeriesLabel => 'ተከታታይ';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'ተከታታይ ይምረጡ';
+
+  @override
+  String get videoMetadataSeriesNone => 'ምንም';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · እንደ ክፍል $episode ይለጠፋል';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'ስም የሌለው ተከታታይ';
+
+  @override
+  String get videoSeriesPickerTitle => 'ወደ ተከታታይ ያክሉ';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክፍሎች',
+      one: '$count ክፍል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'ይህ ቪዲዮ ክፍል $episode ይሆናል';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'ክፍል $episode ይሆናል';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'ተከታታይ የለም';
+
+  @override
+  String get seriesAddEpisodesAction => 'ክፍሎችን ያክሉ';
+
+  @override
+  String get seriesAddEpisodesHint => 'ቪዲዮዎቹን እንዲጫወቱ በሚፈልጉት ቅደም ተከተል ይንኩ።';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክፍሎች ያክሉ',
+      one: '$count ክፍል ያክሉ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክፍሎች ታክለዋል',
+      one: '$count ክፍል ታክሏል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቪዲዮዎችን ማከል አልተቻለም። እንደገና ይሞክሩ።',
+      one: '$count ቪዲዮ ማከል አልተቻለም። እንደገና ይሞክሩ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'የሚታከል ሌላ ቪዲዮ የለም';
+
+  @override
+  String get seriesCreateNext => 'ቀጣይ';
+
+  @override
+  String get seriesCreateSkip => 'ዝለል';
+
+  @override
+  String get seriesCreateEmptyTitle => 'ክፍሎችን በኋላ ያክላሉ?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'ባዶ ተከታታዮች በ«ያስሱ» ገጽ እና በሕዝባዊ መገለጫዎ ላይ አይታዩም። አገናኙ ያለው ማንኛውም ሰው ሊከፍታቸው ይችላል።';
+
+  @override
+  String get seriesManageEpisodesTitle => 'ክፍሎችን ያስተዳድሩ';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'ምንም ክፍል አልቀረም';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'ክፍሎቹ ተዘምነዋል';
+
+  @override
+  String get seriesManageEpisodesFailure => 'ለውጦችዎን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'የተለጠፈው $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'ክፍል $episodeን ያስወግዱ';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'ክፍል $episode ይወገድ?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'ለውጦቹን ሲያስቀምጡ ከተከታታዩ ይወጣል። ቪዲዮው አይሰረዝም።';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'ያስወግዱ';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'ወደዚህ ተከታታይ ይዛወር?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቪዲዮዎች የሌላ ተከታታይ ክፍሎች ናቸው። ከዚያ ይወገዳሉ።',
+      one: '$count ቪዲዮ የሌላ ተከታታይ ክፍል ነው። ከዚያ ይወገዳል።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'አዛውር';
+
+  @override
+  String get videoSeriesNewSeries => 'አዲስ ተከታታይ';
+
+  @override
+  String get videoSeriesNameLabel => 'የተከታታዩ ስም';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'የክፍሎች መለያዎች';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'አዲስ ክፍሎች በእነዚህ መለያዎች ይጀምራሉ። በእያንዳንዱ ልጥፍ ላይ አሁንም መቀየር ይችላሉ።';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2261,15 +2713,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'እነዚህ ምልክቶች ከካሜራውና ከቪዲዮ ፋይሉ ራሱ ይመጣሉ። አንድ ቪዲዮ ብዙ ምልክቶች ሲኖሩት፣ ስለ መነሻው ማረጋገጥ የምንችለው ነገር ይበዛል።';
+      'የማረጋገጫ ምልክቶቹ የትኞቹ የማስረጃ ምልክቶች እንዳሉ ያሳያሉ። ምልክቱ ብቻውን ማስረጃው ተረጋግጧል ማለት አይደለም።';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'የስልኩ ኦፕሬቲንግ ሲስተም ይህን የቀረጸውን መተግበሪያ አረጋግጦለታል። ይህ ከካሜራ እንደመጣ እንጂ አንድ ሰው የጫነው ፋይል እንዳልሆነ ጠንካራ ማስረጃ ነው።';
+      'ትክክለኛ የመሣሪያ ማረጋገጫ እውነተኛው የDivine መተግበሪያ ይህን ፋይል እንዳስተናገደ ሊያሳይ ይችላል። ቀረጻው እንዴት እንደተቀረጸ ግን አያሳይም።';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'ቪዲዮው በተቀረጸበት ቅጽበት በምስጠራ ተፈርሟል። ከዚያ በኋላ አንድ ፍሬም እንኳ ከተቀየረ ፊርማው ይሰበራል።';
+      'ትክክለኛ የPGP ፊርማ የተጠናቀቀው ቪዲዮ ከተፈረመ በኋላ እንዳልተለወጠ ለማረጋገጥ ይረዳል።';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2277,11 +2729,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'ሙሉው የProofMode መዝገብ፦ የፋይል አሻራ፣ የጊዜ ማህተም እና የቀረጻ አውድ ከቪዲዮው ጋር አብረው።';
+      'ከቪዲዮው ጋር የታተመው የProofMode መዝገብ፦ የፋይሉ አሻራ እና አብረውት ያሉት ማረጋገጫዎች።';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'አንድ ማረጋገጫ መጥፋቱ ቪዲዮውን ሐሰተኛ አያደርገውም። የቆዩ ክሊፖችና የተጫኑ ፋይሎች ከመጀመሪያውም አልነበራቸውም — ያንን ክፍል ማረጋገጥ አንችልም ማለት ብቻ ነው።';
+      'የአንድ ማረጋገጫ አለመኖር ቪዲዮውን ሐሰተኛ አያደርገውም። ያ ማስረጃ የለም ማለት ነው።';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -2299,6 +2751,32 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'በድጋሚ የተለጠፈው በ';
+
+  @override
+  String get metadataInListsLabel => 'በዝርዝሮች ውስጥ';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ተጨማሪ',
+      one: '+$count ተጨማሪ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String get videoListsTitle => 'ይህ ቪዲዮ ያለባቸው ዝርዝሮች';
+
+  @override
+  String get videoListsEmpty => 'ምንም ይፋዊ ዝርዝሮች አልተገኙም';
+
+  @override
+  String get videoListsIncomplete => 'በቅርብ የተዘመኑት ዝርዝሮች እየታዩ ነው።';
 
   @override
   String metadataMoreReposters(int count) {
@@ -2763,7 +3241,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል።';
+      'በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል። ያለሱ የሚያስቀምጧቸው ዝርዝሮች በያስሱ ክፍል ውስጥ አይታዩም።';
 
   @override
   String get nostrSettingsMoveAccount => 'መለያዎን ያንቀሳቅሱ';
@@ -2970,6 +3448,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'ወደ ነባሪዎች ዳግም አስጀምር';
 
   @override
+  String get notificationSettingsDelivery => 'አቀራረብ';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'ወዲያውኑ';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'እያንዳንዱ ማሳወቂያ፣ ልክ ሲከሰት';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'ማጠቃለያ';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'ያነሱ ማሳወቂያዎች፦ መውደዶችንና ድጋሚ ልጥፎችን እናሰባስባለን፣ ማታ ጸጥ እንላለን';
+
+  @override
   String get notificationSettingsTypes => 'የማሳወቂያ ዓይነቶች';
 
   @override
@@ -3082,7 +3577,25 @@ class AppLocalizationsAm extends AppLocalizations {
   String get safetySettingsAgeRequired => 'የአዋቂ ይዘት ለማየት ያስፈልጋል';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'የአልኮል፣ የትምባሆ፣ የአደንዛዥ ዕፅ፣ የስድብ እና የቁማር ማጣሪያዎችን ይከፍታል። የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'ለመለያዎ ተቆልፏል';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'መለያዎ ገና አልተረጋገጠም፣ ስለዚህ ይህ ቅንብር ለጊዜው ተይዟል።';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'እንደገና ይሞክሩ';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'በመፈተሽ ላይ...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'አሁን መለያዎን ማረጋገጥ አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -3166,6 +3679,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => 'ውሂብ ይመልከቱ';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      'እዚህ የተቆጠሩት አዳዲሶቹ ቪዲዮዎችዎ ብቻ ናቸው። የቆዩት አልተጫኑም።';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -3417,6 +3934,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authSignInDifferentAccount => 'በተለየ መለያ ይግቡ';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'ይህ ቁልፍ አስቀድሞ ከDivine መለያ ጋር ተገናኝቷል። መለያውን ለመመለስ በኢሜይልዎ ይግቡ።';
+
+  @override
   String get authUseAnotherAccount => 'ሌላ መለያ ተጠቀም';
 
   @override
@@ -3432,13 +3953,11 @@ class AppLocalizationsAm extends AppLocalizations {
       'እዚህ መግባት እነዚያ ረቂቆች እና ክሊፖች ይደብቃቸዋል';
 
   @override
-  String get authTermsPrefix => 'ከታች አማራጭ በመምረጥህ ቢያንስ 16 ዓመት እንደሆንህ (ወይም ';
+  String get authWatchClassicsAsGuest => 'ክላሲኮችን እንደ እንግዳ ይመልከቱ';
 
   @override
-  String get authTermsAgeAuthorizationCta => 'የDivine የዕድሜ ፈቃድ';
-
-  @override
-  String get authTermsAfterAgeAuthorization => ' እንዳጠናቀቅህ) ታረጋግጣለህ፣ እንዲሁም ';
+  String get authTermsAgeConfirmation =>
+      'By selecting an option below, you confirm you are at least 16 years old and agree to the ';
 
   @override
   String get authTermsOfService => 'የአገልግሎት ውል';
@@ -3563,6 +4082,47 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።';
+
+  @override
+  String get authContinueWithApple => 'በApple ይቀጥሉ';
+
+  @override
+  String get authContinueWithGoogle => 'በGoogle ይቀጥሉ';
+
+  @override
+  String get authContinueWithNostr => 'በNostr ይቀጥሉ';
+
+  @override
+  String get authSocialSignInUnavailable => 'ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'ኢሜይልዎን ይመልከቱ';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ይህ አድራሻ የእርስዎ መሆኑን ለማረጋገጥ አሁን ኮድ ልከንልዎታል። መግባትን ለመጨረስ ኮዱን ያስገቡ። ኮዱ ለ5 ደቂቃዎች ያገለግላል።';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'ኮድ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'ይቀጥሉ';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ኮዱ አልሰራም ወይም ጊዜው አልፎበታል። ያረጋግጡት፣ ወይም ተመልሰው እንደገና ይጀምሩ።';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'ይህ ኢሜይል አስቀድሞ የDivine መለያ አለው። በኢሜይልዎ እና በይለፍ ቃልዎ ይግቡ።';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'መለያዎን ለማዘጋጀት ኢሜይልዎ ያስፈልገናል። ሲገቡ ያጋሩት፣ ወይም ኢሜይል እና የይለፍ ቃል ይጠቀሙ።';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'ይህ ኢሜይል ገና አልተረጋገጠም። መጀመሪያ በGoogle ወይም በApple ያረጋግጡት፣ ከዚያ እንደገና ይሞክሩ።';
 
   @override
   String get authSignInOptionsHintPrefix => 'ባለፈው ጊዜ እንዴት እንደገቡ እርግጠኛ አይደሉም? ';
@@ -3888,9 +4448,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'በውሃ ምልክት አስቀምጥ';
 
   @override
-  String get dmAttachVideo => 'ቪዲዮ አይዝ';
-
-  @override
   String get dmVideoUnavailable => 'ይህን ቪዲዮ መክፈት አልተቻለም';
 
   @override
@@ -3898,6 +4455,22 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'ቪዲዮ መላክ አልተቻለም';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'በመላክ ላይ ሳለ ግንኙነትዎ ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'ረቂቁን በመላክ ላይ ሳለ ግንኙነትዎ ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get dmVideoSendServerError =>
+      'አገልጋያችን ችግር አጋጥሞታል። ትንሽ ቆይተው እንደገና ይሞክሩ።';
+
+  @override
+  String get dmDraftSendServerError =>
+      'ረቂቁን በመላክ ላይ ሳለ አገልጋያችን ችግር አጋጥሞታል። ትንሽ ቆይተው እንደገና ይሞክሩ።';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -3909,6 +4482,41 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ቪዲዮ ከጋለሪዎ';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ረቂቅ ከቤተ-መጽሐፍትዎ';
+
+  @override
+  String get dmDraftPickerTitle => 'ረቂቅ ያክሉ';
+
+  @override
+  String get dmComposerShowEmoji => 'ኢሞጂ አሳይ';
+
+  @override
+  String get dmComposerShowKeyboard => 'የቁልፍ ሰሌዳ አሳይ';
+
+  @override
+  String get dmAttachRecordVideo => 'ቪዲዮ ቅረጽ';
+
+  @override
+  String get dmComposerAttachmentVideo => 'ቪዲዮ';
+
+  @override
+  String get dmComposerAttachmentDraft => 'ረቂቅ';
+
+  @override
+  String get dmAttachSticker => 'ተለጣፊ ያክሉ';
+
+  @override
+  String get dmSticker => 'ተለጣፊ';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ተለጣፊ: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'የሚልኩትን መጠቀም ይችላሉ';
 
   @override
   String get dmClipBadge => 'ክሊፕ';
@@ -3965,8 +4573,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'ቪዲዮው አልተላከም';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን ማረጋገጥ አልቻልንም፣ ስለዚህ እንደ ክሊፕ መላክ አይቻልም።';
+  String get dmClipNotVerifiedWarning =>
+      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን ማረጋገጥ አልቻልንም፣ ስለዚህ ወደ ክሊፖቻቸው መጨመር አይችሉም።';
+
+  @override
+  String get dmClipSendAnyway => 'ቢሆንም ላክ';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'አንድ ክሊፕ ማረጋገጥ አልተቻለም። ቢሆንም ለመላክ ውይይቱን ይክፈቱ።';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'ክሊፑ ገና አልተላከም';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4023,6 +4641,24 @@ class AppLocalizationsAm extends AppLocalizations {
   String get remixStartFailed => 'ሪሚክሱን መጀመር አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
+  String get remixNoCameraProofTitle => 'የካሜራ ማረጋገጫ ይጎድላል';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'ይህ ቪዲዮ በDivine ካሜራ መቀረጹን የሚያሳይ የC2PA ማረጋገጫ ማግኘት አልቻልንም። ያለዚያ ማረጋገጫ መቀላቀል ወይም ወደ ክሊፖችዎ መጨመር አይቻልም።';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን የሚያሳይ የC2PA ማረጋገጫ ማግኘት አልቻልንም። ያለዚያ ማረጋገጫ ሊጠቀሙበት አይችሉም። በቤተ-መጻሕፍትዎ ውስጥ ይቆያል።';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'ከእነዚህ ክሊፖች አንዳንዶቹ በDivine ካሜራ መቀረጻቸውን የሚያሳይ የC2PA ማረጋገጫ ማግኘት አልቻልንም። ከምርጫዎ አውጥተናቸዋል። በቤተ-መጻሕፍትዎ ውስጥ ይቆያሉ።';
+
+  @override
+  String get remixSettingSaveFailed => 'የሪሚክስ ቅንብርዎን ማዘመን አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get remixSettingAllowTitle => 'ሌሎች ቪዲዮዎቼን እንዲቀላቅሉ መፍቀድ';
 
   @override
@@ -4059,6 +4695,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetShareVia => 'በ በኩል አጋራ';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ክስተት JSON';
 
   @override
@@ -4076,6 +4715,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get crosspostSheetSubtitle =>
       'ወደ የተገናኙ መድረኮችዎ ይላኩት። ማተሙ ጥቂት ደቂቃዎች ሊወስድ ይችላል።';
+
+  @override
+  String get crosspostStarted => 'ቪዲዮው በጀርባ ወደ ሌሎች መድረኮች እየተለጠፈ ነው።';
 
   @override
   String get crosspostSubmit => 'ተሻግሮ ማተም';
@@ -4132,6 +4774,11 @@ class AppLocalizationsAm extends AppLocalizations {
   String get crosspostFailedGeneric => 'ተሻግሮ ማተም አልተሳካም።';
 
   @override
+  String crosspostPlatformFailure(String platform, String reason) {
+    return '$platform: $reason';
+  }
+
+  @override
   String get crosspostStillWorking =>
       'አሁንም በሥራ ላይ ነው። ይህንን መዝጋት ይችላሉ — ማተሙ በጀርባ ይቀጥላል።';
 
@@ -4186,6 +4833,12 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'በውሃ ምልክት የተደረገበትን ቪዲዮ ወደ ካሜራ ጥቅልዎ በማስቀመጥ ላይ...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram በመክፈት ላይ';
+
+  @override
+  String get instagramStoryShareFailed => 'ወደ Instagram ማጋራት አልተሳካም።';
 
   @override
   String get shareMenuBookmarks => 'ዕልባቶች';
@@ -4409,6 +5062,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ማስተላለፊያው ማዘመኛውን አልተቀበለም። ትንሽ ቆይተህ እንደገና ሞክር።';
 
   @override
+  String get videoUpdateErrorConcurrentEditsOverLimit =>
+      'ይህ ቪዲዮ በሌላ መሣሪያ ላይ ተቀይሯል፤ አሁን በጣም ብዙ መለያዎች ወይም ተባባሪዎች አሉት። እንደገና ከፍተው ጥቂቶቹን ያስወግዱ።';
+
+  @override
   String get videoUpdateErrorGeneric => 'ይህን ቪዲዮ ማዘመን አልተቻለም። እንደገና ሞክር።';
 
   @override
@@ -4497,6 +5154,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get soundsNoSoundsFoundDescription => 'የተለየ የፍለጋ ቃል ይሞክሩ';
+
+  @override
+  String soundsSearchResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ድምፆች ተገኝተዋል',
+      one: '$count ድምፅ ተገኝቷል',
+      zero: 'ምንም ድምፆች አልተገኙም',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get soundsSavedToLibrary => 'ወደ ድምፆች ተቀመጠ';
@@ -4778,6 +5447,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'ከሚከተሏቸው ሰዎች አዲስ ነገር የለም።\nተጨማሪ የሚወዷቸውን ፈጣሪዎች ያግኙ እና ይከተሉዋቸው።';
 
   @override
+  String get feedFollowingAllSeen =>
+      'ሁሉንም አይተዋል።\nከሚከተሏቸው ሰዎች ያሉትን ሁሉንም ቪዲዮዎች አይተዋል።';
+
+  @override
+  String get feedFollowingShowSeen => 'እንደገና ይመልከቱ';
+
+  @override
   String get feedLatestEmpty => 'እስካሁን ምንም አዲስ ቪዲዮዎች የሉም።\nበቅርቡ ተመልሰው ይመልከቱ።';
 
   @override
@@ -4936,9 +5612,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get navExploreClassics => 'ክላሲኮች';
-
-  @override
-  String get navExploreNewVideos => 'አዳዲስ ቪዲዮዎች';
 
   @override
   String get navExploreTrending => 'በመታየት ላይ ያለ';
@@ -5171,6 +5844,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'ያልተፈለገ ወይም ተደጋጋሚ ይዘት';
 
   @override
+  String get reportReasonImpersonation => 'ሌላ ሰው መምሰል';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'ሌላ ሰው እንደሆነ ማስመሰል';
+
+  @override
   String get reportReasonHarassment => 'ማስፈራራት፣ ማስፈራራት ወይም ማስፈራራት';
 
   @override
@@ -5306,6 +5985,45 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get profileListsEmpty =>
       'እስካሁን ዝርዝር የለም። አብረው እንዲቆዩ የሚፈልጓቸውን ሉፖች የሚያሰባስብ ዝርዝር ይፍጠሩ።';
+
+  @override
+  String get seriesCoverLabel => 'ሽፋን';
+
+  @override
+  String get seriesCoverPickerTitle => 'ሽፋን ይምረጡ';
+
+  @override
+  String get seriesEditInfoAction => 'የተከታታይ መረጃ አርትዕ';
+
+  @override
+  String get seriesNameLabel => 'የተከታታይ ስም';
+
+  @override
+  String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
+
+  @override
+  String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'ተከታታዩ ይሰረዝ?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'ይህ ተከታታዩን ከማስተላለፊያዎች ያስወግዳል። በውስጡ ያሉ ቪዲዮዎች አይሰረዙም።';
+
+  @override
+  String get seriesDeleteFailed => 'ተከታታዩን መሰረዝ አልተቻለም';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'ሲያስቀምጡ የመረጡት ሽፋን ይወገዳል። የክፍሎቹን ዝርዝር እርስዎ ብቻ ማየት ይችላሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ።';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'ሲያስቀምጡ የመረጡት ሽፋን ይወገዳል። የክፍሎቹ ዝርዝር እርስዎ ብቻ እንዲያዩት ይመሰጠራል። ስም፣ መግለጫ እና መለያዎች ይታያሉ፣ እስካሁን የተጋሩ ቅጂዎችም ሊቀሩ ይችላሉ።';
+
+  @override
+  String get seriesEditTitle => 'ተከታታይ አርትዕ';
 
   @override
   String get listEditTitle => 'ዝርዝር አርትዕ';
@@ -5598,9 +6316,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get soundOriginalSound => 'ኦሪጅናል ድምጽ';
 
   @override
-  String get soundVideosUsingThisSound => 'ይህን ድምፅ በመጠቀም ቪዲዮዎች';
-
-  @override
   String get soundSourceVideo => 'ምንጭ ቪዲዮ';
 
   @override
@@ -5655,9 +6370,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get soundCloseTooltip => 'ገጠመ';
-
-  @override
-  String get exploreNotExploreRoute => 'የአሰሳ መንገድ አይደለም።';
 
   @override
   String get legalTitle => 'ህጋዊ';
@@ -6224,6 +6936,51 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxCollabInviteSentStatus => 'ግብዣ ተልኳል።';
 
   @override
+  String get inboxSharedVideoPreview => 'ቪዲዮ አጋርቷል';
+
+  @override
+  String get inboxFilePreviewFile => 'ፋይል ተልኳል';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ፎቶ ተልኳል';
+
+  @override
+  String get inboxFilePreviewVideo => 'ቪዲዮ ተልኳል';
+
+  @override
+  String get inboxFilePreviewAudio => 'የድምፅ መልእክት ተልኳል';
+
+  @override
+  String get inboxVoiceMessageLabel => 'የድምፅ መልእክት';
+
+  @override
+  String get inboxVoiceMessagePlay => 'የድምፅ መልእክቱን አጫውት';
+
+  @override
+  String get inboxVoiceMessagePause => 'የድምፅ መልእክቱን ለአፍታ አቁም';
+
+  @override
+  String get inboxVoiceMessageLoading => 'የድምፅ መልእክት በመጫን ላይ';
+
+  @override
+  String get inboxVoiceMessagePosition => 'በድምፅ መልእክቱ ውስጥ ያለ ቦታ';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ከ$duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ይህን የድምፅ መልእክት መጫን አልተቻለም። እንደገና ለመሞከር አጫውትን ይንኩ።';
+
+  @override
+  String get inboxVoiceMessageGone => 'ይህ የድምፅ መልእክት ከአሁን በኋላ አይገኝም።';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'ይህ የድምፅ መልእክት እዚህ ሊጫወት አይችልም።';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'የተባባሪ ግብዣ';
 
   @override
@@ -6265,9 +7022,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ውይይት የሚያነበው የለም። በምትኩ Divine Moderation ላይ መልእክት ይላኩ።';
 
   @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
-
-  @override
   String get dmDeleteRefusedMessage => 'ለሁሉም ሰው መሰረዝ አልተቻለም።';
 
   @override
@@ -6278,6 +7032,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmFormerModerationAccountName => 'የቀድሞ የቁጥጥር መለያ';
+
+  @override
+  String get dmNoteToSelfName => 'እኔ';
 
   @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
@@ -6311,6 +7068,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'መልዕክቶችን መጫን አልተቻለም';
+
+  @override
+  String get dmConversationTyping => 'በመተየብ ላይ…';
 
   @override
   String get dmMessageInputHint => 'አንድ ነገር በል…';
@@ -6459,6 +7219,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'ለሁሉም ሰው አልተላከም';
 
   @override
+  String get dmStatusNotSent => 'አልተላከም';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'የውይይት እርምጃዎች';
 
   @override
@@ -6472,33 +7235,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ሌሎች',
-      one: '$count ሌላ',
-    );
-    return '$name እና $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => 'የውይይት እርምጃዎችን አሳይ';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'ርዕስ፡ $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'ቪዲዮ $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'ይፈልጉ...';
@@ -6633,6 +7370,17 @@ class AppLocalizationsAm extends AppLocalizations {
       'የይዘት መታወቂያዎችን ለማከል Divineን ከApp Store ይጫኑ።';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle => 'እንቅስቃሴው አልወረደም';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'የ$names እንቅስቃሴን ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም በማይንቀሳቀሰው ስሪት ይቀጥሉ።';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => 'የማይንቀሳቀሰውን ተጠቀም';
+
+  @override
   String get videoMetadataGenerationFailed => 'ማመንጨት አልተሳካም';
 
   @override
@@ -6677,6 +7425,45 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'ረቂቆች እና ክሊፖች በመሳሪያዎ ላይ ተቀምጠዋል፣ስለዚህ እነሱን ለማስተዳደር በስልክዎ ላይ Divineን ይክፈቱ።';
+
+  @override
+  String get librarySeriesGuideTitle => 'ተከታታይ እንዴት እንደሚሠራ';
+
+  @override
+  String get librarySeriesIntro =>
+      'ተከታታይ ሰዎች በቅደም ተከተል ሊመለከቷቸው የሚችሉ የቪዲዮዎችዎ ስብስብ ነው።';
+
+  @override
+  String get librarySeriesVisibility =>
+      'አንድም ክፍል ከማከልዎ በፊትም እንኳ የተከታታይዎን ስምና መግለጫ ማንኛውም ሰው ማየት ይችላል።';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'የለጠፏቸውን ቪዲዮዎች እንዲጫወቱ በሚፈልጉት ቅደም ተከተል ይምረጡ። አንድን ቪዲዮ ወደ ሌላ ተከታታይ ሲያዛውሩ ከመጀመሪያው ተከታታይ ይወጣል።';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው።';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'የተከታታዩን ዝርዝሮች ለማርትዕ ተከታታዩን ይንኩ። አንድን ክፍል ከተከታታዩ ቢያስወግዱም ቪዲዮው በመገለጫዎ ላይ ይቆያል።';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'አንድን ክፍል ለማንቀሳቀስ ከጎኑ ያሉትን ስድስት ነጥቦች ይጎትቱ። ከዚያ ለውጦቹን ለማስቀመጥ የማረጋገጫ ምልክቱን ይንኩ። የመጀመሪያው ቪዲዮ ክፍል 1 ነው።';
+
+  @override
+  String get librarySeriesSignIn => 'ተከታታዮችን ለመፍጠርና ለማስተዳደር ይግቡ።';
+
+  @override
+  String get librarySeriesEdit => 'ተከታታይ ያርትዑ';
+
+  @override
+  String get libraryNoDraftsForSeries => 'የሚታከል ረቂቅ የለም';
+
+  @override
+  String get librarySeriesAddDrafts => 'ረቂቆችን ያክሉ';
 
   @override
   String get libraryTabDrafts => 'ረቂቆች';
@@ -7019,6 +7806,52 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get libraryDraftActionDuplicate => 'አባዛ';
+
+  @override
+  String get libraryDraftActionConvertToClip => 'ወደ ክሊፕ ቀይር';
+
+  @override
+  String get libraryDraftConvertingToClip => 'ወደ ክሊፕ በመቀየር ላይ...';
+
+  @override
+  String get libraryDraftConvertedToClipSnackbar => 'ረቂቅ ወደ ክሊፕ ተቀይሯል።';
+
+  @override
+  String get libraryDraftConvertToClipFailedSnackbar => 'ረቂቅን መቀየር አልተሳካም።';
+
+  @override
+  String get libraryDraftConvertOverlaysUnavailable =>
+      'የዚህ ረቂቅ ጽሑፍና ተለጣፊዎች ሊዘጋጁ አልቻሉም። በአራሚው ውስጥ ይክፈቱት፣ ከዚያ እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryDraftActionShare => 'ረቂቅ አጋራ';
+
+  @override
+  String libraryDraftShareConfirm(String name) {
+    return 'ሊታረም የሚችል ረቂቅ ለ$name ይላክ?';
+  }
+
+  @override
+  String get libraryDraftShareNotice =>
+      'ዋናዎቹ ክሊፖችና የአርትዖት ታሪኩ ይላካሉ። ተቀባዩ የተቆረጡትን ክፍሎች ማየት፣ ቅጂውን ማርትዕ፣ መለጠፍ ወይም መልሶ መላክ ይችላል።';
+
+  @override
+  String get libraryDraftShareFailed => 'ረቂቁን መላክ አልተቻለም።';
+
+  @override
+  String get libraryDraftShareTooLarge => 'ረቂቁ ለመላክ በጣም ትልቅ ነው።';
+
+  @override
+  String get dmSharedDraft => 'የተጋራ ረቂቅ';
+
+  @override
+  String get dmOpenDraft => 'አስገባና አርም';
+
+  @override
+  String get dmDraftImportFailed => 'ረቂቁን ማስገባት አልተቻለም።';
+
+  @override
+  String get libraryDraftSent => 'ረቂቁ ተልኳል';
 
   @override
   String get libraryDraftActionDelete => 'ረቂቅ ሰርዝ';
@@ -7419,7 +8252,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get newVideosTabEmptySubtitle => 'አዲስ ይዘት ለማየት በኋላ ተመልሰው ይመልከቱ';
 
   @override
-  String get newVideosTabEmptyTitle => 'በአዲስ ቪዲዮዎች ውስጥ ምንም ቪዲዮ የለም';
+  String get newDivinersTabEmptyTitle => 'በአዲስ Diviners ውስጥ ምንም ቪዲዮ የለም';
+
+  @override
+  String get latestVideosTabEmptyTitle => 'በየቅርብ ጊዜ ውስጥ ምንም ቪዲዮ የለም';
 
   @override
   String get popularVideosContextTitle => 'ታዋቂ ቪዲዮዎች';
@@ -7637,6 +8473,14 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String messageRequestGroupWantsToMessageYou(String messageText) {
+    return 'ይህ ቡድን ሊልክልህ ይፈልጋል፣ $messageText ልከዋል።';
+  }
+
+  @override
+  String get messageRequestGroupMembersHeading => 'በዚህ ቡድን ውስጥ';
+
+  @override
   String get deleteAccountAccountChanged =>
       'መለያዎችን ቀይረዋል፣ ስለዚህ ምንም አልተሰረዘም። ለማስወገድ ለሚፈልጉት መለያ ስረዛን እንደገና ይክፈቱ።';
 
@@ -7775,7 +8619,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'ይህ ለመለያዎ እና ለይዘትዎ የመሰረዝ ጥያቄዎችን ይልካል፣ የሚቻል ከሆነ የDivine መለያዎን ይሰርዛል እና ከዚህ መሣሪያ ያስወጣዎታል። አንዳንድ ቅብብሎሾች፣ ደንበኞች እና የፍለጋ ማውጫዎች ቅጂዎችን ሊይዙ ይችላሉ። ሌሎች የገቡ መሣሪያዎች እዚያ ቁልፎችን እስኪያስወግዱ ድረስ ንቁ ሆነው ይቆያሉ።';
+      'ይህ ለመለያዎ እና ለይዘትዎ የመሰረዝ ጥያቄዎችን ይልካል፣ የሚቻል ከሆነ የDivine መለያዎን ይሰርዛል እና ከዚህ መሣሪያ ያስወጣዎታል። አንዳንድ ቅብብሎሾች፣ ደንበኞች እና የፍለጋ ማውጫዎች ቅጂዎችን ሊይዙ ይችላሉ። ሌሎች የገቡ መሣሪያዎች እዚያ ቁልፎችን እስኪያስወግዱ ድረስ ንቁ ሆነው ይቆያሉ። በዚህ መሣሪያ ላይ የተቀመጡ የዚህ መለያ ረቂቆች እና ክሊፖች ይሰረዛሉ።';
 
   @override
   String get findPeopleNoContacts =>
@@ -7908,6 +8752,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get publishErrorGeneric => 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'ይህ ክፍል ተለጥፏል፣ ነገር ግን ገና በተከታታዩ ውስጥ የለም። ለማከል እንደገና ይሞክሩ።';
+
+  @override
   String get publishErrorRateLimited =>
       'አሁን በጣም ብዙ ስቀላዎች አሉ። ከአፍታ በኋላ እንደገና ይሞክሩ።';
 
@@ -7930,6 +8778,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'መለያዎ የጥያቄ ተለጣፊ መለጠፍ አይችልም፣ ምክንያቱም መልሶቹ እንደ የግል መልዕክቶች ይመጣሉ። ያስወግዱት፣ ከዚያ እንደገና ይለጥፉ።';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'መለያዎ የዝግጅት ተለጣፊ መለጠፍ አይችልም። ያስወግዱት፣ ከዚያ እንደገና ይለጥፉ።';
 
   @override
   String get publishErrorTooManyDetachedClips =>
@@ -8628,9 +9480,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get commentReplyToPrefix => 'ድጋሚ፡';
 
   @override
-  String get commentHideKeyboard => 'የቁልፍ ሰሌዳውን ደብቅ';
-
-  @override
   String get commentsErrorLoadFailed => 'አስተያየቶችን መጫን አልተሳካም';
 
   @override
@@ -8793,6 +9642,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get cameraCouldNotStart => 'ካሜራውን ማስጀመር አልተቻለም';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine የሚቀርጸው በMac ካሜራዎ ወይም በiPhoneዎ ብቻ ነው።\nMacBook ካለዎት ክዳኑን ይክፈቱ። ከሌለዎት iPhoneዎን ያቅርቡና እንደገና ይሞክሩ።';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'ካሜራው በዚህ መድረክ ላይ ገና አይገኝም።\nአሁንም ቪዲዮዎችን ማሰስና መመልከት ይችላሉ።';
 
@@ -8885,21 +9738,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderDualCameraSwapLabel => 'ካሜራዎችን አቀያይር';
 
   @override
+  String get videoRecorderDualCameraShapeHint => 'በቁም እና በካሬ መካከል ቀይር';
+
+  @override
   String videoRecorderZoomLevelLabel(String zoom) {
     return 'ወደ $zoom× አጉላ';
   }
 
   @override
   String get videoRecorderToggleGridLabel => 'ፍርግርግ ቀያይር';
-
-  @override
-  String get videoRecorderToggleGhostFrameLabel => 'የGhost ፍሬም ሁኔታ ቀይር';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Ghost ፍሬም በርቷል';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Ghost ፍሬም ጠፍቷል';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -9028,6 +9875,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderRailGhostFrameLabel => 'Ghost ፍሬም';
 
   @override
+  String get videoRecorderGhostFrameOff => 'ጠፍቷል';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'የመጨረሻ ቀረጻ';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'የመጨረሻው ቀረጻ የት እንዳበቃ ያሳያል፤ ከዚያው ለመቀጠል።';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'የሉፕ መጀመሪያ';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
+
+  @override
   String get videoRecorderRailGridLabel => 'ፍርግርግ';
 
   @override
@@ -9038,6 +9902,228 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderRailHideOptionsLabel => 'የካሜራ አማራጮችን ደብቅ';
+
+  @override
+  String get videoRecorderOpenCameraSettingsLabel => 'የካሜራ ቅንብሮችን ክፈት';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'ቅንብሮች';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'የካሜራ ቅንብሮች';
+
+  @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ካሜራው ቀጥ ሲሆን አረንጓዴ የሚሆን መስመር ያሳያል';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'ተጋላጭነት';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'ብሩህነት';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'የተጋላጭነት መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'ብሩህነትን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'የዝቅተኛ ብርሃን ማጎልበቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'ዝግ እንቅስቃሴ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'መደበኛ ፍጥነት';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'ግማሽ ፍጥነት';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'ሩብ ፍጥነት';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'ስምንተኛ ፍጥነት';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed በ$fps fps፣ ያለ ድምፅ';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint => 'ኦዲዮ ሲታከል አይገኝም';
+
+  @override
+  String get videoRecorderCameraSettingsModeAuto => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'በእጅ';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'በእጅ የሚስተካከል ተጋላጭነት';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO እና የሻተር ፍጥነትን በራስዎ ያስተካክሉ። ብሩህነት፣ የዝቅተኛ ብርሃን ማጎልበቻ እና ራስ-ሰር ፍላሽ ይጠፋሉ።';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'የሻተር ፍጥነት';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator ሰከንድ';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'የትኩረት መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'ትኩረቱን አሁን ባለው ርቀት ያቆያል';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'በእጅ የሚስተካከል ትኩረት';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'ትኩረቱን በራስዎ ያስተካክሉ። በሚጎትቱበት ጊዜ የጠሩ ጠርዞች በቀይ ያበራሉ።';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'ርቀት';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'ቅርብ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'ሩቅ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'የነጭ ሚዛን';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'ብርሃን';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'አምፖል';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'ፍሎረሰንት';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'የቀን ብርሃን';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'ደመናማ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'የነጭ ሚዛን መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'ቀለሞቹን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'በራስ-ሰር ብቻ ይሰራል';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'በእጅ የሚስተካከል የነጭ ሚዛን';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'የቀለም ሙቀትንና ቲንትን በራስዎ ያስተካክሉ።';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsLookSection => 'ገጽታ';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'በአራሚው ውስጥ ይታያል እንጂ በመመልከቻው ውስጥ አይደለም';
+
+  @override
+  String get videoRecorderFilterOriginal => 'ኦሪጅናል';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'ማጣሪያዎችን አሳይ';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'በመቅጃ ቁልፉ አጠገብ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ';
+
+  @override
+  String get videoRecorderNextFilterAction => 'ቀጣይ ማጣሪያ';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'ቀዳሚ ማጣሪያ';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'ማጣሪያ፦ $name';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'ካሜራው ማይኩን ይመርጣል';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'የስልክ ማይክሮፎን';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'ባለገመድ';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'ብሉቱዝ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'ብሉቱዝ፣ በዝቅተኛ ጥራት ይቀዳል';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'ሁሉንም ዳግም ማስጀመር';
+
+  @override
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ተጋላጭነት፣ ትኩረት እና የነጭ ሚዛን ወደ ራስ-ሰር ይመለሳሉ።';
 
   @override
   String get videoRecorderStabilizationLabel => 'ማረጋጊያ';
@@ -9225,7 +10311,46 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectEcho => 'ማሚቶ';
 
   @override
+  String get videoEditorEffectTimeSplit => 'የጊዜ ክፍፍል';
+
+  @override
+  String get videoEditorEffectTimeMirror => 'የጊዜ መስታወት';
+
+  @override
+  String get videoEditorEffectLongExposure => 'ረጅም ተጋላጭነት';
+
+  @override
+  String get videoEditorEffectMotionOnly => 'እንቅስቃሴ ብቻ';
+
+  @override
+  String get videoEditorEffectStutter => 'መንተባተብ';
+
+  @override
+  String get videoEditorEffectTimeWarp => 'የጊዜ መጣመም';
+
+  @override
+  String get videoEditorEffectCloneTrail => 'የቅጂዎች ዱካ';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'ቴፕ ወደኋላ';
+
+  @override
+  String get videoEditorEffectDatamosh => 'ዳታሞሽ';
+
+  @override
+  String get videoEditorEffectPixelSort => 'የፒክሰል ድርደራ';
+
+  @override
+  String get videoEditorEffectDeepFried => 'ዲፕ ፍራይድ';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'የፒክሰል መለጠጥ';
+
+  @override
   String get videoEditorEffectFisheye => 'ፊሽአይ';
+
+  @override
+  String get videoEditorEffectPinch => 'መጭመቅ';
 
   @override
   String get videoEditorEffectDrops => 'ጠብታዎች';
@@ -9256,6 +10381,81 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectLightning => 'መብረቅ';
+
+  @override
+  String get videoEditorEffectLensFlare => 'የሌንስ ነጸብራቅ';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'የፖሊስ መብራቶች';
+
+  @override
+  String get videoEditorEffectAurora => 'የዋልታ ብርሃን';
+
+  @override
+  String get videoEditorEffectFirelight => 'የእሳት ብርሃን';
+
+  @override
+  String get videoEditorEffectBlackLight => 'ጥቁር ብርሃን';
+
+  @override
+  String get videoEditorEffectInstantPhoto => 'ፈጣን ፎቶ';
+
+  @override
+  String get videoEditorEffectWebcam => 'ዌብካም 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'የተሰበረ ስክሪን';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'ዲጂታል ዝናብ';
+
+  @override
+  String get videoEditorEffectChalkboard => 'ጥቁር ሰሌዳ';
+
+  @override
+  String get videoEditorEffectUnderwater => 'የውሃ ውስጥ';
+
+  @override
+  String get videoEditorEffectBlackHole => 'ጥቁር ጉድጓድ';
+
+  @override
+  String get videoEditorEffectInsectEye => 'የነፍሳት ዓይን';
+
+  @override
+  String get videoEditorEffectStarGlint => 'የኮከብ ብልጭታ';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D ማዘንበል';
+
+  @override
+  String get videoEditorEffectFrozenWindow => 'የቀዘቀዘ መስኮት';
+
+  @override
+  String get videoEditorEffectPixelDust => 'የፒክሰል አቧራ';
+
+  @override
+  String get videoEditorEffectRobotVision => 'የሮቦት እይታ';
+
+  @override
+  String get videoEditorEffectKnitted => 'የሹራብ ጥልፍ';
+
+  @override
+  String get videoEditorEffectLineRelief => 'የመስመር ቅርጽ';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'አዛቢ መስታወት';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'የመስታወት ሐይቅ';
+
+  @override
+  String get videoEditorEffectFrost => 'የበረዶ አበባ';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'የኒዮን ክፈፍ';
+
+  @override
+  String get videoEditorEffectPassingCar => 'የሚያልፍ መኪና';
 
   @override
   String get videoEditorEffectSnow => 'በረዶ';
@@ -9303,6 +10503,42 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectBalloons => 'ፊኛዎች';
 
   @override
+  String get videoEditorEffectEmojiRain => 'የኢሞጂ ዝናብ';
+
+  @override
+  String get videoEditorEffectFireworks => 'ርችት';
+
+  @override
+  String get videoEditorEffectFog => 'ጭጋግ';
+
+  @override
+  String get videoEditorEffectButterflies => 'ቢራቢሮዎች';
+
+  @override
+  String get videoEditorEffectFlames => 'ነበልባል';
+
+  @override
+  String get videoEditorEffectShootingStars => 'ተወርዋሪ ኮከቦች';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'የወረቀት አውሮፕላኖች';
+
+  @override
+  String get videoEditorEffectStreamers => 'የወረቀት ሪባኖች';
+
+  @override
+  String get videoEditorEffectDandelions => 'የዳንዴሊዮን ዘሮች';
+
+  @override
+  String get videoEditorEffectBats => 'የሌሊት ወፎች';
+
+  @override
+  String get videoEditorEffectStarFlight => 'የኮከብ በረራ';
+
+  @override
+  String get videoEditorEffectColorPowder => 'የቀለም ዱቄት';
+
+  @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
 
   @override
@@ -9310,6 +10546,33 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'የማሽከርከር ብዥታ';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'የእጅ ካሜራ መወዛወዝ';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'የፍጥነት መስመሮች';
+
+  @override
+  String get videoEditorEffectShockwave => 'የግፊት ሞገድ';
+
+  @override
+  String get videoEditorEffectSubwoofer => 'ሰብዉፈር';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'የልብ ምት';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'ቀስ ያለ ማጉላት';
+
+  @override
+  String get videoEditorEffectPlasma => 'ፕላዝማ';
+
+  @override
+  String get videoEditorEffectEnergyWave => 'የኃይል ሞገድ';
+
+  @override
+  String get videoEditorEffectSmokeBurst => 'የጭስ ፍንዳታ';
 
   @override
   String get videoEditorEffectComic => 'ኮሚክ';
@@ -9324,16 +10587,43 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'ባለሸንተረር መስታወት';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'ደብዛዛ መስታወት';
+
+  @override
   String get videoEditorEffectTunnel => 'ዋሻ';
 
   @override
   String get videoEditorEffectSpiralTunnel => 'ጠመዝማዛ ዋሻ';
 
   @override
+  String get videoEditorEffectHeatHaze => 'የሙቀት ሞገድ';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'የተሰበረ መስታወት';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'ትንሽ ፕላኔት';
+
+  @override
   String get videoEditorEffectEightBit => '8-ቢት';
 
   @override
   String get videoEditorEffectAnaglyph => '3D መነጽር';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ካምኮርደር';
+
+  @override
+  String get videoEditorEffectHandheld => 'የእጅ ጌም ስክሪን';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'የተቃጠለ ፊልም';
+
+  @override
+  String get videoEditorEffectLedWall => 'የLED ግድግዳ';
+
+  @override
+  String get videoEditorEffectCctv => 'የደህንነት ካሜራ';
 
   @override
   String get videoEditorEffectRiso => 'ሪሶ ህትመት';
@@ -9378,6 +10668,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectXRay => 'ኤክስሬይ';
 
   @override
+  String get videoEditorEffectHologram => 'ሆሎግራም';
+
+  @override
+  String get videoEditorEffectEmboss => 'ጎልቶ የወጣ ቅርጽ';
+
+  @override
+  String get videoEditorEffectBlueprint => 'የሕንፃ ንድፍ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ቲል እና ብርቱካናማ';
 
   @override
@@ -9408,6 +10707,24 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectSilver => 'ብራማ';
 
   @override
+  String get videoEditorEffectInfrared => 'ኢንፍራሬድ';
+
+  @override
+  String get videoEditorEffectHorror => 'አስፈሪ';
+
+  @override
+  String get videoEditorEffectColorSplash => 'የቀለም ፍንጣቂ';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'ሳይበርፐንክ';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ቬፐርዌቭ';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'የቀስተ ደመና ዑደት';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ሬትሮ';
 
   @override
@@ -9426,6 +10743,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectCategoryMotion => 'እንቅስቃሴ';
 
   @override
+  String get videoEditorEffectCategoryTime => 'ጊዜ';
+
+  @override
   String get videoEditorEffectCategoryParticles => 'ቅንጣቶች';
 
   @override
@@ -9436,6 +10756,36 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectCategoryOutro => 'መዝጊያ';
+
+  @override
+  String get videoEditorEffectCategoryFavorites => 'ተወዳጆች';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'የቅርብ ጊዜ';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '$effectን ወደ ተወዳጆች ያክሉ';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '$effectን ከተወዳጆች ያስወግዱ';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect ወደ ተወዳጆች ታክሏል';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect ከተወዳጆች ተወግዷል';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'ተወዳጆችዎን ማዘመን አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
   String get videoEditorEffectShapeFadeColor => 'የመደብዘዝ ቀለም፣ ከጥቁር እስከ ነጭ';
@@ -9451,6 +10801,30 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeFocusBlur => 'የብዥታ መጠን';
+
+  @override
+  String get videoEditorEffectShapeTvGlow => 'የፍካት መጠን';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'የፊልም እርጅና';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => 'የብሎክ ቅርጽ፣ ከካሬ እስከ ቁራጭ';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'የፒክሰል መጠን';
+
+  @override
+  String get videoEditorEffectShapeShutterBlades => 'የምላጮች ብዛት';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'የሳንቃዎች ብዛት';
+
+  @override
+  String get videoEditorEffectShapeInkDrops => 'የቀለም ጠብታዎች ብዛት';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => 'የጥርሶች መጠን';
 
   @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
@@ -9483,6 +10857,63 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectFocusOut => 'ወደ ብዥታ';
 
   @override
+  String get videoEditorEffectTvOn => 'ቲቪ ማብራት';
+
+  @override
+  String get videoEditorEffectTvOff => 'ቲቪ ማጥፋት';
+
+  @override
+  String get videoEditorEffectCountdown => 'የኋሊት ቆጠራ';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'ግሊች መግቢያ';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'ግሊች መውጫ';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'ፒክሰሌት መግቢያ';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'ፒክሰሌት መውጫ';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'ሸተር መክፈቻ';
+
+  @override
+  String get videoEditorEffectShutterClose => 'ሸተር መዝጊያ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ብላይንድስ መክፈቻ';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ብላይንድስ መዝጊያ';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'ዓይን መክፈቻ';
+
+  @override
+  String get videoEditorEffectEyesClose => 'ዓይን መዝጊያ';
+
+  @override
+  String get videoEditorEffectInkIn => 'የቀለም መግቢያ';
+
+  @override
+  String get videoEditorEffectInkOut => 'የቀለም መውጫ';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'ዚፕ መክፈቻ';
+
+  @override
+  String get videoEditorEffectZipperClose => 'ዚፕ መዝጊያ';
+
+  @override
+  String get videoEditorEffectBurnIn => 'የመቃጠል መግቢያ';
+
+  @override
+  String get videoEditorEffectBurnOut => 'የመቃጠል መውጫ';
+
+  @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
 
   @override
@@ -9504,7 +10935,56 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ቀለሞች';
 
   @override
-  String get videoEditorDropsSettingsTitle => 'ጠብታዎችን አስተካክል';
+  String get videoEditorEffectSearchHint => 'ተፅዕኖዎችን ፈልግ';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'ምንም ተፅዕኖዎች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get videoEditorFilterSearchHint => 'ማጣሪያዎችን ፈልግ';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'ምንም ማጣሪያዎች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get videoEditorPickerSearchClose => 'ፍለጋን ዝጋ';
+
+  @override
+  String get videoEditorFilterSettingsOpen => 'የማጣሪያ ቅንብሮች';
+
+  @override
+  String get videoEditorFilterLightTitle => 'ብርሃን';
+
+  @override
+  String get videoEditorFilterLightReset => 'ብርሃንን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterColorReset => 'ቀለምን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'ተደራቢ';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'ተደራቢን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterCastTitle => 'የቀለም ቅልም';
+
+  @override
+  String get videoEditorFilterCastReset => 'የቀለም ቅልምን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'የቀለም ሚዛን';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'የቀለም ሚዛንን ዳግም አስጀምር';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
 
   @override
   String get videoEditorDropsCountLabel => 'ብዛት';
@@ -9525,12 +11005,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorDropsShuffle => 'አደባልቅ';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
+  String get videoEditorEffectsTimeReplaced =>
+      'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
 
   @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
+  String get videoEditorEffectsTimeNotDuplicated =>
+      'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ።';
 
   @override
   String get videoEditorEffectsOnBeat => 'ከምቱ ጋር';
@@ -9543,6 +11023,281 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectsOnBeatNoSound => 'ሙዚቃ ያክሉ ወይም የአንድ ክሊፕ ድምፅ ያብሩ';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'ድምፁን ተከተል';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'ጠፍቷል';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'ሁሉም';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'ባስ';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'መካከለኛ';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'ከፍተኛ';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'ድምፁን በማዳመጥ ላይ…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'ድምፁን ማንበብ አልተቻለም፣ ስለዚህ ውጤቱ እንደነበረ ይቆያል';
+
+  @override
+  String get videoEditorEffectSettingsOpen => 'የኢፌክት ቅንብሮች';
+
+  @override
+  String videoEditorEffectSettingsTitle(String effect) {
+    return 'ቅንብሮች፦ $effect';
+  }
+
+  @override
+  String videoEditorEffectSeconds(String seconds) {
+    return '$seconds ሰ';
+  }
+
+  @override
+  String get videoEditorEffectHitDuration => 'ቆይታ';
+
+  @override
+  String get videoEditorEffectHitRepeat => 'ድገም';
+
+  @override
+  String get videoEditorEffectHitOnce => 'አንድ ጊዜ፣ ኢፌክቱ በጊዜ መስመሩ ላይ በሚጀምርበት';
+
+  @override
+  String get videoEditorEffectHitInterval => 'ክፍተት';
+
+  @override
+  String get videoEditorEffectLookTitle => 'መልክ';
+
+  @override
+  String get videoEditorEffectHitHorizontal => 'አግድም ቦታ';
+
+  @override
+  String get videoEditorEffectHitVertical => 'ቁም ቦታ';
+
+  @override
+  String get videoEditorEffectHitReach => 'ስፋት';
+
+  @override
+  String get videoEditorEffectHitShake => 'መንቀጥቀጥ';
+
+  @override
+  String get videoEditorEffectHitPunch => 'የማጉላት ምት';
+
+  @override
+  String get videoEditorEffectLookReset => 'መልክን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorEffectTimingTitle => 'ጊዜ አቆጣጠር';
+
+  @override
+  String get videoEditorEffectTimingReset => 'ጊዜ አቆጣጠርን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorEffectMotionTitle => 'እንቅስቃሴ';
+
+  @override
+  String get videoEditorEffectMotionReset => 'እንቅስቃሴን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorEffectSettingFocus => 'ትኩረት';
+
+  @override
+  String get videoEditorEffectSettingWidth => 'ስፋት';
+
+  @override
+  String get videoEditorEffectSettingDirection => 'አቅጣጫ';
+
+  @override
+  String get videoEditorEffectSettingHorizontal => 'አግድም';
+
+  @override
+  String get videoEditorEffectSettingVertical => 'ቁልቁል';
+
+  @override
+  String get videoEditorEffectSettingClockwise => 'በሰዓት አቅጣጫ';
+
+  @override
+  String get videoEditorEffectSettingAnticlockwise => 'ከሰዓት አቅጣጫ ተቃራኒ';
+
+  @override
+  String get videoEditorEffectSettingZoomIn => 'አቅርብ';
+
+  @override
+  String get videoEditorEffectSettingZoomOut => 'አርቅ';
+
+  @override
+  String get videoEditorEffectSettingSpacing => 'ክፍተት';
+
+  @override
+  String get videoEditorEffectSettingAngle => 'ማዕዘን';
+
+  @override
+  String get videoEditorEffectSettingHue => 'ቀለም ዓይነት';
+
+  @override
+  String get videoEditorEffectSettingLength => 'ርዝመት';
+
+  @override
+  String get videoEditorEffectSettingSensitivity => 'ስሜታዊነት';
+
+  @override
+  String get videoEditorEffectSettingPosition => 'ቦታ';
+
+  @override
+  String get videoEditorEffectSettingWind => 'ነፋስ';
+
+  @override
+  String get videoEditorEffectSettingDotSize => 'የነጥብ መጠን';
+
+  @override
+  String get videoEditorEffectSettingOutline => 'ዝርዝር መስመር';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'ጥልቀት';
+
+  @override
+  String get videoEditorEffectSettingLevels => 'ደረጃዎች';
+
+  @override
+  String get videoEditorEffectSettingPixelSize => 'የፒክሰል መጠን';
+
+  @override
+  String get videoEditorEffectSettingOffset => 'ማፈንገጥ';
+
+  @override
+  String get videoEditorEffectSettingBrushSize => 'የብሩሽ መጠን';
+
+  @override
+  String get videoEditorEffectSettingDensity => 'ጥግግት';
+
+  @override
+  String get videoEditorEffectSettingGrain => 'ጥራጥሬ';
+
+  @override
+  String get videoEditorEffectSettingGrid => 'ፍርግርግ';
+
+  @override
+  String get videoEditorEffectSettingLayers => 'ንብርብሮች';
+
+  @override
+  String get videoEditorEffectSettingShadow => 'ጥላ';
+
+  @override
+  String get videoEditorEffectSettingFirstInk => 'የመጀመሪያ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingSecondInk => 'ሁለተኛ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'የግራ መብራት';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'የቀኝ መብራት';
+
+  @override
+  String get videoEditorEffectSettingColors => 'ቀለሞች';
+
+  @override
+  String get videoEditorEffectSettingOriginalColors => 'የመጀመሪያ';
+
+  @override
+  String get videoEditorEffectSettingSingleColor => 'አንድ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingDelay => 'መዘግየት';
+
+  @override
+  String get videoEditorEffectSettingDown => 'ወደ ታች';
+
+  @override
+  String get videoEditorEffectSettingUp => 'ወደ ላይ';
+
+  @override
+  String get videoEditorEffectSettingRight => 'ወደ ቀኝ';
+
+  @override
+  String get videoEditorEffectSettingLeft => 'ወደ ግራ';
+
+  @override
+  String get videoEditorEffectSettingFrequency => 'ድግግሞሽ';
+
+  @override
+  String get videoEditorEffectSettingDistance => 'ርቀት';
+
+  @override
+  String get videoEditorEffectSettingScanlines => 'የፍተሻ መስመሮች';
+
+  @override
+  String get videoEditorEffectSettingGrainSize => 'የጥራጥሬ መጠን';
+
+  @override
+  String get videoEditorEffectSettingSepia => 'ሴፒያ';
+
+  @override
+  String get videoEditorEffectSettingFlicker => 'ብልጭታ';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'ፍካት';
+
+  @override
+  String get videoEditorEffectSettingVignette => 'ጠርዝ ጨለማ';
+
+  @override
+  String get videoEditorEffectSettingTempo => 'ፍጥነት';
+
+  @override
+  String get videoEditorEffectSettingWavelength => 'የሞገድ ርዝመት';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'ብልጭ ድርግም የሚል REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'የቀን ማህተም';
+
+  @override
+  String get videoEditorEffectSettingDate => 'ቀን';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorEffectSettingTime => 'ሰዓት';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ፈዛዛ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ጥቁር ቀለም';
+
+  @override
+  String get videoEditorEffectSettingRange => 'ክልል';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'ልስላሴ';
+
+  @override
+  String get videoEditorEffectSettingShape => 'ቅርጽ';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'ኢሞጂ';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'ተጨማሪ ኢሞጂዎች';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'ማዘንበል';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'ጥንካሬ';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -9655,7 +11410,27 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'የግርጌ ጽሑፍ አርታዒን ክፈት';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'በቪዲዮ ውስጥ አስገባ';
+  String get videoEditorCaptionsStyleTab => 'ቅጥ';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC ብቻ';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'ተመልካቾች የግርጌ ጽሑፎቹን ማብራትና ማጥፋት ይችላሉ።';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'የግርጌ ጽሑፎቹ የቪዲዮው አካል ናቸው፣ ሁልጊዜም ይታያሉ።';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'መጀመሪያ';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'መጨረሻ';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'በቪዲዮው ውስጥ ያለ ቦታ';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'ብጁ';
@@ -9710,20 +11485,35 @@ class AppLocalizationsAm extends AppLocalizations {
       'ድምጽህን ወደ የግርጌ ጽሑፍ ሐሳቦች እየቀየርን ነው።';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'ምንም ንግግር አልሰማንም። አሁንም የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+  String get videoEditorCaptionsReadyAnnouncement => 'የግርጌ ጽሑፎቹ ዝግጁ ናቸው';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'በዚህ መሣሪያ ላይ የንግግር ማወቂያ አይገኝም። የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+  String get videoEditorCaptionsNoSpeechTitle => 'ምንም ንግግር አልሰማንም';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'የንግግር ማወቂያ አልተፈቀደም። በቅንብሮች ውስጥ አብራው ወይም የግርጌ ጽሑፎቹን ራስህ ጻፍ።';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'አሁንም የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'ወደ ጽሑፍ መቀየሩ በዚህ ጊዜ አልሰራም። የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'በዚህ መሣሪያ ላይ የንግግር ማወቂያ አይገኝም';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => 'የንግግር ማወቂያ አልተፈቀደም';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'በቅንብሮች ውስጥ አብራው ወይም የግርጌ ጽሑፎቹን ራስህ ጻፍ።';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'ወደ ጽሑፍ መቀየሩ በዚህ ጊዜ አልሰራም';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'የግርጌ ጽሑፎቹን ራሴ እጽፋለሁ';
@@ -9733,9 +11523,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'የግርጌ ጽሑፍ';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'የግርጌ ጽሑፉን ሰርዝ';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'ሁሉንም የግርጌ ጽሑፎች አስወግድ';
@@ -9835,6 +11622,28 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'ስታይል መተግበር የዚህን ቪዲዮ ተፅዕኖዎች ይተካል። በመቀልበስ መመለስ ይችላሉ።';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'መጀመሪያ ለዚህ ቪዲዮ ተፅዕኖ ያክሉ፣ ከዚያ መልኩን እዚህ ያስቀምጡ።';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'እስካሁን ምንም አልተቀመጠም። የተፅዕኖዎችዎን ቅንብር እዚህ ያስቀምጡ እና ለሚቀጥለው ቪዲዮዎ በአንድ መንካት ያንኑ መልክ ይስጡ።';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'ይህን ስታይል አስቀድመው የሚጠቀሙ ቪዲዮዎች ተፅዕኖዎቻቸውን ይይዛሉ።';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'ክላሲክ';
 
   @override
@@ -9928,6 +11737,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'ሲኒማ';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'የቃል ሳጥን';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'ብቅ የሚል ቃል';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'አብረው ይዘምሩ';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'ቴሌፕሮምፕተር';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'አንድ ቃል';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'ትየባ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'የሲኒማ ቢጫ';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ተርሚናል';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'የጽሑፍ አርታዒን ክፈት';
 
   @override
@@ -9964,6 +11797,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'ክብ';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'ድምፅ';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'ብሎኮች';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'ብሎብ';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'ምስላዊ ያክሉ';
@@ -10089,6 +11931,117 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextShadowColor => 'የጥላ ቀለም';
 
   @override
+  String get videoEditorTextLook => 'ውጤት';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'አንጸባራቂ';
+
+  @override
+  String get videoEditorTextLookHollow => 'ባዶ';
+
+  @override
+  String get videoEditorTextLookChrome => 'ክሮም';
+
+  @override
+  String get videoEditorTextLookBreathe => 'እስትንፋስ';
+
+  @override
+  String get videoEditorTextLookEclipse => 'ግርዶሽ';
+
+  @override
+  String get videoEditorTextLookOnFire => 'በእሳት';
+
+  @override
+  String get videoEditorTextLookGold => 'ወርቅ';
+
+  @override
+  String get videoEditorTextLookFillUp => 'መሙላት';
+
+  @override
+  String get videoEditorTextLookDrip => 'ጠብታ';
+
+  @override
+  String get videoEditorTextLookPixel => 'ፒክሰል';
+
+  @override
+  String get videoEditorTextLookJelly => 'ጄሊ';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'የማጉላት ዱካ';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'በረዶ የለበሰ';
+
+  @override
+  String get videoEditorTextLookDancing => 'ዳንስ';
+
+  @override
+  String get videoEditorTextLookScramble => 'የተዘበራረቀ';
+
+  @override
+  String get videoEditorTextLookLava => 'ላቫ';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'የኮድ ዝናብ';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'ተገልባጭ ሰሌዳ';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'የመሬት መንቀጥቀጥ';
+
+  @override
+  String get videoEditorTextLookShatter => 'ስብርባሪ';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'ሳንቲም';
+
+  @override
+  String get videoEditorTextLookDomino => 'ዶሚኖ';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'በክር ላይ';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'የጋዜጣ ቁራጭ';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'ማጉያ መነጽር';
+
+  @override
+  String get videoEditorTextLookLeopard => 'ነብር';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'ዲስኮ ኳስ';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'የሚረጭ ቀለም';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'ሲንዝዌቭ';
+
+  @override
+  String get videoEditorTextLookTumble => 'መውደቅ';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'በነፋስ';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'ተንከባላይ ዓይኖች';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'ትንንሽ እግሮች';
+
+  @override
+  String get videoEditorTextLookRedacted => 'የተሸፈነ';
+
+  @override
+  String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
+
+  @override
   String get videoEditorTextLineHeight => 'የመስመር ቁመት';
 
   @override
@@ -10111,6 +12064,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'ጥምዝ';
+
+  @override
+  String get videoEditorTextStyleFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorTextThickness => 'ውፍረት';
+
+  @override
+  String get videoEditorTextStrength => 'ጥንካሬ';
+
+  @override
+  String get videoEditorTextStyleInUse => 'በጥቅም ላይ';
 
   @override
   String get videoEditorTextFillSolid => 'ነጠላ ቀለም';
@@ -10448,6 +12413,22 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'ምንም';
 
   @override
+  String get videoEditorShapeMaskCustom => 'ብጁ';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => 'ነጥቦችን ለማስቀመጥ በአካባቢው ዙሪያ ይንኩ።';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => 'ቅርጹን ለመዝጋት የመጀመሪያውን ነጥብ ይንኩ።';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'ነጥብን ለማንቀሳቀስ ይጎትቱት። ነጥብ ለመጨመር ትንሹን ክብ ይጎትቱ።';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'ነጥብ ሰርዝ';
+
+  @override
   String get videoEditorShapeMaskCircle => 'ክብ';
 
   @override
@@ -10525,16 +12506,19 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorChromaKeyAmountHint => 'ከሚወገደው ቀለም ምን ያህል እንደሚጠፋ';
 
   @override
-  String get videoEditorChromaKeyEdgeLabel => 'ጠርዝ';
+  String get videoEditorChromaKeyEdgeLabel => 'ለስላሳ ጠርዝ';
 
   @override
   String get videoEditorChromaKeyEdgeHint => 'ፀጉር እንዳይሸበሸብ መቁረጡን ያለሰልሳል';
 
   @override
-  String get videoEditorChromaKeySpillLabel => 'ቀለም መፍሰስ';
+  String get videoEditorChromaKeySpillLabel => 'ቅልሙን ያስወግዱ';
 
   @override
   String get videoEditorChromaKeySpillHint => 'የሚወገደውን ቀለም ቅልም ከሰውዬው ላይ ያነሳል';
+
+  @override
+  String get videoEditorChromaKeyFineTune => 'ጥሩ ማስተካከያ';
 
   @override
   String get videoEditorChromaKeyBackgroundLabel => 'በዚህ ተካ';
@@ -10543,17 +12527,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorChromaKeyBackgroundNone => 'ምንም';
 
   @override
+  String get videoEditorChromaKeyBackgroundBlack => 'ጥቁር';
+
+  @override
   String get videoEditorChromaKeyBackgroundColor => 'ቀለም';
 
   @override
-  String get videoEditorChromaKeyBackgroundImage => 'ምስል';
+  String get videoEditorChromaKeyBackgroundImage => 'ፎቶ';
 
   @override
   String get videoEditorChromaKeyBackgroundVideo => 'ቅንጥብ';
-
-  @override
-  String get videoEditorChromaKeyTransparentHint =>
-      'ቪዲዮ ግልጽነት መያዝ አይችልም፣ ስለዚህ ሲወጣ ጥቁር ይሆናል።';
 
   @override
   String get videoEditorChromaKeyCanvasTransparentHint =>
@@ -10570,6 +12553,12 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorChromaKeyDetectTimedOut =>
       'ቅንጥቡን ለማንበብ ብዙ ጊዜ ወስዷል። «በራስ-ሰር ለይ»ን እንደገና ይሞክሩ፣ ወይም ቀለሙን በእጅ ይምረጡ።';
+
+  @override
+  String get videoEditorChromaKeyTapToPick => 'ሊያስወግዱት የሚፈልጉትን ቀለም ይንኩ';
+
+  @override
+  String get videoEditorChromaKeyDetecting => 'የሚወገደውን ቀለም በመፈለግ ላይ…';
 
   @override
   String get videoEditorChromaKeyPickClipTitle => 'ቅንጥብ ምረጥ';
@@ -10894,6 +12883,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለተመረጠው ድምጽ ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ለተመረጠው ኢፌክት ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ቀስ ብሎ መግባትና መውጣት';
 
   @override
@@ -10907,6 +12900,28 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorDuckingSemanticLabel => 'አንድ ሰው ሲናገር የተመረጠውን ድምፅ ይቀንሱ';
+
+  @override
+  String get videoEditorFitClipsLabel => 'ቅንጥቦችን ማስማማት';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'ቅንጥቦቹን ከዚህ ድምፅ ጋር ማስማማት';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => 'ቅንጥቦቹን ከዚህ ድምፅ መለየት';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'ቅንጥቦቹ ከድምፁ ጋር ተስማምተዋል። አንዱን ሲከርክሙ ሌሎቹ ይስተካከላሉ።';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'ቅንጥቦቹ ከድምፁ ተለይተዋል።';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'ለዚህ ድምፅ በጣም ብዙ ቅንጥቦች አሉ።';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'ቅንጥቦቹ ከዚህ ድምፅ ጋር ተቆልፈዋል';
 
   @override
   String get videoEditorDuckingSheetTitle => 'ለድምፆች ቦታ ይስጡ';
@@ -11104,10 +13119,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTransitionCube => 'ኩብ';
 
   @override
-  String get videoEditorTransitionFlashTooClose =>
-      'ከሌላ ብልጭታ አንድ ሰከንድ ውስጥ ስለሆነ እዚህ እንደ መሟሟት ይጫወታል። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
-
-  @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';
 
   @override
@@ -11232,6 +13243,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'በመሃል ጠፋ። ከዚያ በኋላ ንብርብሩ እንደቆመ ይቆያል።';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'ኢፌክቱ የሚንቀሳቀስን ነገር እንዲከተል ማድረግ';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'በመሃል ጠፋ። ከዚያ በኋላ ኢፌክቱ እንደቆመ ይቆያል።';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'በፍሬም ያስገቡትን ይከተላል';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'መከተል አቁም';
+
+  @override
   String get videoEditorLoopLabel => 'ዙሩን አስተካክል';
 
   @override
@@ -11333,6 +13358,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorAudioUseSound => 'ተጠቀም';
 
   @override
+  String get videoEditorAudioOpenSoundDetails => 'የድምፅ ዝርዝሮችን ይክፈቱ';
+
+  @override
   String get videoEditorAudioFileMissing => 'የድምፅ ፋይሉ በዚህ መሣሪያ ላይ የለም';
 
   @override
@@ -11355,10 +13383,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorAudioSegmentInstruction => 'ለቪዲዮዎ የድምጽ ክፍሉን ይምረጡ';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'ከምቱ ጋር አሰልፍ';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ምቶች',
+      one: '$count ምት',
+    );
+    return '$seconds ሰ · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'የሉፕ ርዝመት';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'ማህበረሰብ';
 
   @override
   String get videoEditorAudioCategoryMySounds => 'የእኔ ድምፆች';
+
+  @override
+  String get videoEditorAudioCategorySongs => 'Songs';
 
   @override
   String get videoEditorAudioFilterEffects => 'የድምፅ ውጤቶች';
@@ -11395,6 +13443,21 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine ኦሪጅናል';
 
   @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'የ$names እንቅስቃሴን ማውረድ አልቻልንም።';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'የማይንቀሳቀሱ';
+
+  @override
+  String get videoEditorStickersAnimated => 'የሚንቀሳቀሱ';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'የማይንቀሳቀሱ ወይም የሚንቀሳቀሱ ተለጣፊዎች';
+
+  @override
   String get videoEditorStickerSearchHint => 'ተለጣፊዎችን ፈልግ...';
 
   @override
@@ -11426,6 +13489,55 @@ class AppLocalizationsAm extends AppLocalizations {
       'በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
 
   @override
+  String get videoEditorSocialStickerCrew => 'ቡድን';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first እና $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ሌሎች',
+      one: '+$count ሌላ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'ሀና';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'ዳዊት';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ሰው ያክሉ';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameን ያስወግዱ';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$nameን ለማስተካከል ይጎትቱ';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'ቢያንስ ሁለት ሰዎችን ያክሉ።';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'አንድ ተለጣፊ ከዚህ በላይ ሰዎችን መያዝ አይችልም።';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'በላዩ ላይ ያሉት ሁሉ በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'ሃሽታግ ይጻፉ';
 
   @override
@@ -11450,6 +13562,34 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'ይህ ገና የድር አድራሻ አይደለም።';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'ፕሌይሊስት';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'ሁሉም የምግብ አዘገጃጀቶቼ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'ርዕስ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'ከይፋዊ ዝርዝሮችዎ አንዱን ይምረጡ። ተመልካቾች ተለጣፊውን ሲነኩት ዝርዝሩ ይከፈታል።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'እስካሁን ይፋዊ ዝርዝር የለም። በመገለጫዎ ላይ ይፋ ያደረጓቸው ዝርዝሮች እዚህ ይታያሉ።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'ተመልካቾች የግል ዝርዝሮችን አያዩም። እዚህ ለመምረጥ በመገለጫዎ ላይ አንዱን ይፋዊ ያድርጉት።';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'ቻሌንጅ';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'ተመልካቾች ሲነኩት ቻሌንጁ ይከፈታል፣ መሳተፍም ይችላሉ።';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'መስተጋብራዊ';
 
   @override
@@ -11467,6 +13607,19 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => 'ያ ጊዜ አልፏል። አዲስ ይምረጡ።';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'እገኛለሁ';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'የስኬትቦርድ ቀን';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ምን እየሆነ ነው?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'ተመልካቾች እንደሚገኙ ማሳወቅ እና ሲጀምር ማስታወሻ ማግኘት ይችላሉ።';
 
   @override
   String get videoEditorSocialStickerReply => 'ምላሽ';
@@ -11573,6 +13726,34 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorSocialStickerRepliesNote =>
       'ለዚህ ቪዲዮ በቪዲዮ ምላሽ የሰጡትን ያሳያል። ተመልካቾች ምላሾቹን ለማየት ይነኩታል።';
+
+  @override
+  String get videoEditorSocialStickerAudienceTitle => 'ማን መመለስ ይችላል';
+
+  @override
+  String get videoEditorSocialStickerAudienceEveryone => 'ሁሉም';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowing => 'ጓደኞች';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreator => 'እኔ ብቻ';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowingAddYoursNote =>
+      'የሚከተሏቸው ሰዎች ብቻ ሊሳተፉ ይችላሉ። ሌሎች ሁሉ አንድ ሰው ከተሳተፈ በኋላ ተለጣፊውን ያያሉ።';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowingRepliesNote =>
+      'ተለጣፊው የሚያሳየው እርስዎ ከሚከተሏቸው ሰዎች የመጡ የቪዲዮ ምላሾችን ብቻ ነው። ሌሎች ሁሉ ከእነሱ አንዱ ምላሽ ከሰጠ በኋላ ያዩታል።';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreatorAddYoursNote =>
+      'እርስዎ ብቻ መሳተፍ ይችላሉ። እርስዎ እስኪሳተፉ ድረስ ሌላ ማንም ተለጣፊውን አያይም።';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreatorRepliesNote =>
+      'ተለጣፊው የሚያሳየው የእርስዎን የቪዲዮ ምላሾች ብቻ ነው። እርስዎ ምላሽ እስኪሰጡ ድረስ ሌላ ማንም አያየውም።';
 
   @override
   String get videoEditorInteractiveCardAreaHint =>
@@ -12092,6 +14273,55 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'የብሩሽ መጠን';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'የአኒሜሽን ቅንብሮች';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'አኒሜሽን';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'ፍሬም በፍሬም ይሳሉ';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'እያንዳንዱ ስዕል ለአፍታ ይታያል፣ ከዚያ ቀጣዩ ይተካዋል፤ ልክ እንደ መገለባበጫ መጽሐፍ።';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'የፍሬም ርዝመት';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'እስከ መጨረሻው';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'ቀዳሚ ፍሬሞችን አሳይ';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'ጠፍቷል';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting፦ $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'ፍሬም $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'ፍሬም $current ከ$total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'ቀዳሚ ፍሬም';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'ቀጣይ ፍሬም';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel => 'የልጥፍ ዝርዝሮችን ዝጋ';
 
   @override
@@ -12193,6 +14423,26 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'እንደበራ ይቆያል፦ ቪዲዮዎ ብልጭ ድርግም የሚል ኢፌክት አለው';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'እንደበራ ይቆያል፦ ቪዲዮዎ በፍጥነት ብልጭ ድርግም ይላል';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'ቪዲዮዎ ብልጭ ድርግም የሚል መብራት እንዳለው በመፈተሽ ላይ…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'እንደበራ ይቆያል፦ ቪዲዮዎን ለብልጭ ድርግም መፈተሽ አልተቻለም';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'የብልጭ ድርግም መብራቶች ማስጠንቀቂያ አክለናል';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'ቪዲዮዎ ለብልጭታ ብርሃን ተጋላጭ የሆኑ ሰዎችን ሊጎዳ በሚችል ፍጥነት ብልጭ ድርግም ይላል።';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>
@@ -12329,13 +14579,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'Your badge subscriptions are public.';
 
   @override
-  String get badgeSubscribeAction => 'ባጁን ተከተል';
+  String get badgeSubscribeAction => 'ማህበረሰቡን ይከተሉ';
 
   @override
-  String get badgeSubscribedAction => 'ተከትለዋል';
+  String get badgeSubscribedAction => 'ማህበረሰቡን እየተከተሉ ነው';
 
   @override
-  String get badgeAcceptedHoldersTitle => 'ባጁን የተቀበሉ';
+  String get badgeAcceptedHoldersTitle => 'በዚህ ማህበረሰብ ያሉ ሰዎች';
 
   @override
   String get badgeSubscriptionLoadError =>
@@ -12507,6 +14757,34 @@ class AppLocalizationsAm extends AppLocalizations {
   String get badgeEditorSaveError => 'ባጁን ማተም አልተቻለም';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays ምላሽ አልሰጡም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። እንደገና ይሞክሩ ወይም እነዚያን ቅብብሎሾች ያስወግዱ።',
+      one:
+          '$relays ምላሽ አልሰጠም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። እንደገና ይሞክሩ ወይም ያንን ቅብብሎሽ ያስወግዱ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'የDivine ቅብብሎሽ ምላሽ አልሰጠም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። ከጥቂት ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'ከቅብብሎሾችዎ አንዱንም ማግኘት አልተቻለም፣ ስለዚህ ምንም አልታተመም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'ይህ ባጅ ከአሁን በኋላ በቅብብሎሾችዎ ላይ የለም፣ ስለዚህ የሚዘመን ነገር የለም። በሌላ መተግበሪያ ተሰርዞ ሊሆን ይችላል።';
+
+  @override
+  String get badgeEditorManageRelays => 'ቅብብሎሾችን ያስተዳድሩ';
+
+  @override
   String get badgeEditorLoadError => 'ይህን ባጅ መጫን አልተቻለም';
 
   @override
@@ -12647,6 +14925,15 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'ስጥ';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'ተሰጥቷል';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'ባጁ ተሰጥቷል';
+
+  @override
   String get profileBadgeAwardedBy => 'የሰጠው';
 
   @override
@@ -12679,8 +14966,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get minorAccountReviewWelcomeTitle => 'እስካሁን 16 አልሞላህም? ችግር የለም።';
 
   @override
-  String get minorAccountReviewWelcomeBody =>
-      'ወደዚህ ገጽ ገብተህ ማንበብን መረጥክ እንጂ በቀላሉ የሚያስገባህን መልስ አልመረጥክም፤ ይህ ትርጉም አለው። ታማኝነትን፣ ጥንካሬንና በዙሪያህ ላሉ ሰዎች እውነተኛ አሳቢነትን ያሳያል።\n\nከ16 ዓመት በታች ላሉ ሰዎች ያሉት ደንቦች በምትኖርበት ቦታ ይለያያሉ። በDivine ቤተሰቦች አብረው እንዲወያዩና ጤናማ የማኅበራዊ ሚዲያ አጠቃቀም ምን እንደሚመስል አብረው እንዲወስኑ እንፈልጋለን።';
+  String get minorAccountReviewFamilyGuideBody =>
+      'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.';
 
   @override
   String get minorAccountReviewModerationTitle => 'አንድ ተጨማሪ ደረጃ ያስፈልገናል';
@@ -12708,15 +14995,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get minorAccountReviewKidsPolicyCta => 'የDivineን የልጆች ፖሊሲ አንብብ';
-
-  @override
-  String get minorAccountReviewChooseAgeBandTitle => 'የሚስማማህን መንገድ ምረጥ';
-
-  @override
-  String get minorAccountReviewUnder13Cta => 'ከ13 በታች';
-
-  @override
-  String get minorAccountReviewTeenCta => 'ከ13 እስከ 15 ዓመት';
 
   @override
   String get minorAccountReviewFamilyResourcesBody =>
@@ -12780,6 +15058,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.';
 
   @override
+  String get minorAccountReviewContentReviewBody =>
+      'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.';
+
+  @override
   String get minorAccountReviewResponseClockRunningTitle => 'Time to respond';
 
   @override
@@ -12836,15 +15118,8 @@ class AppLocalizationsAm extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle => 'Think we got this wrong?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage => 'የቁጥጥር መልእክቱን ክፈት';
@@ -12871,6 +15146,18 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get minorAccountReviewInProgressBody =>
       'ለአሁኑ የሚያስፈልገን አለን። መደበኛውን የመለያ መዳረሻ ከመመለሱ በፊት ቡድናችን ይህን ጉዳይ እየገመገመ ነው።';
+
+  @override
+  String get minorAccountReviewFollowUpTitle =>
+      'Our team is reviewing this account';
+
+  @override
+  String get minorAccountReviewFollowUpBody =>
+      'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.';
+
+  @override
+  String get minorAccountReviewSupportReviewBody =>
+      'Contact Divine support so our team can review this account.';
 
   @override
   String get minorAccountReviewUnder13Title => 'ከ13 ዓመት በታች መለያዎች';
@@ -12914,150 +15201,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'ወጣቶች Divine ን ለእነሱ እና በዙሪያቸው ላሉ ሰዎች ጤናማ እና አዎንታዊ በሆኑ መንገዶች እንዲጠቀሙ ለመርዳት እየሞከርን ነው። እንዲሁም በተለያዩ ቦታዎች የተለያዩ ህጎችን መከተል አለብን። ስለዚህ ዕድሜህ ከ13 በታች ከሆነ፣ መልሱ ዛሬ የራስህ መለያ ሊኖርህ አይችልም የሚል ነው።';
 
   @override
-  String get minorAccountReviewTeenBody =>
-      'ይህ መለያ ከ13 እስከ 15 ዓመት የሆነ ሰው ከሆነ፣ የወላጅ ፈቃድ መመሪያዎችን ለመከተል የቁጥጥር መልእክቱን ወይም የድጋፍ መንገዱን ተጠቀም።';
-
-  @override
-  String get minorAccountReviewParentConsentTitle =>
-      'መለያው ከ13 እስከ 15 ዓመት ለሆነ ሰው የሚሆን ከሆነ';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'ወላጅ ወይም ሞግዚት ለDivine ድጋፍ አጭር የግል ቪዲዮ በኢሜይል መላክ አለበት። ቡድናችን ይገመግመዋል፣ በቀጣይ ደረጃዎችም ይረዳሃል።\n\nወላጅ ወይም ሞግዚትን ማግኘት የማይቻል ከሆነ ወይም ማንንም አደጋ ላይ የሚጥል ከሆነ፣ ለDivine ድጋፍ ኢሜይል ልከህ አሳውቀን።';
-
-  @override
-  String get minorAccountReviewParentConsentPauseNote =>
-      'ይህ የDivine ድጋፍ ቡድን ቪዲዮውን እስኪገመግም ድረስ ያለ ማቆሚያ ነው። ከጸደቀ፣ አዲሱን መለያ በማዘጋጀት ሂደት ውስጥ ይመሩሃል።';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'ወላጅ ወይም ሞግዚት እንዲሳተፍ ለምን እንደምንጠይቅ';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine በዓለም ዙሪያ ከዕድሜ ጋር የተያያዙ ህጎችን መከተል አለበት። እንዲሁም አብዛኞቹ ቴክኒካዊ የዕድሜ በሮች ፍጹም እንዳልሆኑ እናውቃለን። ደንቦቹ የሉም ወይም ስለ ዕድሜህ መዋሸት ጥሩ ነው ከማስመሰል ይልቅ፣ ወጣቶች እና ቤተሰቦች Divine ን እንዴት በተሻለ ሁኔታ መጠቀም እንደሚችሉ በጥንቃቄ ውሳኔ እንዲወስኑ እንፈልጋለን። ለዚህም ነው ከ13-15 ዓመት ለሆኑ፣ ወላጆች የመለያ አፈጣጠር ሂደት አካል እንዲሆኑ የምንጠይቀው።';
-
-  @override
-  String get minorAccountReviewParentConsentLegalBody =>
-      'እንዲሁም ህጉን መከተል አለብን፣ እና እነዚያ ደንቦች አንድ ሰው በሚኖርበት ቦታ ላይ ተመስርተው ይለያያሉ። ስለዚህ ደንቦቹ የሉም ከማስመሰል ይልቅ፣ ወላጅ ወይም ሞግዚት የሂደቱ አካል እንዲሆን እንጠይቃለን።';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist => 'ቪዲዮው ምን ማሳየት አለበት';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => 'ታዳጊውን በቪዲዮው ውስጥ';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'በካሜራ ፊት የሚናገር ወላጅ ወይም አሳዳጊ';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'ታዳጊው ከ13 እስከ 15 መሆኑንና Divineን ለመጠቀም ፈቃድ እንዳለው የሚገልጽ ግልጽ አነጋገር';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'ወላጁ ወይም አሳዳጊው ስለ መለያው እንደሚያውቅና አጠቃቀሙን እንደሚቆጣጠር የሚገልጽ ግልጽ አነጋገር';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'እንዴት እንደሚላክ';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'ለDivine ድጋፍ ኢሜይል ስትልክ ቪዲዮውን አያይዝ';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'ቪዲዮውን በግል ያዝ፣ በመተግበሪያው ውስጥም አትለጥፈው';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'ቡድናችን ይገመግመዋል፣ በቀጣይ ደረጃዎችም ይመልስልሃል';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'ለDivine ድጋፍ ኢሜይል ላክ';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'የDivine Greenlight ግምገማ እርዳታ (ከ13 እስከ 15 ዓመት)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'ሰላም የDivine ድጋፍ ቡድን፣\n\nከ13 እስከ 15 ዓመት ስለሆነ ታዳጊ በተመለከተ ስለ Divine Greenlight እያገኘኋችሁ ነው።\n\nየሚከተለውን የሚያሳይ አጭር የግል ቪዲዮ አያይዣለሁ፦\n- ታዳጊውን\n- በካሜራ ፊት የሚናገር ወላጅ ወይም አሳዳጊ\n- ታዳጊው Divineን ለመጠቀም ፈቃድ እንዳለው\n- ወላጁ ወይም አሳዳጊው ስለ መለያው እንደሚያውቅና አጠቃቀሙን እንደሚቆጣጠር\n\nየመኖሪያ አገር/አገሮች፦\n\nጠቃሚ ዳራ፦\n\nአመሰግናለሁ።';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions => 'የወላጅ ድጋፍ መመሪያዎች';
-
-  @override
-  String get minorAccountReviewContinue => 'ቀጥል';
 
   @override
   String get minorAccountReviewErrorTitle => 'የመለያህን የግምገማ ሁኔታ መጫን አልቻልንም።';
@@ -13069,48 +15213,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'እንደገና ሞክር';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'የወላጅ አድራሻ';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'የወላጅ ወይም የአሳዳጊ ኢሜይል አክል';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'ይህን አድራሻ በጉዳይ $caseId ላይ ላለው የወላጅ ፈቃድ ግምገማ እንጠቀማለን።';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel => 'የወላጅ ወይም የአሳዳጊ ኢሜይል';
-
-  @override
-  String get minorAccountReviewSubmitting => 'በመላክ ላይ...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'ኢሜይሉን ላክ';
-
-  @override
   String get minorAccountReviewBackToReview => 'ወደ መለያ ግምገማ ተመለስ';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'ኢሜይሉ ተልኳል';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '$emailን ለግምገማ አስገብተናል። ለማረጋገጥ ወደዚህ አድራሻ ኢሜይል እንልካለን። ወላጅህ ወይም አሳዳጊህ ምላሽ ሲሰጥ ጉዳይህ ወደፊት ይሄዳል። ለዝማኔዎች ከመለያ ግምገማ ገጹ ላይ «እንደገና ፈትሽ»ን ተጠቀም።';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'ለዚህ መለያ የወላጅ ወይም የአሳዳጊ አድራሻ ደርሶናል። መዳረሻውን ከመመለሱ በፊት ቡድናችን ይገመግመዋል።';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'ለዚህ መለያ ንቁ የግምገማ ጉዳይ ማግኘት አልቻልንም።';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'የወላጁን ኢሜይል መላክ አልተቻለም። እባክህ እንደገና ሞክር።';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'የወላጅ ድጋፍ';
@@ -13312,6 +15415,29 @@ class AppLocalizationsAm extends AppLocalizations {
   String get devOptionsProtectedMinorClearedToast => 'የተጠበቀ-ታዳጊ ሽፋን ጸድቷል';
 
   @override
+  String get devOptionsConfirmationAccessTitle => 'Divine Confirmation access';
+
+  @override
+  String get devOptionsConfirmationAccessReal => 'Real answer';
+
+  @override
+  String get devOptionsConfirmationAccessHas => 'Has Confirmation';
+
+  @override
+  String get devOptionsConfirmationAccessHasNot => 'Doesn\'t have Confirmation';
+
+  @override
+  String get devOptionsConfirmationAccessUnknown => 'Couldn\'t check';
+
+  @override
+  String get devOptionsConfirmationRequirementSimulatedTitle =>
+      'Act as if Confirmation is required';
+
+  @override
+  String get devOptionsConfirmationRequirementSimulatedSubtitle =>
+      'Treats signing in as needing Confirmation even when the verifier doesn\'t. Needs the Confirmation Sign-in flag; choose \"Doesn\'t have Confirmation\" above to see the offer. The verifier still approves sign-ins.';
+
+  @override
   String get commentsRecordVideoButtonLabel => 'የቪዲዮ አስተያየት ቅረጽ';
 
   @override
@@ -13373,6 +15499,32 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'የሽፋን ፍሬም ለመምረጥ በቪዲዮው ውስጥ ፈልግ';
+
+  @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'ክፍል $number ከ$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'እዚህ ቁረጥ';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'ቁርጥን አስወግድ';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'በክፍል $first እና በክፍል $second መካከል ያለ ቁርጥ';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s ተከታታይ';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'አንድ ደቂቃ፣ በክፍሎች';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'የDivine ቪዲዮዎች ቢበዛ 6.3 ሰከንድ ናቸው፣ ስለዚህ ደቂቃህ ተቆርጦ በቅደም ተከተል እንደ ተከታታይ በሚለጠፉ ክፍሎች ይከፈላል። ሌላ አቆራረጥ ትፈልጋለህ? በአርታዒው ውስጥ ቁርጦቹን አንቀሳቅስ ወይም ጨምር።';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'መለያዎችን ይፈልጉ ወይም ያክሉ';
@@ -13444,13 +15596,14 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get authMinAgeNotice => 'Divine Greenlight';
-
-  @override
   String get authUnder16Prefix => 'እስካሁን 16 አልሆንክም? ችግር የለም። ';
 
   @override
-  String get authUnder16ChoicesCta => 'ምርጫዎችህ እነሆ።';
+  String get authAgeRequirementNotice =>
+      'Divine accounts are for people 16 and older.';
+
+  @override
+  String get authUnder16FamilyCta => 'Here\'s how families can use Divine.';
 
   @override
   String get minorAccountReviewUnder13WhyTitle => 'ምክንያቱ ይኸው';
@@ -13565,6 +15718,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'እራስዎ ይጻፉ';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'ይህ ቪዲዮ አስቀድሞ የትርጉም ጽሑፎች አሉት። አዲስ ከጻፉ፣ ማስቀመጥ የቀድሞዎቹን ይተካል።';
 
   @override
   String get subtitleEditorAddCue => 'መስመር ያክሉ';
@@ -13757,82 +15914,155 @@ class AppLocalizationsAm extends AppLocalizations {
   String get settingsStorageTitle => 'ማከማቻ';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'የተሸጎጠ ሚዲያ';
+  String get settingsStorageUsedByDivine => 'Divine የሚጠቀመው';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'የተሸጎጡ የፊድ ቪዲዮዎች፣ ድንክዬዎች እና ጊዜያዊ ሬንደሮች። ማጽዳት ደህና ነው — ሲያስፈልግ እንደገና ይወርዳሉ ወይም ይፈጠራሉ።';
+  String get settingsStorageCacheLegend => 'መሸጎጫ';
+
+  @override
+  String get settingsStorageOtherLegend => 'ሌሎች መተግበሪያዎችና ሲስተም';
+
+  @override
+  String get settingsStorageFreeLegend => 'ነፃ ቦታ';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'ቦታ አስለቅቅ';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size አስለቅቅ';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'የእርስዎ ክሊፖችና ረቂቆች ይቆያሉ።';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size ይለቀቅ?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'ይህ የተሸጎጡ ቪዲዮዎችን፣ ድንክዬዎችን እና ማንኛውም ክሊፕ ወይም ረቂቅ የማይጠቀምባቸውን ፋይሎች ያስወግዳል። የእርስዎ ክሊፖችና ረቂቆች ይቆያሉ።';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'አስለቅቅ';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size ተለቋል';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'የቪዲዮ መሸጎጫ';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'የሚመለከቷቸው ቪዲዮዎች በሚቀጥለው ጊዜ ወዲያውኑ እንዲጀምሩ ለተወሰነ ጊዜ ይቀመጣሉ።';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'ራስ-ሰር፣ እስከ $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'እስከ $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'ችግሮችን ፍታ';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'ክሊፖችዎን ይፈትሹ ወይም የመተግበሪያ ውሂብን ዳግም ያስጀምሩ';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክሊፖች መጫወት አይችሉም',
+      one: '$count ክሊፕ መጫወት አይችልም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'የቪዲዮ ፋይሉ የለም። ለማስወገድ መታ ያድርጉ።';
+
+  @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count የተሰረዙ ክሊፖች',
+      one: '$count የተሰረዘ ክሊፕ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'አሁንም $size ይይዛሉ። መጣያውን ባዶ ለማድረግ መታ ያድርጉ።';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'ይህ በዚህ መሣሪያ ላይ ካሉ ሌሎች መለያዎችዎ የመጡ ክሊፖችንም ያካትታል።';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች በቤተ-መጻሕፍትዎ ውስጥ የሉም',
+      one: '$count ቅጂ በቤተ-መጻሕፍትዎ ውስጥ የለም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ጥቅም ላይ ውሏል። ለመሰረዝ መታ ያድርጉ።';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች ይሰረዙ?',
+      one: '$count ቅጂ ይሰረዝ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'እነዚህን ቅጂዎች ምንም ክሊፕ ወይም ረቂቅ አይጠቀማቸውም፣ ግን አሁንም የእርስዎ ቪዲዮዎች ናቸው። መሰረዛቸው $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+      one:
+          'ይህን ቅጂ ምንም ክሊፕ ወይም ረቂቅ አይጠቀመውም፣ ግን አሁንም የእርስዎ ቪዲዮ ነው። መሰረዙ $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'ቅጂዎቹ ተሰርዘዋል';
+
+  @override
+  String get settingsStorageChecking => 'በመፈተሽ ላይ…';
 
   @override
   String get settingsStorageMeasuring => 'በማስላት ላይ…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size ጥቅም ላይ ውሏል';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'መሸጎጫ አጽዳ';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'የተሸጎጠውን ሚዲያ ማጽዳት?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'ይህ $size ነጻ ያደርጋል። የክሊፕ ቤተ-መጻሕፍትህ አይነካም።';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'አጽዳ';
-
-  @override
-  String get settingsStorageCleared => 'መሸጎጫ ጸድቷል';
-
-  @override
   String get settingsStorageContentSectionTitle => 'የእርስዎ ክሊፖችና ረቂቆች';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'እርስዎ የሠሯቸው ቅጂዎች፣ ረቂቆችና ድምጾች። መሸጎጫን ማጽዳት እነዚህን በፍጹም አይነካም — እዚህ ቦታ ለማስለቀቅ ከቤተ-መጻሕፍትዎ ክሊፖችን ይሰርዙ።';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'የተረፉ ፋይሎች የሉም';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count የተረፉ ፋይሎች፣ $size',
-      one: '$count የተረፈ ፋይል፣ $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'የተረፉ ፋይሎችን ያስወግዱ';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => 'የተረፉ ፋይሎች ይወገዱ?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'ይህ በማንኛውም ክሊፕ፣ ረቂቅ ወይም ስቀላ የማይጠቀምባቸውን $count ፋይሎች ይሰርዛል እና $size ያስለቅቃል። መመለስ አይቻልም።',
-      one:
-          'ይህ በማንኛውም ክሊፕ፣ ረቂቅ ወይም ስቀላ የማይጠቀምበትን $count ፋይል ይሰርዛል እና $size ያስለቅቃል። መመለስ አይቻልም።',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'የተረፉ ፋይሎች ተወግደዋል';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'የክሊፕ ቤተ-መጻሕፍት';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -13843,14 +16073,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'የተበላሹ ክሊፖች አልተገኙም';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'የተገኙ የተበላሹ ክሊፖች፦ $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'የተበላሹ ክሊፖችን አስወግድ';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'የተበላሹ ክሊፖች ተወግደዋል';
@@ -13884,9 +16106,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'የተበላሹ ክሊፖችን ማስወገድ?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'ጭነትን ጠግን';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -14039,7 +16258,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'የDivine ደጋፊ ይሁኑ';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -14104,6 +16323,17 @@ class AppLocalizationsAm extends AppLocalizations {
       'በዚህ የDivine ስሪት አባልነቶች በGoogle Play ወይም በApp Store በኩል ብቻ ናቸው። Divineን የሚደግፉበት ሌሎች መንገዶች በመምጣት ላይ ናቸው።';
 
   @override
+  String get supporterPricePerMonth => 'በወር';
+
+  @override
+  String get supporterPricePerYear => 'በዓመት';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent ይቆጥቡ';
+  }
+
+  @override
   String get supporterRestorePurchases => 'ግዢዎችን መልስ';
 
   @override
@@ -14126,6 +16356,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'ግዢው አልተጠናቀቀም። ምንም ክፍያ አልተጠየቀብዎትም።';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'ዋጋው ወይም ቅናሹ ከመክፈልዎ በፊት ተቀይሯል። ምንም ክፍያ አልተጠየቀብዎትም። ዕቅዶቹን ይመልከቱና እንደገና ይሞክሩ።';
 
   @override
   String get supporterErrorPurchasePending => 'ግዢዎ ፈቃድ በመጠባበቅ ላይ ነው።';
@@ -14330,6 +16564,90 @@ class AppLocalizationsAm extends AppLocalizations {
   String get verifyStatusAccountChanged => 'Account changed';
 
   @override
+  String get verifyStatusNeedsConfirmation => 'Needs Confirmation';
+
+  @override
+  String get verifyConfirmationTitle => 'Divine Confirmation';
+
+  @override
+  String get verifyConfirmationHeroBody =>
+      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+
+  @override
+  String get verifyConfirmationIncludedTitle => 'What\'s included';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+
+  @override
+  String get verifyConfirmationUnavailable =>
+      'Divine Confirmation isn\'t available to buy here yet.';
+
+  @override
+  String get verifyConfirmationPurchaseConfirming =>
+      'Confirming your purchase…';
+
+  @override
+  String get verifyConfirmationAlreadyHave =>
+      'You already have Divine Confirmation.';
+
+  @override
+  String get verifyConfirmationPurchased =>
+      'Purchase complete. Thanks for getting Divine Confirmation!';
+
+  @override
+  String get verifyConfirmationErrorNotConfirmed =>
+      'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.';
+
+  @override
+  String get verifyConfirmationErrorServiceUnavailable =>
+      'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRestoreFailed =>
+      'The store couldn\'t restore your purchases. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRefused =>
+      'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.';
+
+  @override
+  String get verifyConfirmationReceivedNotActive =>
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
+
+  @override
+  String get verifyConfirmationIncludedNotActive =>
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
+
+  @override
+  String get verifyConfirmationStoreOnly =>
+      'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
+
+  @override
+  String get verifyConfirmationCardTitle => 'Link by signing in';
+
+  @override
+  String get verifyConfirmationCardBody =>
+      'One-tap linking is part of Divine Confirmation.';
+
+  @override
+  String get verifyGetConfirmation => 'Get Divine Confirmation';
+
+  @override
+  String get verifyProofAlwaysAvailable => 'Proof posts are always available';
+
+  @override
+  String get verifyConfirmationSheetTitle =>
+      'Linking by signing in needs Divine Confirmation';
+
+  @override
+  String get verifyConfirmationSheetSubtitle =>
+      'You can still link this account with a proof post.';
+
+  @override
+  String get verifyConfirmationSheetUseProof => 'Use a proof post';
+
+  @override
   String verifyUnlinkSemanticLabel(String platform, String identity) {
     return 'የ$platform መለያ $identity ግንኙነት አቋርጥ';
   }
@@ -14361,7 +16679,26 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String verifyLinkNeedsConfirmationSemanticLabel(String platform) {
+    return 'Link your $platform account. Signing in needs Divine Confirmation';
+  }
+
+  @override
   String get verifyOneTapBadge => 'አንድ ንክኪ';
+
+  @override
+  String get verifyOneTapWithConfirmationBadge => 'One tap with Confirmation';
+
+  @override
+  String get verifyRenewConfirmation => 'Renew Confirmation';
+
+  @override
+  String verifyRenewConfirmationSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Renew Divine Confirmation to restore $platform account $identity';
+  }
 
   @override
   String verifyConnectSignInLifetime(int days) {
@@ -14472,6 +16809,18 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get verifyErrorPublishFailed =>
       'ተረጋግጧል፣ ግን ማንኛውም ሪሌይ ዝማኔውን አልተቀበለም። እንደገና ሞክር።';
+
+  @override
+  String get verifyErrorConfirmationRequired =>
+      'Linking by signing in needs Divine Confirmation. You can still link with a proof post.';
+
+  @override
+  String get verifyErrorConfirmationUnavailable =>
+      'Couldn\'t check Divine Confirmation right now. Try again in a few minutes.';
+
+  @override
+  String get verifyErrorConfirmationPending =>
+      'This can take a minute after buying. Try again shortly.';
 
   @override
   String get verifyErrorOauthUnavailable =>
@@ -14717,6 +17066,17 @@ class AppLocalizationsAm extends AppLocalizations {
       'ክፍለ ጊዜህ አልቋል። ይህን ለመቀየር እንደገና ግባ።';
 
   @override
+  String get accountCredentialsPasswordNotSet =>
+      'በGoogle ወይም በApple ስለገቡ እስካሁን የይለፍ ቃል የለም። የይለፍ ቃል ለማዘጋጀት የሚያስችል ሊንክ በኢሜይል ልንልክልዎ እንችላለን።';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'ሊንክ በኢሜይል ላኩልኝ';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'የይለፍ ቃልዎን ለማዘጋጀት የሚያስችለውን ሊንክ በኢሜይልዎ ውስጥ ይፈልጉ።';
+
+  @override
   String get accountCredentialsRateLimited => 'በጣም ብዙ ሙከራ። ጥቂት ደቂቃ ቆይ።';
 
   @override
@@ -14740,7 +17100,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get changeEmailSubtitle =>
-      'ወደ አዲሱ አድራሻህ እና በመለያህ ላይ ወዳለው አድራሻ የማረጋገጫ ማገናኛ እንልካለን። ከሁለቱም ስታረጋግጥ ኢሜይልህ ይቀየራል።';
+      'ወደ አዲሱ ኢሜይል አድራሻዎ አገናኝ እንልካለን። በመለያዎ ላይ ኢሜይል ካለ፣ ወደዚያም እንልካለን።';
 
   @override
   String changeEmailCurrentAddress(String email) {
@@ -14760,18 +17120,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get changeEmailWrongPassword => 'ይህ የይለፍ ቃልህ አይደለም።';
 
   @override
-  String get changeEmailSubmit => 'የማረጋገጫ ማገናኛዎችን ላክ';
+  String get changeEmailSubmit => 'ማረጋገጫ መጠየቅ';
 
   @override
-  String get changeEmailSentTitle => 'ሁለት ማገናኛዎች በመንገድ ላይ ናቸው';
+  String get changeEmailSentTitle => 'ኢሜይልዎን ይመልከቱ';
 
   @override
   String changeEmailSentMessage(String email) {
-    return 'ከ$email እና በመለያህ ላይ ካለው አድራሻ አረጋግጥ። ሁለቱም ሲጠናቀቁ ኢሜይልህ ይቀየራል።';
+    return 'በ$email የደረሰውን አገናኝ ይክፈቱ። በመለያዎ ላይ ኢሜይል ካለ፣ እዚያ የደረሰውንም አገናኝ ይክፈቱ።';
   }
 
   @override
-  String get changeEmailSentExpiry => 'ማገናኛዎቹ ከ24 ሰዓት በኋላ አይሠሩም።';
+  String get changeEmailSentExpiry => 'የእያንዳንዱ አገናኝ ጊዜ ከ24 ሰዓት በኋላ ያበቃል።';
 
   @override
   String get changeEmailSentDone => 'ገባኝ';
@@ -14970,20 +17330,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get accountStatusAgeClosureHeading => 'Your account has been closed';
 
   @override
-  String get accountStatusAgeClosureBody =>
-      'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.';
+  String get accountStatusAgeClosureAgeRuleBody =>
+      'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.';
 
   @override
-  String get accountStatusAgeClosureRejoinBody =>
-      'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.';
-
-  @override
-  String get accountStatusAgeClosureGreenlightCta =>
-      'Learn about Divine Greenlight';
-
-  @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
+  String get accountStatusAgeClosureFamilyBody =>
+      'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
   String get accountStatusAgeClosureMistakeBody =>
@@ -15025,11 +17377,11 @@ class AppLocalizationsAm extends AppLocalizations {
       'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.';
 
   @override
-  String get accountStatusAppealHeading => 'If you think this is wrong';
+  String get accountAppealHeading => 'Think we got this wrong?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';
@@ -15038,7 +17390,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'አዲስ ዝማኔ ወጥቷል። ይመልከቱት →';
+  String get updateGentleTitle => 'አዲስ ዝማኔ';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'ስሪት $version ወጥቷል';
+  }
 
   @override
   String get updateModerateTitle => 'ካለፈው ጊዜ ጀምሮ አዲስ ዝማኔ አለ';
@@ -15047,10 +17404,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get updateUrgentTitle => 'አስፈላጊ ማስተካከያዎች እያመለጡዎት ነው';
 
   @override
+  String get requiredUpdateTitle => 'Divine ን ማዘመን ያስፈልጋል';
+
+  @override
+  String get requiredUpdateBody =>
+      'ይህ ስሪት እንዲቀጥል ልንተወው የማንችለው ችግር አለበት። ለመቀጠል ያዘምኑ። ረቂቆችዎ እና ክሊፖችዎ በዚህ መሣሪያ ላይ ይቆያሉ።';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'ይህን ስሪት ከእንግዲህ መጠቀም አይቻልም';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'እንዲቀጥል ልንተወው የማንችለው ችግር አለበት፣ ለዚህ መሣሪያም ገና ማዘመኛ አላገኘንም። ቆይተው እንደገና ይሞክሩ ወይም ድጋፍን ያነጋግሩ። መተግበሪያውን አይሰርዙ፤ አለበለዚያ ረቂቆችዎን እና ክሊፖችዎን ያጣሉ።';
+
+  @override
   String get updateNotNow => 'አሁን አይደለም';
 
   @override
   String get updateAction => 'ያዘምኑ';
+
+  @override
+  String get announcementViewContest => 'ውድድሩን ይመልከቱ';
+
+  @override
+  String get featuredFeedUnavailable => 'ይህ ተለይቶ የቀረበ ፊድ ከእንግዲህ አይገኝም።';
 
   @override
   String updateNewIn(String version) {
@@ -15197,6 +17574,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get settingsHelpAboutSubtitle => 'ድጋፍ፣ ሕጋዊ መረጃ እና የመተግበሪያ ዝርዝሮች';
 
   @override
+  String get settingsDiscordTitle => 'የDiscord ሰርቨራችንን ይቀላቀሉ';
+
+  @override
+  String get settingsDiscordSubtitle => 'ከDivine ቡድን እና ማኅበረሰብ ጋር ይወያዩ';
+
+  @override
+  String get settingsDiscordOpenError => 'Discordን መክፈት አልተቻለም';
+
+  @override
   String listLoopsCount(int count, String formatted) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -15239,7 +17625,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'አዲስ የቪዲዮ ዝርዝር';
+  String get peopleListsExplainer =>
+      'ሰዎችን ወደ ዝርዝር ሲያክሉ አዳዲስ ቪዲዮዎቻቸው ማንም ሰው ሊያየው በሚችል አንድ ቦታ ይሰባሰባሉ።';
 
   @override
   String get peopleListsPublicNotice =>
@@ -15466,6 +17853,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get messagesNoRooms => 'ገና ምንም ክፍሎች የሉም';
 
   @override
+  String get messagesRoomConnectionError =>
+      'ይህን ክፍል መድረስ አልተቻለም። ግንኙነትዎን ይፈትሹ እና እንደገና ይሞክሩ።';
+
+  @override
   String get followedHashtagsTitle => 'የተከተሏቸው ሃሽታጎች';
 
   @override
@@ -15607,6 +17998,48 @@ class AppLocalizationsAm extends AppLocalizations {
       'ምስል በምስል ውስጥ፣ ከታች በቀኝ';
 
   @override
+  String get videoEditorLayoutPresetSlantedSideBySide => 'ዘመም ያለ ጎን ለጎን';
+
+  @override
+  String get videoEditorLayoutPresetSlantedStacked => 'ዘመም ያለ አንዱ በሌላው ላይ';
+
+  @override
+  String get videoEditorLayoutPresetSlantedThreeStacked => 'ሶስት ዘመም ያሉ ረድፎች';
+
+  @override
+  String get videoEditorLayoutPresetFourColumns => 'አራት ጎን ለጎን';
+
+  @override
+  String get videoEditorLayoutPresetFourStacked => 'አራት ረድፎች';
+
+  @override
+  String get videoEditorLayoutPresetThreeOverOne => 'ሶስት ከአንድ በላይ';
+
+  @override
+  String get videoEditorLayoutPresetOneBesideThree => 'አንድ ከሶስት ጎን';
+
+  @override
+  String get videoEditorLayoutPresetThreeBesideOne => 'ሶስት ከአንድ ጎን';
+
+  @override
+  String get videoEditorLayoutPresetCircleTopLeft => 'ክብ መስኮት፣ ከላይ በግራ';
+
+  @override
+  String get videoEditorLayoutPresetCircleTopRight => 'ክብ መስኮት፣ ከላይ በቀኝ';
+
+  @override
+  String get videoEditorLayoutPresetCircleBottomLeft => 'ክብ መስኮት፣ ከታች በግራ';
+
+  @override
+  String get videoEditorLayoutPresetCircleBottomRight => 'ክብ መስኮት፣ ከታች በቀኝ';
+
+  @override
+  String get videoEditorLayoutPresetTwoCircles => 'ሁለት ክብ መስኮቶች';
+
+  @override
+  String get videoEditorLayoutPresetThreeCircles => 'ሶስት ክብ መስኮቶች';
+
+  @override
   String videoEditorLayoutCellSemanticLabel(String number) {
     return 'ሕዋስ $number';
   }
@@ -15615,6 +18048,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'ሕዋስ $number፣ ባዶ';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'በሕዋሱ ውስጥ ያለውን ቅንጥብ መተካት';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'ቅንጥቡን ከሕዋሱ ማስወገድ';
@@ -15647,6 +18083,39 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'ከቡድኑ መውጣት';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'የቡድን አባላት';
+
+  @override
+  String get inboxRenameGroup => 'የቡድን ስም ቀይር';
+
+  @override
+  String get inboxGroupNameLabel => 'የቡድን ስም';
+
+  @override
+  String get inboxRenameGroupSave => 'አስቀምጥ';
+
+  @override
+  String get inboxRenameGroupFailed => 'የቡድኑን ስም መቀየር አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'የቡድኑን ስም ወደ “$name” ቀይረዋል';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender የቡድኑን ስም ወደ “$name” ቀይረዋል';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'የቡድኑ ስም ወደ “$name” ተቀይሯል';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'ከቡድኑ ይውጡ?';
@@ -15699,16 +18168,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'ተባባሪ ጨምር';
-
-  @override
   String get listMakePublicLabel => 'ይፋዊ ያድርጉ';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine ፈልግ...';
-
-  @override
-  String get listCollaboratorsNone => 'ምንም';
 
   @override
   String get listMakePublicSubtitle => 'ሌሎች ይህን ዝርዝር እንዲያዩ ይፍቀዱ';
@@ -15718,7 +18178,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል። ቪዲዮዎችን ማከል የሚችሉት እርስዎ ብቻ ይሆናሉ።';
+      'ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል።';
 
   @override
   String get listVideoPendingSync =>
@@ -16014,6 +18474,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get creatorHighlightAnalytics => 'ስታቲስቲክስዎን ይመልከቱ';
 
   @override
+  String get creatorHighlightInvite => 'ጓደኞችዎን ይጋብዙ';
+
+  @override
+  String get inviteFriendsTitle => 'ጓደኞችዎን ይጋብዙ';
+
+  @override
+  String get inviteFriendsMessageLabel => 'መልዕክትዎ';
+
+  @override
+  String get inviteFriendsDefaultMessage =>
+      'በDivine ላይ ሉፖችን እየሠራሁ ነው። ምላሽ መስጠት እና ከእኔ ጋር መተባበር ይችላሉ!';
+
+  @override
+  String inviteFriendsLinkNote(String url) {
+    return 'አገናኝዎ መጨረሻ ላይ ይጨመራል፦ $url';
+  }
+
+  @override
+  String get inviteFriendsShare => 'ያጋሩ';
+
+  @override
+  String get inviteFriendsShareFailed => 'ማጋራት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get messagesPublicRoomsDisclosure =>
       'These rooms are public. Anyone with access can read your messages, and rooms linked to Discord show them there with your name and profile picture.';
 
@@ -16028,21 +18512,1340 @@ class AppLocalizationsAm extends AppLocalizations {
   String get messagesRoomDiscardDraft => 'Discard draft';
 
   @override
-  String get minorAccountReviewVideoSubmittedBody => 'ቪዲዮዎ ለግምገማ ተልኳል።';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'ቪዲዮው ተልኳል';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'ቪዲዮዎ ለግምገማ በግል ወደ Divine ድጋፍ እና እምነትና ደህንነት ቡድኖች ይላካል። አይታተምም ወይም ከሌሎች ተጠቃሚዎች ጋር አይጋራም።';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'የላኩት አልተቀበለም። የኢሜይል አድራሻዎን ያረጋግጡ፣ ቪዲዮውን እንደገና ይቅረጹ ወይም በኢሜይል ይላኩ።';
-
-  @override
   String dmVideoOutcomeInChat(String chat, String outcome) {
     return '$chat፦ $outcome';
+  }
+
+  @override
+  String get collabRoomInviteDmBody =>
+      'አብረን ቪዲዮ እንሥራ! Divineን ይክፈቱ፣ ክፍሌን ይቀላቀሉ እና የእርስዎን ክፍል ይቅረጹ።';
+
+  @override
+  String get collabRoomJoinDmBody => 'እኔ አለሁ! የኔን ክፍል ለመቅረጽ ጓጉቻለሁ።';
+
+  @override
+  String get collabRoomDeclineDmBody => 'በዚህኛው መሳተፍ አልችልም። መልካም ጊዜ!';
+
+  @override
+  String get collabRoomLeaveDmBody => 'የቪዲዮ ክፍላችንን ለቅቄያለሁ።';
+
+  @override
+  String get collabRoomStartedDmBody =>
+      'መቅረጽ ጀምረናል! Divineን ይክፈቱ እና የእርስዎን ክፍል ይቅረጹ።';
+
+  @override
+  String get collabRoomPostedDmBody => 'ቪዲዮአችን ታትሟል! ስለተሳተፉ እናመሰግናለን።';
+
+  @override
+  String get collabRoomCancelledDmBody => 'የቪዲዮ ክፍላችንን ሰርዣለሁ።';
+
+  @override
+  String get collabRoomUpdatedDmBody => 'በቪዲዮ ክፍላችን ለውጥ አለ። ለማየት Divineን ይክፈቱ።';
+
+  @override
+  String get collabRoomCameraMode => 'በጋራ';
+
+  @override
+  String get collabRoomTitle => 'አብሮ መሥራት';
+
+  @override
+  String get collabRoomMissing => 'ይህ ክፍል ከአሁን በኋላ የለም።';
+
+  @override
+  String get collabRoomYou => 'እርስዎ';
+
+  @override
+  String get collabRoomHost => 'አስተናጋጅ';
+
+  @override
+  String get collabRoomStatusInvited => 'ተጋብዘዋል';
+
+  @override
+  String get collabRoomStatusJoined => 'ተቀላቅለዋል';
+
+  @override
+  String get collabRoomStatusPartIn => 'ክፍሉ ደርሷል';
+
+  @override
+  String get collabRoomStatusDeclined => 'መሳተፍ አይችሉም';
+
+  @override
+  String get collabRoomStatusLeft => 'ለቅቀዋል';
+
+  @override
+  String get collabRoomStatusRemoved => 'በዚህኛው የሉም';
+
+  @override
+  String get collabRoomPickLayout => 'አቀማመጥ ይምረጡ';
+
+  @override
+  String get collabRoomStartButton => 'መቅረጽ ይጀምሩ';
+
+  @override
+  String get collabRoomStartHint =>
+      'አንድ ሰው እንደተቀላቀለ ይጀምሩ። እስከዚያ ያልተቀላቀለ በዚህኛው አይሳተፍም።';
+
+  @override
+  String get collabRoomWaitingForHost => 'አስተናጋጁ መቅረጽ እስኪጀምር በመጠበቅ ላይ።';
+
+  @override
+  String get collabRoomJoinButton => 'ይቀላቀሉ';
+
+  @override
+  String get collabRoomLeaveButton => 'ክፍሉን ይልቀቁ';
+
+  @override
+  String get collabRoomFilmPartButton => 'የኔን ክፍል ልቅረጽ';
+
+  @override
+  String get collabRoomRefilmPartButton => 'እንደገና ይቅረጹ';
+
+  @override
+  String get collabRoomFilmHint =>
+      'እያንዳንዱ ሰው የራሱን ክፍል ይቀርጻል። ክፍሉ በእርስዎ ሕዋስ ቅርጽ ይቆረጣል።';
+
+  @override
+  String get collabRoomComposeButton => 'ያገናኙ';
+
+  @override
+  String get collabRoomComposeWaiting => 'የሁሉንም ክፍሎች በመጠበቅ ላይ።';
+
+  @override
+  String get collabRoomSoundHint => 'ድምፁን ለመጠቀም አንድ ክፍል ይንኩ።';
+
+  @override
+  String get collabRoomSoundSemanticLabel => 'የዚህን ክፍል ድምፅ ይጠቀሙ';
+
+  @override
+  String get collabRoomRemoveMember => 'ያስወግዱ';
+
+  @override
+  String get collabRoomCancelButton => 'ይሰርዙ';
+
+  @override
+  String get collabRoomCancelConfirmTitle => 'ይህ ቪዲዮ ይሰረዝ?';
+
+  @override
+  String get collabRoomCancelConfirmBody => 'ክፍሉ ለሁሉም ይዘጋል።';
+
+  @override
+  String get collabRoomPickNewLayout => 'አንድ ሰው ወጥቷል። ለቀሩት ሰዎች አቀማመጥ ይምረጡ።';
+
+  @override
+  String get collabRoomPickLayoutForAll =>
+      'አንድ ሰው ተቀላቅሏል። ለሁሉም የሚስማማ አቀማመጥ ይምረጡ።';
+
+  @override
+  String get collabRoomComposing => 'በማገናኘት ላይ…';
+
+  @override
+  String get collabRoomComposeFailed => 'ቪዲዮውን ማገናኘት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get collabRoomPosted => 'ይህ ቪዲዮ ታትሟል። ሁላችሁም ጥሩ ሠርታችኋል!';
+
+  @override
+  String get collabRoomCancelled => 'ይህ ክፍል ተሰርዟል።';
+
+  @override
+  String get collabRoomActionFailed => 'አልተሳካም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።';
+
+  @override
+  String get collabRoomRemovedYou => 'በዚህኛው የሉበትም።';
+
+  @override
+  String get collabRoomDeclinedYou => 'ይህን ግብዣ አልተቀበሉም።';
+
+  @override
+  String get collabRoomPartSent => 'ክፍልዎ ደርሷል። አስተናጋጁ ሁሉንም ያገናኛል።';
+
+  @override
+  String get collabRoomPartTitle => 'የእርስዎ ክፍል';
+
+  @override
+  String get collabRoomPartRendering => 'ክፍልዎ በመዘጋጀት ላይ…';
+
+  @override
+  String get collabRoomPartRenderFailed => 'ክፍልዎን ማዘጋጀት አልተቻለም።';
+
+  @override
+  String get collabRoomPartSendButton => 'ክፍሌን ላክ';
+
+  @override
+  String collabRoomPartUploading(String progress) {
+    return 'ክፍልዎ በመጫን ላይ… $progress';
+  }
+
+  @override
+  String get collabRoomPartUploaded => 'ተጭኗል። ለመላክ ዝግጁ ነው።';
+
+  @override
+  String get collabRoomInviteAgain => 'እንደገና ጋብዝ';
+
+  @override
+  String get collabRoomLeaveConfirmTitle => 'ይህን ክፍል ይልቀቁ?';
+
+  @override
+  String get collabRoomLeaveConfirmBody => 'ተመልሰው እንዲገቡ መጋበዝ የሚችለው አዘጋጁ ብቻ ነው።';
+
+  @override
+  String get collabRoomPartSendFailed => 'ክፍልዎን መላክ አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get collabRoomLobbyTitle => 'አብሮ ቪዲዮ መሥራት';
+
+  @override
+  String get collabRoomLobbyBody =>
+      'እስከ 3 ጓደኞች ይጋብዙ። እያንዳንዱ ሰው የራሱን ክፍል ይቀርጻል፣ ሁሉም በአንድ የተከፈለ ማያ ቪዲዮ ይገናኛል።';
+
+  @override
+  String get collabRoomLobbyInvite => 'ጓደኞችን ይጋብዙ';
+
+  @override
+  String get collabRoomInvitePickerTitle => 'ማን ይሳተፋል?';
+
+  @override
+  String get collabRoomLobbyRooms => 'የእርስዎ ክፍሎች';
+
+  @override
+  String get collabRoomTileHosting => 'የእርስዎ ክፍል';
+
+  @override
+  String get collabRoomTileGuest => 'የጓደኛ ክፍል';
+
+  @override
+  String get collabRoomPhaseLobby => 'ሰዎች እስኪቀላቀሉ በመጠበቅ ላይ';
+
+  @override
+  String get collabRoomPhaseRecording => 'ክፍሎች እየተቀረጹ ነው';
+
+  @override
+  String get collabRoomPhaseReady => 'ለመቅረጽ ዝግጁ';
+
+  @override
+  String get collabRoomPhaseWaitingForHost => 'አስተናጋጁ መቅረጽ እስኪጀምር በመጠበቅ ላይ';
+
+  @override
+  String get collabRoomPhaseInvited => 'ተጋብዘዋል። ለመቀላቀል ይንኩ።';
+
+  @override
+  String get collabRoomCreateFailed => 'ግብዣዎቹን መላክ አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get collabRoomInviteCardTitle => 'አብረን ቪዲዮ እንሥራ';
+
+  @override
+  String get collabRoomInviteCardBody => 'ክፍሉን ይቀላቀሉ፣ እያንዳንዱም የራሱን ክፍል ይቀርጻል።';
+
+  @override
+  String get collabRoomOpenButton => 'ክፍሉን ይክፈቱ';
+
+  @override
+  String get collabRoomCallMute => 'ድምፅ ያጥፉ';
+
+  @override
+  String get collabRoomCallUnmute => 'ድምፅ ይክፈቱ';
+
+  @override
+  String get collabRoomCallCameraOn => 'ካሜራ ያብሩ';
+
+  @override
+  String get collabRoomCallCameraOff => 'ካሜራ ያጥፉ';
+
+  @override
+  String get collabRoomCallConnecting => 'ጥሪዎ በመገናኘት ላይ…';
+
+  @override
+  String get collabRoomCallFailed =>
+      'ጥሪውን መጀመር አልተቻለም። Divine ማይክሮፎንዎን መጠቀም መፈቀዱን ያረጋግጡ።';
+
+  @override
+  String get collabRoomCallUnreachable =>
+      'ሌሎቹን ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።';
+
+  @override
+  String get collabRoomCallJoin => 'ጥሪውን ተቀላቀል';
+
+  @override
+  String get collabRoomCallCameraFailed => 'ካሜራዎን ማብራት አልተቻለም።';
+
+  @override
+  String get collabRoomCallMuted => 'ድምፅ ጠፍቷል';
+
+  @override
+  String get collabRoomSwapSeatHint => 'ቦታዎቹን ለመቀያየር በአቀማመጡ ላይ ሁለት ቦታዎችን ይንኩ።';
+
+  @override
+  String get collabRoomSwapSeatSemanticLabel => 'ይህን ቦታ ይቀይሩ';
+
+  @override
+  String get collabRoomArrangementSideBySide => 'ጎን ለጎን';
+
+  @override
+  String get collabRoomArrangementSeries => 'አንዱ ከሌላው በኋላ';
+
+  @override
+  String get collabRoomPartLengthLabel => 'እያንዳንዱ ክፍል';
+
+  @override
+  String get collabRoomSwapOrderHint => 'ቅደም ተከተሉን ለመቀያየር ሁለት ክፍሎችን ይንኩ።';
+
+  @override
+  String collabRoomFilmSeriesHint(String seconds) {
+    return 'እያንዳንዱ ሰው የራሱን ክፍል እስከ $seconds ሰከንድ ይቀርጻል። ክፍሎቹ አንዱ ከሌላው በኋላ ይጫወታሉ።';
+  }
+
+  @override
+  String get collabRoomSeriesReadyHint => 'ሁሉም ክፍሎች ደርሰዋል። ያገናኙት!';
+
+  @override
+  String get badgeDiscoveryTitle => 'ባጆች ሰዎችን ያገናኛሉ';
+
+  @override
+  String get badgeDiscoveryBody =>
+      'ማንኛውም ሰው ባጆችን መፍጠር እና መሸለም ይችላል። በመገለጫዎ ላይ የሚታዩትን እርስዎ ይመርጣሉ። ማህበረሰቡን ለማወቅ እና አባላቱን ለመከተል ባጅ ያስሱ።';
+
+  @override
+  String get badgeDiscoveryMyBadges => 'የእኔ ባጆች';
+
+  @override
+  String get badgeDiscoveryEmpty =>
+      'እስካሁን ማህበረሰቦች አልተገኙም። እንደገና ለመሞከር ወደ ታች ይጎትቱ።';
+
+  @override
+  String get badgeCommunityFollowHint =>
+      'የማህበረሰቡን ቪዲዮዎች ወደሚከተሏቸው ዝርዝር ያክላል። ሰዎችን በተናጠል ይከተሉ።';
+
+  @override
+  String get badgeOfficialLabel => 'ይፋዊ';
+
+  @override
+  String badgeDiscoveryCardLabel(String badgeName, String issuerName) {
+    return '$badgeName, $issuerName';
+  }
+
+  @override
+  String badgeDiscoveryOfficialCardLabel(
+    String badgeName,
+    String issuerName,
+    String officialLabel,
+  ) {
+    return '$badgeName, $issuerName, $officialLabel';
+  }
+
+  @override
+  String badgeDiscoveryWebsiteLabel(String website) {
+    return 'በ$website ላይ ተጨማሪ ይወቁ';
+  }
+
+  @override
+  String badgeDiscoveryVideosLabel(String badgeName) {
+    return 'የ$badgeName ቪዲዮዎች';
+  }
+
+  @override
+  String get menuBarEdit => 'አርትዕ';
+
+  @override
+  String get menuBarUndo => 'ቀልብስ';
+
+  @override
+  String get menuBarRedo => 'ድገም';
+
+  @override
+  String get menuBarCut => 'ቁረጥ';
+
+  @override
+  String get menuBarCopy => 'ቅዳ';
+
+  @override
+  String get menuBarPaste => 'ለጥፍ';
+
+  @override
+  String get menuBarSelectAll => 'ሁሉንም ምረጥ';
+
+  @override
+  String get menuBarView => 'እይታ';
+
+  @override
+  String get menuBarVideo => 'ቪዲዮ';
+
+  @override
+  String get menuBarPreviousVideo => 'ቀዳሚ ቪዲዮ';
+
+  @override
+  String get menuBarNextVideo => 'ቀጣይ ቪዲዮ';
+
+  @override
+  String get menuBarPlayPause => 'አጫውት/ለአፍታ አቁም';
+
+  @override
+  String get menuBarMute => 'ድምጸ-ከል አድርግ';
+
+  @override
+  String get menuBarUnmute => 'ድምጸ-ከል አንሳ';
+
+  @override
+  String get menuBarWindow => 'መስኮት';
+
+  @override
+  String get menuBarHelp => 'እገዛ';
+
+  @override
+  String get emailConfirmationTitle => 'ኢሜይልዎን ያረጋግጡ';
+
+  @override
+  String emailConfirmationProfileSubtitle(String email) {
+    return 'ወደ $email አገናኝ ልከናል። መልእክቶችን ለመክፈት እና ሁልጊዜ ወደ መለያዎ መመለስ እንዲችሉ አገናኙን ይንኩ።';
+  }
+
+  @override
+  String get emailConfirmationResendButton => 'ኢሜይሉን እንደገና ይላኩ';
+
+  @override
+  String emailConfirmationNotice(String email) {
+    return 'ገብተዋል! መለያዎን ለማረጋገጥ ወደ $email የተላከውን ኢሜይል ይመልከቱ።';
+  }
+
+  @override
+  String get emailConfirmationResendSent =>
+      'የማረጋገጫ ጥያቄዎን ተቀብለናል። ኢሜይልዎን ይመልከቱ።';
+
+  @override
+  String get emailConfirmationResendFailed =>
+      'መላክ አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።';
+
+  @override
+  String get emailConfirmationMessagesTitle => 'መልእክት መላክ ለመጀመር ኢሜይልዎን ያረጋግጡ';
+
+  @override
+  String emailConfirmationMessagesBody(String email) {
+    return 'ወደ $email የላክነውን አገናኝ ይንኩ። ከዚያ መልእክቶች ሙሉ በሙሉ የእርስዎ ናቸው።';
+  }
+
+  @override
+  String get emailConfirmationCheckInbox => 'የማረጋገጫ ሊንኩን በገቢ መልዕክቶችዎ ውስጥ ይፈልጉ።';
+
+  @override
+  String get emailConfirmationDone => 'ኢሜይሉ ተረጋግጧል። መልእክቶች ተከፍተዋል።';
+
+  @override
+  String get emailConfirmationLinkConfirmed => 'ኢሜይሉ ተረጋግጧል።';
+
+  @override
+  String get emailConfirmationAddEmailTitle => 'ኢሜይል ያክሉ';
+
+  @override
+  String get emailConfirmationAddEmailSubtitle =>
+      'መለያዎ አሁን ኢሜይል የለውም። ሁልጊዜ ተመልሰው መግባት እንዲችሉ አንድ ያክሉ።';
+
+  @override
+  String get emailConfirmationAddEmailButton => 'ኢሜይል ያክሉ';
+
+  @override
+  String get emailConfirmationSendBlocked => 'መልእክቶችን ለመላክ ኢሜይልዎን ያረጋግጡ።';
+
+  @override
+  String get emailConfirmationCapReached =>
+      'ለአዲስ መለያዎች የሰዓት ገደቡ ይህ ነው። ገደቡን ለማንሳት ኢሜይልዎን ያረጋግጡ።';
+
+  @override
+  String get findPeopleTitle => 'ሰዎችን ፈልግ';
+
+  @override
+  String get findPeopleDescription => 'ንቁ ፈጣሪዎችን እና የተመለሱ የVine ማህደሮችን ተከተል።';
+
+  @override
+  String get findPeopleSuggested => 'ለእርስዎ የተጠቆመ';
+
+  @override
+  String get findPeopleArchive => 'የተመለሰ የVine ማህደር';
+
+  @override
+  String get findPeopleEmpty => 'አሁን ተጨማሪ ጥቆማዎች የሉም። አንድ ሰው ለመፈለግ ይሞክሩ።';
+
+  @override
+  String get findPeopleDismiss => 'ጥቆማውን አስወግድ';
+
+  @override
+  String get findPeopleLoadMore => 'ተጨማሪ ጫን';
+
+  @override
+  String get findPeopleContinueWatching => 'መመልከትዎን ይቀጥሉ';
+
+  @override
+  String get settingsSearchHint => 'ቅንብሮችን ፈልግ';
+
+  @override
+  String get settingsSearchNoResults => 'ምንም ቅንብሮች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get settingsSearchAppearanceKeywords => 'ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች';
+
+  @override
+  String get libraryBackupTitle => 'የቤተ-መጻሕፍት ምትኬ';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'ክሊፖችዎን እና ረቂቆችዎን ወደ ሌላ መሣሪያ ያዛውሩ። የይዘት መታወቂያዎቻቸው አብረዋቸው ይሄዳሉ።';
+
+  @override
+  String get settingsStorageBackupButton => 'ምትኬ ማስቀመጥ ወይም መመለስ';
+
+  @override
+  String get libraryBackupIntro =>
+      'ክሊፖችዎን እና ረቂቆችዎን በአንድ ፋይል ያስቀምጡ፣ ከዚያ በሌላ መሣሪያ ላይ ይመልሱት። የይዘት መታወቂያዎች ከክሊፖችዎ ጋር ይቆያሉ።';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'ፋይሉ የተመሰጠረ ነው። ሊከፍተው የሚችለው የእርስዎ መለያ ብቻ ነው።';
+
+  @override
+  String get libraryBackupBackUpButton => 'የቤተ-መጻሕፍት ምትኬ ማስቀመጥ';
+
+  @override
+  String get libraryBackupRestoreButton => 'ከምትኬ መመለስ';
+
+  @override
+  String get libraryBackupPreparing => 'ቤተ-መጻሕፍትዎ እየተዘጋጀ ነው…';
+
+  @override
+  String get libraryBackupWriting => 'ምትኬው እየተቀመጠ ነው…';
+
+  @override
+  String get libraryBackupReading => 'ምትኬው እየተከፈተ ነው…';
+
+  @override
+  String get libraryBackupRestoring => 'ቤተ-መጻሕፍቱ እየተመለሰ ነው…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done ከ$total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'እስኪጠናቀቅ ድረስ Divineን ክፍት ያድርጉ።';
+
+  @override
+  String get libraryBackupSavedTitle => 'ምትኬው ተቀምጧል';
+
+  @override
+  String get libraryBackupRestoredTitle => 'ቤተ-መጻሕፍቱ ተመልሷል';
+
+  @override
+  String get libraryBackupSizeLabel => 'መጠን';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'አንዳንድ ክሊፖች በምትኬው ውስጥ አይካተቱም';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'ምትኬ የሚይዘው የይዘት መታወቂያ ያላቸውን ክሊፖች እና ሁሉም ክሊፖቻቸው መታወቂያ ያላቸውን ረቂቆች ብቻ ነው፤ ይህም የሚመለሰው ሁሉ በDivine መቀረጹን ማረጋገጡን እንዲቀጥል ነው። እነዚህ ሊካተቱ አይችሉም፦';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'የተተዉ ክሊፖች';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'የቀሩትን ምትኬ ማስቀመጥ';
+
+  @override
+  String get libraryBackupNothingLeft => 'እስካሁን ምትኬ ውስጥ ሊገባ የሚችል ነገር የለም።';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'የቪዲዮ ፋይሉ ከእንግዲህ በዚህ መሣሪያ ላይ የለም።';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'የይዘት መታወቂያዎቹ አሁን ሊታከሉ አልቻሉም፣ ምናልባት ከመስመር ውጭ ስለሆኑ ሊሆን ይችላል። ለማካተት ቆይተው እንደገና ምትኬ ያስቀምጡ።';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'ይህ የDivine ስሪት የይዘት መታወቂያዎችን ማከል አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'የስቶፕ ሞሽን ክሊፖች ከፎቶዎች የተሠሩ ናቸው፣ ፎቶዎች ደግሞ የይዘት መታወቂያ መያዝ አይችሉም።';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'የይዘት መታወቂያ የለውም፣ Divineም በኋላ ሊያክለው አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'የይዘት መታወቂያዎቹ በDivine መቀረጹን አያረጋግጡም።';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'የተተዉ ረቂቆች';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'ከክሊፖቹ አንዱ ከእንግዲህ በዚህ መሣሪያ ላይ የለም።';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'ለአንዱ ክሊፑ የይዘት መታወቂያዎች አሁን ሊታከሉ አልቻሉም፣ ምናልባት ከመስመር ውጭ ስለሆኑ ሊሆን ይችላል። ለማካተት ቆይተው እንደገና ምትኬ ያስቀምጡ።';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'ከክሊፖቹ አንዱ የይዘት መታወቂያ የለውም፣ Divineም በኋላ ሊያክለው አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'የአንዱ ክሊፑ የይዘት መታወቂያዎች በDivine መቀረጹን አያረጋግጡም።';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'በዚህ መሣሪያ ላይ አስቀድሞ አለ';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'ተዘሏል፣ ሊነበብ አልቻለም';
+
+  @override
+  String get libraryBackupUnprovenLabel => 'ተዘሏል፣ ትክክለኛ የይዘት መታወቂያ የለውም';
+
+  @override
+  String get libraryBackupDoneButton => 'ተጠናቋል';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'መለያዎ ገና ዝግጁ አይደለም። ከትንሽ ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'እስካሁን ምትኬ የሚቀመጥለት ነገር የለም።';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'የመለያዎን ቁልፍ ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'የይዘት መታወቂያዎችን ማረጋገጥ አልተቻለም። ከበይነመረብ ጋር ይገናኙና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'ይህ ምትኬ የሌላ መለያ ነው። ለመመለስ በዚያ መለያ ይግቡ።';
+
+  @override
+  String get libraryBackupNotABackup => 'ይህ ፋይል የDivine ምትኬ አይደለም።';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupDamaged => 'ይህ ምትኬ ተበላሽቷል። ምንም ነገር አልተመለሰም።';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'ይህ ቪዲዮ በዕድሜ የተገደበ ነው። የአዋቂዎች ይዘት ቅንብሮችን በdivine.video ላይ ያስተዳድሩ።';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine ለተቃውሞ የሚዳርግ ይዘት ወይም ተሳዳቢ ተጠቃሚዎች ምንም ትዕግሥት የለውም።';
+
+  @override
+  String get cameraTipsOpenLabel => 'የ6 ሰከንድ ምክሮች';
+
+  @override
+  String get cameraTipsSheetTitle => 'የ6 ሰከንድ ምክሮች';
+
+  @override
+  String get cameraTipsAttribution => 'ትምህርቶች በ @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'ለዚህ መሳሪያ';
+
+  @override
+  String get cameraTipsMoreSection => 'ተጨማሪ የ6 ሰከንድ ምክሮች';
+
+  @override
+  String get cameraTipsAllSection => 'የ6 ሰከንድ ትምህርቶችን ይመልከቱ';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'የቪዲዮ ትምህርቶችን መጫን አልተቻለም';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'እንደገና ሞክር';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'ከ @howtodivine አዳዲስ የ6 ሰከንድ ትምህርቶችን ለማግኘት በቅርቡ ተመልሰው ይመልከቱ።';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'ትምህርቱን አጫውት';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'ትምህርቱን ለጊዜው አቁም';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'የትምህርት ማጫወቻውን ዝጋ';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'ትምህርቱን በሙሉ ማያ ገጽ ይመልከቱ';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'ከሙሉ ማያ ገጽ ውጣ';
+
+  @override
+  String get cameraTipsLoadingLabel => 'ትምህርቶችን በመጫን ላይ';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'ሙዚቃ፦ $work በ$author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'ፈጣሪ';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author በ$source ላይ';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'ፈቃድ';
+
+  @override
+  String get cameraTipsCreditEdited => 'ለዚህ ትምህርት ተስተካክሏል';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'ቅድመ እይታ አሁን አይገኝም';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'እስከ 6 ሰከንድ የሚደርሱ ክሊፖችን ለመቅረጽ መቅረጫውን ይንኩ ወይም ይያዙ፣ ከዚያ በአርታኢው ውስጥ ያስተካክሉ።';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'በአንድ ጊዜ አንድ ፍሬም ለማንሳት እና ተደጋጋሚ አኒሜሽን ለመገንባት መቅረጫውን ይንኩ።';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'ጓደኞችን በጋራ የተከፈለ ማያ ገጽ የ6 ሰከንድ ሉፕ እንዲቀርጹ ይጋብዙ።';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'ፈጣን የ6 ሰከንድ ሉፖችን ለመቅረጽ በካሬ ቅድመ እይታው ላይ የትኛውም ቦታ ነክተው ይያዙ።';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'ምግቡ በሰው የተሰራ ሆኖ እንዲቆይ እያንዳንዱ የDivine ቪዲዮ በመተግበሪያው ውስጥ ይቀረጻል።';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'ክሊፖችን ይቁረጡ፣ ድምጾችን ያክሉ፣ ይሳሉ ወይም ተለጣፊዎችን ያስቀምጡ — ሲፈልጉ ረቂቅዎ ደህንነቱ የተጠበቀ ነው።';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'የጽሑፍ ሽፋኖችን ያስውቡ እና በፍሬምዎ ላይ ወደፈለጉት ቦታ ይጎትቷቸው።';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'በቪዲዮዎ ላይ በቀጥታ ይሳሉ፣ አፍታዎችን ያጉሉ ወይም መደበቅ የሚፈልጓቸውን ቦታዎች ይሸፍኑ።';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'ሌሎች ወደ ሉፕዎ እንዲቀላቀሉ ጥቅሶችን፣ ጥያቄዎችን ወይም የምላሽ ተለጣፊዎችን ያክሉ።';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'ሙዚቃን፣ ብጁ ድምጾችን ወይም የድምጽ መግለጫን ያክሉ እና ከክሊፖችዎ ጋር ያስተካክሏቸው።';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'ክሊፖችን በተከፈለ ማያ ገጽ አቀማመጥ ያደራጁ ወይም እንደ ተንሳፋፊ ሽፋን ይለዩዋቸው።';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'ለሉፕዎ የራሱ የሆነ መልክ ለመስጠት የእይታ ተጽዕኖዎችን፣ ማጣሪያዎችን ወይም የቀለም ማስተካከያዎችን ያጣምሩ።';
+
+  @override
+  String get videoRecorderModeHintCapture => 'ከድምጾች እና ተጽዕኖዎች ጋር ባለብዙ ክሊፕ ቀረጻ';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'ፍሬም በፍሬም አኒሜሽን ያንሱ';
+
+  @override
+  String get videoRecorderModeHintTogether => 'ከጓደኞች ጋር የተከፈለ ማያ ገጽ ሉፕ ይቅረጹ';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'ለመቅረጽ ይንኩ ወይም ይያዙ';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'ፍሬም ለማንሳት ይንኩ';
+
+  @override
+  String get videoRecorderShutterHintClassic => 'ለመቅረጽ የትኛውም ቦታ ነክተው ይያዙ';
+
+  @override
+  String get walletTitle => 'ቦርሳ';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash እና Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'ቦርሳ ለዚህ መለያ አይገኝም።';
+
+  @override
+  String get walletApprovalNeededTitle => 'የቦርሳ ዝግጅትን ያጽድቁ';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'የእርስዎን Cashu ቦርሳ ለማዘጋጀት ፈራሚዎ ፈቃድ ያስፈልገዋል።';
+
+  @override
+  String get walletApprovalNeededAction => 'እንደገና ሞክር';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'የቀደመ ክፍያ ከበስተጀርባ እየተረጋገጠ ነው። ቀሪ ሂሳብዎ ካልተሟላ ያድሱ።';
+
+  @override
+  String get walletRefreshTooltip => 'ቦርሳን አድስ';
+
+  @override
+  String get walletDepositAction => 'ገቢ አድርግ';
+
+  @override
+  String get walletWithdrawAction => 'አውጣ';
+
+  @override
+  String get walletReceiveTokenAction => 'ቶከን ተቀበል';
+
+  @override
+  String get walletSendTokenAction => 'ቶከን ላክ';
+
+  @override
+  String get walletDepositTitle => 'በLightning ገቢ አድርግ';
+
+  @override
+  String get walletAmountSatsLabel => 'መጠን (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'ደረሰኝ ፍጠር';
+
+  @override
+  String get walletInvoiceReadyTitle => 'የLightning ደረሰኝ';
+
+  @override
+  String get walletCopyInvoiceAction => 'ደረሰኝ ቅዳ';
+
+  @override
+  String get walletInvoiceCopied => 'ደረሰኙ ተቀድቷል';
+
+  @override
+  String get walletCheckPaymentAction => 'ክፍያውን አረጋግጥ';
+
+  @override
+  String get walletDismissAction => 'ዝጋ';
+
+  @override
+  String get walletWithdrawTitle => 'የLightning ደረሰኝ ክፈል';
+
+  @override
+  String get walletInvoiceInputLabel => 'የBOLT11 ደረሰኝ';
+
+  @override
+  String get walletPayInvoiceAction => 'ደረሰኝ ክፈል';
+
+  @override
+  String get walletReceiveTokenTitle => 'የCashu ቶከን አስገባ';
+
+  @override
+  String get walletTokenInputLabel => 'የCashu ቶከን (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'አስገባ';
+
+  @override
+  String get walletSendTokenTitle => 'የCashu ቶከን ፍጠር';
+
+  @override
+  String get walletExportTokenAction => 'ቶከን ፍጠር';
+
+  @override
+  String get walletExportedTokenTitle => 'የCashu ቶከን ዝግጁ ነው';
+
+  @override
+  String get walletCopyTokenAction => 'ቶከን ቅዳ';
+
+  @override
+  String get walletTokenCopied => 'ቶከኑ ተቀድቷል';
+
+  @override
+  String get walletLightningAddressCopied => 'የLightning አድራሻ ተቀድቷል';
+
+  @override
+  String get walletMintsSectionTitle => 'ሚንቶች';
+
+  @override
+  String get walletNoMintsConfigured => 'እስካሁን የተዋቀረ ሚንት የለም።';
+
+  @override
+  String get walletAddMintAction => 'ሚንት ጨምር';
+
+  @override
+  String get walletAddMintTitle => 'የCashu ሚንት ጨምር';
+
+  @override
+  String get walletMintUrlLabel => 'የሚንት URL';
+
+  @override
+  String get walletHistorySectionTitle => 'የቅርብ ጊዜ እንቅስቃሴ';
+
+  @override
+  String get walletHistoryEmpty => 'እስካሁን የቦርሳ እንቅስቃሴ የለም።';
+
+  @override
+  String get walletHistoryReceived => 'ተቀብሏል';
+
+  @override
+  String get walletHistorySent => 'ተልኳል';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ወደ ቦርሳዎ ተጨምረዋል',
+      one: '$count sat ወደ ቦርሳዎ ተጨምሯል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'ደረሰኙ ገና አልተከፈለም። ከከፈሉ በኋላ እንደገና ያረጋግጡ።';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ገብተዋል',
+      one: '$count sat ገብቷል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'የ$count sats ቶከን ተፈጥሯል',
+      one: 'የ$count sat ቶከን ተፈጥሯል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ተከፍለዋል',
+      one: '$count sat ተከፍሏል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'ክፍያው ማረጋገጫ እየጠበቀ ነው።';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'የክፍያው ሁኔታ ግልጽ አይደለም — ገንዘቡ አሁንም በሂደት ላይ ሊሆን ይችላል። እንደገና ከመሞከርዎ በፊት ቦርሳዎን ያድሱ።';
+
+  @override
+  String get walletFeedbackMintAdded => 'ሚንት ተጨምሯል';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'ክፍያውንና ክፍያ አገልግሎት ወጪውን ለመሸፈን በቂ ሳቶች የሉም።';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'ተቀባዩ Zaps ሊቀበል አይችልም።';
+
+  @override
+  String get walletGenericError => 'የቦርሳ ክንውኑ አልተሳካም';
+
+  @override
+  String get walletNotReadyError =>
+      'ቦርሳው ገና ዝግጁ አይደለም። ዝግጅቱን ለመጨረስ በቅንብሮች ውስጥ ቦርሳን ይክፈቱ።';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'ለ$recipient Zap ላክ';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap ላክ';
+
+  @override
+  String get zapCustomAmountLabel => 'ብጁ መጠን (sats)';
+
+  @override
+  String get zapCommentLabel => 'ማስታወሻ (ይፋ ሊሆን ይችላል)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap ላክ',
+      one: '$count sat Zap ላክ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'በቂ ቀሪ ሂሳብ የለም። ለመቀጠል በLightning sats ገቢ ያድርጉ።';
+
+  @override
+  String get zapAddSatsAction => 'በLightning sats ጨምር';
+
+  @override
+  String get zapSendingLabel => 'Zap እየተላከ ነው...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ተልከዋል',
+      one: '$count sat ተልኳል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap ማረጋገጫ እየጠበቀ ነው';
+
+  @override
+  String get zapUncertainTitle => 'የZap ሁኔታ ግልጽ አይደለም';
+
+  @override
+  String get zapUncertainBody =>
+      'ይህ ክፍያ አሁንም በሂደት ላይ ሊሆን ይችላል። በጭፍን አይሞክሩ — እንደገና ከመላክዎ በፊት ቦርሳዎን ያድሱ።';
+
+  @override
+  String get zapFailedTitle => 'Zap አልተሳካም';
+
+  @override
+  String get zapDoneAction => 'ተከናውኗል';
+
+  @override
+  String get zapRetryAction => 'እንደገና ሞክር';
+
+  @override
+  String get zapCancelAction => 'ሰርዝ';
+
+  @override
+  String get walletPaymentSendingDisabled => 'ለዚህ መለያ Zap መላክ ተሰናክሏል።';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'እባክዎ ደረሰኙን ወይም ቶከኑን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => 'መጀመሪያ የዋሌት ገንዘብዎን ያውጡ';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'ዋሌትዎ አሁንም ecash sats ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'የዋሌት ክፍያ አሁንም ከበስተጀርባ እየተጠናቀቀ ነው። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ይክፈቱና እስኪጠናቀቅ ያድሱ።';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'ገና ያልተወሰደ የተላከ Cashu ቶከን አለዎት። ይህን መለያ ከመሰረዝዎ በፊት ሁኔታውን ያረጋግጡ ወይም መልሰው ይውሰዱት።';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'በዚህ መሣሪያ ላይ የአካባቢ ዋሌት ፋይል አለ፣ ነገር ግን የምስጠራ ቁልፉ ሊነበብ አልቻለም። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ያረጋግጡ።';
+
+  @override
+  String get walletOpenWalletAction => 'ዋሌት ክፈት';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'የecash ቀሪ ሂሳብ የሚያዘው በCashu mintዎ እንጂ በDivine አይደለም። mint ቢዘጋ ወይም ቶከኖችን መቀበል ቢያቆም Divine ገንዘብ መመለስ አይችልም።';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'ለዚህ መለያ Zap መላክ እና አዲስ ማስቀመጫዎች ተሰናክለዋል። አሁንም ቀሪ ሂሳብዎን ማውጣት ወይም መላክ ይችላሉ።';
+
+  @override
+  String get walletTakeBackTokenAction => 'መልሰህ ውሰድ';
+
+  @override
+  String get walletReviewPaymentAction => 'ክፍያን ገምግም';
+
+  @override
+  String get walletReviewTokenAction => 'ቶከንን ገምግም';
+
+  @override
+  String get walletPreviewAmountLabel => 'መጠን';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'ከፍተኛ የክፍያ መጠባበቂያ';
+
+  @override
+  String get walletPreviewMintLabel => 'ሚንት';
+
+  @override
+  String get walletEditInputAction => 'አርትዕ';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'ይህ ቶከን ከማይታወቅ mint ($mintHost) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።';
+  }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'ገና ጊዜው ያላለፈበት ንቁ የLightning ማስቀመጫ ደረሰኝ አለዎት። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ይክፈቱና ክፍያውን ያረጋግጡ።';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ዋሌትዎ አሁንም $count sats ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።',
+      one:
+          'ዋሌትዎ አሁንም $count sat ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'ለማንኛውም ሰርዝ';
+
+  @override
+  String get walletDeleteAccountForfeitTitle => 'የዋሌት ገንዘብን በቋሚነት ይጣሉ?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ማንኛውም ቀሪ የecash ሂሳብ ወይም በመጠባበቅ ላይ ያለ ክፍያ ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው $count sats ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።',
+      one:
+          'ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው $count sat ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'ሰርዝ እና ገንዘቡን ጣል';
+
+  @override
+  String get yearInReviewTitle => '2026 በሉፖች';
+
+  @override
+  String get yearInReviewUnavailable => 'የዓመቱ ማጠቃለያዎ አይገኝም።';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'እስከ $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'ስታቲስቲክሴን ማሳየት';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ብዙ ሰዎች የወደዷቸው $countString ቪዲዮዎቼ',
+      one: 'ብዙ ሰዎች የወደዱት ቪዲዮዬ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'በሚቀጥለው ሉፕ እንገናኝ።';
+
+  @override
+  String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';
+
+  @override
+  String get yearInReviewSharePost => 'ልጥፉን አጋራ';
+
+  @override
+  String get yearInReviewPublicPost => 'ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።';
+
+  @override
+  String get yearInReviewPost => 'በDivine ላይ ለጥፍ';
+
+  @override
+  String get yearInReviewCommunity => 'የDivine ዓመት በሉፖች';
+
+  @override
+  String get yearInReviewPosts => 'የለጠፍኳቸው ቪዲዮዎች';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'ከ$date ጀምሮ የተመለከቱ ሰዎች';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።';
+
+  @override
+  String get watchHistoryTitle => 'የእይታ ታሪክ';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'በዚህ መሣሪያ ላይ የተመለከቷቸው ቪዲዮዎች';
+
+  @override
+  String get watchHistoryEmptyTitle => 'እስካሁን ምንም አልታየም';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'የሚመለከቷቸው ቪዲዮዎች እንደገና እንዲያገኟቸው እዚህ ይታያሉ።';
+
+  @override
+  String get watchHistoryClearLabel => 'የእይታ ታሪክን ያጽዱ';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'የእይታ ታሪክዎ ይጽዳ?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'ከዚህ መሣሪያ ላይ ይሰረዛል፣ መመለስም አይቻልም። አስቀድመው ያዩዋቸው ቪዲዮዎች በምግብዎ ውስጥ እንደገና ሊታዩ ይችላሉ።';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'ያጽዱ';
+
+  @override
+  String get watchHistoryClearFailed => 'የእይታ ታሪክዎን ማጽዳት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get desktopRailActivity => 'እንቅስቃሴ';
+
+  @override
+  String get desktopRailLibrary => 'ቤተ መፃህፍት';
+
+  @override
+  String get desktopRailCreate => 'ፍጠር';
+
+  @override
+  String get desktopToggleAutoAdvance => 'ራስ-ሰር ማስቀደም';
+
+  @override
+  String get desktopToggleReactions => 'ምላሾች';
+
+  @override
+  String get desktopAboutMadeWith => 'አብረው የሠሩት';
+
+  @override
+  String get desktopProvenanceVerified => 'ተረጋግጧል';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'በDivine ካሜራ ተቀርጾ በመሣሪያው ላይ ተፈርሟል።';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'እንዴት እንደምናረጋግጥ';
+
+  @override
+  String get desktopMenuComment => 'አስተያየት ይስጡ';
+
+  @override
+  String get desktopCopyLink => 'አገናኝ ይቅዱ';
+
+  @override
+  String get desktopShareTitle => 'ቀለበት ያጋሩ';
+
+  @override
+  String get desktopShareSendTo => 'ይላኩ ለ';
+
+  @override
+  String get desktopShareSaveToLibrary => 'ወደ ቤተ-መጽሐፍት ያስቀምጡ';
+
+  @override
+  String get desktopShareEscToClose => 'ለመዝጋት Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'የቅርብ ጊዜ ቀለበቶች';
+
+  @override
+  String get desktopCreatorOpenProfile => 'መገለጫ ይክፈቱ';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name ይከተላቸዋል';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first እና $second ይከተሏቸዋል';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first፣ $second እና ሌሎች $count ይከተሏቸዋል';
   }
 }

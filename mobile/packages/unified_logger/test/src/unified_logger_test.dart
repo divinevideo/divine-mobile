@@ -357,6 +357,42 @@ void main() {
       expect(entry.stackTrace, isNot(contains('nsec1')));
     });
 
+    test('stores a logged rumor and error without their push ticket', () {
+      final ticket = '9f' * 32;
+      final rumorJson =
+          '{"kind":14,"tags":[["p","$hex"],["dm_push_ticket","$ticket"]]}';
+
+      Log.error(
+        'could not persist $rumorJson',
+        name: 'Test',
+        error: StateError('parameters: [[\\"dm_push_ticket\\",\\"$ticket\\"]]'),
+      );
+
+      final entry = LogCaptureService().getRecentLogs().last;
+      expect(entry.message, contains(hex));
+      expect(entry.message, isNot(contains(ticket)));
+      expect(entry.error, isNot(contains(ticket)));
+    });
+
+    test('stores a database error without its statement values', () {
+      const databaseError =
+          'SqliteException(13): while executing, database or disk is full\n'
+          '  Causing statement: INSERT INTO "direct_messages" ("content") '
+          'VALUES (?), parameters: see you at noon';
+
+      Log.error(
+        'Failed to persist sent message locally: $databaseError',
+        name: 'Test',
+        error: StateError(databaseError),
+      );
+
+      final entry = LogCaptureService().getRecentLogs().last;
+      expect(entry.message, contains('SqliteException(13)'));
+      expect(entry.message, isNot(contains('see you at noon')));
+      expect(entry.error, contains('SqliteException(13)'));
+      expect(entry.error, isNot(contains('see you at noon')));
+    });
+
     test('stores public ids whole', () {
       Log.info('author $npub ($hex)', name: 'Test');
 

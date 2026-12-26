@@ -85,6 +85,14 @@ internal class DivineVideoPlayerInstance(
 
     private var player: ExoPlayer? = null
     private var eventSink: EventChannel.EventSink? = null
+
+    /**
+     * Told whenever the player starts or stops playing, and `false` once more
+     * on [dispose]. Set by the plugin for texture players, whose frames reach
+     * the screen only through Flutter's own layer (#11765).
+     */
+    var playingListener: ((Boolean) -> Unit)? = null
+
     @Volatile private var httpHeadersByUri = emptyMap<String, Map<String, String>>()
 
     // Viewer auth headers keyed by blob hash. HLS sub-playlist / segment
@@ -510,9 +518,10 @@ internal class DivineVideoPlayerInstance(
 
     /** Safety timeout so Dart is never left hanging if the callback is lost. */
     private val seekTimeoutRunnable = Runnable {
-        seekAwaitsFrame = false
-        seekCompletionResult?.success(null)
-        seekCompletionResult = null
+        if (seekCompletionResult == null) return@Runnable
+        if (player?.isPlaying == false) sendStateUpdate()
+        // Release the Dart await without dropping a still-arriving paused frame.
+        completeSeekIfPending(waitForLateFrame = true)
     }
 
     /**
@@ -559,6 +568,7 @@ internal class DivineVideoPlayerInstance(
 
     private val positionUpdater = object : Runnable {
         override fun run() {
+            if (player?.isPlaying != true || eventSink == null) return
             updateFrameEffectWindows()
             syncAudioOverlays()
             sendStateUpdate()
@@ -760,7 +770,9 @@ internal class DivineVideoPlayerInstance(
                 // until the next decoded frame arrives (i.e. not until play()).
                 // Seeking to the current position forces the codec to decode and
                 // display the frame at the current position without moving it.
-                if (!p.isPlaying && p.playbackState == Player.STATE_READY) {
+                if (!surfaceActive || backgrounded) {
+                    needsForegroundFrame = true
+                } else if (!p.isPlaying && p.playbackState == Player.STATE_READY) {
                     recordFrameEffectsMove(p.currentMediaItemIndex, p.currentPosition)
                     p.seekTo(p.currentPosition)
                 }
@@ -788,6 +800,11 @@ internal class DivineVideoPlayerInstance(
                 result.success(null)
             }
             "setClips" -> handleSetClips(call, result)
+            "setSurfaceActive" -> {
+                surfaceActive = call.argument<Boolean>("active") ?: true
+                if (surfaceActive) restoreForegroundFrameIfNeeded()
+                result.success(null)
+            }
             "play" -> handlePlay(result)
             "pause" -> handlePause(result)
             "stop" -> handleStop(result)
@@ -811,7 +828,15 @@ internal class DivineVideoPlayerInstance(
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         eventSink = events
-        mainHandler.post(positionUpdater)
+        sendStateUpdate()
+        updatePositionPolling(player?.isPlaying == true)
+    }
+
+    private fun updatePositionPolling(isPlaying: Boolean) {
+        mainHandler.removeCallbacks(positionUpdater)
+        if (isPlaying && eventSink != null) {
+            mainHandler.postDelayed(positionUpdater, POSITION_UPDATE_INTERVAL_MS)
+        }
     }
 
     override fun onCancel(arguments: Any?) {
@@ -1815,7 +1840,8 @@ internal class DivineVideoPlayerInstance(
 
     /**
      * Switches the frame effects to the list Dart sent, each with an `id`,
-     * `params` and a `startUs` / `endUs` window on the player's timeline.
+     * `params`, a `startUs` / `endUs` window on the player's timeline and
+     * optional `shapeMasks`, pieces of a `fromUs` and a `shapeMask`.
      *
      * The first non-empty list routes the player's frames through the effect
      * stage. Media3 only builds that pipeline at `prepare()`, so the player
@@ -1831,6 +1857,14 @@ internal class DivineVideoPlayerInstance(
                 params = (map["params"] as? Map<String, Any?>) ?: emptyMap(),
                 startUs = (map["startUs"] as? Number)?.toLong(),
                 endUs = (map["endUs"] as? Number)?.toLong(),
+                shapeMasks = (map["shapeMasks"] as? List<*>).orEmpty().mapNotNull { entry ->
+                    val piece = entry as? Map<*, *> ?: return@mapNotNull null
+                    val shapeMask = piece["shapeMask"] as? Map<String, Any?> ?: return@mapNotNull null
+                    FrameEffectsState.MaskPiece(
+                        fromUs = (piece["fromUs"] as? Number)?.toLong(),
+                        shapeMask = shapeMask,
+                    )
+                },
             )
         }
         val existing = frameEffectsState
@@ -2250,6 +2284,8 @@ internal class DivineVideoPlayerInstance(
     // player's actual playing state in [onIsPlayingChanged], which these
     // calls reach through the player itself.
     private fun handlePlay(result: MethodChannel.Result) {
+        needsForegroundFrame = false
+        finishForegroundFrame()
         ensurePlayer().play()
         audioOverlayManager.resumeActive()
         result.success(null)
@@ -2333,7 +2369,10 @@ internal class DivineVideoPlayerInstance(
     private fun onSeekFrameRendered(generation: Int) {
         if (generation != seekFrameGeneration || !seekAwaitsFrame) return
         seekAwaitsFrame = false
-        if (player?.playbackState == Player.STATE_READY) completeSeekIfPending()
+        if (player?.playbackState == Player.STATE_READY) {
+            if (player?.isPlaying == false) sendStateUpdate()
+            completeSeekIfPending()
+        }
     }
 
     /**
@@ -2363,8 +2402,8 @@ internal class DivineVideoPlayerInstance(
     }
 
     /** Completes the pending seekTo result so Dart's await returns. */
-    private fun completeSeekIfPending() {
-        seekAwaitsFrame = false
+    private fun completeSeekIfPending(waitForLateFrame: Boolean = false) {
+        if (!waitForLateFrame) seekAwaitsFrame = false
         seekCompletionResult?.let {
             mainHandler.removeCallbacks(seekTimeoutRunnable)
             it.success(null)
@@ -2383,7 +2422,7 @@ internal class DivineVideoPlayerInstance(
         sendStateUpdate()
     }
 
-    private fun sendStateUpdate() {
+    private fun sendStateUpdate(didCompleteLoop: Boolean = false) {
         if (isResettingPlayer) return
         val exoPlayer = player ?: return
         val sink = eventSink ?: return
@@ -2401,7 +2440,7 @@ internal class DivineVideoPlayerInstance(
 
         val statusString = when {
             exoPlayer.playerError != null -> "error"
-            exoPlayer.playbackState == Player.STATE_BUFFERING -> "buffering"
+            didCompleteLoop || exoPlayer.playbackState == Player.STATE_BUFFERING -> "buffering"
             exoPlayer.playbackState == Player.STATE_ENDED -> "completed"
             exoPlayer.playbackState == Player.STATE_IDLE -> "idle"
             exoPlayer.isPlaying -> "playing"
@@ -2426,6 +2465,14 @@ internal class DivineVideoPlayerInstance(
             "pixelWidthHeightRatio" to layout.pixelWidthHeightRatio,
             "rotationDegrees" to layout.rotationDegrees,
         )
+        // The clip's own position and length, which the global ones above
+        // cannot give until the timeline knows every clip's duration.
+        val clipSpeed = clipSpeeds.getOrElse(currentIndex) { 1.0f }
+        map["clipPositionMs"] = sourceToPlaybackMs(exoPlayer.currentPosition, clipSpeed)
+        currentClipDurationMs(exoPlayer, currentIndex)?.let {
+            map["clipDurationMs"] = sourceToPlaybackMs(it, clipSpeed)
+        }
+        if (didCompleteLoop) map["didCompleteLoop"] = true
         if (statusString == "paused" && pendingGlobalStartMs <= 0) {
             shownGlobalPlaybackMs(exoPlayer)?.let { map["shownPositionMs"] = it }
         } else if (exoPlayer.isPlaying && pictureAdvancing) {
@@ -2612,6 +2659,14 @@ internal class DivineVideoPlayerInstance(
     private fun currentGlobalPlaybackMs(exoPlayer: ExoPlayer): Long =
         globalPlaybackMs(exoPlayer, exoPlayer.currentPosition)
 
+    /** The source duration of the clip at [index], or `null` while unknown. */
+    private fun currentClipDurationMs(exoPlayer: ExoPlayer, index: Int): Long? {
+        val timeline = exoPlayer.currentTimeline
+        if (index < 0 || index >= timeline.windowCount) return null
+        val durationMs = timeline.getWindow(index, Timeline.Window()).durationMs
+        return if (durationMs < 0) null else durationMs
+    }
+
     /**
      * Where the frame on screen sits on the global timeline.
      *
@@ -2689,8 +2744,13 @@ internal class DivineVideoPlayerInstance(
                 bufferingStallReported = false
             }
             if (playbackState == Player.STATE_ENDED && loopsBySeeking) {
-                // Start the next lap by hand. Dart is not told the clip
-                // completed, as it is not under a repeat mode.
+                // Start the next lap by hand. Report a lap completion before
+                // the restart seek can emit buffering or a new position.
+                if (!restartingLap && player?.playWhenReady == true &&
+                    seekCompletionResult == null && pendingGlobalStartMs <= 0
+                ) {
+                    sendStateUpdate(didCompleteLoop = true)
+                }
                 restartingLap = true
                 // Anchor the fade in at the lap's start, as handleSeekTo does
                 // at its target: a seek is not a stream change, so nothing
@@ -2786,6 +2846,8 @@ internal class DivineVideoPlayerInstance(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playingListener?.invoke(isPlaying)
+            updatePositionPolling(isPlaying)
             pictureAdvancing = false
             mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
             if (isPlaying) {
@@ -3053,13 +3115,31 @@ internal class DivineVideoPlayerInstance(
 
     /** Whether the player was playing before the app went to background. */
     private var wasPlayingBeforePause = false
+    private var surfaceActive = true
+    private var backgrounded = false
+    private var needsForegroundFrame = false
+    private var foregroundFramePause: Runnable? = null
+
+    private fun finishForegroundFrame() {
+        foregroundFramePause?.let {
+            mainHandler.removeCallbacks(it)
+            foregroundFramePause = null
+            player?.pause()
+            player?.volume = nominalPlayerVolume()
+        }
+    }
 
     /**
      * Called when the app moves to the background.
      * Pauses playback and remembers the previous state.
      */
     fun onAppBackgrounded() {
-        wasPlayingBeforePause = player?.isPlaying ?: false
+        if (backgrounded) return
+        backgrounded = true
+        finishForegroundFrame()
+        mainHandler.removeCallbacks(positionUpdater)
+        wasPlayingBeforePause = player?.playWhenReady == true
+        needsForegroundFrame = player != null
         if (wasPlayingBeforePause) {
             player?.pause()
             audioOverlayManager.pauseAll()
@@ -3070,31 +3150,38 @@ internal class DivineVideoPlayerInstance(
     /**
      * Called when the app returns to the foreground.
      * Resumes playback only if it was playing before. For players that were
-     * already paused before backgrounding, seeks to the current position so
-     * ExoPlayer decodes and displays the current frame — without this the
-     * surface stays black on devices where the Surface is not destroyed and
-     * recreated on background (i.e. onSurfaceAvailable is never called).
+     * already paused, restores the retained surface when it is visible.
      */
     fun onAppForegrounded() {
-        val p = player
-        if (wasPlayingBeforePause) {
-            p?.play()
+        backgrounded = false
+        if (wasPlayingBeforePause && surfaceActive) {
+            needsForegroundFrame = false
+            player?.play()
             audioOverlayManager.resumeActive()
-            wasPlayingBeforePause = false
             sendStateUpdate()
-        } else if (p != null && !p.isPlaying && p.playbackState == Player.STATE_READY) {
-            // seekTo() does not reliably flush a frame to the surface on all
-            // devices. play() forces the decoder to output a frame; we
-            // immediately schedule a pause on the next main-thread loop so the
-            // video doesn't actually advance. Mute during this single frame
-            // to avoid an audible glitch.
-            p.volume = 0f
-            p.play()
-            mainHandler.post {
-                p.pause()
-                p.volume = nominalPlayerVolume()
-            }
+        } else {
+            restoreForegroundFrameIfNeeded()
         }
+        wasPlayingBeforePause = false
+    }
+
+    private fun restoreForegroundFrameIfNeeded() {
+        val p = player ?: return
+        if (!needsForegroundFrame || !surfaceActive || backgrounded) return
+        needsForegroundFrame = false
+        if (p.playWhenReady || p.playbackState != Player.STATE_READY) return
+        // Some devices keep their surface across backgrounding, but lose its
+        // contents. A seek alone cannot repaint it. Flush one muted frame
+        // when this surface is visible. A real play request supersedes it.
+        p.volume = 0f
+        val pause = Runnable {
+            foregroundFramePause = null
+            p.pause()
+            p.volume = nominalPlayerVolume()
+        }
+        foregroundFramePause = pause
+        p.play()
+        mainHandler.post(pause)
     }
 
     fun getPlayer(): ExoPlayer? = player
@@ -3135,6 +3222,11 @@ internal class DivineVideoPlayerInstance(
     }
 
     fun dispose() {
+        // The listener below is removed before the player stops, so the stop
+        // never reports itself.
+        playingListener?.invoke(false)
+        playingListener = null
+        finishForegroundFrame()
         seekFrameGeneration++
         armedSeekGeneration = NO_ARMED_SEEK
         seekAwaitsFrame = false

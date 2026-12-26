@@ -5,6 +5,7 @@ import 'package:divine_video_player/src/video_player_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -22,11 +23,12 @@ class DivineVideoPlayer extends StatelessWidget {
   ///
   /// If [placeholder] is non-null it covers the video surface and
   /// fades out once [DivineVideoPlayerController.firstFrameRendered]
-  /// completes.
+  /// completes with true.
   const DivineVideoPlayer({
     required this.controller,
     this.placeholder,
     this.crossFadePlaceholder = false,
+    this.stretchToBox = false,
     super.key,
   }) : assert(
          controller != null || placeholder != null,
@@ -55,6 +57,16 @@ class DivineVideoPlayer extends StatelessWidget {
   /// long enough to cross-fade it out instead.
   final bool crossFadePlaceholder;
 
+  /// Whether the picture is scaled to the exact size of this widget's box,
+  /// ignoring the media's own aspect ratio.
+  ///
+  /// A texture always fills its box, so only the web and Linux backends read
+  /// this. Otherwise the web `<video>` element keeps the media's ratio and
+  /// covers the box, cropping what overflows, and the Linux media_kit view
+  /// keeps it and letterboxes the picture. Set it when the box is deliberately
+  /// laid out at a different ratio than the decoded frame.
+  final bool stretchToBox;
+
   @override
   Widget build(BuildContext context) {
     if (controller == null && placeholder != null) return placeholder!;
@@ -62,15 +74,20 @@ class DivineVideoPlayer extends StatelessWidget {
 
     final Widget surface;
     if (ctrl.usesWebBackend) {
-      surface = ctrl.buildWebView();
+      surface = ctrl.buildWebView(stretchToBox: stretchToBox);
     } else if (ctrl.usesLinuxBackend) {
-      surface = ctrl.buildLinuxView();
-    } else if (ctrl.useTexture && ctrl.textureId != null) {
-      // SurfaceProducer does not forward ExoPlayer's GL transform matrix
-      // (NATIVE_WINDOW_TRANSFORM_HINT) to Flutter, unlike the legacy
-      // SurfaceTextureEntry which encoded rotation and crop implicitly. The
-      // native side sends both explicitly so Dart can apply them. Listen to
-      // stateStream because they arrive after the first build.
+      surface = _DesktopPlayerView(
+        controller: ctrl,
+        stretchToBox: stretchToBox,
+      );
+    } else if (ctrl.textureId != null) {
+      // Set when the controller asked for a texture, and always on Windows,
+      // which has no platform views. SurfaceProducer does not forward
+      // ExoPlayer's GL transform matrix (NATIVE_WINDOW_TRANSFORM_HINT) to
+      // Flutter, unlike the legacy SurfaceTextureEntry which encoded rotation
+      // and crop implicitly. The native side sends both explicitly so Dart
+      // can apply them. Listen to stateStream because they arrive after the
+      // first build.
       surface = _PlayerTexture(controller: ctrl);
     } else {
       final creationParams = <String, dynamic>{'playerId': ctrl.playerId};
@@ -106,6 +123,25 @@ class DivineVideoPlayer extends StatelessWidget {
       ],
     );
   }
+}
+
+class _DesktopPlayerView extends StatelessWidget {
+  const _DesktopPlayerView({
+    required this.controller,
+    required this.stretchToBox,
+  });
+
+  final DivineVideoPlayerController controller;
+  final bool stretchToBox;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DivineVideoPlayerState>(
+    stream: controller.stateStream,
+    builder: (context, snapshot) {
+      if (controller.isDisposed) return const SizedBox.shrink();
+      return controller.buildLinuxView(stretchToBox: stretchToBox);
+    },
+  );
 }
 
 /// Android uses [PlatformViewLink] for Hybrid Composition which provides
@@ -167,6 +203,13 @@ class _PlayerTexture extends StatelessWidget {
   static (int, Rect?) _layoutOf(DivineVideoPlayerState state) =>
       (state.rotationDegrees, state.textureCrop);
 
+  /// Whether the native texture player draws frame effects at the size it
+  /// shows at, so it wants that size reported.
+  static bool get _drawsEffectsAtShownSize =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<(int, Rect?)>(
@@ -175,6 +218,11 @@ class _PlayerTexture extends StatelessWidget {
       builder: (context, snapshot) {
         final (rotation, crop) = snapshot.data ?? (0, null);
         Widget texture = Texture(textureId: controller.textureId!);
+        // Measured around the whole buffer, before the crop and rotation, so
+        // the size is the buffer's own shape at the scale it shows.
+        if (_drawsEffectsAtShownSize) {
+          texture = _ShownSizeReporter(controller: controller, child: texture);
+        }
         // The crop is in the buffer's orientation, so it goes inside the
         // rotation.
         if (crop != null) texture = _CroppedTexture(crop: crop, child: texture);
@@ -182,6 +230,100 @@ class _PlayerTexture extends StatelessWidget {
         return RotatedBox(quarterTurns: rotation ~/ 90, child: texture);
       },
     );
+  }
+}
+
+/// Tells [controller] the size, in physical pixels, its [child] shows at on
+/// screen, after every frame it is in, with every transform above it applied,
+/// such as a zoom.
+class _ShownSizeReporter extends SingleChildRenderObjectWidget {
+  const _ShownSizeReporter({required this.controller, required super.child});
+
+  final DivineVideoPlayerController controller;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderShownSizeReporter(
+        controller: controller,
+        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderShownSizeReporter renderObject,
+  ) {
+    renderObject
+      ..controller = controller
+      ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+  }
+}
+
+class _RenderShownSizeReporter extends RenderProxyBox {
+  _RenderShownSizeReporter({
+    required DivineVideoPlayerController controller,
+    required this.devicePixelRatio,
+  }) : _controller = controller;
+
+  DivineVideoPlayerController _controller;
+  DivineVideoPlayerController get controller => _controller;
+  set controller(DivineVideoPlayerController value) {
+    if (identical(value, _controller)) return;
+    _controller.reportShownSize(this, null);
+    _controller = value;
+  }
+
+  double devicePixelRatio;
+
+  /// Whether a measurement waits for the end of the next frame.
+  bool _scheduled = false;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _scheduleMeasure();
+  }
+
+  @override
+  void detach() {
+    _controller.reportShownSize(this, null);
+    super.detach();
+  }
+
+  /// Measures after the next frame, and again after each one while attached:
+  /// a transform above can change without this box being laid out or
+  /// painted again. It schedules no frame, so a still screen costs nothing.
+  void _scheduleMeasure() {
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!attached) return;
+      _measure();
+      _scheduleMeasure();
+    }, debugLabel: 'DivineVideoPlayer.shownSize');
+  }
+
+  void _measure() {
+    if (!hasSize) return;
+    final transform = getTransformTo(null);
+    final origin = MatrixUtils.transformPoint(transform, Offset.zero);
+    final across =
+        MatrixUtils.transformPoint(transform, Offset(size.width, 0)) - origin;
+    final down =
+        MatrixUtils.transformPoint(transform, Offset(0, size.height)) - origin;
+    final shown = Size(
+      across.distance * devicePixelRatio,
+      down.distance * devicePixelRatio,
+    );
+    // Nothing worth drawing for, such as a box scaled to nothing as it
+    // animates in.
+    if (!(shown.width >= 1 && shown.height >= 1) ||
+        !shown.width.isFinite ||
+        !shown.height.isFinite) {
+      return;
+    }
+    controller.reportShownSize(this, shown);
   }
 }
 
@@ -229,7 +371,8 @@ class _TextureCropLayout extends SingleChildLayoutDelegate {
 }
 
 /// Shows the [placeholder] over the video surface and fades it out once
-/// [DivineVideoPlayerController.firstFrameRendered] completes, then removes
+/// [DivineVideoPlayerController.firstFrameRendered] completes with true,
+/// then removes
 /// it from the tree.
 ///
 /// Fading — rather than hard-cutting to [SizedBox.shrink] — avoids a visible
@@ -253,17 +396,18 @@ class _PlaceholderOverlayState extends State<_PlaceholderOverlay> {
   /// Fade-out duration from the placeholder to the first video frame.
   static const _fadeDuration = Duration(milliseconds: 120);
 
-  /// Bumped whenever a fresh first-frame wait begins (mount, or a swap to a
-  /// different controller), so a late completion from a superseded controller
-  /// can't flip this overlay's state.
+  /// Bumped when waiting for another output or controller, so a late
+  /// completion from its predecessor cannot flip this overlay's state.
   var _firstFrameWaitToken = 0;
+  Future<bool>? _firstFrameWait;
+  StreamSubscription<DivineVideoPlayerState>? _firstFrameSubscription;
   bool _firstFrameRendered = false;
   bool _faded = false;
 
   @override
   void initState() {
     super.initState();
-    _awaitFirstFrame();
+    _listenForFrames();
   }
 
   @override
@@ -280,19 +424,45 @@ class _PlaceholderOverlayState extends State<_PlaceholderOverlay> {
       _firstFrameRendered = false;
       _faded = false;
     });
+    _listenForFrames();
+  }
+
+  void _listenForFrames() {
+    unawaited(_firstFrameSubscription?.cancel());
+    _firstFrameWait = null;
+    _firstFrameSubscription = widget.controller.stateStream.listen(
+      (_) => _awaitFirstFrame(),
+    );
     _awaitFirstFrame();
   }
 
   void _awaitFirstFrame() {
+    if (_firstFrameRendered) return;
+    final frame = widget.controller.firstFrameRendered;
+    if (identical(frame, _firstFrameWait)) return;
+    _firstFrameWait = frame;
     final token = ++_firstFrameWaitToken;
     unawaited(
-      widget.controller.firstFrameRendered.then((_) {
-        if (!mounted || token != _firstFrameWaitToken || _firstFrameRendered) {
+      frame.then((rendered) {
+        if (!rendered ||
+            !mounted ||
+            token != _firstFrameWaitToken ||
+            _firstFrameRendered ||
+            !identical(frame, widget.controller.firstFrameRendered)) {
           return;
         }
+        unawaited(_firstFrameSubscription?.cancel());
+        _firstFrameSubscription = null;
         setState(() => _firstFrameRendered = true);
       }),
     );
+  }
+
+  @override
+  void dispose() {
+    _firstFrameWaitToken++;
+    unawaited(_firstFrameSubscription?.cancel());
+    super.dispose();
   }
 
   @override

@@ -23,11 +23,28 @@ import 'package:unified_logger/unified_logger.dart';
 /// The top padding is smaller than the empty state's 64 because that would
 /// push the subtitle below the fold in the short tab too.
 class ProfileVideosLoadFailed extends StatefulWidget {
-  const ProfileVideosLoadFailed({required this.isOwnProfile, super.key});
+  const ProfileVideosLoadFailed({
+    required this.isOwnProfile,
+    this.header,
+    this.scrollViewKey,
+    this.onRetry,
+    super.key,
+  });
 
   /// Whether the viewer owns the profile, which picks "your videos" or
   /// "videos" in the title.
   final bool isOwnProfile;
+
+  /// Optional widget rendered above the error state inside the same scroll
+  /// view, such as a creator's series shelf.
+  final Widget? header;
+
+  /// Passed to the [ProfileTabEmptyState] this builds; see
+  /// [ProfileTabEmptyState.scrollViewKey].
+  final GlobalKey? scrollViewKey;
+
+  /// Overrides the first-page retry when a later page failed.
+  final VoidCallback? onRetry;
 
   @override
   State<ProfileVideosLoadFailed> createState() =>
@@ -65,6 +82,8 @@ class _ProfileVideosLoadFailedState extends State<ProfileVideosLoadFailed> {
       (ProfileFeedCubit cubit) => cubit.state.isRefreshing,
     );
     return ProfileTabEmptyState(
+      scrollViewKey: widget.scrollViewKey,
+      header: widget.header,
       title: _title(context),
       subtitle: context.l10n.profileVideosLoadFailedSubtitle,
       padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
@@ -73,9 +92,11 @@ class _ProfileVideosLoadFailedState extends State<ProfileVideosLoadFailed> {
         type: DivineButtonType.secondary,
         size: DivineButtonSize.small,
         isLoading: isRetrying,
-        onPressed: () => context.read<ProfileFeedCubit>().add(
-          const ProfileFeedRetryRequested(),
-        ),
+        onPressed:
+            widget.onRetry ??
+            () => context.read<ProfileFeedCubit>().add(
+              const ProfileFeedRetryRequested(),
+            ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 // ABOUTME: Unit tests for shared profile/enrichment tag merge (#3384).
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart' show ProofVerificationSummary, VideoEvent;
 import 'package:videos_repository/videos_repository.dart';
 
 void main() {
@@ -81,6 +82,363 @@ void main() {
     test('non-null with null picks present value', () {
       expect(mergeNullableEngagementMax(null, 7), equals(7));
       expect(mergeNullableEngagementMax(7, null), equals(7));
+    });
+  });
+
+  group('mergeProofSummary', () {
+    VideoEvent copy({
+      String id = 'event',
+      String? sha256,
+      String? videoUrl,
+      ProofVerificationSummary? answer,
+    }) => VideoEvent(
+      id: id,
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      sha256: sha256,
+      videoUrl: videoUrl,
+      proofSummary: answer,
+    );
+
+    ProofVerificationSummary answer(String status, {DateTime? checkedAt}) =>
+        ProofVerificationSummary(
+          status: status,
+          version: 1,
+          checkedAt: checkedAt,
+        );
+
+    test('takes the only answer, whichever copy of the event has it', () {
+      final rejected = answer('invalid');
+
+      expect(
+        mergeProofSummary(copy(), copy(answer: rejected)),
+        equals(rejected),
+      );
+      expect(
+        mergeProofSummary(copy(answer: rejected), copy()),
+        equals(rejected),
+      );
+      expect(mergeProofSummary(copy(), copy()), isNull);
+    });
+
+    test('takes the later check of two answers about one event', () {
+      final earlier = answer('present', checkedAt: DateTime.utc(2026));
+      final later = answer('invalid', checkedAt: DateTime.utc(2026, 2));
+      final undated = answer('present');
+
+      expect(
+        mergeProofSummary(copy(answer: earlier), copy(answer: later)),
+        equals(later),
+      );
+      expect(
+        mergeProofSummary(copy(answer: later), copy(answer: earlier)),
+        equals(later),
+      );
+      expect(
+        mergeProofSummary(copy(answer: undated), copy(answer: later)),
+        equals(later),
+      );
+      expect(
+        mergeProofSummary(copy(answer: later), copy(answer: undated)),
+        equals(later),
+      );
+    });
+
+    test('carries an answer to another revision of the same file only', () {
+      final verified = answer('verified');
+
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', sha256: 'file'),
+          copy(sha256: 'file', answer: verified),
+        ),
+        equals(verified),
+      );
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', sha256: 'other-file'),
+          copy(sha256: 'file', answer: verified),
+        ),
+        isNull,
+      );
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', videoUrl: 'https://example.com/a.mp4'),
+          copy(videoUrl: 'https://example.com/a.mp4', answer: verified),
+        ),
+        equals(verified),
+      );
+      expect(
+        mergeProofSummary(copy(id: 'edit'), copy(answer: verified)),
+        isNull,
+        reason: 'without a digest or URL nothing says the file is the same',
+      );
+    });
+
+    test("keeps a revision's own answer over that of another one", () {
+      final own = answer('invalid', checkedAt: DateTime.utc(2026));
+
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', sha256: 'file', answer: own),
+          copy(
+            sha256: 'file',
+            answer: answer('verified', checkedAt: DateTime.utc(2026, 2)),
+          ),
+        ),
+        equals(own),
+      );
+    });
+  });
+
+  group('mergeArchiveAnswer', () {
+    VideoEvent copy({
+      String id = 'event',
+      bool isMatched = false,
+      bool isUnchecked = false,
+      bool canReuseSound = false,
+    }) => VideoEvent(
+      id: id,
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      isVerifiedArchive: isMatched,
+      isArchiveVerificationUnknown: isUnchecked,
+      archiveAudioReuseEnabled: canReuseSound,
+    );
+
+    test('takes a match from another copy of the same event only', () {
+      final matched = copy(isMatched: true);
+
+      expect(mergeArchiveAnswer(copy(), matched).isVerifiedArchive, isTrue);
+      expect(mergeArchiveAnswer(matched, copy()).isVerifiedArchive, isTrue);
+      expect(
+        mergeArchiveAnswer(copy(id: 'edit'), matched).isVerifiedArchive,
+        isFalse,
+      );
+    });
+
+    test('allows reusing the sound when either matched copy does', () {
+      final matched = copy(isMatched: true);
+      final reusable = copy(isMatched: true, canReuseSound: true);
+
+      expect(
+        mergeArchiveAnswer(matched, reusable).archiveAudioReuseEnabled,
+        isTrue,
+      );
+      expect(
+        mergeArchiveAnswer(reusable, matched).archiveAudioReuseEnabled,
+        isTrue,
+      );
+    });
+
+    test('keeps "could not check" on its own copy until one is matched', () {
+      bool isUnchecked(VideoEvent primary, VideoEvent secondary) =>
+          mergeArchiveAnswer(primary, secondary).isArchiveVerificationUnknown;
+      final unchecked = copy(isUnchecked: true);
+
+      expect(isUnchecked(unchecked, copy()), isTrue);
+      expect(isUnchecked(copy(), unchecked), isFalse);
+      expect(isUnchecked(unchecked, copy(isMatched: true)), isFalse);
+    });
+
+    test('takes nothing else from the other copy', () {
+      final matched = copy(
+        isMatched: true,
+      ).copyWith(contentWarningLabels: ['nudity']);
+
+      expect(
+        mergeArchiveAnswer(copy(), matched).contentWarningLabels,
+        isEmpty,
+      );
+    });
+  });
+
+  group('mergeRepublishedVideo', () {
+    VideoEvent video({
+      required String id,
+      required int createdAt,
+      String? publishedAt,
+      int? nostrLikeCount,
+    }) => VideoEvent(
+      id: id,
+      pubkey: 'a' * 64,
+      createdAt: createdAt,
+      content: id,
+      timestamp: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
+      publishedAt: publishedAt,
+      nostrLikeCount: nostrLikeCount,
+    );
+
+    test('keeps the original date when neither revision has published_at', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000),
+        video(id: 'new', createdAt: 2000),
+      );
+
+      expect(merged.id, equals('new'));
+      expect(merged.createdAt, equals(1000));
+      expect(
+        merged.timestamp,
+        equals(DateTime.fromMillisecondsSinceEpoch(1000 * 1000)),
+      );
+    });
+
+    test('takes the republished date when it carries published_at', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000),
+        video(id: 'new', createdAt: 2000, publishedAt: '1500'),
+      );
+
+      expect(merged.createdAt, equals(2000));
+    });
+
+    test('keeps the higher live loops of the two revisions', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000).copyWith(liveLoops: 400),
+        video(id: 'new', createdAt: 2000).copyWith(liveLoops: 2),
+      );
+
+      expect(merged.id, equals('new'));
+      expect(merged.liveLoops, equals(400));
+    });
+
+    test('carries the like count the republished copy has not loaded', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000, nostrLikeCount: 7),
+        video(id: 'new', createdAt: 2000),
+      );
+
+      expect(merged.nostrLikeCount, equals(7));
+    });
+
+    test('retains archive verification for the same media digest', () {
+      final existing = video(id: 'old', createdAt: 1000).copyWith(
+        sha256: 'a' * 64,
+        isVerifiedArchive: true,
+        archiveAudioReuseEnabled: true,
+      );
+      final republished = video(id: 'new', createdAt: 2000).copyWith(
+        sha256: existing.sha256,
+      );
+
+      final merged = mergeRepublishedVideo(existing, republished);
+
+      expect(merged.countsAsArchiveVine, isTrue);
+      expect(merged.archiveAudioReuseEnabled, isTrue);
+    });
+
+    test('retains archive verification for the same legacy media URL', () {
+      const videoUrl = 'https://example.com/archive.mp4';
+      final existing = video(id: 'old', createdAt: 1000).copyWith(
+        videoUrl: videoUrl,
+        isVerifiedArchive: true,
+      );
+      final republished = video(id: 'new', createdAt: 2000).copyWith(
+        videoUrl: videoUrl,
+      );
+
+      final merged = mergeRepublishedVideo(existing, republished);
+
+      expect(merged.countsAsArchiveVine, isTrue);
+    });
+
+    test('does not carry archive verification to a different digest', () {
+      final existing = video(id: 'old', createdAt: 1000).copyWith(
+        sha256: 'a' * 64,
+        isVerifiedArchive: true,
+        archiveAudioReuseEnabled: true,
+      );
+      final republished = video(id: 'new', createdAt: 2000).copyWith(
+        sha256: 'b' * 64,
+      );
+
+      final merged = mergeRepublishedVideo(existing, republished);
+
+      expect(merged.countsAsArchiveVine, isFalse);
+      expect(merged.archiveAudioReuseEnabled, isFalse);
+    });
+
+    group('embedded captions', () {
+      final primary = 'https://media.divine.video/${'a' * 64}.vtt';
+      const oldCues = 'WEBVTT\n\n00:00.000 --> 00:01.000\nExisting captions';
+
+      test(
+        'keeps the indexed cues when the edited video uses the same file',
+        () {
+          final existing = video(id: 'old', createdAt: 1000).copyWith(
+            textTrackRef: primary,
+            textTrackContent: oldCues,
+          );
+          final republished = video(id: 'new', createdAt: 2000).copyWith(
+            textTrackRef: primary,
+          );
+
+          expect(
+            mergeRepublishedVideo(existing, republished).textTrackContent,
+            oldCues,
+          );
+        },
+      );
+
+      test('drops the indexed cues when the caption file changes', () {
+        final existing = video(id: 'old', createdAt: 1000).copyWith(
+          textTrackRef: primary,
+          textTrackContent: oldCues,
+        );
+        final republished = video(id: 'new', createdAt: 2000).copyWith(
+          textTrackRef: 'https://media.divine.video/${'b' * 64}.vtt',
+        );
+
+        expect(
+          mergeRepublishedVideo(existing, republished).textTrackContent,
+          isNull,
+        );
+      });
+
+      test('does not carry indexed cues across a mutable caption URL', () {
+        const ref = 'https://cdn.example.com/captions/video.vtt';
+        final existing = video(id: 'old', createdAt: 1000).copyWith(
+          textTrackRef: ref,
+          textTrackContent: oldCues,
+        );
+        final republished = video(id: 'new', createdAt: 2000).copyWith(
+          textTrackRef: ref,
+        );
+
+        expect(
+          mergeRepublishedVideo(existing, republished).textTrackContent,
+          isNull,
+        );
+      });
+
+      test('does not carry indexed cues across a mutable relay reference', () {
+        const ref = '39307:author:subtitles:video';
+        final existing = video(id: 'old', createdAt: 1000).copyWith(
+          textTrackRef: ref,
+          textTrackContent: oldCues,
+        );
+        final republished = video(id: 'new', createdAt: 2000).copyWith(
+          textTrackRef: ref,
+        );
+
+        expect(
+          mergeRepublishedVideo(existing, republished).textTrackContent,
+          isNull,
+        );
+      });
+    });
+
+    test('keeps a like count the republished copy already has', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000, nostrLikeCount: 7),
+        video(id: 'new', createdAt: 2000, nostrLikeCount: 9),
+      );
+
+      expect(merged.nostrLikeCount, equals(9));
     });
   });
 }

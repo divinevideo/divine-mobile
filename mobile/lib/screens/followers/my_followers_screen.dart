@@ -39,7 +39,13 @@ class MyFollowersScreen extends ConsumerWidget {
     final followRepository = ref.watch(followRepositoryProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final profileRepository = ref.watch(profileRepositoryProvider);
-    final currentUserPubkey = ref.watch(nostrServiceProvider).publicKey;
+    // Empty only while nobody is signed in, which the search bloc reads as
+    // on-device matching only.
+    final currentUserPubkey =
+        ref.watch(
+          nostrSessionProvider.select((session) => session.signedInPubkey),
+        ) ??
+        '';
     final sessionOwner = ref.watch(
       nostrSessionProvider.select((session) => session.pubkey),
     );
@@ -157,11 +163,9 @@ class _MyFollowersView extends ConsumerWidget {
             return switch (state.status) {
               MyFollowersStatus.initial || MyFollowersStatus.loading =>
                 const Center(child: BrandedLoadingIndicator()),
-              MyFollowersStatus.success => LoadingOverlay(
-                isLoading: state.isRefreshing,
-                child: _FollowersListBody(
-                  followers: state.followersPubkeys,
-                ),
+              MyFollowersStatus.success => _FollowersListBody(
+                followers: state.followersPubkeys,
+                isRefreshing: state.isRefreshing,
               ),
               MyFollowersStatus.failure => _FollowersErrorBody(
                 onRetry: () {
@@ -191,14 +195,24 @@ class _MyFollowersView extends ConsumerWidget {
 }
 
 class _FollowersListBody extends StatelessWidget {
-  const _FollowersListBody({required this.followers});
+  const _FollowersListBody({
+    required this.followers,
+    required this.isRefreshing,
+  });
 
   final List<String> followers;
+
+  /// Whether the list is being refreshed in the background. The list draws
+  /// one progress bar for this and for a running search.
+  final bool isRefreshing;
 
   @override
   Widget build(BuildContext context) {
     if (followers.isEmpty) {
-      return const _FollowersEmptyState();
+      return LoadingOverlay(
+        isLoading: isRefreshing,
+        child: const _FollowersEmptyState(),
+      );
     }
 
     final rankingSignals = context.select(
@@ -207,6 +221,7 @@ class _FollowersListBody extends StatelessWidget {
 
     return SearchableFollowList(
       pubkeys: followers,
+      isRefreshing: isRefreshing,
       onRefresh: () async {
         context.read<MyFollowersBloc>().add(
           const MyFollowersListLoadRequested(),

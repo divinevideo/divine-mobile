@@ -18,7 +18,6 @@
 .*Vertical.*	regex	Matches the current aspect-ratio semantics
 .*•.*You.*	regex	Matches a comment row composed with author metadata
 1	dynamic	Count produced by seeded follow data
-New.*	regex	Matches the rendered new-feed tab semantics
 Save Password?	platform	iOS password-manager dialog
 Search.*	regex	Matches search-field semantics with dynamic suffixes
 \\d+\\sComments?	regex	Matches the rendered singular or plural comment count

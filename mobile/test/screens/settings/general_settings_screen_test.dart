@@ -110,7 +110,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text(labels.generalSettingsSectionIntegrations),
+          _sectionHeader(labels.generalSettingsSectionIntegrations),
           findsNothing,
         );
         expect(
@@ -120,7 +120,7 @@ void main() {
         expect(find.text(labels.settingsCrosspostingTitle), findsNothing);
         // Viewing stays reachable so the screen is still useful.
         expect(
-          find.text(labels.generalSettingsSectionViewing),
+          _sectionHeader(labels.generalSettingsSectionViewing),
           findsOneWidget,
         );
       },
@@ -144,7 +144,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text(labels.generalSettingsSectionIntegrations),
+          _sectionHeader(labels.generalSettingsSectionIntegrations),
           findsOneWidget,
         );
         expect(find.text(labels.settingsCrosspostingTitle), findsOneWidget);
@@ -169,7 +169,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text(labels.generalSettingsSectionIntegrations),
+          _sectionHeader(labels.generalSettingsSectionIntegrations),
           findsOneWidget,
         );
         expect(
@@ -308,3 +308,6 @@ void main() {
     });
   });
 }
+
+Finder _sectionHeader(String title) =>
+    find.widgetWithText(DivineSectionHeader, title);

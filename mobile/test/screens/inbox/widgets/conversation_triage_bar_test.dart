@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_triage_bar.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
@@ -60,26 +61,46 @@ void main() {
     await database.close();
   });
 
-  Widget subject() => testMaterialApp(
+  Widget subject({
+    bool isRead = false,
+    bool isMinor = false,
+    VoidCallback? onMarkedRead,
+  }) => testMaterialApp(
     mockAuthService: createMockAuthService(currentPublicKeyHex: owner),
-    additionalOverrides: [dmRepositoryProvider.overrideWithValue(repository)],
+    additionalOverrides: [
+      dmRepositoryProvider.overrideWithValue(repository),
+      isDmRestrictedProvider.overrideWithValue(isMinor),
+    ],
     home: Scaffold(
       body: ConversationTriageBar(
         conversationId: id,
         participantPubkeys: [peer],
+        isRead: isRead,
+        onMarkedRead: onMarkedRead,
       ),
     ),
   );
 
   group('renders and interactions', () {
-    testWidgets('protected notices offer read without dismissal', (
-      tester,
-    ) async {
-      protectPeer = true;
-      await tester.pumpWidget(subject());
-      expect(find.text('Mark as read'), findsOneWidget);
-      expect(find.text('Dismiss'), findsNothing);
-    });
+    for (final (name, isRead, isMinor, canDismiss) in [
+      ('an unread notice', false, false, false),
+      ('a read notice', true, false, true),
+      ("a protected minor's read notice", true, true, false),
+    ]) {
+      testWidgets(
+        '$name ${canDismiss ? 'can' : 'cannot'} be dismissed (#12038)',
+        (tester) async {
+          protectPeer = true;
+          await tester.pumpWidget(subject(isRead: isRead, isMinor: isMinor));
+
+          expect(find.text(l10n.inboxThreadMarkRead), findsOneWidget);
+          expect(
+            find.text(l10n.inboxRequestDismiss),
+            canDismiss ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
 
     testWidgets('centers both buttons when they wrap onto two lines', (
       tester,
@@ -172,8 +193,9 @@ void main() {
     testWidgets('does not report success when the conversation disappeared', (
       tester,
     ) async {
+      var markedRead = 0;
       await database.conversationsDao.deleteConversation(id);
-      await tester.pumpWidget(subject());
+      await tester.pumpWidget(subject(onMarkedRead: () => markedRead++));
       await tester.runAsync(() async {
         await tester.tap(find.text(l10n.inboxThreadMarkRead));
         await database.conversationsDao.getConversation(id, ownerPubkey: owner);
@@ -181,12 +203,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.inboxThreadMarkedRead), findsNothing);
       expect(find.byType(SnackBar), findsOneWidget);
+      expect(markedRead, isZero);
     });
 
     testWidgets('mark as read affects only this thread without accepting it', (
       tester,
     ) async {
-      await tester.pumpWidget(subject());
+      var markedRead = 0;
+      await tester.pumpWidget(subject(onMarkedRead: () => markedRead++));
       await tester.tap(find.text('Mark as read'));
       await tester.runAsync(() async {
         // The Drift write runs on the native executor outside fake async.
@@ -202,6 +226,7 @@ void main() {
         hasLength(1),
       );
       expect(find.text('Marked as read'), findsOneWidget);
+      expect(markedRead, equals(1));
     });
   });
 }

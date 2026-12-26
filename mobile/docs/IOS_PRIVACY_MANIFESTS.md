@@ -24,8 +24,11 @@ machine-readable catalogue in
 2. **Declare only what you use.** Apple permits use of these APIs "for the
    declared reasons only", so an extra reason is inaccurate, not cautious.
 
-Scope note: the requirement covers **iOS, iPadOS, tvOS, visionOS and watchOS**.
-macOS is not listed, which is why `mobile/macos` carries no obligation here.
+Scope note: Apple's required-reason API requirement covers **iOS, iPadOS, tvOS,
+visionOS and watchOS**. macOS is not on Apple's required-reason enforcement
+list, so `mobile/macos/Runner/PrivacyInfo.xcprivacy` mirrors the app's
+`NSPrivacyCollectedDataTypes` / `NSPrivacyTracking` declarations with an empty
+`NSPrivacyAccessedAPITypes` array for Mac App Store submissions.
 
 ## Where our manifests live
 
@@ -84,7 +87,7 @@ declaration described below.
 | `divine_video_player` | `SystemBootTime` | `35F9.1` | `ClipAudioLoop.swift` reads `mach_absolute_time()` to schedule a looping clip's sound a moment ahead on the audio engine and line it up with the picture's clock. The value only times playback on the device; nothing derived from it leaves it. |
 | `divine_device_attestation` | `UserDefaults` | `CA92.1` | App Attest key handles are cached in `UserDefaults.standard`, the app's own defaults domain, and are accessible only to this app. |
 | `LibProofMode` | `FileTimestamp` | `C617.1` | `MediaItem.withData` reads `URLResourceKey.contentModificationDateKey` / `.creationDateKey`. Every path Divine feeds to `MediaItem(mediaUrl:)` is a file the app wrote in its own container (editor render output or a recorded clip). |
-| App (`Runner`) | `DiskSpace` | `E174.1` | `AppDelegate.deviceStorageSpace()` reads `volumeTotalCapacityKey` and `volumeAvailableCapacityForImportantUsageKey` so the media caches shrink, and trim, as the disk fills — observable in Settings → Storage. E174.1 forbids sending the reading or anything derived from it off the device, so on iOS the Dart side keeps disk space and the cache budget out of analytics, crash keys and logs (`diskSpaceMayLeaveDevice`). Its single `UserDefaults` call is inside `#if DEBUG`. |
+| App (`Runner`) | `DiskSpace` | `E174.1`, `85F4.1` | `AppDelegate.deviceStorageSpace()` reads `volumeTotalCapacityKey`, `volumeAvailableCapacityKey` and `volumeAvailableCapacityForImportantUsageKey` so the media caches shrink, and trim, as the disk fills — observable in Settings → Storage (E174.1) — and Settings → Storage shows the phone's capacity and free space beside what Divine uses (85F4.1). Both reasons forbid sending the reading or anything derived from it off the device, so on iOS the Dart side keeps disk space and the cache budget out of analytics, crash keys and logs (`diskSpaceMayLeaveDevice`). Its single `UserDefaults` call is inside `#if DEBUG`. |
 | `divine_quick_actions` | *(none)* | — | No required-reason API detected. |
 
 The app manifest's `NSPrivacyCollectedDataTypes` is filled in from the

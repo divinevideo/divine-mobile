@@ -8,10 +8,12 @@ import com.divinevideo.divine_video_player.VideoFrameEffect
 import com.divinevideo.divine_video_player.VideoFrameEffects
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * The echo trail (#9708): moving subjects leave fading copies of where they
- * were 100 ms, 200 ms, ... ago, as many as the intensity asks for.
+ * were 100 ms, 200 ms, ... ago, or that times the spacing set, as many as the
+ * intensity asks for.
  *
  * Every copy is an earlier source frame of the same clip, which
  * pro_video_editor hands over, so the export looks the same however the clip
@@ -19,9 +21,12 @@ import kotlin.math.roundToInt
  * through divine_video_player, whose earlier frames come from what the
  * player showed, or are decoded after a seek.
  *
- * Its one param, from the Dart `CustomVideoEffect`, is `intensity` (0–1):
- * more and stronger copies. Each copy lightens the frame, so the subject
- * stays solid where the copies overlap it.
+ * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: more and
+ * stronger copies) and `spacing` (0.4–3: how far apart in time the copies lie,
+ * as a share of the default tenth of a second). Each copy lightens the frame,
+ * so the subject stays solid where the copies overlap it. `fadeInUs`,
+ * `fadeOutUs` and `durationUs` fade the copies in and out at the ends of the
+ * effect's window; see [EffectFade].
  */
 class EchoVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), VideoFrameEffect {
 
@@ -34,7 +39,13 @@ class EchoVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), 
         (0.25f + 0.55f * intensity) * (0.55f + 0.25f * intensity).pow(k)
     }
 
-    override val historyOffsetsUs = LongArray(copies) { (it + 1) * SPACING_US }
+    /** How much of the copies' weight shows at each moment of the window. */
+    private val fade = EffectFade.of(params)
+
+    /** How far apart the copies lie in time: a tenth of a second times `spacing`. */
+    private val spacingUs = SPACING_US * ShaderVideoEffect.numberOf(params, "spacing", 1f, 0.4f, 3f)
+
+    override val historyOffsetsUs = LongArray(copies) { ((it + 1) * spacingUs).roundToLong() }
 
     // The copies fade anyway; half size takes a quarter of the memory.
     override val historyScale = 0.5f
@@ -42,21 +53,34 @@ class EchoVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), 
     private val shader = CustomVideoEffectShader(fragmentShader(copies))
 
     override fun render(frame: CustomVideoEffectFrame) {
-        draw(frame.textureId, frame.history.map { it?.textureId })
+        draw(frame.textureId, frame.history.map { it?.textureId }, frame.effectTimeUs)
     }
 
+    override fun render(
+        frameTextureId: Int,
+        width: Int,
+        height: Int,
+        history: List<Int?>,
+        timeUs: Long,
+        effectTimeUs: Long,
+    ) {
+        draw(frameTextureId, history, effectTimeUs)
+    }
+
+    // The player calls the timed render; this draws the effect as it starts.
     override fun render(frameTextureId: Int, width: Int, height: Int, history: List<Int?>) {
-        draw(frameTextureId, history)
+        draw(frameTextureId, history, 0L)
     }
 
-    private fun draw(frameTexture: Int, copies: List<Int?>) {
+    private fun draw(frameTexture: Int, copies: List<Int?>, effectTimeUs: Long) {
+        val shown = fade.at(effectTimeUs)
         shader.use()
         shader.setTexture("uFrame", frameTexture, 0)
         copies.forEachIndexed { k, copy ->
             // A sampler must be bound even when the clip has not played that
             // far yet; its weight of 0 leaves it out.
             shader.setTexture("uCopy$k", copy ?: frameTexture, k + 1)
-            shader.setFloat("uWeight$k", if (copy == null) 0f else weights[k])
+            shader.setFloat("uWeight$k", if (copy == null) 0f else weights[k] * shown)
         }
         shader.draw()
     }

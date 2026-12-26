@@ -1,5 +1,5 @@
-// ABOUTME: Pins how far above the bottom edge the fullscreen feed overlay
-// ABOUTME: sits, with and without a home indicator, on large and phone screens
+// ABOUTME: Pins how far above the bottom edge the feed and preview overlays
+// ABOUTME: sit, with and without a home indicator, on large and phone screens
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,8 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
@@ -51,7 +49,7 @@ void main() {
     WidgetTester tester, {
     required double bottomInset,
     Size surfaceSize = _duoLandscape,
-    bool largeScreenLayout = true,
+    bool isFullscreen = true,
   }) async {
     tester.view.physicalSize = surfaceSize;
     tester.view.devicePixelRatio = 1;
@@ -72,11 +70,6 @@ void main() {
     await tester.pumpWidget(
       testProviderScope(
         mockFollowRepository: follow,
-        additionalOverrides: [
-          isFeatureEnabledProvider(
-            FeatureFlag.largeScreenLayout,
-          ).overrideWithValue(largeScreenLayout),
-        ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -87,7 +80,7 @@ void main() {
               video: video,
               isVisible: true,
               isActive: true,
-              isFullscreen: true,
+              isFullscreen: isFullscreen,
             ),
           ),
         ),
@@ -101,19 +94,19 @@ void main() {
 
   group(VideoOverlayActions, () {
     group('bottom edge', () {
-      testWidgets('sits 20 px above an edge with no inset', (tester) async {
-        expect(await actionColumnGap(tester, bottomInset: 0), equals(20));
+      testWidgets('sits 8 px above an edge with no inset', (tester) async {
+        expect(await actionColumnGap(tester, bottomInset: 0), equals(8));
       });
 
       testWidgets(
-        'keeps clear of a home indicator without adding the 20 px to it '
-        'on a large screen',
+        'replaces the 20 px with a home indicator on a large screen, less '
+        'the 12 px below the About icon',
         (tester) async {
-          expect(await actionColumnGap(tester, bottomInset: 34), equals(34));
+          expect(await actionColumnGap(tester, bottomInset: 34), equals(22));
         },
       );
 
-      testWidgets('adds the 20 px to a home indicator on a phone', (
+      testWidgets('adds 8 px to a home indicator on a phone', (
         tester,
       ) async {
         expect(
@@ -122,20 +115,20 @@ void main() {
             bottomInset: 34,
             surfaceSize: _phone,
           ),
-          equals(54),
+          equals(42),
         );
       });
 
-      testWidgets('adds the 20 px to a home indicator with the flag off', (
-        tester,
-      ) async {
+      testWidgets('keeps the whole column on screen outside fullscreen, as in '
+          'the preview before posting', (tester) async {
         expect(
           await actionColumnGap(
             tester,
-            bottomInset: 34,
-            largeScreenLayout: false,
+            bottomInset: 0,
+            surfaceSize: _phone,
+            isFullscreen: false,
           ),
-          equals(54),
+          equals(8),
         );
       });
     });

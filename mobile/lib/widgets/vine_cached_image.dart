@@ -52,6 +52,8 @@ class VineCachedImage extends StatefulWidget {
     this.memCacheWidth,
     this.memCacheHeight,
     this.resizePolicy = ResizeImagePolicy.exact,
+    this.imageProviderBuilder,
+    this.retainOnResize = false,
     this.fadeInDuration = const Duration(milliseconds: 500),
     this.fadeOutDuration = const Duration(milliseconds: 1000),
     this.onImageDimensionsResolved,
@@ -73,12 +75,35 @@ class VineCachedImage extends StatefulWidget {
   /// arbitrary source inside a layout box can use [ResizeImagePolicy.fit] to
   /// preserve its aspect ratio while limiting both dimensions.
   final ResizeImagePolicy resizePolicy;
+
+  /// Optionally transforms the sized cache provider before it is resolved.
+  /// [onImageDimensionsResolved] then reports the transformed image's size.
+  final ImageProvider<Object> Function(ImageProvider<Object>)?
+  imageProviderBuilder;
+
+  /// Keep the displayed image while a new size of the same URL is loading.
+  final bool retainOnResize;
+
   final Duration fadeInDuration;
   final Duration fadeOutDuration;
 
   /// Called when decoded pixel dimensions are available. Browser HTML image
   /// fallback can display an image without exposing its decoded pixels.
   final ImageDimensionsResolved? onImageDimensionsResolved;
+
+  /// Loads [imageUrl] at its full size into the cache a [VineCachedImage] of
+  /// it without `memCacheWidth` or `memCacheHeight` reads, so that one shows
+  /// it in its first frame; completes with whether it could be loaded.
+  static Future<bool> precache(BuildContext context, String imageUrl) async {
+    if (!isUsableNetworkImageUrl(imageUrl)) return false;
+    var loaded = true;
+    await precacheImage(
+      MediaCacheImageProvider(imageUrl, cacheManager: _activeImageCache),
+      context,
+      onError: (_, _) => loaded = false,
+    );
+    return loaded;
+  }
 
   @override
   State<VineCachedImage> createState() => _VineCachedImageState();
@@ -89,21 +114,25 @@ class _VineCachedImageState extends State<VineCachedImage> {
   ImageStreamListener? _listener;
   Object? _error;
   bool _hasImage = false;
+  bool _loadedSynchronously = false;
 
-  ImageProvider<Object> get _imageProvider {
+  ImageProvider<Object> get _imageProvider => _providerFor(widget);
+
+  ImageProvider<Object> _providerFor(VineCachedImage image) {
     final provider = MediaCacheImageProvider(
-      widget.imageUrl,
+      image.imageUrl,
       cacheManager: _activeImageCache,
     );
-    if (widget.memCacheWidth == null && widget.memCacheHeight == null) {
-      return provider;
-    }
-    return ResizeImage(
-      provider,
-      width: widget.memCacheWidth,
-      height: widget.memCacheHeight,
-      policy: widget.resizePolicy,
-    );
+    final ImageProvider<Object> sized =
+        image.memCacheWidth == null && image.memCacheHeight == null
+        ? provider
+        : ResizeImage(
+            provider,
+            width: image.memCacheWidth,
+            height: image.memCacheHeight,
+            policy: image.resizePolicy,
+          );
+    return image.imageProviderBuilder?.call(sized) ?? sized;
   }
 
   @override
@@ -118,8 +147,12 @@ class _VineCachedImageState extends State<VineCachedImage> {
     if (oldWidget.imageUrl != widget.imageUrl ||
         oldWidget.memCacheWidth != widget.memCacheWidth ||
         oldWidget.memCacheHeight != widget.memCacheHeight ||
-        oldWidget.resizePolicy != widget.resizePolicy) {
-      _resolveImageStream();
+        oldWidget.resizePolicy != widget.resizePolicy ||
+        // Builders are often fresh closures, so compare what they build: a
+        // re-resolve after an evicted failure would fetch the URL again.
+        (oldWidget.imageProviderBuilder != widget.imageProviderBuilder &&
+            _providerFor(oldWidget) != _imageProvider)) {
+      _resolveImageStream(sameSource: oldWidget.imageUrl == widget.imageUrl);
     }
   }
 
@@ -129,11 +162,12 @@ class _VineCachedImageState extends State<VineCachedImage> {
     super.dispose();
   }
 
-  void _resolveImageStream() {
+  void _resolveImageStream({bool sameSource = true}) {
     if (!isUsableNetworkImageUrl(widget.imageUrl)) {
       _removeImageListener();
       _error = null;
       _hasImage = false;
+      _loadedSynchronously = false;
       return;
     }
 
@@ -147,7 +181,10 @@ class _VineCachedImageState extends State<VineCachedImage> {
     _removeImageListener();
     _imageStream = newStream;
     _error = null;
-    _hasImage = false;
+    if (!widget.retainOnResize || !sameSource) {
+      _hasImage = false;
+      _loadedSynchronously = false;
+    }
 
     _listener = ImageStreamListener(
       (image, synchronousCall) {
@@ -167,6 +204,12 @@ class _VineCachedImageState extends State<VineCachedImage> {
           }
         }
         if (_hasImage) return;
+        if (synchronousCall) {
+          _hasImage = true;
+          _loadedSynchronously = true;
+          _error = null;
+          return;
+        }
         setState(() {
           _hasImage = true;
           _error = null;
@@ -177,6 +220,7 @@ class _VineCachedImageState extends State<VineCachedImage> {
         setState(() {
           _error = error;
           _hasImage = false;
+          _loadedSynchronously = false;
         });
       },
     );
@@ -215,6 +259,8 @@ class _VineCachedImageState extends State<VineCachedImage> {
     }
 
     final image = Image(
+      key: widget.retainOnResize ? ValueKey(widget.imageUrl) : null,
+      gaplessPlayback: widget.retainOnResize,
       image: _imageProvider,
       width: widget.width,
       height: widget.height,
@@ -228,6 +274,10 @@ class _VineCachedImageState extends State<VineCachedImage> {
         errorWidget: widget.errorWidget,
       ),
     );
+
+    if (_loadedSynchronously) {
+      return KeyedSubtree(key: const ValueKey('image'), child: image);
+    }
 
     if (widget.placeholder == null) {
       return AnimatedOpacity(

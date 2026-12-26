@@ -3,8 +3,10 @@
 
 import 'package:badge_repository/badge_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/badges/badge_editor_cubit.dart';
@@ -16,6 +18,8 @@ import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/image_crop_editor/image_crop_editor.dart';
 import 'package:openvine/screens/profile_setup/widgets/profile_image_actions_sheet.dart';
 import 'package:openvine/screens/profile_setup/widgets/profile_image_picker.dart';
+import 'package:openvine/screens/relay_settings_screen.dart';
+import 'package:openvine/utils/badge_links.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -37,7 +41,7 @@ class BadgeEditorScreen extends ConsumerWidget {
 
   /// Path that opens the editor for [coordinate].
   static String editPathFor(BadgeCoordinate coordinate) =>
-      '/badges/b/${coordinate.toNaddr()}/edit';
+      '/badges/b/${badgeRouteReference(coordinate)}/edit';
 
   /// Creates the badge editor screen.
   const BadgeEditorScreen({this.coordinate, super.key});
@@ -191,54 +195,108 @@ class _BadgeEditorViewState extends ConsumerState<BadgeEditorView> {
     );
   }
 
+  /// Leaves the form once the badge is out, or says why it is not.
+  void _onPublishSettled(BuildContext context, BadgeEditorState state) {
+    if (state.status == BadgeEditorStatus.saved) {
+      // Deep-linked straight into `/badges/new`, there is nothing to pop
+      // back to; the dashboard is where the new badge now lives.
+      context.safePop(result: true, fallback: BadgesScreen.path);
+      return;
+    }
+    final message = state.isIdentifierTaken
+        ? context.l10n.badgeEditorIdentifierTaken
+        : _publishProblem(context.l10n, state);
+    if (message == null) return;
+    runDetached(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        message,
+        Directionality.of(context),
+      ),
+      'announce why the badge was not published',
+      logName: 'BadgeEditorScreen',
+      category: LogCategory.ui,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return BlocConsumer<BadgeEditorCubit, BadgeEditorState>(
+    return BlocListener<BadgeEditorCubit, BadgeEditorState>(
       listenWhen: (previous, current) =>
-          previous.name != current.name ||
-          previous.identifier != current.identifier ||
-          previous.description != current.description ||
-          previous.status != current.status,
-      listener: (context, state) {
-        _syncControllers(state);
-        if (state.status == BadgeEditorStatus.saved) {
-          // Deep-linked straight into `/badges/new`, there is nothing to pop
-          // back to; the dashboard is where the new badge now lives.
-          context.safePop(result: true, fallback: BadgesScreen.path);
-        }
-      },
-      builder: (context, state) {
-        return Scaffold(
-          appBar: DiVineAppBar(
-            title: state.isEditing
-                ? l10n.badgeEditorEditTitle
-                : l10n.badgeEditorCreateTitle,
-            showBackButton: true,
-            onBackPressed: () => context.safePop(fallback: BadgesScreen.path),
-          ),
-          backgroundColor: context.vineColors.background,
-          body: switch (state.status) {
-            BadgeEditorStatus.initial ||
-            BadgeEditorStatus.loading => const Center(
-              child: BrandedLoadingIndicator(size: 60),
+          previous.isPublishing && !current.isPublishing,
+      listener: _onPublishSettled,
+      child: BlocConsumer<BadgeEditorCubit, BadgeEditorState>(
+        listenWhen: (previous, current) =>
+            previous.name != current.name ||
+            previous.identifier != current.identifier ||
+            previous.description != current.description,
+        listener: (_, state) => _syncControllers(state),
+        builder: (context, state) {
+          // Leaving now would hide whether the badge went out.
+          return PopScope<void>(
+            canPop: !state.isPublishing,
+            child: Scaffold(
+              appBar: DiVineAppBar(
+                title: state.isEditing
+                    ? l10n.badgeEditorEditTitle
+                    : l10n.badgeEditorCreateTitle,
+                showBackButton: !state.isPublishing,
+                onBackPressed: () =>
+                    context.safePop(fallback: BadgesScreen.path),
+              ),
+              backgroundColor: context.vineColors.background,
+              body: switch (state.status) {
+                BadgeEditorStatus.initial ||
+                BadgeEditorStatus.loading => const Center(
+                  child: BrandedLoadingIndicator(size: 60),
+                ),
+                BadgeEditorStatus.loadFailure => _EditorMessage(
+                  message: l10n.badgeEditorLoadError,
+                  onRetry: () => context.read<BadgeEditorCubit>().load(),
+                ),
+                _ => _BadgeEditorForm(
+                  state: state,
+                  nameController: _nameController,
+                  identifierController: _identifierController,
+                  descriptionController: _descriptionController,
+                  onChangeArtwork: _changeArtwork,
+                ),
+              },
             ),
-            BadgeEditorStatus.loadFailure => _EditorMessage(
-              message: l10n.badgeEditorLoadError,
-              onRetry: () => context.read<BadgeEditorCubit>().load(),
-            ),
-            _ => _BadgeEditorForm(
-              state: state,
-              nameController: _nameController,
-              identifierController: _identifierController,
-              descriptionController: _descriptionController,
-              onChangeArtwork: _changeArtwork,
-            ),
-          },
-        );
-      },
+          );
+        },
+      ),
     );
   }
+}
+
+/// Why the last attempt published nothing, or null when there is nothing to
+/// say above the Publish button.
+String? _publishProblem(AppLocalizations l10n, BadgeEditorState state) =>
+    switch (state.status) {
+      BadgeEditorStatus.saveFailure => l10n.badgeEditorSaveError,
+      BadgeEditorStatus.relaysUnanswered => l10n.badgeEditorRelaysUnanswered(
+        state.unansweredRelays.length,
+        state.unansweredRelays.map(_relayName).join(', '),
+      ),
+      BadgeEditorStatus.primaryRelayUnanswered =>
+        l10n.badgeEditorDivineRelayUnanswered,
+      BadgeEditorStatus.relaysUnreachable => l10n.badgeEditorRelaysUnreachable,
+      BadgeEditorStatus.definitionMissing => l10n.badgeEditorDefinitionMissing,
+      BadgeEditorStatus.initial ||
+      BadgeEditorStatus.loading ||
+      BadgeEditorStatus.loadFailure ||
+      BadgeEditorStatus.ready ||
+      BadgeEditorStatus.saving ||
+      BadgeEditorStatus.saved => null,
+    };
+
+/// A relay's address without its scheme, which says nothing to a reader, and
+/// without a login or query, which can carry a secret.
+String _relayName(String url) {
+  final uri = Uri.parse(url);
+  return '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}${uri.path}';
 }
 
 class _BadgeEditorForm extends StatelessWidget {
@@ -260,6 +318,7 @@ class _BadgeEditorForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final cubit = context.read<BadgeEditorCubit>();
+    final problem = _publishProblem(l10n, state);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
@@ -299,10 +358,11 @@ class _BadgeEditorForm extends StatelessWidget {
                   maxLines: 6,
                   onChanged: cubit.descriptionChanged,
                 ),
-                if (state.status == BadgeEditorStatus.saveFailure)
-                  Text(
-                    l10n.badgeEditorSaveError,
-                    style: VineTheme.bodySmallFont(color: VineTheme.error),
+                if (problem != null)
+                  _PublishProblem(
+                    message: problem,
+                    offerRelays:
+                        state.status == BadgeEditorStatus.relaysUnanswered,
                   ),
                 DivineButton(
                   label: l10n.badgeEditorSaveAction,
@@ -317,6 +377,43 @@ class _BadgeEditorForm extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Why nothing was published, with a way to the relay list when that helps.
+class _PublishProblem extends StatelessWidget {
+  const _PublishProblem({required this.message, required this.offerRelays});
+
+  final String message;
+  final bool offerRelays;
+
+  @override
+  Widget build(BuildContext context) {
+    final manageRelays = context.l10n.badgeEditorManageRelays;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Semantics(
+          container: true,
+          child: Text(
+            message,
+            style: VineTheme.bodySmallFont(
+              color: context.vineColors.onErrorContainer,
+            ),
+          ),
+        ),
+        if (offerRelays)
+          DivineButton(
+            label: manageRelays,
+            semanticLabel: manageRelays,
+            type: DivineButtonType.secondary,
+            size: DivineButtonSize.small,
+            // Pushed, so the form is still filled in on the way back.
+            onPressed: () => context.push(RelaySettingsScreen.path),
+          ),
       ],
     );
   }
@@ -364,17 +461,23 @@ class _IdentifierField extends StatelessWidget {
           enabled: !state.isEditing && !state.isPublishing,
           textCapitalization: TextCapitalization.none,
           textInputAction: TextInputAction.next,
+          autocorrect: false,
+          spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
           onChanged: onChanged,
         ),
         if (isTaken)
           Text(
             l10n.badgeEditorIdentifierTaken,
-            style: VineTheme.bodySmallFont(color: VineTheme.error),
+            style: VineTheme.bodySmallFont(
+              color: context.vineColors.onErrorContainer,
+            ),
           )
         else if (isMissing)
           Text(
             l10n.badgeEditorIdentifierRequired,
-            style: VineTheme.bodySmallFont(color: VineTheme.error),
+            style: VineTheme.bodySmallFont(
+              color: context.vineColors.onErrorContainer,
+            ),
           ),
       ],
     );
@@ -436,12 +539,16 @@ class _ArtworkSection extends StatelessWidget {
                   if (state.artworkStatus == BadgeArtworkStatus.failure)
                     Text(
                       l10n.badgeEditorArtworkError,
-                      style: VineTheme.bodySmallFont(color: VineTheme.error),
+                      style: VineTheme.bodySmallFont(
+                        color: context.vineColors.onErrorContainer,
+                      ),
                     )
                   else if (state.showArtworkRequired)
                     Text(
                       l10n.badgeEditorArtworkRequired,
-                      style: VineTheme.bodySmallFont(color: VineTheme.error),
+                      style: VineTheme.bodySmallFont(
+                        color: context.vineColors.onErrorContainer,
+                      ),
                     ),
                 ],
               ),

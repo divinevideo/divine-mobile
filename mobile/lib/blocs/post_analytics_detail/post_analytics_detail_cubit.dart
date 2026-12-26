@@ -134,8 +134,12 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
       return;
     }
     final CreatorAnalyticsSnapshot snapshot;
+    final VideoEvent? video;
     try {
       snapshot = await _repository.fetchCreatorAnalytics(owner);
+      video =
+          _findPost(snapshot.videos, owner) ??
+          await _findEditedPost(snapshot.videos);
     } on CreatorAnalyticsLoadException catch (error, stackTrace) {
       addError(error, stackTrace);
       await _resolve(
@@ -159,7 +163,6 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
     final hasEngagementData = !snapshot.diagnostics.failedSources.contains(
       AnalyticsDataSource.bulkVideoStats,
     );
-    final video = _findPost(snapshot.videos, owner);
     await _resolve(
       video == null
           ? null
@@ -190,6 +193,18 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
     return null;
   }
 
+  /// Finds an edited post in the compact stats catalog, whose rows carry the
+  /// newest event id but no `d` tag for [_findPost] to match.
+  Future<VideoEvent?> _findEditedPost(List<VideoEvent> videos) async {
+    final coordinate = _routeCoordinate;
+    if (coordinate == null || !_ownsCoordinate(coordinate)) return null;
+    final latestId = await _repository.fetchLatestEventId(coordinate);
+    for (final video in videos) {
+      if (video.id == latestId) return video;
+    }
+    return null;
+  }
+
   /// Whether [coordinate] addresses a post of the signed-in owner, the only
   /// account whose Live Activity this screen may read or stop.
   bool _ownsCoordinate(String? coordinate) {
@@ -206,7 +221,11 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
     PostAnalyticsDetailStatus? status,
   }) async {
     final video = performance?.video;
-    final coordinate = _routeCoordinate ?? _coordinateOf(video);
+    final coordinate =
+        _routeCoordinate ??
+        _coordinateOf(video) ??
+        // A compact catalog row has no `d` tag; the activity knows its post.
+        (video == null ? null : await _activityCoordinate(video.id));
     // Only the signed-in owner's own activity may answer, as in _findPost.
     final ownCoordinate = _ownsCoordinate(coordinate) ? coordinate : null;
     final activityPostedAt = ownCoordinate == null
@@ -347,6 +366,17 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
         error,
         stackTrace,
       );
+      return null;
+    }
+  }
+
+  Future<String?> _activityCoordinate(String eventId) async {
+    final liveActivity = _liveActivity;
+    if (liveActivity == null) return null;
+    try {
+      return await liveActivity.coordinateForEvent(eventId);
+    } on Object catch (error, stackTrace) {
+      _logActivityFailure("read the post's address", error, stackTrace);
       return null;
     }
   }

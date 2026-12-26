@@ -482,6 +482,28 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     return query.get();
   }
 
+  /// Every trashed clip row on the device, across all owners, in named drafts
+  /// too.
+  Future<List<ClipRow>> getAllTrashedClips() {
+    return (select(clips)..where((t) => t.deletedAt.isNotNull())).get();
+  }
+
+  /// Deletes every trashed clip row on the device, across all owners, and
+  /// returns the deleted rows so the caller can reclaim the files only they
+  /// referenced.
+  ///
+  /// Reads and deletes in one transaction, so a clip restored in the meantime
+  /// is neither deleted nor returned.
+  Future<List<ClipRow>> deleteAllTrashedClips() {
+    return transaction(() async {
+      final trashed = await getAllTrashedClips();
+      if (trashed.isNotEmpty) {
+        await (delete(clips)..where((t) => t.deletedAt.isNotNull())).go();
+      }
+      return trashed;
+    });
+  }
+
   /// Delete all library clips (draftId IS NULL)
   Future<int> clearLibraryClips() {
     return (delete(clips)..where((t) => t.draftId.isNull())).go();
@@ -494,11 +516,29 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
 
   /// Delete all clips owned by [userPubkey].
   ///
+  /// A draft lists its clips whoever owns them, so a clip in a draft that is
+  /// not this account's stays and goes to the owner of the draft.
+  ///
   /// Legacy clips with NULL ownerPubkey are preserved because they
   /// cannot be attributed to any specific account.
   /// Used on destructive sign-out to prevent cross-account data leaks.
   Future<int> deleteAllForUser(String userPubkey) {
-    return (delete(clips)..where((t) => t.ownerPubkey.equals(userPubkey))).go();
+    return transaction(() async {
+      await customUpdate(
+        '''
+UPDATE clips
+SET owner_pubkey =
+  (SELECT drafts.owner_pubkey FROM drafts WHERE drafts.id = clips.draft_id)
+WHERE owner_pubkey = ? AND draft_id IN (SELECT id FROM drafts)
+''',
+        variables: [Variable<String>(userPubkey)],
+        updates: {clips},
+        updateKind: UpdateKind.update,
+      );
+      final owned = delete(clips)
+        ..where((t) => t.ownerPubkey.equals(userPubkey));
+      return owned.go();
+    });
   }
 
   /// Claim legacy clips (NULL ownerPubkey) or rows owned by the optional
@@ -540,21 +580,42 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
   /// Resolves the whole set in a single scan rather than one per filename:
   /// `data` is unindexed, and deleting one stop-motion session asks about every
   /// still in it at once.
-  Future<Set<String>> referencedFilenames(Set<String> filenames) async {
+  ///
+  /// [exceptOwnerPubkey] leaves out the clips of an account that is being
+  /// deleted: its files go before its rows, so those rows must not keep them.
+  /// Clips without an owner still count, since they belong to no known account,
+  /// and so do its clips in a draft that is not its own.
+  ///
+  /// [includeTrashed] false leaves out trashed clips, to tell which files only
+  /// the trash still holds. Deleting files needs the default: a trashed clip
+  /// can be restored.
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+    bool includeTrashed = true,
+  }) async {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
-    final indexedRows =
-        await (selectOnly(clips)
-              ..addColumns([clips.filePath, clips.thumbnailPath])
-              ..where(
-                clips.filePath.isIn(filenames) |
-                    clips.thumbnailPath.isIn(filenames),
-              ))
-            .get();
+    // Bind the entire batch once: one parameter per filename per column
+    // would hit SQLite's variable limit on a large stop-motion backlog.
+    final indexedRows = await customSelect(
+      '''
+WITH filenames AS (SELECT value FROM json_each(?2))
+SELECT file_path, thumbnail_path FROM clips
+WHERE (file_path IN filenames OR thumbnail_path IN filenames)
+  AND $_countsWithoutAccount
+  AND ${_countsWithTrash(includeTrashed: includeTrashed)}
+''',
+      variables: [
+        Variable<String>(exceptOwnerPubkey),
+        Variable<String>(jsonEncode(filenames.toList())),
+      ],
+      readsFrom: {clips, drafts},
+    ).get();
     for (final row in indexedRows) {
-      final filePath = row.read(clips.filePath);
-      final thumbnailPath = row.read(clips.thumbnailPath);
+      final filePath = row.readNullable<String>('file_path');
+      final thumbnailPath = row.readNullable<String>('thumbnail_path');
       if (filePath != null && filenames.contains(filePath)) {
         referenced.add(filePath);
       }
@@ -563,32 +624,74 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
       }
     }
 
-    final unresolved = filenames.difference(referenced).toList();
+    final unresolved = filenames.difference(referenced);
     if (unresolved.isEmpty) return referenced;
 
-    // One full JSON scan for every remaining filename. The data column is
-    // unindexed; an OR-chain of LIKE predicates still scans the table and
-    // can exceed SQLite's expression-depth limit for large stop-motion sets.
-    final candidateRows = await customSelect(
-      'SELECT data FROM clips',
-      readsFrom: {clips},
+    // SQLite walks the JSON on the database isolate and returns only the
+    // strings that can name a file. Decoding every `data` blob here instead
+    // blocked the caller's isolate, the UI one, for seconds on a large
+    // library, and the cleanup sweeps used to do it once per file.
+    final candidates = await customSelect(
+      _jsonFilePathCandidatesQuery(includeTrashed: includeTrashed),
+      variables: [Variable<String>(exceptOwnerPubkey)],
+      readsFrom: {clips, drafts},
     ).get();
-
-    for (final row in candidateRows) {
-      final Object? data;
-      try {
-        data = json.decode(row.read<String>('data'));
-      } on FormatException {
-        continue;
-      }
-      for (final filename in unresolved) {
-        if (referenced.contains(filename)) continue;
-        if (_jsonReferencesFilename(data, filename)) referenced.add(filename);
-      }
+    for (final row in candidates) {
+      final key = _owningJsonKey(row.read<String>('fullkey'));
+      if (key == null || !_jsonFilePathKeys.contains(key)) continue;
+      final filename = p.basename(row.read<String>('atom'));
+      if (unresolved.contains(filename)) referenced.add(filename);
     }
 
     return referenced;
   }
+
+  /// Whether a clip row still counts when account `?1` is left out. Every row
+  /// does when `?1` is null.
+  static const _countsWithoutAccount = '''
+(?1 IS NULL
+    OR clips.owner_pubkey IS NOT ?1
+    OR clips.draft_id IN (SELECT id FROM drafts WHERE owner_pubkey IS NOT ?1))''';
+
+  /// Whether a clip row still counts when the trash may be left out.
+  static String _countsWithTrash({required bool includeTrashed}) =>
+      includeTrashed ? 'TRUE' : 'clips.deleted_at IS NULL';
+
+  /// Every string in a clip's `data` stored under a [_jsonFilePathKeys] key, or
+  /// in an array, with its full JSON path. [_owningJsonKey] then decides which
+  /// key an array element belongs to.
+  ///
+  /// A row whose `data` is not valid JSON is skipped rather than failing the
+  /// whole query. The parameter is the account to leave out, or null.
+  static String _jsonFilePathCandidatesQuery({required bool includeTrashed}) =>
+      '''
+SELECT t.fullkey AS fullkey, t.atom AS atom
+FROM clips,
+  json_tree(
+    CASE WHEN json_valid(clips.data) THEN clips.data ELSE 'null' END
+  ) AS t
+WHERE $_countsWithoutAccount
+  AND ${_countsWithTrash(includeTrashed: includeTrashed)}
+  AND t.type = 'text'
+  AND (t.key IN (${_jsonFilePathKeys.map((key) => "'$key'").join(', ')})
+    OR typeof(t.key) = 'integer')
+''';
+
+  /// The object key a JSON value at [fullkey] is stored under, looking
+  /// through arrays: `$.a.retainedSourcePaths[2]` belongs to
+  /// `retainedSourcePaths`. Null for a value that no key holds, such as the
+  /// items of a top-level array.
+  static String? _owningJsonKey(String fullkey) {
+    final match = _owningJsonKeyPattern.firstMatch(fullkey);
+    return match?.group(1) ?? match?.group(2);
+  }
+
+  /// SQLite quotes a label unless it is a letter followed by letters and
+  /// digits. Both forms are read, so a change in that rule cannot hide a
+  /// reference and let its file be deleted.
+  static final _owningJsonKeyPattern = RegExp(
+    r'\.(?:"(.*)"|([A-Za-z][A-Za-z0-9]*))(?:\[\d+\])*$',
+  );
 
   /// JSON keys inside a clip's `data` blob whose value is a file this clip
   /// owns. A filename found under one of these keys is live and must survive
@@ -629,37 +732,4 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     'compositeThumbnailPath',
     'path',
   };
-
-  static bool _jsonReferencesFilename(
-    Object? value,
-    String filename, {
-    String? key,
-  }) {
-    if (value is String) {
-      return key != null &&
-          _jsonFilePathKeys.contains(key) &&
-          p.basename(value) == filename;
-    }
-
-    if (value is Map) {
-      for (final entry in value.entries) {
-        if (_jsonReferencesFilename(
-          entry.value,
-          filename,
-          key: entry.key.toString(),
-        )) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    if (value is Iterable) {
-      return value.any(
-        (item) => _jsonReferencesFilename(item, filename, key: key),
-      );
-    }
-
-    return false;
-  }
 }

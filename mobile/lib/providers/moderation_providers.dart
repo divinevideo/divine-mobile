@@ -6,15 +6,22 @@ import 'dart:async';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
+import 'package:db_client/db_client.dart' show AppDatabase;
+import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:models/models.dart' show VideoEvent;
+import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/account_label_service.dart';
@@ -22,6 +29,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/blocklist_content_filter.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
@@ -130,7 +138,8 @@ class AdultMediaAccessRevocationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
-/// Increments after persisted 18+ verification loads or changes.
+/// Increments after 18+ verification loads or is saved, and whenever it changes
+/// because the synced settings or the account's protected-minor status did.
 final adultContentVerificationVersionProvider =
     NotifierProvider<AdultContentVerificationVersion, int>(
       AdultContentVerificationVersion.new,
@@ -143,9 +152,14 @@ class AdultContentVerificationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
+/// Clears cached images for both access revocation and account cleanup.
+final openVineImageCacheClearProvider = Provider<Future<void> Function()>(
+  (ref) => clearOpenVineImageCache,
+);
+
 Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
   try {
-    await clearOpenVineImageCache();
+    await ref.read(openVineImageCacheClearProvider)();
   } finally {
     if (ref.mounted) {
       ref.read(adultMediaAccessRevocationVersionProvider.notifier).increment();
@@ -159,9 +173,15 @@ Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
 @Riverpod(keepAlive: true)
 AgeVerificationService ageVerificationService(Ref ref) {
   final authService = ref.read(authServiceProvider);
+  // An 18+ confirmation waits on the account's status, which this asks for
+  // again while it is unknown, and on demand.
+  final statusRetry = ref.watch(protectedMinorStatusRetryProvider);
   final service = AgeVerificationService(
     preferences: ref.watch(sharedPreferencesProvider),
+    accountPreferences: ref.watch(accountPreferenceStoreProvider),
     isProtectedMinor: () => ref.read(isProtectedMinorProvider),
+    hasProtectedMinorClearance: () => ref.read(protectedMinorClearanceProvider),
+    askForAccountStatus: statusRetry.askNow,
     currentPubkeyHex: () => authService.currentPublicKeyHex,
     onAdultMediaAccessRevoked: () => _clearAdultMediaAccessCaches(ref),
     onAdultContentVerificationChanged: () {
@@ -175,7 +195,27 @@ AgeVerificationService ageVerificationService(Ref ref) {
     'initialize age verification',
     logName: 'AgeVerificationService',
   );
+  _listenForAccountStatus(ref, service.refreshEffectiveVerification);
+  ref.onDispose(service.dispose);
   return service;
+}
+
+/// Calls [onChanged] when what is known about the account's protected-minor
+/// status changes.
+///
+/// Uses the container's listener because these services are mostly read, not
+/// watched, and a provider nobody watches does not drive its own `ref.listen`.
+void _listenForAccountStatus(Ref ref, void Function() onChanged) {
+  for (final provider in [
+    isProtectedMinorProvider,
+    protectedMinorClearanceProvider,
+  ]) {
+    final subscription = ref.container.listen<bool>(
+      provider,
+      (_, _) => onChanged(),
+    );
+    ref.onDispose(subscription.close);
+  }
 }
 
 /// Content filter service for per-category Show/Warn/Hide preferences.
@@ -193,6 +233,7 @@ ContentFilterService contentFilterService(Ref ref) {
     'initialize content filters',
     logName: 'ContentFilterService',
   );
+  _listenForAccountStatus(ref, service.refreshAccountStatus);
   ref.onDispose(service.dispose);
   return service;
 }
@@ -286,6 +327,38 @@ ModerationLabelService moderationLabelService(Ref ref) {
   return service;
 }
 
+/// What hiding [peers] from [owner]'s DMs does to the stored DM state: their
+/// push tickets are revoked (#11842), and nothing queued in a 1:1 with them
+/// reaches them afterwards. Messages keep only the sender's own copy owed,
+/// reactions stop, removals still go out, and group sends are left to #10150
+/// (#8353).
+Future<void> applyDmPeersHidden(
+  AppDatabase db, {
+  required String owner,
+  required Set<String> peers,
+  required int? through,
+  required Set<String> knownHashes,
+}) async {
+  await db.dmPushTicketsDao.hardRevokePeers(
+    ownerPubkey: owner,
+    peers: peers,
+    through: through,
+    knownHashes: knownHashes,
+  );
+  final conversations = {
+    for (final peer in peers)
+      DmRepository.computeConversationId([owner, peer]..sort()),
+  };
+  await db.outgoingDmsDao.withholdUndeliveredInConversations(
+    ownerPubkey: owner,
+    conversationIds: conversations,
+  );
+  await db.dmReactionsDao.blockUndeliveredInConversations(
+    ownerPubkey: owner,
+    conversationIds: conversations,
+  );
+}
+
 /// Content blocklist service for filtering unwanted content from feeds
 ///
 /// Injects SharedPreferences for local block persistence across restarts.
@@ -300,8 +373,23 @@ ModerationLabelService moderationLabelService(Ref ref) {
 @Riverpod(keepAlive: true)
 ContentBlocklistRepository contentBlocklistRepository(Ref ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
+  final db = ref.watch(databaseProvider);
   return ContentBlocklistRepository(
     prefs: prefs,
+    knownIssuedHashes: (owner, peer) async => {
+      for (final row in await db.dmPushTicketsDao.issuedTo(
+        ownerPubkey: owner,
+        peerPubkey: peer,
+      ))
+        dmPushTicketHash(row.ticket),
+    },
+    onDmPeersHidden: (owner, peers, through, knownHashes) => applyDmPeersHidden(
+      db,
+      owner: owner,
+      peers: peers,
+      through: through,
+      knownHashes: knownHashes,
+    ),
     onChanged: () {
       if (!ref.mounted) return;
       ref.read(blocklistVersionProvider.notifier).increment();
@@ -330,18 +418,25 @@ class BlocklistVersion extends _$BlocklistVersion {
 /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
-/// It also flushes a mute-list publish that was withheld because the read
-/// preceding it was inconclusive (#6750). A block is kept local rather than
-/// published over a list we could not read, so something has to retry it: a
-/// later block republishes the whole list anyway, and this covers the user who
-/// blocked once while relays were unhealthy and has not blocked since. The
-/// signal is the app returning to the foreground — "we might be healthy
-/// again". A restart is covered inside the repository instead, which
-/// reconciles its persisted blocks against the list the relay serves back.
+/// Refreshes the own mute list at startup, on foreground return, and on
+/// relay reconnect. A settled read also flushes locally pending edits (#6750).
 @Riverpod(keepAlive: true)
 void blocklistSyncBridge(Ref ref) {
   final authService = ref.watch(authServiceProvider);
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
+
+  void refreshForReadySession() {
+    if (!ref.mounted) return;
+    final readiness = ref.read(nostrSessionProvider);
+    if (readiness.isReadyForActiveClient &&
+        authService.currentIdentity?.pubkey == readiness.pubkey) {
+      runProviderDetached(
+        blocklistRepository.refreshOwnMuteList(),
+        'refresh own mute list',
+        logName: 'BlocklistSyncBridge',
+      );
+    }
+  }
 
   Future<void> startSync(NostrSessionReadiness readiness) async {
     final pubkey = readiness.pubkey;
@@ -363,6 +458,7 @@ void blocklistSyncBridge(Ref ref) {
           pubkey,
         ),
       ]);
+      refreshForReadySession();
       Log.info(
         '[BRIDGE] Block/mute list sync started',
         name: 'BlocklistSyncBridge',
@@ -395,9 +491,14 @@ void blocklistSyncBridge(Ref ref) {
 
   ref.listen<bool>(appForegroundProvider, (previous, next) {
     if (next && previous != true) {
-      unawaited(blocklistRepository.retryPendingMuteListPublish());
+      refreshForReadySession();
     }
   });
+
+  final stopListeningForReconnect = ref
+      .read(connectionStatusServiceProvider)
+      .registerOnReconnectCallback(refreshForReadySession);
+  ref.onDispose(stopListeningForReconnect);
 }
 
 /// Republishes the contact list when a block contradicts the published
@@ -407,7 +508,7 @@ void blocklistSyncBridge(Ref ref) {
 /// but blocking never runs through follow/unfollow and nothing republishes
 /// kind 3 on a schedule — so without a trigger the contradiction would sit
 /// on relays until the user's next unrelated follow, possibly never (#6903).
-/// Three triggers cover it:
+/// These triggers cover it:
 ///
 /// - a fresh block, via [ContentBlocklistRepository.changes];
 /// - the follow list arriving, via `followingStream`. This is the one that
@@ -416,7 +517,8 @@ void blocklistSyncBridge(Ref ref) {
 ///   predate this code.
 /// - [FollowRepository.initialized], for the launch where the relay list
 ///   matches LocalStorage: the merge emits nothing then, so the two stream
-///   triggers would both miss a contradiction that was already on disk.
+///   triggers would both miss a contradiction that was already on disk;
+/// - own mute-list reconciliation, which confirms cached blocks for publishing.
 ///
 /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
 /// relay query lands, `followingStream` carries the LocalStorage snapshot,
@@ -429,7 +531,14 @@ void blocklistSyncBridge(Ref ref) {
 void blockedFollowReconciler(Ref ref) {
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final followRepository = ref.watch(followRepositoryProvider);
-  final nostrClient = ref.watch(nostrServiceProvider);
+  // Rebuilt per client, so `settled` starts empty for each session.
+  ref.watch(nostrServiceProvider);
+
+  // The account whose blocks may rewrite the follow list is the one the
+  // ready signer publishes as, not the client's key cache, which is '' until
+  // its key refresh and notifies nobody when it fills (#8321).
+  String? signingPubkey(NostrSessionReadiness session) =>
+      session.isReadyForActiveClient ? session.pubkey : null;
 
   // At most one republish per blocked pubkey per *current* block. divine-web
   // keeps whichever kind 3 carries more entries (divinevideo/divine-web#551),
@@ -438,13 +547,16 @@ void blockedFollowReconciler(Ref ref) {
   // unblock so a later same-session re-block can drop the follow again after
   // an intervening publish re-included it.
   final settled = <String>{};
+  String? lastReconciledOwner;
   var disposed = false;
 
   Future<void> reconcile() async {
     if (disposed || !followRepository.isInitialized) return;
+    final owner = signingPubkey(ref.read(nostrSessionProvider));
+    if (owner == null) return;
 
-    final blocked = blocklistRepository.blockedPubkeysForAccount(
-      nostrClient.publicKey,
+    final blocked = blocklistRepository.publishableBlockedPubkeysForAccount(
+      owner,
     );
     if (blocked.isEmpty) return;
 
@@ -487,7 +599,29 @@ void blockedFollowReconciler(Ref ref) {
     // Replays its latest value, so an already-loaded list reconciles here
     // rather than needing a separate priming call.
     followRepository.followingStream.listen((_) => unawaited(reconcile())),
+    // Reconcile once the own mute list confirms any cached blocks (#10812).
+    blocklistRepository.stateStream.listen((_) {
+      final owner = signingPubkey(ref.read(nostrSessionProvider));
+      if (owner == null) {
+        lastReconciledOwner = null;
+        return;
+      }
+      if (blocklistRepository.hasReconciledOwnListForAccount(owner)) {
+        if (lastReconciledOwner != owner) {
+          lastReconciledOwner = owner;
+          unawaited(reconcile());
+        }
+      } else if (lastReconciledOwner == owner) {
+        lastReconciledOwner = null;
+      }
+    }),
   ];
+
+  // A trigger that fired before the signer was ready found no owner; the
+  // signer becoming ready is the next chance.
+  ref.listen(nostrSessionProvider.select(signingPubkey), (_, owner) {
+    if (owner != null) unawaited(reconcile());
+  });
 
   if (followRepository.isInitialized) {
     unawaited(reconcile());
@@ -513,13 +647,16 @@ const hiddenCommenterRemovalsPrefsPrefix = 'hidden_commenter_removals.';
 /// Blocking someone hides their comments on all of the blocker's videos for
 /// every Divine viewer, through the per-account NIP-78 list of
 /// [CommentModerationRepository]. A block adds them and a fresh unblock
-/// removes them. Once the session can sign, blocks the list is missing — made
-/// before it existed, or while it could not be published — are added too.
-/// An unblock that could not be published is kept per account and removed at
-/// the next block, unblock, session start or return to the app, also after a
-/// restart. Nothing
-/// else removes an entry, so a device still loading its blocks never strips
-/// one another device added.
+/// removes them, as does an unblock the account's own mute list shows was
+/// made on another device. Once the session can sign, blocks the list is
+/// missing — made before it existed, or while it could not be published — are
+/// added too, but only once the own mute list carries them or while they are
+/// still waiting to publish here, so a block lifted elsewhere is not re-added
+/// (#10812). An unblock that could not be published is kept per account and
+/// removed at the next block, unblock, own mute list reconciliation, session
+/// start or return to the app, also after a restart. Nothing else removes an
+/// entry, so a device still loading its blocks never strips one another
+/// device added.
 ///
 /// Activated by `AppShellSideEffects`.
 @Riverpod(keepAlive: true)
@@ -555,7 +692,9 @@ void blockedCommenterReconciler(Ref ref) {
     final owner = readiness.pubkey;
     if (!readiness.isReadyForActiveClient || owner == null) return;
 
-    final blocked = blocklistRepository.blockedPubkeysForAccount(owner);
+    final blocked = blocklistRepository.publishableBlockedPubkeysForAccount(
+      owner,
+    );
     final removals = pendingRemovalsOf(owner).difference(blocked);
     if (blocked.isEmpty && removals.isEmpty) return;
     try {
@@ -623,6 +762,23 @@ void blockedCommenterReconciler(Ref ref) {
     }
   });
 
+  String? lastReconciledOwner;
+  final stateSubscription = blocklistRepository.stateStream.listen((_) {
+    final owner = ref.read(nostrSessionProvider).pubkey;
+    if (owner == null) {
+      lastReconciledOwner = null;
+      return;
+    }
+    if (blocklistRepository.hasReconciledOwnListForAccount(owner)) {
+      if (lastReconciledOwner != owner) {
+        lastReconciledOwner = owner;
+        schedule();
+      }
+    } else if (lastReconciledOwner == owner) {
+      lastReconciledOwner = null;
+    }
+  });
+
   ref
     ..listen<NostrSessionReadiness>(nostrSessionProvider, (_, next) {
       if (next.isReadyForActiveClient) schedule();
@@ -636,6 +792,7 @@ void blockedCommenterReconciler(Ref ref) {
   ref.onDispose(() {
     disposed = true;
     unawaited(subscription.cancel());
+    unawaited(stateSubscription.cancel());
   });
 }
 
@@ -649,3 +806,32 @@ BlockedVideoFilter createBlockedAuthorFilter(Ref ref) {
     () => blocklistRepository.currentState,
   );
 }
+
+/// Whether the content policy hides an account from the viewer, the check
+/// comments use: the viewer blocked or muted it, or it blocked or muted the
+/// viewer. A new filter on every block or mute change, so whatever is built
+/// from it is built again.
+final hiddenAuthorFilterProvider = Provider<BlockedVideoFilter>((ref) {
+  ref.watch(blocklistVersionProvider);
+  return createBlockedAuthorFilter(ref);
+});
+
+/// Effective content and moderation labels for [VideoEvent] playback badges.
+///
+/// Merges creator self-labels, trusted kind-1985 labeler labels, `#nsfw` /
+/// `#adult` hashtags, warn labels, and server moderation labels without
+/// requiring UI widgets to import the service layer directly.
+final ProviderFamily<List<String>, VideoEvent>
+effectiveVideoBadgeLabelsProvider = Provider.autoDispose
+    .family<List<String>, VideoEvent>((ref, video) {
+      final moderationLabelService = ref.watch(moderationLabelServiceProvider);
+      final effective = resolveEffectiveContentLabels(
+        video,
+        moderationLabelService: moderationLabelService,
+      );
+      return <String>{
+        ...effective,
+        ...video.warnLabels,
+        ...video.moderationLabels,
+      }.toList();
+    });

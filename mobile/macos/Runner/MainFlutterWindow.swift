@@ -10,6 +10,13 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // Route sandboxed apps' file inputs through the metadata-stripping
+    // picker (#9074); WebKit treats them as cancelled without it.
+    NostrSandboxFilePanelPlugin.setup(
+      messenger: flutterViewController.engine.binaryMessenger,
+      pluginRegistry: flutterViewController
+    )
+
     super.awakeFromNib()
   }
 }

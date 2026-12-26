@@ -91,62 +91,72 @@ void main() {
       },
     );
 
-    testWidgets('block confirmation blocks and reports success', (
-      tester,
-    ) async {
-      when(
-        () => blocklistRepository.blockUser(_userIdHex),
-      ).thenAnswer((_) async => true);
+    testWidgets(
+      'block confirmation reports the local block before relay sync',
+      (
+        tester,
+      ) async {
+        when(
+          () => blocklistRepository.blockUser(_userIdHex),
+        ).thenAnswer((_) async => false);
 
-      await tester.pumpWidget(
-        buildSubject(isFollowing: false, isBlocked: false),
-      );
-      await openSheet(tester);
+        await tester.pumpWidget(
+          buildSubject(isFollowing: false, isBlocked: false),
+        );
+        await openSheet(tester);
 
-      await tester.tap(
-        find.text(l10n.profileBlockDisplayName(l10n.profileUserFallback)),
-      );
-      await tester.pumpAndSettle();
-      final confirm = find.text(
-        l10n.profileBlockConfirmButton(l10n.profileUserFallback),
-      );
-      await tester.ensureVisible(confirm);
-      await tester.pumpAndSettle();
-      await tester.tap(confirm);
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(l10n.profileBlockDisplayName(l10n.profileUserFallback)),
+        );
+        await tester.pumpAndSettle();
+        final confirm = find.text(
+          l10n.profileBlockConfirmButton(l10n.profileUserFallback),
+        );
+        await tester.ensureVisible(confirm);
+        await tester.pumpAndSettle();
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
 
-      verify(() => blocklistRepository.blockUser(_userIdHex)).called(1);
-      expect(
-        find.text(l10n.profileBlockedUser(l10n.profileUserFallback)),
-        findsOneWidget,
-      );
-    });
+        verify(() => blocklistRepository.blockUser(_userIdHex)).called(1);
+        expect(
+          find.text(l10n.profileBlockedUser(l10n.profileUserFallback)),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('unblock confirmation unblocks and reports success', (
-      tester,
-    ) async {
-      when(
-        () => blocklistRepository.unblockUser(_userIdHex),
-      ).thenAnswer((_) async => true);
+    for (final confirmed in [true, false]) {
+      testWidgets(
+        'unblock confirmation reports the relay result (confirmed: $confirmed)',
+        (tester) async {
+          when(
+            () => blocklistRepository.unblockUser(_userIdHex),
+          ).thenAnswer((_) async => confirmed);
 
-      await tester.pumpWidget(
-        buildSubject(isFollowing: false, isBlocked: true),
-      );
-      await openSheet(tester);
+          await tester.pumpWidget(
+            buildSubject(isFollowing: false, isBlocked: true),
+          );
+          await openSheet(tester);
 
-      await tester.tap(
-        find.text(l10n.profileUnblockDisplayName(l10n.profileUserFallback)),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.profileUnblockButton));
-      await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(l10n.profileUnblockDisplayName(l10n.profileUserFallback)),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.profileUnblockButton));
+          await tester.pumpAndSettle();
 
-      verify(() => blocklistRepository.unblockUser(_userIdHex)).called(1);
-      expect(
-        find.text(l10n.profileUnblockedUser(l10n.profileUserFallback)),
-        findsOneWidget,
+          verify(() => blocklistRepository.unblockUser(_userIdHex)).called(1);
+          expect(
+            find.text(l10n.profileUnblockedUser(l10n.profileUserFallback)),
+            confirmed ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text(l10n.relaySettingsSavedLocallyPublishPending),
+            confirmed ? findsNothing : findsOneWidget,
+          );
+        },
       );
-    });
+    }
 
     testWidgets('failed unfollow reports an error instead of escaping', (
       tester,

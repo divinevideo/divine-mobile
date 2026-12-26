@@ -4,11 +4,14 @@
 import 'dart:async';
 
 import 'package:db_client/db_client.dart' hide Filter;
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart' hide VerificationResult;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter, PublishOutcome;
 import 'package:profile_repository/profile_repository.dart';
+import 'package:profile_repository/src/identity_event_selection.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockVerifierClient extends Mock implements VerifierClient {}
 
@@ -1342,8 +1345,11 @@ void main() {
         ),
       ).thenAnswer((_) async {});
       when(
-        () => nostrClient.retryDisconnectedRelays(),
-      ).thenAnswer((_) async {});
+        () => nostrClient.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
       when(
         () => nostrClient.queryEventsDetailed(
           any(),
@@ -1420,6 +1426,19 @@ void main() {
         final matched = filters.first.kinds?.single == 10011 ? events : kind0;
         return (events: matched, timedOut: false, noRelays: false);
       });
+      // Every relay answered, so readCurrentVersion finds the newest version.
+      when(
+        () => nostrClient.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((invocation) async {
+        final isIdentity = invocation.namedArguments[#kind] == 10011;
+        final newest = newestIdentityEvent(isIdentity ? events : kind0);
+        return newest == null
+            ? const CurrentVersionAbsent()
+            : CurrentVersionFound(newest);
+      });
     }
 
     group('claimsWithVerdicts', () {
@@ -1434,6 +1453,62 @@ void main() {
             ],
           ),
         ]);
+      });
+
+      test('shows the newest identity event by created_at', () async {
+        when(
+          () => client.verifyBatch(any()),
+        ).thenThrow(const VerifierNetworkException('offline'));
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            createdAt: 100,
+            tags: [
+              ['i', 'github:old', 'abc'],
+            ],
+          ),
+          _event(
+            id: _eventId(11),
+            kind: 10011,
+            createdAt: 200,
+            tags: [
+              ['i', 'github:new', 'abc'],
+            ],
+          ),
+        ]);
+
+        final status = await repo.claimsWithVerdicts(_pubkey);
+
+        expect(status.claims.single.identity, equals('new'));
+      });
+
+      test('breaks a same-second tie on the lowest event id', () async {
+        when(
+          () => client.verifyBatch(any()),
+        ).thenThrow(const VerifierNetworkException('offline'));
+        stubIdentityEvents([
+          _event(
+            id: _eventId(20),
+            kind: 10011,
+            createdAt: 100,
+            tags: [
+              ['i', 'github:higher', 'abc'],
+            ],
+          ),
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            createdAt: 100,
+            tags: [
+              ['i', 'github:lower', 'abc'],
+            ],
+          ),
+        ]);
+
+        final status = await repo.claimsWithVerdicts(_pubkey);
+
+        expect(status.claims.single.identity, equals('lower'));
       });
 
       test('marks the claims the verifier confirmed', () async {
@@ -1543,6 +1618,35 @@ void main() {
       });
 
       group('reports why a sign-in stopped counting', () {
+        test('records a sign-in whose owner needs Confirmation', () async {
+          when(() => client.verifyBatch(any())).thenAnswer(
+            (_) async => const [
+              VerificationResult(
+                platform: 'github',
+                identity: 'octocat',
+                verified: true,
+                checkedAt: 100,
+                cached: false,
+              ),
+              VerificationResult(
+                platform: 'twitter',
+                identity: 'jack',
+                verified: false,
+                checkedAt: 100,
+                cached: false,
+                code: 'signin_needs_confirmation',
+              ),
+            ],
+          );
+
+          final status = await repo.claimsWithVerdicts(_pubkey);
+
+          expect(
+            status.signInCodes,
+            equals({'twitter:jack': SignInLapse.needsConfirmation}),
+          );
+        });
+
         test('records a sign-in the verifier says expired', () async {
           when(() => client.verifyBatch(any())).thenAnswer(
             (_) async => const [
@@ -1784,12 +1888,20 @@ void main() {
     group('when no relay is connected', () {
       setUp(() {
         when(() => nostrClient.connectedRelays).thenReturn(const []);
+        when(
+          () => nostrClient.retryDisconnectedRelays(),
+        ).thenAnswer((_) async {});
       });
 
       test('refuses to write even with no local evidence at all', () async {
         // This is the case that lost data: a device with no snapshot yet has
-        // nothing to appeal to, so the write must be refused on the
-        // connectivity fact alone.
+        // nothing to appeal to, so the failed read must refuse the write.
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: 10011,
+            pubkey: _pubkey,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
         when(
           () => identityEventsDao.getEvent(any()),
         ).thenAnswer((_) async => null);
@@ -1809,6 +1921,35 @@ void main() {
           throwsA(isA<IdentityClaimReadException>()),
         );
         verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+
+      test('can link when the strict read recovers on fresh sockets', () async {
+        // The reconnect sweep left the shared pool disconnected, but the
+        // current-version read can still ask the configured relays directly.
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            tags: [
+              ['i', 'github:octocat', 'abc'],
+            ],
+          ),
+        ]);
+
+        final tags = await repo.publishClaim(
+          const IdentityClaim(
+            pubkey: _pubkey,
+            platform: 'twitter',
+            identity: 'jack',
+            proof: '123',
+          ),
+        );
+
+        expect(tags, [
+          ['i', 'github:octocat', 'abc'],
+          ['i', 'twitter:jack', '123'],
+        ]);
+        verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
       });
 
       test('still reads, so the screen is not blanked', () async {
@@ -1865,6 +2006,19 @@ void main() {
             timedOut: isIdentity,
             noRelays: false,
           );
+        });
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#kind] == 10011) {
+            return const CurrentVersionFailed(noRelay: false);
+          }
+          return kind0.isEmpty
+              ? const CurrentVersionAbsent()
+              : CurrentVersionFound(kind0.first);
         });
       }
 
@@ -1950,15 +2104,12 @@ void main() {
       });
 
       test(
-        'still links a kind-0-sourced profile when the read is unsettled',
+        'refuses to link a kind-0-sourced profile when the read is unsettled',
         () async {
-          // The snapshot here is what the kind-0 fallback itself wrote, not
-          // evidence of a lagging kind-10011 read. Refusing on it would block a
-          // legitimate first link for a pre-migration profile whenever a single
-          // relay failed to settle.
-          // kind-0 carries a claim the snapshot does not, so the published
-          // tags say which base was used: publishing on the snapshot would
-          // silently drop mastodon and skip _refuseIfLocalEvidenceIsAhead.
+          // A kind-0-sourced snapshot says nothing about whether a kind 10011
+          // exists on the relay that did not answer: one linked from another
+          // device would be replaced by kind 0's claims plus this one
+          // (#11248).
           stubUnsettledIdentityRead(
             kind0: [
               _event(
@@ -1978,23 +2129,18 @@ void main() {
             ),
           );
 
-          await repo.publishClaim(
-            const IdentityClaim(
-              pubkey: _pubkey,
-              platform: 'twitter',
-              identity: 'someone',
-              proof: '123',
+          await expectLater(
+            () => repo.publishClaim(
+              const IdentityClaim(
+                pubkey: _pubkey,
+                platform: 'twitter',
+                identity: 'someone',
+                proof: '123',
+              ),
             ),
+            throwsA(isA<IdentityClaimReadException>()),
           );
-
-          verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
-          expect(
-            signedTags,
-            contains(equals(['i', 'mastodon:only-on-kind-0', 'xyz'])),
-            reason:
-                'the publish base must be the fresh kind-0 read, not the '
-                'local snapshot',
-          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
         },
       );
 
@@ -2084,6 +2230,244 @@ void main() {
           verifyNever(() => client.verifyBatch(any()));
         },
       );
+    });
+
+    group('when a relay did not answer the base read (#11248)', () {
+      // Relay A answers with what it holds. Relay B holds a newer identity
+      // event, with a mastodon link added on another device, and either
+      // never answers or refuses the connection. Nothing on this device
+      // knows about that newer event.
+      const twitter = IdentityClaim(
+        pubkey: _pubkey,
+        platform: 'twitter',
+        identity: 'someone',
+        proof: '123',
+      );
+      final olderIdentityEvent = _event(
+        id: _eventId(30),
+        kind: 10011,
+        tags: [
+          ['i', 'github:octocat', 'abc'],
+        ],
+      );
+      final newerIdentityEvent = _event(
+        id: _eventId(31),
+        kind: 10011,
+        createdAt: 1100,
+        tags: [
+          ['i', 'github:octocat', 'abc'],
+          ['i', 'mastodon:elsewhere', 'xyz'],
+        ],
+      );
+      final kind0WithClaim = _event(
+        id: _eventId(32),
+        tags: [
+          ['i', 'github:octocat', 'abc'],
+        ],
+      );
+
+      // One relay state, answered the same way by the settled read and by
+      // readCurrentVersion. A silent relay leaves the settled read timed
+      // out with whatever relay A sent. A relay that refused the connection
+      // never takes the REQ, so the settled read counts only relay A and
+      // reports a complete answer, while readCurrentVersion, which counts
+      // every configured relay, fails.
+      void stubRelays({
+        List<Event> identity = const [],
+        List<Event> kind0 = const [],
+        bool identityUnanswered = false,
+        bool identityRefused = false,
+        bool kind0Unanswered = false,
+      }) {
+        when(
+          () => nostrClient.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((invocation) async {
+          final filters = invocation.positionalArguments.single as List<Filter>;
+          final isIdentity = filters.first.kinds?.single == 10011;
+          return (
+            events: isIdentity ? identity : kind0,
+            timedOut: isIdentity ? identityUnanswered : kind0Unanswered,
+            noRelays: false,
+          );
+        });
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+          ),
+        ).thenAnswer((invocation) async {
+          final isIdentity = invocation.namedArguments[#kind] == 10011;
+          final unanswered = isIdentity
+              ? identityUnanswered || identityRefused
+              : kind0Unanswered;
+          if (unanswered) return const CurrentVersionFailed(noRelay: false);
+          final events = isIdentity ? identity : kind0;
+          return events.isEmpty
+              ? const CurrentVersionAbsent()
+              : CurrentVersionFound(events.single);
+        });
+      }
+
+      group('publishClaim', () {
+        test(
+          'refuses to link over an older event when a relay is silent',
+          () async {
+            stubRelays(
+              identity: [olderIdentityEvent],
+              identityUnanswered: true,
+            );
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to link over an older event when a relay refused the '
+          'connection',
+          () async {
+            stubRelays(identity: [olderIdentityEvent], identityRefused: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to seed a link from kind 0 when the identity read did not '
+          'finish',
+          () async {
+            stubRelays(kind0: [kind0WithClaim], identityUnanswered: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to link from an empty base when the identity read did not '
+          'finish',
+          () async {
+            stubRelays(identityUnanswered: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to seed a link from a kind 0 read that did not finish',
+          () async {
+            stubRelays(kind0: [kind0WithClaim], kind0Unanswered: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test('keeps every link when every relay answered', () async {
+          stubRelays(identity: [newerIdentityEvent]);
+
+          await repo.publishClaim(twitter);
+
+          expect(
+            signedTags,
+            equals([
+              ['i', 'github:octocat', 'abc'],
+              ['i', 'mastodon:elsewhere', 'xyz'],
+              ['i', 'twitter:someone', '123'],
+            ]),
+          );
+        });
+
+        test(
+          'seeds the first link from kind 0 when every relay answered '
+          'without an identity event',
+          () async {
+            stubRelays(kind0: [kind0WithClaim]);
+
+            await repo.publishClaim(twitter);
+
+            expect(
+              signedTags,
+              equals([
+                ['i', 'github:octocat', 'abc'],
+                ['i', 'twitter:someone', '123'],
+              ]),
+            );
+          },
+        );
+      });
+
+      group('removeClaim', () {
+        test(
+          'refuses to unlink over an older event when a relay is silent',
+          () async {
+            stubRelays(
+              identity: [olderIdentityEvent],
+              identityUnanswered: true,
+            );
+
+            await expectLater(
+              () => repo.removeClaim(
+                const IdentityClaim(
+                  pubkey: _pubkey,
+                  platform: 'github',
+                  identity: 'octocat',
+                  proof: 'abc',
+                ),
+              ),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'does not report an unlink done when only the silent relay holds '
+          'the link',
+          () async {
+            // The older event lacks the link, so removing it from that base
+            // changes nothing and used to return as if it had succeeded,
+            // while the newer event on the silent relay still carries it.
+            stubRelays(
+              identity: [olderIdentityEvent],
+              identityUnanswered: true,
+            );
+
+            await expectLater(
+              () => repo.removeClaim(
+                const IdentityClaim(
+                  pubkey: _pubkey,
+                  platform: 'mastodon',
+                  identity: 'elsewhere',
+                  proof: 'xyz',
+                ),
+              ),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+          },
+        );
+      });
     });
 
     group('when only the verdict snapshot remembers the claims', () {
@@ -3058,70 +3442,6 @@ void main() {
         );
       });
 
-      test('builds on the newest identity event by created_at', () async {
-        stubIdentityEvents([
-          _event(
-            id: _eventId(10),
-            kind: 10011,
-            createdAt: 100,
-            tags: [
-              ['i', 'github:old', 'abc'],
-            ],
-          ),
-          _event(
-            id: _eventId(11),
-            kind: 10011,
-            createdAt: 200,
-            tags: [
-              ['i', 'github:new', 'abc'],
-            ],
-          ),
-        ]);
-
-        final tags = await repo.publishClaim(
-          const IdentityClaim(
-            pubkey: _pubkey,
-            platform: 'twitter',
-            identity: 'jack',
-            proof: 'oauth',
-          ),
-        );
-
-        expect(tags.first[1], equals('github:new'));
-      });
-
-      test('breaks a same-second tie on the lowest event id', () async {
-        stubIdentityEvents([
-          _event(
-            id: _eventId(20),
-            kind: 10011,
-            createdAt: 100,
-            tags: [
-              ['i', 'github:higher', 'abc'],
-            ],
-          ),
-          _event(
-            id: _eventId(10),
-            kind: 10011,
-            createdAt: 100,
-            tags: [
-              ['i', 'github:lower', 'abc'],
-            ],
-          ),
-        ]);
-
-        final tags = await repo.publishClaim(
-          const IdentityClaim(
-            pubkey: _pubkey,
-            platform: 'twitter',
-            identity: 'jack',
-            proof: 'oauth',
-          ),
-        );
-
-        expect(tags.first[1], equals('github:lower'));
-      });
-
       test('caches the published tags for immediate rendering', () async {
         await repo.publishClaim(
           const IdentityClaim(
@@ -3270,10 +3590,10 @@ void main() {
       });
 
       test('keeps the first when only the kind-0 fallback answers', () async {
-        // Every profile has a kind-0 metadata event, so the fallback answers
-        // even when the kind-10011 read does not — the lagging-read merge has
-        // to run on that branch too, or the second link publishes a base that
-        // predates the first and deletes it.
+        // Relays that have not caught up with the first link answer with no
+        // identity event at all, so the second link is seeded from kind 0 —
+        // the lagging-read merge has to run on that branch too, or it
+        // publishes a base that predates the first link and deletes it.
         stubIdentityEvents(const [], kind0: [_event(id: _eventId(11))]);
 
         await repo.publishClaim(
@@ -4452,6 +4772,588 @@ void main() {
         exception.toString(),
         'IdentityClaimNotSignedException: declined',
       );
+    });
+  });
+
+  group('IdentityClaimsRepository.confirmationAccess', () {
+    const accessUrl = 'https://verifier.example/auth/confirmation-access';
+    late _MockVerifierClient client;
+    late _MockNostrClient nostrClient;
+    late List<({String content, List<List<String>> tags})> signed;
+    late Future<Event?> Function() signAnswer;
+    late int interactiveSigns;
+
+    /// The signer that may prompt the user. It answers with a usable event,
+    /// so a check that wrongly used it would get an answer, not unknown.
+    Future<Event?> signInteractively({
+      required int kind,
+      required String content,
+      required List<List<String>> tags,
+      int? createdAt,
+    }) async {
+      interactiveSigns++;
+      return _event(id: _eventId(5), kind: kind, tags: tags);
+    }
+
+    IdentityClaimsRepository buildRepo() => IdentityClaimsRepository(
+      verifierClient: client,
+      nostrClient: nostrClient,
+      signEvent: signInteractively,
+      signPassively: ({required content, required tags}) {
+        signed.add((content: content, tags: tags));
+        return signAnswer();
+      },
+    );
+
+    void stubFetch(Future<bool?> Function() answer) {
+      when(
+        () => client.fetchConfirmationAccess(
+          nip98Event: any(named: 'nip98Event'),
+        ),
+      ).thenAnswer((_) => answer());
+    }
+
+    /// Points the client at [accessUrl] and has the verifier answer. Called
+    /// by each test that reaches the verifier, not from a shared setUp, so
+    /// a test that never gets that far doesn't inherit a stub it doesn't use.
+    void stubVerifier([Future<bool?> Function()? answer]) {
+      when(() => client.confirmationAccessUrl).thenReturn(accessUrl);
+      stubFetch(answer ?? () async => true);
+    }
+
+    /// Checks the fetches since the last check: mocktail resets the count
+    /// on each verify.
+    void verifyFetchCalled(int times) {
+      Object? call() => client.fetchConfirmationAccess(
+        nip98Event: any(named: 'nip98Event'),
+      );
+      if (times == 0) {
+        verifyNever(call);
+      } else {
+        verify(call).called(times);
+      }
+    }
+
+    setUp(() {
+      client = _MockVerifierClient();
+      nostrClient = _MockNostrClient();
+      signed = [];
+      interactiveSigns = 0;
+      signAnswer = () async => _event(
+        id: _eventId(3),
+        kind: 27235,
+        tags: [
+          ['u', accessUrl],
+          ['method', 'GET'],
+        ],
+      );
+    });
+
+    test('signs a GET NIP-98 event for the exact access URL', () async {
+      stubVerifier();
+      final event = _event(id: _eventId(4), kind: 27235);
+      signAnswer = () async => event;
+
+      await buildRepo().confirmationAccess();
+
+      expect(signed, hasLength(1));
+      expect(signed.single.content, isEmpty);
+      expect(
+        signed.single.tags,
+        equals([
+          ['u', accessUrl],
+          ['method', 'GET'],
+        ]),
+      );
+      final sent =
+          verify(
+                () => client.fetchConfirmationAccess(
+                  nip98Event: captureAny(named: 'nip98Event'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(sent, equals(event.toJson()));
+    });
+
+    test('signs passively, never through the interactive signer', () async {
+      stubVerifier();
+      await buildRepo().confirmationAccess();
+
+      expect(signed, hasLength(1));
+      expect(interactiveSigns, isZero);
+    });
+
+    test('maps true/false/null to has/hasNot/unknown', () async {
+      stubVerifier();
+      for (final (answer, expected) in [
+        (true, ConfirmationAccess.has),
+        (false, ConfirmationAccess.hasNot),
+        (null, ConfirmationAccess.unknown),
+      ]) {
+        stubVerifier(() async => answer);
+        expect(
+          await buildRepo().confirmationAccess(),
+          equals(expected),
+          reason: '$answer',
+        );
+      }
+    });
+
+    group('no signer, a declined signature or a thrown error is unknown', () {
+      test('without any signer', () async {
+        final readOnly = IdentityClaimsRepository(verifierClient: client);
+
+        expect(
+          await readOnly.confirmationAccess(),
+          equals(ConfirmationAccess.unknown),
+        );
+        verifyFetchCalled(0);
+      });
+
+      test('with only the interactive signer', () async {
+        stubVerifier();
+        final interactiveOnly = IdentityClaimsRepository(
+          verifierClient: client,
+          nostrClient: nostrClient,
+          signEvent: signInteractively,
+        );
+
+        expect(
+          await interactiveOnly.confirmationAccess(),
+          equals(ConfirmationAccess.unknown),
+        );
+        expect(interactiveSigns, isZero);
+        verifyFetchCalled(0);
+      });
+
+      test('when the passive signer declines', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+
+        expect(
+          await buildRepo().confirmationAccess(),
+          equals(ConfirmationAccess.unknown),
+        );
+        expect(interactiveSigns, isZero);
+        verifyFetchCalled(0);
+      });
+
+      test('when the signer throws', () async {
+        stubVerifier();
+        signAnswer = () async => throw StateError('signer gone');
+
+        expect(
+          await buildRepo().confirmationAccess(),
+          equals(ConfirmationAccess.unknown),
+        );
+      });
+
+      test('when the verifier cannot be reached', () async {
+        stubVerifier(
+          () async => throw const VerifierNetworkException('offline'),
+        );
+
+        expect(
+          await buildRepo().confirmationAccess(),
+          equals(ConfirmationAccess.unknown),
+        );
+      });
+
+      test(
+        'when the verifier refuses the request, logging its status',
+        () async {
+          await LogCaptureService().clearAllLogs();
+          stubVerifier(
+            () async => throw const VerifierApiException(401, 'refused'),
+          );
+
+          expect(
+            await buildRepo().confirmationAccess(),
+            equals(ConfirmationAccess.unknown),
+          );
+          expect(
+            LogCaptureService().getRecentLogs().map((entry) => entry.message),
+            anyElement(contains('HTTP 401')),
+          );
+        },
+      );
+    });
+
+    test('a second call reuses the answer; refresh asks again', () async {
+      stubVerifier();
+      final repo = buildRepo();
+
+      expect(await repo.confirmationAccess(), equals(ConfirmationAccess.has));
+      expect(await repo.confirmationAccess(), equals(ConfirmationAccess.has));
+      verifyFetchCalled(1);
+
+      stubFetch(() async => false);
+      expect(
+        await repo.confirmationAccess(refresh: true),
+        equals(ConfirmationAccess.hasNot),
+      );
+      verifyFetchCalled(1);
+      // The refreshed answer is the one remembered.
+      expect(
+        await repo.confirmationAccess(),
+        equals(ConfirmationAccess.hasNot),
+      );
+      verifyFetchCalled(0);
+      expect(signed, hasLength(2));
+    });
+
+    test('an unknown answer is returned but not remembered', () async {
+      stubVerifier(
+        () async => throw const VerifierNetworkException('offline'),
+      );
+      final repo = buildRepo();
+
+      expect(
+        await repo.confirmationAccess(),
+        equals(ConfirmationAccess.unknown),
+      );
+      verifyFetchCalled(1);
+
+      // The blip passed: the next plain call asks again, not the old unknown.
+      stubFetch(() async => true);
+      expect(await repo.confirmationAccess(), equals(ConfirmationAccess.has));
+      verifyFetchCalled(1);
+      expect(signed, hasLength(2));
+    });
+
+    test('callers arriving while a check is in flight share it', () async {
+      final answer = Completer<bool?>();
+      stubVerifier(() => answer.future);
+      final repo = buildRepo();
+
+      final first = repo.confirmationAccess();
+      final second = repo.confirmationAccess();
+      answer.complete(true);
+
+      expect(await first, equals(ConfirmationAccess.has));
+      expect(await second, equals(ConfirmationAccess.has));
+      verifyFetchCalled(1);
+      expect(signed, hasLength(1));
+    });
+
+    test('a call during a refresh gets the refresh, not the remembered '
+        'answer', () async {
+      stubVerifier(() async => false);
+      final repo = buildRepo();
+      expect(
+        await repo.confirmationAccess(),
+        equals(ConfirmationAccess.hasNot),
+      );
+
+      // A purchase landed: the refresh will say yes, but it is still out
+      // when the dashboard asks again.
+      final answer = Completer<bool?>();
+      stubFetch(() => answer.future);
+      final refreshed = repo.confirmationAccess(refresh: true);
+      await pumpEventQueue();
+      final during = repo.confirmationAccess();
+      answer.complete(true);
+
+      expect(await refreshed, equals(ConfirmationAccess.has));
+      expect(await during, equals(ConfirmationAccess.has));
+      verifyFetchCalled(2);
+    });
+
+    group('a check a refresh overtook follows the refresh', () {
+      late Completer<bool?> stale;
+      late Completer<bool?> fresh;
+      late IdentityClaimsRepository repo;
+      late Future<ConfirmationAccess> before;
+      late Future<ConfirmationAccess> refreshed;
+
+      setUp(() async {
+        stale = Completer<bool?>();
+        fresh = Completer<bool?>();
+        final answers = [stale, fresh];
+        stubVerifier(() => answers.removeAt(0).future);
+        repo = buildRepo();
+
+        before = repo.confirmationAccess();
+        // Let the first check reach the verifier before refreshing.
+        await pumpEventQueue();
+        refreshed = repo.confirmationAccess(refresh: true);
+        await pumpEventQueue();
+      });
+
+      test('when the overtaken check finishes last', () async {
+        fresh.complete(true);
+        expect(await refreshed, equals(ConfirmationAccess.has));
+        stale.complete(false);
+
+        expect(await before, equals(ConfirmationAccess.has));
+        expect(await repo.confirmationAccess(), equals(ConfirmationAccess.has));
+        verifyFetchCalled(2);
+      });
+
+      test('when the overtaken check finishes first', () async {
+        stale.complete(false);
+        await pumpEventQueue();
+        fresh.complete(true);
+
+        expect(await before, equals(ConfirmationAccess.has));
+        expect(await refreshed, equals(ConfirmationAccess.has));
+        expect(await repo.confirmationAccess(), equals(ConfirmationAccess.has));
+        verifyFetchCalled(2);
+      });
+
+      // An unknown refresh is not remembered, but it is still the newest
+      // answer: the older "no" must not turn an unavailable check into an
+      // offer.
+      test('when the refresh finishes unknown before the overtaken check '
+          'says no', () async {
+        fresh.complete(null);
+        expect(await refreshed, equals(ConfirmationAccess.unknown));
+        stale.complete(false);
+
+        expect(await before, equals(ConfirmationAccess.unknown));
+        verifyFetchCalled(2);
+      });
+    });
+
+    test('a chain of checks each follows the newest one', () async {
+      final first = Completer<bool?>();
+      final second = Completer<bool?>();
+      final third = Completer<bool?>();
+      final answers = [first, second, third];
+      stubVerifier(() => answers.removeAt(0).future);
+      final repo = buildRepo();
+
+      final plain = repo.confirmationAccess();
+      await pumpEventQueue();
+      final refreshed = repo.confirmationAccess(refresh: true);
+      await pumpEventQueue();
+      final newest = repo.confirmationAccess(refresh: true);
+      await pumpEventQueue();
+
+      // The two older checks finish first, each with a different answer.
+      second.complete(null);
+      first.complete(false);
+      await pumpEventQueue();
+      third.complete(true);
+
+      expect(await plain, equals(ConfirmationAccess.has));
+      expect(await refreshed, equals(ConfirmationAccess.has));
+      expect(await newest, equals(ConfirmationAccess.has));
+      expect(await repo.confirmationAccess(), equals(ConfirmationAccess.has));
+      verifyFetchCalled(3);
+    });
+
+    // Mirrors the verifier, which reuses a "no" for 60 s and a "yes" for
+    // five minutes: a purchase made elsewhere shows on the next screen open
+    // after that, and a stale "no" is the costlier one.
+    for (final (answer, expected, lifetime, label) in [
+      (false, ConfirmationAccess.hasNot, const Duration(seconds: 60), '60 s'),
+      (true, ConfirmationAccess.has, const Duration(minutes: 5), '5 min'),
+    ]) {
+      test('a remembered ${expected.name} lasts $label, then the next '
+          'call asks again', () {
+        fakeAsync((async) {
+          stubVerifier(() async => answer);
+          final repo = buildRepo();
+          ConfirmationAccess? result;
+          void ask() =>
+              unawaited(repo.confirmationAccess().then((a) => result = a));
+
+          ask();
+          async.flushMicrotasks();
+          expect(result, equals(expected));
+          verifyFetchCalled(1);
+
+          async.elapse(lifetime - const Duration(seconds: 1));
+          ask();
+          async.flushMicrotasks();
+          expect(result, equals(expected));
+          verifyFetchCalled(0);
+
+          async.elapse(const Duration(seconds: 1));
+          stubFetch(() async => !answer);
+          ask();
+          async.flushMicrotasks();
+          expect(result, isNot(equals(expected)));
+          verifyFetchCalled(1);
+        });
+      });
+    }
+
+    test('a signer that never answers is unknown after 15 seconds', () {
+      fakeAsync((async) {
+        stubVerifier();
+        signAnswer = () => Completer<Event?>().future;
+        ConfirmationAccess? result;
+
+        unawaited(buildRepo().confirmationAccess().then((a) => result = a));
+        async.elapse(const Duration(seconds: 14));
+        expect(result, isNull);
+        async.elapse(const Duration(seconds: 1));
+
+        expect(result, equals(ConfirmationAccess.unknown));
+        verifyFetchCalled(0);
+      });
+    });
+
+    group('with allowPrompt', () {
+      test('asks through the other signer, for the same request, once the '
+          'passive one declines', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+
+        expect(
+          await buildRepo().confirmationAccess(allowPrompt: true),
+          equals(ConfirmationAccess.has),
+        );
+
+        expect(signed, hasLength(1));
+        expect(interactiveSigns, 1);
+        final sent =
+            verify(
+                  () => client.fetchConfirmationAccess(
+                    nip98Event: captureAny(named: 'nip98Event'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(sent['kind'], 27235);
+        expect(
+          sent['tags'],
+          equals([
+            ['u', accessUrl],
+            ['method', 'GET'],
+          ]),
+        );
+      });
+
+      test('does not prompt when the passive signer answers', () async {
+        stubVerifier();
+
+        expect(
+          await buildRepo().confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+        expect(interactiveSigns, isZero);
+      });
+
+      test('a passive signer that hangs is unknown, without a prompt', () {
+        fakeAsync((async) {
+          stubVerifier();
+          signAnswer = () => Completer<Event?>().future;
+          ConfirmationAccess? result;
+          unawaited(
+            buildRepo()
+                .confirmationAccess(allowPrompt: true)
+                .then((access) => result = access),
+          );
+
+          async.elapse(const Duration(seconds: 15));
+
+          expect(result, ConfirmationAccess.unknown);
+          expect(interactiveSigns, isZero);
+          verifyFetchCalled(0);
+        });
+      });
+
+      test('answers a signer that cannot sign passively, and the answer is '
+          'remembered', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+        final repo = buildRepo();
+        expect(await repo.confirmationAccess(), ConfirmationAccess.unknown);
+
+        expect(
+          await repo.confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+        expect(await repo.confirmationAccess(), ConfirmationAccess.has);
+        verifyFetchCalled(1);
+      });
+
+      test('asks again despite a remembered answer', () async {
+        stubVerifier(() async => false);
+        final repo = buildRepo();
+        await repo.confirmationAccess();
+        stubFetch(() async => true);
+
+        expect(
+          await repo.confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+      });
+
+      test('waits for the user past the passive limit', () {
+        fakeAsync((async) {
+          stubVerifier();
+          final approval = Completer<Event?>();
+          final repo = IdentityClaimsRepository(
+            verifierClient: client,
+            signEvent:
+                ({
+                  required kind,
+                  required content,
+                  required tags,
+                  createdAt,
+                }) => approval.future,
+          );
+          ConfirmationAccess? result;
+          unawaited(
+            repo
+                .confirmationAccess(allowPrompt: true)
+                .then((access) => result = access),
+          );
+
+          async.elapse(const Duration(seconds: 45));
+          expect(result, isNull);
+          approval.complete(_event(id: _eventId(6), kind: 27235));
+          async.flushMicrotasks();
+
+          expect(result, ConfirmationAccess.has);
+        });
+      });
+
+      test('signs passively when no signer can ask', () async {
+        stubVerifier();
+        final passiveOnly = IdentityClaimsRepository(
+          verifierClient: client,
+          signPassively: ({required content, required tags}) => signAnswer(),
+        );
+
+        expect(
+          await passiveOnly.confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+      });
+
+      test('keeps its answer when a newer passive check is unknown', () async {
+        final answer = Completer<bool?>();
+        stubVerifier(() => answer.future);
+        signAnswer = () async => null;
+        final repo = buildRepo();
+
+        final asked = repo.confirmationAccess(allowPrompt: true);
+        await pumpEventQueue();
+        final passive = repo.confirmationAccess(refresh: true);
+        answer.complete(true);
+
+        expect(await passive, ConfirmationAccess.unknown);
+        expect(await asked, ConfirmationAccess.has);
+      });
+
+      test('takes a newer definite answer', () async {
+        final first = Completer<bool?>();
+        stubVerifier(() => first.future);
+        final repo = buildRepo();
+        final asked = repo.confirmationAccess(allowPrompt: true);
+        await pumpEventQueue();
+        stubFetch(() async => true);
+
+        final newer = repo.confirmationAccess(refresh: true);
+        first.complete(false);
+
+        expect(await newer, ConfirmationAccess.has);
+        expect(await asked, ConfirmationAccess.has);
+      });
     });
   });
 }

@@ -12,9 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/user_search/user_search_bloc.dart';
 import 'package:openvine/constants/search_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -32,11 +35,17 @@ import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:user_ranking/user_ranking.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 /// Mock for ProfileRepository
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 /// Mock for FollowRepository
 class _MockFollowRepository extends Mock implements FollowRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
@@ -113,6 +122,10 @@ _MockProfileRepository _createMockProfileRepository({
       return profiles.whereType<UserProfile>().toList();
     },
   );
+  when(
+    () => mock.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
+  ).thenAnswer((_) async => const {});
+  when(() => mock.isVanished(any())).thenReturn(false);
 
   return mock;
 }
@@ -1299,7 +1312,7 @@ void main() {
                 .where((entry) => entry.name == 'UserPickerSheet')
                 .map((entry) => entry.message),
             contains(
-              'Failed to load user picker ranking: Bad state: cache refresh',
+              'Failed to load the user picker: Bad state: cache refresh',
             ),
           );
         },
@@ -1721,6 +1734,232 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      group('mutual lookup', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final maria = UserProfile(
+          pubkey: syntheticTestPubkey,
+          name: 'Maria',
+          rawData: const {},
+          createdAt: DateTime.utc(2026),
+          eventId: 'event1',
+        );
+
+        Future<void> pumpPicker(
+          WidgetTester tester, {
+          required Stream<List<String>> followers,
+          List<UserProfile> cachedProfiles = const [],
+          int? maxCount,
+          ValueChanged<UserProfile>? onUserToggled,
+        }) {
+          final follow = _createMockFollowRepository(
+            followingPubkeys: [syntheticTestPubkey],
+          );
+          when(follow.streamMyFollowers).thenAnswer((_) => followers);
+          return tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                nostrSessionProvider.overrideWith(_TestNostrSession.new),
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  rankingLoader,
+                ),
+                _noVanishedProfiles,
+                profileRepositoryProvider.overrideWithValue(
+                  _createMockProfileRepository(cachedProfiles: cachedProfiles),
+                ),
+                followRepositoryProvider.overrideWithValue(follow),
+                contentBlocklistRepositoryProvider.overrideWithValue(
+                  _createMockContentBlocklistRepository(),
+                ),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: UserPickerSheet(
+                    title: 'Title',
+                    filterMode: UserPickerFilterMode.mutualFollowsOnly,
+                    maxCount: maxCount,
+                    onUserToggled: onUserToggled,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        testWidgets('says the search failed when no follower source answers', (
+          tester,
+        ) async {
+          final handle = tester.ensureSemantics();
+          await pumpPicker(
+            tester,
+            followers: Stream.error(Exception('relay down')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            tester.getSemantics(find.text(l10n.userPickerSearchFailedTryAgain)),
+            isSemantics(
+              label: l10n.userPickerSearchFailedTryAgain,
+              isLiveRegion: true,
+            ),
+          );
+          expect(find.text(l10n.userPickerEmptyFollowListTitle), findsNothing);
+          handle.dispose();
+        });
+
+        group('when nobody is confirmed and one source timed out', () {
+          late _MockNostrClient nostr;
+          late _MockFunnelcakeApiClient api;
+          late Stream<List<String>> followers;
+
+          setUp(() {
+            registerFallbackValue(<Filter>[]);
+            nostr = _MockNostrClient();
+            api = _MockFunnelcakeApiClient();
+            when(() => nostr.publicKey).thenReturn(testPubkeyFromSeed(1));
+            when(nostr.resolvePublicKey)
+                .thenAnswer((_) async => testPubkeyFromSeed(1));
+            when(() => nostr.hasKeys).thenReturn(true);
+            when(() => api.isAvailable).thenReturn(true);
+            followers = FollowRepository(
+              nostrClient: nostr,
+              funnelcakeApiClient: api,
+              indexerRelayUrls: const [],
+            ).streamMyFollowers();
+          });
+
+          void stubRelays(Future<QueryResult> Function() answer) => when(
+            () => nostr.readEvents(any(), requireAllRelaysSettled: true),
+          ).thenAnswer((_) => answer());
+
+          void stubApi(Future<PaginatedPubkeys> Function() answer) => when(
+            () => api.getFollowers(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) => answer());
+
+          testWidgets('asks to try again instead of listing a follow when the '
+              'API timed out', (tester) async {
+            stubRelays(
+              () async =>
+                  const QueryResult(events: [], endedBy: QueryEnd.complete),
+            );
+            stubApi(() async => throw const FunnelcakeTimeoutException());
+            await pumpPicker(
+              tester,
+              followers: followers,
+              cachedProfiles: [maria],
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text('Maria'), findsNothing);
+            expect(
+              find.text(l10n.userPickerSearchFailedTryAgain),
+              findsOneWidget,
+            );
+          });
+
+          testWidgets('lists nobody when the relays timed out after a full '
+              'answer from the API', (tester) async {
+            stubRelays(() async => throw TimeoutException('relays'));
+            stubApi(() async => PaginatedPubkeys.empty);
+            await pumpPicker(
+              tester,
+              followers: followers,
+              cachedProfiles: [maria],
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text('Maria'), findsNothing);
+            expect(
+              find.text(l10n.userPickerEmptyFollowListTitle),
+              findsOneWidget,
+            );
+          });
+        });
+
+        testWidgets('keeps loading a typed name until every answer is in', (
+          tester,
+        ) async {
+          final followers = StreamController<List<String>>();
+          addTearDown(() => unawaited(followers.close()));
+          await pumpPicker(
+            tester,
+            followers: followers.stream,
+            cachedProfiles: [maria],
+          );
+          followers.add([syntheticTestPubkey]);
+          await tester.pumpAndSettle();
+          expect(find.text('Maria'), findsOneWidget);
+
+          await tester.enterText(find.byType(TextField), 'Zoe');
+          await tester.pump();
+          expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+          expect(find.text(l10n.userSearchNoResults), findsNothing);
+
+          unawaited(followers.close());
+          await tester.pumpAndSettle();
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+          expect(find.text(l10n.userSearchNoResults), findsOneWidget);
+        });
+
+        testWidgets('keeps loading while everyone listed so far is picked', (
+          tester,
+        ) async {
+          final followers = StreamController<List<String>>();
+          addTearDown(() => unawaited(followers.close()));
+          await pumpPicker(
+            tester,
+            followers: followers.stream,
+            cachedProfiles: [maria],
+            maxCount: 2,
+          );
+          followers.add([syntheticTestPubkey]);
+          await tester.pumpAndSettle();
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+
+          await tester.tap(find.text('Maria'));
+          await tester.pump();
+          expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+
+          unawaited(followers.close());
+          await tester.pumpAndSettle();
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+        });
+
+        testWidgets('shows the empty state when nobody follows back', (
+          tester,
+        ) async {
+          await pumpPicker(tester, followers: Stream.value(const []));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.userPickerEmptyFollowListTitle),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.userPickerSearchFailedTryAgain), findsNothing);
+        });
+
+        testWidgets('lets a mutual without a profile be picked', (
+          tester,
+        ) async {
+          final picked = <String>[];
+          await pumpPicker(
+            tester,
+            followers: Stream.value([syntheticTestPubkey]),
+            onUserToggled: (profile) => picked.add(profile.pubkey),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(UserProfile.defaultDisplayNameFor(syntheticTestPubkey)),
+          );
+
+          expect(picked, [syntheticTestPubkey]);
+        });
+      });
+
       testWidgets('result tile announces the action and the nip05 handle', (
         tester,
       ) async {
@@ -1942,7 +2181,7 @@ void main() {
           expect(find.text('Slow Match'), findsNothing);
 
           await tester.enterText(find.byType(TextField), 'slow');
-          await tester.pumpAndSettle();
+          await tester.pump();
 
           expect(find.text('Fast User'), findsNothing);
           expect(find.text('Slow Match'), findsNothing);
@@ -2376,6 +2615,112 @@ void main() {
 
         expect(find.text('Other'), findsOneWidget);
         expect(find.text('Viewer'), findsNothing);
+      });
+
+      group('signed-in account the ranking never scores', () {
+        // The session owner of _TestNostrSession.
+        final viewerPubkey = 'f' * 64;
+
+        setUp(() {
+          // The real loader treats the signed-in account as ineligible and
+          // leaves it out of every signal snapshot.
+          when(() => rankingLoader.isEligible(viewerPubkey)).thenReturn(false);
+          when(() => rankingLoader.load(any())).thenAnswer(
+            (invocation) async => {
+              for (final key
+                  in invocation.positionalArguments.single as Iterable<String>)
+                if (key != viewerPubkey) key: UserRankingSignals(pubkey: key),
+            },
+          );
+        });
+
+        Future<void> searchFor(
+          WidgetTester tester, {
+          required bool includeViewer,
+          String? excludeViewerPubkey,
+        }) async {
+          final mockProfileRepo = _createMockProfileRepository(
+            searchResults: [
+              UserProfile(
+                pubkey: viewerPubkey,
+                name: 'Viewer',
+                rawData: const {'name': 'Viewer'},
+                createdAt: DateTime.now(),
+                eventId: 'viewer-event',
+              ),
+              UserProfile(
+                pubkey: testPubkeyFromSeed(2),
+                name: 'Other',
+                rawData: const {'name': 'Other'},
+                createdAt: DateTime.now(),
+                eventId: 'other-event',
+              ),
+            ],
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                nostrSessionProvider.overrideWith(_TestNostrSession.new),
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  rankingLoader,
+                ),
+                _noVanishedProfiles,
+                profileRepositoryProvider.overrideWithValue(mockProfileRepo),
+                profileReadRepositoryProvider.overrideWithValue(
+                  mockProfileRepo,
+                ),
+                followRepositoryProvider.overrideWithValue(
+                  _createMockFollowRepository(),
+                ),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: UserPickerSheet(
+                    title: 'Title',
+                    filterMode: UserPickerFilterMode.allUsers,
+                    includeViewer: includeViewer,
+                    excludeViewerPubkey: excludeViewerPubkey,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.enterText(find.byType(TextField), 'vie');
+          // Past the 300ms search debounce.
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('is dropped by default', (tester) async {
+          await searchFor(tester, includeViewer: false);
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsNothing);
+        });
+
+        testWidgets('is listed when includeViewer is set', (tester) async {
+          await searchFor(tester, includeViewer: true);
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsOneWidget);
+        });
+
+        testWidgets('stays dropped when excludeViewerPubkey also names it', (
+          tester,
+        ) async {
+          await searchFor(
+            tester,
+            includeViewer: true,
+            excludeViewerPubkey: viewerPubkey,
+          );
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsNothing);
+        });
       });
 
       testWidgets(

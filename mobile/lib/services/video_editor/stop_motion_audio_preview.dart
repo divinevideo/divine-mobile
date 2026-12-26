@@ -73,8 +73,8 @@ class StopMotionAudioPreview {
     : _playerFactory = playerFactory ?? AudioClipPlayer.new;
 
   /// A backwards jump, or a forward jump larger than this, is a scrub / loop
-  /// wrap and forces active tracks to re-seek. Normal ticks advance by a
-  /// frame (~17 ms), far below this.
+  /// wrap and forces active tracks to re-seek. Normal steps advance by a
+  /// frame of the editor's grid (~33 ms), far below this.
   static const Duration seekJumpThreshold = Duration(milliseconds: 500);
 
   final AudioClipPlayerFactory _playerFactory;
@@ -87,7 +87,7 @@ class StopMotionAudioPreview {
   /// interleave at an `await`: without it, a [setTracks]/[dispose] that clears
   /// `_tracks` while a suspended [syncTo] is mid-iteration would throw a
   /// `ConcurrentModificationError` (or call `play()` on a just-disposed
-  /// player). The stop-motion ticker fires [syncTo] every frame while overlay
+  /// player). The stop-motion clock fires [syncTo] on every step while overlay
   /// edits fire [setTracks], so that interleaving is a normal-usage race.
   Future<void> _queue = Future<void>.value();
 

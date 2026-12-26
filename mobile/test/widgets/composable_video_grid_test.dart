@@ -49,18 +49,24 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
+import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 // Override lives in riverpod's misc barrel; flutter_riverpod does not
 // re-export the type name even though it accepts List<Override>.
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/decoded_images.dart';
+import '../helpers/large_screen_layout.dart';
 import '../helpers/semantics_nodes.dart';
 import '../helpers/test_provider_overrides.dart';
 
 const _ownPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+/// A session that knows the [_ownPubkey] account.
+const _ownSession = NostrSessionReadiness.identityKnown(pubkey: _ownPubkey);
 
 final _deletionEvent = Event.fromJson({
   'id': 'delete-event-id',
@@ -136,6 +142,7 @@ List<Override> _gridOverrides(
   broken_tracker.BrokenVideoTracker tracker, {
   MockNostrClient? nostrService,
   MockAuthService? authService,
+  NostrSessionReadiness session = const NostrSessionReadiness.signedOut(),
   Future<broken_tracker.BrokenVideoTracker>? trackerFuture,
   Override? subscribedListCacheOverride,
   List<Override> extra = const [],
@@ -145,6 +152,7 @@ List<Override> _gridOverrides(
   nostrServiceProvider.overrideWithValue(
     nostrService ?? createMockNostrService(),
   ),
+  nostrSessionProvider.overrideWith(() => FixedNostrSession(session)),
   brokenVideoTrackerProvider.overrideWith(
     (ref) => trackerFuture ?? Future.value(tracker),
   ),
@@ -231,7 +239,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: testVideos.take(2).toList(), // Only non-broken videos
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
               ),
             ),
           ),
@@ -265,7 +273,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: testVideos, // All 3 videos including broken one
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
               ),
             ),
           ),
@@ -290,7 +298,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: const [],
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
                 emptyBuilder: () => const Text('No videos available'),
               ),
             ),
@@ -317,7 +325,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: const [],
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
                 onRefresh: () async {
                   refreshCount++;
                 },
@@ -356,7 +364,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: const [],
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
                 onRefresh: () async {
                   refreshCount++;
                 },
@@ -378,11 +386,132 @@ void main() {
       expect(refreshCount, 1);
     });
 
+    testWidgets('opens a tile without its origin under reduced motion', (
+      tester,
+    ) async {
+      int? tappedIndex;
+      VideoTileOrigin? tappedOrigin;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _gridOverrides(mockTracker),
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: ComposableVideoGrid(
+                videos: testVideos.take(2).toList(),
+                onVideoTap: (videos, index, captureOrigin) {
+                  tappedIndex = index;
+                  tappedOrigin = captureOrigin();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byType(GestureDetector).at(1));
+      await tester.pump();
+
+      // The video still opens, but with no tile for the player to grow out
+      // of, so the route keeps its plain page transition.
+      expect(tappedIndex, equals(1));
+      expect(tappedOrigin, isNull);
+    });
+
+    testWidgets('drops a captured tile when the grid reuses its slot', (
+      tester,
+    ) async {
+      final videos = ValueNotifier(testVideos.take(2).toList());
+      addTearDown(videos.dispose);
+      VideoTileOrigin? origin;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _gridOverrides(mockTracker),
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder(
+                valueListenable: videos,
+                builder: (context, current, _) => ComposableVideoGrid(
+                  videos: current,
+                  onVideoTap: (_, _, captureOrigin) => origin = captureOrigin(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final firstTile = find.byType(VideoTileThumbnailBoundary).first;
+      await tester.tap(firstTile);
+      expect(origin?.rect, tester.getRect(firstTile));
+      addTearDown(() => origin?.takeImage()?.dispose());
+
+      videos.value = videos.value.reversed.toList();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoTileThumbnailBoundary), findsNWidgets(2));
+      expect(origin!.rect, isNull);
+    });
+
+    testWidgets('opens a warned tile without enlarging its thumbnail', (
+      tester,
+    ) async {
+      final videos = [
+        testVideos[0].copyWith(contentWarningLabels: ['profanity']),
+        testVideos[1].copyWith(
+          contentWarningLabels: ['profanity'],
+          warnLabels: ['profanity'],
+        ),
+      ];
+      final tappedOrigins = <String, VideoTileOrigin?>{};
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _gridOverrides(mockTracker),
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ComposableVideoGrid(
+                videos: videos,
+                onVideoTap: (videos, index, captureOrigin) {
+                  tappedOrigins[videos[index].id] = captureOrigin();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+
+      final thumbnails = find.byType(VideoTileThumbnailBoundary);
+      expect(thumbnails, findsNWidgets(2));
+      await tester.tap(thumbnails.at(0));
+      await tester.tap(thumbnails.at(1));
+
+      expect(tappedOrigins, containsPair(videos[0].id, isA<VideoTileOrigin>()));
+      expect(tappedOrigins, containsPair(videos[1].id, isNull));
+      tappedOrigins[videos[0].id]?.takeImage()?.dispose();
+    });
+
     testWidgets('calls onVideoTap with correct params when tile tapped', (
       tester,
     ) async {
       List<VideoEvent>? tappedVideos;
       int? tappedIndex;
+      VideoTileOrigin? tappedOrigin;
 
       await tester.pumpWidget(
         ProviderScope(
@@ -393,9 +522,10 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: testVideos.take(2).toList(),
-                onVideoTap: (videos, index) {
+                onVideoTap: (videos, index, captureOrigin) {
                   tappedVideos = videos;
                   tappedIndex = index;
+                  tappedOrigin = captureOrigin();
                 },
               ),
             ),
@@ -412,6 +542,16 @@ void main() {
       expect(tappedIndex, equals(1));
       expect(tappedVideos, isNotNull);
       expect(tappedVideos!.length, equals(2));
+      // The player grows out of the tapped tile's thumbnail.
+      expect(
+        tappedOrigin?.rect,
+        equals(tester.getRect(find.byType(VideoTileThumbnailBoundary).at(1))),
+      );
+      // ...and its scrim out of the tile's.
+      expect(
+        tappedOrigin?.scrimRect,
+        equals(tester.getRect(find.byType(VideoTileScrimBoundary).at(1))),
+      );
     });
 
     testWidgets('uses correct grid parameters', (tester) async {
@@ -424,7 +564,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: testVideos.take(2).toList(),
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
                 crossAxisCount: 3,
               ),
             ),
@@ -444,6 +584,50 @@ void main() {
       expect(delegate.childAspectRatio, equals(1.0));
     });
 
+    group('column count', () {
+      /// The grid [gridWidth] wide at the start of a [windowWidth] wide
+      /// window, and its column count.
+      Future<int> columnsOf(
+        WidgetTester tester, {
+        required double windowWidth,
+        required double gridWidth,
+      }) async {
+        setTestWindowSize(tester, windowWidth);
+        await tester.pumpWidget(
+          largeScreenLayoutApp(
+            overrides: _gridOverrides(mockTracker),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: gridWidth,
+                  child: ComposableVideoGrid(
+                    videos: testVideos.take(2).toList(),
+                    onVideoTap: (videos, index, _) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final delegate =
+            tester.widget<SliverGrid>(find.byType(SliverGrid)).gridDelegate
+                as SliverGridDelegateWithFixedCrossAxisCount;
+        return delegate.crossAxisCount;
+      }
+
+      testWidgets('follows its own width', (tester) async {
+        // Beside the side navigation and a comments panel the grid is far
+        // narrower than the window: 676 pt between its padding is one
+        // breakpoint, not the window's three.
+        expect(
+          await columnsOf(tester, windowWidth: 1300, gridWidth: 700),
+          equals(3),
+        );
+      });
+    });
+
     testWidgets('renders the video title over the thumbnail', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -454,7 +638,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: [testVideos.first],
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
               ),
             ),
           ),
@@ -494,6 +678,7 @@ void main() {
                 mockTracker,
                 nostrService: mockNostr,
                 authService: _authenticatedAuthService(_ownPubkey),
+                session: _ownSession,
               ),
               child: MaterialApp(
                 localizationsDelegates: appLocalizationsDelegates,
@@ -501,7 +686,7 @@ void main() {
                 home: Scaffold(
                   body: ComposableVideoGrid(
                     videos: [video],
-                    onVideoTap: (videos, index) {},
+                    onVideoTap: (videos, index, _) {},
                   ),
                 ),
               ),
@@ -563,6 +748,7 @@ void main() {
               mockTracker,
               nostrService: mockNostr,
               authService: _authenticatedAuthService(_ownPubkey),
+              session: _ownSession,
               extra: [
                 contentDeletionServiceProvider.overrideWith(
                   (ref) async => deletionService,
@@ -579,7 +765,7 @@ void main() {
               home: Scaffold(
                 body: ComposableVideoGrid(
                   videos: [video],
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -668,6 +854,7 @@ void main() {
               mockTracker,
               nostrService: mockNostr,
               authService: _authenticatedAuthService(_ownPubkey),
+              session: _ownSession,
               extra: [
                 contentDeletionServiceProvider.overrideWith(
                   (ref) async => deletionService,
@@ -684,7 +871,7 @@ void main() {
               home: Scaffold(
                 body: ComposableVideoGrid(
                   videos: [video],
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -756,7 +943,7 @@ void main() {
               body: ComposableVideoGrid(
                 videos: testVideos.take(2).toList(),
                 selectedVideoIds: selectedVideoIds,
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
               ),
             ),
           ),
@@ -779,6 +966,35 @@ void main() {
             (widget.decoration! as BoxDecoration).color ==
                 VineTheme.whiteText.withValues(alpha: 0.25),
       );
+
+      testWidgets('passes no tile origin, since a tap toggles the tile', (
+        tester,
+      ) async {
+        final origins = <VideoTileOrigin?>[];
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _gridOverrides(mockTracker),
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ComposableVideoGrid(
+                  videos: testVideos.take(2).toList(),
+                  selectedVideoIds: const {'video1'},
+                  onVideoTap: (videos, index, captureOrigin) =>
+                      origins.add(captureOrigin()),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byType(GestureDetector).at(1));
+        await tester.pump();
+
+        expect(origins, equals([null]));
+      });
 
       testWidgets('marks only the selected tile with the filled badge', (
         tester,
@@ -850,7 +1066,7 @@ void main() {
               home: Scaffold(
                 body: ComposableVideoGrid(
                   videos: testVideos.take(2).toList(),
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -860,6 +1076,81 @@ void main() {
 
         expect(selectedBadges(), findsNothing);
         expect(unselectedBadges(), findsNothing);
+      });
+    });
+
+    group('episode numbers', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      Widget buildGrid({int? Function(VideoEvent video)? episodeNumberOf}) {
+        return ProviderScope(
+          overrides: _gridOverrides(mockTracker),
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ComposableVideoGrid(
+                videos: testVideos.take(2).toList(),
+                episodeNumberOf: episodeNumberOf,
+                onVideoTap: (videos, index, _) {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      Finder episodeBadges() => find.textContaining(RegExp('^Ep '));
+
+      testWidgets('shows its number on each tile that is an episode', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildGrid(
+            episodeNumberOf: (video) => video.id == 'video2' ? 3 : null,
+          ),
+        );
+        await tester.pump();
+
+        final badge = find.text(l10n.videoSeriesEpisodeBadge('3'));
+        expect(badge, findsOneWidget);
+        expect(episodeBadges(), findsOneWidget);
+        final tile = tester.widget<OwnerVideoActionsTile>(
+          find.ancestor(
+            of: badge,
+            matching: find.byType(OwnerVideoActionsTile),
+          ),
+        );
+        expect(tile.video.id, equals('video2'));
+      });
+
+      testWidgets('shows no numbers without episodeNumberOf', (tester) async {
+        await tester.pumpWidget(buildGrid());
+        await tester.pump();
+
+        expect(episodeBadges(), findsNothing);
+      });
+
+      testWidgets('reads the episode as part of its tile', (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildGrid(
+              episodeNumberOf: (video) => video.id == 'video1' ? 3 : null,
+            ),
+          );
+          await tester.pump();
+
+          final label = tester
+              .getSemantics(find.bySemanticsIdentifier('video_thumbnail_0'))
+              .label;
+          expect(
+            label,
+            contains(l10n.videoSeriesEpisodeBadgeSemanticLabel('3')),
+          );
+          expect(label, isNot(contains(l10n.videoSeriesEpisodeBadge('3'))));
+        } finally {
+          semantics.dispose();
+        }
       });
     });
 
@@ -917,7 +1208,7 @@ void main() {
                   videos: testVideos,
                   useMasonryLayout: true,
                   topOuterRadius: 32,
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -969,7 +1260,7 @@ void main() {
                     videos: testVideos,
                     useMasonryLayout: true,
                     topOuterRadius: 32,
-                    onVideoTap: (videos, index) {},
+                    onVideoTap: (videos, index, _) {},
                   ),
                 ),
               ),
@@ -1006,6 +1297,52 @@ void main() {
         );
       });
 
+      testWidgets('grows the player out of the tile with its own corners', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        VideoTileOrigin? origin;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _gridOverrides(mockTracker),
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Scaffold(
+                  body: ComposableVideoGrid(
+                    videos: testVideos,
+                    useMasonryLayout: true,
+                    topOuterRadius: 32,
+                    onVideoTap: (videos, index, captureOrigin) =>
+                        origin = captureOrigin(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byType(VideoTileThumbnailBoundary).first);
+        await tester.pump();
+
+        // Tile 0 paints on the right under RTL, its enlarged corner with it.
+        expect(
+          origin?.borderRadius,
+          const BorderRadius.only(
+            topRight: Radius.circular(32),
+            topLeft: Radius.circular(4),
+            bottomLeft: Radius.circular(4),
+            bottomRight: Radius.circular(4),
+          ),
+        );
+      });
+
       testWidgets('keeps every corner small when not set', (tester) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -1017,7 +1354,7 @@ void main() {
                 body: ComposableVideoGrid(
                   videos: testVideos.take(2).toList(),
                   useMasonryLayout: true,
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -1057,7 +1394,7 @@ void main() {
                   home: Scaffold(
                     body: ComposableVideoGrid(
                       videos: testVideos.take(2).toList(),
-                      onVideoTap: (videos, index) {},
+                      onVideoTap: (videos, index, _) {},
                     ),
                   ),
                 ),
@@ -1101,7 +1438,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: testVideos.take(2).toList(),
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
               ),
             ),
           ),
@@ -1131,6 +1468,51 @@ void main() {
     });
 
     group('header slivers', () {
+      testWidgets('keeps the header usable while checking for broken videos', (
+        tester,
+      ) async {
+        final tracker = Completer<broken_tracker.BrokenVideoTracker>();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _gridOverrides(
+              mockTracker,
+              trackerFuture: tracker.future,
+            ),
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ComposableVideoGrid(
+                  videos: [testVideos.first],
+                  headerSlivers: const [SliverToBoxAdapter(child: TextField())],
+                  onVideoTap: (_, _, _) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final field = find.byType(TextField);
+        expect(field, findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+        await tester.enterText(field, 'Draft label');
+
+        tracker.complete(mockTracker);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+        expect(find.text('Draft label'), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue,
+        );
+      });
+
       testWidgets('renders header slivers above the grid', (tester) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -1144,7 +1526,7 @@ void main() {
                   headerSlivers: const [
                     SliverToBoxAdapter(child: Text('HEADER')),
                   ],
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -1169,7 +1551,7 @@ void main() {
                   headerSlivers: const [
                     SliverToBoxAdapter(child: Text('HEADER')),
                   ],
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                   emptyBuilder: () => const Text('EMPTY'),
                 ),
               ),
@@ -1203,7 +1585,7 @@ void main() {
                 topOuterRadius: topOuterRadius,
                 emptyBuilder: emptyBuilder,
                 headerSlivers: headerSlivers,
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
               ),
             ),
           ),
@@ -1292,7 +1674,7 @@ void main() {
             home: Scaffold(
               body: ComposableVideoGrid(
                 videos: const [],
-                onVideoTap: (videos, index) {},
+                onVideoTap: (videos, index, _) {},
                 isLoadingMore: isLoadingMore,
                 hasMoreContent: hasMoreContent,
                 onLoadMore: onLoadMore,
@@ -1404,6 +1786,11 @@ void main() {
               mockTracker,
               nostrService: mockNostr,
               authService: mockAuth,
+              session: signedIn
+                  ? NostrSessionReadiness.identityKnown(
+                      pubkey: authServicePubkey,
+                    )
+                  : const NostrSessionReadiness.signedOut(),
             ),
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -1412,7 +1799,7 @@ void main() {
                 body: ComposableVideoGrid(
                   videos: [video],
                   selectedVideoIds: selectedVideoIds,
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                 ),
               ),
             ),
@@ -1470,6 +1857,7 @@ void main() {
                 overrides: _gridOverrides(
                   mockTracker,
                   authService: auth,
+                  session: _ownSession,
                   trackerFuture: tracker.future,
                 ),
                 child: MaterialApp(
@@ -1478,7 +1866,7 @@ void main() {
                   home: Scaffold(
                     body: ComposableVideoGrid(
                       videos: [videoBy(_ownPubkey)],
-                      onVideoTap: (_, _) {},
+                      onVideoTap: (_, _, _) {},
                     ),
                   ),
                 ),
@@ -1491,9 +1879,9 @@ void main() {
             tracker.complete(mockTracker);
             await tester.pumpAndSettle();
             expect(
-              tileNode(tester)
-                  .getSemanticsData()
-                  .hasAction(SemanticsAction.longPress),
+              tileNode(
+                tester,
+              ).getSemanticsData().hasAction(SemanticsAction.longPress),
               isTrue,
             );
           } finally {
@@ -1533,13 +1921,13 @@ void main() {
 
       testWidgets(
         'opens the owner sheet when the Nostr client public-key cache is '
-        'still empty but the auth service knows the owner',
+        'still empty but the session knows the owner',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
 
           // NostrClient.publicKey is a plain cache read that starts empty and
-          // is not re-refreshed on a miss (#6813), so ownership must not
-          // depend on it alone.
+          // notifies nobody when it fills (#6813, #8321), so ownership must
+          // not depend on it.
           await pumpGridFor(
             tester,
             video: videoBy(_ownPubkey),
@@ -1559,6 +1947,60 @@ void main() {
                 'The signed-in owner must keep the edit/delete affordance even '
                 'while the Nostr client key cache is empty.',
           );
+        },
+      );
+
+      testWidgets(
+        'shows the owner actions once the session knows the signed-in account',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          try {
+            final mockNostr = createMockNostrService();
+            // The client's key cache is still '' (#8321).
+            when(() => mockNostr.publicKey).thenReturn('');
+            await tester.pumpWidget(
+              ProviderScope(
+                overrides: _gridOverrides(
+                  mockTracker,
+                  nostrService: mockNostr,
+                  authService: createMockAuthService(
+                    authState: AuthState.authenticated,
+                  ),
+                ),
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  home: Scaffold(
+                    body: ComposableVideoGrid(
+                      videos: [videoBy(_ownPubkey)],
+                      onVideoTap: (_, _, _) {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            expect(
+              tileNode(
+                tester,
+              ).getSemanticsData().hasAction(SemanticsAction.longPress),
+              isFalse,
+            );
+
+            ProviderScope.containerOf(
+              tester.element(find.byType(ComposableVideoGrid)),
+            ).read(nostrSessionProvider.notifier).update(_ownSession);
+            await tester.pump();
+
+            expect(
+              tileNode(
+                tester,
+              ).getSemanticsData().hasAction(SemanticsAction.longPress),
+              isTrue,
+            );
+          } finally {
+            handle.dispose();
+          }
         },
       );
 
@@ -1663,7 +2105,7 @@ void main() {
               home: Scaffold(
                 body: ComposableVideoGrid(
                   videos: const [],
-                  onVideoTap: (videos, index) {},
+                  onVideoTap: (videos, index, _) {},
                   emptyBuilder: () => const Text('No videos available'),
                 ),
               ),

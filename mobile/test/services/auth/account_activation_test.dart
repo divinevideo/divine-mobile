@@ -17,6 +17,7 @@ import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/signer_secure_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -37,6 +38,8 @@ void main() {
   late SecureKeyStorage storage;
   late _Discovery discovery;
   late Map<String, String> native;
+  late List<String> nativeReads;
+  void Function(String key)? onNativeWrite;
   Completer<void>? writeEntered;
   Completer<void>? resumeWrite;
   var holdNextPrimary = false;
@@ -49,6 +52,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     native = {};
+    nativeReads = [];
+    onNativeWrite = null;
     holdNextPrimary = false;
     heldKey = primaryKey;
     refusedKey = null;
@@ -61,8 +66,10 @@ void main() {
       final key = args['key'] as String?;
       switch (call.method) {
         case 'read':
+          nativeReads.add(key!);
           return native[key];
         case 'write':
+          onNativeWrite?.call(key!);
           if (key == refusedKey && args['value'] == failedValue) {
             throw PlatformException(code: 'test_native_write_refused');
           }
@@ -280,6 +287,7 @@ void main() {
           expect(target.committedAccountActivationReceipt!.isCurrent, isTrue);
           expect(coordinator.hasUnresolvedActivation, isFalse);
           expect(outgoing.committedAccountActivationReceipt, isNull);
+          expect(ClassicsWarmup.startsInClassics(prefs, owner), createsFresh);
           final grant = target.takeFreshAccountListCreationPermit();
           if (createsFresh) {
             expect(grant, isNotNull);
@@ -497,147 +505,270 @@ void main() {
     );
   });
 
+  group('pending auth attempt', () {
+    final lateKeys = SecureKeyContainer.fromPrivateKeyHex('3' * 64);
+    final lateOwner = lateKeys.publicKeyHex;
+    lateKeys.dispose();
+    final lateSession = KeycastSession(
+      bunkerUrl: 'https://keycast.example.com',
+      accessToken: 'synthetic-access-late',
+      expiresAt: DateTime.now().add(const Duration(days: 1)),
+      userPubkey: lateOwner,
+      refreshToken: 'synthetic-refresh-late',
+      authorizationHandle: 'synthetic-handle-late',
+    );
+
+    test('activates its session while no newer auth action ran', () async {
+      final auth = subject();
+      final attempt = auth.capturePendingAuthAttempt();
+
+      await auth.signInWithDivineOAuth(lateSession, pendingAttempt: attempt);
+
+      expect(auth.currentPublicKeyHex, lateOwner);
+      expect(jsonDecode(native['keycast_session']!)['user_pubkey'], lateOwner);
+    });
+
+    test('drops a session that arrives after another sign-in', () async {
+      final auth = subject();
+      final attempt = auth.capturePendingAuthAttempt();
+      final imported = await auth.importFromHex('2' * 64);
+      expect(imported.success, isTrue);
+      final importedOwner = auth.currentPublicKeyHex;
+      expect(importedOwner, isNot(lateOwner));
+
+      await expectLater(
+        auth.signInWithDivineOAuth(lateSession, pendingAttempt: attempt),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+
+      expect(auth.currentPublicKeyHex, importedOwner);
+      expect(auth.committedAccountActivationReceipt!.isCurrent, isTrue);
+      expect(native['keycast_session'], isNull);
+    });
+
+    test('drops a session that arrives after a sign-out', () async {
+      final auth = subject();
+      final imported = await auth.importFromHex('2' * 64);
+      expect(imported.success, isTrue);
+      final attempt = auth.capturePendingAuthAttempt();
+      await auth.signOut();
+      expect(auth.isAuthenticated, isFalse);
+
+      await expectLater(
+        auth.signInWithDivineOAuth(lateSession, pendingAttempt: attempt),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+
+      expect(auth.isAuthenticated, isFalse);
+      expect(auth.currentPublicKeyHex, isNull);
+      expect(native['keycast_session'], isNull);
+    });
+  });
+
+  group('cold last-used restore', () {
+    late String owner;
+
+    // Signs in once, then drops the key cache as a new process would, unless
+    // [warmCache] keeps it.
+    Future<AuthService> restartedAuth({bool warmCache = false}) async {
+      final previous = subject();
+      final imported = await previous.importFromHex('2' * 64);
+      expect(imported.success, isTrue);
+      owner = previous.currentPublicKeyHex!;
+      if (!warmCache) storage.clearCache();
+      nativeReads.clear();
+      return subject();
+    }
+
+    for (final warmCache in [false, true]) {
+      test('reads PRIMARY from native storage once '
+          '(${warmCache ? 'warm' : 'cold'} key cache)', () async {
+        final auth = await restartedAuth(warmCache: warmCache);
+
+        await auth.initialize();
+
+        expect(auth.currentPublicKeyHex, owner);
+        expect(auth.committedAccountActivationReceipt!.isCurrent, isTrue);
+        // The activation readback trusts this read, so it must come from
+        // storage even when the cache already holds a key.
+        expect(nativeReads.where((key) => key == primaryKey), hasLength(1));
+      });
+    }
+
+    test(
+      'stores the identity archive once the account is authenticated',
+      () async {
+        final auth = await restartedAuth();
+        final archiveKey =
+            'saved_identity_${NostrKeyUtils.encodePubKey(owner)}';
+        // As after an upgrade from a build that never wrote the archive, so
+        // only this restore can produce it.
+        native.remove(archiveKey);
+        final statesAtArchiveWrite = <AuthState>[];
+        onNativeWrite = (key) {
+          if (key == archiveKey) statesAtArchiveWrite.add(auth.authState);
+        };
+
+        await auth.initialize();
+
+        expect(statesAtArchiveWrite, [AuthState.authenticated]);
+        expect(native[archiveKey], contains(owner));
+      },
+    );
+  });
+
   group('coupled OAuth native settlement', () {
     for (final slot in ['keycast_refresh_token', 'keycast_auth_handle']) {
       for (final outcome in ['success', 'refused', 'mismatch']) {
-        test('$slot held outgoing restore followed by $outcome B readback', () async {
-          const platform = FlutterSecureStorage();
-          final store = SignerSecureStore(platform);
-          final localA = await storage.importFromHex('2' * 64);
-          final ownerA = localA.publicKeyHex;
-          final localB = SecureKeyContainer.fromPrivateKeyHex('3' * 64);
-          final ownerB = localB.publicKeyHex;
-          await storage.storeIdentityKeyContainer(localB.npub, localB);
-          localB.dispose();
-          KeycastSession sessionFor(String owner, String label) =>
-              KeycastSession(
-                bunkerUrl: 'https://keycast.example.com',
-                accessToken: 'synthetic-access-$label',
-                expiresAt: DateTime.now().add(const Duration(hours: 1)),
-                userPubkey: owner,
-                refreshToken: 'synthetic-refresh-$label',
-                authorizationHandle: 'synthetic-handle-$label',
-              );
-          final sessionA = sessionFor(ownerA, 'A');
-          final sessionB = sessionFor(ownerB, 'B');
-          final outgoing = subject();
-          await outgoing.signInWithDivineOAuth(sessionA);
-          expect(outgoing.committedAccountActivationReceipt!.isCurrent, isTrue);
-          await store.archive(ownerA, throwOnFailure: true);
-          final archiveKey = 'keycast_session_$ownerA';
-          final archiveRaw = native[archiveKey];
-          expect(archiveRaw, isNotNull);
-          final authority = outgoing.captureAccountRollbackAuthority(
-            hostIsCurrent: () => true,
-          );
-          authority.retireForSwitch();
-          final failed = subject();
-          final failedKeys = SecureKeyContainer.fromPrivateKeyHex('4' * 64);
-          final failedOwner = failedKeys.publicKeyHex;
-          failedKeys.dispose();
-          await failed.prepareAccountSwitchActivation(
-            prefs,
-            ownerPubkey: failedOwner,
-            outgoingHostIsCurrent: () => true,
-          );
-          final rollbackTicket = await authority.beginRollback(
-            prefs,
-            failed.retireAccountSwitchActivation()!,
-          );
-          final coordinator = AccountActivationCoordinator.forPreferences(
-            prefs,
-          );
-          heldKey = slot;
-          holdNextPrimary = true;
-          writeEntered = Completer<void>();
-          resumeWrite = Completer<void>();
-          final oldChecked = expectLater(
-            coordinator.runGuardedStorage(
-              rollbackTicket,
-              () => store.restoreActiveKeys(
-                ownerA,
-                AuthenticationSource.divineOAuth,
-                ensureCurrent: () => coordinator.ensureCurrent(rollbackTicket),
+        test(
+          '$slot held outgoing restore followed by $outcome B readback',
+          () async {
+            const platform = FlutterSecureStorage();
+            final store = SignerSecureStore(platform);
+            final localA = await storage.importFromHex('2' * 64);
+            final ownerA = localA.publicKeyHex;
+            final localB = SecureKeyContainer.fromPrivateKeyHex('3' * 64);
+            final ownerB = localB.publicKeyHex;
+            await storage.storeIdentityKeyContainer(localB.npub, localB);
+            localB.dispose();
+            KeycastSession sessionFor(String owner, String label) =>
+                KeycastSession(
+                  bunkerUrl: 'https://keycast.example.com',
+                  accessToken: 'synthetic-access-$label',
+                  expiresAt: DateTime.now().add(const Duration(hours: 1)),
+                  userPubkey: owner,
+                  refreshToken: 'synthetic-refresh-$label',
+                  authorizationHandle: 'synthetic-handle-$label',
+                );
+            final sessionA = sessionFor(ownerA, 'A');
+            final sessionB = sessionFor(ownerB, 'B');
+            final outgoing = subject();
+            await outgoing.signInWithDivineOAuth(sessionA);
+            expect(
+              outgoing.committedAccountActivationReceipt!.isCurrent,
+              isTrue,
+            );
+            await store.archive(
+              ownerA,
+              AuthenticationSource.divineOAuth,
+              throwOnFailure: true,
+            );
+            final archiveKey = 'keycast_session_$ownerA';
+            final archiveRaw = native[archiveKey];
+            expect(archiveRaw, isNotNull);
+            final authority = outgoing.captureAccountRollbackAuthority(
+              hostIsCurrent: () => true,
+            );
+            authority.retireForSwitch();
+            final failed = subject();
+            final failedKeys = SecureKeyContainer.fromPrivateKeyHex('4' * 64);
+            final failedOwner = failedKeys.publicKeyHex;
+            failedKeys.dispose();
+            await failed.prepareAccountSwitchActivation(
+              prefs,
+              ownerPubkey: failedOwner,
+              outgoingHostIsCurrent: () => true,
+            );
+            final rollbackTicket = await authority.beginRollback(
+              prefs,
+              failed.retireAccountSwitchActivation()!,
+            );
+            final coordinator = AccountActivationCoordinator.forPreferences(
+              prefs,
+            );
+            heldKey = slot;
+            holdNextPrimary = true;
+            writeEntered = Completer<void>();
+            resumeWrite = Completer<void>();
+            final oldChecked = expectLater(
+              coordinator.runGuardedStorage(
+                rollbackTicket,
+                () => store.restoreActiveKeys(
+                  ownerA,
+                  AuthenticationSource.divineOAuth,
+                  ensureCurrent: () =>
+                      coordinator.ensureCurrent(rollbackTicket),
+                ),
               ),
-            ),
-            throwsA(isA<AccountActivationRetiredException>()),
-          );
-          final target = subject();
-          Future<void>? nextChecked;
-          var settled = false;
-          final valueB = slot == 'keycast_refresh_token'
-              ? sessionB.refreshToken!
-              : sessionB.authorizationHandle!;
-          final valueA = slot == 'keycast_refresh_token'
-              ? sessionA.refreshToken!
-              : sessionA.authorizationHandle!;
-          try {
-            await writeEntered!.future.timeout(const Duration(seconds: 5));
-            // Model the caller's real save before it hands the session to Auth.
-            // This bypasses Auth's queue and may be overwritten by held A I/O.
-            await sessionB.save(platform);
-            await platform.write(
-              key: 'keycast_refresh_token',
-              value: sessionB.refreshToken,
+              throwsA(isA<AccountActivationRetiredException>()),
             );
-            await platform.write(
-              key: 'keycast_auth_handle',
-              value: sessionB.authorizationHandle,
-            );
-            final nextBegun = coordinator.changes.first;
-            final next = target
-                .signInWithDivineOAuth(sessionB)
-                .whenComplete(() => settled = true);
-            nextChecked = expectLater(
-              next,
-              outcome == 'success'
-                  ? completes
-                  : throwsA(isA<UserDataCleanupException>()),
-            );
-            await nextBegun.timeout(const Duration(seconds: 5));
-            expect(settled, isFalse);
-            expect(target.committedAccountActivationReceipt, isNull);
-            expect(native[slot], valueB);
-            failedValue = valueB;
-            refusedKey = outcome == 'refused' ? slot : null;
-            lyingKey = outcome == 'mismatch' ? slot : null;
-          } finally {
-            resumeWrite!.complete();
-            await oldChecked;
-            if (nextChecked != null) {
-              await nextChecked;
+            final target = subject();
+            Future<void>? nextChecked;
+            var settled = false;
+            final valueB = slot == 'keycast_refresh_token'
+                ? sessionB.refreshToken!
+                : sessionB.authorizationHandle!;
+            final valueA = slot == 'keycast_refresh_token'
+                ? sessionA.refreshToken!
+                : sessionA.authorizationHandle!;
+            try {
+              await writeEntered!.future.timeout(const Duration(seconds: 5));
+              // The public activation captures B's intent before its native
+              // write waits for A. Session saves now share the storage queue.
+              final nextBegun = coordinator.changes.first;
+              final next = target
+                  .signInWithDivineOAuth(sessionB)
+                  .whenComplete(() => settled = true);
+              nextChecked = expectLater(
+                next,
+                outcome == 'success'
+                    ? completes
+                    : throwsA(isA<UserDataCleanupException>()),
+              );
+              await nextBegun.timeout(const Duration(seconds: 5));
+              expect(settled, isFalse);
+              expect(target.committedAccountActivationReceipt, isNull);
+              expect(native[slot], valueA);
+              failedValue = valueB;
+              refusedKey = outcome == 'refused' ? slot : null;
+              lyingKey = outcome == 'mismatch' ? slot : null;
+            } finally {
+              resumeWrite!.complete();
+              await oldChecked;
+              if (nextChecked != null) {
+                await nextChecked;
+              }
             }
-          }
-          expect(native[archiveKey], archiveRaw);
-          expect(jsonDecode(native['keycast_session']!)['user_pubkey'], ownerB);
-          expect(outgoing.committedAccountActivationReceipt, isNull);
-          expect(target.takeFreshAccountListCreationPermit(), isNull);
-          if (outcome == 'success') {
-            expect(native['keycast_refresh_token'], sessionB.refreshToken);
-            expect(native['keycast_auth_handle'], sessionB.authorizationHandle);
-            expect(target.currentPublicKeyHex, ownerB);
-            expect(target.committedAccountActivationReceipt!.isCurrent, isTrue);
-            expect(prefs.getString('current_user_pubkey_hex'), ownerB);
-            expect(coordinator.hasUnresolvedActivation, isFalse);
-          } else {
+            expect(native[archiveKey], archiveRaw);
             expect(
-              native[slot],
-              valueA,
-              reason: 'failed raw credential evidence is retained',
+              jsonDecode(native['keycast_session']!)['user_pubkey'],
+              ownerB,
             );
-            expect(target.authState, AuthState.unauthenticated);
-            expect(
-              target.lastFailureReason,
-              AuthFailureReason.accountCleanupFailed,
-            );
-            expect(target.committedAccountActivationReceipt, isNull);
-            expect(coordinator.hasUnresolvedActivation, isTrue);
-            expect(
-              prefs.getString(AccountActivationCoordinator.storageKey),
-              isNotNull,
-            );
-          }
-        });
+            expect(outgoing.committedAccountActivationReceipt, isNull);
+            expect(target.takeFreshAccountListCreationPermit(), isNull);
+            if (outcome == 'success') {
+              expect(native['keycast_refresh_token'], sessionB.refreshToken);
+              expect(
+                native['keycast_auth_handle'],
+                sessionB.authorizationHandle,
+              );
+              expect(target.currentPublicKeyHex, ownerB);
+              expect(
+                target.committedAccountActivationReceipt!.isCurrent,
+                isTrue,
+              );
+              expect(prefs.getString('current_user_pubkey_hex'), ownerB);
+              expect(coordinator.hasUnresolvedActivation, isFalse);
+            } else {
+              expect(
+                native[slot],
+                valueA,
+                reason: 'failed raw credential evidence is retained',
+              );
+              expect(target.authState, AuthState.unauthenticated);
+              expect(
+                target.lastFailureReason,
+                AuthFailureReason.accountCleanupFailed,
+              );
+              expect(target.committedAccountActivationReceipt, isNull);
+              expect(coordinator.hasUnresolvedActivation, isTrue);
+              expect(
+                prefs.getString(AccountActivationCoordinator.storageKey),
+                isNotNull,
+              );
+            }
+          },
+        );
       }
     }
   });

@@ -13,6 +13,7 @@ import 'package:openvine/config/bug_report_config.dart';
 import 'package:openvine/l10n/content_filter_reason_localizations.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/services/content_moderation_types.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
@@ -72,7 +73,7 @@ class ReportContentDialog extends ConsumerWidget {
     this.userPubkey,
     this.moderationKindLabel = 'Content Report',
     this.moderationEventLabel = 'Event',
-    this.reasons = ContentFilterReason.values,
+    List<ContentFilterReason>? reasons,
     this.additionalContext,
     this.addressableCoordinate,
     this.subject = ReportedSubject.content,
@@ -81,7 +82,11 @@ class ReportContentDialog extends ConsumerWidget {
     this.messageExcerpt,
     this.draggableController,
     this.scrollController,
-  }) {
+  }) : reasons =
+           reasons ??
+           (userPubkey != null
+               ? ContentFilterReason.values
+               : contentReportReasons) {
     final hasVideo = video != null;
     final hasContent = eventId != null && authorPubkey != null;
     final hasUser = userPubkey != null;
@@ -119,8 +124,9 @@ class ReportContentDialog extends ConsumerWidget {
   /// "Event", "Message ID"). Internal-only — not user-visible.
   final String moderationEventLabel;
 
-  /// The reasons offered, in display order. Every reason by default; a list
-  /// offers [listReportReasons].
+  /// The reasons offered, in display order. By default an account report
+  /// offers every reason and any other report offers [contentReportReasons];
+  /// a list offers [listReportReasons] and a badge [badgeReportReasons].
   final List<ContentFilterReason> reasons;
 
   /// Extra text for the report, such as a reported list's title.
@@ -217,7 +223,7 @@ class ReportContentDialog extends ConsumerWidget {
 
   /// Shows the bottom sheet for reporting a comment.
   ///
-  /// The same form, reasons, and note rules as every other report; only the
+  /// The same form, reasons, and note rules as a video report; only the
   /// heading and the moderation-DM labels name a comment.
   static Future<void> showForComment(
     BuildContext context, {
@@ -316,6 +322,36 @@ class ReportContentDialog extends ConsumerWidget {
         .whenComplete(controller.dispose);
   }
 
+  /// Shows the bottom sheet for reporting a badge definition.
+  static Future<void> showForBadge(
+    BuildContext context, {
+    required String eventId,
+    required String authorPubkey,
+    required String coordinate,
+    required String name,
+  }) {
+    final controller = DraggableScrollableController();
+    return context
+        .showVideoPausingVineBottomSheet<void>(
+          initialChildSize: 0.85,
+          maxChildSize: 0.95,
+          minChildSize: VineTheme.bottomSheetDismissFloor,
+          draggableController: controller,
+          buildScrollBody: (scrollController) => ReportContentDialog(
+            eventId: eventId,
+            authorPubkey: authorPubkey,
+            moderationKindLabel: 'Badge Report',
+            moderationEventLabel: 'Badge Event',
+            reasons: badgeReportReasons,
+            additionalContext: 'Reported badge: "$name" ($coordinate)',
+            addressableCoordinate: coordinate,
+            draggableController: controller,
+            scrollController: scrollController,
+          ),
+        )
+        .whenComplete(controller.dispose);
+  }
+
   /// What this report targets, derived from the mutually exclusive
   /// constructor shapes the `show*` factories use.
   ReportTarget get _target {
@@ -338,6 +374,21 @@ class ReportContentDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final target = _target;
+    final isVerifiedArchiveVideo =
+        !target.isUserReport && (video?.isVerifiedArchive ?? false);
+    final isClassicVineAccount =
+        isVerifiedArchiveVideo ||
+        ref.watch(
+          ogVinerCacheServiceProvider.select(
+            (service) => service.isOgViner(target.authorPubkey),
+          ),
+        );
+    final effectiveReasons = reportReasonsForAccount(
+      isClassicVineAccount: isClassicVineAccount,
+      reasons: reasons,
+    );
+
     return BlocProvider<ReportSubmissionCubit>(
       create: (_) => ReportSubmissionCubit(
         // Account-scoped dependencies are resolved late rather than watched
@@ -345,10 +396,10 @@ class ReportContentDialog extends ConsumerWidget {
         // switches use the current account's durable reporting queue.
         resolveContentReportingService: () =>
             ref.read(contentReportingServiceProvider.future),
-        target: _target,
+        target: target,
       ),
       child: _ReportContentView(
-        reasons: reasons,
+        reasons: effectiveReasons,
         subject: subject,
         isFromShareMenu: isFromShareMenu,
         isPrivate: !publishesPublicReport,
@@ -438,12 +489,24 @@ class _ReportContentViewState extends State<_ReportContentView> {
   /// Submission needs a reason; "Other" additionally needs details, but that
   /// stays a tap-time inline error so the reason for the block is explained.
   bool _canSubmit(bool isSubmitting) =>
-      _selectedReason != null && !isSubmitting;
+      _selectedReason != null &&
+      widget.reasons.contains(_selectedReason) &&
+      !isSubmitting;
 
   @override
   void initState() {
     super.initState();
     _detailsFocusNode.addListener(_onDetailsFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReportContentView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedReason != null && !widget.reasons.contains(_selectedReason)) {
+      _selectedReason = null;
+      _errorMessage = null;
+      _noteRequired = false;
+    }
   }
 
   /// The details field shows for every reason, so whichever way it takes
@@ -612,7 +675,7 @@ class _ReportContentViewState extends State<_ReportContentView> {
         ),
         // A failed submit's error rides the footer rather than the end of the
         // scroll content: with the submit action pinned, the user can submit
-        // from any scroll offset, and an error appended below eleven reason
+        // from any scroll offset, and an error appended below the reason
         // cards lands off-screen — the tap would look like it did nothing.
         // Other's missing note is the exception: its error sits in the note
         // box, which is scrolled into view instead (see
@@ -696,7 +759,7 @@ class _ReportContentViewState extends State<_ReportContentView> {
 
   Future<void> _submitReport(ReportSubmissionCubit cubit) async {
     final reason = _selectedReason;
-    if (reason == null) return;
+    if (reason == null || !widget.reasons.contains(reason)) return;
 
     // One reason serves this whole submit, captured before the first await
     // and handed to the cubit. The kind-1984 publish and the moderation DM

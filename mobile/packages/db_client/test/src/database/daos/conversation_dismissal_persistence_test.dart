@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:db_client/db_client.dart';
@@ -382,6 +383,27 @@ void main() {
       expect(row.isDismissed, isFalse);
       expect(row.isRead, isTrue);
       expect(row.lastReadTimestamp, 200);
+    });
+
+    test('watches the dismissed ids, with or without a stored row', () async {
+      final dao = database.conversationsDao;
+      final ids = StreamIterator(dao.watchDismissedIds(ownerPubkey: owner));
+      addTearDown(ids.cancel);
+      expect(await ids.moveNext(), isTrue);
+      expect(ids.current, isEmpty);
+
+      await dao.applySyncedDismissal(id, ownerPubkey: owner, dismissed: true);
+
+      expect(await ids.moveNext(), isTrue);
+      expect(ids.current, equals({id}));
+      expect(await dao.getConversation(id, ownerPubkey: owner), isNull);
+      expect(await dao.watchDismissedIds(ownerPubkey: peer).first, isEmpty);
+
+      await message('first');
+      await replay();
+
+      expect(await ids.moveNext(), isTrue);
+      expect(ids.current, isEmpty);
     });
 
     test('explicit Restore removes the retained marker', () async {

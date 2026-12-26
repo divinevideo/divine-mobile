@@ -632,12 +632,7 @@ void main() {
         await blocked.fetchPublicList(authorPubkey: _ownerA, listId: row.id),
         isNull,
       );
-      expect(await blocked.fetchPublicListsContainingVideo('f' * 64), isEmpty);
       expect(await blocked.streamPublicListsFromRelays().toList(), isEmpty);
-      expect(
-        await blocked.streamPublicListsContainingVideo('f' * 64).toList(),
-        isEmpty,
-      );
       verifyNever(() => clientA.subscribe(any()));
       verifyNever(
         () => clientA.subscribe(

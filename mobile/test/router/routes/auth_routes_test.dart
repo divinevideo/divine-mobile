@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/app_router.dart' show goRouterProvider;
 import 'package:openvine/router/auth_entry_redirect.dart';
+import 'package:openvine/router/providers/deep_link_listeners.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/router_guards.dart';
@@ -113,6 +115,25 @@ void main() {
     Widget build(String name, String location) =>
         routeNamed(name).builder!(context, _FakeGoRouterState(location));
 
+    testWidgets(
+      'only the exact ordinary guest entry opts welcome into Classics',
+      (tester) async {
+        await captureContext(tester);
+        for (final path in [
+          WelcomeScreen.guestEntryPath,
+          WelcomeScreen.path,
+          '/welcome?selectedPubkey=account',
+          '/welcome?guestClassics=1&from=link',
+        ]) {
+          final screen = routeNamed('welcome').builder!(
+            context,
+            _FakeGoRouterState(path),
+          ) as WelcomeScreen;
+          expect(screen.guestEntry, path == WelcomeScreen.guestEntryPath);
+        }
+      },
+    );
+
     group('registration', () {
       // The redirect gate compares these strings, so a typed route that
       // drifts from them changes who may reach the sign-in screens.
@@ -190,6 +211,44 @@ void main() {
         expect(NostrConnectScreen.path, equals('/nostr-connect'));
         expect(SecureAccountScreen.path, equals('/secure-account'));
         expect(EmailVerificationScreen.path, equals('/verify-email'));
+      });
+    });
+
+    group('Nostr sign-in', () {
+      testWidgets(
+        'opens the Nostr presentation on the existing sign-in route',
+        (
+          tester,
+        ) async {
+          await captureContext(tester);
+          final location = const LoginOptionsRouteData.nostr().location;
+          expect(location, '${RoutePaths.welcomeLoginOptions}?method=nostr');
+          final screen = build('login-options', location) as LoginOptionsScreen;
+          expect(screen.nostrOnly, isTrue);
+          expect(
+            authenticatedRedirectsFromAuthEntry(
+              location,
+              hasExpiredOAuthSession: false,
+              isAnonymous: true,
+            ),
+            isTrue,
+          );
+        },
+      );
+
+      testWidgets('keeps the full form for account recovery', (tester) async {
+        await captureContext(tester);
+        for (final query in [
+          'recovery=true',
+          'email=person%40example.com',
+          'error=Recover%20your%20account',
+        ]) {
+          final screen = build(
+            'login-options',
+            '${RoutePaths.welcomeLoginOptions}?method=nostr&$query',
+          ) as LoginOptionsScreen;
+          expect(screen.nostrOnly, isFalse, reason: query);
+        }
       });
     });
 
@@ -283,6 +342,12 @@ void main() {
         );
       });
 
+      test('recovery location carries intent without an email', () {
+        final location = const LoginOptionsRouteData(recovery: 'true').location;
+        expect(location, '/welcome/login-options?recovery=true');
+        expect(Uri.parse(location).queryParameters, isNot(contains('email')));
+      });
+
       test('an empty sign-in email still passes the anonymous gate', () {
         final typed = const LoginOptionsRouteData(email: '').location;
         final built = WelcomeScreen.loginOptionsPathWithRecovery(email: '');
@@ -374,11 +439,18 @@ void main() {
         );
       });
 
-      test('verify email matches the restore location for an email', () {
-        for (final email in ['u@x.com', 'a+b@x.com', 'a b@x.com']) {
+      test('verify email carries the same immutable identity as the restore helper', () {
+        for (final email in [
+          'record-one',
+          'record_two',
+          'record+with spaces',
+        ]) {
           expect(
-            EmailVerificationRouteData(email: email, restored: 'true').location,
-            equals(pendingEmailVerificationLocation(email: email)),
+            EmailVerificationRouteData(
+              attempt: email,
+              restored: 'true',
+            ).location,
+            equals(pendingEmailVerificationLocation(attemptId: email)),
             reason: email,
           );
         }
@@ -471,6 +543,36 @@ void main() {
                 'person@example.com',
               )
               .having((s) => s.initialError, 'initialError', 'Nope'),
+        );
+      });
+
+      testWidgets('recovery marker does not reconstruct an email prefill', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        final screen = build(
+          'login-options',
+          '/welcome/login-options?recovery=true',
+        );
+        expect(
+          screen,
+          isA<LoginOptionsScreen>()
+              .having((s) => s.initialEmail, 'initialEmail', isNull)
+              .having((s) => s.initialError, 'initialError', isNull),
+        );
+      });
+
+      testWidgets('sign in tolerates an unrecognized recovery marker', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        expect(
+          build('login-options', '/welcome/login-options?recovery=1'),
+          isA<LoginOptionsScreen>().having(
+            (s) => s.initialEmail,
+            'initialEmail',
+            isNull,
+          ),
         );
       });
 
@@ -740,6 +842,66 @@ void main() {
           isA<ResetPasswordScreen>()
               .having((s) => s.token, 'token', 'T')
               .having((s) => s.email, 'email', 'u@x.com'),
+        );
+      });
+    });
+
+    group('email verification link', () {
+      Future<GoRouter> pumpRouter(
+        WidgetTester tester,
+        String initialLocation,
+      ) async {
+        final router = GoRouter(
+          initialLocation: initialLocation,
+          routes: _stubbed(authRoutes()),
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              analyticsServiceProvider.overrideWithValue(analytics),
+              goRouterProvider.overrideWithValue(router),
+            ],
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return router;
+      }
+
+      // Beyond the listener's own test: the real route table decodes the
+      // listener's location back into one token, with no polling codes.
+      testWidgets('the listener delivers a token carrying & as one token', (
+        tester,
+      ) async {
+        final router = await pumpRouter(tester, WelcomeScreen.path);
+        final listener = ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp)),
+        ).read(emailVerificationListenerProvider);
+
+        await listener.handleUri(
+          Uri.parse(
+            'https://login.divine.video/verify-email'
+            '?token=abc%26deviceCode%3Ddc%26verifier%3Dvf',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          equals(EmailVerificationScreen.path),
+        );
+        expect(
+          _selected,
+          isA<EmailVerificationScreen>()
+              .having((s) => s.token, 'token', 'abc&deviceCode=dc&verifier=vf')
+              .having((s) => s.deviceCode, 'deviceCode', isNull)
+              .having((s) => s.isPollingMode, 'isPollingMode', isFalse),
         );
       });
     });

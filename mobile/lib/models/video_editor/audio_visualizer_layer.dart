@@ -10,12 +10,11 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/layer_blend_mode.dart';
 import 'package:openvine/extensions/layer_keyframes.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle;
 
 /// The meta key that names what kind of widget layer a layer is.
 const String audioVisualizerLayerKindKey = 'kind';
@@ -23,7 +22,7 @@ const String audioVisualizerLayerKindKey = 'kind';
 /// The [audioVisualizerLayerKindKey] value of an audio visualizer layer.
 const String audioVisualizerLayerKind = 'divine.audioVisualizer';
 
-/// The meta key of the visualizer's [AudioVisualizerStyle], by name.
+/// The meta key of the visualizer's [AudioVisualizerLook], by name.
 const String audioVisualizerLayerStyleKey = 'style';
 
 /// The meta key of the visualizer's color, as an ARGB integer.
@@ -40,14 +39,14 @@ const String audioVisualizerLayerReactionKey = 'reaction';
 /// own width.
 const String audioVisualizerLayerBarFillKey = 'barFill';
 
-/// What an audio visualizer layer draws: bars or a wave in one color, moving
+/// What an audio visualizer layer draws: bars or a shape in one color, moving
 /// with everything that plays in the video.
 ///
 /// Stored in both meta slots of its `WidgetLayer`, like a detached clip, so it
 /// survives undo, drafts and the re-import of a draft.
 class AudioVisualizerLayerData extends Equatable {
   const AudioVisualizerLayerData({
-    this.style = AudioVisualizerStyle.bars,
+    this.style = AudioVisualizerLook.bars,
     this.color = VideoEditorConstants.audioVisualizerDefaultColor,
     this.bands,
     this.reaction = VideoEditorConstants.audioVisualizerDefaultReaction,
@@ -55,26 +54,27 @@ class AudioVisualizerLayerData extends Equatable {
   });
 
   /// How the visualizer draws the sound.
-  final AudioVisualizerStyle style;
+  final AudioVisualizerLook style;
 
   /// The color it draws in.
   final Color color;
 
-  /// How many frequency bands it shows, or `null` for its style's own
-  /// number, [VideoEditorConstants.audioVisualizerBandCount].
+  /// How many frequency bands it shows, or moments of the sound when its
+  /// style shows a timeline, or `null` for its style's own number,
+  /// [VideoEditorConstants.audioVisualizerBandCount].
   final int? bands;
 
   /// How lively it reacts to the sound, from 0 (calm) to 1 (lively); see
-  /// `audioVisualizerLevels`.
+  /// [audioVisualizerLevels] and [audioTimelineLevels].
   final double reaction;
 
   /// How much of its share a bar fills, or `null` for the style's own
-  /// width, [VideoEditorConstants.audioVisualizerDefaultBarFill]. The wave
-  /// has no bars and ignores it.
+  /// width, [VideoEditorConstants.audioVisualizerDefaultBarFill]. A style
+  /// without bars ignores it.
   final double? barFill;
 
-  /// How many frequency bands the visualizer shows: [bands], or its style's
-  /// own number, within what the sound is measured in.
+  /// How many frequency bands or moments the visualizer shows: [bands], or
+  /// its style's own number, within what the sound is measured in.
   int get bandCount =>
       (bands ?? VideoEditorConstants.audioVisualizerBandCount(style)).clamp(
         VideoEditorConstants.audioVisualizerMinBandCount,
@@ -90,19 +90,31 @@ class AudioVisualizerLayerData extends Equatable {
   /// `bandEnergies` (none rests it). The editor, the sheet preview and the
   /// export all draw through it, so they show the same shapes. [color]
   /// replaces [AudioVisualizerLayerData.color], as the export's does to carry
-  /// the layer's opacity.
+  /// the layer's opacity. Its levels are measured against the loudest moment
+  /// within the first [loudestWithin] rows, or all of them; the editor's
+  /// preview reads the sound past where the export stops and passes the rows
+  /// before it, so it draws them as the export does.
   pve.LayerAudioVisualizer visualizerFor(
     Float32List energies, {
     Color? color,
+    int? loudestWithin,
   }) => pve.LayerAudioVisualizer(
-    style: style,
+    style: style.painted,
     color: color ?? this.color,
     bandCount: bandCount,
-    levels: audioVisualizerLevels(
-      energies,
-      bandCount: bandCount,
-      reaction: reaction,
-    ),
+    levels: style.showsTimeline
+        ? audioTimelineLevels(
+            energies,
+            barCount: bandCount,
+            reaction: reaction,
+            loudestWithin: loudestWithin,
+          )
+        : audioVisualizerLevels(
+            energies,
+            bandCount: bandCount,
+            reaction: reaction,
+            loudestWithin: loudestWithin,
+          ),
     framesPerSecond: audioBandFrameRate.toDouble(),
     barFill: effectiveBarFill,
   );
@@ -123,7 +135,7 @@ class AudioVisualizerLayerData extends Equatable {
 
   /// This visualizer with what is given changed.
   AudioVisualizerLayerData copyWith({
-    AudioVisualizerStyle? style,
+    AudioVisualizerLook? style,
     Color? color,
     int? bands,
     double? reaction,
@@ -161,9 +173,9 @@ class AudioVisualizerLayerData extends Equatable {
     final reaction = meta[audioVisualizerLayerReactionKey];
     final barFill = meta[audioVisualizerLayerBarFillKey];
     return AudioVisualizerLayerData(
-      style: AudioVisualizerStyle.values.firstWhere(
+      style: AudioVisualizerLook.values.firstWhere(
         (style) => style.name == styleName,
-        orElse: () => AudioVisualizerStyle.bars,
+        orElse: () => AudioVisualizerLook.bars,
       ),
       color: color is int
           ? colorFromArgb32(color)

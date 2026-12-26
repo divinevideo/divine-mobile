@@ -1,7 +1,9 @@
 // ABOUTME: Regression coverage for the inbox preview after a delete for
-// ABOUTME: everyone. Once a relay confirms the retraction, the conversation
-// ABOUTME: row shows the newest message that is still in the thread.
+// ABOUTME: everyone. From the moment the delete starts the conversation row
+// ABOUTME: shows the newest message still in the thread, in a note to self
+// ABOUTME: too, and the deleted one again only if the delete fails.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
@@ -35,20 +37,16 @@ class _InstrumentedDirectMessagesDao extends DirectMessagesDao {
   int refusedReads = 0;
 
   @override
-  Future<List<DirectMessageRow>> getMessagesForConversation(
+  Future<DirectMessageRow?> latestPreviewedMessage(
     String conversationId, {
-    int? limit,
-    int? offset,
     String? ownerPubkey,
   }) async {
     if (failNewestMessageRead) {
       refusedReads++;
       throw StateError('injected newest-message read failure');
     }
-    return super.getMessagesForConversation(
+    return super.latestPreviewedMessage(
       conversationId,
-      limit: limit,
-      offset: offset,
       ownerPubkey: ownerPubkey,
     );
   }
@@ -127,6 +125,9 @@ void main() {
     /// Whether a relay confirms each deletion wrap. Tests flip it.
     late bool relayConfirms;
 
+    /// Holds each deletion wrap's publish until completed, when set.
+    Completer<void>? publishGate;
+
     setUpAll(() {
       registerFallbackValue(_FakeEvent());
       // queryEventsDetailed takes a `Duration timeout`.
@@ -140,6 +141,7 @@ void main() {
       nostrClient = _MockNostrClient();
       messageService = _MockMessageService();
       relayConfirms = true;
+      publishGate = null;
 
       // The relays answer and nobody advertises a kind-10050, so a wrap the
       // default pool confirms is scored as delivered rather than downgraded
@@ -211,6 +213,7 @@ void main() {
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
         ),
       ).thenAnswer((invocation) async {
+        await publishGate?.future;
         if (!relayConfirms) {
           return const NIP17SendResult.failure('no relay confirmed the wrap');
         }
@@ -315,6 +318,34 @@ void main() {
       );
     });
 
+    // Nobody else is in a note to self, so the retraction goes to the
+    // sender: their other devices hold the message too.
+    test('is cleared once a note to self loses its only message', () async {
+      const noteToSelf = [_owner, _owner];
+      await seed(_fromOwner, participants: noteToSelf);
+
+      await deleteForEveryone(_fromOwner.id);
+
+      verify(
+        () => messageService.sendRumor(
+          rumorEvent: any(named: 'rumorEvent'),
+          recipientPubkey: _owner,
+          targetRelays: any(named: 'targetRelays'),
+          selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+          awaitRecipientOk: any(named: 'awaitRecipientOk'),
+          selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+          recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
+          selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
+          onSelfWrapDue: any(named: 'onSelfWrapDue'),
+        ),
+      ).called(1);
+      expect(await retractionStatus(_fromOwner.id), equals(_deletionSent));
+      expect(
+        await inboxPreview(participants: noteToSelf),
+        equals(_noPreview),
+      );
+    });
+
     test('is cleared once the only message is confirmed deleted', () async {
       await seed(_fromOwner);
 
@@ -358,10 +389,10 @@ void main() {
         );
         expect(
           await inboxPreview(),
-          equals(_previewOf(_fromOwner)),
+          equals(_previewOf(_fromPeer)),
           reason:
-              'an unconfirmed retraction is still shown in the thread, so it '
-              'is still the newest message',
+              'the thread folds a pending retraction away, so the inbox row '
+              'stops quoting it at once',
         );
 
         relayConfirms = true;
@@ -371,6 +402,60 @@ void main() {
 
         expect(outcome, equals(DmMessageDeletionOutcome.sent));
         expect(await inboxPreview(), equals(_previewOf(_fromPeer)));
+      },
+    );
+
+    test('shows the message again once its retries run out', () async {
+      await seed(_fromPeer);
+      await seed(_fromOwner);
+      relayConfirms = false;
+      await deleteForEveryone(_fromOwner.id);
+      expect(await inboxPreview(), equals(_previewOf(_fromPeer)));
+
+      await repository.markMessageDeletionUnconfirmed(rumorId: _fromOwner.id);
+
+      expect(
+        await retractionStatus(_fromOwner.id),
+        equals(DirectMessagesDao.deletionUnconfirmed),
+      );
+      expect(
+        await inboxPreview(),
+        equals(_previewOf(_fromOwner)),
+        reason:
+            'the thread shows the message again with its warning, so the '
+            'inbox row quotes it again',
+      );
+    });
+
+    test(
+      'drops the message again while the sender tries again, and brings it '
+      'back when that fails too',
+      () async {
+        await seed(_fromPeer);
+        await seed(_fromOwner);
+        relayConfirms = false;
+        await deleteForEveryone(_fromOwner.id);
+        await repository.markMessageDeletionUnconfirmed(rumorId: _fromOwner.id);
+        expect(await inboxPreview(), equals(_previewOf(_fromOwner)));
+
+        final gate = publishGate = Completer<void>();
+        final retry = repository.retryMessageDeletion(rumorId: _fromOwner.id);
+        await pumpEventQueue();
+
+        expect(
+          await retractionStatus(_fromOwner.id),
+          equals(DirectMessagesDao.deletionPending),
+        );
+        expect(await inboxPreview(), equals(_previewOf(_fromPeer)));
+
+        gate.complete();
+        expect(await retry, equals(DmMessageDeletionOutcome.unconfirmed));
+
+        expect(
+          await retractionStatus(_fromOwner.id),
+          equals(DirectMessagesDao.deletionUnconfirmed),
+        );
+        expect(await inboxPreview(), equals(_previewOf(_fromOwner)));
       },
     );
 

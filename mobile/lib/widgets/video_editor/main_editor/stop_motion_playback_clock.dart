@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:openvine/utils/video_editor_playhead.dart';
+import 'package:openvine/widgets/video_editor/main_editor/playhead_step_scheduler.dart';
 
 /// Follows the clock's play time into the sounds scheduled against it.
 ///
@@ -17,23 +18,20 @@ typedef StopMotionAudioSync = void Function(
 
 /// Drives playback of a frames-only stop-motion clip.
 ///
-/// Such a clip has no mp4, so no native player is ever created — a [Ticker]
+/// Such a clip has no mp4, so no native player is ever created — this clock
 /// advances the playhead instead, looping over [totalDuration], so the same
 /// play/pause + scrub controls that drive video also drive stop-motion.
 ///
-/// Two consumers follow the clock at different cadences:
-///
-///  * frame rate — [onPlayTime] (timed layers) and [onAudioSync] (the audio
-///    engine needs every wrap / window transition);
-///  * throttled to [emitInterval] — [onPositionChanged], because the timeline
-///    animates between updates and a frame-rate stream would only flood the
-///    bloc. A wrap back to the start always passes so the loop reset is never
-///    swallowed.
+/// It steps once per frame of the editor's 30 fps grid, the frames the export
+/// shows, and only then: every step redraws the whole editor, so stepping on
+/// every display refresh drew up to 120 frames a second (#11766). Each step
+/// moves the timed layers ([onPlayTime]), the sounds ([onAudioSync]) and the
+/// timeline ([onPositionChanged]) together.
 ///
 /// [onAdvancingChanged] and [onPlayingChanged] bracket every [play] / [pause]
 /// so the owner's notifiers are written in the order its consumers expect.
 class StopMotionPlaybackClock {
-  /// Creates a clock ticking on [vsync].
+  /// Creates a clock stepping on frames of [vsync].
   ///
   /// [totalDuration] is read on every play / seek / tick rather than captured,
   /// because frame holds change the loop length mid-session.
@@ -43,7 +41,6 @@ class StopMotionPlaybackClock {
   StopMotionPlaybackClock({
     required TickerProvider vsync,
     required this.totalDuration,
-    required this.emitInterval,
     required this.onAdvancingChanged,
     required this.onPlayTime,
     required this.onAudioSync,
@@ -51,42 +48,41 @@ class StopMotionPlaybackClock {
     required this.onPositionChanged,
     required this.onPlayingChanged,
     Stopwatch Function() createStopwatch = Stopwatch.new,
-  }) : _vsync = vsync,
-       _stopwatch = createStopwatch();
+  }) : _stopwatch = createStopwatch() {
+    _steps = PlayheadStepScheduler(vsync: vsync, onStep: _onStep);
+  }
 
   /// Wall-clock length of the stop-motion loop.
   final ValueGetter<Duration> totalDuration;
 
-  /// Minimum advance between two [onPositionChanged] emits.
-  final Duration emitInterval;
-
   /// Whether this clock is advancing the playhead.
   final ValueChanged<bool> onAdvancingChanged;
 
-  /// The play time timed layers follow, at frame rate.
+  /// The play time timed layers follow: where [play] or [seek] puts the
+  /// clock, then the start of each frame of the grid it reaches.
   final ValueChanged<Duration> onPlayTime;
 
-  /// The play time the audio engine follows, at frame rate.
+  /// The play time the audio engine follows, once a frame.
+  ///
+  /// The clock's own time rather than the frame's start: a sound started
+  /// from the frame's start would begin up to a frame behind the clock.
   final StopMotionAudioSync onAudioSync;
 
   /// Pauses every scheduled sound.
   final VoidCallback onAudioPause;
 
-  /// The throttled playhead position for the timeline.
+  /// The playhead position for the timeline: where [play] or [seek] puts the
+  /// clock, then the start of each frame of the grid it reaches.
   final ValueChanged<Duration> onPositionChanged;
 
   /// Playback started ([play]) or stopped ([pause]).
   final ValueChanged<bool> onPlayingChanged;
 
-  final TickerProvider _vsync;
   final Stopwatch _stopwatch;
-  Ticker? _ticker;
+  late final PlayheadStepScheduler _steps;
 
   /// Position the clock resumes from; re-anchored on play / seek.
   Duration _anchor = Duration.zero;
-
-  /// Last position pushed through [onPositionChanged], for throttling.
-  Duration _lastEmit = Duration.zero;
 
   /// Whether the clock is running.
   bool get isPlaying => _stopwatch.isRunning;
@@ -98,14 +94,10 @@ class StopMotionPlaybackClock {
     if (total <= Duration.zero) return;
 
     _anchor = from >= total ? Duration.zero : from;
-    _lastEmit = _anchor;
     _stopwatch
       ..reset()
       ..start();
-    // Ticker.start() asserts the ticker is idle; re-anchoring while already
-    // playing (e.g. external unpause) must not double-start it.
-    final ticker = _ticker ??= _vsync.createTicker(_onTick);
-    if (!ticker.isActive) ticker.start();
+    _scheduleNextStep(total);
     onAdvancingChanged(true);
 
     onPlayTime(_anchor);
@@ -120,7 +112,7 @@ class StopMotionPlaybackClock {
   /// Stops the clock where it is. Safe to call when already paused.
   void pause() {
     _stopwatch.stop();
-    if (_ticker?.isActive ?? false) _ticker!.stop();
+    _steps.cancel();
     onAdvancingChanged(false);
     onAudioPause();
     onPlayingChanged(false);
@@ -140,24 +132,21 @@ class StopMotionPlaybackClock {
           );
 
     _anchor = clamped;
-    _lastEmit = clamped;
     if (_stopwatch.isRunning) {
       _stopwatch
         ..reset()
         ..start();
+      _scheduleNextStep(total);
     }
     onPlayTime(clamped);
     onAudioSync(clamped, isPlaying: _stopwatch.isRunning, isSeek: true);
     onPositionChanged(clamped);
   }
 
-  /// Releases the ticker. The instance cannot be reused afterwards.
-  void dispose() {
-    _ticker?.dispose();
-    _ticker = null;
-  }
+  /// Releases the step scheduler. The instance cannot be reused afterwards.
+  void dispose() => _steps.dispose();
 
-  void _onTick(Duration _) {
+  void _onStep() {
     final total = totalDuration();
     if (total <= Duration.zero) {
       pause();
@@ -169,20 +158,27 @@ class StopMotionPlaybackClock {
       elapsed: _stopwatch.elapsed,
       total: total,
     );
+    final frame = playheadFrameStart(looped);
 
-    // Frame-rate consumers first, so a wrap reaches the audio engine even
-    // when the throttled emit below swallows it.
-    onPlayTime(looped);
+    onPlayTime(frame);
     onAudioSync(looped, isPlaying: true, isSeek: false);
+    onPositionChanged(frame);
+    _scheduleNextStep(total);
+  }
 
-    if (!playheadEmitDue(
-      last: _lastEmit,
-      next: looped,
-      interval: emitInterval,
-    )) {
-      return;
-    }
-    _lastEmit = looped;
-    onPositionChanged(looped);
+  /// Schedules the step at the next frame of the grid, or at the loop's end
+  /// when that comes first.
+  void _scheduleNextStep(Duration total) {
+    _steps.scheduleIn(
+      playheadStepDelay(
+        position: stopMotionLoopPosition(
+          anchor: _anchor,
+          elapsed: _stopwatch.elapsed,
+          total: total,
+        ),
+        end: total,
+        speed: 1,
+      ),
+    );
   }
 }

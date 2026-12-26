@@ -3,11 +3,16 @@
 
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
+        DeviceGravity,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
         PhotoCaptureResult,
+        RemoteRecordTrigger,
         SecondaryCameraState,
         VideoRecordingResult;
 import 'package:flutter/foundation.dart';
@@ -104,10 +109,11 @@ abstract class CameraService {
   /// Sets the zoom level.
   ///
   /// Returns the zoom level the camera actually applied, or null on
-  /// failure. The applied zoom can be lower than [value] when the OS
+  /// failure. The applied zoom can differ from [value] when the OS
   /// restricts the available zoom range at runtime (iOS clamps such
-  /// requests silently); [minZoomLevel] / [maxZoomLevel] reflect the
-  /// refreshed range after the call.
+  /// requests silently), or when the Android lens in use cannot show it;
+  /// [minZoomLevel] / [maxZoomLevel] reflect the refreshed range after the
+  /// call.
   Future<double?> setZoomLevel(double value);
 
   /// Switches between front and back camera. Returns true if successful.
@@ -115,6 +121,16 @@ abstract class CameraService {
 
   /// Sets the video stabilization mode. Returns true if applied.
   Future<bool> setVideoStabilizationMode(DivineVideoStabilizationMode mode);
+
+  /// Applies exposure compensation, the exposure, focus and white balance
+  /// locks, and the white balance mode. The camera clamps what it cannot do,
+  /// so read the applied values from [pictureSettings]. Returns true if
+  /// applied.
+  Future<bool> setPictureSettings(CameraPictureSettings settings);
+
+  /// Reads [pictureSettings] and [pictureCapabilities] from the camera in use
+  /// again: a zoom that changes lens can bind another camera unreported.
+  Future<void> refreshPictureSettings();
 
   /// Switches to a specific camera lens. Returns true if successful.
   Future<bool> setLens(DivineCameraLens lens);
@@ -199,6 +215,15 @@ abstract class CameraService {
   /// Whether the active camera supports video stabilization beyond off.
   bool get isVideoStabilizationSupported;
 
+  /// The exposure, lock and white balance values the camera applies.
+  ///
+  /// A tap to focus releases the focus and exposure locks, and a flip
+  /// between front and back puts every value back to auto.
+  CameraPictureSettings get pictureSettings;
+
+  /// Which picture settings the active camera supports.
+  CameraPictureCapabilities get pictureCapabilities;
+
   /// Metadata for the currently active camera lens.
   /// Returns null if metadata is not available.
   CameraLensMetadata? get currentLensMetadata;
@@ -233,7 +258,7 @@ abstract class CameraService {
   ///
   /// This is called when the user presses a volume button or Bluetooth
   /// remote while remote record control is enabled.
-  void setOnRemoteRecordTrigger(void Function()? callback);
+  void setOnRemoteRecordTrigger(void Function(RemoteRecordTrigger)? callback);
 }
 
 /// A camera service that can record with its front and back camera at once.
@@ -258,4 +283,62 @@ abstract interface class DualCameraCapture {
   /// Hands over the second camera's file of the take the last stop or
   /// auto-stop returned, once. Null for a single-camera take.
   VideoRecordingResult? takeSecondaryRecording();
+}
+
+/// A camera service that can record slow motion.
+///
+/// Optional, like [DualCameraCapture]: a service without it records at 30
+/// fps only.
+abstract interface class SlowMotionCapture {
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  List<int> get slowMotionFrameRates;
+
+  /// The frame rate slow motion records at, or null when it is off.
+  ///
+  /// A take recorded meanwhile has no sound and is saved slowed to 30 fps,
+  /// so it plays `slowMotionFrameRate / 30` times slower.
+  int? get slowMotionFrameRate;
+
+  /// Turns slow motion on at [frameRate], or off when it is null. Returns
+  /// true when the requested state is in effect.
+  Future<bool> setSlowMotionFrameRate(int? frameRate);
+}
+
+/// A camera service that reads the device's motion sensors for the
+/// viewfinder level.
+///
+/// Optional, like [DualCameraCapture]: a service without it shows no level.
+abstract interface class CameraLevelSensor {
+  /// Whether the device has the motion sensors [gravityUpdates] reads.
+  bool get isLevelSupported;
+
+  /// The direction of gravity relative to the screen, about 30 times a
+  /// second while listened to.
+  Stream<DeviceGravity> get gravityUpdates;
+}
+
+/// A camera service whose cameras can brighten dark scenes on their own.
+///
+/// Optional, like [DualCameraCapture]. Which camera can boost shows in
+/// [CameraPictureCapabilities.isLowLightBoostSupported].
+abstract interface class LowLightBoostControl {
+  /// Turns the low-light boost on or off. The camera keeps the choice for
+  /// every later lens, and a lens that cannot boost ignores it. Returns
+  /// true when the camera took the choice.
+  Future<bool> setLowLightBoostEnabled({required bool enabled});
+}
+
+/// A camera service that can record from a microphone the user chose.
+///
+/// Optional, like [DualCameraCapture]: a service without it records from
+/// the microphone the platform picks.
+abstract interface class AudioInputSelection {
+  /// The microphones connected right now that the camera can record from.
+  Future<List<CameraAudioInput>> getAudioInputs();
+
+  /// Records from the microphone with [id] from [getAudioInputs], or lets
+  /// the platform pick again with `null`. The camera keeps the choice until
+  /// it is initialized again. Returns true when the camera took it.
+  Future<bool> setAudioInput(String? id);
 }

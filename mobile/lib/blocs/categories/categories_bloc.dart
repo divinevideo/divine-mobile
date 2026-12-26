@@ -30,12 +30,14 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     on<CategoryVideosSortChanged>(_onSortChanged);
     on<CategoryDeselected>(_onDeselected);
     on<CategoriesBlocklistChanged>(_onBlocklistChanged);
+    on<CategoriesContentPreferencesChanged>(_onContentPreferencesChanged);
   }
 
   final CategoriesRepository _categoriesRepository;
   final ContentBlocklistRepository? _blocklistRepository;
   final String? currentUserPubkey;
 
+  static const _maxRecommendationPagesPerLoad = 3;
   int _selectionVersion = 0;
 
   Future<void> _onLoadRequested(
@@ -92,6 +94,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         hasMoreVideos: !keepVideos || state.hasMoreVideos,
         isLoadingMore: false,
         isRefreshingVideos: keepVideos,
+        clearRecommendationCursor: !keepVideos,
       ),
     );
     await _loadVideosForSelection(
@@ -110,8 +113,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         !state.hasMoreVideos ||
         state.isLoadingMore ||
         state.isRefreshingVideos ||
-        state.videosStatus != CategoriesVideosStatus.loaded ||
-        state.sortOrder == 'forYou') {
+        state.videosStatus != CategoriesVideosStatus.loaded) {
       return;
     }
 
@@ -121,15 +123,20 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     emit(state.copyWith(isLoadingMore: true));
 
     try {
-      final lastVideo = state.videos.lastOrNull;
-      final before = lastVideo?.createdAt;
-
-      final page = await _categoriesRepository.getVideosForCategory(
-        category: category.name,
-        before: before,
-        sort: _apiSortFor(sortOrder),
-        platform: _platformFor(sortOrder),
-      );
+      final isRanked = sortOrder == 'forYou';
+      final page = isRanked
+          ? await _loadRecommendedVideos(
+              category,
+              cursor: state.recommendationCursor,
+              existingVideos: state.videos,
+              isCurrent: () => version == _selectionVersion && !emit.isDone,
+            )
+          : await _categoriesRepository.getVideosForCategory(
+              category: category.name,
+              before: state.videos.lastOrNull?.createdAt,
+              sort: _apiSortFor(sortOrder),
+              platform: _platformFor(sortOrder),
+            );
 
       if (version != _selectionVersion || emit.isDone) return;
 
@@ -144,6 +151,8 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
           videos: [...state.videos, ...uniqueNew],
           hasMoreVideos: page.hasMore,
           isLoadingMore: false,
+          recommendationCursor: isRanked ? page.nextCursor : null,
+          clearRecommendationCursor: isRanked && page.nextCursor == null,
         ),
       );
     } catch (error, stackTrace) {
@@ -171,6 +180,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         hasMoreVideos: true,
         isLoadingMore: false,
         isRefreshingVideos: false,
+        clearRecommendationCursor: true,
       ),
     );
     await _loadVideosForSelection(
@@ -191,6 +201,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         clearSelectedCategory: true,
         videosStatus: CategoriesVideosStatus.initial,
         videos: const [],
+        clearRecommendationCursor: true,
       ),
     );
   }
@@ -203,10 +214,14 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
   }) async {
     try {
       if (sortOrder == 'forYou') {
-        final recommendedVideos = await _loadRecommendedVideos(category);
+        final page = await _loadRecommendedVideos(
+          category,
+          isCurrent: () => version == _selectionVersion && !emit.isDone,
+        );
         if (version != _selectionVersion || emit.isDone) return;
-        final videos = recommendedVideos.isNotEmpty
-            ? recommendedVideos
+        final ranked = page.videos.isNotEmpty;
+        final videos = ranked
+            ? page.videos
             : (await _categoriesRepository.getVideosForCategory(
                 category: category.name,
               )).videos;
@@ -215,8 +230,10 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
           state.copyWith(
             videosStatus: CategoriesVideosStatus.loaded,
             videos: _filterCurrentBlocks(videos),
-            hasMoreVideos: false,
+            hasMoreVideos: page.hasMore,
             isRefreshingVideos: false,
+            recommendationCursor: page.nextCursor,
+            clearRecommendationCursor: page.nextCursor == null,
           ),
         );
         return;
@@ -277,17 +294,52 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         videos;
   }
 
-  Future<List<VideoEvent>> _loadRecommendedVideos(
-    VideoCategory category,
-  ) async {
+  Future<CategoryVideosPage> _loadRecommendedVideos(
+    VideoCategory category, {
+    required bool Function() isCurrent,
+    String? cursor,
+    List<VideoEvent> existingVideos = const [],
+  }) async {
+    const exhausted = CategoryVideosPage(videos: [], hasMore: false);
     final pubkey = currentUserPubkey;
-    if (pubkey == null || pubkey.isEmpty) {
-      return const [];
-    }
+    if (pubkey == null || pubkey.isEmpty) return exhausted;
 
-    return _categoriesRepository.getRecommendedVideos(
-      pubkey: pubkey,
-      category: category.name,
+    final existingKeys = existingVideos
+        .map((video) => video.feedDedupKey)
+        .toSet();
+    var nextCursor = cursor;
+    final requestedCursors = <String?>{};
+    // A skipped page cannot advance the player and trigger another load.
+    // Follow a few cursors now and leave further pages for the next swipe.
+    for (var i = 0; i < _maxRecommendationPagesPerLoad; i++) {
+      requestedCursors.add(nextCursor);
+      final page = await _categoriesRepository.getRecommendedVideos(
+        pubkey: pubkey,
+        category: category.name,
+        cursor: nextCursor,
+      );
+      if (!isCurrent()) return exhausted;
+      final videos = _filterCurrentBlocks(page.videos)
+          .where((video) => !existingKeys.contains(video.feedDedupKey))
+          .toList();
+      nextCursor = page.nextCursor;
+      final hasMore =
+          page.hasMore &&
+          nextCursor != null &&
+          nextCursor.isNotEmpty &&
+          !requestedCursors.contains(nextCursor);
+      if (videos.isNotEmpty || !hasMore) {
+        return CategoryVideosPage(
+          videos: videos,
+          hasMore: hasMore,
+          nextCursor: hasMore ? nextCursor : null,
+        );
+      }
+    }
+    return CategoryVideosPage(
+      videos: const [],
+      hasMore: true,
+      nextCursor: nextCursor,
     );
   }
 
@@ -314,6 +366,22 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     if (filtered.length != state.videos.length) {
       emit(state.copyWith(videos: filtered));
     }
+  }
+
+  /// Drops what the new preferences hide right away, so it goes even when the
+  /// reload fails, then reloads for what they now allow.
+  Future<void> _onContentPreferencesChanged(
+    CategoriesContentPreferencesChanged event,
+    Emitter<CategoriesState> emit,
+  ) async {
+    final category = state.selectedCategory;
+    if (category == null) return;
+    emit(
+      state.copyWith(
+        videos: _categoriesRepository.applyViewerFilters(state.videos),
+      ),
+    );
+    await _onCategorySelected(CategorySelected(category), emit);
   }
 
   String _apiSortFor(String sortOrder) {

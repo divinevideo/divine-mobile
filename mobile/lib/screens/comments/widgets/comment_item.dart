@@ -20,6 +20,7 @@ import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
@@ -28,6 +29,7 @@ import 'package:openvine/screens/comments/comment_synthetic_video_event.dart';
 import 'package:openvine/screens/comments/widgets/comment_options_modal.dart';
 import 'package:openvine/screens/comments/widgets/pending_video_reply_tile.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
@@ -114,6 +116,10 @@ class _CommentItemState extends ConsumerState<CommentItem> {
     // through VideoCommentPlayer — it renders as a pending tile instead
     // (#5862).
     final pendingDraftId = draftIdFromPendingVideoReplyId(widget.comment.id);
+    final sticker = DmSticker.ofContent(
+      widget.comment.content,
+      widget.comment.emojiTags,
+    );
     final isPendingComment = widget.comment.id.startsWith(
       commentPlaceholderIdPrefix,
     );
@@ -146,142 +152,123 @@ class _CommentItemState extends ConsumerState<CommentItem> {
           color: _isHeld
               ? context.vineColors.containerLow
               : VineTheme.transparent,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Thread lines for nested comments
-                if (widget.depth > 0)
-                  ...List.generate(
-                    min(widget.depth, 4),
-                    (i) => Container(
-                      width: 24,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            color: context.vineColors.containerLow,
-                            width: i == min(widget.depth, 4) - 1 ? 2 : 1,
-                          ),
+          child: _ThreadLines(
+            depth: widget.depth,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: widget.depth > 0 ? 8 : 16,
+                right: 16,
+                top: widget.depth > 0 ? 10 : 16,
+                bottom: widget.depth > 0 ? 12 : 20,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _CommentHeader(
+                    authorPubkey: widget.comment.authorPubkey,
+                    fallbackAuthorName: widget.comment.authorName,
+                    fallbackAuthorAvatar: widget.comment.authorAvatar,
+                    isCurrentUser: isCurrentUser,
+                    relativeTime: LocalizedTimeFormatter.formatRelativeVerbose(
+                      context.l10n,
+                      widget.comment.createdAt.millisecondsSinceEpoch ~/ 1000,
+                    ),
+                    avatarSize: widget.depth >= 2 ? 28.0 : 36.0,
+                  ),
+                  if (widget.isHiddenByOwner) ...[
+                    const SizedBox(height: 8),
+                    _HiddenByOwnerLabel(
+                      viewerOwnsVideo: widget.viewerOwnsVideo,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  // Name the parent when this reply is shown on its own.
+                  if (widget.depth == 0 &&
+                      widget.comment.replyToAuthorPubkey != null &&
+                      !widget.repliesToHiddenComment)
+                    _ReplyIndicator(
+                      parentAuthorPubkey: widget.comment.replyToAuthorPubkey!,
+                    ),
+                  if (pendingDraftId != null) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PendingVideoReplyTile(
+                        draftId: pendingDraftId,
+                      ),
+                    ),
+                    if (showCommentText) ...[
+                      const SizedBox(height: 12),
+                      _CommentContent(
+                        commentId: widget.comment.id,
+                        content: commentContent,
+                      ),
+                    ],
+                  ] else if (widget.comment.hasVideo) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 248),
+                        child: VideoCommentPlayer(
+                          videoUrl:
+                              widget.comment
+                                  .toSyntheticVideoEvent()
+                                  .inlinePlayerVideoUrl ??
+                              widget.comment.videoUrl!,
+                          thumbnailUrl: widget.comment.thumbnailUrl,
+                          blurhash: widget.comment.videoBlurhash,
+                          borderRadius: BorderRadius.circular(12),
+                          onOpenVideo: () => VideoDetailRouteData(
+                            id: widget.comment.id,
+                            $extra: VideoDetailRouteExtra(
+                              initialVideo: widget.comment
+                                  .toSyntheticVideoEvent(),
+                            ),
+                          ).push<void>(context),
                         ),
                       ),
                     ),
-                  ),
-                // Comment content
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: widget.depth > 0 ? 8 : 16,
-                      right: 16,
-                      top: widget.depth > 0 ? 10 : 16,
-                      bottom: widget.depth > 0 ? 12 : 20,
+                    if (showCommentText) ...[
+                      const SizedBox(height: 12),
+                      _CommentContent(
+                        commentId: widget.comment.id,
+                        content: commentContent,
+                      ),
+                    ],
+                  ] else if (sticker != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _CommentSticker(sticker: sticker),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top:
+                            widget.depth == 0 &&
+                                widget.comment.replyToAuthorPubkey != null
+                            ? 4
+                            : 0,
+                      ),
+                      child: _CommentContent(
+                        commentId: widget.comment.id,
+                        content: commentContent,
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _CommentHeader(
-                          authorPubkey: widget.comment.authorPubkey,
-                          isCurrentUser: isCurrentUser,
-                          relativeTime:
-                              LocalizedTimeFormatter.formatRelativeVerbose(
-                                context.l10n,
-                                widget
-                                        .comment
-                                        .createdAt
-                                        .millisecondsSinceEpoch ~/
-                                    1000,
-                              ),
-                          avatarSize: widget.depth >= 2 ? 28.0 : 36.0,
-                        ),
-                        if (widget.isHiddenByOwner) ...[
-                          const SizedBox(height: 8),
-                          _HiddenByOwnerLabel(
-                            viewerOwnsVideo: widget.viewerOwnsVideo,
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        // Name the parent when this reply is shown on its own.
-                        if (widget.depth == 0 &&
-                            widget.comment.replyToAuthorPubkey != null &&
-                            !widget.repliesToHiddenComment)
-                          _ReplyIndicator(
-                            parentAuthorPubkey:
-                                widget.comment.replyToAuthorPubkey!,
-                          ),
-                        if (pendingDraftId != null) ...[
-                          const SizedBox(height: 12),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: PendingVideoReplyTile(
-                              draftId: pendingDraftId,
-                            ),
-                          ),
-                          if (showCommentText) ...[
-                            const SizedBox(height: 12),
-                            _CommentContent(
-                              commentId: widget.comment.id,
-                              content: commentContent,
-                            ),
-                          ],
-                        ] else if (widget.comment.hasVideo) ...[
-                          const SizedBox(height: 12),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 248),
-                              child: VideoCommentPlayer(
-                                videoUrl:
-                                    widget.comment
-                                        .toSyntheticVideoEvent()
-                                        .inlinePlayerVideoUrl ??
-                                    widget.comment.videoUrl!,
-                                thumbnailUrl: widget.comment.thumbnailUrl,
-                                blurhash: widget.comment.videoBlurhash,
-                                borderRadius: BorderRadius.circular(12),
-                                onOpenVideo: () => VideoDetailRouteData(
-                                  id: widget.comment.id,
-                                  $extra: VideoDetailRouteExtra(
-                                    initialVideo: widget.comment
-                                        .toSyntheticVideoEvent(),
-                                  ),
-                                ).push<void>(context),
-                              ),
-                            ),
-                          ),
-                          if (showCommentText) ...[
-                            const SizedBox(height: 12),
-                            _CommentContent(
-                              commentId: widget.comment.id,
-                              content: commentContent,
-                            ),
-                          ],
-                        ] else
-                          Padding(
-                            padding: EdgeInsets.only(
-                              top:
-                                  widget.depth == 0 &&
-                                      widget.comment.replyToAuthorPubkey != null
-                                  ? 4
-                                  : 0,
-                            ),
-                            child: _CommentContent(
-                              commentId: widget.comment.id,
-                              content: commentContent,
-                            ),
-                          ),
-                        if (!isPendingComment) ...[
-                          const SizedBox(height: 12),
-                          _ActionsRow(
-                            commentId: widget.comment.id,
-                            authorPubkey: widget.comment.authorPubkey,
-                            addressableId: widget.comment.addressableId,
-                            targetKind: widget.comment.eventKind,
-                          ),
-                        ],
-                      ],
+                  if (!isPendingComment) ...[
+                    const SizedBox(height: 12),
+                    _ActionsRow(
+                      commentId: widget.comment.id,
+                      authorPubkey: widget.comment.authorPubkey,
+                      addressableId: widget.comment.addressableId,
+                      targetKind: widget.comment.eventKind,
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -315,6 +302,13 @@ class _CommentItemState extends ConsumerState<CommentItem> {
         context,
         commentId: widget.comment.id,
         commentContent: widget.comment.content,
+        // Edited as text, a sticker would lose its image.
+        canEdit:
+            DmSticker.ofContent(
+              widget.comment.content,
+              widget.comment.emojiTags,
+            ) ==
+            null,
       );
     } else {
       result = await CommentOptionsModal.showForOtherUserIntegrated(
@@ -389,6 +383,60 @@ class _CommentItemState extends ConsumerState<CommentItem> {
   }
 }
 
+/// Draws one [_columnWidth]-wide thread column per nesting level, up to
+/// [_maxLines], on the start side of [child]; the line next to the comment is
+/// the thicker one.
+///
+/// The lines fill a row behind the comment instead of sitting in an
+/// intrinsic-height row, which measured the inline player at the full row
+/// width rather than its 248 dp cap and left a gap below video replies. The
+/// comment keeps one [Stack] slot at every depth, so a change of depth does
+/// not rebuild it and stop a playing reply.
+class _ThreadLines extends StatelessWidget {
+  const _ThreadLines({required this.depth, required this.child});
+
+  static const _maxLines = 4;
+  static const _columnWidth = 24.0;
+
+  final int depth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineCount = min(depth, _maxLines);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < lineCount; i++)
+                SizedBox(
+                  width: _columnWidth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: context.vineColors.containerLow,
+                          width: i == lineCount - 1 ? 2 : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: lineCount * _columnWidth),
+          child: child,
+        ),
+      ],
+    );
+  }
+}
+
 /// Says that the video owner hid the comment: "Hidden by you" to the owner,
 /// "Hidden by the creator" to everyone else.
 class _HiddenByOwnerLabel extends StatelessWidget {
@@ -425,6 +473,8 @@ class _CommentHeader extends ConsumerWidget {
     required this.authorPubkey,
     required this.isCurrentUser,
     required this.relativeTime,
+    this.fallbackAuthorName,
+    this.fallbackAuthorAvatar,
     this.avatarSize = 36,
   });
 
@@ -437,6 +487,12 @@ class _CommentHeader extends ConsumerWidget {
   /// Relative time string (e.g., "2h ago")
   final String relativeTime;
 
+  /// Display name returned by REST comments before the Kind 0 profile loads.
+  final String? fallbackAuthorName;
+
+  /// Avatar URL returned by REST comments before the Kind 0 profile loads.
+  final String? fallbackAuthorAvatar;
+
   /// Avatar size (smaller for deeply nested comments)
   final double avatarSize;
 
@@ -444,8 +500,23 @@ class _CommentHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileReactiveProvider(authorPubkey)).value;
 
+    final trimmedFallbackName = fallbackAuthorName == null
+        ? null
+        : UserProfile.sanitizeDisplayName(fallbackAuthorName!).trim();
+    final hasFallbackName =
+        trimmedFallbackName != null && trimmedFallbackName.isNotEmpty;
+    final trimmedFallbackAvatar = fallbackAuthorAvatar?.trim();
+    final resolvedAvatar = profile != null
+        ? profile.picture
+        : (trimmedFallbackAvatar != null && trimmedFallbackAvatar.isNotEmpty
+              ? trimmedFallbackAvatar
+              : null);
+
     final profileLabel =
-        profile?.bestDisplayName ?? UserProfile.generatedNameFor(authorPubkey);
+        profile?.bestDisplayName ??
+        (hasFallbackName
+            ? trimmedFallbackName
+            : UserProfile.generatedNameFor(authorPubkey));
     final openProfileLabel = context.l10n.commentAuthorAvatarSemanticLabel(
       profileLabel,
     );
@@ -453,13 +524,13 @@ class _CommentHeader extends ConsumerWidget {
     void openAuthorProfile() => context.pushOtherProfile(authorPubkey);
 
     return IdentitySkeletonizer(
-      isLoading: profile == null,
+      isLoading: profile == null && !hasFallbackName,
       child: Row(
         spacing: 8,
         children: [
           UserAvatar(
             size: avatarSize,
-            imageUrl: profile?.picture,
+            imageUrl: resolvedAvatar,
             placeholderSeed: authorPubkey,
             onTap: openAuthorProfile,
             semanticLabel: openProfileLabel,
@@ -499,7 +570,9 @@ class _CommentHeader extends ConsumerWidget {
                     onTap: openAuthorProfile,
                     child: profile == null
                         ? Text(
-                            UserProfile.generatedNameFor(authorPubkey),
+                            hasFallbackName
+                                ? trimmedFallbackName
+                                : UserProfile.generatedNameFor(authorPubkey),
                             style: VineTheme.titleSmallFont(
                               color: context.vineColors.onSurface,
                             ),
@@ -562,6 +635,28 @@ bool _isEmojiOnly(String text) {
 
 /// Font size for emoji-only comments (1-3 emoji with no text).
 const _emojiOnlyFontSize = 40.0;
+
+/// The size a sticker comment is drawn at.
+const double _commentStickerSize = 120;
+
+/// A comment that is a Divine sticker, drawn as the sticker instead of its
+/// `:shortcode:`.
+class _CommentSticker extends StatelessWidget {
+  const _CommentSticker({required this.sticker});
+
+  final DmStickerContent sticker;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: context.l10n.dmSticker,
+      child: ExcludeSemantics(
+        child: DmStickerImage(sticker: sticker, size: _commentStickerSize),
+      ),
+    );
+  }
+}
 
 /// Content section of a comment showing text with parsed @mentions.
 class _CommentContent extends StatelessWidget {

@@ -208,6 +208,43 @@ void main() {
       expect(find.text(l10n.remixConsentCheckFailed), findsOneWidget);
     });
 
+    testWidgets('explains a missing camera proof in a sheet of its own', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+
+      showVideoContentActionFeedback(
+        sheetContext,
+        VideoContentCameraProofRefused(couldNotCheck: false),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(_sheetBodyText), findsNothing);
+      expect(find.byType(DivineSnackbarContainer), findsNothing);
+      expect(find.text(l10n.remixNoCameraProofTitle), findsOneWidget);
+      expect(find.text(l10n.remixNoCameraProofBody), findsOneWidget);
+
+      await tester.tap(find.text(l10n.profileSetupGotItButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VineBottomSheetPrompt), findsNothing);
+    });
+
+    testWidgets('asks to retry when the camera proof could not be checked', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+
+      showVideoContentActionFeedback(
+        sheetContext,
+        VideoContentCameraProofRefused(couldNotCheck: true),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(_sheetBodyText), findsNothing);
+      expect(find.text(l10n.dmClipCheckUnavailable), findsOneWidget);
+    });
+
     testWidgets('says a remix that could not start can be retried', (
       tester,
     ) async {

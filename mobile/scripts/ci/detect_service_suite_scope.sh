@@ -49,6 +49,7 @@ while IFS= read -r path; do
   case "$path" in
     # SHARED_SCOPE_START — parsed by service_suite_scope_detector.dart.
     .github/workflows/mobile_service_integration_tests.yaml|\
+    .github/scripts/use_ubuntu_archive_mirror.py|\
     mobile/scripts/ci/detect_service_suite_scope.sh|\
     mobile/scripts/ci/write_service_suite_bundle.sh|\
     mobile/scripts/check_service_suite_coverage.sh|\
@@ -80,6 +81,7 @@ while IFS= read -r path; do
     mobile/packages/nostr_sdk/*|\
     mobile/packages/text_sanitizer/*|\
     mobile/packages/unified_logger/*|\
+    mobile/lib/models/environment_config.dart|\
     mobile/lib/observability/crash_reporter.dart|\
     mobile/lib/services/outgoing_dm_retry_service.dart|\
     mobile/lib/services/outgoing_dm_retry_service_reportable_sites.dart|\

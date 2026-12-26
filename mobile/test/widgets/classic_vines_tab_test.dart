@@ -35,6 +35,7 @@ import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/classic_vines_tab.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -234,6 +235,12 @@ void main() {
               )
               .first,
         );
+        final secondTileRect = tester.getRect(
+          find.ancestor(
+            of: secondTile,
+            matching: find.byType(VideoTileThumbnailBoundary),
+          ),
+        );
         await tester.tap(secondTile);
         await tester.pump();
 
@@ -253,11 +260,36 @@ void main() {
           _secondClassicId,
         );
         expect(args.initialVideoId, _secondClassicId);
+        expect(args.tileOrigin?.videoId, _secondClassicId);
+        expect(args.tileOrigin?.rect, secondTileRect);
         expect(
           args.contextTitle,
           lookupAppLocalizations(const Locale('en')).exploreTabClassics,
         );
         expect(args.trafficSource, ViewTrafficSource.discoveryClassic);
+      });
+
+      testWidgets('copies the remaining archive clips into the player route', (
+        tester,
+      ) async {
+        when(
+          () => router.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) async {});
+        await pumpLoadedTab(tester);
+        await tester.tap(find.byType(VideoThumbnailWidget).first);
+        await tester.pump();
+
+        final args =
+            verify(
+                  () => router.push<void>(
+                    '/pooled-video-feed?video=$_firstClassicId',
+                    extra: captureAny(named: 'extra'),
+                  ),
+                ).captured.single
+                as PooledFullscreenVideoFeedArgs;
+        final source = args.source as ClassicVinesViewSource;
+        expect(source.anchor?.id, _firstClassicId);
+        expect(source.archiveSeed.map((video) => video.id), [_secondClassicId]);
       });
 
       testWidgets('a failed fullscreen push is observed, not left unhandled', (

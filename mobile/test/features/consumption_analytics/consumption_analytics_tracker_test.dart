@@ -20,7 +20,6 @@ void main() {
     test('records engagement with video context and no raw creator or target pubkeys', () async {
       await tracker.reactionSent(targetVideoId: 'a' * 64);
       await tracker.commentSent(targetVideoId: 'a' * 64);
-      await tracker.shareTapped(targetVideoId: 'a' * 64);
       await tracker.followAdded(targetVideoId: 'a' * 64);
 
       expect(analytics.eventNames, everyElement('engagement_recorded'));
@@ -28,7 +27,6 @@ void main() {
         for (final action in [
           'reaction_sent',
           'comment_sent',
-          'share_tapped',
           'follow_added',
         ])
           {'action': action, 'content_id': 'a' * 64},
@@ -53,6 +51,12 @@ void main() {
           (ViewTrafficSource.home, 'classic', 'classics', 'feed'),
           (ViewTrafficSource.discoveryForYou, null, 'for_you', 'discovery'),
           (ViewTrafficSource.discoveryNew, null, 'new_vines', 'discovery'),
+          (
+            ViewTrafficSource.discoveryNewCreators,
+            null,
+            'new_vines',
+            'discovery',
+          ),
           (ViewTrafficSource.discoveryClassic, null, 'classics', 'discovery'),
           (ViewTrafficSource.discoveryPopular, null, 'popular', 'discovery'),
           (ViewTrafficSource.discoveryBadges, null, 'unknown', 'discovery'),

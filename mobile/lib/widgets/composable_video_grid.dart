@@ -4,9 +4,8 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
@@ -17,6 +16,7 @@ import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
@@ -24,6 +24,7 @@ import 'package:openvine/widgets/owner_video_actions_sheet.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/user_name.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
 /// Extra off-screen distance the grid keeps built, expressed as a multiple of
 /// the viewport height applied on each side of the visible area.
@@ -33,6 +34,19 @@ import 'package:openvine/widgets/video_thumbnail_widget.dart';
 /// moment they scroll back in during fast scrolling. Keeping a couple of
 /// screens built on either side avoids that churn while still bounding memory.
 const double _gridCacheExtentScreens = 2;
+
+/// Called with the videos a grid shows and the tapped one's [index].
+///
+/// [captureOrigin] reads the tapped tile, for a player that grows out of it.
+/// Call it during the callback, before navigating, and only to open such a
+/// player: reading the tile copies its picture. It returns `null` when the
+/// tile should not grow, as [VideoTileOrigin.captureVideo] decides, and in
+/// [ComposableVideoGrid]'s selection mode, where a tap toggles the tile.
+typedef VideoGridTapCallback = void Function(
+  List<VideoEvent> videos,
+  int index,
+  ValueGetter<VideoTileOrigin?> captureOrigin,
+);
 
 /// Composable video grid that automatically filters broken videos
 /// and provides consistent styling across Explore, Hashtag, and Search screens.
@@ -57,10 +71,11 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
     this.selectedVideoIds,
     this.topOuterRadius,
     this.backgroundColor,
+    this.episodeNumberOf,
   });
 
   final List<VideoEvent> videos;
-  final Function(List<VideoEvent> videos, int index) onVideoTap;
+  final VideoGridTapCallback onVideoTap;
   final int crossAxisCount;
   final double thumbnailAspectRatio;
 
@@ -84,8 +99,8 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
   final int loadMoreThreshold;
 
   /// Slivers rendered above the grid inside its scroll view, so they scroll
-  /// away with the content (e.g. a list detail hero header). Also rendered
-  /// above the empty state so the header survives an empty list.
+  /// away with the content (e.g. a list detail hero header). They stay mounted
+  /// while the grid is empty or waiting for the broken-video filter.
   final List<Widget> headerSlivers;
 
   /// When non-null the grid is in selection mode: every tile shows a
@@ -105,6 +120,10 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
   /// top-right), so the grid reads as one container rounding into the
   /// surface above it. `null` keeps every tile on the default small radius.
   final double? topOuterRadius;
+
+  /// The episode number a tile shows, for the episodes of a series, or null
+  /// for a tile that is not one. Without it no tile shows a number.
+  final int? Function(VideoEvent video)? episodeNumberOf;
 
   @override
   ConsumerState<ComposableVideoGrid> createState() =>
@@ -156,67 +175,67 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
 
   /// Pubkey of the signed-in viewer, or `null` when signed out.
   ///
-  /// `NostrClient.publicKey` is a plain cache read that starts empty and is not
-  /// re-refreshed on a miss (#6813), so it cannot be the only source: an owner
-  /// would silently lose the edit/delete affordance whenever the cache is cold.
-  /// [AuthService.currentPublicKeyHex] resolves from the identity, key
-  /// container or profile and is populated far earlier, so it leads and the
-  /// client cache is the fallback — matching `video_providers.dart` and
-  /// `ProfileVideosGrid`.
+  /// From the Nostr session, which knows the account as soon as its identity
+  /// is: `NostrClient.publicKey` is `''` until the client's key refresh and
+  /// notifies nobody when it fills (#6813, #8321), so an owner would lose the
+  /// edit/delete affordance whenever that cache is cold.
   String? _resolveViewerPubkey() {
-    final authService = ref.read(authServiceProvider);
-    // Sign-out queues the client replacement, so the outgoing client can still
-    // hand back its cached key on a rebuild. Neither identity source is
-    // trustworthy until the session itself says it is authenticated.
-    //
     // Read as a bool rather than comparing against `AuthState.authenticated`:
     // naming the enum would mean importing `services/auth_service.dart` into
     // the UI layer, which `check_ui_service_boundary.sh` forbids.
     // `AuthService.isAuthenticated` is defined as exactly that comparison.
-    if (!authService.isAuthenticated) return null;
-
-    final fromAuthService = authService.currentPublicKeyHex;
-    if (fromAuthService != null && fromAuthService.isNotEmpty) {
-      return fromAuthService;
-    }
-    final cached = ref.read(nostrServiceProvider).publicKey;
-    return cached.isEmpty ? null : cached;
+    if (!ref.read(authServiceProvider).isAuthenticated) return null;
+    return ref.read(nostrSessionProvider).signedInPubkey;
   }
 
   @override
   Widget build(BuildContext context) {
-    // Identity gating for UI, so auth state remains the rebuild trigger.
+    // Identity gating for UI: auth state and the session's account are the
+    // rebuild triggers.
     ref.watch(currentAuthStateProvider);
+    ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey));
     return VideoGridFilter(
       videos: widget.videos,
-      builder: (context, videos) =>
-          _buildGrid(context, videos, _resolveViewerPubkey()),
+      builder: (context, videos) => _buildGrid(
+        context,
+        videos,
+        _resolveViewerPubkey(),
+        emptyBuilder: widget.emptyBuilder,
+      ),
+      loadingBuilder: widget.headerSlivers.isEmpty
+          ? null
+          : (context) => _buildGrid(
+              context,
+              const [],
+              null,
+              emptyBuilder: widget.videos.isEmpty && widget.emptyBuilder != null
+                  ? widget.emptyBuilder
+                  : () => const _VideoGridFilterLoadingIndicator(),
+            ),
     );
   }
 
   Widget _buildGrid(
     BuildContext context,
     List<VideoEvent> videosToShow,
-    String? viewerPubkey,
-  ) {
-    if (videosToShow.isEmpty && widget.emptyBuilder != null) {
-      return _buildEmptyState(context);
+    String? viewerPubkey, {
+    required Widget Function()? emptyBuilder,
+  }) {
+    final placeholderBuilder = videosToShow.isEmpty ? emptyBuilder : null;
+    if (placeholderBuilder != null &&
+        widget.onRefresh == null &&
+        widget.headerSlivers.isEmpty) {
+      return _withPanelBackground(placeholderBuilder());
     }
 
     // Starts the subscribed-list cache, which fetches subscribed lists'
     // videos into VideoEventService. The grid never reads its value.
-    ref.watch(subscribedListVideoCacheProvider);
+    if (placeholderBuilder == null) {
+      ref.watch(subscribedListVideoCacheProvider);
+    }
 
-    // Responsive column count: 3 for tablets/desktop (width >= 600),
-    // 2 for phones; with the large-screen layouts on, a column more at each
-    // breakpoint.
     final screenSize = MediaQuery.sizeOf(context);
     final layout = context.adaptiveLayout;
-    final responsiveCrossAxisCount = layout.gridColumns(
-      compact: widget.crossAxisCount,
-      width: screenSize.width,
-      largeColumnsWithoutFlag: 3,
-    );
     final cacheExtent = screenSize.height * _gridCacheExtentScreens;
 
     // Whether to render the load-more footer below the grid.
@@ -224,99 +243,124 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
         widget.isLoadingMore ||
         (widget.hasMoreContent && widget.onLoadMore != null);
 
-    // Masonry fills the shortest column start to end, so the first
-    // [responsiveCrossAxisCount] items are the top row in column order.
-    // Directional, not physical: under RTL the render object mirrors the
-    // columns, so index 0 paints at the right — topStart follows it there,
-    // while a physical topLeft would round mid-edge (#8453 review).
-    BorderRadiusGeometry tileRadiusFor(int index) {
-      const inner = Radius.circular(4);
-      final outer = widget.topOuterRadius;
-      if (outer == null || index >= responsiveCrossAxisCount) {
-        return const BorderRadius.all(inner);
-      }
-      return BorderRadiusDirectional.only(
-        topStart: index == 0 ? Radius.circular(outer) : inner,
-        topEnd: index == responsiveCrossAxisCount - 1
-            ? Radius.circular(outer)
-            : inner,
-        bottomStart: inner,
-        bottomEnd: inner,
-      );
-    }
-
-    Widget buildItem(BuildContext context, int index) {
-      final video = videosToShow[index];
-      final selectedIds = widget.selectedVideoIds;
-      return _VideoItem(
-        borderRadius: tileRadiusFor(index),
-        video: video,
-        aspectRatio: widget.thumbnailAspectRatio,
-        onVideoTap: widget.onVideoTap,
-        index: index,
-        displayedVideos: videosToShow,
-        viewerPubkey: viewerPubkey,
-        onOwnerLongPress: () => _showVideoContextMenu(context, video),
-        isSelected: selectedIds?.contains(video.id),
-      );
-    }
-
     final gridPadding =
         widget.padding ??
         (widget.useMasonryLayout
             ? const EdgeInsets.all(4)
             : const EdgeInsets.all(12));
 
-    final gridSliver = widget.useMasonryLayout
-        ? SliverMasonryGrid.count(
-            crossAxisCount: responsiveCrossAxisCount,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-            childCount: videosToShow.length,
-            itemBuilder: buildItem,
-          )
-        : SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: responsiveCrossAxisCount,
-              childAspectRatio: widget.thumbnailAspectRatio,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemCount: videosToShow.length,
-            itemBuilder: buildItem,
+    // Keep one LayoutBuilder -> CustomScrollView tree across empty and
+    // non-empty states so headerSlivers (e.g. an inline editor with focus)
+    // keep their Element and State when videos arrive or clear.
+    // The tiles need the column count to round the first row, so it is read
+    // from the grid's width here rather than counted during layout. A box
+    // builder does not run again while the grid scrolls.
+    final scrollView = LayoutBuilder(
+      builder: (context, constraints) {
+        // 2 columns on a phone, and a column more at each breakpoint the grid
+        // crosses.
+        final responsiveCrossAxisCount = layout.gridColumns(
+          compact: widget.crossAxisCount,
+          width: constraints.maxWidth - gridPadding.horizontal,
+        );
+        // Masonry fills the shortest column start to end, so the first
+        // [responsiveCrossAxisCount] items are the top row in column order.
+        // Directional, not physical: under RTL the render object mirrors the
+        // columns, so index 0 paints at the right — topStart follows it there,
+        // while a physical topLeft would round mid-edge (#8453 review).
+        BorderRadiusGeometry tileRadiusFor(int index) {
+          const inner = Radius.circular(4);
+          final outer = widget.topOuterRadius;
+          if (outer == null || index >= responsiveCrossAxisCount) {
+            return const BorderRadius.all(inner);
+          }
+          return BorderRadiusDirectional.only(
+            topStart: index == 0 ? Radius.circular(outer) : inner,
+            topEnd: index == responsiveCrossAxisCount - 1
+                ? Radius.circular(outer)
+                : inner,
+            bottomStart: inner,
+            bottomEnd: inner,
           );
+        }
 
-    final scrollView = CustomScrollView(
-      controller: _scrollController,
-      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent),
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        ...widget.headerSlivers,
-        if (widget.backgroundColor case final panelColor?) ...[
-          DecoratedSliver(
-            decoration: _panelDecoration(panelColor),
-            sliver: SliverPadding(padding: gridPadding, sliver: gridSliver),
-          ),
-          if (showLoadingIndicator)
-            SliverToBoxAdapter(
-              child: ColoredBox(
-                color: panelColor,
-                child: _LoadingMoreIndicator(isLoading: widget.isLoadingMore),
+        Widget buildItem(BuildContext context, int index) {
+          final video = videosToShow[index];
+          final selectedIds = widget.selectedVideoIds;
+          return _VideoItem(
+            borderRadius: tileRadiusFor(index),
+            video: video,
+            aspectRatio: widget.thumbnailAspectRatio,
+            onVideoTap: widget.onVideoTap,
+            index: index,
+            displayedVideos: videosToShow,
+            viewerPubkey: viewerPubkey,
+            onOwnerLongPress: () => _showVideoContextMenu(context, video),
+            isSelected: selectedIds?.contains(video.id),
+            episodeNumber: widget.episodeNumberOf?.call(video),
+          );
+        }
+
+        final gridSliver = widget.useMasonryLayout
+            ? SafeSliverMasonryGrid.count(
+                crossAxisCount: responsiveCrossAxisCount,
+                mainAxisSpacing: 4,
+                crossAxisSpacing: 4,
+                childCount: videosToShow.length,
+                itemBuilder: buildItem,
+              )
+            : SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: responsiveCrossAxisCount,
+                  childAspectRatio: widget.thumbnailAspectRatio,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: videosToShow.length,
+                itemBuilder: buildItem,
+              );
+
+        return CustomScrollView(
+          controller: _scrollController,
+          scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent),
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            ...widget.headerSlivers,
+            if (placeholderBuilder != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                fillOverscroll: widget.backgroundColor != null,
+                child: _withPanelBackground(placeholderBuilder()),
+              )
+            else if (widget.backgroundColor case final panelColor?) ...[
+              DecoratedSliver(
+                decoration: _panelDecoration(panelColor),
+                sliver: SliverPadding(padding: gridPadding, sliver: gridSliver),
               ),
-            ),
-          SliverFillRemaining(
-            hasScrollBody: false,
-            fillOverscroll: true,
-            child: ColoredBox(color: panelColor),
-          ),
-        ] else ...[
-          SliverPadding(padding: gridPadding, sliver: gridSliver),
-          if (showLoadingIndicator)
-            SliverToBoxAdapter(
-              child: _LoadingMoreIndicator(isLoading: widget.isLoadingMore),
-            ),
-        ],
-      ],
+              if (showLoadingIndicator)
+                SliverToBoxAdapter(
+                  child: ColoredBox(
+                    color: panelColor,
+                    child: _LoadingMoreIndicator(
+                      isLoading: widget.isLoadingMore,
+                    ),
+                  ),
+                ),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                fillOverscroll: true,
+                child: ColoredBox(color: panelColor),
+              ),
+            ] else ...[
+              SliverPadding(padding: gridPadding, sliver: gridSliver),
+              if (showLoadingIndicator)
+                SliverToBoxAdapter(
+                  child: _LoadingMoreIndicator(isLoading: widget.isLoadingMore),
+                ),
+            ],
+          ],
+        );
+      },
     );
 
     return _wrapWithRefreshIndicator(context, scrollView);
@@ -326,40 +370,17 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     color: color,
     borderRadius: widget.topOuterRadius == null
         ? null
-        : BorderRadius.vertical(
-            top: Radius.circular(widget.topOuterRadius!),
-          ),
+        : BorderRadius.vertical(top: Radius.circular(widget.topOuterRadius!)),
   );
 
-  Widget _buildEmptyState(BuildContext context) {
-    final bareEmptyState = widget.emptyBuilder!();
+  Widget _withPanelBackground(Widget child) {
     final panelColor = widget.backgroundColor;
-    final emptyState = panelColor == null
-        ? bareEmptyState
+    return panelColor == null
+        ? child
         : DecoratedBox(
             decoration: _panelDecoration(panelColor),
-            child: bareEmptyState,
+            child: child,
           );
-
-    // Nothing to scroll for: no header above and no pull-to-refresh.
-    if (widget.onRefresh == null && widget.headerSlivers.isEmpty) {
-      return emptyState;
-    }
-
-    final scrollView = CustomScrollView(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        ...widget.headerSlivers,
-        SliverFillRemaining(
-          hasScrollBody: false,
-          fillOverscroll: panelColor != null,
-          child: emptyState,
-        ),
-      ],
-    );
-
-    return _wrapWithRefreshIndicator(context, scrollView);
   }
 
   Widget _wrapWithRefreshIndicator(BuildContext context, Widget child) {
@@ -400,12 +421,13 @@ class _VideoItem extends StatelessWidget {
     required this.viewerPubkey,
     required this.onOwnerLongPress,
     this.isSelected,
+    this.episodeNumber,
     this.borderRadius = const BorderRadius.all(Radius.circular(4)),
   });
 
   final VideoEvent video;
   final double aspectRatio;
-  final Function(List<VideoEvent> videos, int index) onVideoTap;
+  final VideoGridTapCallback onVideoTap;
 
   /// The signed-in viewer, resolved once per grid build.
   final String? viewerPubkey;
@@ -419,6 +441,9 @@ class _VideoItem extends StatelessWidget {
   /// this tile is currently selected.
   final bool? isSelected;
 
+  /// The episode number this tile shows, when it is an episode of a series.
+  final int? episodeNumber;
+
   /// Clip radius for this tile; the grid enlarges the outer top corners of
   /// the first row when [ComposableVideoGrid.topOuterRadius] is set.
   final BorderRadiusGeometry borderRadius;
@@ -429,7 +454,15 @@ class _VideoItem extends StatelessWidget {
       video: video,
       viewerPubkey: viewerPubkey,
       index: index,
-      onTap: () => onVideoTap(displayedVideos, index),
+      onTap: () => onVideoTap(displayedVideos, index, () {
+        // In selection mode a tap toggles the tile rather than opening it.
+        if (isSelected != null) return null;
+        return VideoTileOrigin.captureVideo(
+          context,
+          video,
+          borderRadius: borderRadius,
+        );
+      }),
       onOwnerLongPress: onOwnerLongPress,
       // In selection mode a long-press menu would fight the toggle gesture.
       ownerActionsEnabled: isSelected == null,
@@ -449,18 +482,30 @@ class _VideoItem extends StatelessWidget {
                 ),
               )
             else
-              _VideoThumbnail(video: video),
+              VideoTileThumbnailBoundary(
+                key: ValueKey(video.id),
+                child: _VideoThumbnail(video: video),
+              ),
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: _VideoInfoSection(video: video, index: index),
+              child: VideoTileScrimBoundary(
+                opacity: VineTheme.scrim50.a,
+                child: _VideoInfoSection(video: video, index: index),
+              ),
             ),
             if (isSelected case final isSelected?)
               PositionedDirectional(
                 top: 10,
                 end: 10,
                 child: _SelectionBadge(isSelected: isSelected),
+              ),
+            if (episodeNumber case final episodeNumber?)
+              PositionedDirectional(
+                top: 8,
+                start: 8,
+                child: _EpisodeBadge(number: episodeNumber),
               ),
           ],
         ),
@@ -513,6 +558,42 @@ class _SelectionBadge extends StatelessWidget {
         child: Visibility(
           visible: isSelected,
           child: const DivineIcon(icon: DivineIconName.checkboxSelected),
+        ),
+      ),
+    );
+  }
+}
+
+/// The episode number drawn on a series' tile, such as `Ep 3`.
+///
+/// Sits on a video frame, so its colors are fixed media chrome, and it keeps
+/// its size at any text scale, like the other badges on a thumbnail.
+class _EpisodeBadge extends StatelessWidget {
+  const _EpisodeBadge({required this.number});
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final episode = NumberFormat.decimalPattern(l10n.localeName).format(number);
+    return Semantics(
+      label: l10n.videoSeriesEpisodeBadgeSemanticLabel(episode),
+      child: ExcludeSemantics(
+        child: MediaQuery.withNoTextScaling(
+          child: DecoratedBox(
+            decoration: const ShapeDecoration(
+              color: VineTheme.scrim65,
+              shape: StadiumBorder(),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Text(
+                l10n.videoSeriesEpisodeBadge(episode),
+                style: VineTheme.labelSmallFont(color: VineTheme.whiteText),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -665,15 +746,22 @@ class VideoGridFilter extends ConsumerWidget {
       .when(
         loading: () =>
             loadingBuilder?.call(context) ??
-            Center(
-              child: DivineCircularProgressIndicator(
-                color: context.vineColors.accentPositive,
-              ),
-            ),
+            const _VideoGridFilterLoadingIndicator(),
         error: (_, _) => builder(context, videos),
         data: (tracker) => builder(
           context,
           videos.where((video) => !tracker.isVideoBroken(video.id)).toList(),
         ),
       );
+}
+
+class _VideoGridFilterLoadingIndicator extends StatelessWidget {
+  const _VideoGridFilterLoadingIndicator();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: DivineCircularProgressIndicator(
+      color: context.vineColors.accentPositive,
+    ),
+  );
 }

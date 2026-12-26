@@ -3,7 +3,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart'
-    show DivineVideoStabilizationMode;
+    show CameraPictureCapabilities, DivineVideoStabilizationMode;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder;
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
@@ -18,6 +18,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
@@ -55,10 +56,12 @@ void main() {
       TimerDuration timerDuration = TimerDuration.off,
       model.AspectRatio aspectRatio = model.AspectRatio.vertical,
       bool canSwitchCamera = true,
+      bool isSwitchingCamera = false,
+      bool isFlippingCamera = false,
       bool isFrontCamera = false,
       bool hasFlash = true,
       bool showGridLines = false,
-      bool showLastClipOverlay = false,
+      GhostFrameMode ghostFrameMode = GhostFrameMode.off,
       bool isVideoStabilizationSupported = false,
       bool isLiveChromaKeySupported = false,
       bool isChromaKeyEnabled = false,
@@ -69,9 +72,13 @@ void main() {
       List<DivineVideoClip>? clips,
       bool isDualCameraSupported = false,
       bool isDualCameraEnabled = false,
+      List<int> slowMotionFrameRates = const [],
+      int? slowMotionFrameRate,
       // Unfolded by default: most groups below drive a control that only the
       // unfolded rail lists.
       bool isActionRailExpanded = true,
+      CameraPictureCapabilities pictureCapabilities =
+          const CameraPictureCapabilities(),
       Locale locale = const Locale('en'),
     }) {
       when(() => recorderBloc.state).thenReturn(
@@ -85,10 +92,12 @@ void main() {
           timerDuration: timerDuration,
           aspectRatio: aspectRatio,
           canSwitchCamera: canSwitchCamera,
+          isSwitchingCamera: isSwitchingCamera,
+          isFlippingCamera: isFlippingCamera,
           isFrontCamera: isFrontCamera,
           hasFlash: hasFlash,
           showGridLines: showGridLines,
-          showLastClipOverlay: showLastClipOverlay,
+          ghostFrameMode: ghostFrameMode,
           isVideoStabilizationSupported: isVideoStabilizationSupported,
           isLiveChromaKeySupported: isLiveChromaKeySupported,
           isChromaKeyEnabled: isChromaKeyEnabled,
@@ -98,7 +107,10 @@ void main() {
           canRecord: true,
           isDualCameraSupported: isDualCameraSupported,
           isDualCameraEnabled: isDualCameraEnabled,
+          slowMotionFrameRates: slowMotionFrameRates,
+          slowMotionFrameRate: slowMotionFrameRate,
           isActionRailExpanded: isActionRailExpanded,
+          pictureCapabilities: pictureCapabilities,
         ),
       );
 
@@ -133,20 +145,21 @@ void main() {
         expect(find.byType(VideoRecorderCaptureActions), findsOneWidget);
       });
 
-      testWidgets('renders eight buttons unfolded', (tester) async {
+      testWidgets('renders nine buttons unfolded', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
         // Flash, switch camera, aspect ratio, timer, ghost frame, grid,
-        // stabilization, and the button that folds the rail.
-        expect(find.byType(InkWell), findsNWidgets(8));
+        // stabilization, camera settings (for the look), and the button that
+        // folds the rail.
+        expect(find.byType(InkWell), findsNWidgets(9));
       });
 
       testWidgets('renders Tooltip for each button', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        expect(find.byType(Tooltip), findsNWidgets(8));
+        expect(find.byType(Tooltip), findsNWidgets(9));
       });
 
       testWidgets('renders a baked icon for each button', (tester) async {
@@ -155,7 +168,7 @@ void main() {
 
         // Baked once instead of a colour-filtered SVG re-rasterized with
         // every camera frame.
-        expect(find.byType(ShadowedDivineIcon), findsNWidgets(8));
+        expect(find.byType(ShadowedDivineIcon), findsNWidgets(9));
       });
     });
 
@@ -401,19 +414,20 @@ void main() {
           DebugSemanticsDumpOrder.traversalOrder,
         );
 
-        // The revealed controls are drawn above the options button, but a
-        // swipe on from it reaches them.
+        // Read top to bottom, the order they are drawn in, so VoiceOver's
+        // focus box moves down the rail and the options button comes last.
         expect(controls.map((node) => node.identifier), [
           SemanticIds.cameraFlashButton,
           SemanticIds.cameraSwitchCameraButton,
           SemanticIds.cameraAspectRatioButton,
-          SemanticIds.cameraRailOptionsButton,
           SemanticIds.cameraTimerButton,
           SemanticIds.cameraGhostFrameButton,
           SemanticIds.cameraGridButton,
           SemanticIds.cameraDualCameraButton,
           SemanticIds.cameraStabilizationButton,
           SemanticIds.cameraColorMaskButton,
+          SemanticIds.cameraSettingsButton,
+          SemanticIds.cameraRailOptionsButton,
         ]);
         // The framework does not keep equal keys in drawn order, and iOS read
         // them out of order, so no two controls may share one.
@@ -460,13 +474,32 @@ void main() {
         );
         await tester.pumpWidget(buildWidget());
 
-        final fade = tester.widget<Opacity>(
+        expect(find.text(l10n.videoRecorderRailFlashLabel), findsOneWidget);
+        expect(
           find.ancestor(
             of: find.text(l10n.videoRecorderRailFlashLabel),
             matching: find.byType(Opacity),
           ),
+          findsNothing,
         );
-        expect(fade.opacity, 1);
+      });
+
+      // Even an Opacity of 1 keeps a compositing layer, and the rail redraws
+      // over the live preview on every frame.
+      testWidgets('draws the names without a fade once faded in', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoRecorderRailFlashLabel), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text(l10n.videoRecorderRailFlashLabel),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('fades the names in otherwise', (tester) async {
@@ -628,6 +661,54 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(switchButton(tester).onTap, isNull);
+      });
+    });
+
+    group('slow motion', () {
+      Color gearColor(WidgetTester tester) => tester
+          .widget<ShadowedDivineIcon>(
+            find.descendant(
+              of: findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+              matching: find.byType(ShadowedDivineIcon),
+            ),
+          )
+          .color;
+
+      testWidgets('lights the camera settings gear while on', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            slowMotionFrameRate: 60,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gearColor(tester), equals(VineTheme.vineGreen));
+      });
+
+      testWidgets('leaves the gear white at normal speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120]),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gearColor(tester), equals(VineTheme.whiteText));
+      });
+
+      testWidgets('hides stabilization while on', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            slowMotionFrameRate: 60,
+            isVideoStabilizationSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraStabilizationButton),
+          findsNothing,
+        );
       });
     });
 
@@ -840,6 +921,40 @@ void main() {
         ).called(1);
       });
 
+      testWidgets('holds remote record while the menu is open', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            isVideoStabilizationSupported: true,
+            availableVideoStabilizationModes: const [
+              DivineVideoStabilizationMode.off,
+              DivineVideoStabilizationMode.standard,
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          findByTooltip(l10n.videoRecorderStabilizationLabel),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+        ).called(1);
+        verifyNever(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        );
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        ).called(1);
+      });
+
       testWidgets('dispatches nothing when the menu is dismissed', (
         tester,
       ) async {
@@ -913,6 +1028,173 @@ void main() {
       });
     });
 
+    group('camera settings button', () {
+      const capabilities = CameraPictureCapabilities(
+        isExposureLockSupported: true,
+      );
+
+      testWidgets('is shown for the look when the camera has no setting', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('tap dispatches $VideoRecorderCameraSettingsOpened', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(pictureCapabilities: capabilities),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderCameraSettingsOpened()),
+        ).called(1);
+      });
+    });
+
+    // The icons show each setting at a glance; the ghost frame in particular
+    // has nothing to draw until something has been captured.
+    group('icon state', () {
+      bool isSlashed(WidgetTester tester, String label) => tester
+          .widget<DivineIconSlash>(
+            find.descendant(
+              of: findByTooltip(label),
+              matching: find.byType(DivineIconSlash),
+            ),
+          )
+          .slashed;
+
+      DivineIconName iconOf(WidgetTester tester, String label) => tester
+          .widget<ShadowedDivineIcon>(
+            find.descendant(
+              of: findByTooltip(label),
+              matching: find.byType(ShadowedDivineIcon),
+            ),
+          )
+          .icon;
+
+      testWidgets('strikes through the settings that are off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            flashMode: DivineFlashMode.off,
+            isDualCameraSupported: true,
+            isVideoStabilizationSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          l10n.videoRecorderToggleFlashLabel,
+          l10n.videoRecorderToggleGridLabel,
+          l10n.videoRecorderRailGhostFrameLabel,
+          l10n.videoRecorderToggleDualCameraLabel,
+          l10n.videoRecorderStabilizationLabel,
+        ]) {
+          expect(isSlashed(tester, label), isTrue, reason: label);
+        }
+      });
+
+      testWidgets('shows the settings that are on without a slash', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            flashMode: DivineFlashMode.torch,
+            showGridLines: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
+            isVideoStabilizationSupported: true,
+            videoStabilizationMode: DivineVideoStabilizationMode.standard,
+            availableVideoStabilizationModes: const [
+              DivineVideoStabilizationMode.off,
+              DivineVideoStabilizationMode.standard,
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          l10n.videoRecorderToggleFlashLabel,
+          l10n.videoRecorderToggleGridLabel,
+          l10n.videoRecorderRailGhostFrameLabel,
+          l10n.videoRecorderStabilizationLabel,
+        ]) {
+          expect(isSlashed(tester, label), isFalse, reason: label);
+        }
+      });
+
+      // A separate case: dual capture hides the stabilization control.
+      testWidgets('shows dual camera on without a slash', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(isDualCameraSupported: true, isDualCameraEnabled: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          isSlashed(tester, l10n.videoRecorderToggleDualCameraLabel),
+          isFalse,
+        );
+      });
+
+      for (final (mode, icon, slashed) in [
+        (DivineFlashMode.off, DivineIconName.lightning, true),
+        (DivineFlashMode.torch, DivineIconName.lightning, false),
+        (DivineFlashMode.auto, DivineIconName.lightningA, false),
+      ]) {
+        testWidgets('shows flash ${mode.name} as ${icon.name}, '
+            '${slashed ? '' : 'not '}struck through', (tester) async {
+          await tester.pumpWidget(buildWidget(flashMode: mode));
+          await tester.pumpAndSettle();
+
+          final label = l10n.videoRecorderToggleFlashLabel;
+          expect(iconOf(tester, label), icon);
+          expect(isSlashed(tester, label), slashed);
+        });
+      }
+
+      bool flipSpins(WidgetTester tester) => tester
+          .widget<DivineIconSpin>(
+            find.descendant(
+              of: findByTooltip(l10n.videoRecorderSwitchCameraLabel),
+              matching: find.byType(DivineIconSpin),
+            ),
+          )
+          .spin;
+
+      testWidgets('spins the flip arrows while the lens flips', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(isSwitchingCamera: true, isFlippingCamera: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(flipSpins(tester), isTrue);
+      });
+
+      testWidgets('keeps the flip arrows still for a rebind on the same lens', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isSwitchingCamera: true));
+        await tester.pumpAndSettle();
+
+        expect(flipSpins(tester), isFalse);
+      });
+    });
+
     group('ghost frame button', () {
       // The ghost is the raw take, so over the keyed viewfinder it would show
       // the bare backdrop.
@@ -923,34 +1205,53 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          findByTooltip(l10n.videoRecorderToggleGhostFrameLabel),
+          findByTooltip(l10n.videoRecorderRailGhostFrameLabel),
           findsNothing,
         );
       });
 
-      testWidgets(
-        'tap dispatches $VideoRecorderShowLastClipOverlayToggled and '
-        'confirms it',
-        (tester) async {
-          await tester.pumpWidget(buildWidget());
-          await tester.pumpAndSettle();
+      testWidgets('tap opens the ghost menu and sets the frame picked', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
 
-          await tester.tap(
-            findByTooltip(l10n.videoRecorderToggleGhostFrameLabel),
-          );
-          await tester.pump();
+        await tester.tap(findByTooltip(l10n.videoRecorderRailGhostFrameLabel));
+        await tester.pumpAndSettle();
 
-          verify(
-            () => recorderBloc.add(
-              const VideoRecorderShowLastClipOverlayToggled(),
-            ),
-          ).called(1);
-          expect(
-            find.text(l10n.videoRecorderGhostFrameEnabled),
-            findsOneWidget,
+        expect(
+          find.text(l10n.videoRecorderGhostFrameLoopStartDescription),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text(l10n.videoRecorderGhostFrameLoopStart));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderGhostFrameModeSet(GhostFrameMode.loopStart),
+          ),
+        ).called(1);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('dispatches nothing when the menu is dismissed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(findByTooltip(l10n.videoRecorderRailGhostFrameLabel));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        for (final mode in GhostFrameMode.values) {
+          verifyNever(
+            () => recorderBloc.add(VideoRecorderGhostFrameModeSet(mode)),
           );
-        },
-      );
+        }
+      });
     });
 
     group('color mask button', () {
@@ -1245,17 +1546,20 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('announces the ghost frame as toggled when on', (
+      testWidgets('announces the ghost frame as toggled and its frame', (
         tester,
       ) async {
         final handle = tester.ensureSemantics();
-        await tester.pumpWidget(buildWidget(showLastClipOverlay: true));
+        await tester.pumpWidget(
+          buildWidget(ghostFrameMode: GhostFrameMode.loopStart),
+        );
         await tester.pumpAndSettle();
 
         final node = tester.getSemantics(
-          findByTooltip(l10n.videoRecorderToggleGhostFrameLabel),
+          findByTooltip(l10n.videoRecorderRailGhostFrameLabel),
         );
         expect(node.flagsCollection.isToggled, Tristate.isTrue);
+        expect(node.value, l10n.videoRecorderGhostFrameLoopStart);
 
         handle.dispose();
       });

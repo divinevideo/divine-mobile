@@ -4,13 +4,15 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
+import 'package:openvine/blocs/imported_clip_check/imported_clip_check_cubit.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -19,6 +21,7 @@ import 'package:openvine/widgets/library/clip_category_chips.dart';
 import 'package:openvine/widgets/library/clip_gallery_save.dart';
 import 'package:openvine/widgets/library/drag_select_region.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
 import 'package:openvine/widgets/library/library_reaction.dart';
 import 'package:openvine/widgets/library/pinch_zoom_grid.dart';
 import 'package:openvine/widgets/library/trashed_clips_list.dart';
@@ -356,12 +359,10 @@ class _FilterContent extends ConsumerWidget {
               if (!context.mounted) return;
               final clipsBloc = context.read<ClipsLibraryBloc>();
               runDetached(
-                recordLibraryReaction(
+                _recordReaction(
                   context,
                   ref,
                   clip,
-                  // Let the preview's looping decoder go before opening the
-                  // camera, but claim the new reaction on the original tap.
                   previewClosed: route.completed,
                 ).whenComplete(() {
                   // New takes need not change libraryRevision. Refresh when
@@ -378,6 +379,28 @@ class _FilterContent extends ConsumerWidget {
           : null,
     );
     await Navigator.of(context).push(route);
+  }
+
+  Future<void> _recordReaction(
+    BuildContext context,
+    WidgetRef ref,
+    DivineVideoClip clip, {
+    required Future<void> previewClosed,
+  }) async {
+    var source = clip;
+    if (ImportedClipCheckCubit.needsCheck(clip)) {
+      final usable = await usableLibraryClips(context, [clip]);
+      if (usable == null || !context.mounted) return;
+      source = usable.single;
+    }
+    await recordLibraryReaction(
+      context,
+      ref,
+      source,
+      // Let the preview's looping decoder go before opening the camera, but
+      // claim the new reaction on the original tap.
+      previewClosed: previewClosed,
+    );
   }
 
   Future<void> _confirmDeleteClip(
@@ -583,76 +606,91 @@ class _MasonryLayout extends StatelessWidget {
     final selectionIndexById = <String, int>{
       for (final id in selectedClipIds) id: ++selectionIndex,
     };
-    return PinchZoomGrid(
-      columnCount: columnCount,
-      minColumnCount: ClipGridColumns.min,
-      maxColumnCount: ClipGridColumns.max,
-      backgroundColor: backgroundColor,
-      scrollController: scrollController,
-      onColumnCountChanged: (columns) {
-        context.read<ClipsLibraryBloc>().add(
-          ClipsLibraryGridColumnsChanged(columns),
-        );
-        announceDetached(
-          context,
-          context.l10n.libraryGridSizeColumns(columns),
-          description: 'announce clip grid column count',
-          logName: 'ClipsTab',
-        );
-      },
-      builder: (context, columns, controller) => DragSelectRegion(
-        scrollController: controller,
-        onStarted: (index) => context.read<ClipsLibraryBloc>().add(
-          ClipsLibraryDragSelectionStarted(
-            clips[index],
-            targetAspectRatio: targetAspectRatio,
-            selectionEnabled: selectionEnabled,
-          ),
-        ),
-        onExtended: (index) => context.read<ClipsLibraryBloc>().add(
-          ClipsLibraryDragSelectionExtended(clips[index]),
-        ),
-        onEnded: () => context.read<ClipsLibraryBloc>().add(
-          const ClipsLibraryDragSelectionEnded(),
-        ),
-        child: MasonryGridView.count(
-          controller: controller,
-          padding: .only(
-            top: topPadding,
-            bottom: MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          crossAxisCount: columns,
-          mainAxisSpacing: 4,
-          crossAxisSpacing: 4,
-          cacheExtent: MediaQuery.sizeOf(context).height * 2,
-          itemCount: clips.length,
-          itemBuilder: (context, index) {
-            final clip = clips[index];
-            final selectionIndex = selectionIndexById[clip.id] ?? -1;
-            final disabled =
-                disabledClipIds.contains(clip.id) ||
-                (targetAspectRatio != null &&
-                    targetAspectRatio != clip.targetAspectRatio.value) ||
-                (selectedIsStopMotion != null &&
-                    clip.isStopMotion != selectedIsStopMotion);
-
-            return DragSelectSlot(
-              index: index,
-              enabled: !disabled,
-              child: VideoClipThumbnailCard(
-                clip: clip,
-                selectionIndex: selectionIndex,
-                showSelectionIndicator: selectionEnabled,
-                showArchivedBadge: markArchivedClips && clip.archivedAt != null,
-                disabled: disabled,
-                onTap: () => onTapClip(clip),
-                // No long press here: it belongs to the drag selection above,
-                // and a handler at this depth would win the arena from it.
-              ),
+    final layout = context.adaptiveLayout;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Wide windows with the large-screen layouts show a column more at
+        // each breakpoint on top of the user's choice, so a pinch moves within
+        // the shifted range while the choice itself is kept in phone terms.
+        final extraColumns =
+            layout.gridColumns(
+              compact: columnCount,
+              width: constraints.maxWidth,
+            ) -
+            columnCount;
+        return PinchZoomGrid(
+          columnCount: columnCount + extraColumns,
+          minColumnCount: ClipGridColumns.min + extraColumns,
+          maxColumnCount: ClipGridColumns.max + extraColumns,
+          backgroundColor: backgroundColor,
+          scrollController: scrollController,
+          onColumnCountChanged: (columns) {
+            context.read<ClipsLibraryBloc>().add(
+              ClipsLibraryGridColumnsChanged(columns - extraColumns),
+            );
+            announceDetached(
+              context,
+              context.l10n.libraryGridSizeColumns(columns),
+              description: 'announce clip grid column count',
+              logName: 'ClipsTab',
             );
           },
-        ),
-      ),
+          builder: (context, columns, controller) => DragSelectRegion(
+            scrollController: controller,
+            onStarted: (index) => context.read<ClipsLibraryBloc>().add(
+              ClipsLibraryDragSelectionStarted(
+                clips[index],
+                targetAspectRatio: targetAspectRatio,
+                selectionEnabled: selectionEnabled,
+              ),
+            ),
+            onExtended: (index) => context.read<ClipsLibraryBloc>().add(
+              ClipsLibraryDragSelectionExtended(clips[index]),
+            ),
+            onEnded: () => context.read<ClipsLibraryBloc>().add(
+              const ClipsLibraryDragSelectionEnded(),
+            ),
+            child: SafeMasonryGridView.count(
+              controller: controller,
+              padding: .only(
+                top: topPadding,
+                bottom: MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              crossAxisCount: columns,
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
+              cacheExtent: MediaQuery.sizeOf(context).height * 2,
+              itemCount: clips.length,
+              itemBuilder: (context, index) {
+                final clip = clips[index];
+                final selectionIndex = selectionIndexById[clip.id] ?? -1;
+                final disabled =
+                    disabledClipIds.contains(clip.id) ||
+                    (targetAspectRatio != null &&
+                        targetAspectRatio != clip.targetAspectRatio.value) ||
+                    (selectedIsStopMotion != null &&
+                        clip.isStopMotion != selectedIsStopMotion);
+
+                return DragSelectSlot(
+                  index: index,
+                  enabled: !disabled,
+                  child: VideoClipThumbnailCard(
+                    clip: clip,
+                    selectionIndex: selectionIndex,
+                    showSelectionIndicator: selectionEnabled,
+                    showArchivedBadge:
+                        markArchivedClips && clip.archivedAt != null,
+                    disabled: disabled,
+                    onTap: () => onTapClip(clip),
+                    // No long press here: it belongs to the drag selection above,
+                    // and a handler at this depth would win the arena from it.
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }

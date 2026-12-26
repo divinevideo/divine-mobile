@@ -11,16 +11,30 @@ class VineBottomSheetSelectionOptionData {
     required this.label,
     required this.value,
     this.leadingIcon,
+    this.leadingIconSlashed = false,
+    this.description,
+    this.semanticIdentifier,
   });
 
   /// The display text for this option.
   final String label;
+
+  /// Optional short text below [label] that says what the option does.
+  final String? description;
+
+  /// Optional stable identifier for UI tests to find this option by, since
+  /// its spoken text is translated and includes the [description].
+  final String? semanticIdentifier;
 
   /// The unique value identifier for this option.
   final String value;
 
   /// Optional icon displayed before the option label.
   final DivineIconName? leadingIcon;
+
+  /// Whether [leadingIcon] is struck through, for an option that turns off
+  /// what the icon stands for.
+  final bool leadingIconSlashed;
 }
 
 /// A bottom sheet menu displaying selectable options with checkmark indicator.
@@ -72,7 +86,10 @@ class VineBottomSheetSelectionMenu {
             for (final option in options)
               _VineBottomSheetSelectionOption(
                 label: option.label,
+                description: option.description,
+                semanticIdentifier: option.semanticIdentifier,
                 leadingIcon: option.leadingIcon,
+                leadingIconSlashed: option.leadingIconSlashed,
                 isSelected: option.value == selectedValue,
                 value: option.value,
               ),
@@ -88,13 +105,19 @@ class _VineBottomSheetSelectionOption extends StatelessWidget {
   const _VineBottomSheetSelectionOption({
     required this.label,
     required this.value,
+    this.description,
+    this.semanticIdentifier,
     this.leadingIcon,
+    this.leadingIconSlashed = false,
     this.isSelected = false,
   });
 
   final String label;
+  final String? description;
+  final String? semanticIdentifier;
   final String value;
   final DivineIconName? leadingIcon;
+  final bool leadingIconSlashed;
   final bool isSelected;
 
   @override
@@ -104,8 +127,10 @@ class _VineBottomSheetSelectionOption extends StatelessWidget {
     void onTap() => Navigator.of(context).pop(value);
 
     return Semantics(
+      identifier: semanticIdentifier,
       button: true,
-      label: label,
+      // Read the way merged semantics would join the two lines.
+      label: description == null ? label : '$label\n$description',
       selected: isSelected,
       onTap: onTap,
       excludeSemantics: true,
@@ -116,24 +141,39 @@ class _VineBottomSheetSelectionOption extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            // A description wraps onto more lines at large text sizes, so
+            // the row grows with it instead of clipping.
+            constraints: const BoxConstraints(minHeight: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                if (leadingIcon != null)
+                if (leadingIcon case final leadingIcon?)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 12),
-                    child: DivineIcon(
-                      icon: leadingIcon!,
-                      color: context.vineColors.onSurface,
+                    child: _LeadingIcon(
+                      icon: leadingIcon,
+                      slashed: leadingIconSlashed,
                     ),
                   ),
                 Expanded(
-                  child: Text(
-                    label,
-                    style: VineTheme.titleMediumFont(
-                      color: context.vineColors.onSurface,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        label,
+                        style: VineTheme.titleMediumFont(
+                          color: context.vineColors.onSurface,
+                        ),
+                      ),
+                      if (description case final description?)
+                        Text(
+                          description,
+                          style: VineTheme.bodyMediumFont(
+                            color: context.vineColors.secondaryText,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 if (isSelected)
@@ -147,5 +187,21 @@ class _VineBottomSheetSelectionOption extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The icon before an option's label, struck through when [slashed].
+class _LeadingIcon extends StatelessWidget {
+  const _LeadingIcon({required this.icon, required this.slashed});
+
+  final DivineIconName icon;
+  final bool slashed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.vineColors.onSurface;
+    final child = DivineIcon(icon: icon, color: color);
+    if (!slashed) return child;
+    return DivineIconSlash(slashed: true, color: color, child: child);
   }
 }

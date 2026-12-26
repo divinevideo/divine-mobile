@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for VideoEditorTimelineControls.
 // ABOUTME: Verifies optional buttons and callback invocation.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -104,6 +105,29 @@ void main() {
           l10n.videoEditorDoneLabel,
         ]);
       });
+
+      testWidgets("is followed by a sound's Fit clips", (tester) async {
+        final order = await labels(
+          tester,
+          VideoEditorTimelineControls(
+            onDelete: () {},
+            onEdit: () {},
+            onEqualizer: () {},
+            onFitClips: () {},
+            onDuplicated: () {},
+            onDone: () {},
+          ),
+        );
+
+        expect(order, [
+          l10n.videoEditorDeleteLabel,
+          l10n.videoEditorEditLabel,
+          l10n.videoEditorEqualizerLabel,
+          l10n.videoEditorFitClipsLabel,
+          l10n.videoEditorDuplicateLabel,
+          l10n.videoEditorDoneLabel,
+        ]);
+      });
     });
 
     group('shape mask', () {
@@ -176,6 +200,167 @@ void main() {
           hasShapeMask: true,
         );
         expect(set.type, TimelineActionButtonType.primary);
+      });
+    });
+
+    group('track', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      Future<TimelineActionButton> pumpTrack(
+        WidgetTester tester, {
+        required VoidCallback onTrack,
+        bool hasTrack = false,
+        String? trackSemanticLabel,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: VideoEditorTimelineControls(
+                onTrack: onTrack,
+                hasTrack: hasTrack,
+                trackSemanticLabel: trackSemanticLabel,
+                onDone: () {},
+              ),
+            ),
+          ),
+        );
+        return tester.widget<TimelineActionButton>(
+          find.byKey(const ValueKey('track')),
+        );
+      }
+
+      testWidgets('names what it does for a layer unless told otherwise', (
+        tester,
+      ) async {
+        var tracked = 0;
+        await pumpTrack(tester, onTrack: () => tracked++);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorTrackButtonSemanticLabel),
+          findsOneWidget,
+        );
+
+        await pumpTrack(
+          tester,
+          onTrack: () => tracked++,
+          trackSemanticLabel: l10n.videoEditorTrackEffectButtonSemanticLabel,
+        );
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoEditorTrackEffectButtonSemanticLabel),
+        );
+        expect(tracked, 1);
+      });
+
+      testWidgets('shows as set while the item follows something', (
+        tester,
+      ) async {
+        final unset = await pumpTrack(tester, onTrack: () {});
+        expect(unset.type, isNot(TimelineActionButtonType.primary));
+
+        final set = await pumpTrack(tester, onTrack: () {}, hasTrack: true);
+        expect(set.type, TimelineActionButtonType.primary);
+      });
+    });
+
+    group('when a selection drops a tile before another', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      Widget buildSubject({required bool canEdit}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VideoEditorTimelineControls(
+            onEdit: canEdit ? () {} : null,
+            onOpacity: () {},
+            hasOpacity: true,
+            onBlendMode: () {},
+            onDone: () {},
+          ),
+        ),
+      );
+
+      Color? fillOf(WidgetTester tester, String label) => tester
+          .widget<Material>(
+            find.descendant(
+              of: find.widgetWithText(TimelineActionButton, label),
+              matching: find.byType(Material),
+            ),
+          )
+          .color;
+
+      testWidgets('keeps each tile its own fill', (tester) async {
+        await tester.pumpWidget(buildSubject(canEdit: true));
+        final off = fillOf(tester, l10n.videoEditorBlendLabel);
+        expect(off, isNot(VineTheme.primary));
+
+        await tester.pumpWidget(buildSubject(canEdit: false));
+
+        expect(fillOf(tester, l10n.videoEditorOpacityLabel), VineTheme.primary);
+        expect(fillOf(tester, l10n.videoEditorBlendLabel), off);
+        expect(tester.hasRunningAnimations, isFalse);
+      });
+    });
+
+    group('keyframes button', () {
+      Widget buildSubject({required bool isOnKeyframe}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VideoEditorTimelineControls(
+            onKeyframes: () {},
+            isOnKeyframe: isOnKeyframe,
+            onDone: () {},
+          ),
+        ),
+      );
+
+      Finder diamond(DivineIconName icon) => find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == icon,
+      );
+
+      /// How far the swap scales the [icon] diamond, or `null` when it draws
+      /// it as is.
+      double? scaleOf(WidgetTester tester, DivineIconName icon) {
+        final transform = find.ancestor(
+          of: diamond(icon),
+          matching: find.descendant(
+            of: find.byType(DivineIconSwap),
+            matching: find.byType(Transform),
+          ),
+        );
+        if (transform.evaluate().isEmpty) return null;
+        return tester.widget<Transform>(transform.first).transform.storage[0];
+      }
+
+      testWidgets('grows the fill inside the outline onto a keyframe', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(isOnKeyframe: false));
+        await tester.pumpWidget(buildSubject(isOnKeyframe: true));
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        expect(scaleOf(tester, .diamond), isNull);
+        expect(scaleOf(tester, .diamondFill), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+
+        expect(diamond(.diamond), findsNothing);
+        expect(scaleOf(tester, .diamondFill), isNull);
+      });
+
+      testWidgets('shrinks the fill away off a keyframe', (tester) async {
+        await tester.pumpWidget(buildSubject(isOnKeyframe: true));
+        await tester.pumpWidget(buildSubject(isOnKeyframe: false));
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        expect(scaleOf(tester, .diamond), isNull);
+        expect(scaleOf(tester, .diamondFill), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+
+        expect(diamond(.diamondFill), findsNothing);
+        expect(scaleOf(tester, .diamond), isNull);
       });
     });
 

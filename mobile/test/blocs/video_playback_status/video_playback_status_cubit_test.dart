@@ -357,6 +357,25 @@ void main() {
 
         expect(cubit.state.hasAuthRetryExhausted(id1), isFalse);
       });
+
+      test('displayStatusFor shows an exhausted age gate as unavailable', () {
+        final cubit = VideoPlaybackStatusCubit()
+          ..report(id1, PlaybackStatus.ageRestricted)
+          ..report(id2, PlaybackStatus.ageRestricted)
+          ..markAuthRetryExhausted(id1);
+
+        expect(cubit.state.displayStatusFor(id1), PlaybackStatus.unavailable);
+        expect(cubit.state.displayStatusFor(id2), PlaybackStatus.ageRestricted);
+      });
+
+      test('displayStatusFor keeps every other status of an exhausted '
+          'video', () {
+        final cubit = VideoPlaybackStatusCubit()
+          ..report(id1, PlaybackStatus.notFound)
+          ..markAuthRetryExhausted(id1);
+
+        expect(cubit.state.displayStatusFor(id1), PlaybackStatus.notFound);
+      });
     });
 
     group('playbackStatusFromError', () {

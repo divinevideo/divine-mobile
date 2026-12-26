@@ -263,6 +263,7 @@ void main() {
               kind: any(named: 'kind'),
               content: any(named: 'content'),
               tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
             ),
           ).thenAnswer((call) async {
             if (signed++ == 0 && heldStage == 'signing') {
@@ -274,7 +275,8 @@ void main() {
               call.namedArguments[#kind] as int,
               call.namedArguments[#tags] as List<List<String>>,
               call.namedArguments[#content] as String,
-              createdAt: timestamp++,
+              createdAt:
+                  (call.namedArguments[#createdAt] as int?) ?? timestamp++,
             );
           });
           when(
@@ -332,6 +334,7 @@ void main() {
           expect(jsonDecode(delivered.last.content), {
             'kinds': current.toKindsList(),
             'campaignsEnabled': current.campaignsEnabled,
+            'deliveryMode': current.deliveryMode,
           });
           expect(current.likesEnabled, isFalse);
           expect(current.commentsEnabled, isFalse);
@@ -343,6 +346,124 @@ void main() {
           await account.close();
         });
       }
+
+      test('a status change cut short by an account switch is dropped without '
+          'an error', () async {
+        SharedPreferences.setMockInitialValues({});
+        final port = AccountPreferenceStore(
+          await SharedPreferences.getInstance(),
+        );
+        final account = FakeAccountState(_account);
+        await port.bind(account);
+        final store = _MemoryPushStore()..markDirtyGate = Completer<void>();
+        final service = NotificationPreferencesService(
+          store: store,
+          currentPubkey: () => _account,
+          accountPreferences: port,
+          isProtectedMinor: () => true,
+          publishPreferences: (_, _) async => true,
+        );
+        addTearDown(() async {
+          service.dispose();
+          port.dispose();
+          await account.close();
+        });
+
+        final change = service.protectedMinorStatusChanged();
+        await store.markDirtyEntered.future;
+        final next = FakeAccountState(_account);
+        addTearDown(next.close);
+        await port.bind(next);
+        store.markDirtyGate!.complete();
+
+        await expectLater(change, completes);
+      });
+
+      test('a summarized choice reaches the push service', () async {
+        SharedPreferences.setMockInitialValues({});
+        final port = AccountPreferenceStore(
+          await SharedPreferences.getInstance(),
+        );
+        final account = FakeAccountState(_account);
+        await port.bind(account);
+        final store = _MemoryPushStore();
+        final signer = _PushSigner();
+        final auth = _PushAuth();
+        final client = _PushClient();
+        when(() => auth.currentIdentity).thenReturn(
+          BunkerNostrIdentity(pubkey: _account, remoteSigner: signer),
+        );
+        when(
+          () => signer.nip44Encrypt(any(), any()),
+        ).thenAnswer((call) async => call.positionalArguments[1] as String);
+        when(
+          () => auth.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer(
+          (call) async => Event(
+            _account,
+            call.namedArguments[#kind] as int,
+            call.namedArguments[#tags] as List<List<String>>,
+            call.namedArguments[#content] as String,
+            createdAt: 1700000000,
+          ),
+        );
+        final delivered = Completer<Event>();
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.first as Event;
+          if (!delivered.isCompleted) delivered.complete(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://relay.example'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+        final push = PushNotificationService(
+          authService: auth,
+          nostrClient: client,
+          notificationService: _PushNotifications(),
+          environmentConfig: const _PushEnvironment(),
+          getToken: () async => null,
+        );
+        final service = NotificationPreferencesService(
+          store: store,
+          currentPubkey: () => _account,
+          accountPreferences: port,
+          publishPreferences: (_, prefs) => push.updatePreferences(prefs),
+        );
+        addTearDown(() async {
+          service.dispose();
+          push.dispose();
+          port.dispose();
+          await account.close();
+        });
+
+        await service.updatePreference(
+          NotificationPreference.summarizedDeliveryEnabled,
+          true,
+        );
+        final event = await delivered.future;
+
+        expect(
+          jsonDecode(event.content),
+          containsPair('deliveryMode', 'summarized'),
+        );
+        expect(
+          (await service.loadPreferences()).summarizedDeliveryEnabled,
+          isTrue,
+        );
+      });
     });
 
     group('production dirty store failures', () {
@@ -810,22 +931,30 @@ void main() {
         repository.receive({
           'notifications/likesEnabled': false,
           'notifications/campaignsEnabled': true,
+          'notifications/directMessagesEnabled': true,
         });
         await pumpEventQueue();
         expect(cubit.state.preferences.likesEnabled, isFalse);
         expect(cubit.state.preferences.campaignsEnabled, isTrue);
         expect(registrations.last.likesEnabled, isFalse);
+        expect(registrations.last.directMessagesEnabled, isTrue);
         expect(repository.localWrites, 0);
         await cubit.resetToDefaults();
         expect(repository.value('notifications/likesEnabled'), isNull);
         expect(repository.contains('notifications/likesEnabled'), isTrue);
         expect(cubit.state.preferences, const NotificationPreferences());
         expect(
-          repository.values.keys
-              .where((key) => key.startsWith('notifications/'))
-              .length,
-          7,
+          Map.fromEntries(
+            repository.values.entries.where(
+              (entry) => entry.key.startsWith('notifications/'),
+            ),
+          ),
+          {
+            for (final preference in NotificationPreference.values)
+              'notifications/${preference.name}': null,
+          },
         );
+        expect(registrations.last.directMessagesEnabled, isFalse);
         await cubit.close();
         service.dispose();
         port.dispose();

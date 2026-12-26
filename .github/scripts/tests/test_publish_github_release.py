@@ -1,5 +1,6 @@
 """Release publication must not overwrite a different build or stable assets."""
 import contextlib
+import copy
 import io
 import importlib.util
 import json
@@ -8,6 +9,8 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+
+import release_train_fakes  # noqa: F401  (puts mobile/scripts on the path)
 
 SCRIPT = Path(__file__).resolve().parents[3] / 'mobile/scripts/publish_github_release.py'
 spec = importlib.util.spec_from_file_location('release', SCRIPT)
@@ -37,9 +40,13 @@ class FakeGitHub:
         self.calls.append(('upload', tag))
         self.record['assets'] += [dict(name=p.name, digest=release.digest(p)) for p in paths]
 
-    def edit(self, tag, body, beta):
+    def edit(self, tag, body, beta, *, validate=None):
+        if validate is not None and not validate(self.get_release(tag)):
+            return
         self.calls.append(('edit', tag, beta))
-        self.record.update(draft=False, prerelease=beta, body=body)
+        self.record.update(draft=False)
+        if validate is None:
+            self.record.update(prerelease=beta, body=body)
         if self.commit is None:
             self.commit = self.record['target_commitish']
 
@@ -61,12 +68,57 @@ class PublicationTest(unittest.TestCase):
     def publish(self, channel='PRODUCTION'):
         return release.publish(self.gh, '1.2.3', SHA, channel, 'PRODUCTION', self.notes, [self.asset])
 
+    def test_new_draft_timeout_is_distinct_from_metadata_mismatch(self):
+        for visible in (False, True):
+            with self.subTest(visible=visible):
+                gh = FakeGitHub()
+                sleeps = []
+
+                def read(tag):
+                    if not visible or gh.record is None:
+                        return None
+                    return gh.record | {'body': 'different notes'}
+
+                gh.get_release = read
+                reason = 'identity or notes differ' if visible else 'not visible'
+                with self.assertRaisesRegex(release.ReleaseValidationError, reason):
+                    release.publish(gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION',
+                                    self.notes, [self.asset], preserve_existing=True,
+                                    sleep=sleeps.append)
+                self.assertEqual(sleeps, [] if visible else [1, 2, 4, 8])
+                self.assertEqual([call[0] for call in gh.calls], ['create'])
+
     def test_production_creates_draft_then_uploads_then_promotes(self):
         self.assertEqual(self.publish(), '1.2.3')
         self.assertEqual([c[0] for c in self.gh.calls], ['create', 'upload', 'edit'])
         self.assertFalse(self.gh.record['prerelease'])
         self.assertFalse(self.gh.record['draft'])
         self.assertIn('Add your own sounds', self.gh.record['body'])
+
+    def test_automatic_promotion_never_patches_notes_after_concurrent_editor(self):
+        adapter = release.GitHub('owner/repo')
+        payloads = []
+        def concurrent(tag):
+            self.gh.record.update(draft=False, body='Operator notes')
+            return SHA
+        def apply_patch(*args, **kwargs):
+            payload = json.loads(kwargs['input'])
+            payloads.append(payload)
+            self.gh.record.update(payload)
+            return subprocess.CompletedProcess([], 0, '', '')
+        def edit(tag, body, beta, **kwargs):
+            snapshot = copy.deepcopy(self.gh.record) | {'id': 42}
+            with patch.object(adapter, 'get_release', return_value=snapshot), \
+                 patch.object(self.gh, 'tag_commit', side_effect=concurrent), \
+                 patch.object(release.subprocess, 'run', side_effect=apply_patch):
+                adapter.edit(tag, body, beta, **kwargs)
+        self.gh.edit = edit
+        with self.assertRaisesRegex(RuntimeError, 'metadata verification'):
+            release.publish(self.gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION',
+                            self.notes, [self.asset], preserve_existing=True)
+        self.assertEqual(self.gh.record['body'], 'Operator notes')
+        self.assertEqual(len(payloads), 1)
+        self.assertTrue({'body', 'name', 'prerelease'}.isdisjoint(payloads[0]))
 
     def test_beta_uses_separate_source_tag(self):
         self.assertEqual(self.publish('BETA'), '1.2.3-beta.production.' + SHA)
@@ -85,7 +137,7 @@ class PublicationTest(unittest.TestCase):
 
     def test_tag_mismatch_blocks_upload(self):
         self.gh.commit = 'b' * 40
-        with self.assertRaisesRegex(ValueError, 'different commit'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'different commit'):
             self.publish()
         self.assertEqual(self.gh.calls, [])
 
@@ -131,7 +183,7 @@ class PublicationTest(unittest.TestCase):
     def test_draft_with_different_target_cannot_be_published(self):
         self.gh.record = dict(draft=True, prerelease=True, body='', assets=[],
                               target_commitish='b' * 40)
-        with self.assertRaisesRegex(ValueError, 'different commit'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'different commit'):
             self.publish()
         self.assertEqual(self.gh.calls, [])
 
@@ -144,7 +196,7 @@ class PublicationTest(unittest.TestCase):
 
     def test_older_release_cannot_replace_latest(self):
         self.gh.latest_tag = lambda: '2.0.0'
-        with self.assertRaisesRegex(ValueError, 'newer'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'newer'):
             self.publish()
         self.assertEqual(self.gh.calls, [])
 
@@ -154,7 +206,7 @@ class PublicationTest(unittest.TestCase):
             upload(tag, paths)
             self.gh.latest_tag = lambda: '1.2.4'
         self.gh.upload = newer_release
-        with self.assertRaisesRegex(ValueError, 'newer'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'newer'):
             self.publish()
         self.assertTrue(self.gh.record['draft'])
         self.assertNotIn('edit', [c[0] for c in self.gh.calls])
@@ -167,6 +219,23 @@ class PublicationTest(unittest.TestCase):
         self.gh.edit = concurrent_release
         self.assertEqual(self.publish(), '1.2.3')
         self.assertEqual(self.gh.latest_tag(), '1.2.4')
+
+    def test_existing_release_with_different_artifacts_is_refused(self):
+        self.publish()
+        self.gh.record['assets'][0]['digest'] = 'sha256:' + '0' * 64
+        self.gh.calls.clear()
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'artifacts differ'):
+            release.publish(self.gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION', self.notes,
+                            [self.asset], preserve_existing=True)
+        self.assertEqual(self.gh.calls, [])
+
+    def test_tag_pointing_at_a_non_commit_is_refused(self):
+        adapter = release.GitHub('owner/repo')
+        objects = [{'object': {'type': 'tag', 'sha': 'c' * 40}},
+                   {'object': {'type': 'tree', 'sha': 'd' * 40}}]
+        with patch.object(adapter, 'api', side_effect=objects):
+            with self.assertRaisesRegex(release.ReleaseValidationError, 'does not point to a commit'):
+                adapter.tag_commit('1.2.3')
 
     def test_invalid_channel_and_version_fail_closed(self):
         for version, channel in [('1.2.3', ''), ('1.2.3-rc', 'PRODUCTION')]:
@@ -356,6 +425,22 @@ class CommandInputTest(unittest.TestCase):
 
 
 class GitHubAdapterTest(unittest.TestCase):
+    def test_edit_validates_its_fresh_record_before_any_patch(self):
+        gh = release.GitHub('owner/repo')
+        fresh = {'id': 42, 'body': 'Independent notes'}
+        seen = []
+        def reject(record):
+            seen.append(record)
+            raise ValueError('Changed notes')
+        with patch.object(gh, 'get_release', return_value=fresh), patch.object(
+            release.subprocess, 'run',
+        ) as execute:
+            with self.assertRaisesRegex(ValueError, 'Changed notes'):
+                gh.edit('1.2.3', 'Finished notes', False, validate=reject)
+            self.assertEqual(seen, [fresh])
+            gh.edit('1.2.3', 'Finished notes', False, validate=lambda record: False)
+            execute.assert_not_called()
+
     def test_edit_surfaces_github_failure_reason(self):
         gh = release.GitHub('owner/repo')
         with patch.object(gh, 'get_release', return_value={'id': 42}), patch.object(
@@ -420,6 +505,33 @@ class GitHubAdapterTest(unittest.TestCase):
             payload = json.loads(execute.call_args.kwargs['input'])
             self.assertTrue(payload['prerelease'])
             self.assertEqual(payload['make_latest'], 'false')
+
+    def test_publish_preserve_existing_retries_transient_none_draft_readback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            notes = root / 'notes.md'
+            notes.write_text('Release notes')
+            apk = root / 'app-arm64-v8a-release.apk'
+            apk.write_bytes(b'apk-bytes')
+            gh = FakeGitHub()
+            real_get = gh.get_release
+            reads_after_create = {'count': 0}
+
+            def flaky_get(tag):
+                if gh.record is not None and reads_after_create['count'] < 2:
+                    reads_after_create['count'] += 1
+                    return None
+                return real_get(tag)
+
+            gh.get_release = flaky_get
+            sleeps = []
+            tag = release.publish(
+                gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION', notes, [apk],
+                preserve_existing=True, sleep=sleeps.append,
+            )
+            self.assertEqual(tag, '1.2.3')
+            self.assertEqual(sleeps, [1.0, 2.0])
+            self.assertFalse(gh.record['draft'])
 
 
 

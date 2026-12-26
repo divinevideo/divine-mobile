@@ -568,6 +568,115 @@ void main() {
         );
       });
 
+      test('encodeReserved edits a tags when addresses are given', () {
+        const seriesA = '30005:$memberPubkeyA:one';
+        const seriesB = '30005:$memberPubkeyB:two';
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyA],
+          addresses: const [seriesB],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['p', memberPubkeyA],
+            ['a', seriesA, 'wss://relay.example'],
+            ['a', ''],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags, const [
+          ['d', 'notify'],
+          ['p', memberPubkeyA],
+          ['a', ''],
+          ['a', seriesB],
+        ]);
+      });
+
+      test('encodeReserved keeps every a tag when addresses are null', () {
+        const series = '30005:$memberPubkeyA:one';
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyB],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['p', memberPubkeyA],
+            ['a', series],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags, const [
+          ['d', 'notify'],
+          ['a', series],
+          ['p', memberPubkeyB],
+        ]);
+      });
+
+      test('encodeReserved writes addresses on a new list', () {
+        const series = '30005:$memberPubkeyA:one';
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyB],
+          addresses: const [series, series, ''],
+        );
+
+        expect(payload.tags, const [
+          ['d', 'notify'],
+          ['title', 'Notify'],
+          ['p', memberPubkeyB],
+          ['a', series],
+        ]);
+      });
+
+      test('decodeReservedAddresses reads a tags of the notify list only', () {
+        const series = '30005:$memberPubkeyA:one';
+        Event list(String dTag) => Event(
+          ownerPubkey,
+          30000,
+          [
+            ['d', dTag],
+            ['p', memberPubkeyA],
+            const ['a', series],
+            const ['a', series],
+          ],
+          '',
+          createdAt: 1710000000,
+        );
+
+        expect(
+          Nip51PeopleListCodec.decodeReservedAddresses(
+            list('notify'),
+            dTag: 'notify',
+          ),
+          equals([series]),
+        );
+        expect(
+          Nip51PeopleListCodec.decodeReservedAddresses(
+            list('block'),
+            dTag: 'notify',
+          ),
+          isNull,
+        );
+        expect(
+          Nip51PeopleListCodec.decodeReservedAddresses(
+            Event(
+              ownerPubkey,
+              30001,
+              const [
+                ['d', 'notify'],
+              ],
+              '',
+              createdAt: 1710000000,
+            ),
+            dTag: 'notify',
+          ),
+          isNull,
+        );
+      });
+
       test('encodeReserved round-trips through decodeReservedMembers', () {
         final payload = Nip51PeopleListCodec.encodeReserved(
           dTag: Nip51PeopleListCodec.notifyDTag,
@@ -723,6 +832,104 @@ void main() {
 
         expect(decoded, isNotNull);
         expect(decoded!.pubkeys, isEmpty);
+      });
+    });
+
+    group('hasExpired', () {
+      final now = DateTime.utc(2027);
+      final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
+
+      test('is true once the expiration timestamp has been reached', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired([
+            ['d', 'l'],
+            ['expiration', '$nowSeconds'],
+          ], now: now),
+          isTrue,
+        );
+      });
+
+      test('is false while the expiration is still ahead', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired([
+            ['d', 'l'],
+            ['expiration', '${nowSeconds + 1}'],
+          ], now: now),
+          isFalse,
+        );
+      });
+
+      test('is false without an expiration tag', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired(const [
+            ['d', 'l'],
+          ], now: now),
+          isFalse,
+        );
+      });
+
+      test('ignores an expiration value that is not a timestamp', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired(const [
+            ['d', 'l'],
+            ['expiration', 'soon'],
+          ], now: now),
+          isFalse,
+        );
+      });
+    });
+
+    group('client tag', () {
+      final list = UserList(
+        id: 'shared',
+        name: 'Renamed',
+        pubkeys: const [memberPubkeyA],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      const source = [
+        ['d', 'shared'],
+        ['title', 'Shared'],
+        ['client', 'Another App', '31990:abc:app'],
+        ['p', memberPubkeyA],
+      ];
+
+      test('a membership edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encode(
+          list,
+          sourceTags: source,
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+        expect(payload.tags, contains(equals(const ['title', 'Shared'])));
+      });
+
+      test('an info edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encodeInfoEdit(
+          list,
+          sourceTags: source,
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+        expect(payload.tags, contains(equals(const ['title', 'Renamed'])));
+      });
+
+      test('a reserved list edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyA],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['client', 'Another App'],
+            ['p', memberPubkeyA],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
       });
     });
   });

@@ -14,10 +14,12 @@ import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/schedule_api_client.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/async_utils.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Signs an unsigned event body. Bound to `AuthService.createAndSignEvent`.
@@ -29,8 +31,8 @@ typedef ScheduledEventSigner = Future<Event?> Function({
 });
 
 /// Broadcasts an already-signed event. Bound to
-/// `SignedEventRelayPublisher.publish`, whose retry-mode presence check keeps
-/// a post the relay already published from being sent twice.
+/// `VideoEventPublisher.broadcastScheduledEvent`, which keeps a post the relay
+/// already published, under this id or an earlier one, from being sent twice.
 typedef ScheduledEventBroadcaster = Future<EventPublishOutcome> Function(
   Event event, {
   bool isRetry,
@@ -43,6 +45,33 @@ typedef ScheduledPublishRecorder = Future<void> Function(
   String? uploadId,
 });
 
+/// Adds a scheduled [event] that went live to the series it was signed into,
+/// if any. Bound to `PublishedSeriesEpisode.appendScheduled`.
+///
+/// Must be safe to repeat for the same event: it runs before the outbox row
+/// is claimed, so a crash in between runs it again on the next sweep, as does
+/// [SeriesEpisodeOutcome.retryLater].
+typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
+  Event event,
+);
+
+/// Shared by the old and new ids while a sweep re-dates a local post.
+/// Waiters still need the surviving id if the broadcast fails.
+final class _DueBroadcast {
+  _DueBroadcast(ScheduledPost post)
+    : eventId = post.eventId,
+      mayBeHeld = ScheduledPostsRepository.mayBeHeldByRelay(post);
+
+  String eventId;
+  final bool mayBeHeld;
+  // Even a scheduled row has an asynchronous read before dispatch.
+  // After dispatch a withdrawal may need to race the relay's publication.
+  bool dispatched = false;
+  bool get canWithdrawNow => mayBeHeld && dispatched;
+  final done = Completer<bool>();
+  Future<bool> get published => done.future;
+}
+
 /// Outcome of a user action on a scheduled post.
 enum ScheduledPostActionOutcome {
   /// The action took effect.
@@ -51,10 +80,14 @@ enum ScheduledPostActionOutcome {
   /// The relay had already published the post; it is live now.
   alreadyPublished,
 
-  /// The relay could not be reached; nothing changed.
+  /// The relay gave no verdict: it could not be reached, or its answer was
+  /// lost and a DELETE may have landed. The row is unchanged, and a cancel's
+  /// withdrawal is retried by later sweeps.
   unavailable,
 
-  /// Signing failed, or the account is not the owner; nothing changed.
+  /// The action did not take effect: signing failed, the account changed,
+  /// the row is gone or was withdrawn meanwhile, or the relay's answer could
+  /// not settle it.
   failed,
 }
 
@@ -67,8 +100,9 @@ enum ScheduledPostActionOutcome {
 /// relay — or publishes them directly when their time is too close for the
 /// relay to accept — (3) mirrors the relay's queue state, (4) publishes held
 /// posts the relay is late on, and (5) runs the confirmed-publish side
-/// effects for anything that went live. It leaves the rows a user action is
-/// working on to that action.
+/// effects for anything that went live. It does not submit, broadcast or
+/// park a row a user action is working on; a post the relay reports live
+/// is still finalized, once.
 ///
 /// Owner-scoped: every step re-checks that the signed-in account still owns
 /// the outbox, so an account switch mid-sweep publishes nothing for the
@@ -83,6 +117,7 @@ class ScheduledPostCoordinator {
     required Stream<bool> appForegroundStream,
     required String Function() currentPubkey,
     CollaboratorInviteService? collaboratorInviteService,
+    ScheduledSeriesEpisodeAppender? appendToSeries,
     Stream<void>? retryTriggerStream,
     Stream<void>? outboxChangedStream,
     Duration syncInterval = const Duration(minutes: 5),
@@ -97,6 +132,7 @@ class ScheduledPostCoordinator {
        _appForegroundStream = appForegroundStream,
        _currentPubkey = currentPubkey,
        _inviteService = collaboratorInviteService,
+       _appendToSeries = appendToSeries,
        _retryTriggerStream = retryTriggerStream,
        _outboxChangedStream = outboxChangedStream,
        _syncInterval = syncInterval,
@@ -112,6 +148,7 @@ class ScheduledPostCoordinator {
   final Stream<bool> _appForegroundStream;
   final String Function() _currentPubkey;
   final CollaboratorInviteService? _inviteService;
+  final ScheduledSeriesEpisodeAppender? _appendToSeries;
   final Stream<void>? _retryTriggerStream;
   final Stream<void>? _outboxChangedStream;
   final Duration _syncInterval;
@@ -140,9 +177,19 @@ class ScheduledPostCoordinator {
   /// timer tick.
   DateTime? _lastSyncAttemptAt;
 
-  /// Rows a user action is working on. A sweep leaves them to it, so the two
-  /// never broadcast, finalize or park the same row twice.
+  /// Rows a user action is working on. A sweep does not submit, broadcast
+  /// or park them, so the two never send the same row twice. A relay sync
+  /// can still finalize one; [_finalizing] keeps that to once.
   final Set<String> _acting = <String>{};
+
+  // A sync can see the withdrawal of a row a user action is holding. Its
+  // follow-up waits until the action ends; _whileHolding then finishes it,
+  // unless the action already retired the row.
+  final _deferredWithdrawals = <String>{};
+
+  /// Live posts whose series append is still to be retried. Their rows are no
+  /// longer pending, so they are what keeps the timer armed for them.
+  final Set<String> _awaitingSeries = <String>{};
   List<ScheduledPostServerEntry> _serverOnly = const [];
   final _serverOnlyChanges = StreamController<void>.broadcast();
 
@@ -249,6 +296,9 @@ class ScheduledPostCoordinator {
 
   Future<void> _sweepOnce({required bool force}) async {
     final now = _now();
+    // An action during this sweep already tried its DELETE. Only retry
+    // earlier withdrawals, and only if the sync did not settle them.
+    final withdrawals = _withdrawing.toList();
     await _finalizeSettled();
     if (_stop) return;
     var pending = await _repository.pending();
@@ -260,9 +310,12 @@ class ScheduledPostCoordinator {
       if (_stop) return;
       if (post.status != ScheduledPostStatus.pendingSubmit) continue;
       if (_acting.contains(post.eventId)) continue;
+      // A lost submission response can leave a relay withdrawal pending
+      // even though the row still says pendingSubmit.
+      if (_withdrawing.contains(post.eventId)) continue;
       if (_repository.shouldPublishDirectly(post, now)) {
         if (!_repository.isClientPublishBackingOff(post, now)) {
-          await _publishHeldPost(post);
+          await _publishDuePost(post);
         }
       } else if (_repository.isSubmitDue(post, now)) {
         await _repository.submit(post.eventId);
@@ -285,19 +338,21 @@ class ScheduledPostCoordinator {
       }
       if (_stop) return;
       for (final post in sync.published) {
-        await _finalizePublished(post);
+        await _finalizePublished(post.eventId);
       }
       for (final post in sync.cancelled) {
-        await _finalizeCancelled(post);
+        await _onSyncedWithdrawal(post);
       }
       pending = await _repository.pending();
     }
     if (_stop) return;
 
-    if (_withdrawing.isNotEmpty) {
-      for (final eventId in _withdrawing.toList()) {
+    if (withdrawals.isNotEmpty) {
+      for (final eventId in withdrawals) {
         if (_stop) return;
-        if (_acting.contains(eventId)) continue;
+        if (!_withdrawing.contains(eventId) || _acting.contains(eventId)) {
+          continue;
+        }
         await cancel(eventId);
       }
       if (_stop) return;
@@ -310,22 +365,23 @@ class ScheduledPostCoordinator {
       if (_stop) return;
       if (_acting.contains(post.eventId)) continue;
       if (_withdrawing.contains(post.eventId)) continue;
-      await _publishHeldPost(post);
+      await _publishDuePost(post);
     }
   }
 
   /// Finishes rows a relay verdict or a publish already settled whose
   /// follow-up never ran: the sweep that wrote them stopped (backgrounded,
-  /// disposed, account switched) or the app died in between. Nothing else
-  /// reads a terminal row again, and every follow-up that runs before the
-  /// row is claimed is safe to repeat — the outward-facing ones run after.
+  /// disposed, account switched), the app died in between, or a live post
+  /// could not join its series yet. Nothing else reads a terminal row again,
+  /// and every follow-up that runs before the row is claimed is safe to
+  /// repeat; the collaborator invites, which are not, run after.
   Future<void> _finalizeSettled() async {
     for (final post in await _repository.list()) {
       if (_stop) return;
       if (_acting.contains(post.eventId)) continue;
       switch (post.status) {
         case ScheduledPostStatus.published:
-          await _finalizePublished(post);
+          await _finalizePublished(post.eventId);
         case ScheduledPostStatus.cancelled:
           await _finalizeCancelled(post);
         case ScheduledPostStatus.pendingSubmit:
@@ -373,9 +429,38 @@ class ScheduledPostCoordinator {
     };
   }
 
+  /// Holds a sweep's broadcast across planning and any change of event id.
+  /// A Library action may arrive after the sweep checked [_acting]. Keep
+  /// its answer available even if success retires the row before it resumes.
+  final _broadcasts = <String, _DueBroadcast>{};
+
+  Future<void> _publishDuePost(ScheduledPost post) async {
+    final broadcast = _DueBroadcast(post);
+    _broadcasts[post.eventId] = broadcast;
+    var published = false;
+    try {
+      // The snapshot can predate an action that has already finished.
+      final current = await _repository.getById(post.eventId);
+      if (_stop || current == null || current.status != post.status) return;
+      published = await _publishHeldPost(
+        current,
+        onRedate: (id) {
+          broadcast.eventId = id;
+          _broadcasts[id] = broadcast;
+        },
+      );
+    } finally {
+      _broadcasts.removeWhere((_, result) => result == broadcast);
+      broadcast.done.complete(published);
+    }
+  }
+
   /// Broadcasts a held [post] from this device. A transient failure leaves
   /// the row for the next sweep; the relay may still publish it meanwhile.
-  Future<bool> _publishHeldPost(ScheduledPost post) async {
+  Future<bool> _publishHeldPost(
+    ScheduledPost post, {
+    void Function(String)? onRedate,
+  }) async {
     var row = post;
     // A row that was never handed off is broadcast from here up to
     // directPublishLead before its time, and it carries created_at ==
@@ -390,18 +475,28 @@ class ScheduledPostCoordinator {
     if (post.status == ScheduledPostStatus.pendingSubmit) {
       final plan = await _planImmediateBroadcast(post);
       if (_stop || plan == null) return false;
+      if (plan.post.status == ScheduledPostStatus.published) return true;
       row = plan.redate
-          ? await _redateForImmediateBroadcast(plan.post) ?? plan.post
+          ? await _redateForImmediateBroadcast(plan.post, onRedate) ?? plan.post
           : plan.post;
     }
     if (_stop) return false;
+    final broadcast = _broadcasts[row.eventId];
+    if (broadcast != null) {
+      // A Library action can arrive during the read, relay sync or signing.
+      // It holds either ID until this sweep settles. Let it act on the
+      // surviving row before sending anything from this device.
+      if (_acting.contains(post.eventId) || _acting.contains(row.eventId)) {
+        return false;
+      }
+      broadcast.dispatched = true;
+    }
     final event = ScheduledPostsRepository.decodeEvent(row);
     final EventPublishOutcome outcome;
     try {
       outcome = await _broadcast(event, isRetry: true);
     } on AccountRestrictedPublishException catch (e) {
-      await _repository.markFailed(row.eventId, e.reason);
-      return false;
+      return _failRestricted(row, e.reason);
     }
     if (outcome != EventPublishOutcome.published) {
       _repository.recordClientPublishFailure(row.eventId);
@@ -413,9 +508,50 @@ class ScheduledPostCoordinator {
       return false;
     }
     if (_disposed) return true;
-    await _repository.markPublished(row.eventId);
-    await _finalizePublished(row);
+    if (await _repository.markPublished(row.eventId)) {
+      await _finalizePublished(row.eventId);
+    }
     return true;
+  }
+
+  /// Ends [post] as failed with the [reason] the relay gave for refusing the
+  /// account. Returns whether the post turned out to be live instead.
+  ///
+  /// A failed row is cancelled without a DELETE, so one the relay may still
+  /// hold is withdrawn first. Until the relay confirms that, the row stays
+  /// withdrawable and is tried again after a backoff.
+  Future<bool> _failRestricted(ScheduledPost post, String reason) async {
+    final eventId = post.eventId;
+    if (ScheduledPostsRepository.mayBeHeldByRelay(post)) {
+      // The relay refuses a post it holds for the same reason, and the next
+      // sync reports that. A Library action waiting on this broadcast
+      // withdraws the post itself.
+      if (post.status == ScheduledPostStatus.scheduled ||
+          (_broadcasts.containsKey(eventId) && _acting.contains(eventId))) {
+        _repository.recordClientPublishFailure(eventId);
+        return false;
+      }
+      final withdrawn = await _repository.cancelRemote(
+        eventId,
+        stillOwner: () => _ownsOutbox,
+      );
+      if (_actionAbandoned) return false;
+      switch (withdrawn) {
+        case ScheduledPostCancelOutcome.cancelled:
+          break;
+        case ScheduledPostCancelOutcome.alreadyPublished:
+          if (await _repository.markPublished(eventId)) {
+            await _finalizePublished(eventId);
+          }
+          return true;
+        case ScheduledPostCancelOutcome.unavailable:
+        case ScheduledPostCancelOutcome.failure:
+          _repository.recordClientPublishFailure(eventId);
+          return false;
+      }
+    }
+    await _repository.markFailed(eventId, reason);
+    return false;
   }
 
   /// A POST the client recorded as a failure may still have been queued.
@@ -424,14 +560,17 @@ class ScheduledPostCoordinator {
 
   /// Whether [post] may be broadcast, and whether it must be re-dated first.
   ///
-  /// A row that was never submitted can be re-dated: the relay has no copy.
-  /// A row that was submitted is listed first. If the relay holds it, the
-  /// caller leaves that id alone. If the list cannot be read, the original
-  /// id is broadcast only inside the relay's drift window.
+  /// A row the relay cannot hold can be re-dated: it was never submitted, or
+  /// every attempt is known to have missed the queue. Any other row is
+  /// listed first. If the relay holds it, the caller leaves that id alone.
+  /// If the list cannot be read, the original id is broadcast only inside
+  /// the relay's drift window.
   Future<({ScheduledPost post, bool redate})?> _planImmediateBroadcast(
     ScheduledPost post,
   ) async {
-    if (post.attempts == 0) return (post: post, redate: true);
+    if (!ScheduledPostsRepository.mayBeHeldByRelay(post)) {
+      return (post: post, redate: true);
+    }
     _lastSyncAttemptAt = _now();
     final sync = await _repository.syncFromServer();
     if (_stop) return null;
@@ -444,13 +583,20 @@ class ScheduledPostCoordinator {
     _lastSyncAt = _now();
     _publishServerOnly(sync.serverOnly);
     for (final published in sync.published) {
-      await _finalizePublished(published);
+      await _finalizePublished(published.eventId);
     }
     if (_stop) return null;
     for (final cancelled in sync.cancelled) {
-      await _finalizeCancelled(cancelled);
+      await _onSyncedWithdrawal(cancelled);
     }
     if (_stop) return null;
+    // Finalization can retire the row. Keep the relay verdict for actions
+    // waiting on this sweep even when there is no local copy to read.
+    for (final published in sync.published) {
+      if (published.eventId == post.eventId) {
+        return (post: published, redate: false);
+      }
+    }
     final fresh = await _repository.getById(post.eventId);
     if (fresh == null || fresh.status != ScheduledPostStatus.pendingSubmit) {
       return null;
@@ -469,12 +615,14 @@ class ScheduledPostCoordinator {
   /// signer refuses, leaving the original row in place.
   Future<ScheduledPost?> _redateForImmediateBroadcast(
     ScheduledPost post,
+    void Function(String)? onRedate,
   ) async {
     final now = _now().toUtc().millisecondsSinceEpoch ~/ 1000;
     if (post.publishAt <= now) return post;
     final signed = await _resign(post, createdAt: now);
     if (_stop || signed == null) return null;
     if (signed.id == post.eventId) return post;
+    onRedate?.call(signed.id);
     final replacement = await _repository.enqueue(
       event: signed,
       draftId: post.draftId,
@@ -485,11 +633,40 @@ class ScheduledPostCoordinator {
     return replacement;
   }
 
-  /// The post is live: echo it locally, send the collaborator invites that
-  /// waited for it, and retire the draft copy and the outbox row.
-  Future<void> _finalizePublished(ScheduledPost post) async {
+  // A relay sync and a withdrawal can both learn of the same publication.
+  // Only one may claim the row and send the collaborator invites.
+  final _finalizing = <String>{};
+
+  Future<void> _finalizePublished(String eventId) async {
+    if (!_finalizing.add(eventId)) return;
+    try {
+      // Re-read: the other path may already have retired the row or marked
+      // it for the series retry alone.
+      final current = await _repository.getById(eventId);
+      if (_actionAbandoned ||
+          current == null ||
+          current.status != ScheduledPostStatus.published) {
+        return;
+      }
+      await _finishPublished(current);
+    } finally {
+      _finalizing.remove(eventId);
+    }
+  }
+
+  /// The post is live: echo it locally, add it to its series and send the
+  /// collaborator invites that waited for it, and retire the draft copy and
+  /// the outbox row.
+  ///
+  /// Leaves the row for its owner's next sweep when the account switched or
+  /// the coordinator was disposed before the claim: the series is the
+  /// owner's, and only their session can change it.
+  Future<void> _finishPublished(ScheduledPost post) async {
     _withdrawing.remove(post.eventId);
     final event = ScheduledPostsRepository.decodeEvent(post);
+    if (_repository.isAwaitingSeries(post)) {
+      return _retrySeriesAppend(post, event);
+    }
     try {
       await _recordPublish(event, uploadId: post.uploadId);
     } catch (e, stackTrace) {
@@ -502,19 +679,90 @@ class ScheduledPostCoordinator {
       );
     }
     await _deleteDraft(post.draftId);
+    if (_actionAbandoned) return;
+    // Before the claim: adding an episode its series already holds changes
+    // nothing, and a crash after the claim would lose it for good.
+    final series = await _addToSeries(post, event);
+    if (_actionAbandoned) return;
     // Claim the row before the one follow-up that is not safe to repeat.
     // _finalizeSettled re-runs every published row each sweep, so an invite
-    // sent before the delete goes out again whenever the app dies in
+    // sent before the claim goes out again whenever the app dies in
     // between — as duplicate DMs to a collaborator, with nothing to dedupe
     // them. Losing them to a crash after the claim is what an immediate
     // publish already does.
-    await _repository.delete(post.eventId);
+    switch (series) {
+      case SeriesEpisodeOutcome.settled || SeriesEpisodeOutcome.unavailable:
+        await _repository.delete(post.eventId);
+      case SeriesEpisodeOutcome.retryLater:
+        await _repository.markAwaitingSeries(post.eventId);
+        _awaitingSeries.add(post.eventId);
+    }
     await _sendCollaboratorInvites(event);
     Log.info(
       'Scheduled event ${post.eventId} is live',
       name: _logName,
       category: LogCategory.video,
     );
+  }
+
+  /// Adds the live [post] to its series, unless an earlier episode has yet to
+  /// join the same one: episodes go to the end, so adding this one first would
+  /// swap the two for good.
+  Future<SeriesEpisodeOutcome> _addToSeries(
+    ScheduledPost post,
+    Event event,
+  ) async {
+    final append = _appendToSeries;
+    if (append == null) return SeriesEpisodeOutcome.settled;
+    if (await _isEarlierEpisodeOutstanding(post, event) || _actionAbandoned) {
+      return SeriesEpisodeOutcome.retryLater;
+    }
+    return append(event);
+  }
+
+  /// Whether a post due before [post] still has to join the series of
+  /// [event]. Its row stays until it has, also after a restart. One still
+  /// pending counts too: the relay may have sent it out already, which only
+  /// the next sync tells.
+  Future<bool> _isEarlierEpisodeOutstanding(
+    ScheduledPost post,
+    Event event,
+  ) async {
+    final series = PublishedSeriesEpisode.seriesOf(event);
+    if (series == null) return false;
+    final posts = await _repository.list();
+    return posts.any(
+      (other) =>
+          (other.isPending || other.status == ScheduledPostStatus.published) &&
+          other.publishAt < post.publishAt &&
+          PublishedSeriesEpisode.seriesOf(
+                ScheduledPostsRepository.decodeEvent(other),
+              ) ==
+              series,
+    );
+  }
+
+  /// Tries again to add the live [post] to its series, the one follow-up an
+  /// earlier pass could not finish, and retires its row once that is settled.
+  Future<void> _retrySeriesAppend(ScheduledPost post, Event event) async {
+    if (_actionAbandoned) return;
+    final series = await _addToSeries(post, event);
+    if (_actionAbandoned) return;
+    switch (series) {
+      case SeriesEpisodeOutcome.settled || SeriesEpisodeOutcome.unavailable:
+        _awaitingSeries.remove(post.eventId);
+        await _repository.delete(post.eventId);
+      case SeriesEpisodeOutcome.retryLater:
+        _awaitingSeries.add(post.eventId);
+    }
+  }
+
+  Future<void> _onSyncedWithdrawal(ScheduledPost post) async {
+    if (_acting.contains(post.eventId)) {
+      _deferredWithdrawals.add(post.eventId);
+      return;
+    }
+    await _finalizeCancelled(post);
   }
 
   /// The post was withdrawn: its draft copy becomes an ordinary draft again,
@@ -614,11 +862,23 @@ class ScheduledPostCoordinator {
   /// Runs a user [action] while sweeps leave [eventId] alone. The action
   /// passes any replacement row to `hold` before creating it. A nested
   /// action releases only the rows it took, never its caller's.
+  ///
+  /// If a sweep is broadcasting the post, the action waits for that
+  /// broadcast first, unless it is [cancelling] a post the relay may hold
+  /// and the broadcast has gone out. After that wait it returns `failed` if
+  /// the account changed, or `alreadyPublished` if the broadcast published
+  /// the post, without running the action; otherwise the action gets the id
+  /// the broadcast re-dated the post to, if any. A withdrawal a sync saw
+  /// while the action ran is finished once it ends.
   Future<ScheduledPostActionOutcome> _whileHolding(
     String eventId,
-    Future<ScheduledPostActionOutcome> Function(void Function(String) hold)
-    action,
-  ) async {
+    Future<ScheduledPostActionOutcome> Function(
+      String eventId,
+      void Function(String) hold,
+    )
+    action, {
+    bool cancelling = false,
+  }) async {
     final held = <String>[];
     void hold(String id) {
       if (_acting.add(id)) held.add(id);
@@ -626,53 +886,95 @@ class ScheduledPostCoordinator {
 
     hold(eventId);
     try {
-      return await action(hold);
+      // A cancel can still ask the relay whether this post went live.
+      // Every replacement must wait before it signs another copy.
+      final broadcast = _broadcasts[eventId];
+      if (broadcast != null && !(cancelling && broadcast.canWithdrawNow)) {
+        final published = await broadcast.published;
+        if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
+        if (published) return ScheduledPostActionOutcome.alreadyPublished;
+      }
+      final effectiveId = broadcast?.eventId ?? eventId;
+      hold(effectiveId);
+      return await action(effectiveId, hold);
     } finally {
-      held.forEach(_acting.remove);
+      try {
+        for (final id in held) {
+          if (!_deferredWithdrawals.remove(id) || _actionAbandoned) continue;
+          // Signing may have stopped before the action could restore the
+          // draft. Successful moves and cancels already retired this row.
+          final row = await _repository.getById(id);
+          if (!_actionAbandoned &&
+              row != null &&
+              row.status == ScheduledPostStatus.cancelled) {
+            await _finalizeCancelled(row);
+          }
+        }
+      } finally {
+        held.forEach(_acting.remove);
+      }
+      // The sweep woken by markPublished may have skipped the held row
+      // and disarmed the timer before the series append asked for a retry.
+      if (_timer == null && _awaitingSeries.isNotEmpty) {
+        await _scheduleNext();
+      }
     }
   }
 
-  /// Withdraws [eventId] and returns its draft to the Drafts list.
-  /// Rows the creator withdrew while the relay could not be reached.
+  /// Rows the creator withdrew while the DELETE got no verdict: the relay
+  /// could not be reached, or its answer was lost and the DELETE may have
+  /// landed.
   ///
-  /// The relay may still publish them, so the row is left alone and the
-  /// DELETE retried; this only stops *this* device's fallback from
-  /// broadcasting a post its owner already asked to take back. In memory
-  /// only, and deliberately so: the relay still holds the post, so nothing
-  /// this device remembers keeps it from going live. Only the DELETE landing
-  /// does, and the sweep retries it for as long as the app runs. After a
-  /// restart the intent is gone and this device's fallback may broadcast a
-  /// post whose withdrawal never reached the relay — which is the same
-  /// outcome the relay would have produced on its own.
+  /// The row is left alone and later sweeps retry the DELETE. Meanwhile this
+  /// device neither submits nor broadcasts it, and the sweep timer ignores
+  /// its hand-off time. In memory only: after a restart the intent is gone,
+  /// so a pending row can be submitted again even when the earlier DELETE
+  /// had landed, and the fallback can broadcast a post whose DELETE never
+  /// reached the relay.
   final Set<String> _withdrawing = <String>{};
 
+  /// Withdraws [eventId] and returns its draft to the Drafts list.
   Future<ScheduledPostActionOutcome> cancel(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (_) async {
+    return _whileHolding(eventId, (eventId, _) async {
+      final broadcast = _broadcasts[eventId]?.published;
       final post = await _repository.getById(eventId);
-      if (post == null) return ScheduledPostActionOutcome.done;
+      if (post == null) {
+        // A stale menu can outlive a re-date or a successful publication.
+        // No row means we cannot confirm a withdrawal to Drafts.
+        return broadcast != null && await broadcast
+            ? ScheduledPostActionOutcome.alreadyPublished
+            : ScheduledPostActionOutcome.failed;
+      }
+      if (post.status == ScheduledPostStatus.published) {
+        return ScheduledPostActionOutcome.alreadyPublished;
+      }
 
       switch (await _repository.cancelOnServer(
         eventId,
         stillOwner: () => _ownsOutbox,
+        pendingBroadcast: broadcast,
       )) {
         case ScheduledPostCancelOutcome.cancelled:
           await _finalizeCancelled(post);
           return ScheduledPostActionOutcome.done;
         case ScheduledPostCancelOutcome.alreadyPublished:
-          await _finalizePublished(post);
+          if (broadcast == null || !_awaitingSeries.contains(eventId)) {
+            await _finalizePublished(post.eventId);
+          }
           return ScheduledPostActionOutcome.alreadyPublished;
         case ScheduledPostCancelOutcome.unavailable:
-          // The relay never heard the withdrawal, so the row stays as it is
-          // and a later sweep tries the DELETE again. What must not happen
-          // meanwhile is this device publishing the post the creator just
-          // withdrew: the fallback skips a row while its cancel is pending.
+          // The DELETE may not have landed, or its answer was lost, so the
+          // row stays as it is and a later sweep tries the DELETE again.
+          // What must not happen meanwhile is this device publishing the
+          // post the creator just withdrew: the fallback skips a row while
+          // its cancel is pending.
           _withdrawing.add(eventId);
           return ScheduledPostActionOutcome.unavailable;
         case ScheduledPostCancelOutcome.failure:
           return ScheduledPostActionOutcome.failed;
       }
-    });
+    }, cancelling: true);
   }
 
   /// Moves [eventId] to [newPublishAt]: a newly signed event replaces the
@@ -682,9 +984,12 @@ class ScheduledPostCoordinator {
     DateTime newPublishAt,
   ) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (_) async {
+    return _whileHolding(eventId, (eventId, _) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
+      if (post.status == ScheduledPostStatus.published) {
+        return ScheduledPostActionOutcome.alreadyPublished;
+      }
 
       final signed = await _resign(
         post,
@@ -693,6 +998,9 @@ class ScheduledPostCoordinator {
       if (_actionAbandoned || signed == null) {
         return ScheduledPostActionOutcome.failed;
       }
+      final stopped = await _checkAfterSigning(eventId);
+      if (stopped != null) return stopped;
+
       // The time it already has, over a body an earlier move restamped,
       // signs the held event again: replacing it would withdraw and delete
       // the only copy. A failed one goes back to the relay as it is.
@@ -736,9 +1044,12 @@ class ScheduledPostCoordinator {
   /// Publishes [eventId] right away, as a newly signed event dated now.
   Future<ScheduledPostActionOutcome> publishNow(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (hold) async {
+    return _whileHolding(eventId, (eventId, hold) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
+      if (post.status == ScheduledPostStatus.published) {
+        return ScheduledPostActionOutcome.alreadyPublished;
+      }
 
       final signed = await _resign(
         post,
@@ -747,6 +1058,9 @@ class ScheduledPostCoordinator {
       if (_actionAbandoned || signed == null) {
         return ScheduledPostActionOutcome.failed;
       }
+      final stopped = await _checkAfterSigning(eventId);
+      if (stopped != null) return stopped;
+
       // Already dated now: broadcast the held event rather than replace it
       // with itself, which would delete the only copy before the broadcast.
       if (signed.id == post.eventId) {
@@ -778,7 +1092,7 @@ class ScheduledPostCoordinator {
   /// still ahead, otherwise published now.
   Future<ScheduledPostActionOutcome> retry(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (_) async {
+    return _whileHolding(eventId, (eventId, _) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
       if (post.status != ScheduledPostStatus.failed) {
@@ -798,6 +1112,13 @@ class ScheduledPostCoordinator {
 
   Future<Event?> _resign(ScheduledPost post, {required int createdAt}) async {
     final source = ScheduledPostsRepository.decodeEvent(post);
+    // Re-signing would strip the legacy proof and change the event ID even
+    // on a no-op move. Keep the signed copy the relay may already hold.
+    if (source.pubkey == ownerPubkey &&
+        source.createdAt == createdAt &&
+        hasPgpProof(source.tags)) {
+      return source;
+    }
     final body = restampScheduledEvent(
       source,
       createdAt: createdAt,
@@ -823,6 +1144,21 @@ class ScheduledPostCoordinator {
     return signed;
   }
 
+  /// A menu can outlive its row, and even after an action starts a relay
+  /// sync can learn of publication while the signer is answering. Leave a
+  /// live row to the sweep that is adding it to its series.
+  Future<ScheduledPostActionOutcome?> _checkAfterSigning(String eventId) async {
+    final current = await _repository.getById(eventId);
+    if (_actionAbandoned ||
+        current == null ||
+        current.status == ScheduledPostStatus.cancelled) {
+      return ScheduledPostActionOutcome.failed;
+    }
+    return current.status == ScheduledPostStatus.published
+        ? ScheduledPostActionOutcome.alreadyPublished
+        : null;
+  }
+
   /// Withdraws the held event so the relay never publishes both versions.
   Future<ScheduledPostActionOutcome> _withdrawBeforeReplacing(
     ScheduledPost post,
@@ -834,7 +1170,7 @@ class ScheduledPostCoordinator {
       case ScheduledPostCancelOutcome.cancelled:
         return ScheduledPostActionOutcome.done;
       case ScheduledPostCancelOutcome.alreadyPublished:
-        await _finalizePublished(post);
+        await _finalizePublished(post.eventId);
         return ScheduledPostActionOutcome.alreadyPublished;
       case ScheduledPostCancelOutcome.unavailable:
         return ScheduledPostActionOutcome.unavailable;
@@ -849,7 +1185,12 @@ class ScheduledPostCoordinator {
     var pending = const <ScheduledPost>[];
     try {
       pending = await _repository.pending();
-      delay = _repository.nextWakeIn(pending, _now());
+      // A sweep neither submits nor broadcasts a post being withdrawn, so
+      // its hand-off time stays due. Its DELETE waits for the sync interval.
+      delay = _repository.nextWakeIn([
+        for (final post in pending)
+          if (!_withdrawing.contains(post.eventId)) post,
+      ], _now());
     } catch (e, stackTrace) {
       Log.warning(
         'Could not schedule the next scheduled-post sweep: $e',
@@ -869,6 +1210,10 @@ class ScheduledPostCoordinator {
       final untilSync = _syncInterval - elapsed;
       final syncWait = untilSync.isNegative ? Duration.zero : untilSync;
       if (delay == null || syncWait < delay) delay = syncWait;
+    }
+    if (_awaitingSeries.isNotEmpty &&
+        (delay == null || _syncInterval < delay)) {
+      delay = _syncInterval;
     }
     if (delay == null) return;
     if (delay < _minTimerDelay) delay = _minTimerDelay;

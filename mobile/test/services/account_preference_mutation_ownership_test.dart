@@ -164,6 +164,7 @@ void main() {
       final second = FakeAccountState(_second);
       await port.bind(first);
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         currentPubkeyHex: () => _first,
       );
@@ -196,6 +197,7 @@ void main() {
       final repository = FakeAccountState(_first);
       await port.bind(repository);
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         currentPubkeyHex: () => _first,
       );
@@ -239,6 +241,7 @@ void main() {
         final repository = FakeAccountState(_first);
         await port.bind(repository);
         final age = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _first,
           isProtectedMinor: () => true,

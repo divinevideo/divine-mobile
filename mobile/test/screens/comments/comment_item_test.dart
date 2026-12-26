@@ -21,11 +21,13 @@ import 'package:openvine/blocs/comments/comment_reactions/comment_reactions_bloc
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/comments/widgets/comment_item.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/content_reporting_service.dart';
@@ -37,6 +39,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../builders/comment_builder.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _FakeNostrClient implements NostrClient {
   const _FakeNostrClient();
@@ -76,8 +79,7 @@ class _MockContentReportingService extends Mock
 class _MockListBloc extends MockBloc<CommentsListEvent, CommentsListState>
     implements CommentsListBloc {}
 
-const _testHexPubkey =
-    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+const String _testHexPubkey = syntheticTestPubkey;
 const _testRootEventId =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _testRootAuthorPubkey =
@@ -104,6 +106,8 @@ void main() {
     required _MockComposerBloc composerBloc,
     required _MockReactionsBloc reactionsBloc,
     Comment? comment,
+    int depth = 0,
+    Locale? locale,
     List<Override>? overrides,
     bool isHiddenByOwner = false,
     bool repliesToHiddenComment = false,
@@ -120,6 +124,7 @@ void main() {
     return ProviderScope(
       overrides: overrides ?? [_signedOutSession],
       child: MaterialApp(
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
@@ -133,6 +138,7 @@ void main() {
             child: SingleChildScrollView(
               child: CommentItem(
                 comment: comment,
+                depth: depth,
                 isHiddenByOwner: isHiddenByOwner,
                 viewerOwnsVideo: listBloc != null,
                 supportsModeration: supportsModeration,
@@ -857,10 +863,170 @@ void main() {
       );
       expect(player.borderRadius, BorderRadius.circular(12));
 
-      // Drain VisibilityDetector's 500ms debounce and the identity skeleton's
-      // 7s fallthrough so no pending timers leak into the next test.
+      // Fire the identity skeleton's 7s fallthrough so no pending timer leaks
+      // into the next test.
       await tester.pump(const Duration(seconds: 8));
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('layout', () {
+    // The inline player is capped at 248 dp wide and is 9:16.
+    const playerSize = Size(248, 248 * 16 / 9);
+
+    final videoReply = CommentBuilder()
+        .withAuthorPubkey(_testHexPubkey)
+        .withRootEventId(_testRootEventId)
+        .withRootAuthorPubkey(_testRootAuthorPubkey)
+        .withContent('Ferns')
+        .build()
+        .copyWith(
+          videoUrl: 'https://media.divine.video/some-video.mp4',
+          thumbnailUrl: 'https://media.divine.video/some-thumb.jpg',
+          videoDimensions: '1080x1920',
+          videoDuration: 6,
+        );
+
+    Future<void> pumpVideoReply(
+      WidgetTester tester, {
+      int depth = 0,
+      Locale? locale,
+    }) async {
+      // A phone-sized screen, so the rows are as wide as on a phone.
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          videoReply.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: videoReply,
+          depth: depth,
+          locale: locale,
+        ),
+      );
+      await tester.pump();
+    }
+
+    // Fires the identity skeleton's 7s fallthrough so no pending timer leaks
+    // into the next test.
+    Future<void> drainTimers(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+    }
+
+    Finder ofItem(Finder matching) =>
+        find.descendant(of: find.byType(CommentItem), matching: matching);
+
+    final threadLines = ofItem(
+      find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox) return false;
+        final decoration = widget.decoration;
+        if (decoration is! BoxDecoration) return false;
+        final border = decoration.border;
+        return border is Border &&
+            border.left != BorderSide.none &&
+            border.right == BorderSide.none;
+      }),
+    );
+
+    // Outermost first.
+    List<Rect> lineRects(WidgetTester tester) => [
+      for (final element in threadLines.evaluate())
+        tester.getRect(find.byElementPredicate((e) => e == element)),
+    ];
+
+    List<double> lineWidths(WidgetTester tester) => [
+      for (final line in tester.widgetList<DecoratedBox>(threadLines))
+        ((line.decoration as BoxDecoration).border! as Border).left.width,
+    ];
+
+    testWidgets('ends a video reply right below its actions', (tester) async {
+      await pumpVideoReply(tester);
+
+      expect(tester.getSize(find.byType(VideoCommentPlayer)), playerSize);
+      final item = tester.getRect(find.byType(CommentItem));
+      final actions = tester.getRect(ofItem(find.byType(Wrap)));
+      // Only the row's 20 dp bottom padding sits below the actions.
+      expect(item.bottom - actions.bottom, closeTo(20, 0.01));
+
+      await drainTimers(tester);
+    });
+
+    testWidgets('draws each thread line down the whole of a nested reply', (
+      tester,
+    ) async {
+      // One 24 dp column per level up to four, the line next to the comment
+      // the bold one.
+      const expectedLines = {
+        1: ([0.0], [2.0]),
+        3: ([0.0, 24.0, 48.0], [1.0, 1.0, 2.0]),
+        5: ([0.0, 24.0, 48.0, 72.0], [1.0, 1.0, 1.0, 2.0]),
+      };
+      for (final MapEntry(key: depth, value: (lefts, widths))
+          in expectedLines.entries) {
+        await pumpVideoReply(tester, depth: depth);
+
+        final item = tester.getRect(find.byType(CommentItem));
+        final rects = lineRects(tester);
+        expect(rects.map((rect) => rect.left), lefts, reason: 'depth $depth');
+        expect(lineWidths(tester), widths, reason: 'depth $depth');
+        for (final rect in rects) {
+          expect(rect.top, item.top);
+          expect(rect.bottom, item.bottom);
+        }
+        expect(tester.getSize(find.byType(VideoCommentPlayer)), playerSize);
+        final actions = tester.getRect(ofItem(find.byType(Wrap)));
+        // Only a reply's 12 dp bottom padding sits below the actions.
+        expect(item.bottom - actions.bottom, closeTo(12, 0.01));
+      }
+
+      await drainTimers(tester);
+    });
+
+    testWidgets('indents a nested reply from the right in Arabic', (
+      tester,
+    ) async {
+      await pumpVideoReply(tester, depth: 3, locale: const Locale('ar'));
+
+      final item = tester.getRect(find.byType(CommentItem));
+      // The columns run from the right edge; each line keeps its column's
+      // left edge, the side that faces the comment.
+      expect(lineRects(tester).map((rect) => rect.left), [
+        item.right - 24,
+        item.right - 48,
+        item.right - 72,
+      ]);
+      expect(lineWidths(tester), [1, 1, 2]);
+      // Three columns plus the comment's 16 dp padding on that side.
+      final avatar = tester.getRect(ofItem(find.byType(UserAvatar)).first);
+      expect(avatar.right, item.right - 72 - 16);
+
+      await drainTimers(tester);
+    });
+
+    testWidgets("keeps a video reply's player when its depth changes", (
+      tester,
+    ) async {
+      // A reply's depth changes when its parent is hidden, shown, or loads on
+      // a later page.
+      await pumpVideoReply(tester, depth: 1);
+      final player = tester.state(find.byType(VideoCommentPlayer));
+
+      for (final depth in [0, 2, 1]) {
+        await pumpVideoReply(tester, depth: depth);
+        expect(
+          tester.state(find.byType(VideoCommentPlayer)),
+          same(player),
+          reason: 'depth $depth',
+        );
+      }
+
+      await drainTimers(tester);
     });
   });
 
@@ -997,6 +1163,88 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('profile:$expectedNpub'), findsOneWidget);
+    });
+  });
+
+  group('a sticker comment', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final stickerComment = CommentBuilder()
+        .withAuthorPubkey(_testHexPubkey)
+        .withRootEventId(_testRootEventId)
+        .withRootAuthorPubkey(_testRootAuthorPubkey)
+        .withContent(':balloon_dog:')
+        .build()
+        .copyWith(
+          emojiTags: [
+            DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+          ],
+        );
+
+    testWidgets('draws the sticker instead of its shortcode', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          comment: stickerComment,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(DmStickerImage), findsOneWidget);
+      expect(find.text(':balloon_dog:'), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp(l10n.dmSticker)),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('draws a shortcode without its tag as text', (tester) async {
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(DmStickerImage), findsNothing);
+      expect(find.text(':balloon_dog:'), findsOneWidget);
+    });
+
+    testWidgets('offers Delete but not Edit on your own', (tester) async {
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          comment: stickerComment,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          overrides: [
+            nostrServiceProvider.overrideWithValue(const _FakeNostrClient()),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(
+                  pubkey: _testHexPubkey,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.longPress(find.byType(CommentItem));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.commentOptionsTitle), findsOneWidget);
+      expect(find.text(l10n.commonDelete), findsOneWidget);
+      expect(find.text(l10n.profileEditLabel), findsNothing);
     });
   });
 
@@ -1202,5 +1450,130 @@ void main() {
         expect(find.text(l10n.commentOptionsFlagContentLabel), findsNothing);
       },
     );
+  });
+
+  group('REST author fallback identity', () {
+    testWidgets(
+      'displays REST authorName and authorAvatar without skeletonizing while '
+      'the profile has not resolved',
+      (tester) async {
+        final mocks = buildMocks();
+        final comment = CommentBuilder()
+            .withAuthorPubkey(_testHexPubkey)
+            .withRootEventId(_testRootEventId)
+            .withRootAuthorPubkey(_testRootAuthorPubkey)
+            .withContent('Hello world')
+            .build()
+            .copyWith(
+              authorName: 'Rest Display Name',
+              authorAvatar: 'https://example.com/rest-avatar.jpg',
+            );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            comment.content,
+            composerBloc: mocks.composer,
+            reactionsBloc: mocks.reactions,
+            comment: comment,
+            overrides: [
+              _signedOutSession,
+              userProfileReactiveProvider(
+                _testHexPubkey,
+              ).overrideWith((ref) => const Stream<UserProfile?>.empty()),
+            ],
+          ),
+        );
+
+        final skeletonizer = tester.widget<IdentitySkeletonizer>(
+          find.byType(IdentitySkeletonizer),
+        );
+        expect(skeletonizer.isLoading, isFalse);
+        expect(find.text('Rest Display Name'), findsOneWidget);
+
+        final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
+        expect(avatar.imageUrl, equals('https://example.com/rest-avatar.jpg'));
+      },
+    );
+    testWidgets('resolved profile without picture replaces REST avatar', (
+      tester,
+    ) async {
+      final mocks = buildMocks();
+      final comment = CommentBuilder()
+          .withAuthorPubkey(_testHexPubkey)
+          .withRootEventId(_testRootEventId)
+          .withRootAuthorPubkey(_testRootAuthorPubkey)
+          .withContent('Hello')
+          .build()
+          .copyWith(
+            authorName: 'Old Name',
+            authorAvatar: 'https://example.com/removed-avatar.jpg',
+          );
+      final profile = UserProfile(
+        pubkey: _testHexPubkey,
+        displayName: 'Current Name',
+        rawData: const {},
+        createdAt: DateTime.utc(2026, 12, 10),
+        eventId: 'e' * 64,
+      );
+      await tester.pumpWidget(
+        buildTestWidget(
+          comment.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: comment,
+          overrides: [
+            _signedOutSession,
+            userProfileReactiveProvider(_testHexPubkey)
+                .overrideWith((ref) => Stream.value(profile)),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Current Name'), findsOneWidget);
+      expect(
+        tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+        isNull,
+        reason: 'A loaded newer profile with no picture means the author removed it',
+      );
+    });
+    testWidgets('REST fallback names use existing display sanitization', (
+      tester,
+    ) async {
+      final mocks = buildMocks();
+      const rawName = 'A\u0301\u0302\u0303\u0304';
+      final comment = CommentBuilder()
+          .withAuthorPubkey(_testHexPubkey)
+          .withRootEventId(_testRootEventId)
+          .withRootAuthorPubkey(_testRootAuthorPubkey)
+          .withContent('Hello')
+          .build()
+          .copyWith(authorName: rawName);
+      await tester.pumpWidget(
+        buildTestWidget(
+          comment.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: comment,
+          overrides: [
+            _signedOutSession,
+            userProfileReactiveProvider(_testHexPubkey)
+                .overrideWith((ref) => const Stream<UserProfile?>.empty()),
+          ],
+        ),
+      );
+      final safeName = UserProfile.sanitizeDisplayName(rawName);
+      expect(find.text(safeName), findsOneWidget);
+      final label = lookupAppLocalizations(const Locale('en'))
+          .commentAuthorAvatarSemanticLabel(safeName);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == label &&
+              widget.properties.button == true,
+        ),
+        findsNWidgets(2),
+      );
+    });
   });
 }

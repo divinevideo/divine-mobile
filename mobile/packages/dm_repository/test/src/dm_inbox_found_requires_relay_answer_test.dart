@@ -169,6 +169,7 @@ Future<_Harness> _harness({
   final pooled = _ScriptedRelay(_poolRelayUrl, scriptFor(_poolRelayUrl));
   expect(await nostr.relayPool.add(pooled), isTrue);
   final relayManager = _MockRelayManager();
+  when(() => relayManager.needsBackgroundPublishRecovery).thenReturn(false);
   when(() => relayManager.connectedRelays).thenReturn([_poolRelayUrl]);
   when(() => relayManager.configuredRelays).thenReturn([_poolRelayUrl]);
   when(() => relayManager.connectedRelayCount).thenReturn(1);
@@ -209,6 +210,7 @@ Future<_Harness> _harness({
   );
   when(
     () => messageService.sendRumor(
+      sessionRefusal: any(named: 'sessionRefusal'),
       rumorEvent: any(named: 'rumorEvent'),
       recipientPubkey: any(named: 'recipientPubkey'),
       targetRelays: any(named: 'targetRelays'),
@@ -218,6 +220,7 @@ Future<_Harness> _harness({
       recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
       selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
       onSelfWrapDue: any(named: 'onSelfWrapDue'),
+      onRecipientAccepted: any(named: 'onRecipientAccepted'),
     ),
   ).thenAnswer((inv) async {
     sendRumorCalls.add(inv.namedArguments);

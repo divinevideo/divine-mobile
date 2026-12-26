@@ -80,6 +80,53 @@ void main() {
   }
 
   group('foldCommunityControl', () {
+    group('invite registry', () {
+      final link = 'ab' * 32;
+      Set<String> linksFrom({
+        String permissions = '64',
+        bool citesGrant = true,
+        String? filedUnder,
+      }) {
+        final role = edition(owner, '1', roleId, {
+          'role_id': roleId,
+          'position': 1,
+          'permissions': permissions,
+        });
+        final grant = edition(owner, '3', grantLocator(cid, member), {
+          'member': member,
+          'role_ids': [roleId],
+        });
+        final registryId = bytesToHex(
+          hkdfSeed(
+            hexToBytes(cid),
+            'concord/invite-links',
+            hexToBytes(filedUnder ?? member),
+          ),
+        );
+        final registry = edition(member, '8', registryId, [
+          link,
+        ], grant: citesGrant ? grant : null);
+        return foldCommunityControl(
+          [role, grant, registry],
+          communityId: cid,
+          owner: owner,
+        ).liveInviteLinks;
+      }
+
+      test('counts from a member who may invite', () {
+        expect(linksFrom(), {link});
+      });
+      test('is ignored from a member without the invite permission', () {
+        // 63 is every permission below the invite bit.
+        expect(linksFrom(permissions: '63'), isEmpty);
+      });
+      test('is ignored when it does not cite the grant behind it', () {
+        expect(linksFrom(citesGrant: false), isEmpty);
+      });
+      test("is ignored when filed under someone else's id", () {
+        expect(linksFrom(filedUnder: owner), isEmpty);
+      });
+    });
     test('forged role and grant cannot bootstrap their own authority', () {
       final role = edition(member, '1', roleId, {
         'role_id': roleId,

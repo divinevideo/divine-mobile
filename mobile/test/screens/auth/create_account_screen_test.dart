@@ -362,6 +362,7 @@ void main() {
               scope: any(named: 'scope'),
               marketingConsent: any(named: 'marketingConsent'),
               appVersion: any(named: 'appVersion'),
+              instantAccess: any(named: 'instantAccess'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -381,8 +382,17 @@ void main() {
               deviceCode: any(named: 'deviceCode'),
               verifier: any(named: 'verifier'),
               email: any(named: 'email'),
+              isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(
+            (invocation) async => PendingVerification(
+              deviceCode: invocation.namedArguments[#deviceCode]! as String,
+              verifier: invocation.namedArguments[#verifier]! as String,
+              email: invocation.namedArguments[#email]! as String,
+              createdAt: DateTime.now(),
+              attemptId: 'pending_verification_record_test',
+            ),
+          );
 
           // Build with a GoRouter so context.go() in the listener succeeds.
           final router = GoRouter(
@@ -458,9 +468,7 @@ void main() {
           expect(
             verifyEmailQuery,
             equals(<String, String>{
-              'deviceCode': 'test-device-code',
-              'verifier': 'test-verifier',
-              'email': 'test@example.com',
+              'attempt': 'pending_verification_record_test',
             }),
           );
         },
@@ -476,6 +484,7 @@ void main() {
               scope: any(named: 'scope'),
               marketingConsent: any(named: 'marketingConsent'),
               appVersion: any(named: 'appVersion'),
+              instantAccess: any(named: 'instantAccess'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -577,6 +586,7 @@ void main() {
             scope: any(named: 'scope'),
             marketingConsent: any(named: 'marketingConsent'),
             appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         ).thenAnswer(
           (_) async => (
@@ -629,6 +639,7 @@ void main() {
             scope: any(named: 'scope'),
             marketingConsent: any(named: 'marketingConsent'),
             appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         );
       });
@@ -673,6 +684,7 @@ void main() {
             scope: any(named: 'scope'),
             marketingConsent: any(named: 'marketingConsent'),
             appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         );
       });
@@ -686,6 +698,7 @@ void main() {
             scope: any(named: 'scope'),
             marketingConsent: any(named: 'marketingConsent'),
             appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         ).thenAnswer(
           (_) async => (
@@ -742,6 +755,7 @@ void main() {
             scope: 'policy:full',
             marketingConsent: false,
             appVersion: 'test',
+            instantAccess: true,
           ),
         ).called(1);
       });
@@ -760,6 +774,7 @@ void main() {
             scope: any(named: 'scope'),
             marketingConsent: any(named: 'marketingConsent'),
             appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         ).thenAnswer((_) => registered.future);
 
@@ -813,6 +828,7 @@ void main() {
             scope: 'policy:full',
             marketingConsent: false,
             appVersion: 'test',
+            instantAccess: true,
           ),
         ).called(1);
 

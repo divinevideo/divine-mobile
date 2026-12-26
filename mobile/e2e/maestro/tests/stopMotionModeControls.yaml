@@ -17,9 +17,7 @@ tags:
 #
 # Those two carry a Semantics `toggled` flag rather than a `value`, which
 # Flutter maps to the accessibility node's checked state, so they are driven
-# with `checked:` rather than `text:`. That selector is new to this suite — if
-# it turns out not to resolve, the fallback is the ghost toggle's confirmation
-# snackbar, which is copy and only works on an English UI.
+# with `checked:` rather than `text:`.
 #
 # Preconditions beyond an open viewfinder:
 # - **Real camera hardware**, for the lens switch. See
@@ -49,9 +47,7 @@ tags:
 # 0. The ghost frame and the grid are only listed unfolded.
 - runFlow: ../utils/unfoldCaptureRail.yaml
 
-# 1. Ghost frame (onion-skin). Driven first here, unlike classic: this rail is
-# vertical and on the right, so the confirmation snackbar floating at the
-# bottom does not sit over it, and steps 2-5 double as the wait it out.
+# 1. Ghost frame (onion-skin).
 - runFlow: ../utils/driveGhostFrameControl.yaml
 
 # 2. Grid overlay.
@@ -68,18 +64,6 @@ tags:
 
 # 6. Fold the rail again.
 - runFlow: ../utils/foldCaptureRail.yaml
-
-# The ghost-frame toggle raises a 4-second confirmation snackbar per tap, and
-# it floats over the bottom of the screen — the record and undo buttons
-# included. Steps 2-5 usually outlast it, but not reliably: with flash skipped
-# and a quick lens rebind they can come in under four seconds, and then the
-# banner is still up when the next test taps the shutter.
-#
-# `waitForAnimationToEnd` runs its timeout out rather than returning early: it
-# waits for the screen to stop changing and the live camera preview never
-# does, which makes it the deterministic wait this needs.
-- waitForAnimationToEnd:
-    timeout: 4500
 
 # Everything back to default, so the tests after this one start where they
 # expect to.

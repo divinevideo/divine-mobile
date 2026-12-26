@@ -16,8 +16,8 @@ Complete dark-mode design system providing:
 
 | Component | Description |
 |-----------|-------------|
-| `DivineButton` | Primary button component with multiple variants (primary, secondary, tertiary, ghost, ghostSecondary, link, error). Supports leading/trailing icons, loading state, and expanded width. |
-| `DivineIconButton` | Icon-only button with primary/secondary/tertiary variants and small/base sizes. |
+| `DivineButton` | Primary button component with multiple variants (primary, secondary, tertiary, ghost, ghostSecondary, link, error). Supports leading/trailing icons, loading state, and expanded width. Its `compact` size is the 40px `small` button without the touch padding around it, for mouse and trackpad screens. |
+| `DivineIconButton` | Icon-only button with primary/secondary/tertiary variants and compact/small/base sizes. `compact` is 40px with no touch padding, for mouse and trackpad screens (desktop, web); touch screens use `small` or `base`, which keep the 48px tap target. |
 | `DivineFollowButton` | Follow badge for an author avatar: a 20dp disc centred in a 44dp tap target, with follow/selected variants and a 100ms cross-fade between them. |
 | `DivineTextLink` | Inline text link for use within text flows. Provides both widget and `TextSpan` versions. |
 
@@ -37,6 +37,10 @@ Complete dark-mode design system providing:
 |-----------|-------------|
 | `DivineIcon` | SVG icon component using `DivineIconName` enum. Supports custom size and color. |
 | `DivineIconName` | Enum with 170+ icon entries from Phosphor Icons (bold weight). Includes fill (`_fill`) and duotone (`_duo`) variants. |
+| `DivineIconSlash` | Strikes an icon through for a toggle whose icon shows when it is off; the slash draws in and out with a small pop when the state changes. `DivineIconButton` takes it through `slashed`. |
+| `DivineIconSwap` | Animates an icon change (by default the old icon shrinks out while the new one pops in); a custom `transitionBuilder` can stretch or cross-fade instead, and `DivineIconSwap.turnTransition` turns one caret into the other. `DivineIconButton` takes it through `iconSwapTransition`. |
+| `DivineIconSpin` | Turns an icon each time the action it stands for starts, such as a camera flip. `DivineIconButton` takes it through `spin` and `spinTurns`. |
+| `DivineIconWiggle` | Rocks or shakes an icon when the setting it shows changes, then lets it settle. |
 
 ### Checkboxes
 
@@ -128,6 +132,14 @@ DivineIconButton(
   type: DivineIconButtonType.secondary,
   size: DivineIconButtonSize.small,
   onPressed: () => context.pop(),
+)
+
+// Toggle whose icon shows its state: struck through while off
+DivineIconButton(
+  icon: DivineIconName.ghost,
+  semanticToggled: isGhostFrameOn,
+  slashed: !isGhostFrameOn,
+  onPressed: toggleGhostFrame,
 )
 ```
 

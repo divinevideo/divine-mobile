@@ -129,13 +129,14 @@ class BadgeDetailState extends Equatable {
     BadgeDetailStatus? status,
     BadgeDetailActionStatus? actionStatus,
     BadgeDetailData? detail,
+    bool clearDetail = false,
     String? actionRecipient,
   }) {
     return BadgeDetailState(
       coordinate: coordinate,
       status: status ?? this.status,
       actionStatus: actionStatus ?? this.actionStatus,
-      detail: detail ?? this.detail,
+      detail: clearDetail ? null : detail ?? this.detail,
       actionRecipient: actionRecipient ?? this.actionRecipient,
     );
   }

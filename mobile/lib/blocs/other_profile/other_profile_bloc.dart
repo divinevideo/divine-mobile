@@ -1,6 +1,8 @@
 // ABOUTME: BLoC for viewing another user's profile
 // ABOUTME: Implements cache+fresh pattern and block/unblock actions
 
+import 'dart:async';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:collection/collection.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
@@ -8,6 +10,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
+import 'package:openvine/repositories/profile_visits_repository.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 part 'other_profile_event.dart';
@@ -20,31 +24,30 @@ part 'other_profile_state.dart';
 /// 2. Fetch fresh profile from relay
 /// 3. Emit fresh profile when received
 ///
-/// Also handles block/unblock actions via [OtherProfileBlockRequested]
-/// and [OtherProfileUnblockRequested].
+/// Also handles blocking via [OtherProfileBlockRequested] and unblocking via
+/// [unblock].
 ///
 /// The [pubkey] is provided at construction time since this BLoC is scoped
 /// to a single profile screen instance.
 class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
   OtherProfileBloc({
-    required ProfileRepository profileRepository,
+    required ProfileReader profileRepository,
     required this.pubkey,
     required ContentBlocklistRepository contentBlocklistRepository,
-    required String currentUserPubkey,
+    required String? currentUserPubkey,
     required FollowRepository followRepository,
-    bool loadSupportLinks = false,
     IdentityClaimsRepository? identityClaimsRepository,
+    ProfileVisitsRepository? profileVisitsRepository,
   }) : _profileRepository = profileRepository,
        _blocklistRepository = contentBlocklistRepository,
        _currentUserPubkey = currentUserPubkey,
        _followRepository = followRepository,
-       _loadSupportLinks = loadSupportLinks,
        _identityClaimsRepository = identityClaimsRepository,
+       _profileVisitsRepository = profileVisitsRepository,
        super(const OtherProfileInitial()) {
     on<OtherProfileLoadRequested>(_onLoadRequested);
     on<OtherProfileRefreshRequested>(_onRefreshRequested);
     on<OtherProfileBlockRequested>(_onBlockRequested);
-    on<OtherProfileUnblockRequested>(_onUnblockRequested);
     on<_SupportLinksRequested>(_onSupportLinksRequested);
     on<VerifiedClaimsRequested>(
       _onVerifiedClaimsRequested,
@@ -52,12 +55,18 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     );
   }
 
-  final ProfileRepository _profileRepository;
+  final ProfileReader _profileRepository;
   final ContentBlocklistRepository _blocklistRepository;
-  final String _currentUserPubkey;
+
+  /// The signed-in account, or `null` when none is known; `null` lets the
+  /// blocklist repository fall back to its own key for the self-block guard.
+  final String? _currentUserPubkey;
   final FollowRepository _followRepository;
-  final bool _loadSupportLinks;
   final IdentityClaimsRepository? _identityClaimsRepository;
+
+  /// Where opening this profile is remembered as a visit, or `null` for a
+  /// surface that is not the full profile.
+  final ProfileVisitsRepository? _profileVisitsRepository;
 
   int _profileRequest = 0;
   // A refresh can supersede load before its cache await completes. Retain
@@ -83,19 +92,35 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
   ///
   /// This reads the repository's block predicate rather than [isBlocked]:
   /// a mute imported from another client severs nothing, so `MyFollowingBloc`
-  /// still lists the account and `blockedPubkeysForAccount` still publishes
-  /// the follow. Widening it here would hide the `Unfollow` row for an
+  /// still lists the account and `publishableBlockedPubkeysForAccount` still
+  /// publishes the follow. Widening it here would hide the `Unfollow` row for an
   /// account the viewer does follow -- the same disagreement this getter
   /// exists to prevent, with the sign flipped.
   bool get isFollowing =>
       !_blocklistRepository.isBlocked(pubkey) &&
       _followRepository.isFollowing(pubkey);
 
+  /// Never fails the load: the visit only decides what the profile card later
+  /// calls new.
+  Future<void> _recordVisit() async {
+    try {
+      await _profileVisitsRepository?.recordVisit(pubkey);
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
+  }
+
   Future<void> _onLoadRequested(
     OtherProfileLoadRequested event,
     Emitter<OtherProfileState> emit,
   ) async {
     final request = ++_profileRequest;
+    runDetached(
+      _recordVisit(),
+      'record a visit to this profile',
+      logName: 'OtherProfileBloc',
+      category: LogCategory.ui,
+    );
     // Known-deleted accounts short-circuit before the cache read: the durable
     // vanish marker is hydrated at startup, so a cold start on a deleted
     // profile resolves without touching the network.
@@ -271,7 +296,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
   }
 
   void _requestSupportLinks(int request) {
-    if (_loadSupportLinks) add(_SupportLinksRequested(request));
+    add(_SupportLinksRequested(request));
   }
 
   /// Optional raw metadata must never hold the ordinary profile read open.
@@ -476,10 +501,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     await _blocklistRepository.blockUser(pubkey, ourPubkey: _currentUserPubkey);
   }
 
-  Future<void> _onUnblockRequested(
-    OtherProfileUnblockRequested event,
-    Emitter<OtherProfileState> emit,
-  ) async {
-    await _blocklistRepository.unblockUser(pubkey);
-  }
+  /// Unblocks this profile and returns whether the updated mute list was sent
+  /// to at least one relay (see [ContentBlocklistRepository.unblockUser]).
+  Future<bool> unblock() => _blocklistRepository.unblockUser(pubkey);
 }

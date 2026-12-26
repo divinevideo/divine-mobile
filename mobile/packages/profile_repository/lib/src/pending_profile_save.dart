@@ -28,11 +28,16 @@ class PendingProfileSave {
     this.banner,
     this.monetizationLinks,
     this.allowVideoReuse,
+    this.useLatestProfileFields = false,
+    this.openingTaggedProfileCreatedAt,
+    this.knownProfileCreatedAt,
   });
 
   /// Reconstructs a payload from its [toJson] map.
   factory PendingProfileSave.fromJson(Map<String, dynamic> json) {
     final links = json['monetizationLinks'] as List<dynamic>?;
+    final taggedCreatedAt = json['openingTaggedProfileCreatedAt'] as int?;
+    final knownCreatedAt = json['knownProfileCreatedAt'] as int?;
     return PendingProfileSave(
       pubkey: json['pubkey'] as String,
       displayName: json['displayName'] as String,
@@ -47,6 +52,13 @@ class PendingProfileSave {
           ?.map((e) => MonetizationLink.fromJson(e as Map<String, dynamic>))
           .toList(),
       allowVideoReuse: json['allowVideoReuse'] as bool?,
+      useLatestProfileFields: json['useLatestProfileFields'] as bool? ?? false,
+      openingTaggedProfileCreatedAt: taggedCreatedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(taggedCreatedAt, isUtc: true),
+      knownProfileCreatedAt: knownCreatedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(knownCreatedAt, isUtc: true),
     );
   }
 
@@ -90,6 +102,49 @@ class PendingProfileSave {
   /// the profile's current answer untouched.
   final bool? allowVideoReuse;
 
+  /// Whether this is a settings-only save, which takes display name, bio,
+  /// website, picture and banner from the profile as it is when the save is
+  /// published rather than from this payload.
+  ///
+  /// A queued settings save can be re-driven long after it was made, so the
+  /// fields the screen never edited are read at publish time.
+  final bool useLatestProfileFields;
+
+  /// Timestamp of the newest raw profile whose tags were seen, by the editor or
+  /// before a failed drive ended. Retained across retries so a tagless cache
+  /// cannot erase known tags.
+  final DateTime? openingTaggedProfileCreatedAt;
+
+  /// Newest authoritative profile timestamp known for this save: the profile
+  /// the editor loaded, raw or REST, or a newer one a failed drive saw, either
+  /// a raw Kind 0 its seed read returned or, for a settings-only save, a REST
+  /// one. Even if the REST API is unavailable, a retry waits until the relays
+  /// serve at least that version, this session has confirmed a newer save, or
+  /// the cache holds that raw version with no known tags to lose and REST does
+  /// not report a version the relays lack.
+  final DateTime? knownProfileCreatedAt;
+
+  /// A copy of this save with the profile timestamps a failed drive saw.
+  PendingProfileSave withProfileEvidence({
+    required DateTime? openingTaggedProfileCreatedAt,
+    required DateTime? knownProfileCreatedAt,
+  }) => PendingProfileSave(
+    pubkey: pubkey,
+    displayName: displayName,
+    about: about,
+    website: website,
+    username: username,
+    nip05: nip05,
+    clearNip05: clearNip05,
+    picture: picture,
+    banner: banner,
+    monetizationLinks: monetizationLinks,
+    allowVideoReuse: allowVideoReuse,
+    useLatestProfileFields: useLatestProfileFields,
+    openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
+    knownProfileCreatedAt: knownProfileCreatedAt,
+  );
+
   /// Whether this save requests a divine.video username that must be claimed
   /// on the name server before the kind-0 publish.
   bool get requiresClaim => username != null && username!.trim().isNotEmpty;
@@ -110,6 +165,12 @@ class PendingProfileSave {
           .map((link) => link.toJson())
           .toList(),
     if (allowVideoReuse != null) 'allowVideoReuse': allowVideoReuse,
+    if (useLatestProfileFields) 'useLatestProfileFields': true,
+    if (openingTaggedProfileCreatedAt != null)
+      'openingTaggedProfileCreatedAt':
+          openingTaggedProfileCreatedAt!.millisecondsSinceEpoch,
+    if (knownProfileCreatedAt != null)
+      'knownProfileCreatedAt': knownProfileCreatedAt!.millisecondsSinceEpoch,
   };
 
   /// Encodes the payload to the JSON string stored in the slot.
@@ -127,7 +188,9 @@ enum PendingSaveDriveOutcome {
   confirmed,
 
   /// The publish did not land (no relays connected, relay rejected, or a
-  /// transient claim network error). Safe to retry later — the slot is kept.
+  /// transient claim network error), or it was held back because no complete
+  /// copy of the newest known profile was available. Safe to retry later — the
+  /// slot is kept.
   retryableFailure,
 
   /// The divine.video username claim failed terminally (taken / reserved), so

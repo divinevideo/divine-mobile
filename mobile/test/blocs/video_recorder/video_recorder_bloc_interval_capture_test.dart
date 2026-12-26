@@ -262,6 +262,12 @@ void main() {
           when(
             () => cameraService.isVideoStabilizationSupported,
           ).thenReturn(false);
+          when(
+            () => cameraService.pictureSettings,
+          ).thenReturn(const CameraPictureSettings());
+          when(
+            () => cameraService.pictureCapabilities,
+          ).thenReturn(const CameraPictureCapabilities());
           final bloc = buildBloc(
             cameraServiceFactory:
                 ({

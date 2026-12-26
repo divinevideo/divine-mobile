@@ -9550,6 +9550,17 @@ class $DirectMessagesTable extends DirectMessages
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _recipientAcceptedEnvironmentMeta =
+      const VerificationMeta('recipientAcceptedEnvironment');
+  @override
+  late final GeneratedColumn<String> recipientAcceptedEnvironment =
+      GeneratedColumn<String>(
+        'recipient_accepted_environment',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -9579,6 +9590,7 @@ class $DirectMessagesTable extends DirectMessages
     deletionRumorJson,
     deletionPublishStatus,
     heldDeletionWraps,
+    recipientAcceptedEnvironment,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -9808,6 +9820,15 @@ class $DirectMessagesTable extends DirectMessages
         ),
       );
     }
+    if (data.containsKey('recipient_accepted_environment')) {
+      context.handle(
+        _recipientAcceptedEnvironmentMeta,
+        recipientAcceptedEnvironment.isAcceptableOrUnknown(
+          data['recipient_accepted_environment']!,
+          _recipientAcceptedEnvironmentMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -9924,6 +9945,10 @@ class $DirectMessagesTable extends DirectMessages
       heldDeletionWraps: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}held_deletion_wraps'],
+      ),
+      recipientAcceptedEnvironment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipient_accepted_environment'],
       ),
     );
   }
@@ -10092,10 +10117,19 @@ class DirectMessageRow extends DataClass
   /// turn out to advertise no inbox, and wraps the retraction again only once
   /// their inbox is found.
   ///
+  /// Under the sender's own hex pubkey, never a recipient, the record names
+  /// the sender's own copy once one lands (#10016), so a retry publishes no
+  /// other.
+  ///
   /// Lives as long as the rumor it was recorded for: cleared when the
   /// retraction is confirmed or a different kind-5 replaces it, and kept,
   /// like the rumor, by a blocked one.
   final String? heldDeletionWraps;
+
+  /// Environment where this installation observed recipient-route acceptance.
+  /// History sync never sets this, even for the sender's own gift wrap.
+  /// `''` means accepted while no environment was set.
+  final String? recipientAcceptedEnvironment;
   const DirectMessageRow({
     required this.id,
     required this.conversationId,
@@ -10124,6 +10158,7 @@ class DirectMessageRow extends DataClass
     this.deletionRumorJson,
     this.deletionPublishStatus,
     this.heldDeletionWraps,
+    this.recipientAcceptedEnvironment,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10188,6 +10223,11 @@ class DirectMessageRow extends DataClass
     }
     if (!nullToAbsent || heldDeletionWraps != null) {
       map['held_deletion_wraps'] = Variable<String>(heldDeletionWraps);
+    }
+    if (!nullToAbsent || recipientAcceptedEnvironment != null) {
+      map['recipient_accepted_environment'] = Variable<String>(
+        recipientAcceptedEnvironment,
+      );
     }
     return map;
   }
@@ -10255,6 +10295,10 @@ class DirectMessageRow extends DataClass
       heldDeletionWraps: heldDeletionWraps == null && nullToAbsent
           ? const Value.absent()
           : Value(heldDeletionWraps),
+      recipientAcceptedEnvironment:
+          recipientAcceptedEnvironment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recipientAcceptedEnvironment),
     );
   }
 
@@ -10299,6 +10343,9 @@ class DirectMessageRow extends DataClass
       heldDeletionWraps: serializer.fromJson<String?>(
         json['heldDeletionWraps'],
       ),
+      recipientAcceptedEnvironment: serializer.fromJson<String?>(
+        json['recipientAcceptedEnvironment'],
+      ),
     );
   }
   @override
@@ -10334,6 +10381,9 @@ class DirectMessageRow extends DataClass
         deletionPublishStatus,
       ),
       'heldDeletionWraps': serializer.toJson<String?>(heldDeletionWraps),
+      'recipientAcceptedEnvironment': serializer.toJson<String?>(
+        recipientAcceptedEnvironment,
+      ),
     };
   }
 
@@ -10365,6 +10415,7 @@ class DirectMessageRow extends DataClass
     Value<String?> deletionRumorJson = const Value.absent(),
     Value<String?> deletionPublishStatus = const Value.absent(),
     Value<String?> heldDeletionWraps = const Value.absent(),
+    Value<String?> recipientAcceptedEnvironment = const Value.absent(),
   }) => DirectMessageRow(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -10407,6 +10458,9 @@ class DirectMessageRow extends DataClass
     heldDeletionWraps: heldDeletionWraps.present
         ? heldDeletionWraps.value
         : this.heldDeletionWraps,
+    recipientAcceptedEnvironment: recipientAcceptedEnvironment.present
+        ? recipientAcceptedEnvironment.value
+        : this.recipientAcceptedEnvironment,
   );
   DirectMessageRow copyWithCompanion(DirectMessagesCompanion data) {
     return DirectMessageRow(
@@ -10469,6 +10523,9 @@ class DirectMessageRow extends DataClass
       heldDeletionWraps: data.heldDeletionWraps.present
           ? data.heldDeletionWraps.value
           : this.heldDeletionWraps,
+      recipientAcceptedEnvironment: data.recipientAcceptedEnvironment.present
+          ? data.recipientAcceptedEnvironment.value
+          : this.recipientAcceptedEnvironment,
     );
   }
 
@@ -10501,7 +10558,8 @@ class DirectMessageRow extends DataClass
           ..write('sendBatchId: $sendBatchId, ')
           ..write('deletionRumorJson: $deletionRumorJson, ')
           ..write('deletionPublishStatus: $deletionPublishStatus, ')
-          ..write('heldDeletionWraps: $heldDeletionWraps')
+          ..write('heldDeletionWraps: $heldDeletionWraps, ')
+          ..write('recipientAcceptedEnvironment: $recipientAcceptedEnvironment')
           ..write(')'))
         .toString();
   }
@@ -10535,6 +10593,7 @@ class DirectMessageRow extends DataClass
     deletionRumorJson,
     deletionPublishStatus,
     heldDeletionWraps,
+    recipientAcceptedEnvironment,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -10566,7 +10625,9 @@ class DirectMessageRow extends DataClass
           other.sendBatchId == this.sendBatchId &&
           other.deletionRumorJson == this.deletionRumorJson &&
           other.deletionPublishStatus == this.deletionPublishStatus &&
-          other.heldDeletionWraps == this.heldDeletionWraps);
+          other.heldDeletionWraps == this.heldDeletionWraps &&
+          other.recipientAcceptedEnvironment ==
+              this.recipientAcceptedEnvironment);
 }
 
 class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
@@ -10597,6 +10658,7 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
   final Value<String?> deletionRumorJson;
   final Value<String?> deletionPublishStatus;
   final Value<String?> heldDeletionWraps;
+  final Value<String?> recipientAcceptedEnvironment;
   final Value<int> rowid;
   const DirectMessagesCompanion({
     this.id = const Value.absent(),
@@ -10626,6 +10688,7 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
     this.deletionRumorJson = const Value.absent(),
     this.deletionPublishStatus = const Value.absent(),
     this.heldDeletionWraps = const Value.absent(),
+    this.recipientAcceptedEnvironment = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DirectMessagesCompanion.insert({
@@ -10656,6 +10719,7 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
     this.deletionRumorJson = const Value.absent(),
     this.deletionPublishStatus = const Value.absent(),
     this.heldDeletionWraps = const Value.absent(),
+    this.recipientAcceptedEnvironment = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        conversationId = Value(conversationId),
@@ -10691,6 +10755,7 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
     Expression<String>? deletionRumorJson,
     Expression<String>? deletionPublishStatus,
     Expression<String>? heldDeletionWraps,
+    Expression<String>? recipientAcceptedEnvironment,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10723,6 +10788,8 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
       if (deletionPublishStatus != null)
         'deletion_publish_status': deletionPublishStatus,
       if (heldDeletionWraps != null) 'held_deletion_wraps': heldDeletionWraps,
+      if (recipientAcceptedEnvironment != null)
+        'recipient_accepted_environment': recipientAcceptedEnvironment,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10755,6 +10822,7 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
     Value<String?>? deletionRumorJson,
     Value<String?>? deletionPublishStatus,
     Value<String?>? heldDeletionWraps,
+    Value<String?>? recipientAcceptedEnvironment,
     Value<int>? rowid,
   }) {
     return DirectMessagesCompanion(
@@ -10786,6 +10854,8 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
       deletionPublishStatus:
           deletionPublishStatus ?? this.deletionPublishStatus,
       heldDeletionWraps: heldDeletionWraps ?? this.heldDeletionWraps,
+      recipientAcceptedEnvironment:
+          recipientAcceptedEnvironment ?? this.recipientAcceptedEnvironment,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10876,6 +10946,11 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
     if (heldDeletionWraps.present) {
       map['held_deletion_wraps'] = Variable<String>(heldDeletionWraps.value);
     }
+    if (recipientAcceptedEnvironment.present) {
+      map['recipient_accepted_environment'] = Variable<String>(
+        recipientAcceptedEnvironment.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10912,6 +10987,9 @@ class DirectMessagesCompanion extends UpdateCompanion<DirectMessageRow> {
           ..write('deletionRumorJson: $deletionRumorJson, ')
           ..write('deletionPublishStatus: $deletionPublishStatus, ')
           ..write('heldDeletionWraps: $heldDeletionWraps, ')
+          ..write(
+            'recipientAcceptedEnvironment: $recipientAcceptedEnvironment, ',
+          )
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11973,6 +12051,17 @@ class $ConversationsTable extends Conversations
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _lastMessageIdMeta = const VerificationMeta(
+    'lastMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> lastMessageId = GeneratedColumn<String>(
+    'last_message_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _lastMessageTimestampMeta =
       const VerificationMeta('lastMessageTimestamp');
   @override
@@ -12119,6 +12208,7 @@ class $ConversationsTable extends Conversations
     participantPubkeys,
     isGroup,
     lastMessageContent,
+    lastMessageId,
     lastMessageTimestamp,
     lastMessageSenderPubkey,
     subject,
@@ -12172,6 +12262,15 @@ class $ConversationsTable extends Conversations
         lastMessageContent.isAcceptableOrUnknown(
           data['last_message_content']!,
           _lastMessageContentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_message_id')) {
+      context.handle(
+        _lastMessageIdMeta,
+        lastMessageId.isAcceptableOrUnknown(
+          data['last_message_id']!,
+          _lastMessageIdMeta,
         ),
       );
     }
@@ -12298,6 +12397,10 @@ class $ConversationsTable extends Conversations
         DriftSqlType.string,
         data['${effectivePrefix}last_message_content'],
       ),
+      lastMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_message_id'],
+      ),
       lastMessageTimestamp: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_message_timestamp'],
@@ -12369,6 +12472,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
   /// Preview text of the last message.
   final String? lastMessageContent;
 
+  /// Exact local message behind the preview, when known.
+  final String? lastMessageId;
+
   /// Unix timestamp of the last message.
   final int? lastMessageTimestamp;
 
@@ -12389,9 +12495,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
   /// Per-conversation read cursor (unix seconds) for cross-device read-state
   /// sync (#4977). Monotonic high-water mark of the newest message the user
   /// has read; published encrypted-to-self over Nostr and restored on
-  /// reinstall. NULL until the conversation is first read. Ingest never writes
-  /// it — only `ConversationsDao.markAsRead`, `applyReadCursor` and
-  /// `pinReadCursorsToLatestMessage` advance it, and only ever forward (`max`).
+  /// reinstall. NULL until the conversation is first read. A message from
+  /// someone else never advances it. Reading the chat does, on this device or
+  /// another, and only ever forward (`max`).
   final int? lastReadTimestamp;
 
   /// The rumor's own `created_at` for the message in the preview, before
@@ -12438,6 +12544,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     required this.participantPubkeys,
     required this.isGroup,
     this.lastMessageContent,
+    this.lastMessageId,
     this.lastMessageTimestamp,
     this.lastMessageSenderPubkey,
     this.subject,
@@ -12459,6 +12566,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     map['is_group'] = Variable<bool>(isGroup);
     if (!nullToAbsent || lastMessageContent != null) {
       map['last_message_content'] = Variable<String>(lastMessageContent);
+    }
+    if (!nullToAbsent || lastMessageId != null) {
+      map['last_message_id'] = Variable<String>(lastMessageId);
     }
     if (!nullToAbsent || lastMessageTimestamp != null) {
       map['last_message_timestamp'] = Variable<int>(lastMessageTimestamp);
@@ -12499,6 +12609,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       lastMessageContent: lastMessageContent == null && nullToAbsent
           ? const Value.absent()
           : Value(lastMessageContent),
+      lastMessageId: lastMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastMessageId),
       lastMessageTimestamp: lastMessageTimestamp == null && nullToAbsent
           ? const Value.absent()
           : Value(lastMessageTimestamp),
@@ -12542,6 +12655,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       lastMessageContent: serializer.fromJson<String?>(
         json['lastMessageContent'],
       ),
+      lastMessageId: serializer.fromJson<String?>(json['lastMessageId']),
       lastMessageTimestamp: serializer.fromJson<int?>(
         json['lastMessageTimestamp'],
       ),
@@ -12572,6 +12686,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       'participantPubkeys': serializer.toJson<String>(participantPubkeys),
       'isGroup': serializer.toJson<bool>(isGroup),
       'lastMessageContent': serializer.toJson<String?>(lastMessageContent),
+      'lastMessageId': serializer.toJson<String?>(lastMessageId),
       'lastMessageTimestamp': serializer.toJson<int?>(lastMessageTimestamp),
       'lastMessageSenderPubkey': serializer.toJson<String?>(
         lastMessageSenderPubkey,
@@ -12594,6 +12709,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     String? participantPubkeys,
     bool? isGroup,
     Value<String?> lastMessageContent = const Value.absent(),
+    Value<String?> lastMessageId = const Value.absent(),
     Value<int?> lastMessageTimestamp = const Value.absent(),
     Value<String?> lastMessageSenderPubkey = const Value.absent(),
     Value<String?> subject = const Value.absent(),
@@ -12613,6 +12729,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     lastMessageContent: lastMessageContent.present
         ? lastMessageContent.value
         : this.lastMessageContent,
+    lastMessageId: lastMessageId.present
+        ? lastMessageId.value
+        : this.lastMessageId,
     lastMessageTimestamp: lastMessageTimestamp.present
         ? lastMessageTimestamp.value
         : this.lastMessageTimestamp,
@@ -12646,6 +12765,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       lastMessageContent: data.lastMessageContent.present
           ? data.lastMessageContent.value
           : this.lastMessageContent,
+      lastMessageId: data.lastMessageId.present
+          ? data.lastMessageId.value
+          : this.lastMessageId,
       lastMessageTimestamp: data.lastMessageTimestamp.present
           ? data.lastMessageTimestamp.value
           : this.lastMessageTimestamp,
@@ -12686,6 +12808,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
           ..write('participantPubkeys: $participantPubkeys, ')
           ..write('isGroup: $isGroup, ')
           ..write('lastMessageContent: $lastMessageContent, ')
+          ..write('lastMessageId: $lastMessageId, ')
           ..write('lastMessageTimestamp: $lastMessageTimestamp, ')
           ..write('lastMessageSenderPubkey: $lastMessageSenderPubkey, ')
           ..write('subject: $subject, ')
@@ -12708,6 +12831,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     participantPubkeys,
     isGroup,
     lastMessageContent,
+    lastMessageId,
     lastMessageTimestamp,
     lastMessageSenderPubkey,
     subject,
@@ -12729,6 +12853,7 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
           other.participantPubkeys == this.participantPubkeys &&
           other.isGroup == this.isGroup &&
           other.lastMessageContent == this.lastMessageContent &&
+          other.lastMessageId == this.lastMessageId &&
           other.lastMessageTimestamp == this.lastMessageTimestamp &&
           other.lastMessageSenderPubkey == this.lastMessageSenderPubkey &&
           other.subject == this.subject &&
@@ -12748,6 +12873,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
   final Value<String> participantPubkeys;
   final Value<bool> isGroup;
   final Value<String?> lastMessageContent;
+  final Value<String?> lastMessageId;
   final Value<int?> lastMessageTimestamp;
   final Value<String?> lastMessageSenderPubkey;
   final Value<String?> subject;
@@ -12766,6 +12892,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     this.participantPubkeys = const Value.absent(),
     this.isGroup = const Value.absent(),
     this.lastMessageContent = const Value.absent(),
+    this.lastMessageId = const Value.absent(),
     this.lastMessageTimestamp = const Value.absent(),
     this.lastMessageSenderPubkey = const Value.absent(),
     this.subject = const Value.absent(),
@@ -12785,6 +12912,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     required String participantPubkeys,
     this.isGroup = const Value.absent(),
     this.lastMessageContent = const Value.absent(),
+    this.lastMessageId = const Value.absent(),
     this.lastMessageTimestamp = const Value.absent(),
     this.lastMessageSenderPubkey = const Value.absent(),
     this.subject = const Value.absent(),
@@ -12806,6 +12934,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     Expression<String>? participantPubkeys,
     Expression<bool>? isGroup,
     Expression<String>? lastMessageContent,
+    Expression<String>? lastMessageId,
     Expression<int>? lastMessageTimestamp,
     Expression<String>? lastMessageSenderPubkey,
     Expression<String>? subject,
@@ -12826,6 +12955,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
       if (isGroup != null) 'is_group': isGroup,
       if (lastMessageContent != null)
         'last_message_content': lastMessageContent,
+      if (lastMessageId != null) 'last_message_id': lastMessageId,
       if (lastMessageTimestamp != null)
         'last_message_timestamp': lastMessageTimestamp,
       if (lastMessageSenderPubkey != null)
@@ -12852,6 +12982,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     Value<String>? participantPubkeys,
     Value<bool>? isGroup,
     Value<String?>? lastMessageContent,
+    Value<String?>? lastMessageId,
     Value<int?>? lastMessageTimestamp,
     Value<String?>? lastMessageSenderPubkey,
     Value<String?>? subject,
@@ -12871,6 +13002,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
       participantPubkeys: participantPubkeys ?? this.participantPubkeys,
       isGroup: isGroup ?? this.isGroup,
       lastMessageContent: lastMessageContent ?? this.lastMessageContent,
+      lastMessageId: lastMessageId ?? this.lastMessageId,
       lastMessageTimestamp: lastMessageTimestamp ?? this.lastMessageTimestamp,
       lastMessageSenderPubkey:
           lastMessageSenderPubkey ?? this.lastMessageSenderPubkey,
@@ -12902,6 +13034,9 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     }
     if (lastMessageContent.present) {
       map['last_message_content'] = Variable<String>(lastMessageContent.value);
+    }
+    if (lastMessageId.present) {
+      map['last_message_id'] = Variable<String>(lastMessageId.value);
     }
     if (lastMessageTimestamp.present) {
       map['last_message_timestamp'] = Variable<int>(lastMessageTimestamp.value);
@@ -12956,6 +13091,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
           ..write('participantPubkeys: $participantPubkeys, ')
           ..write('isGroup: $isGroup, ')
           ..write('lastMessageContent: $lastMessageContent, ')
+          ..write('lastMessageId: $lastMessageId, ')
           ..write('lastMessageTimestamp: $lastMessageTimestamp, ')
           ..write('lastMessageSenderPubkey: $lastMessageSenderPubkey, ')
           ..write('subject: $subject, ')
@@ -13566,6 +13702,47 @@ class $OutgoingDmsTable extends OutgoingDms
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _skipNip04FallbackMeta = const VerificationMeta(
+    'skipNip04Fallback',
+  );
+  @override
+  late final GeneratedColumn<bool> skipNip04Fallback = GeneratedColumn<bool>(
+    'skip_nip04_fallback',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("skip_nip04_fallback" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isVideoShareMeta = const VerificationMeta(
+    'isVideoShare',
+  );
+  @override
+  late final GeneratedColumn<bool> isVideoShare = GeneratedColumn<bool>(
+    'is_video_share',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_video_share" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _unconfirmedSelfWrapJsonMeta =
+      const VerificationMeta('unconfirmedSelfWrapJson');
+  @override
+  late final GeneratedColumn<String> unconfirmedSelfWrapJson =
+      GeneratedColumn<String>(
+        'unconfirmed_self_wrap_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13589,6 +13766,9 @@ class $OutgoingDmsTable extends OutgoingDms
     sendBatchId,
     environment,
     unconfirmedRecipientWrapJson,
+    skipNip04Fallback,
+    isVideoShare,
+    unconfirmedSelfWrapJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13790,6 +13970,33 @@ class $OutgoingDmsTable extends OutgoingDms
         ),
       );
     }
+    if (data.containsKey('skip_nip04_fallback')) {
+      context.handle(
+        _skipNip04FallbackMeta,
+        skipNip04Fallback.isAcceptableOrUnknown(
+          data['skip_nip04_fallback']!,
+          _skipNip04FallbackMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_video_share')) {
+      context.handle(
+        _isVideoShareMeta,
+        isVideoShare.isAcceptableOrUnknown(
+          data['is_video_share']!,
+          _isVideoShareMeta,
+        ),
+      );
+    }
+    if (data.containsKey('unconfirmed_self_wrap_json')) {
+      context.handle(
+        _unconfirmedSelfWrapJsonMeta,
+        unconfirmedSelfWrapJson.isAcceptableOrUnknown(
+          data['unconfirmed_self_wrap_json']!,
+          _unconfirmedSelfWrapJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -13882,6 +14089,18 @@ class $OutgoingDmsTable extends OutgoingDms
       unconfirmedRecipientWrapJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}unconfirmed_recipient_wrap_json'],
+      ),
+      skipNip04Fallback: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}skip_nip04_fallback'],
+      )!,
+      isVideoShare: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_video_share'],
+      )!,
+      unconfirmedSelfWrapJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unconfirmed_self_wrap_json'],
       ),
     );
   }
@@ -14014,6 +14233,24 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
   /// Separate from [recipientWrapEventId], which records a wrap the fallback
   /// pool did accept while the recipient's inbox was unreadable (#10012).
   final String? unconfirmedRecipientWrapJson;
+
+  /// Suppresses the legacy kind-4 copy on every attempt, including a replay
+  /// after restart.
+  final bool skipNip04Fallback;
+
+  /// Whether the share sheet queued this send. Every attempt, including a
+  /// replay after restart, rechecks that the share sheet would still offer
+  /// the recipient.
+  final bool isVideoShare;
+
+  /// The signed self-addressed gift wrap (kind 1059, as JSON) of the latest
+  /// attempt whose own copy no relay accepted (#11524). A relay may still hold
+  /// it, so the next attempt sends this same event again: a relay that has it
+  /// answers `OK` without storing a second copy. Null until an own copy goes
+  /// unaccepted; cleared when a relay refuses it for a reason sending it again
+  /// cannot get past, and ignored once the own copy is sent. Separate from
+  /// [unconfirmedRecipientWrapJson], the recipient's.
+  final String? unconfirmedSelfWrapJson;
   const OutgoingDmRow({
     required this.id,
     required this.conversationId,
@@ -14036,6 +14273,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     this.sendBatchId,
     this.environment,
     this.unconfirmedRecipientWrapJson,
+    required this.skipNip04Fallback,
+    required this.isVideoShare,
+    this.unconfirmedSelfWrapJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14083,6 +14323,13 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
         unconfirmedRecipientWrapJson,
       );
     }
+    map['skip_nip04_fallback'] = Variable<bool>(skipNip04Fallback);
+    map['is_video_share'] = Variable<bool>(isVideoShare);
+    if (!nullToAbsent || unconfirmedSelfWrapJson != null) {
+      map['unconfirmed_self_wrap_json'] = Variable<String>(
+        unconfirmedSelfWrapJson,
+      );
+    }
     return map;
   }
 
@@ -14128,6 +14375,11 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           unconfirmedRecipientWrapJson == null && nullToAbsent
           ? const Value.absent()
           : Value(unconfirmedRecipientWrapJson),
+      skipNip04Fallback: Value(skipNip04Fallback),
+      isVideoShare: Value(isVideoShare),
+      unconfirmedSelfWrapJson: unconfirmedSelfWrapJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unconfirmedSelfWrapJson),
     );
   }
 
@@ -14168,6 +14420,11 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       unconfirmedRecipientWrapJson: serializer.fromJson<String?>(
         json['unconfirmedRecipientWrapJson'],
       ),
+      skipNip04Fallback: serializer.fromJson<bool>(json['skipNip04Fallback']),
+      isVideoShare: serializer.fromJson<bool>(json['isVideoShare']),
+      unconfirmedSelfWrapJson: serializer.fromJson<String?>(
+        json['unconfirmedSelfWrapJson'],
+      ),
     );
   }
   @override
@@ -14199,6 +14456,11 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       'unconfirmedRecipientWrapJson': serializer.toJson<String?>(
         unconfirmedRecipientWrapJson,
       ),
+      'skipNip04Fallback': serializer.toJson<bool>(skipNip04Fallback),
+      'isVideoShare': serializer.toJson<bool>(isVideoShare),
+      'unconfirmedSelfWrapJson': serializer.toJson<String?>(
+        unconfirmedSelfWrapJson,
+      ),
     };
   }
 
@@ -14224,6 +14486,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     Value<String?> sendBatchId = const Value.absent(),
     Value<String?> environment = const Value.absent(),
     Value<String?> unconfirmedRecipientWrapJson = const Value.absent(),
+    bool? skipNip04Fallback,
+    bool? isVideoShare,
+    Value<String?> unconfirmedSelfWrapJson = const Value.absent(),
   }) => OutgoingDmRow(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -14258,6 +14523,11 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson.present
         ? unconfirmedRecipientWrapJson.value
         : this.unconfirmedRecipientWrapJson,
+    skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
+    isVideoShare: isVideoShare ?? this.isVideoShare,
+    unconfirmedSelfWrapJson: unconfirmedSelfWrapJson.present
+        ? unconfirmedSelfWrapJson.value
+        : this.unconfirmedSelfWrapJson,
   );
   OutgoingDmRow copyWithCompanion(OutgoingDmsCompanion data) {
     return OutgoingDmRow(
@@ -14314,6 +14584,15 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       unconfirmedRecipientWrapJson: data.unconfirmedRecipientWrapJson.present
           ? data.unconfirmedRecipientWrapJson.value
           : this.unconfirmedRecipientWrapJson,
+      skipNip04Fallback: data.skipNip04Fallback.present
+          ? data.skipNip04Fallback.value
+          : this.skipNip04Fallback,
+      isVideoShare: data.isVideoShare.present
+          ? data.isVideoShare.value
+          : this.isVideoShare,
+      unconfirmedSelfWrapJson: data.unconfirmedSelfWrapJson.present
+          ? data.unconfirmedSelfWrapJson.value
+          : this.unconfirmedSelfWrapJson,
     );
   }
 
@@ -14340,7 +14619,12 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           ..write('ownerPubkey: $ownerPubkey, ')
           ..write('sendBatchId: $sendBatchId, ')
           ..write('environment: $environment, ')
-          ..write('unconfirmedRecipientWrapJson: $unconfirmedRecipientWrapJson')
+          ..write(
+            'unconfirmedRecipientWrapJson: $unconfirmedRecipientWrapJson, ',
+          )
+          ..write('skipNip04Fallback: $skipNip04Fallback, ')
+          ..write('isVideoShare: $isVideoShare, ')
+          ..write('unconfirmedSelfWrapJson: $unconfirmedSelfWrapJson')
           ..write(')'))
         .toString();
   }
@@ -14368,6 +14652,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     sendBatchId,
     environment,
     unconfirmedRecipientWrapJson,
+    skipNip04Fallback,
+    isVideoShare,
+    unconfirmedSelfWrapJson,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -14394,7 +14681,10 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           other.sendBatchId == this.sendBatchId &&
           other.environment == this.environment &&
           other.unconfirmedRecipientWrapJson ==
-              this.unconfirmedRecipientWrapJson);
+              this.unconfirmedRecipientWrapJson &&
+          other.skipNip04Fallback == this.skipNip04Fallback &&
+          other.isVideoShare == this.isVideoShare &&
+          other.unconfirmedSelfWrapJson == this.unconfirmedSelfWrapJson);
 }
 
 class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
@@ -14419,6 +14709,9 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
   final Value<String?> sendBatchId;
   final Value<String?> environment;
   final Value<String?> unconfirmedRecipientWrapJson;
+  final Value<bool> skipNip04Fallback;
+  final Value<bool> isVideoShare;
+  final Value<String?> unconfirmedSelfWrapJson;
   final Value<int> rowid;
   const OutgoingDmsCompanion({
     this.id = const Value.absent(),
@@ -14442,6 +14735,9 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     this.sendBatchId = const Value.absent(),
     this.environment = const Value.absent(),
     this.unconfirmedRecipientWrapJson = const Value.absent(),
+    this.skipNip04Fallback = const Value.absent(),
+    this.isVideoShare = const Value.absent(),
+    this.unconfirmedSelfWrapJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutgoingDmsCompanion.insert({
@@ -14466,6 +14762,9 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     this.sendBatchId = const Value.absent(),
     this.environment = const Value.absent(),
     this.unconfirmedRecipientWrapJson = const Value.absent(),
+    this.skipNip04Fallback = const Value.absent(),
+    this.isVideoShare = const Value.absent(),
+    this.unconfirmedSelfWrapJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        conversationId = Value(conversationId),
@@ -14499,6 +14798,9 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     Expression<String>? sendBatchId,
     Expression<String>? environment,
     Expression<String>? unconfirmedRecipientWrapJson,
+    Expression<bool>? skipNip04Fallback,
+    Expression<bool>? isVideoShare,
+    Expression<String>? unconfirmedSelfWrapJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -14527,6 +14829,10 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
       if (environment != null) 'environment': environment,
       if (unconfirmedRecipientWrapJson != null)
         'unconfirmed_recipient_wrap_json': unconfirmedRecipientWrapJson,
+      if (skipNip04Fallback != null) 'skip_nip04_fallback': skipNip04Fallback,
+      if (isVideoShare != null) 'is_video_share': isVideoShare,
+      if (unconfirmedSelfWrapJson != null)
+        'unconfirmed_self_wrap_json': unconfirmedSelfWrapJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -14553,6 +14859,9 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     Value<String?>? sendBatchId,
     Value<String?>? environment,
     Value<String?>? unconfirmedRecipientWrapJson,
+    Value<bool>? skipNip04Fallback,
+    Value<bool>? isVideoShare,
+    Value<String?>? unconfirmedSelfWrapJson,
     Value<int>? rowid,
   }) {
     return OutgoingDmsCompanion(
@@ -14579,6 +14888,10 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
       environment: environment ?? this.environment,
       unconfirmedRecipientWrapJson:
           unconfirmedRecipientWrapJson ?? this.unconfirmedRecipientWrapJson,
+      skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
+      isVideoShare: isVideoShare ?? this.isVideoShare,
+      unconfirmedSelfWrapJson:
+          unconfirmedSelfWrapJson ?? this.unconfirmedSelfWrapJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -14657,6 +14970,17 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
         unconfirmedRecipientWrapJson.value,
       );
     }
+    if (skipNip04Fallback.present) {
+      map['skip_nip04_fallback'] = Variable<bool>(skipNip04Fallback.value);
+    }
+    if (isVideoShare.present) {
+      map['is_video_share'] = Variable<bool>(isVideoShare.value);
+    }
+    if (unconfirmedSelfWrapJson.present) {
+      map['unconfirmed_self_wrap_json'] = Variable<String>(
+        unconfirmedSelfWrapJson.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14689,6 +15013,9 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
           ..write(
             'unconfirmedRecipientWrapJson: $unconfirmedRecipientWrapJson, ',
           )
+          ..write('skipNip04Fallback: $skipNip04Fallback, ')
+          ..write('isVideoShare: $isVideoShare, ')
+          ..write('unconfirmedSelfWrapJson: $unconfirmedSelfWrapJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14809,6 +15136,17 @@ class $PendingViewEventsTable extends PendingViewEvents
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _creditedLoopsMeta = const VerificationMeta(
+    'creditedLoops',
+  );
+  @override
+  late final GeneratedColumn<double> creditedLoops = GeneratedColumn<double>(
+    'credited_loops',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
   @override
   late final GeneratedColumn<String> phase = GeneratedColumn<String>(
@@ -14918,6 +15256,7 @@ class $PendingViewEventsTable extends PendingViewEvents
     watchDurationMs,
     totalDurationMs,
     loopCount,
+    creditedLoops,
     phase,
     appVersion,
     trafficSource,
@@ -15023,6 +15362,15 @@ class $PendingViewEventsTable extends PendingViewEvents
       context.handle(
         _loopCountMeta,
         loopCount.isAcceptableOrUnknown(data['loop_count']!, _loopCountMeta),
+      );
+    }
+    if (data.containsKey('credited_loops')) {
+      context.handle(
+        _creditedLoopsMeta,
+        creditedLoops.isAcceptableOrUnknown(
+          data['credited_loops']!,
+          _creditedLoopsMeta,
+        ),
       );
     }
     if (data.containsKey('phase')) {
@@ -15143,6 +15491,10 @@ class $PendingViewEventsTable extends PendingViewEvents
         DriftSqlType.int,
         data['${effectivePrefix}loop_count'],
       ),
+      creditedLoops: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}credited_loops'],
+      ),
       phase: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}phase'],
@@ -15210,6 +15562,12 @@ class PendingViewEventRow extends DataClass
   final int? totalDurationMs;
   final int? loopCount;
 
+  /// Exact loop credit of an `end` row, zero included.
+  ///
+  /// Null on `start` rows and on rows queued before this column existed,
+  /// whose replay derives loops as it did when they were queued.
+  final double? creditedLoops;
+
   /// Two-phase reporting phase: `start` or `end`.
   ///
   /// NULL marks a pre-phase queued row: a legacy end-of-session event that
@@ -15246,6 +15604,7 @@ class PendingViewEventRow extends DataClass
     required this.watchDurationMs,
     this.totalDurationMs,
     this.loopCount,
+    this.creditedLoops,
     this.phase,
     this.appVersion,
     required this.trafficSource,
@@ -15278,6 +15637,9 @@ class PendingViewEventRow extends DataClass
     }
     if (!nullToAbsent || loopCount != null) {
       map['loop_count'] = Variable<int>(loopCount);
+    }
+    if (!nullToAbsent || creditedLoops != null) {
+      map['credited_loops'] = Variable<double>(creditedLoops);
     }
     if (!nullToAbsent || phase != null) {
       map['phase'] = Variable<String>(phase);
@@ -15323,6 +15685,9 @@ class PendingViewEventRow extends DataClass
       loopCount: loopCount == null && nullToAbsent
           ? const Value.absent()
           : Value(loopCount),
+      creditedLoops: creditedLoops == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditedLoops),
       phase: phase == null && nullToAbsent
           ? const Value.absent()
           : Value(phase),
@@ -15363,6 +15728,7 @@ class PendingViewEventRow extends DataClass
       watchDurationMs: serializer.fromJson<int>(json['watchDurationMs']),
       totalDurationMs: serializer.fromJson<int?>(json['totalDurationMs']),
       loopCount: serializer.fromJson<int?>(json['loopCount']),
+      creditedLoops: serializer.fromJson<double?>(json['creditedLoops']),
       phase: serializer.fromJson<String?>(json['phase']),
       appVersion: serializer.fromJson<String?>(json['appVersion']),
       trafficSource: serializer.fromJson<String>(json['trafficSource']),
@@ -15388,6 +15754,7 @@ class PendingViewEventRow extends DataClass
       'watchDurationMs': serializer.toJson<int>(watchDurationMs),
       'totalDurationMs': serializer.toJson<int?>(totalDurationMs),
       'loopCount': serializer.toJson<int?>(loopCount),
+      'creditedLoops': serializer.toJson<double?>(creditedLoops),
       'phase': serializer.toJson<String?>(phase),
       'appVersion': serializer.toJson<String?>(appVersion),
       'trafficSource': serializer.toJson<String>(trafficSource),
@@ -15411,6 +15778,7 @@ class PendingViewEventRow extends DataClass
     int? watchDurationMs,
     Value<int?> totalDurationMs = const Value.absent(),
     Value<int?> loopCount = const Value.absent(),
+    Value<double?> creditedLoops = const Value.absent(),
     Value<String?> phase = const Value.absent(),
     Value<String?> appVersion = const Value.absent(),
     String? trafficSource,
@@ -15437,6 +15805,9 @@ class PendingViewEventRow extends DataClass
         ? totalDurationMs.value
         : this.totalDurationMs,
     loopCount: loopCount.present ? loopCount.value : this.loopCount,
+    creditedLoops: creditedLoops.present
+        ? creditedLoops.value
+        : this.creditedLoops,
     phase: phase.present ? phase.value : this.phase,
     appVersion: appVersion.present ? appVersion.value : this.appVersion,
     trafficSource: trafficSource ?? this.trafficSource,
@@ -15475,6 +15846,9 @@ class PendingViewEventRow extends DataClass
           ? data.totalDurationMs.value
           : this.totalDurationMs,
       loopCount: data.loopCount.present ? data.loopCount.value : this.loopCount,
+      creditedLoops: data.creditedLoops.present
+          ? data.creditedLoops.value
+          : this.creditedLoops,
       phase: data.phase.present ? data.phase.value : this.phase,
       appVersion: data.appVersion.present
           ? data.appVersion.value
@@ -15510,6 +15884,7 @@ class PendingViewEventRow extends DataClass
           ..write('watchDurationMs: $watchDurationMs, ')
           ..write('totalDurationMs: $totalDurationMs, ')
           ..write('loopCount: $loopCount, ')
+          ..write('creditedLoops: $creditedLoops, ')
           ..write('phase: $phase, ')
           ..write('appVersion: $appVersion, ')
           ..write('trafficSource: $trafficSource, ')
@@ -15535,6 +15910,7 @@ class PendingViewEventRow extends DataClass
     watchDurationMs,
     totalDurationMs,
     loopCount,
+    creditedLoops,
     phase,
     appVersion,
     trafficSource,
@@ -15559,6 +15935,7 @@ class PendingViewEventRow extends DataClass
           other.watchDurationMs == this.watchDurationMs &&
           other.totalDurationMs == this.totalDurationMs &&
           other.loopCount == this.loopCount &&
+          other.creditedLoops == this.creditedLoops &&
           other.phase == this.phase &&
           other.appVersion == this.appVersion &&
           other.trafficSource == this.trafficSource &&
@@ -15581,6 +15958,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
   final Value<int> watchDurationMs;
   final Value<int?> totalDurationMs;
   final Value<int?> loopCount;
+  final Value<double?> creditedLoops;
   final Value<String?> phase;
   final Value<String?> appVersion;
   final Value<String> trafficSource;
@@ -15602,6 +15980,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     this.watchDurationMs = const Value.absent(),
     this.totalDurationMs = const Value.absent(),
     this.loopCount = const Value.absent(),
+    this.creditedLoops = const Value.absent(),
     this.phase = const Value.absent(),
     this.appVersion = const Value.absent(),
     this.trafficSource = const Value.absent(),
@@ -15624,6 +16003,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     required int watchDurationMs,
     this.totalDurationMs = const Value.absent(),
     this.loopCount = const Value.absent(),
+    this.creditedLoops = const Value.absent(),
     this.phase = const Value.absent(),
     this.appVersion = const Value.absent(),
     required String trafficSource,
@@ -15653,6 +16033,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     Expression<int>? watchDurationMs,
     Expression<int>? totalDurationMs,
     Expression<int>? loopCount,
+    Expression<double>? creditedLoops,
     Expression<String>? phase,
     Expression<String>? appVersion,
     Expression<String>? trafficSource,
@@ -15676,6 +16057,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
       if (watchDurationMs != null) 'watch_duration_ms': watchDurationMs,
       if (totalDurationMs != null) 'total_duration_ms': totalDurationMs,
       if (loopCount != null) 'loop_count': loopCount,
+      if (creditedLoops != null) 'credited_loops': creditedLoops,
       if (phase != null) 'phase': phase,
       if (appVersion != null) 'app_version': appVersion,
       if (trafficSource != null) 'traffic_source': trafficSource,
@@ -15700,6 +16082,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     Value<int>? watchDurationMs,
     Value<int?>? totalDurationMs,
     Value<int?>? loopCount,
+    Value<double?>? creditedLoops,
     Value<String?>? phase,
     Value<String?>? appVersion,
     Value<String>? trafficSource,
@@ -15722,6 +16105,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
       watchDurationMs: watchDurationMs ?? this.watchDurationMs,
       totalDurationMs: totalDurationMs ?? this.totalDurationMs,
       loopCount: loopCount ?? this.loopCount,
+      creditedLoops: creditedLoops ?? this.creditedLoops,
       phase: phase ?? this.phase,
       appVersion: appVersion ?? this.appVersion,
       trafficSource: trafficSource ?? this.trafficSource,
@@ -15770,6 +16154,9 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     if (loopCount.present) {
       map['loop_count'] = Variable<int>(loopCount.value);
     }
+    if (creditedLoops.present) {
+      map['credited_loops'] = Variable<double>(creditedLoops.value);
+    }
     if (phase.present) {
       map['phase'] = Variable<String>(phase.value);
     }
@@ -15816,6 +16203,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
           ..write('watchDurationMs: $watchDurationMs, ')
           ..write('totalDurationMs: $totalDurationMs, ')
           ..write('loopCount: $loopCount, ')
+          ..write('creditedLoops: $creditedLoops, ')
           ..write('phase: $phase, ')
           ..write('appVersion: $appVersion, ')
           ..write('trafficSource: $trafficSource, ')
@@ -17841,8 +18229,25 @@ class $ProcessedGiftWrapsTable extends ProcessedGiftWraps
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _verifiedMessageIdMeta = const VerificationMeta(
+    'verifiedMessageId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [giftWrapId, processedAt, ownerPubkey];
+  late final GeneratedColumn<String> verifiedMessageId =
+      GeneratedColumn<String>(
+        'verified_message_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    giftWrapId,
+    processedAt,
+    ownerPubkey,
+    verifiedMessageId,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -17886,6 +18291,15 @@ class $ProcessedGiftWrapsTable extends ProcessedGiftWraps
         ),
       );
     }
+    if (data.containsKey('verified_message_id')) {
+      context.handle(
+        _verifiedMessageIdMeta,
+        verifiedMessageId.isAcceptableOrUnknown(
+          data['verified_message_id']!,
+          _verifiedMessageIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -17907,6 +18321,10 @@ class $ProcessedGiftWrapsTable extends ProcessedGiftWraps
         DriftSqlType.string,
         data['${effectivePrefix}owner_pubkey'],
       )!,
+      verifiedMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verified_message_id'],
+      ),
     );
   }
 
@@ -17944,10 +18362,15 @@ class ProcessedGiftWrap extends DataClass
   /// `direct_messages` already uses, and rows written before v32 are backfilled
   /// to it. Cleanup and lookups treat it as the account's own.
   final String ownerPubkey;
+
+  /// Verified inbound rumor referenced by a second wrap for the same message.
+  /// Terminal outcomes without a navigable message keep this NULL.
+  final String? verifiedMessageId;
   const ProcessedGiftWrap({
     required this.giftWrapId,
     required this.processedAt,
     required this.ownerPubkey,
+    this.verifiedMessageId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -17955,6 +18378,9 @@ class ProcessedGiftWrap extends DataClass
     map['gift_wrap_id'] = Variable<String>(giftWrapId);
     map['processed_at'] = Variable<int>(processedAt);
     map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    if (!nullToAbsent || verifiedMessageId != null) {
+      map['verified_message_id'] = Variable<String>(verifiedMessageId);
+    }
     return map;
   }
 
@@ -17963,6 +18389,9 @@ class ProcessedGiftWrap extends DataClass
       giftWrapId: Value(giftWrapId),
       processedAt: Value(processedAt),
       ownerPubkey: Value(ownerPubkey),
+      verifiedMessageId: verifiedMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verifiedMessageId),
     );
   }
 
@@ -17975,6 +18404,9 @@ class ProcessedGiftWrap extends DataClass
       giftWrapId: serializer.fromJson<String>(json['giftWrapId']),
       processedAt: serializer.fromJson<int>(json['processedAt']),
       ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      verifiedMessageId: serializer.fromJson<String?>(
+        json['verifiedMessageId'],
+      ),
     );
   }
   @override
@@ -17984,6 +18416,7 @@ class ProcessedGiftWrap extends DataClass
       'giftWrapId': serializer.toJson<String>(giftWrapId),
       'processedAt': serializer.toJson<int>(processedAt),
       'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'verifiedMessageId': serializer.toJson<String?>(verifiedMessageId),
     };
   }
 
@@ -17991,10 +18424,14 @@ class ProcessedGiftWrap extends DataClass
     String? giftWrapId,
     int? processedAt,
     String? ownerPubkey,
+    Value<String?> verifiedMessageId = const Value.absent(),
   }) => ProcessedGiftWrap(
     giftWrapId: giftWrapId ?? this.giftWrapId,
     processedAt: processedAt ?? this.processedAt,
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    verifiedMessageId: verifiedMessageId.present
+        ? verifiedMessageId.value
+        : this.verifiedMessageId,
   );
   ProcessedGiftWrap copyWithCompanion(ProcessedGiftWrapsCompanion data) {
     return ProcessedGiftWrap(
@@ -18007,6 +18444,9 @@ class ProcessedGiftWrap extends DataClass
       ownerPubkey: data.ownerPubkey.present
           ? data.ownerPubkey.value
           : this.ownerPubkey,
+      verifiedMessageId: data.verifiedMessageId.present
+          ? data.verifiedMessageId.value
+          : this.verifiedMessageId,
     );
   }
 
@@ -18015,37 +18455,43 @@ class ProcessedGiftWrap extends DataClass
     return (StringBuffer('ProcessedGiftWrap(')
           ..write('giftWrapId: $giftWrapId, ')
           ..write('processedAt: $processedAt, ')
-          ..write('ownerPubkey: $ownerPubkey')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('verifiedMessageId: $verifiedMessageId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(giftWrapId, processedAt, ownerPubkey);
+  int get hashCode =>
+      Object.hash(giftWrapId, processedAt, ownerPubkey, verifiedMessageId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ProcessedGiftWrap &&
           other.giftWrapId == this.giftWrapId &&
           other.processedAt == this.processedAt &&
-          other.ownerPubkey == this.ownerPubkey);
+          other.ownerPubkey == this.ownerPubkey &&
+          other.verifiedMessageId == this.verifiedMessageId);
 }
 
 class ProcessedGiftWrapsCompanion extends UpdateCompanion<ProcessedGiftWrap> {
   final Value<String> giftWrapId;
   final Value<int> processedAt;
   final Value<String> ownerPubkey;
+  final Value<String?> verifiedMessageId;
   final Value<int> rowid;
   const ProcessedGiftWrapsCompanion({
     this.giftWrapId = const Value.absent(),
     this.processedAt = const Value.absent(),
     this.ownerPubkey = const Value.absent(),
+    this.verifiedMessageId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProcessedGiftWrapsCompanion.insert({
     required String giftWrapId,
     required int processedAt,
     this.ownerPubkey = const Value.absent(),
+    this.verifiedMessageId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : giftWrapId = Value(giftWrapId),
        processedAt = Value(processedAt);
@@ -18053,12 +18499,14 @@ class ProcessedGiftWrapsCompanion extends UpdateCompanion<ProcessedGiftWrap> {
     Expression<String>? giftWrapId,
     Expression<int>? processedAt,
     Expression<String>? ownerPubkey,
+    Expression<String>? verifiedMessageId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (giftWrapId != null) 'gift_wrap_id': giftWrapId,
       if (processedAt != null) 'processed_at': processedAt,
       if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (verifiedMessageId != null) 'verified_message_id': verifiedMessageId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -18067,12 +18515,14 @@ class ProcessedGiftWrapsCompanion extends UpdateCompanion<ProcessedGiftWrap> {
     Value<String>? giftWrapId,
     Value<int>? processedAt,
     Value<String>? ownerPubkey,
+    Value<String?>? verifiedMessageId,
     Value<int>? rowid,
   }) {
     return ProcessedGiftWrapsCompanion(
       giftWrapId: giftWrapId ?? this.giftWrapId,
       processedAt: processedAt ?? this.processedAt,
       ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      verifiedMessageId: verifiedMessageId ?? this.verifiedMessageId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -18089,6 +18539,9 @@ class ProcessedGiftWrapsCompanion extends UpdateCompanion<ProcessedGiftWrap> {
     if (ownerPubkey.present) {
       map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
     }
+    if (verifiedMessageId.present) {
+      map['verified_message_id'] = Variable<String>(verifiedMessageId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -18101,6 +18554,7 @@ class ProcessedGiftWrapsCompanion extends UpdateCompanion<ProcessedGiftWrap> {
           ..write('giftWrapId: $giftWrapId, ')
           ..write('processedAt: $processedAt, ')
           ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('verifiedMessageId: $verifiedMessageId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -21753,6 +22207,431 @@ class SavedTitleStylesCompanion extends UpdateCompanion<SavedTitleStyleRow> {
   }
 }
 
+class $SavedEffectStylesTable extends SavedEffectStyles
+    with TableInfo<$SavedEffectStylesTable, SavedEffectStyleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedEffectStylesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _styleMeta = const VerificationMeta('style');
+  @override
+  late final GeneratedColumn<String> style = GeneratedColumn<String>(
+    'style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    style,
+    orderIndex,
+    createdAt,
+    ownerPubkey,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_effect_styles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedEffectStyleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('style')) {
+      context.handle(
+        _styleMeta,
+        style.isAcceptableOrUnknown(data['style']!, _styleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_styleMeta);
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedEffectStyleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedEffectStyleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      style: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}style'],
+      )!,
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      ),
+    );
+  }
+
+  @override
+  $SavedEffectStylesTable createAlias(String alias) {
+    return $SavedEffectStylesTable(attachedDatabase, alias);
+  }
+}
+
+class SavedEffectStyleRow extends DataClass
+    implements Insertable<SavedEffectStyleRow> {
+  /// Unique style identifier.
+  final String id;
+
+  /// User-entered display name. Not localized — it is the user's own text.
+  final String name;
+
+  /// JSON-serialized `EffectStyle` payload.
+  final String style;
+
+  /// Position of this style in the picker (0-based).
+  final int orderIndex;
+
+  /// When the style was saved.
+  final DateTime createdAt;
+
+  /// Hex public key of the account that owns this style.
+  /// NULL for styles saved before an account was known.
+  final String? ownerPubkey;
+  const SavedEffectStyleRow({
+    required this.id,
+    required this.name,
+    required this.style,
+    required this.orderIndex,
+    required this.createdAt,
+    this.ownerPubkey,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['style'] = Variable<String>(style);
+    map['order_index'] = Variable<int>(orderIndex);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || ownerPubkey != null) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    }
+    return map;
+  }
+
+  SavedEffectStylesCompanion toCompanion(bool nullToAbsent) {
+    return SavedEffectStylesCompanion(
+      id: Value(id),
+      name: Value(name),
+      style: Value(style),
+      orderIndex: Value(orderIndex),
+      createdAt: Value(createdAt),
+      ownerPubkey: ownerPubkey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerPubkey),
+    );
+  }
+
+  factory SavedEffectStyleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedEffectStyleRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      style: serializer.fromJson<String>(json['style']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      ownerPubkey: serializer.fromJson<String?>(json['ownerPubkey']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'style': serializer.toJson<String>(style),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'ownerPubkey': serializer.toJson<String?>(ownerPubkey),
+    };
+  }
+
+  SavedEffectStyleRow copyWith({
+    String? id,
+    String? name,
+    String? style,
+    int? orderIndex,
+    DateTime? createdAt,
+    Value<String?> ownerPubkey = const Value.absent(),
+  }) => SavedEffectStyleRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    style: style ?? this.style,
+    orderIndex: orderIndex ?? this.orderIndex,
+    createdAt: createdAt ?? this.createdAt,
+    ownerPubkey: ownerPubkey.present ? ownerPubkey.value : this.ownerPubkey,
+  );
+  SavedEffectStyleRow copyWithCompanion(SavedEffectStylesCompanion data) {
+    return SavedEffectStyleRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      style: data.style.present ? data.style.value : this.style,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEffectStyleRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('style: $style, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('ownerPubkey: $ownerPubkey')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, style, orderIndex, createdAt, ownerPubkey);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedEffectStyleRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.style == this.style &&
+          other.orderIndex == this.orderIndex &&
+          other.createdAt == this.createdAt &&
+          other.ownerPubkey == this.ownerPubkey);
+}
+
+class SavedEffectStylesCompanion extends UpdateCompanion<SavedEffectStyleRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> style;
+  final Value<int> orderIndex;
+  final Value<DateTime> createdAt;
+  final Value<String?> ownerPubkey;
+  final Value<int> rowid;
+  const SavedEffectStylesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.style = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.ownerPubkey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedEffectStylesCompanion.insert({
+    required String id,
+    required String name,
+    required String style,
+    this.orderIndex = const Value.absent(),
+    required DateTime createdAt,
+    this.ownerPubkey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       style = Value(style),
+       createdAt = Value(createdAt);
+  static Insertable<SavedEffectStyleRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? style,
+    Expression<int>? orderIndex,
+    Expression<DateTime>? createdAt,
+    Expression<String>? ownerPubkey,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (style != null) 'style': style,
+      if (orderIndex != null) 'order_index': orderIndex,
+      if (createdAt != null) 'created_at': createdAt,
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedEffectStylesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? style,
+    Value<int>? orderIndex,
+    Value<DateTime>? createdAt,
+    Value<String?>? ownerPubkey,
+    Value<int>? rowid,
+  }) {
+    return SavedEffectStylesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      style: style ?? this.style,
+      orderIndex: orderIndex ?? this.orderIndex,
+      createdAt: createdAt ?? this.createdAt,
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (style.present) {
+      map['style'] = Variable<String>(style.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEffectStylesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('style: $style, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ScheduledPostsTable extends ScheduledPosts
     with TableInfo<$ScheduledPostsTable, ScheduledPostRow> {
   @override
@@ -24799,6 +25678,2506 @@ class ChallengeRecordsCompanion extends UpdateCompanion<ChallengeRecord> {
   }
 }
 
+class $DmPushTicketEntriesTable extends DmPushTicketEntries
+    with TableInfo<$DmPushTicketEntriesTable, DmPushTicketRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmPushTicketEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _peerPubkeyMeta = const VerificationMeta(
+    'peerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> peerPubkey = GeneratedColumn<String>(
+    'peer_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DmPushTicketDirection, String>
+  direction =
+      GeneratedColumn<String>(
+        'direction',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DmPushTicketDirection>(
+        $DmPushTicketEntriesTable.$converterdirection,
+      );
+  static const VerificationMeta _ticketMeta = const VerificationMeta('ticket');
+  @override
+  late final GeneratedColumn<String> ticket = GeneratedColumn<String>(
+    'ticket',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notifyUrlMeta = const VerificationMeta(
+    'notifyUrl',
+  );
+  @override
+  late final GeneratedColumn<String> notifyUrl = GeneratedColumn<String>(
+    'notify_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _earliestRumorCreatedAtMeta =
+      const VerificationMeta('earliestRumorCreatedAt');
+  @override
+  late final GeneratedColumn<int> earliestRumorCreatedAt = GeneratedColumn<int>(
+    'earliest_rumor_created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _locallyMintedMeta = const VerificationMeta(
+    'locallyMinted',
+  );
+  @override
+  late final GeneratedColumn<bool> locallyMinted = GeneratedColumn<bool>(
+    'locally_minted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("locally_minted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    peerPubkey,
+    direction,
+    ticket,
+    notifyUrl,
+    updatedAt,
+    earliestRumorCreatedAt,
+    locallyMinted,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_tickets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmPushTicketRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('peer_pubkey')) {
+      context.handle(
+        _peerPubkeyMeta,
+        peerPubkey.isAcceptableOrUnknown(data['peer_pubkey']!, _peerPubkeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_peerPubkeyMeta);
+    }
+    if (data.containsKey('ticket')) {
+      context.handle(
+        _ticketMeta,
+        ticket.isAcceptableOrUnknown(data['ticket']!, _ticketMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ticketMeta);
+    }
+    if (data.containsKey('notify_url')) {
+      context.handle(
+        _notifyUrlMeta,
+        notifyUrl.isAcceptableOrUnknown(data['notify_url']!, _notifyUrlMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('earliest_rumor_created_at')) {
+      context.handle(
+        _earliestRumorCreatedAtMeta,
+        earliestRumorCreatedAt.isAcceptableOrUnknown(
+          data['earliest_rumor_created_at']!,
+          _earliestRumorCreatedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('locally_minted')) {
+      context.handle(
+        _locallyMintedMeta,
+        locallyMinted.isAcceptableOrUnknown(
+          data['locally_minted']!,
+          _locallyMintedMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    ownerPubkey,
+    peerPubkey,
+    direction,
+    ticket,
+  };
+  @override
+  DmPushTicketRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      peerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}peer_pubkey'],
+      )!,
+      direction: $DmPushTicketEntriesTable.$converterdirection.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}direction'],
+        )!,
+      ),
+      ticket: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket'],
+      )!,
+      notifyUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notify_url'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      earliestRumorCreatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}earliest_rumor_created_at'],
+      ),
+      locallyMinted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}locally_minted'],
+      )!,
+    );
+  }
+
+  @override
+  $DmPushTicketEntriesTable createAlias(String alias) {
+    return $DmPushTicketEntriesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<DmPushTicketDirection, String, String>
+  $converterdirection = const EnumNameConverter<DmPushTicketDirection>(
+    DmPushTicketDirection.values,
+  );
+}
+
+class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
+  final String ownerPubkey;
+  final String peerPubkey;
+  final DmPushTicketDirection direction;
+
+  /// 64 lowercase hex characters.
+  final String ticket;
+
+  /// Exact notify endpoint authorized by the issuer. Legacy rows have none.
+  final String? notifyUrl;
+
+  /// First-seen ordering time in Unix seconds. Received rumor times may be
+  /// clamped to this device's clock; this is not authenticated policy evidence.
+  final int updatedAt;
+
+  /// Earliest authenticated rumor timestamp, without device-clock clamping.
+  /// Unknown for historical rows until an authenticated copy supplies it.
+  /// This is eligibility evidence, separate from [updatedAt] ordering.
+  final int? earliestRumorCreatedAt;
+
+  /// True only for tickets freshly minted on this device. Existing and
+  /// recovered rows have no local issuance evidence.
+  final bool locallyMinted;
+  const DmPushTicketRow({
+    required this.ownerPubkey,
+    required this.peerPubkey,
+    required this.direction,
+    required this.ticket,
+    this.notifyUrl,
+    required this.updatedAt,
+    this.earliestRumorCreatedAt,
+    required this.locallyMinted,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['peer_pubkey'] = Variable<String>(peerPubkey);
+    {
+      map['direction'] = Variable<String>(
+        $DmPushTicketEntriesTable.$converterdirection.toSql(direction),
+      );
+    }
+    map['ticket'] = Variable<String>(ticket);
+    if (!nullToAbsent || notifyUrl != null) {
+      map['notify_url'] = Variable<String>(notifyUrl);
+    }
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || earliestRumorCreatedAt != null) {
+      map['earliest_rumor_created_at'] = Variable<int>(earliestRumorCreatedAt);
+    }
+    map['locally_minted'] = Variable<bool>(locallyMinted);
+    return map;
+  }
+
+  DmPushTicketEntriesCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketEntriesCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      peerPubkey: Value(peerPubkey),
+      direction: Value(direction),
+      ticket: Value(ticket),
+      notifyUrl: notifyUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notifyUrl),
+      updatedAt: Value(updatedAt),
+      earliestRumorCreatedAt: earliestRumorCreatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earliestRumorCreatedAt),
+      locallyMinted: Value(locallyMinted),
+    );
+  }
+
+  factory DmPushTicketRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      peerPubkey: serializer.fromJson<String>(json['peerPubkey']),
+      direction: $DmPushTicketEntriesTable.$converterdirection.fromJson(
+        serializer.fromJson<String>(json['direction']),
+      ),
+      ticket: serializer.fromJson<String>(json['ticket']),
+      notifyUrl: serializer.fromJson<String?>(json['notifyUrl']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      earliestRumorCreatedAt: serializer.fromJson<int?>(
+        json['earliestRumorCreatedAt'],
+      ),
+      locallyMinted: serializer.fromJson<bool>(json['locallyMinted']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'peerPubkey': serializer.toJson<String>(peerPubkey),
+      'direction': serializer.toJson<String>(
+        $DmPushTicketEntriesTable.$converterdirection.toJson(direction),
+      ),
+      'ticket': serializer.toJson<String>(ticket),
+      'notifyUrl': serializer.toJson<String?>(notifyUrl),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'earliestRumorCreatedAt': serializer.toJson<int?>(earliestRumorCreatedAt),
+      'locallyMinted': serializer.toJson<bool>(locallyMinted),
+    };
+  }
+
+  DmPushTicketRow copyWith({
+    String? ownerPubkey,
+    String? peerPubkey,
+    DmPushTicketDirection? direction,
+    String? ticket,
+    Value<String?> notifyUrl = const Value.absent(),
+    int? updatedAt,
+    Value<int?> earliestRumorCreatedAt = const Value.absent(),
+    bool? locallyMinted,
+  }) => DmPushTicketRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    peerPubkey: peerPubkey ?? this.peerPubkey,
+    direction: direction ?? this.direction,
+    ticket: ticket ?? this.ticket,
+    notifyUrl: notifyUrl.present ? notifyUrl.value : this.notifyUrl,
+    updatedAt: updatedAt ?? this.updatedAt,
+    earliestRumorCreatedAt: earliestRumorCreatedAt.present
+        ? earliestRumorCreatedAt.value
+        : this.earliestRumorCreatedAt,
+    locallyMinted: locallyMinted ?? this.locallyMinted,
+  );
+  DmPushTicketRow copyWithCompanion(DmPushTicketEntriesCompanion data) {
+    return DmPushTicketRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      peerPubkey: data.peerPubkey.present
+          ? data.peerPubkey.value
+          : this.peerPubkey,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      ticket: data.ticket.present ? data.ticket.value : this.ticket,
+      notifyUrl: data.notifyUrl.present ? data.notifyUrl.value : this.notifyUrl,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      earliestRumorCreatedAt: data.earliestRumorCreatedAt.present
+          ? data.earliestRumorCreatedAt.value
+          : this.earliestRumorCreatedAt,
+      locallyMinted: data.locallyMinted.present
+          ? data.locallyMinted.value
+          : this.locallyMinted,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('direction: $direction, ')
+          ..write('ticket: $ticket, ')
+          ..write('notifyUrl: $notifyUrl, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('earliestRumorCreatedAt: $earliestRumorCreatedAt, ')
+          ..write('locallyMinted: $locallyMinted')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerPubkey,
+    peerPubkey,
+    direction,
+    ticket,
+    notifyUrl,
+    updatedAt,
+    earliestRumorCreatedAt,
+    locallyMinted,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.peerPubkey == this.peerPubkey &&
+          other.direction == this.direction &&
+          other.ticket == this.ticket &&
+          other.notifyUrl == this.notifyUrl &&
+          other.updatedAt == this.updatedAt &&
+          other.earliestRumorCreatedAt == this.earliestRumorCreatedAt &&
+          other.locallyMinted == this.locallyMinted);
+}
+
+class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> peerPubkey;
+  final Value<DmPushTicketDirection> direction;
+  final Value<String> ticket;
+  final Value<String?> notifyUrl;
+  final Value<int> updatedAt;
+  final Value<int?> earliestRumorCreatedAt;
+  final Value<bool> locallyMinted;
+  final Value<int> rowid;
+  const DmPushTicketEntriesCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.peerPubkey = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.ticket = const Value.absent(),
+    this.notifyUrl = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.earliestRumorCreatedAt = const Value.absent(),
+    this.locallyMinted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketEntriesCompanion.insert({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String ticket,
+    this.notifyUrl = const Value.absent(),
+    required int updatedAt,
+    this.earliestRumorCreatedAt = const Value.absent(),
+    this.locallyMinted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       peerPubkey = Value(peerPubkey),
+       direction = Value(direction),
+       ticket = Value(ticket),
+       updatedAt = Value(updatedAt);
+  static Insertable<DmPushTicketRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? peerPubkey,
+    Expression<String>? direction,
+    Expression<String>? ticket,
+    Expression<String>? notifyUrl,
+    Expression<int>? updatedAt,
+    Expression<int>? earliestRumorCreatedAt,
+    Expression<bool>? locallyMinted,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (peerPubkey != null) 'peer_pubkey': peerPubkey,
+      if (direction != null) 'direction': direction,
+      if (ticket != null) 'ticket': ticket,
+      if (notifyUrl != null) 'notify_url': notifyUrl,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (earliestRumorCreatedAt != null)
+        'earliest_rumor_created_at': earliestRumorCreatedAt,
+      if (locallyMinted != null) 'locally_minted': locallyMinted,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketEntriesCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? peerPubkey,
+    Value<DmPushTicketDirection>? direction,
+    Value<String>? ticket,
+    Value<String?>? notifyUrl,
+    Value<int>? updatedAt,
+    Value<int?>? earliestRumorCreatedAt,
+    Value<bool>? locallyMinted,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketEntriesCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      peerPubkey: peerPubkey ?? this.peerPubkey,
+      direction: direction ?? this.direction,
+      ticket: ticket ?? this.ticket,
+      notifyUrl: notifyUrl ?? this.notifyUrl,
+      updatedAt: updatedAt ?? this.updatedAt,
+      earliestRumorCreatedAt:
+          earliestRumorCreatedAt ?? this.earliestRumorCreatedAt,
+      locallyMinted: locallyMinted ?? this.locallyMinted,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (peerPubkey.present) {
+      map['peer_pubkey'] = Variable<String>(peerPubkey.value);
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(
+        $DmPushTicketEntriesTable.$converterdirection.toSql(direction.value),
+      );
+    }
+    if (ticket.present) {
+      map['ticket'] = Variable<String>(ticket.value);
+    }
+    if (notifyUrl.present) {
+      map['notify_url'] = Variable<String>(notifyUrl.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (earliestRumorCreatedAt.present) {
+      map['earliest_rumor_created_at'] = Variable<int>(
+        earliestRumorCreatedAt.value,
+      );
+    }
+    if (locallyMinted.present) {
+      map['locally_minted'] = Variable<bool>(locallyMinted.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketEntriesCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('direction: $direction, ')
+          ..write('ticket: $ticket, ')
+          ..write('notifyUrl: $notifyUrl, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('earliestRumorCreatedAt: $earliestRumorCreatedAt, ')
+          ..write('locallyMinted: $locallyMinted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DmPushTicketRevocationsTable extends DmPushTicketRevocations
+    with TableInfo<$DmPushTicketRevocationsTable, DmPushTicketRevocationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmPushTicketRevocationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ticketHashMeta = const VerificationMeta(
+    'ticketHash',
+  );
+  @override
+  late final GeneratedColumn<String> ticketHash = GeneratedColumn<String>(
+    'ticket_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revokedAtMeta = const VerificationMeta(
+    'revokedAt',
+  );
+  @override
+  late final GeneratedColumn<int> revokedAt = GeneratedColumn<int>(
+    'revoked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerPubkey, ticketHash, revokedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_ticket_revocations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmPushTicketRevocationRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('ticket_hash')) {
+      context.handle(
+        _ticketHashMeta,
+        ticketHash.isAcceptableOrUnknown(data['ticket_hash']!, _ticketHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ticketHashMeta);
+    }
+    if (data.containsKey('revoked_at')) {
+      context.handle(
+        _revokedAtMeta,
+        revokedAt.isAcceptableOrUnknown(data['revoked_at']!, _revokedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_revokedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, ticketHash};
+  @override
+  DmPushTicketRevocationRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketRevocationRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      ticketHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket_hash'],
+      )!,
+      revokedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revoked_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DmPushTicketRevocationsTable createAlias(String alias) {
+    return $DmPushTicketRevocationsTable(attachedDatabase, alias);
+  }
+}
+
+class DmPushTicketRevocationRow extends DataClass
+    implements Insertable<DmPushTicketRevocationRow> {
+  final String ownerPubkey;
+
+  /// The hash the push service registers for the ticket, as `DmPushTickets`
+  /// computes it: 22 unpadded base64url characters.
+  final String ticketHash;
+
+  /// Unix seconds of the revocation: when this device revoked the ticket, or
+  /// when the event that published another device's revocation was created.
+  final int revokedAt;
+  const DmPushTicketRevocationRow({
+    required this.ownerPubkey,
+    required this.ticketHash,
+    required this.revokedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['ticket_hash'] = Variable<String>(ticketHash);
+    map['revoked_at'] = Variable<int>(revokedAt);
+    return map;
+  }
+
+  DmPushTicketRevocationsCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketRevocationsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      ticketHash: Value(ticketHash),
+      revokedAt: Value(revokedAt),
+    );
+  }
+
+  factory DmPushTicketRevocationRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketRevocationRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      ticketHash: serializer.fromJson<String>(json['ticketHash']),
+      revokedAt: serializer.fromJson<int>(json['revokedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'ticketHash': serializer.toJson<String>(ticketHash),
+      'revokedAt': serializer.toJson<int>(revokedAt),
+    };
+  }
+
+  DmPushTicketRevocationRow copyWith({
+    String? ownerPubkey,
+    String? ticketHash,
+    int? revokedAt,
+  }) => DmPushTicketRevocationRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    ticketHash: ticketHash ?? this.ticketHash,
+    revokedAt: revokedAt ?? this.revokedAt,
+  );
+  DmPushTicketRevocationRow copyWithCompanion(
+    DmPushTicketRevocationsCompanion data,
+  ) {
+    return DmPushTicketRevocationRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      ticketHash: data.ticketHash.present
+          ? data.ticketHash.value
+          : this.ticketHash,
+      revokedAt: data.revokedAt.present ? data.revokedAt.value : this.revokedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRevocationRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('revokedAt: $revokedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerPubkey, ticketHash, revokedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketRevocationRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.ticketHash == this.ticketHash &&
+          other.revokedAt == this.revokedAt);
+}
+
+class DmPushTicketRevocationsCompanion
+    extends UpdateCompanion<DmPushTicketRevocationRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> ticketHash;
+  final Value<int> revokedAt;
+  final Value<int> rowid;
+  const DmPushTicketRevocationsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.ticketHash = const Value.absent(),
+    this.revokedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketRevocationsCompanion.insert({
+    required String ownerPubkey,
+    required String ticketHash,
+    required int revokedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       ticketHash = Value(ticketHash),
+       revokedAt = Value(revokedAt);
+  static Insertable<DmPushTicketRevocationRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? ticketHash,
+    Expression<int>? revokedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (ticketHash != null) 'ticket_hash': ticketHash,
+      if (revokedAt != null) 'revoked_at': revokedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketRevocationsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? ticketHash,
+    Value<int>? revokedAt,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketRevocationsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      ticketHash: ticketHash ?? this.ticketHash,
+      revokedAt: revokedAt ?? this.revokedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (ticketHash.present) {
+      map['ticket_hash'] = Variable<String>(ticketHash.value);
+    }
+    if (revokedAt.present) {
+      map['revoked_at'] = Variable<int>(revokedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRevocationsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('revokedAt: $revokedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
+    with TableInfo<$DmPushTicketHandoffsTable, DmPushTicketHandoffRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmPushTicketHandoffsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _peerPubkeyMeta = const VerificationMeta(
+    'peerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> peerPubkey = GeneratedColumn<String>(
+    'peer_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ticketHashMeta = const VerificationMeta(
+    'ticketHash',
+  );
+  @override
+  late final GeneratedColumn<String> ticketHash = GeneratedColumn<String>(
+    'ticket_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _queuedAtMeta = const VerificationMeta(
+    'queuedAt',
+  );
+  @override
+  late final GeneratedColumn<int> queuedAt = GeneratedColumn<int>(
+    'queued_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _firstQueuedAtMeta = const VerificationMeta(
+    'firstQueuedAt',
+  );
+  @override
+  late final GeneratedColumn<int> firstQueuedAt = GeneratedColumn<int>(
+    'first_queued_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<int> deliveredAt = GeneratedColumn<int>(
+    'delivered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _resendsMeta = const VerificationMeta(
+    'resends',
+  );
+  @override
+  late final GeneratedColumn<int> resends = GeneratedColumn<int>(
+    'resends',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _capableAtMeta = const VerificationMeta(
+    'capableAt',
+  );
+  @override
+  late final GeneratedColumn<int> capableAt = GeneratedColumn<int>(
+    'capable_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _revocationCheckSinceMeta =
+      const VerificationMeta('revocationCheckSince');
+  @override
+  late final GeneratedColumn<int> revocationCheckSince = GeneratedColumn<int>(
+    'revocation_check_since',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hardRevokedThroughMeta =
+      const VerificationMeta('hardRevokedThrough');
+  @override
+  late final GeneratedColumn<int> hardRevokedThrough = GeneratedColumn<int>(
+    'hard_revoked_through',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    peerPubkey,
+    ticketHash,
+    queuedAt,
+    firstQueuedAt,
+    deliveredAt,
+    resends,
+    capableAt,
+    revocationCheckSince,
+    hardRevokedThrough,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_ticket_handoffs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmPushTicketHandoffRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('peer_pubkey')) {
+      context.handle(
+        _peerPubkeyMeta,
+        peerPubkey.isAcceptableOrUnknown(data['peer_pubkey']!, _peerPubkeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_peerPubkeyMeta);
+    }
+    if (data.containsKey('ticket_hash')) {
+      context.handle(
+        _ticketHashMeta,
+        ticketHash.isAcceptableOrUnknown(data['ticket_hash']!, _ticketHashMeta),
+      );
+    }
+    if (data.containsKey('queued_at')) {
+      context.handle(
+        _queuedAtMeta,
+        queuedAt.isAcceptableOrUnknown(data['queued_at']!, _queuedAtMeta),
+      );
+    }
+    if (data.containsKey('first_queued_at')) {
+      context.handle(
+        _firstQueuedAtMeta,
+        firstQueuedAt.isAcceptableOrUnknown(
+          data['first_queued_at']!,
+          _firstQueuedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('resends')) {
+      context.handle(
+        _resendsMeta,
+        resends.isAcceptableOrUnknown(data['resends']!, _resendsMeta),
+      );
+    }
+    if (data.containsKey('capable_at')) {
+      context.handle(
+        _capableAtMeta,
+        capableAt.isAcceptableOrUnknown(data['capable_at']!, _capableAtMeta),
+      );
+    }
+    if (data.containsKey('revocation_check_since')) {
+      context.handle(
+        _revocationCheckSinceMeta,
+        revocationCheckSince.isAcceptableOrUnknown(
+          data['revocation_check_since']!,
+          _revocationCheckSinceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('hard_revoked_through')) {
+      context.handle(
+        _hardRevokedThroughMeta,
+        hardRevokedThrough.isAcceptableOrUnknown(
+          data['hard_revoked_through']!,
+          _hardRevokedThroughMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, peerPubkey};
+  @override
+  DmPushTicketHandoffRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketHandoffRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      peerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}peer_pubkey'],
+      )!,
+      ticketHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket_hash'],
+      ),
+      queuedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}queued_at'],
+      ),
+      firstQueuedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}first_queued_at'],
+      ),
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivered_at'],
+      ),
+      resends: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}resends'],
+      )!,
+      capableAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}capable_at'],
+      ),
+      revocationCheckSince: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revocation_check_since'],
+      ),
+      hardRevokedThrough: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hard_revoked_through'],
+      ),
+    );
+  }
+
+  @override
+  $DmPushTicketHandoffsTable createAlias(String alias) {
+    return $DmPushTicketHandoffsTable(attachedDatabase, alias);
+  }
+}
+
+class DmPushTicketHandoffRow extends DataClass
+    implements Insertable<DmPushTicketHandoffRow> {
+  final String ownerPubkey;
+  final String peerPubkey;
+
+  /// The hash of the ticket last handed over, as `DmPushTickets.hashOf`
+  /// computes it. Never the ticket itself. `null` while none was.
+  final String? ticketHash;
+
+  /// Unix seconds of the latest known send of [ticketHash]: when this device
+  /// last queued it, first send or resend, or when another device's
+  /// self-copy shows it was sent, whichever is later. It serves twice: the
+  /// daily limit counts it, and the resend count of another device's sends
+  /// is worked out from it.
+  final int? queuedAt;
+
+  /// Unix seconds when the first handoff of [ticketHash] was queued. A
+  /// handoff that never reached the contact is sent again on the resend
+  /// schedule, counted from here.
+  final int? firstQueuedAt;
+
+  /// Unix seconds of the earliest known delivery of [ticketHash] to a relay
+  /// of the contact, on any of the account's devices. The resend schedule
+  /// counts from it.
+  final int? deliveredAt;
+
+  /// How many times the handoff of [ticketHash] was sent again after its
+  /// first send, delivered or not, on any device. Capped by the resend
+  /// schedule's length.
+  final int resends;
+
+  /// Unix seconds when a message from the contact first carried a ticket:
+  /// their client keeps tickets, so no resend is needed.
+  final int? capableAt;
+
+  /// Unix seconds since when the contact's tickets wait to be revoked unless
+  /// they still qualify. An unfollow, a follow that rolled back, a removed
+  /// conversation or the unfollow sweep asked, and it could not be told: the
+  /// block list was not known, the follow list was not settled, or a text
+  /// message to the contact was still being sent. A removed conversation
+  /// also records it in its own transaction, so it waits when the check
+  /// after the removal fails or never runs. The earliest time is kept.
+  /// Checked again whenever one of those changes, and cleared once it can be
+  /// told. `null` when nothing waits.
+  final int? revocationCheckSince;
+
+  /// Latest Unix second through which this peer's historical issuance has
+  /// been revoked. Null until the first such revocation.
+  final int? hardRevokedThrough;
+  const DmPushTicketHandoffRow({
+    required this.ownerPubkey,
+    required this.peerPubkey,
+    this.ticketHash,
+    this.queuedAt,
+    this.firstQueuedAt,
+    this.deliveredAt,
+    required this.resends,
+    this.capableAt,
+    this.revocationCheckSince,
+    this.hardRevokedThrough,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['peer_pubkey'] = Variable<String>(peerPubkey);
+    if (!nullToAbsent || ticketHash != null) {
+      map['ticket_hash'] = Variable<String>(ticketHash);
+    }
+    if (!nullToAbsent || queuedAt != null) {
+      map['queued_at'] = Variable<int>(queuedAt);
+    }
+    if (!nullToAbsent || firstQueuedAt != null) {
+      map['first_queued_at'] = Variable<int>(firstQueuedAt);
+    }
+    if (!nullToAbsent || deliveredAt != null) {
+      map['delivered_at'] = Variable<int>(deliveredAt);
+    }
+    map['resends'] = Variable<int>(resends);
+    if (!nullToAbsent || capableAt != null) {
+      map['capable_at'] = Variable<int>(capableAt);
+    }
+    if (!nullToAbsent || revocationCheckSince != null) {
+      map['revocation_check_since'] = Variable<int>(revocationCheckSince);
+    }
+    if (!nullToAbsent || hardRevokedThrough != null) {
+      map['hard_revoked_through'] = Variable<int>(hardRevokedThrough);
+    }
+    return map;
+  }
+
+  DmPushTicketHandoffsCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketHandoffsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      peerPubkey: Value(peerPubkey),
+      ticketHash: ticketHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ticketHash),
+      queuedAt: queuedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(queuedAt),
+      firstQueuedAt: firstQueuedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstQueuedAt),
+      deliveredAt: deliveredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deliveredAt),
+      resends: Value(resends),
+      capableAt: capableAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(capableAt),
+      revocationCheckSince: revocationCheckSince == null && nullToAbsent
+          ? const Value.absent()
+          : Value(revocationCheckSince),
+      hardRevokedThrough: hardRevokedThrough == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hardRevokedThrough),
+    );
+  }
+
+  factory DmPushTicketHandoffRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketHandoffRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      peerPubkey: serializer.fromJson<String>(json['peerPubkey']),
+      ticketHash: serializer.fromJson<String?>(json['ticketHash']),
+      queuedAt: serializer.fromJson<int?>(json['queuedAt']),
+      firstQueuedAt: serializer.fromJson<int?>(json['firstQueuedAt']),
+      deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
+      resends: serializer.fromJson<int>(json['resends']),
+      capableAt: serializer.fromJson<int?>(json['capableAt']),
+      revocationCheckSince: serializer.fromJson<int?>(
+        json['revocationCheckSince'],
+      ),
+      hardRevokedThrough: serializer.fromJson<int?>(json['hardRevokedThrough']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'peerPubkey': serializer.toJson<String>(peerPubkey),
+      'ticketHash': serializer.toJson<String?>(ticketHash),
+      'queuedAt': serializer.toJson<int?>(queuedAt),
+      'firstQueuedAt': serializer.toJson<int?>(firstQueuedAt),
+      'deliveredAt': serializer.toJson<int?>(deliveredAt),
+      'resends': serializer.toJson<int>(resends),
+      'capableAt': serializer.toJson<int?>(capableAt),
+      'revocationCheckSince': serializer.toJson<int?>(revocationCheckSince),
+      'hardRevokedThrough': serializer.toJson<int?>(hardRevokedThrough),
+    };
+  }
+
+  DmPushTicketHandoffRow copyWith({
+    String? ownerPubkey,
+    String? peerPubkey,
+    Value<String?> ticketHash = const Value.absent(),
+    Value<int?> queuedAt = const Value.absent(),
+    Value<int?> firstQueuedAt = const Value.absent(),
+    Value<int?> deliveredAt = const Value.absent(),
+    int? resends,
+    Value<int?> capableAt = const Value.absent(),
+    Value<int?> revocationCheckSince = const Value.absent(),
+    Value<int?> hardRevokedThrough = const Value.absent(),
+  }) => DmPushTicketHandoffRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    peerPubkey: peerPubkey ?? this.peerPubkey,
+    ticketHash: ticketHash.present ? ticketHash.value : this.ticketHash,
+    queuedAt: queuedAt.present ? queuedAt.value : this.queuedAt,
+    firstQueuedAt: firstQueuedAt.present
+        ? firstQueuedAt.value
+        : this.firstQueuedAt,
+    deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
+    resends: resends ?? this.resends,
+    capableAt: capableAt.present ? capableAt.value : this.capableAt,
+    revocationCheckSince: revocationCheckSince.present
+        ? revocationCheckSince.value
+        : this.revocationCheckSince,
+    hardRevokedThrough: hardRevokedThrough.present
+        ? hardRevokedThrough.value
+        : this.hardRevokedThrough,
+  );
+  DmPushTicketHandoffRow copyWithCompanion(DmPushTicketHandoffsCompanion data) {
+    return DmPushTicketHandoffRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      peerPubkey: data.peerPubkey.present
+          ? data.peerPubkey.value
+          : this.peerPubkey,
+      ticketHash: data.ticketHash.present
+          ? data.ticketHash.value
+          : this.ticketHash,
+      queuedAt: data.queuedAt.present ? data.queuedAt.value : this.queuedAt,
+      firstQueuedAt: data.firstQueuedAt.present
+          ? data.firstQueuedAt.value
+          : this.firstQueuedAt,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+      resends: data.resends.present ? data.resends.value : this.resends,
+      capableAt: data.capableAt.present ? data.capableAt.value : this.capableAt,
+      revocationCheckSince: data.revocationCheckSince.present
+          ? data.revocationCheckSince.value
+          : this.revocationCheckSince,
+      hardRevokedThrough: data.hardRevokedThrough.present
+          ? data.hardRevokedThrough.value
+          : this.hardRevokedThrough,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketHandoffRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('queuedAt: $queuedAt, ')
+          ..write('firstQueuedAt: $firstQueuedAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('resends: $resends, ')
+          ..write('capableAt: $capableAt, ')
+          ..write('revocationCheckSince: $revocationCheckSince, ')
+          ..write('hardRevokedThrough: $hardRevokedThrough')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerPubkey,
+    peerPubkey,
+    ticketHash,
+    queuedAt,
+    firstQueuedAt,
+    deliveredAt,
+    resends,
+    capableAt,
+    revocationCheckSince,
+    hardRevokedThrough,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketHandoffRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.peerPubkey == this.peerPubkey &&
+          other.ticketHash == this.ticketHash &&
+          other.queuedAt == this.queuedAt &&
+          other.firstQueuedAt == this.firstQueuedAt &&
+          other.deliveredAt == this.deliveredAt &&
+          other.resends == this.resends &&
+          other.capableAt == this.capableAt &&
+          other.revocationCheckSince == this.revocationCheckSince &&
+          other.hardRevokedThrough == this.hardRevokedThrough);
+}
+
+class DmPushTicketHandoffsCompanion
+    extends UpdateCompanion<DmPushTicketHandoffRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> peerPubkey;
+  final Value<String?> ticketHash;
+  final Value<int?> queuedAt;
+  final Value<int?> firstQueuedAt;
+  final Value<int?> deliveredAt;
+  final Value<int> resends;
+  final Value<int?> capableAt;
+  final Value<int?> revocationCheckSince;
+  final Value<int?> hardRevokedThrough;
+  final Value<int> rowid;
+  const DmPushTicketHandoffsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.peerPubkey = const Value.absent(),
+    this.ticketHash = const Value.absent(),
+    this.queuedAt = const Value.absent(),
+    this.firstQueuedAt = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.resends = const Value.absent(),
+    this.capableAt = const Value.absent(),
+    this.revocationCheckSince = const Value.absent(),
+    this.hardRevokedThrough = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketHandoffsCompanion.insert({
+    required String ownerPubkey,
+    required String peerPubkey,
+    this.ticketHash = const Value.absent(),
+    this.queuedAt = const Value.absent(),
+    this.firstQueuedAt = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.resends = const Value.absent(),
+    this.capableAt = const Value.absent(),
+    this.revocationCheckSince = const Value.absent(),
+    this.hardRevokedThrough = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       peerPubkey = Value(peerPubkey);
+  static Insertable<DmPushTicketHandoffRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? peerPubkey,
+    Expression<String>? ticketHash,
+    Expression<int>? queuedAt,
+    Expression<int>? firstQueuedAt,
+    Expression<int>? deliveredAt,
+    Expression<int>? resends,
+    Expression<int>? capableAt,
+    Expression<int>? revocationCheckSince,
+    Expression<int>? hardRevokedThrough,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (peerPubkey != null) 'peer_pubkey': peerPubkey,
+      if (ticketHash != null) 'ticket_hash': ticketHash,
+      if (queuedAt != null) 'queued_at': queuedAt,
+      if (firstQueuedAt != null) 'first_queued_at': firstQueuedAt,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+      if (resends != null) 'resends': resends,
+      if (capableAt != null) 'capable_at': capableAt,
+      if (revocationCheckSince != null)
+        'revocation_check_since': revocationCheckSince,
+      if (hardRevokedThrough != null)
+        'hard_revoked_through': hardRevokedThrough,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketHandoffsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? peerPubkey,
+    Value<String?>? ticketHash,
+    Value<int?>? queuedAt,
+    Value<int?>? firstQueuedAt,
+    Value<int?>? deliveredAt,
+    Value<int>? resends,
+    Value<int?>? capableAt,
+    Value<int?>? revocationCheckSince,
+    Value<int?>? hardRevokedThrough,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketHandoffsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      peerPubkey: peerPubkey ?? this.peerPubkey,
+      ticketHash: ticketHash ?? this.ticketHash,
+      queuedAt: queuedAt ?? this.queuedAt,
+      firstQueuedAt: firstQueuedAt ?? this.firstQueuedAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      resends: resends ?? this.resends,
+      capableAt: capableAt ?? this.capableAt,
+      revocationCheckSince: revocationCheckSince ?? this.revocationCheckSince,
+      hardRevokedThrough: hardRevokedThrough ?? this.hardRevokedThrough,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (peerPubkey.present) {
+      map['peer_pubkey'] = Variable<String>(peerPubkey.value);
+    }
+    if (ticketHash.present) {
+      map['ticket_hash'] = Variable<String>(ticketHash.value);
+    }
+    if (queuedAt.present) {
+      map['queued_at'] = Variable<int>(queuedAt.value);
+    }
+    if (firstQueuedAt.present) {
+      map['first_queued_at'] = Variable<int>(firstQueuedAt.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<int>(deliveredAt.value);
+    }
+    if (resends.present) {
+      map['resends'] = Variable<int>(resends.value);
+    }
+    if (capableAt.present) {
+      map['capable_at'] = Variable<int>(capableAt.value);
+    }
+    if (revocationCheckSince.present) {
+      map['revocation_check_since'] = Variable<int>(revocationCheckSince.value);
+    }
+    if (hardRevokedThrough.present) {
+      map['hard_revoked_through'] = Variable<int>(hardRevokedThrough.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketHandoffsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('queuedAt: $queuedAt, ')
+          ..write('firstQueuedAt: $firstQueuedAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('resends: $resends, ')
+          ..write('capableAt: $capableAt, ')
+          ..write('revocationCheckSince: $revocationCheckSince, ')
+          ..write('hardRevokedThrough: $hardRevokedThrough, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DmNotifyRequestsTable extends DmNotifyRequests
+    with TableInfo<$DmNotifyRequestsTable, DmNotifyRequestRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmNotifyRequestsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wrapIdMeta = const VerificationMeta('wrapId');
+  @override
+  late final GeneratedColumn<String> wrapId = GeneratedColumn<String>(
+    'wrap_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outgoingIdMeta = const VerificationMeta(
+    'outgoingId',
+  );
+  @override
+  late final GeneratedColumn<String> outgoingId = GeneratedColumn<String>(
+    'outgoing_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _requestBodyMeta = const VerificationMeta(
+    'requestBody',
+  );
+  @override
+  late final GeneratedColumn<String> requestBody = GeneratedColumn<String>(
+    'request_body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proofJsonMeta = const VerificationMeta(
+    'proofJson',
+  );
+  @override
+  late final GeneratedColumn<String> proofJson = GeneratedColumn<String>(
+    'proof_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deliveredMeta = const VerificationMeta(
+    'delivered',
+  );
+  @override
+  late final GeneratedColumn<bool> delivered = GeneratedColumn<bool>(
+    'delivered',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("delivered" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _divineAckedMeta = const VerificationMeta(
+    'divineAcked',
+  );
+  @override
+  late final GeneratedColumn<bool> divineAcked = GeneratedColumn<bool>(
+    'divine_acked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("divine_acked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _ackWatchUntilMeta = const VerificationMeta(
+    'ackWatchUntil',
+  );
+  @override
+  late final GeneratedColumn<int> ackWatchUntil = GeneratedColumn<int>(
+    'ack_watch_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    wrapId,
+    outgoingId,
+    requestBody,
+    proofJson,
+    expiresAt,
+    delivered,
+    divineAcked,
+    attempts,
+    ackWatchUntil,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_notify_requests';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmNotifyRequestRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('wrap_id')) {
+      context.handle(
+        _wrapIdMeta,
+        wrapId.isAcceptableOrUnknown(data['wrap_id']!, _wrapIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wrapIdMeta);
+    }
+    if (data.containsKey('outgoing_id')) {
+      context.handle(
+        _outgoingIdMeta,
+        outgoingId.isAcceptableOrUnknown(data['outgoing_id']!, _outgoingIdMeta),
+      );
+    }
+    if (data.containsKey('request_body')) {
+      context.handle(
+        _requestBodyMeta,
+        requestBody.isAcceptableOrUnknown(
+          data['request_body']!,
+          _requestBodyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_requestBodyMeta);
+    }
+    if (data.containsKey('proof_json')) {
+      context.handle(
+        _proofJsonMeta,
+        proofJson.isAcceptableOrUnknown(data['proof_json']!, _proofJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_proofJsonMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('delivered')) {
+      context.handle(
+        _deliveredMeta,
+        delivered.isAcceptableOrUnknown(data['delivered']!, _deliveredMeta),
+      );
+    }
+    if (data.containsKey('divine_acked')) {
+      context.handle(
+        _divineAckedMeta,
+        divineAcked.isAcceptableOrUnknown(
+          data['divine_acked']!,
+          _divineAckedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('ack_watch_until')) {
+      context.handle(
+        _ackWatchUntilMeta,
+        ackWatchUntil.isAcceptableOrUnknown(
+          data['ack_watch_until']!,
+          _ackWatchUntilMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, wrapId};
+  @override
+  DmNotifyRequestRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmNotifyRequestRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      wrapId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wrap_id'],
+      )!,
+      outgoingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outgoing_id'],
+      ),
+      requestBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_body'],
+      )!,
+      proofJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proof_json'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      delivered: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}delivered'],
+      )!,
+      divineAcked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}divine_acked'],
+      )!,
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      ackWatchUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ack_watch_until'],
+      ),
+    );
+  }
+
+  @override
+  $DmNotifyRequestsTable createAlias(String alias) {
+    return $DmNotifyRequestsTable(attachedDatabase, alias);
+  }
+}
+
+class DmNotifyRequestRow extends DataClass
+    implements Insertable<DmNotifyRequestRow> {
+  final String ownerPubkey;
+
+  /// The id of the recipient gift wrap the request names.
+  final String wrapId;
+
+  /// The `outgoing_dms` row the wrap was built for, or `null` for a send that
+  /// has none.
+  final String? outgoingId;
+
+  /// The exact request body bytes the proof's `payload` tag hashes.
+  final String requestBody;
+
+  /// The signed NIP-98 proof (kind 27235) exactly as built, as JSON.
+  final String proofJson;
+
+  /// Unix seconds after which the request is deleted unsent.
+  final int expiresAt;
+
+  /// Whether the recipient wrap's delivery was finalized.
+  final bool delivered;
+
+  /// Whether the Divine notify relay answered `OK true` for the wrap.
+  final bool divineAcked;
+
+  /// How many times the request was posted.
+  final int attempts;
+
+  /// Unix seconds until which a watch for the Divine relay's `OK` may still
+  /// be running for this wrap, possibly in another repository instance. A
+  /// delivered request without an ACK is not discarded before then, unless
+  /// this process saw its watch end. `null`, which counts as a watch that
+  /// has ended, is left only on a row a development build stored before the
+  /// column existed: every request the repository stores sets it.
+  final int? ackWatchUntil;
+  const DmNotifyRequestRow({
+    required this.ownerPubkey,
+    required this.wrapId,
+    this.outgoingId,
+    required this.requestBody,
+    required this.proofJson,
+    required this.expiresAt,
+    required this.delivered,
+    required this.divineAcked,
+    required this.attempts,
+    this.ackWatchUntil,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['wrap_id'] = Variable<String>(wrapId);
+    if (!nullToAbsent || outgoingId != null) {
+      map['outgoing_id'] = Variable<String>(outgoingId);
+    }
+    map['request_body'] = Variable<String>(requestBody);
+    map['proof_json'] = Variable<String>(proofJson);
+    map['expires_at'] = Variable<int>(expiresAt);
+    map['delivered'] = Variable<bool>(delivered);
+    map['divine_acked'] = Variable<bool>(divineAcked);
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || ackWatchUntil != null) {
+      map['ack_watch_until'] = Variable<int>(ackWatchUntil);
+    }
+    return map;
+  }
+
+  DmNotifyRequestsCompanion toCompanion(bool nullToAbsent) {
+    return DmNotifyRequestsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      wrapId: Value(wrapId),
+      outgoingId: outgoingId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outgoingId),
+      requestBody: Value(requestBody),
+      proofJson: Value(proofJson),
+      expiresAt: Value(expiresAt),
+      delivered: Value(delivered),
+      divineAcked: Value(divineAcked),
+      attempts: Value(attempts),
+      ackWatchUntil: ackWatchUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ackWatchUntil),
+    );
+  }
+
+  factory DmNotifyRequestRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmNotifyRequestRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      wrapId: serializer.fromJson<String>(json['wrapId']),
+      outgoingId: serializer.fromJson<String?>(json['outgoingId']),
+      requestBody: serializer.fromJson<String>(json['requestBody']),
+      proofJson: serializer.fromJson<String>(json['proofJson']),
+      expiresAt: serializer.fromJson<int>(json['expiresAt']),
+      delivered: serializer.fromJson<bool>(json['delivered']),
+      divineAcked: serializer.fromJson<bool>(json['divineAcked']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      ackWatchUntil: serializer.fromJson<int?>(json['ackWatchUntil']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'wrapId': serializer.toJson<String>(wrapId),
+      'outgoingId': serializer.toJson<String?>(outgoingId),
+      'requestBody': serializer.toJson<String>(requestBody),
+      'proofJson': serializer.toJson<String>(proofJson),
+      'expiresAt': serializer.toJson<int>(expiresAt),
+      'delivered': serializer.toJson<bool>(delivered),
+      'divineAcked': serializer.toJson<bool>(divineAcked),
+      'attempts': serializer.toJson<int>(attempts),
+      'ackWatchUntil': serializer.toJson<int?>(ackWatchUntil),
+    };
+  }
+
+  DmNotifyRequestRow copyWith({
+    String? ownerPubkey,
+    String? wrapId,
+    Value<String?> outgoingId = const Value.absent(),
+    String? requestBody,
+    String? proofJson,
+    int? expiresAt,
+    bool? delivered,
+    bool? divineAcked,
+    int? attempts,
+    Value<int?> ackWatchUntil = const Value.absent(),
+  }) => DmNotifyRequestRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    wrapId: wrapId ?? this.wrapId,
+    outgoingId: outgoingId.present ? outgoingId.value : this.outgoingId,
+    requestBody: requestBody ?? this.requestBody,
+    proofJson: proofJson ?? this.proofJson,
+    expiresAt: expiresAt ?? this.expiresAt,
+    delivered: delivered ?? this.delivered,
+    divineAcked: divineAcked ?? this.divineAcked,
+    attempts: attempts ?? this.attempts,
+    ackWatchUntil: ackWatchUntil.present
+        ? ackWatchUntil.value
+        : this.ackWatchUntil,
+  );
+  DmNotifyRequestRow copyWithCompanion(DmNotifyRequestsCompanion data) {
+    return DmNotifyRequestRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      wrapId: data.wrapId.present ? data.wrapId.value : this.wrapId,
+      outgoingId: data.outgoingId.present
+          ? data.outgoingId.value
+          : this.outgoingId,
+      requestBody: data.requestBody.present
+          ? data.requestBody.value
+          : this.requestBody,
+      proofJson: data.proofJson.present ? data.proofJson.value : this.proofJson,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      delivered: data.delivered.present ? data.delivered.value : this.delivered,
+      divineAcked: data.divineAcked.present
+          ? data.divineAcked.value
+          : this.divineAcked,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      ackWatchUntil: data.ackWatchUntil.present
+          ? data.ackWatchUntil.value
+          : this.ackWatchUntil,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmNotifyRequestRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('wrapId: $wrapId, ')
+          ..write('outgoingId: $outgoingId, ')
+          ..write('requestBody: $requestBody, ')
+          ..write('proofJson: $proofJson, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('delivered: $delivered, ')
+          ..write('divineAcked: $divineAcked, ')
+          ..write('attempts: $attempts, ')
+          ..write('ackWatchUntil: $ackWatchUntil')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerPubkey,
+    wrapId,
+    outgoingId,
+    requestBody,
+    proofJson,
+    expiresAt,
+    delivered,
+    divineAcked,
+    attempts,
+    ackWatchUntil,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmNotifyRequestRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.wrapId == this.wrapId &&
+          other.outgoingId == this.outgoingId &&
+          other.requestBody == this.requestBody &&
+          other.proofJson == this.proofJson &&
+          other.expiresAt == this.expiresAt &&
+          other.delivered == this.delivered &&
+          other.divineAcked == this.divineAcked &&
+          other.attempts == this.attempts &&
+          other.ackWatchUntil == this.ackWatchUntil);
+}
+
+class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> wrapId;
+  final Value<String?> outgoingId;
+  final Value<String> requestBody;
+  final Value<String> proofJson;
+  final Value<int> expiresAt;
+  final Value<bool> delivered;
+  final Value<bool> divineAcked;
+  final Value<int> attempts;
+  final Value<int?> ackWatchUntil;
+  final Value<int> rowid;
+  const DmNotifyRequestsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.wrapId = const Value.absent(),
+    this.outgoingId = const Value.absent(),
+    this.requestBody = const Value.absent(),
+    this.proofJson = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.delivered = const Value.absent(),
+    this.divineAcked = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.ackWatchUntil = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmNotifyRequestsCompanion.insert({
+    required String ownerPubkey,
+    required String wrapId,
+    this.outgoingId = const Value.absent(),
+    required String requestBody,
+    required String proofJson,
+    required int expiresAt,
+    this.delivered = const Value.absent(),
+    this.divineAcked = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.ackWatchUntil = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       wrapId = Value(wrapId),
+       requestBody = Value(requestBody),
+       proofJson = Value(proofJson),
+       expiresAt = Value(expiresAt);
+  static Insertable<DmNotifyRequestRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? wrapId,
+    Expression<String>? outgoingId,
+    Expression<String>? requestBody,
+    Expression<String>? proofJson,
+    Expression<int>? expiresAt,
+    Expression<bool>? delivered,
+    Expression<bool>? divineAcked,
+    Expression<int>? attempts,
+    Expression<int>? ackWatchUntil,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (wrapId != null) 'wrap_id': wrapId,
+      if (outgoingId != null) 'outgoing_id': outgoingId,
+      if (requestBody != null) 'request_body': requestBody,
+      if (proofJson != null) 'proof_json': proofJson,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (delivered != null) 'delivered': delivered,
+      if (divineAcked != null) 'divine_acked': divineAcked,
+      if (attempts != null) 'attempts': attempts,
+      if (ackWatchUntil != null) 'ack_watch_until': ackWatchUntil,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmNotifyRequestsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? wrapId,
+    Value<String?>? outgoingId,
+    Value<String>? requestBody,
+    Value<String>? proofJson,
+    Value<int>? expiresAt,
+    Value<bool>? delivered,
+    Value<bool>? divineAcked,
+    Value<int>? attempts,
+    Value<int?>? ackWatchUntil,
+    Value<int>? rowid,
+  }) {
+    return DmNotifyRequestsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      wrapId: wrapId ?? this.wrapId,
+      outgoingId: outgoingId ?? this.outgoingId,
+      requestBody: requestBody ?? this.requestBody,
+      proofJson: proofJson ?? this.proofJson,
+      expiresAt: expiresAt ?? this.expiresAt,
+      delivered: delivered ?? this.delivered,
+      divineAcked: divineAcked ?? this.divineAcked,
+      attempts: attempts ?? this.attempts,
+      ackWatchUntil: ackWatchUntil ?? this.ackWatchUntil,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (wrapId.present) {
+      map['wrap_id'] = Variable<String>(wrapId.value);
+    }
+    if (outgoingId.present) {
+      map['outgoing_id'] = Variable<String>(outgoingId.value);
+    }
+    if (requestBody.present) {
+      map['request_body'] = Variable<String>(requestBody.value);
+    }
+    if (proofJson.present) {
+      map['proof_json'] = Variable<String>(proofJson.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (delivered.present) {
+      map['delivered'] = Variable<bool>(delivered.value);
+    }
+    if (divineAcked.present) {
+      map['divine_acked'] = Variable<bool>(divineAcked.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (ackWatchUntil.present) {
+      map['ack_watch_until'] = Variable<int>(ackWatchUntil.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmNotifyRequestsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('wrapId: $wrapId, ')
+          ..write('outgoingId: $outgoingId, ')
+          ..write('requestBody: $requestBody, ')
+          ..write('proofJson: $proofJson, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('delivered: $delivered, ')
+          ..write('divineAcked: $divineAcked, ')
+          ..write('attempts: $attempts, ')
+          ..write('ackWatchUntil: $ackWatchUntil, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProfileVisitsTable extends ProfileVisits
+    with TableInfo<$ProfileVisitsTable, ProfileVisitRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProfileVisitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profilePubkeyMeta = const VerificationMeta(
+    'profilePubkey',
+  );
+  @override
+  late final GeneratedColumn<String> profilePubkey = GeneratedColumn<String>(
+    'profile_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visitedAtMeta = const VerificationMeta(
+    'visitedAt',
+  );
+  @override
+  late final GeneratedColumn<int> visitedAt = GeneratedColumn<int>(
+    'visited_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerPubkey, profilePubkey, visitedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'profile_visits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProfileVisitRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('profile_pubkey')) {
+      context.handle(
+        _profilePubkeyMeta,
+        profilePubkey.isAcceptableOrUnknown(
+          data['profile_pubkey']!,
+          _profilePubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_profilePubkeyMeta);
+    }
+    if (data.containsKey('visited_at')) {
+      context.handle(
+        _visitedAtMeta,
+        visitedAt.isAcceptableOrUnknown(data['visited_at']!, _visitedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visitedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, profilePubkey};
+  @override
+  ProfileVisitRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProfileVisitRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      profilePubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_pubkey'],
+      )!,
+      visitedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}visited_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProfileVisitsTable createAlias(String alias) {
+    return $ProfileVisitsTable(attachedDatabase, alias);
+  }
+}
+
+class ProfileVisitRow extends DataClass implements Insertable<ProfileVisitRow> {
+  /// Hex public key of the account that made the visit.
+  final String ownerPubkey;
+
+  /// Hex public key of the person visited.
+  final String profilePubkey;
+
+  /// Unix milliseconds of the latest visit.
+  final int visitedAt;
+  const ProfileVisitRow({
+    required this.ownerPubkey,
+    required this.profilePubkey,
+    required this.visitedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['profile_pubkey'] = Variable<String>(profilePubkey);
+    map['visited_at'] = Variable<int>(visitedAt);
+    return map;
+  }
+
+  ProfileVisitsCompanion toCompanion(bool nullToAbsent) {
+    return ProfileVisitsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      profilePubkey: Value(profilePubkey),
+      visitedAt: Value(visitedAt),
+    );
+  }
+
+  factory ProfileVisitRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProfileVisitRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      profilePubkey: serializer.fromJson<String>(json['profilePubkey']),
+      visitedAt: serializer.fromJson<int>(json['visitedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'profilePubkey': serializer.toJson<String>(profilePubkey),
+      'visitedAt': serializer.toJson<int>(visitedAt),
+    };
+  }
+
+  ProfileVisitRow copyWith({
+    String? ownerPubkey,
+    String? profilePubkey,
+    int? visitedAt,
+  }) => ProfileVisitRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    profilePubkey: profilePubkey ?? this.profilePubkey,
+    visitedAt: visitedAt ?? this.visitedAt,
+  );
+  ProfileVisitRow copyWithCompanion(ProfileVisitsCompanion data) {
+    return ProfileVisitRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      profilePubkey: data.profilePubkey.present
+          ? data.profilePubkey.value
+          : this.profilePubkey,
+      visitedAt: data.visitedAt.present ? data.visitedAt.value : this.visitedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileVisitRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('profilePubkey: $profilePubkey, ')
+          ..write('visitedAt: $visitedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerPubkey, profilePubkey, visitedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProfileVisitRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.profilePubkey == this.profilePubkey &&
+          other.visitedAt == this.visitedAt);
+}
+
+class ProfileVisitsCompanion extends UpdateCompanion<ProfileVisitRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> profilePubkey;
+  final Value<int> visitedAt;
+  final Value<int> rowid;
+  const ProfileVisitsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.profilePubkey = const Value.absent(),
+    this.visitedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProfileVisitsCompanion.insert({
+    required String ownerPubkey,
+    required String profilePubkey,
+    required int visitedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       profilePubkey = Value(profilePubkey),
+       visitedAt = Value(visitedAt);
+  static Insertable<ProfileVisitRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? profilePubkey,
+    Expression<int>? visitedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (profilePubkey != null) 'profile_pubkey': profilePubkey,
+      if (visitedAt != null) 'visited_at': visitedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProfileVisitsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? profilePubkey,
+    Value<int>? visitedAt,
+    Value<int>? rowid,
+  }) {
+    return ProfileVisitsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      profilePubkey: profilePubkey ?? this.profilePubkey,
+      visitedAt: visitedAt ?? this.visitedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (profilePubkey.present) {
+      map['profile_pubkey'] = Variable<String>(profilePubkey.value);
+    }
+    if (visitedAt.present) {
+      map['visited_at'] = Variable<int>(visitedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileVisitsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('profilePubkey: $profilePubkey, ')
+          ..write('visitedAt: $visitedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -24856,6 +28235,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SavedTitleStylesTable savedTitleStyles = $SavedTitleStylesTable(
     this,
   );
+  late final $SavedEffectStylesTable savedEffectStyles =
+      $SavedEffectStylesTable(this);
   late final $ScheduledPostsTable scheduledPosts = $ScheduledPostsTable(this);
   late final $ConcordStoreEntriesTable concordStoreEntries =
       $ConcordStoreEntriesTable(this);
@@ -24873,6 +28254,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChallengeRecordsTable challengeRecords = $ChallengeRecordsTable(
     this,
   );
+  late final $DmPushTicketEntriesTable dmPushTicketEntries =
+      $DmPushTicketEntriesTable(this);
+  late final $DmPushTicketRevocationsTable dmPushTicketRevocations =
+      $DmPushTicketRevocationsTable(this);
+  late final $DmPushTicketHandoffsTable dmPushTicketHandoffs =
+      $DmPushTicketHandoffsTable(this);
+  late final $DmNotifyRequestsTable dmNotifyRequests = $DmNotifyRequestsTable(
+    this,
+  );
+  late final $ProfileVisitsTable profileVisits = $ProfileVisitsTable(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -24948,6 +28339,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxSavedTitleStyleOwnerPubkey = Index(
     'idx_saved_title_style_owner_pubkey',
     'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey ON saved_title_styles (owner_pubkey)',
+  );
+  late final Index idxSavedEffectStyleOwnerPubkey = Index(
+    'idx_saved_effect_style_owner_pubkey',
+    'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey ON saved_effect_styles (owner_pubkey)',
   );
   late final Index idxScheduledPostsOwnerStatus = Index(
     'idx_scheduled_posts_owner_status',
@@ -25039,6 +28434,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final SavedTitleStylesDao savedTitleStylesDao = SavedTitleStylesDao(
     this as AppDatabase,
   );
+  late final SavedEffectStylesDao savedEffectStylesDao = SavedEffectStylesDao(
+    this as AppDatabase,
+  );
   late final ScheduledPostsDao scheduledPostsDao = ScheduledPostsDao(
     this as AppDatabase,
   );
@@ -25052,6 +28450,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   late final ChallengeRecordsDao challengeRecordsDao = ChallengeRecordsDao(
+    this as AppDatabase,
+  );
+  late final DmPushTicketsDao dmPushTicketsDao = DmPushTicketsDao(
+    this as AppDatabase,
+  );
+  late final DmNotifyRequestsDao dmNotifyRequestsDao = DmNotifyRequestsDao(
+    this as AppDatabase,
+  );
+  late final ProfileVisitsDao profileVisitsDao = ProfileVisitsDao(
     this as AppDatabase,
   );
   @override
@@ -25093,6 +28500,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     vanishedProfiles,
     savedCaptionStyles,
     savedTitleStyles,
+    savedEffectStyles,
     scheduledPosts,
     concordStoreEntries,
     soundRequestStates,
@@ -25101,6 +28509,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notificationReadMembers,
     challengeOwners,
     challengeRecords,
+    dmPushTicketEntries,
+    dmPushTicketRevocations,
+    dmPushTicketHandoffs,
+    dmNotifyRequests,
+    profileVisits,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -25120,6 +28533,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxPersonalEventsPubkeyCreatedAt,
     idxSavedCaptionStyleOwnerPubkey,
     idxSavedTitleStyleOwnerPubkey,
+    idxSavedEffectStyleOwnerPubkey,
     idxScheduledPostsOwnerStatus,
   ];
 }
@@ -29540,6 +32954,7 @@ typedef $$DirectMessagesTableCreateCompanionBuilder =
       Value<String?> deletionRumorJson,
       Value<String?> deletionPublishStatus,
       Value<String?> heldDeletionWraps,
+      Value<String?> recipientAcceptedEnvironment,
       Value<int> rowid,
     });
 typedef $$DirectMessagesTableUpdateCompanionBuilder =
@@ -29571,6 +32986,7 @@ typedef $$DirectMessagesTableUpdateCompanionBuilder =
       Value<String?> deletionRumorJson,
       Value<String?> deletionPublishStatus,
       Value<String?> heldDeletionWraps,
+      Value<String?> recipientAcceptedEnvironment,
       Value<int> rowid,
     });
 
@@ -29715,6 +33131,11 @@ class $$DirectMessagesTableFilterComposer
 
   ColumnFilters<String> get heldDeletionWraps => $composableBuilder(
     column: $table.heldDeletionWraps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recipientAcceptedEnvironment => $composableBuilder(
+    column: $table.recipientAcceptedEnvironment,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -29862,6 +33283,12 @@ class $$DirectMessagesTableOrderingComposer
     column: $table.heldDeletionWraps,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get recipientAcceptedEnvironment =>
+      $composableBuilder(
+        column: $table.recipientAcceptedEnvironment,
+        builder: (column) => ColumnOrderings(column),
+      );
 }
 
 class $$DirectMessagesTableAnnotationComposer
@@ -29985,6 +33412,12 @@ class $$DirectMessagesTableAnnotationComposer
     column: $table.heldDeletionWraps,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get recipientAcceptedEnvironment =>
+      $composableBuilder(
+        column: $table.recipientAcceptedEnvironment,
+        builder: (column) => column,
+      );
 }
 
 class $$DirectMessagesTableTableManager
@@ -30051,6 +33484,8 @@ class $$DirectMessagesTableTableManager
                 Value<String?> deletionRumorJson = const Value.absent(),
                 Value<String?> deletionPublishStatus = const Value.absent(),
                 Value<String?> heldDeletionWraps = const Value.absent(),
+                Value<String?> recipientAcceptedEnvironment =
+                    const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DirectMessagesCompanion(
                 id: id,
@@ -30080,6 +33515,7 @@ class $$DirectMessagesTableTableManager
                 deletionRumorJson: deletionRumorJson,
                 deletionPublishStatus: deletionPublishStatus,
                 heldDeletionWraps: heldDeletionWraps,
+                recipientAcceptedEnvironment: recipientAcceptedEnvironment,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30111,6 +33547,8 @@ class $$DirectMessagesTableTableManager
                 Value<String?> deletionRumorJson = const Value.absent(),
                 Value<String?> deletionPublishStatus = const Value.absent(),
                 Value<String?> heldDeletionWraps = const Value.absent(),
+                Value<String?> recipientAcceptedEnvironment =
+                    const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DirectMessagesCompanion.insert(
                 id: id,
@@ -30140,6 +33578,7 @@ class $$DirectMessagesTableTableManager
                 deletionRumorJson: deletionRumorJson,
                 deletionPublishStatus: deletionPublishStatus,
                 heldDeletionWraps: heldDeletionWraps,
+                recipientAcceptedEnvironment: recipientAcceptedEnvironment,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -30594,6 +34033,7 @@ typedef $$ConversationsTableCreateCompanionBuilder =
       required String participantPubkeys,
       Value<bool> isGroup,
       Value<String?> lastMessageContent,
+      Value<String?> lastMessageId,
       Value<int?> lastMessageTimestamp,
       Value<String?> lastMessageSenderPubkey,
       Value<String?> subject,
@@ -30614,6 +34054,7 @@ typedef $$ConversationsTableUpdateCompanionBuilder =
       Value<String> participantPubkeys,
       Value<bool> isGroup,
       Value<String?> lastMessageContent,
+      Value<String?> lastMessageId,
       Value<int?> lastMessageTimestamp,
       Value<String?> lastMessageSenderPubkey,
       Value<String?> subject,
@@ -30655,6 +34096,11 @@ class $$ConversationsTableFilterComposer
 
   ColumnFilters<String> get lastMessageContent => $composableBuilder(
     column: $table.lastMessageContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastMessageId => $composableBuilder(
+    column: $table.lastMessageId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -30748,6 +34194,11 @@ class $$ConversationsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get lastMessageId => $composableBuilder(
+    column: $table.lastMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lastMessageTimestamp => $composableBuilder(
     column: $table.lastMessageTimestamp,
     builder: (column) => ColumnOrderings(column),
@@ -30831,6 +34282,11 @@ class $$ConversationsTableAnnotationComposer
 
   GeneratedColumn<String> get lastMessageContent => $composableBuilder(
     column: $table.lastMessageContent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastMessageId => $composableBuilder(
+    column: $table.lastMessageId,
     builder: (column) => column,
   );
 
@@ -30924,6 +34380,7 @@ class $$ConversationsTableTableManager
                 Value<String> participantPubkeys = const Value.absent(),
                 Value<bool> isGroup = const Value.absent(),
                 Value<String?> lastMessageContent = const Value.absent(),
+                Value<String?> lastMessageId = const Value.absent(),
                 Value<int?> lastMessageTimestamp = const Value.absent(),
                 Value<String?> lastMessageSenderPubkey = const Value.absent(),
                 Value<String?> subject = const Value.absent(),
@@ -30942,6 +34399,7 @@ class $$ConversationsTableTableManager
                 participantPubkeys: participantPubkeys,
                 isGroup: isGroup,
                 lastMessageContent: lastMessageContent,
+                lastMessageId: lastMessageId,
                 lastMessageTimestamp: lastMessageTimestamp,
                 lastMessageSenderPubkey: lastMessageSenderPubkey,
                 subject: subject,
@@ -30962,6 +34420,7 @@ class $$ConversationsTableTableManager
                 required String participantPubkeys,
                 Value<bool> isGroup = const Value.absent(),
                 Value<String?> lastMessageContent = const Value.absent(),
+                Value<String?> lastMessageId = const Value.absent(),
                 Value<int?> lastMessageTimestamp = const Value.absent(),
                 Value<String?> lastMessageSenderPubkey = const Value.absent(),
                 Value<String?> subject = const Value.absent(),
@@ -30980,6 +34439,7 @@ class $$ConversationsTableTableManager
                 participantPubkeys: participantPubkeys,
                 isGroup: isGroup,
                 lastMessageContent: lastMessageContent,
+                lastMessageId: lastMessageId,
                 lastMessageTimestamp: lastMessageTimestamp,
                 lastMessageSenderPubkey: lastMessageSenderPubkey,
                 subject: subject,
@@ -31250,6 +34710,9 @@ typedef $$OutgoingDmsTableCreateCompanionBuilder =
       Value<String?> sendBatchId,
       Value<String?> environment,
       Value<String?> unconfirmedRecipientWrapJson,
+      Value<bool> skipNip04Fallback,
+      Value<bool> isVideoShare,
+      Value<String?> unconfirmedSelfWrapJson,
       Value<int> rowid,
     });
 typedef $$OutgoingDmsTableUpdateCompanionBuilder =
@@ -31275,6 +34738,9 @@ typedef $$OutgoingDmsTableUpdateCompanionBuilder =
       Value<String?> sendBatchId,
       Value<String?> environment,
       Value<String?> unconfirmedRecipientWrapJson,
+      Value<bool> skipNip04Fallback,
+      Value<bool> isVideoShare,
+      Value<String?> unconfirmedSelfWrapJson,
       Value<int> rowid,
     });
 
@@ -31389,6 +34855,21 @@ class $$OutgoingDmsTableFilterComposer
 
   ColumnFilters<String> get unconfirmedRecipientWrapJson => $composableBuilder(
     column: $table.unconfirmedRecipientWrapJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get skipNip04Fallback => $composableBuilder(
+    column: $table.skipNip04Fallback,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isVideoShare => $composableBuilder(
+    column: $table.isVideoShare,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unconfirmedSelfWrapJson => $composableBuilder(
+    column: $table.unconfirmedSelfWrapJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -31507,6 +34988,21 @@ class $$OutgoingDmsTableOrderingComposer
         column: $table.unconfirmedRecipientWrapJson,
         builder: (column) => ColumnOrderings(column),
       );
+
+  ColumnOrderings<bool> get skipNip04Fallback => $composableBuilder(
+    column: $table.skipNip04Fallback,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isVideoShare => $composableBuilder(
+    column: $table.isVideoShare,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unconfirmedSelfWrapJson => $composableBuilder(
+    column: $table.unconfirmedSelfWrapJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutgoingDmsTableAnnotationComposer
@@ -31613,6 +35109,21 @@ class $$OutgoingDmsTableAnnotationComposer
         column: $table.unconfirmedRecipientWrapJson,
         builder: (column) => column,
       );
+
+  GeneratedColumn<bool> get skipNip04Fallback => $composableBuilder(
+    column: $table.skipNip04Fallback,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isVideoShare => $composableBuilder(
+    column: $table.isVideoShare,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unconfirmedSelfWrapJson => $composableBuilder(
+    column: $table.unconfirmedSelfWrapJson,
+    builder: (column) => column,
+  );
 }
 
 class $$OutgoingDmsTableTableManager
@@ -31668,6 +35179,9 @@ class $$OutgoingDmsTableTableManager
                 Value<String?> environment = const Value.absent(),
                 Value<String?> unconfirmedRecipientWrapJson =
                     const Value.absent(),
+                Value<bool> skipNip04Fallback = const Value.absent(),
+                Value<bool> isVideoShare = const Value.absent(),
+                Value<String?> unconfirmedSelfWrapJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutgoingDmsCompanion(
                 id: id,
@@ -31691,6 +35205,9 @@ class $$OutgoingDmsTableTableManager
                 sendBatchId: sendBatchId,
                 environment: environment,
                 unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
+                skipNip04Fallback: skipNip04Fallback,
+                isVideoShare: isVideoShare,
+                unconfirmedSelfWrapJson: unconfirmedSelfWrapJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -31717,6 +35234,9 @@ class $$OutgoingDmsTableTableManager
                 Value<String?> environment = const Value.absent(),
                 Value<String?> unconfirmedRecipientWrapJson =
                     const Value.absent(),
+                Value<bool> skipNip04Fallback = const Value.absent(),
+                Value<bool> isVideoShare = const Value.absent(),
+                Value<String?> unconfirmedSelfWrapJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutgoingDmsCompanion.insert(
                 id: id,
@@ -31740,6 +35260,9 @@ class $$OutgoingDmsTableTableManager
                 sendBatchId: sendBatchId,
                 environment: environment,
                 unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
+                skipNip04Fallback: skipNip04Fallback,
+                isVideoShare: isVideoShare,
+                unconfirmedSelfWrapJson: unconfirmedSelfWrapJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -31779,6 +35302,7 @@ typedef $$PendingViewEventsTableCreateCompanionBuilder =
       required int watchDurationMs,
       Value<int?> totalDurationMs,
       Value<int?> loopCount,
+      Value<double?> creditedLoops,
       Value<String?> phase,
       Value<String?> appVersion,
       required String trafficSource,
@@ -31802,6 +35326,7 @@ typedef $$PendingViewEventsTableUpdateCompanionBuilder =
       Value<int> watchDurationMs,
       Value<int?> totalDurationMs,
       Value<int?> loopCount,
+      Value<double?> creditedLoops,
       Value<String?> phase,
       Value<String?> appVersion,
       Value<String> trafficSource,
@@ -31870,6 +35395,11 @@ class $$PendingViewEventsTableFilterComposer
 
   ColumnFilters<int> get loopCount => $composableBuilder(
     column: $table.loopCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get creditedLoops => $composableBuilder(
+    column: $table.creditedLoops,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -31978,6 +35508,11 @@ class $$PendingViewEventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get creditedLoops => $composableBuilder(
+    column: $table.creditedLoops,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get phase => $composableBuilder(
     column: $table.phase,
     builder: (column) => ColumnOrderings(column),
@@ -32077,6 +35612,11 @@ class $$PendingViewEventsTableAnnotationComposer
   GeneratedColumn<int> get loopCount =>
       $composableBuilder(column: $table.loopCount, builder: (column) => column);
 
+  GeneratedColumn<double> get creditedLoops => $composableBuilder(
+    column: $table.creditedLoops,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get phase =>
       $composableBuilder(column: $table.phase, builder: (column) => column);
 
@@ -32165,6 +35705,7 @@ class $$PendingViewEventsTableTableManager
                 Value<int> watchDurationMs = const Value.absent(),
                 Value<int?> totalDurationMs = const Value.absent(),
                 Value<int?> loopCount = const Value.absent(),
+                Value<double?> creditedLoops = const Value.absent(),
                 Value<String?> phase = const Value.absent(),
                 Value<String?> appVersion = const Value.absent(),
                 Value<String> trafficSource = const Value.absent(),
@@ -32186,6 +35727,7 @@ class $$PendingViewEventsTableTableManager
                 watchDurationMs: watchDurationMs,
                 totalDurationMs: totalDurationMs,
                 loopCount: loopCount,
+                creditedLoops: creditedLoops,
                 phase: phase,
                 appVersion: appVersion,
                 trafficSource: trafficSource,
@@ -32209,6 +35751,7 @@ class $$PendingViewEventsTableTableManager
                 required int watchDurationMs,
                 Value<int?> totalDurationMs = const Value.absent(),
                 Value<int?> loopCount = const Value.absent(),
+                Value<double?> creditedLoops = const Value.absent(),
                 Value<String?> phase = const Value.absent(),
                 Value<String?> appVersion = const Value.absent(),
                 required String trafficSource,
@@ -32230,6 +35773,7 @@ class $$PendingViewEventsTableTableManager
                 watchDurationMs: watchDurationMs,
                 totalDurationMs: totalDurationMs,
                 loopCount: loopCount,
+                creditedLoops: creditedLoops,
                 phase: phase,
                 appVersion: appVersion,
                 trafficSource: trafficSource,
@@ -33228,6 +36772,7 @@ typedef $$ProcessedGiftWrapsTableCreateCompanionBuilder =
       required String giftWrapId,
       required int processedAt,
       Value<String> ownerPubkey,
+      Value<String?> verifiedMessageId,
       Value<int> rowid,
     });
 typedef $$ProcessedGiftWrapsTableUpdateCompanionBuilder =
@@ -33235,6 +36780,7 @@ typedef $$ProcessedGiftWrapsTableUpdateCompanionBuilder =
       Value<String> giftWrapId,
       Value<int> processedAt,
       Value<String> ownerPubkey,
+      Value<String?> verifiedMessageId,
       Value<int> rowid,
     });
 
@@ -33259,6 +36805,11 @@ class $$ProcessedGiftWrapsTableFilterComposer
 
   ColumnFilters<String> get ownerPubkey => $composableBuilder(
     column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verifiedMessageId => $composableBuilder(
+    column: $table.verifiedMessageId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -33286,6 +36837,11 @@ class $$ProcessedGiftWrapsTableOrderingComposer
     column: $table.ownerPubkey,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get verifiedMessageId => $composableBuilder(
+    column: $table.verifiedMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProcessedGiftWrapsTableAnnotationComposer
@@ -33309,6 +36865,11 @@ class $$ProcessedGiftWrapsTableAnnotationComposer
 
   GeneratedColumn<String> get ownerPubkey => $composableBuilder(
     column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get verifiedMessageId => $composableBuilder(
+    column: $table.verifiedMessageId,
     builder: (column) => column,
   );
 }
@@ -33356,11 +36917,13 @@ class $$ProcessedGiftWrapsTableTableManager
                 Value<String> giftWrapId = const Value.absent(),
                 Value<int> processedAt = const Value.absent(),
                 Value<String> ownerPubkey = const Value.absent(),
+                Value<String?> verifiedMessageId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProcessedGiftWrapsCompanion(
                 giftWrapId: giftWrapId,
                 processedAt: processedAt,
                 ownerPubkey: ownerPubkey,
+                verifiedMessageId: verifiedMessageId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -33368,11 +36931,13 @@ class $$ProcessedGiftWrapsTableTableManager
                 required String giftWrapId,
                 required int processedAt,
                 Value<String> ownerPubkey = const Value.absent(),
+                Value<String?> verifiedMessageId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProcessedGiftWrapsCompanion.insert(
                 giftWrapId: giftWrapId,
                 processedAt: processedAt,
                 ownerPubkey: ownerPubkey,
+                verifiedMessageId: verifiedMessageId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -35464,6 +39029,242 @@ typedef $$SavedTitleStylesTableProcessedTableManager =
       SavedTitleStyleRow,
       PrefetchHooks Function()
     >;
+typedef $$SavedEffectStylesTableCreateCompanionBuilder =
+    SavedEffectStylesCompanion Function({
+      required String id,
+      required String name,
+      required String style,
+      Value<int> orderIndex,
+      required DateTime createdAt,
+      Value<String?> ownerPubkey,
+      Value<int> rowid,
+    });
+typedef $$SavedEffectStylesTableUpdateCompanionBuilder =
+    SavedEffectStylesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> style,
+      Value<int> orderIndex,
+      Value<DateTime> createdAt,
+      Value<String?> ownerPubkey,
+      Value<int> rowid,
+    });
+
+class $$SavedEffectStylesTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavedEffectStylesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavedEffectStylesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get style =>
+      $composableBuilder(column: $table.style, builder: (column) => column);
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+}
+
+class $$SavedEffectStylesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavedEffectStylesTable,
+          SavedEffectStyleRow,
+          $$SavedEffectStylesTableFilterComposer,
+          $$SavedEffectStylesTableOrderingComposer,
+          $$SavedEffectStylesTableAnnotationComposer,
+          $$SavedEffectStylesTableCreateCompanionBuilder,
+          $$SavedEffectStylesTableUpdateCompanionBuilder,
+          (
+            SavedEffectStyleRow,
+            BaseReferences<
+              _$AppDatabase,
+              $SavedEffectStylesTable,
+              SavedEffectStyleRow
+            >,
+          ),
+          SavedEffectStyleRow,
+          PrefetchHooks Function()
+        > {
+  $$SavedEffectStylesTableTableManager(
+    _$AppDatabase db,
+    $SavedEffectStylesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedEffectStylesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedEffectStylesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedEffectStylesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> ownerPubkey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedEffectStylesCompanion(
+                id: id,
+                name: name,
+                style: style,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                ownerPubkey: ownerPubkey,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String style,
+                Value<int> orderIndex = const Value.absent(),
+                required DateTime createdAt,
+                Value<String?> ownerPubkey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedEffectStylesCompanion.insert(
+                id: id,
+                name: name,
+                style: style,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                ownerPubkey: ownerPubkey,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavedEffectStylesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavedEffectStylesTable,
+      SavedEffectStyleRow,
+      $$SavedEffectStylesTableFilterComposer,
+      $$SavedEffectStylesTableOrderingComposer,
+      $$SavedEffectStylesTableAnnotationComposer,
+      $$SavedEffectStylesTableCreateCompanionBuilder,
+      $$SavedEffectStylesTableUpdateCompanionBuilder,
+      (
+        SavedEffectStyleRow,
+        BaseReferences<
+          _$AppDatabase,
+          $SavedEffectStylesTable,
+          SavedEffectStyleRow
+        >,
+      ),
+      SavedEffectStyleRow,
+      PrefetchHooks Function()
+    >;
 typedef $$ScheduledPostsTableCreateCompanionBuilder =
     ScheduledPostsCompanion Function({
       required String eventId,
@@ -37188,6 +40989,1284 @@ typedef $$ChallengeRecordsTableProcessedTableManager =
       ChallengeRecord,
       PrefetchHooks Function()
     >;
+typedef $$DmPushTicketEntriesTableCreateCompanionBuilder =
+    DmPushTicketEntriesCompanion Function({
+      required String ownerPubkey,
+      required String peerPubkey,
+      required DmPushTicketDirection direction,
+      required String ticket,
+      Value<String?> notifyUrl,
+      required int updatedAt,
+      Value<int?> earliestRumorCreatedAt,
+      Value<bool> locallyMinted,
+      Value<int> rowid,
+    });
+typedef $$DmPushTicketEntriesTableUpdateCompanionBuilder =
+    DmPushTicketEntriesCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> peerPubkey,
+      Value<DmPushTicketDirection> direction,
+      Value<String> ticket,
+      Value<String?> notifyUrl,
+      Value<int> updatedAt,
+      Value<int?> earliestRumorCreatedAt,
+      Value<bool> locallyMinted,
+      Value<int> rowid,
+    });
+
+class $$DmPushTicketEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $DmPushTicketEntriesTable> {
+  $$DmPushTicketEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    DmPushTicketDirection,
+    DmPushTicketDirection,
+    String
+  >
+  get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get ticket => $composableBuilder(
+    column: $table.ticket,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notifyUrl => $composableBuilder(
+    column: $table.notifyUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get earliestRumorCreatedAt => $composableBuilder(
+    column: $table.earliestRumorCreatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get locallyMinted => $composableBuilder(
+    column: $table.locallyMinted,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmPushTicketEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmPushTicketEntriesTable> {
+  $$DmPushTicketEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticket => $composableBuilder(
+    column: $table.ticket,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notifyUrl => $composableBuilder(
+    column: $table.notifyUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get earliestRumorCreatedAt => $composableBuilder(
+    column: $table.earliestRumorCreatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get locallyMinted => $composableBuilder(
+    column: $table.locallyMinted,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmPushTicketEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmPushTicketEntriesTable> {
+  $$DmPushTicketEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DmPushTicketDirection, String>
+  get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get ticket =>
+      $composableBuilder(column: $table.ticket, builder: (column) => column);
+
+  GeneratedColumn<String> get notifyUrl =>
+      $composableBuilder(column: $table.notifyUrl, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get earliestRumorCreatedAt => $composableBuilder(
+    column: $table.earliestRumorCreatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get locallyMinted => $composableBuilder(
+    column: $table.locallyMinted,
+    builder: (column) => column,
+  );
+}
+
+class $$DmPushTicketEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmPushTicketEntriesTable,
+          DmPushTicketRow,
+          $$DmPushTicketEntriesTableFilterComposer,
+          $$DmPushTicketEntriesTableOrderingComposer,
+          $$DmPushTicketEntriesTableAnnotationComposer,
+          $$DmPushTicketEntriesTableCreateCompanionBuilder,
+          $$DmPushTicketEntriesTableUpdateCompanionBuilder,
+          (
+            DmPushTicketRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmPushTicketEntriesTable,
+              DmPushTicketRow
+            >,
+          ),
+          DmPushTicketRow,
+          PrefetchHooks Function()
+        > {
+  $$DmPushTicketEntriesTableTableManager(
+    _$AppDatabase db,
+    $DmPushTicketEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmPushTicketEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DmPushTicketEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DmPushTicketEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> peerPubkey = const Value.absent(),
+                Value<DmPushTicketDirection> direction = const Value.absent(),
+                Value<String> ticket = const Value.absent(),
+                Value<String?> notifyUrl = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> earliestRumorCreatedAt = const Value.absent(),
+                Value<bool> locallyMinted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketEntriesCompanion(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                direction: direction,
+                ticket: ticket,
+                notifyUrl: notifyUrl,
+                updatedAt: updatedAt,
+                earliestRumorCreatedAt: earliestRumorCreatedAt,
+                locallyMinted: locallyMinted,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String peerPubkey,
+                required DmPushTicketDirection direction,
+                required String ticket,
+                Value<String?> notifyUrl = const Value.absent(),
+                required int updatedAt,
+                Value<int?> earliestRumorCreatedAt = const Value.absent(),
+                Value<bool> locallyMinted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketEntriesCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                direction: direction,
+                ticket: ticket,
+                notifyUrl: notifyUrl,
+                updatedAt: updatedAt,
+                earliestRumorCreatedAt: earliestRumorCreatedAt,
+                locallyMinted: locallyMinted,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmPushTicketEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmPushTicketEntriesTable,
+      DmPushTicketRow,
+      $$DmPushTicketEntriesTableFilterComposer,
+      $$DmPushTicketEntriesTableOrderingComposer,
+      $$DmPushTicketEntriesTableAnnotationComposer,
+      $$DmPushTicketEntriesTableCreateCompanionBuilder,
+      $$DmPushTicketEntriesTableUpdateCompanionBuilder,
+      (
+        DmPushTicketRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmPushTicketEntriesTable,
+          DmPushTicketRow
+        >,
+      ),
+      DmPushTicketRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DmPushTicketRevocationsTableCreateCompanionBuilder =
+    DmPushTicketRevocationsCompanion Function({
+      required String ownerPubkey,
+      required String ticketHash,
+      required int revokedAt,
+      Value<int> rowid,
+    });
+typedef $$DmPushTicketRevocationsTableUpdateCompanionBuilder =
+    DmPushTicketRevocationsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> ticketHash,
+      Value<int> revokedAt,
+      Value<int> rowid,
+    });
+
+class $$DmPushTicketRevocationsTableFilterComposer
+    extends Composer<_$AppDatabase, $DmPushTicketRevocationsTable> {
+  $$DmPushTicketRevocationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revokedAt => $composableBuilder(
+    column: $table.revokedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmPushTicketRevocationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmPushTicketRevocationsTable> {
+  $$DmPushTicketRevocationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revokedAt => $composableBuilder(
+    column: $table.revokedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmPushTicketRevocationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmPushTicketRevocationsTable> {
+  $$DmPushTicketRevocationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revokedAt =>
+      $composableBuilder(column: $table.revokedAt, builder: (column) => column);
+}
+
+class $$DmPushTicketRevocationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmPushTicketRevocationsTable,
+          DmPushTicketRevocationRow,
+          $$DmPushTicketRevocationsTableFilterComposer,
+          $$DmPushTicketRevocationsTableOrderingComposer,
+          $$DmPushTicketRevocationsTableAnnotationComposer,
+          $$DmPushTicketRevocationsTableCreateCompanionBuilder,
+          $$DmPushTicketRevocationsTableUpdateCompanionBuilder,
+          (
+            DmPushTicketRevocationRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmPushTicketRevocationsTable,
+              DmPushTicketRevocationRow
+            >,
+          ),
+          DmPushTicketRevocationRow,
+          PrefetchHooks Function()
+        > {
+  $$DmPushTicketRevocationsTableTableManager(
+    _$AppDatabase db,
+    $DmPushTicketRevocationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmPushTicketRevocationsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$DmPushTicketRevocationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DmPushTicketRevocationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> ticketHash = const Value.absent(),
+                Value<int> revokedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketRevocationsCompanion(
+                ownerPubkey: ownerPubkey,
+                ticketHash: ticketHash,
+                revokedAt: revokedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String ticketHash,
+                required int revokedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketRevocationsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                ticketHash: ticketHash,
+                revokedAt: revokedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmPushTicketRevocationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmPushTicketRevocationsTable,
+      DmPushTicketRevocationRow,
+      $$DmPushTicketRevocationsTableFilterComposer,
+      $$DmPushTicketRevocationsTableOrderingComposer,
+      $$DmPushTicketRevocationsTableAnnotationComposer,
+      $$DmPushTicketRevocationsTableCreateCompanionBuilder,
+      $$DmPushTicketRevocationsTableUpdateCompanionBuilder,
+      (
+        DmPushTicketRevocationRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmPushTicketRevocationsTable,
+          DmPushTicketRevocationRow
+        >,
+      ),
+      DmPushTicketRevocationRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DmPushTicketHandoffsTableCreateCompanionBuilder =
+    DmPushTicketHandoffsCompanion Function({
+      required String ownerPubkey,
+      required String peerPubkey,
+      Value<String?> ticketHash,
+      Value<int?> queuedAt,
+      Value<int?> firstQueuedAt,
+      Value<int?> deliveredAt,
+      Value<int> resends,
+      Value<int?> capableAt,
+      Value<int?> revocationCheckSince,
+      Value<int?> hardRevokedThrough,
+      Value<int> rowid,
+    });
+typedef $$DmPushTicketHandoffsTableUpdateCompanionBuilder =
+    DmPushTicketHandoffsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> peerPubkey,
+      Value<String?> ticketHash,
+      Value<int?> queuedAt,
+      Value<int?> firstQueuedAt,
+      Value<int?> deliveredAt,
+      Value<int> resends,
+      Value<int?> capableAt,
+      Value<int?> revocationCheckSince,
+      Value<int?> hardRevokedThrough,
+      Value<int> rowid,
+    });
+
+class $$DmPushTicketHandoffsTableFilterComposer
+    extends Composer<_$AppDatabase, $DmPushTicketHandoffsTable> {
+  $$DmPushTicketHandoffsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get queuedAt => $composableBuilder(
+    column: $table.queuedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get firstQueuedAt => $composableBuilder(
+    column: $table.firstQueuedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get resends => $composableBuilder(
+    column: $table.resends,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capableAt => $composableBuilder(
+    column: $table.capableAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revocationCheckSince => $composableBuilder(
+    column: $table.revocationCheckSince,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hardRevokedThrough => $composableBuilder(
+    column: $table.hardRevokedThrough,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmPushTicketHandoffsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmPushTicketHandoffsTable> {
+  $$DmPushTicketHandoffsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get queuedAt => $composableBuilder(
+    column: $table.queuedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get firstQueuedAt => $composableBuilder(
+    column: $table.firstQueuedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get resends => $composableBuilder(
+    column: $table.resends,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get capableAt => $composableBuilder(
+    column: $table.capableAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revocationCheckSince => $composableBuilder(
+    column: $table.revocationCheckSince,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hardRevokedThrough => $composableBuilder(
+    column: $table.hardRevokedThrough,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmPushTicketHandoffsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmPushTicketHandoffsTable> {
+  $$DmPushTicketHandoffsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get queuedAt =>
+      $composableBuilder(column: $table.queuedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get firstQueuedAt => $composableBuilder(
+    column: $table.firstQueuedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get resends =>
+      $composableBuilder(column: $table.resends, builder: (column) => column);
+
+  GeneratedColumn<int> get capableAt =>
+      $composableBuilder(column: $table.capableAt, builder: (column) => column);
+
+  GeneratedColumn<int> get revocationCheckSince => $composableBuilder(
+    column: $table.revocationCheckSince,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get hardRevokedThrough => $composableBuilder(
+    column: $table.hardRevokedThrough,
+    builder: (column) => column,
+  );
+}
+
+class $$DmPushTicketHandoffsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmPushTicketHandoffsTable,
+          DmPushTicketHandoffRow,
+          $$DmPushTicketHandoffsTableFilterComposer,
+          $$DmPushTicketHandoffsTableOrderingComposer,
+          $$DmPushTicketHandoffsTableAnnotationComposer,
+          $$DmPushTicketHandoffsTableCreateCompanionBuilder,
+          $$DmPushTicketHandoffsTableUpdateCompanionBuilder,
+          (
+            DmPushTicketHandoffRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmPushTicketHandoffsTable,
+              DmPushTicketHandoffRow
+            >,
+          ),
+          DmPushTicketHandoffRow,
+          PrefetchHooks Function()
+        > {
+  $$DmPushTicketHandoffsTableTableManager(
+    _$AppDatabase db,
+    $DmPushTicketHandoffsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmPushTicketHandoffsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DmPushTicketHandoffsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DmPushTicketHandoffsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> peerPubkey = const Value.absent(),
+                Value<String?> ticketHash = const Value.absent(),
+                Value<int?> queuedAt = const Value.absent(),
+                Value<int?> firstQueuedAt = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int> resends = const Value.absent(),
+                Value<int?> capableAt = const Value.absent(),
+                Value<int?> revocationCheckSince = const Value.absent(),
+                Value<int?> hardRevokedThrough = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketHandoffsCompanion(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                ticketHash: ticketHash,
+                queuedAt: queuedAt,
+                firstQueuedAt: firstQueuedAt,
+                deliveredAt: deliveredAt,
+                resends: resends,
+                capableAt: capableAt,
+                revocationCheckSince: revocationCheckSince,
+                hardRevokedThrough: hardRevokedThrough,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String peerPubkey,
+                Value<String?> ticketHash = const Value.absent(),
+                Value<int?> queuedAt = const Value.absent(),
+                Value<int?> firstQueuedAt = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int> resends = const Value.absent(),
+                Value<int?> capableAt = const Value.absent(),
+                Value<int?> revocationCheckSince = const Value.absent(),
+                Value<int?> hardRevokedThrough = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketHandoffsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                ticketHash: ticketHash,
+                queuedAt: queuedAt,
+                firstQueuedAt: firstQueuedAt,
+                deliveredAt: deliveredAt,
+                resends: resends,
+                capableAt: capableAt,
+                revocationCheckSince: revocationCheckSince,
+                hardRevokedThrough: hardRevokedThrough,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmPushTicketHandoffsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmPushTicketHandoffsTable,
+      DmPushTicketHandoffRow,
+      $$DmPushTicketHandoffsTableFilterComposer,
+      $$DmPushTicketHandoffsTableOrderingComposer,
+      $$DmPushTicketHandoffsTableAnnotationComposer,
+      $$DmPushTicketHandoffsTableCreateCompanionBuilder,
+      $$DmPushTicketHandoffsTableUpdateCompanionBuilder,
+      (
+        DmPushTicketHandoffRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmPushTicketHandoffsTable,
+          DmPushTicketHandoffRow
+        >,
+      ),
+      DmPushTicketHandoffRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DmNotifyRequestsTableCreateCompanionBuilder =
+    DmNotifyRequestsCompanion Function({
+      required String ownerPubkey,
+      required String wrapId,
+      Value<String?> outgoingId,
+      required String requestBody,
+      required String proofJson,
+      required int expiresAt,
+      Value<bool> delivered,
+      Value<bool> divineAcked,
+      Value<int> attempts,
+      Value<int?> ackWatchUntil,
+      Value<int> rowid,
+    });
+typedef $$DmNotifyRequestsTableUpdateCompanionBuilder =
+    DmNotifyRequestsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> wrapId,
+      Value<String?> outgoingId,
+      Value<String> requestBody,
+      Value<String> proofJson,
+      Value<int> expiresAt,
+      Value<bool> delivered,
+      Value<bool> divineAcked,
+      Value<int> attempts,
+      Value<int?> ackWatchUntil,
+      Value<int> rowid,
+    });
+
+class $$DmNotifyRequestsTableFilterComposer
+    extends Composer<_$AppDatabase, $DmNotifyRequestsTable> {
+  $$DmNotifyRequestsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wrapId => $composableBuilder(
+    column: $table.wrapId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outgoingId => $composableBuilder(
+    column: $table.outgoingId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestBody => $composableBuilder(
+    column: $table.requestBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get proofJson => $composableBuilder(
+    column: $table.proofJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get delivered => $composableBuilder(
+    column: $table.delivered,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get divineAcked => $composableBuilder(
+    column: $table.divineAcked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ackWatchUntil => $composableBuilder(
+    column: $table.ackWatchUntil,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmNotifyRequestsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmNotifyRequestsTable> {
+  $$DmNotifyRequestsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get wrapId => $composableBuilder(
+    column: $table.wrapId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outgoingId => $composableBuilder(
+    column: $table.outgoingId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestBody => $composableBuilder(
+    column: $table.requestBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get proofJson => $composableBuilder(
+    column: $table.proofJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get delivered => $composableBuilder(
+    column: $table.delivered,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get divineAcked => $composableBuilder(
+    column: $table.divineAcked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ackWatchUntil => $composableBuilder(
+    column: $table.ackWatchUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmNotifyRequestsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmNotifyRequestsTable> {
+  $$DmNotifyRequestsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get wrapId =>
+      $composableBuilder(column: $table.wrapId, builder: (column) => column);
+
+  GeneratedColumn<String> get outgoingId => $composableBuilder(
+    column: $table.outgoingId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get requestBody => $composableBuilder(
+    column: $table.requestBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get proofJson =>
+      $composableBuilder(column: $table.proofJson, builder: (column) => column);
+
+  GeneratedColumn<int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get delivered =>
+      $composableBuilder(column: $table.delivered, builder: (column) => column);
+
+  GeneratedColumn<bool> get divineAcked => $composableBuilder(
+    column: $table.divineAcked,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<int> get ackWatchUntil => $composableBuilder(
+    column: $table.ackWatchUntil,
+    builder: (column) => column,
+  );
+}
+
+class $$DmNotifyRequestsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmNotifyRequestsTable,
+          DmNotifyRequestRow,
+          $$DmNotifyRequestsTableFilterComposer,
+          $$DmNotifyRequestsTableOrderingComposer,
+          $$DmNotifyRequestsTableAnnotationComposer,
+          $$DmNotifyRequestsTableCreateCompanionBuilder,
+          $$DmNotifyRequestsTableUpdateCompanionBuilder,
+          (
+            DmNotifyRequestRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmNotifyRequestsTable,
+              DmNotifyRequestRow
+            >,
+          ),
+          DmNotifyRequestRow,
+          PrefetchHooks Function()
+        > {
+  $$DmNotifyRequestsTableTableManager(
+    _$AppDatabase db,
+    $DmNotifyRequestsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmNotifyRequestsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DmNotifyRequestsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DmNotifyRequestsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> wrapId = const Value.absent(),
+                Value<String?> outgoingId = const Value.absent(),
+                Value<String> requestBody = const Value.absent(),
+                Value<String> proofJson = const Value.absent(),
+                Value<int> expiresAt = const Value.absent(),
+                Value<bool> delivered = const Value.absent(),
+                Value<bool> divineAcked = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<int?> ackWatchUntil = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmNotifyRequestsCompanion(
+                ownerPubkey: ownerPubkey,
+                wrapId: wrapId,
+                outgoingId: outgoingId,
+                requestBody: requestBody,
+                proofJson: proofJson,
+                expiresAt: expiresAt,
+                delivered: delivered,
+                divineAcked: divineAcked,
+                attempts: attempts,
+                ackWatchUntil: ackWatchUntil,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String wrapId,
+                Value<String?> outgoingId = const Value.absent(),
+                required String requestBody,
+                required String proofJson,
+                required int expiresAt,
+                Value<bool> delivered = const Value.absent(),
+                Value<bool> divineAcked = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<int?> ackWatchUntil = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmNotifyRequestsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                wrapId: wrapId,
+                outgoingId: outgoingId,
+                requestBody: requestBody,
+                proofJson: proofJson,
+                expiresAt: expiresAt,
+                delivered: delivered,
+                divineAcked: divineAcked,
+                attempts: attempts,
+                ackWatchUntil: ackWatchUntil,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmNotifyRequestsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmNotifyRequestsTable,
+      DmNotifyRequestRow,
+      $$DmNotifyRequestsTableFilterComposer,
+      $$DmNotifyRequestsTableOrderingComposer,
+      $$DmNotifyRequestsTableAnnotationComposer,
+      $$DmNotifyRequestsTableCreateCompanionBuilder,
+      $$DmNotifyRequestsTableUpdateCompanionBuilder,
+      (
+        DmNotifyRequestRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmNotifyRequestsTable,
+          DmNotifyRequestRow
+        >,
+      ),
+      DmNotifyRequestRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ProfileVisitsTableCreateCompanionBuilder =
+    ProfileVisitsCompanion Function({
+      required String ownerPubkey,
+      required String profilePubkey,
+      required int visitedAt,
+      Value<int> rowid,
+    });
+typedef $$ProfileVisitsTableUpdateCompanionBuilder =
+    ProfileVisitsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> profilePubkey,
+      Value<int> visitedAt,
+      Value<int> rowid,
+    });
+
+class $$ProfileVisitsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get visitedAt => $composableBuilder(
+    column: $table.visitedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProfileVisitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get visitedAt => $composableBuilder(
+    column: $table.visitedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProfileVisitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get visitedAt =>
+      $composableBuilder(column: $table.visitedAt, builder: (column) => column);
+}
+
+class $$ProfileVisitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProfileVisitsTable,
+          ProfileVisitRow,
+          $$ProfileVisitsTableFilterComposer,
+          $$ProfileVisitsTableOrderingComposer,
+          $$ProfileVisitsTableAnnotationComposer,
+          $$ProfileVisitsTableCreateCompanionBuilder,
+          $$ProfileVisitsTableUpdateCompanionBuilder,
+          (
+            ProfileVisitRow,
+            BaseReferences<_$AppDatabase, $ProfileVisitsTable, ProfileVisitRow>,
+          ),
+          ProfileVisitRow,
+          PrefetchHooks Function()
+        > {
+  $$ProfileVisitsTableTableManager(_$AppDatabase db, $ProfileVisitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProfileVisitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProfileVisitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProfileVisitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> profilePubkey = const Value.absent(),
+                Value<int> visitedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileVisitsCompanion(
+                ownerPubkey: ownerPubkey,
+                profilePubkey: profilePubkey,
+                visitedAt: visitedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String profilePubkey,
+                required int visitedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileVisitsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                profilePubkey: profilePubkey,
+                visitedAt: visitedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProfileVisitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProfileVisitsTable,
+      ProfileVisitRow,
+      $$ProfileVisitsTableFilterComposer,
+      $$ProfileVisitsTableOrderingComposer,
+      $$ProfileVisitsTableAnnotationComposer,
+      $$ProfileVisitsTableCreateCompanionBuilder,
+      $$ProfileVisitsTableUpdateCompanionBuilder,
+      (
+        ProfileVisitRow,
+        BaseReferences<_$AppDatabase, $ProfileVisitsTable, ProfileVisitRow>,
+      ),
+      ProfileVisitRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -37263,6 +42342,8 @@ class $AppDatabaseManager {
       $$SavedCaptionStylesTableTableManager(_db, _db.savedCaptionStyles);
   $$SavedTitleStylesTableTableManager get savedTitleStyles =>
       $$SavedTitleStylesTableTableManager(_db, _db.savedTitleStyles);
+  $$SavedEffectStylesTableTableManager get savedEffectStyles =>
+      $$SavedEffectStylesTableTableManager(_db, _db.savedEffectStyles);
   $$ScheduledPostsTableTableManager get scheduledPosts =>
       $$ScheduledPostsTableTableManager(_db, _db.scheduledPosts);
   $$ConcordStoreEntriesTableTableManager get concordStoreEntries =>
@@ -37282,4 +42363,17 @@ class $AppDatabaseManager {
       $$ChallengeOwnersTableTableManager(_db, _db.challengeOwners);
   $$ChallengeRecordsTableTableManager get challengeRecords =>
       $$ChallengeRecordsTableTableManager(_db, _db.challengeRecords);
+  $$DmPushTicketEntriesTableTableManager get dmPushTicketEntries =>
+      $$DmPushTicketEntriesTableTableManager(_db, _db.dmPushTicketEntries);
+  $$DmPushTicketRevocationsTableTableManager get dmPushTicketRevocations =>
+      $$DmPushTicketRevocationsTableTableManager(
+        _db,
+        _db.dmPushTicketRevocations,
+      );
+  $$DmPushTicketHandoffsTableTableManager get dmPushTicketHandoffs =>
+      $$DmPushTicketHandoffsTableTableManager(_db, _db.dmPushTicketHandoffs);
+  $$DmNotifyRequestsTableTableManager get dmNotifyRequests =>
+      $$DmNotifyRequestsTableTableManager(_db, _db.dmNotifyRequests);
+  $$ProfileVisitsTableTableManager get profileVisits =>
+      $$ProfileVisitsTableTableManager(_db, _db.profileVisits);
 }

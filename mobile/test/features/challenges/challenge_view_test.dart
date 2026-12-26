@@ -4,6 +4,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/challenges/challenge_detail_view.dart';
 import 'package:openvine/features/challenges/challenge_participation_cubit.dart';
 import 'package:openvine/features/challenges/challenge_playback.dart';
 import 'package:openvine/features/challenges/challenge_view.dart';
@@ -54,14 +55,20 @@ void main() {
           find.byType(Scrollable).first,
         );
         final offset = scroll.position.pixels;
+        final detail = tester.element(find.byType(ChallengeDetailView));
+        expect(TickerMode.valuesOf(detail).enabled, isTrue);
+
         await cubit.playEntry(entryId);
         await tester.pumpAndSettle();
         expect(find.byType(ChallengePlayback).hitTestable(), findsOneWidget);
+        expect(TickerMode.valuesOf(detail).enabled, isFalse);
+
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(cubit.state.playing, isNull);
         expect(find.byType(ChallengePlayback), findsNothing);
         expect(scroll.position.pixels, offset);
+        expect(TickerMode.valuesOf(detail).enabled, isTrue);
         await tester.pumpWidget(const SizedBox());
       },
     );

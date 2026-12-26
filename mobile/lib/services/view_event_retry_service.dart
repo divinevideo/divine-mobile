@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 import 'package:models/models.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/services/view_event_publisher.dart';
+import 'package:openvine/utils/playback_loops.dart';
 
 /// Backoff configuration for [ViewEventRetryService].
 class ViewEventRetryConfig {
@@ -165,18 +166,9 @@ class ViewEventRetryService {
             _ => null,
           };
 
-          double? fractionalLoops;
-          if (phase != ViewEventPhase.start) {
-            // Derive fractional loops from watch/total already on the row
-            // instead of the rounded IntColumn, so 0.75 does not become 1.0
-            // and the queue vs direct paths agree.
-            if (row.totalDurationMs != null && row.totalDurationMs! > 0) {
-              fractionalLoops =
-                  row.watchDurationMs / row.totalDurationMs!.toDouble();
-            } else {
-              fractionalLoops = row.loopCount?.toDouble();
-            }
-          }
+          final fractionalLoops = phase == ViewEventPhase.start
+              ? null
+              : _loopCredit(row);
           final success = await _viewEventPublisher.publishViewEvent(
             video: video,
             startSeconds: 0,
@@ -209,6 +201,26 @@ class ViewEventRetryService {
     } finally {
       _isSweeping = false;
     }
+  }
+
+  /// The row's stored credit, sent as is: zero means the segment added no
+  /// loops. A row queued before credit was stored holds only a rounded count,
+  /// so its loops are derived as they were then: from watch time, or from
+  /// that count when no clip length was stored. A non-positive legacy result
+  /// returns null so the publisher omits the loops tag instead of sending an
+  /// explicit zero.
+  double? _loopCredit(PendingViewEvent row) {
+    final credited = row.creditedLoops;
+    if (credited != null) return credited;
+
+    final durationMs = row.totalDurationMs;
+    final derived = (durationMs != null && durationMs > 0)
+        ? loopsInPlayback(
+            watched: Duration(milliseconds: row.watchDurationMs),
+            clipLength: Duration(milliseconds: durationMs),
+          )
+        : row.loopCount?.toDouble();
+    return (derived != null && derived > 0) ? derived : null;
   }
 
   VideoEvent _toVideoEvent(PendingViewEvent row) {

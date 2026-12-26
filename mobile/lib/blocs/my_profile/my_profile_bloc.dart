@@ -66,19 +66,22 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       ),
     );
 
-    // 2. Fetch fresh profile from relay
+    // 2. Read the profile the editors that load this way seed their fields
+    // from: prefer the strict Kind 0, since the display read can settle on
+    // this device's own last publish, while retaining newer known metadata.
     try {
-      final freshProfile = await _profileRepository.fetchFreshProfile(
+      final read = await _profileRepository.readProfileForEditing(
         pubkey: pubkey,
       );
       if (isClosed) return;
+      final freshProfile = read.profile;
 
       final latestClaims = _claimsFromState(state);
       if (freshProfile != null) {
         emit(
           MyProfileLoaded(
             profile: freshProfile,
-            isFresh: true,
+            isFresh: read.conclusive,
             extractedUsername: freshProfile.divineUsername,
             externalNip05: freshProfile.externalNip05,
             verifiedClaims: latestClaims,
@@ -97,11 +100,10 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
         );
         add(const VerifiedClaimsRequested());
       } else {
-        emit(
-          MyProfileError(
-            errorType: _missingProfileErrorType(),
-          ),
-        );
+        // Only REST's "not published" answer sends the user to create a
+        // profile: relays that settle empty prove nothing about one that never
+        // took the read, and a profile created there would replace the real one.
+        emit(MyProfileError(errorType: _missingProfileErrorType()));
       }
     } on Exception {
       if (isClosed) return;
@@ -134,14 +136,18 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       pubkey: pubkey,
     );
     if (isClosed) return;
-    emit(
-      MyProfileLoading(
-        profile: cachedProfile,
-        extractedUsername: cachedProfile?.divineUsername,
-        externalNip05: cachedProfile?.externalNip05,
-        verifiedClaims: _claimsFromState(state),
-      ),
-    );
+    // Don't regress an error a concurrent handler settled during the cache
+    // read back to loading; a later profile tick still moves it to Updated.
+    if (cachedProfile != null || state is! MyProfileError) {
+      emit(
+        MyProfileLoading(
+          profile: cachedProfile,
+          extractedUsername: cachedProfile?.divineUsername,
+          externalNip05: cachedProfile?.externalNip05,
+          verifiedClaims: _claimsFromState(state),
+        ),
+      );
+    }
 
     await emit.forEach<UserProfile?>(
       _profileRepository.watchProfile(pubkey: pubkey),
@@ -159,7 +165,12 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
           );
         }
         final currentProfile = _profileFromState(state);
-        if (currentProfile == null) return const MyProfileLoading();
+        if (currentProfile == null) {
+          // Keep an already-settled missing/error state rather than bouncing
+          // back to loading on subsequent empty Drift ticks.
+          if (state is MyProfileError) return state;
+          return const MyProfileLoading();
+        }
         return MyProfileLoading(
           profile: currentProfile,
           extractedUsername: currentProfile.divineUsername,
@@ -179,9 +190,19 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     Emitter<MyProfileState> emit,
   ) async {
     try {
-      await _profileRepository.fetchFreshProfile(pubkey: pubkey);
+      final freshProfile = await _profileRepository.fetchFreshProfile(
+        pubkey: pubkey,
+      );
+      if (isClosed) return;
+      if (freshProfile == null && _profileFromState(state) == null) {
+        emit(MyProfileError(errorType: _missingProfileErrorType()));
+      }
     } on Exception catch (e, stackTrace) {
       addError(e, stackTrace);
+      if (isClosed) return;
+      if (_profileFromState(state) == null) {
+        emit(const MyProfileError(errorType: MyProfileErrorType.networkError));
+      }
     }
   }
 

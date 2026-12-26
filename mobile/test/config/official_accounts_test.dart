@@ -2,9 +2,10 @@
 // ABOUTME: Pins the single-source contract between the moderation constants
 // ABOUTME: here and ModerationLabelService's NIP-05 fallback.
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/config/official_accounts.dart';
-import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 
 void main() {
@@ -74,6 +75,18 @@ void main() {
       test('rejects an unrelated pubkey', () {
         expect(isModerationAccount(kHqAccount.pubkeyHex), isFalse);
       });
+    });
+
+    test('isCurrentModerationAccount accepts only the key in use', () {
+      expect(
+        [
+          kModerationPubkeyHex,
+          kModerationPubkeyHex.toUpperCase(),
+          ...kLegacyModerationPubkeys,
+          kHqPubkeyHex,
+        ].where(isCurrentModerationAccount),
+        equals([kModerationPubkeyHex, kModerationPubkeyHex.toUpperCase()]),
+      );
     });
 
     group('isRetiredModerationAccount', () {
@@ -268,6 +281,106 @@ void main() {
       });
     });
 
+    // A retired key someone can still sign as is named "Former moderation
+    // account" on every DM surface (#9963), and no fluent speaker has read
+    // that label's translations yet (#9986). Until one has, a locale must
+    // fall back to English before such a key lands in the register.
+    group('former moderation label review hold (#9986)', () {
+      // The `dmFormerModerationAccountName` string a fluent speaker read, by
+      // locale. Keyed on the text, so rewriting a reviewed translation makes
+      // it unreviewed again. None yet.
+      const reviewedLabels = <String, String>{};
+
+      List<String> unreviewedLocales({
+        required List<RetiredModerationKey> register,
+        required Map<String, String> labelByLocale,
+        required String english,
+        required Map<String, String> reviewed,
+      }) => [
+        if (register.any((key) => key.custody.canStillSign))
+          for (final MapEntry(key: locale, value: label)
+              in labelByLocale.entries)
+            if (label != english && reviewed[locale] != label) locale,
+      ];
+
+      const english = 'Former moderation account';
+      const german = 'Ehemaliges Moderationskonto';
+      const labels = {
+        'en': english,
+        'de': german,
+        // Falls back to English, so nothing unreviewed is shown.
+        'fr': english,
+      };
+
+      List<String> flagged(
+        RetiredKeyCustody custody, {
+        Map<String, String> reviewed = const {},
+      }) => unreviewedLocales(
+        register: [
+          RetiredModerationKey(pubkeyHex: 'e' * 64, custody: custody),
+        ],
+        labelByLocale: labels,
+        english: english,
+        reviewed: reviewed,
+      );
+
+      test('flags a translated label only while a retired key can still '
+          'sign', () {
+        expect(flagged(RetiredKeyCustody.unrecovered), isEmpty);
+        expect(flagged(RetiredKeyCustody.archived), equals(['de']));
+        expect(flagged(RetiredKeyCustody.compromised), equals(['de']));
+      });
+
+      test('exempts a locale only while it shows the string that was '
+          'reviewed', () {
+        expect(
+          flagged(RetiredKeyCustody.archived, reviewed: const {'de': german}),
+          isEmpty,
+        );
+        expect(
+          flagged(
+            RetiredKeyCustody.archived,
+            reviewed: const {'de': 'Früheres Moderationskonto'},
+          ),
+          equals(['de']),
+        );
+      });
+
+      test('the shipped register shows no unreviewed translation', () {
+        final shippedEnglish = lookupAppLocalizations(
+          const Locale('en'),
+        ).dmFormerModerationAccountName;
+        final labelByLocale = <String, String>{};
+        for (final locale in AppLocalizations.supportedLocales) {
+          final strings = lookupAppLocalizations(locale);
+          // A lookup that fell back to English would make every label match
+          // English, and the hold would pass whatever the register says.
+          expect(strings.localeName, equals(locale.toString()));
+          labelByLocale[locale.toLanguageTag()] =
+              strings.dmFormerModerationAccountName;
+        }
+
+        expect(
+          unreviewedLocales(
+            register: kRetiredModerationKeys,
+            labelByLocale: labelByLocale,
+            english: shippedEnglish,
+            reviewed: reviewedLabels,
+          ),
+          isEmpty,
+          reason:
+              'A retired key someone can still sign as would show these '
+              'unreviewed translations of "$shippedEnglish". For each '
+              'locale, remove dmFormerModerationAccountName from its ARB '
+              'file, list it in _knownUntranslatedDebt in '
+              'mobile/test/l10n/arb_consistency_test.dart and run flutter '
+              'gen-l10n, or record the string a fluent speaker read in '
+              'reviewedLabels. See mobile/docs/RETIRED_MODERATION_KEYS.md '
+              'and #9986.',
+        );
+      });
+    });
+
     group('profile checkmark pubkeys', () {
       // Lookups lowercase the profile's pubkey before testing membership, so
       // an entry pasted in mixed case matches nobody — no crash, no analyzer
@@ -279,21 +392,6 @@ void main() {
             matches(RegExp(r'^[0-9a-f]{64}$')),
             reason: '$pubkey is not a lowercase hex pubkey',
           );
-        }
-      });
-
-      // Sebastian and Rabble are spelled out in both this file and the
-      // curation constants, so a rotation or a typo can move one copy and
-      // leave the other behind.
-      //
-      // Pinned in one direction only, and deliberately: an account trusted to
-      // publish Divine's official kind-30005 lists is acting as Divine, so it
-      // should carry the badge too. The reverse is not required — the lists
-      // stay separate so that adding a team member never hands out curation
-      // authority, which is the direction that actually matters.
-      test('every curation pubkey is also a team pubkey', () {
-        for (final pubkey in AppConstants.divineTeamPubkeys) {
-          expect(kDivineTeamPubkeys, contains(pubkey));
         }
       });
     });

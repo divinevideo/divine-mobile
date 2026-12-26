@@ -33,7 +33,7 @@ const _spliceLookahead = 2;
 const _persistDebounce = Duration(milliseconds: 600);
 
 /// Coordinates the persisted forward window that lets `VideoFeedBloc` serve the
-/// home feed instantly on cold start and resume past already-seen videos.
+/// Home feed from disk on cold start and resume past already-seen videos.
 class HomeFeedResumeManager {
   HomeFeedResumeManager({
     required HomeFeedCache cache,
@@ -57,20 +57,29 @@ class HomeFeedResumeManager {
   /// the latest submitted — is written last and wins.
   Future<void> _writeChain = Future<void>.value();
 
-  /// Reads the cached window for [mode] and content-filters it, returning the
-  /// videos that can be served immediately (empty when nothing is usable).
+  /// Reads the cached window for [mode] and applies the current content and
+  /// seen-video filters, waiting for history to load when filtering is enabled.
   ///
-  /// The window already starts at the resume position — already-watched videos
-  /// were dropped on write — so the caller serves it at index 0.
+  /// The persisted window starts after the last active index, so the caller
+  /// serves the surviving videos at index 0.
   Future<List<VideoEvent>> readServeableWindow({
     required String? pubkey,
     required String mode,
   }) async {
     final cached = await _cache.readVideos(pubkey: pubkey, mode: mode);
     if (cached == null || cached.isEmpty) return const [];
-    final filtered = _videosRepository.applyContentPreferences(cached);
+    final filtered = await _videosRepository.applyHomeFeedPreferences(cached);
     return filtered.where((v) => v.videoUrl != null).toList();
   }
+
+  /// The playback prefix retained when a non-empty fresh page arrives.
+  List<VideoEvent> prefixForSplice({
+    required List<VideoEvent> existing,
+    required int currentIndex,
+  }) => existing.sublist(
+    0,
+    (currentIndex + _spliceLookahead).clamp(0, existing.length),
+  );
 
   /// Keeps the active video plus one lookahead from [existing] and appends the
   /// [fresh] results (deduped) after them, so fresh content appears right after
@@ -91,11 +100,10 @@ class HomeFeedResumeManager {
     if (existing.isEmpty) return fresh;
     if (fresh.isEmpty) return existing;
 
-    final keepCount = (currentIndex + _spliceLookahead).clamp(
-      0,
-      existing.length,
+    final head = prefixForSplice(
+      existing: existing,
+      currentIndex: currentIndex,
     );
-    final head = existing.sublist(0, keepCount);
     final headKeys = head.map((v) => v.feedDedupKey).toSet();
     final tail = fresh.where((v) => !headKeys.contains(v.feedDedupKey));
     return [...head, ...tail];

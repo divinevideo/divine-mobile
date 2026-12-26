@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -28,6 +29,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../../mocks/mock_path_provider_platform.dart';
+import 'helpers/start_observing_recorder.dart';
 
 class _MockDualCameraService extends Mock
     implements CameraService, DualCameraCapture {}
@@ -106,6 +108,12 @@ void main() {
         () => camera.availableVideoStabilizationModes,
       ).thenReturn(const [DivineVideoStabilizationMode.off]);
       when(() => camera.isVideoStabilizationSupported).thenReturn(false);
+      when(
+        () => camera.pictureSettings,
+      ).thenReturn(const CameraPictureSettings());
+      when(
+        () => camera.pictureCapabilities,
+      ).thenReturn(const CameraPictureCapabilities());
       when(
         () => camera.videoStabilizationMode,
       ).thenReturn(DivineVideoStabilizationMode.off);
@@ -188,14 +196,43 @@ void main() {
         },
       );
 
+      test('rebinds the session without flagging a lens flip', () async {
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+        final states = <VideoRecorderBlocState>[];
+        final subscription = bloc.stream.listen(states.add);
+        addTearDown(subscription.cancel);
+
+        bloc.add(const VideoRecorderDualCameraToggled());
+        await pumpEventQueue();
+
+        expect(states.where((s) => s.isSwitchingCamera), isNotEmpty);
+        expect(states.where((s) => s.isFlippingCamera), isEmpty);
+      });
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'turns dual-camera capture off again',
+        'folds the capture rail as it turns dual-camera capture on',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoRecorderActionRailToggled())
+          ..add(const VideoRecorderDualCameraToggled()),
+        verify: (bloc) {
+          expect(bloc.state.isDualCameraEnabled, isTrue);
+          expect(bloc.state.isActionRailExpanded, isFalse);
+        },
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'turns dual-camera capture off again and folds the capture rail',
         setUp: () => dualEnabled = true,
         build: buildBloc,
-        act: (bloc) => bloc.add(const VideoRecorderDualCameraToggled()),
+        act: (bloc) => bloc
+          ..add(const VideoRecorderActionRailToggled())
+          ..add(const VideoRecorderDualCameraToggled()),
         verify: (bloc) {
           verify(() => camera.setDualCameraEnabled(enabled: false)).called(1);
           expect(bloc.state.isDualCameraEnabled, isFalse);
+          expect(bloc.state.isActionRailExpanded, isFalse);
           expect(bloc.state.secondaryPreviewTextureId, isNull);
         },
       );
@@ -475,15 +512,27 @@ void main() {
       );
     });
 
-    group(VideoRecorderDualCameraPipMoved, () {
+    group(VideoRecorderDualCameraPipChanged, () {
       setUp(stubCamera);
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'keeps the window center inside the frame',
         build: buildBloc,
         act: (bloc) => bloc
-          ..add(const VideoRecorderDualCameraPipMoved(Offset(0.25, 0.6)))
-          ..add(const VideoRecorderDualCameraPipMoved(Offset(1.4, -0.2))),
+          ..add(
+            const VideoRecorderDualCameraPipChanged(
+              center: Offset(0.25, 0.6),
+              scale: 1,
+              rotation: 0,
+            ),
+          )
+          ..add(
+            const VideoRecorderDualCameraPipChanged(
+              center: Offset(1.4, -0.2),
+              scale: 1,
+              rotation: 0,
+            ),
+          ),
         expect: () => [
           isA<VideoRecorderBlocState>().having(
             (s) => s.dualCameraPipCenter,
@@ -494,6 +543,68 @@ void main() {
             (s) => s.dualCameraPipCenter,
             'dualCameraPipCenter',
             const Offset(1, 0),
+          ),
+        ],
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the pinched size no larger than the largest window',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderDualCameraPipChanged(
+            center: Offset(0.5, 0.5),
+            scale: 3,
+            rotation: 0,
+          ),
+        ),
+        expect: () => [
+          isA<VideoRecorderBlocState>().having(
+            (s) => s.dualCameraPipScale,
+            'dualCameraPipScale',
+            SecondaryCameraTake.pipMaxScale,
+          ),
+        ],
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'stores a turn past half a circle as the turn the other way',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderDualCameraPipChanged(
+            center: Offset(0.5, 0.5),
+            scale: 1,
+            rotation: 1.5 * math.pi,
+          ),
+        ),
+        expect: () => [
+          isA<VideoRecorderBlocState>().having(
+            (s) => s.dualCameraPipRotation,
+            'dualCameraPipRotation',
+            closeTo(-math.pi / 2, 1e-9),
+          ),
+        ],
+      );
+    });
+
+    group(VideoRecorderDualCameraPipShapeToggled, () {
+      setUp(stubCamera);
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'switches the window between portrait and square',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoRecorderDualCameraPipShapeToggled())
+          ..add(const VideoRecorderDualCameraPipShapeToggled()),
+        expect: () => [
+          isA<VideoRecorderBlocState>().having(
+            (s) => s.dualCameraPipAspectRatio,
+            'dualCameraPipAspectRatio',
+            model.AspectRatio.square,
+          ),
+          isA<VideoRecorderBlocState>().having(
+            (s) => s.dualCameraPipAspectRatio,
+            'dualCameraPipAspectRatio',
+            model.AspectRatio.vertical,
           ),
         ],
       );
@@ -524,6 +635,9 @@ void main() {
             captureChromaKey: any(named: 'captureChromaKey'),
             secondaryRecording: any(named: 'secondaryRecording'),
             secondaryPipCenter: any(named: 'secondaryPipCenter'),
+            secondaryPipScale: any(named: 'secondaryPipScale'),
+            secondaryPipRotation: any(named: 'secondaryPipRotation'),
+            secondaryPipAspectRatio: any(named: 'secondaryPipAspectRatio'),
           ),
         ).thenReturn(
           DivineVideoClip(
@@ -557,10 +671,16 @@ void main() {
       });
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'hands the second file and the window position to the clip',
-        build: () =>
-            buildBloc(recordingState: VideoRecorderState.recording)
-              ..add(const VideoRecorderDualCameraPipMoved(Offset(0.2, 0.3))),
+        'hands the second file and the window placement to the clip',
+        build: () => buildBloc(recordingState: VideoRecorderState.recording)
+          ..add(
+            const VideoRecorderDualCameraPipChanged(
+              center: Offset(0.2, 0.3),
+              scale: 1.5,
+              rotation: 0.4,
+            ),
+          )
+          ..add(const VideoRecorderDualCameraPipShapeToggled()),
         act: (bloc) => bloc.add(const VideoRecorderRecordingStopRequested()),
         verify: (_) {
           verify(
@@ -573,6 +693,9 @@ void main() {
               captureChromaKey: any(named: 'captureChromaKey'),
               secondaryRecording: second,
               secondaryPipCenter: const Offset(0.2, 0.3),
+              secondaryPipScale: 1.5,
+              secondaryPipRotation: 0.4,
+              secondaryPipAspectRatio: model.AspectRatio.square,
             ),
           ).called(1);
         },
@@ -611,6 +734,9 @@ void main() {
               captureChromaKey: any(named: 'captureChromaKey'),
               secondaryRecording: any(named: 'secondaryRecording'),
               secondaryPipCenter: any(named: 'secondaryPipCenter'),
+              secondaryPipScale: any(named: 'secondaryPipScale'),
+              secondaryPipRotation: any(named: 'secondaryPipRotation'),
+              secondaryPipAspectRatio: any(named: 'secondaryPipAspectRatio'),
             ),
           ).thenAnswer((_) => captured);
         });
@@ -911,7 +1037,13 @@ void main() {
       });
 
       test("deletes both cameras' files", () async {
-        final bloc = buildBloc();
+        final bloc = StartObservingRecorder(
+          readClipManager: () => clipManager,
+          readVideoEditor: _MockVideoEditor.new,
+          readVideoEditorState: VideoEditorProviderState.new,
+          readSharedPreferences: () => prefs,
+          cameraService: camera,
+        );
         addTearDown(bloc.close);
         bloc.add(const VideoRecorderRecordingStartRequested());
         await pumpEventQueue();
@@ -919,7 +1051,7 @@ void main() {
         await pumpEventQueue();
 
         started.complete(true);
-        await pumpEventQueue();
+        await bloc.startDone.future;
 
         expect(bloc.state.isRecording, isFalse);
         expect(mainFile.existsSync(), isFalse);

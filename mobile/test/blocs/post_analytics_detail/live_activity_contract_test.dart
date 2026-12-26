@@ -96,14 +96,23 @@ void main() {
           final api = _MockFunnelcakeApiClient();
           when(() => api.isAvailable).thenReturn(true);
           when(() => api.getSocialCounts(any())).thenAnswer((_) async => null);
+          // The compact stats route never leaves views out, so the views
+          // fallback only runs on the paged path.
           when(
-            () => api.getVideosByAuthor(
-              pubkey: _owner,
+            () => api.getUserVideoStats(pubkey: any(named: 'pubkey')),
+          ).thenThrow(FunnelcakeNotFoundException(resource: 'video stats'));
+          when(
+            () => api.getVideosByAuthors(
+              requireValidPage: true,
+              authors: [_owner],
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
+              sort: 'published',
             ),
           ).thenAnswer(
-            (_) async => VideosByAuthorResponse(
+            (_) async => RecentVideosResponse(
+              serverItemCount: 1,
+              hasMore: false,
               videos: [
                 VideoStats(
                   id: _videoId,
@@ -124,6 +133,8 @@ void main() {
           );
           // The bulk entry carries the case's own values, views null where
           // the fixture says null, so the app's fallback merge has to run.
+          // An entry with neither views nor viewers would mean nobody has
+          // watched and skip it, so the entry names a viewer count.
           when(() => api.getBulkVideoStats(any())).thenAnswer(
             (_) async => BulkVideoStatsResponse(
               stats: {
@@ -133,6 +144,7 @@ void main() {
                   comments: version['comments'] as int,
                   reposts: 0,
                   views: version['views'] as int?,
+                  uniqueViewers: 1,
                 ),
               },
             ),

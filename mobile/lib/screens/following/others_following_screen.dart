@@ -37,17 +37,27 @@ class OthersFollowingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final profileRepository = ref.watch(profileRepositoryProvider);
 
     return MultiBlocProvider(
       providers: [
+        // Re-created when the viewer changes, so a viewer that arrives after
+        // mount still reaches the bloc that filters by it.
         BlocProvider(
+          key: ValueKey((
+            followRepository,
+            blocklistRepository,
+            currentUserPubkey,
+            pubkey,
+          )),
           create: (_) => OthersFollowingBloc(
             followRepository: followRepository,
             contentBlocklistRepository: blocklistRepository,
-            currentUserPubkey: nostrClient.publicKey,
+            currentUserPubkey: currentUserPubkey,
           )..add(OthersFollowingListLoadRequested(pubkey)),
         ),
         BlocProvider(
@@ -132,12 +142,10 @@ class _OthersFollowingView extends ConsumerWidget {
               OthersFollowingStatus.initial => const Center(
                 child: BrandedLoadingIndicator(),
               ),
-              OthersFollowingStatus.success => LoadingOverlay(
-                isLoading: state.isRefreshing,
-                child: _FollowingListBody(
-                  following: state.followingPubkeys,
-                  targetPubkey: pubkey,
-                ),
+              OthersFollowingStatus.success => _FollowingListBody(
+                following: state.followingPubkeys,
+                targetPubkey: pubkey,
+                isRefreshing: state.isRefreshing,
               ),
               OthersFollowingStatus.failure => _FollowingErrorBody(
                 onRetry: () {
@@ -164,19 +172,28 @@ class _FollowingListBody extends StatelessWidget {
   const _FollowingListBody({
     required this.following,
     required this.targetPubkey,
+    required this.isRefreshing,
   });
 
   final List<String> following;
   final String targetPubkey;
 
+  /// Whether the list is being refreshed in the background. The list draws
+  /// one progress bar for this and for a running search.
+  final bool isRefreshing;
+
   @override
   Widget build(BuildContext context) {
     if (following.isEmpty) {
-      return const _FollowingEmptyState();
+      return LoadingOverlay(
+        isLoading: isRefreshing,
+        child: const _FollowingEmptyState(),
+      );
     }
 
     return SearchableFollowList(
       pubkeys: following,
+      isRefreshing: isRefreshing,
       onRefresh: () async {
         context.read<OthersFollowingBloc>().add(
           OthersFollowingListLoadRequested(targetPubkey, forceRefresh: true),

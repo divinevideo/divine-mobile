@@ -46,6 +46,29 @@ void main() {
       },
     );
 
+    // A token decoded from the link must not be re-read as query parameters:
+    // an encoded `&` would otherwise add deviceCode, verifier, email or
+    // restored to the in-app route (#10936).
+    test('keeps a token carrying an encoded & as one token', () async {
+      when(() => mockRouter.go(any())).thenReturn(null);
+
+      await listener.handleUri(
+        Uri.parse(
+          'https://login.divine.video/verify-email'
+          '?token=abc%26deviceCode%3Ddc%26verifier%3Dvf',
+        ),
+      );
+
+      final location =
+          verify(() => mockRouter.go(captureAny())).captured.single as String;
+      expect(
+        Uri.parse(location).queryParametersAll,
+        equals({
+          'token': ['abc&deviceCode=dc&verifier=vf'],
+        }),
+      );
+    });
+
     test('ignores URIs with wrong host', () async {
       await listener.handleUri(
         Uri.parse('https://evil.com/verify-email?token=stolen-token'),

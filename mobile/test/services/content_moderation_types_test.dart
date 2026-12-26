@@ -78,6 +78,7 @@ void main() {
       const expected = {
         ContentFilterReason.spam: 'spam',
         ContentFilterReason.harassment: 'profanity',
+        ContentFilterReason.impersonation: 'impersonation',
         ContentFilterReason.violence: 'illegal',
         ContentFilterReason.sexualContent: 'nudity',
         ContentFilterReason.copyright: 'illegal',
@@ -109,6 +110,7 @@ void main() {
       const expected = {
         ContentFilterReason.spam: 'NS-spam',
         ContentFilterReason.harassment: 'NS-harassment',
+        ContentFilterReason.impersonation: 'NS-impersonation',
         ContentFilterReason.violence: 'NS-violence',
         ContentFilterReason.sexualContent: 'NS-sexualContent',
         ContentFilterReason.copyright: 'NS-copyright',
@@ -155,6 +157,54 @@ void main() {
       expect(
         collapsed.map(contentFilterReasonToNip32Label).toSet(),
         hasLength(collapsed.length),
+      );
+    });
+  });
+
+  group('contentReportReasons', () {
+    test('offers every reason but impersonation, in enum order', () {
+      expect(contentReportReasons, [
+        for (final reason in ContentFilterReason.values)
+          if (reason != ContentFilterReason.impersonation) reason,
+      ]);
+    });
+  });
+
+  group(reportReasonsForAccount, () {
+    test('returns all reasons unchanged for non-classic accounts', () {
+      expect(
+        reportReasonsForAccount(isClassicVineAccount: false),
+        equals(ContentFilterReason.values),
+      );
+    });
+
+    test(
+      'removes underageUser while keeping all other reasons for classic Vine '
+      'accounts',
+      () {
+        final reasons = reportReasonsForAccount(isClassicVineAccount: true);
+
+        expect(reasons, isNot(contains(ContentFilterReason.underageUser)));
+        expect(reasons, contains(ContentFilterReason.childSafety));
+        expect(reasons, contains(ContentFilterReason.csam));
+        expect(
+          reasons,
+          equals(
+            ContentFilterReason.values
+                .where((r) => r != ContentFilterReason.underageUser)
+                .toList(),
+          ),
+        );
+      },
+    );
+
+    test('preserves a custom list that already omits underageUser', () {
+      expect(
+        reportReasonsForAccount(
+          isClassicVineAccount: true,
+          reasons: listReportReasons,
+        ),
+        equals(listReportReasons),
       );
     });
   });

@@ -13,12 +13,20 @@ on:
         description: Exact observed rejection or failed operation identity to acknowledge
         type: string
         required: false
+      approve_store_review:
+        description: Exact preflight confirmation for a verified production build
+        type: string
+        required: false
       diagnose_android_upload:
         description: Inspect a retained failed Android upload and validate notes without publishing
         type: string
         required: false
       bootstrap:
         description: Bootstrap identities from provider state (dry_run applies)
+        type: boolean
+        default: false
+      setup_rooms:
+        description: Initialize encrypted Rooms settings in Codemagic once without starting a release
         type: boolean
         default: false
       setup_codemagic:
@@ -31,6 +39,8 @@ permissions:
   deployments: write
   actions: read
   checks: read
+  # Files one tracking issue per store rejection, queue hold, or build failure streak.
+  issues: write
 
 concurrency:
   group: store-release-train
@@ -43,19 +53,30 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (vars.RELEASE_TRAIN_IOS != '' && vars.RELEASE_TRAIN_IOS != 'off') ||
+       (vars.RELEASE_TRAIN_MACOS != '' && vars.RELEASE_TRAIN_MACOS != 'off') ||
        (vars.RELEASE_TRAIN_ANDROID != '' && vars.RELEASE_TRAIN_ANDROID != 'off'))
     environment: store-release
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up the release validator for Rooms initialization
+        if: inputs.setup_rooms && !inputs.dry_run
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - name: Resolve the mobile package map for Rooms validation
+        if: inputs.setup_rooms && !inputs.dry_run
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
       - name: Scope private provenance installation token
         id: provenance
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.PROVENANCE_APP_ID }}
           private-key: ${{ secrets.PROVENANCE_APP_PRIVATE_KEY }}
@@ -65,7 +86,7 @@ jobs:
           skip-token-revoke: true
       - name: Scope immutable candidate tag installation token
         id: candidate
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.PROVENANCE_APP_ID }}
           private-key: ${{ secrets.PROVENANCE_APP_PRIVATE_KEY }}
@@ -89,11 +110,21 @@ jobs:
           TESTFLIGHT_GROUP_IDS: ${{ vars.TESTFLIGHT_GROUP_IDS }}
           PLAY_MANAGED_PUBLISHING: ${{ vars.PLAY_MANAGED_PUBLISHING }}
           PUBLIC_PEOPLE_LIST_POLICY: ${{ vars.DIVINE_PUBLIC_PEOPLE_LIST_EXCLUDED_D_TAGS }}
+          ENGAGEMENT_DRAFT_API_URL: ${{ vars.ENGAGEMENT_DRAFT_API_URL }}
+          ENGAGEMENT_DRAFT_ACCESS_CLIENT_ID: ${{ secrets.ENGAGEMENT_DRAFT_ACCESS_CLIENT_ID }}
+          ENGAGEMENT_DRAFT_ACCESS_CLIENT_SECRET: ${{ secrets.ENGAGEMENT_DRAFT_ACCESS_CLIENT_SECRET }}
           RELEASE_TRAIN_IOS: ${{ vars.RELEASE_TRAIN_IOS }}
+          RELEASE_TRAIN_MACOS: ${{ vars.RELEASE_TRAIN_MACOS }}
           RELEASE_TRAIN_ANDROID: ${{ vars.RELEASE_TRAIN_ANDROID }}
+          RELEASE_STORE_REVIEW_MODE: ${{ vars.RELEASE_STORE_REVIEW_MODE || 'advisory' }}
+          RELEASE_TRAIN_OWNER: ${{ vars.RELEASE_TRAIN_OWNER || 'rabble' }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || false }}
           RELEASE_ACKNOWLEDGE: ${{ inputs.acknowledge }}
+          RELEASE_APPROVE_STORE_REVIEW: ${{ inputs.approve_store_review }}
           RELEASE_DIAGNOSE_ANDROID_UPLOAD: ${{ inputs.diagnose_android_upload }}
           RELEASE_BOOTSTRAP: ${{ inputs.bootstrap || false }}
+          RELEASE_SETUP_ROOMS: ${{ inputs.setup_rooms || false }}
+          CONCORD_INVITE_URL: ${{ inputs.setup_rooms && secrets.CONCORD_INVITE_URL || '' }}
+          CONCORD_RELAY_URL: ${{ inputs.setup_rooms && secrets.CONCORD_RELAY_URL || '' }}
           RELEASE_SETUP_CODEMAGIC: ${{ inputs.setup_codemagic || false }}
         run: python3 mobile/scripts/run_release_train.py

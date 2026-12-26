@@ -13,6 +13,7 @@ part 'video_editor_sticker_state.dart';
 /// Handles:
 /// - Loading stickers from the repository
 /// - Filtering stickers by search query
+/// - Switching between the still and the animated stickers
 class VideoEditorStickerBloc
     extends Bloc<VideoEditorStickerEvent, VideoEditorStickerState> {
   VideoEditorStickerBloc({
@@ -21,6 +22,7 @@ class VideoEditorStickerBloc
   }) : super(const VideoEditorStickerInitial()) {
     on<VideoEditorStickerLoad>(_onLoad);
     on<VideoEditorStickerSearch>(_onSearch);
+    on<VideoEditorStickerModeChanged>(_onModeChanged);
   }
 
   /// Maximum number of stickers to precache on initial load.
@@ -47,7 +49,7 @@ class VideoEditorStickerBloc
         category: LogCategory.video,
       );
 
-      emit(VideoEditorStickerLoaded(stickers: stickers, allStickers: stickers));
+      emit(_loaded(stickers));
       onPrecacheStickers(stickers.take(maxPrecacheCount).toList());
     } catch (e, stackTrace) {
       // Matrix-YES: every failure path here is a build/asset invariant —
@@ -71,37 +73,58 @@ class VideoEditorStickerBloc
     final currentState = state;
     if (currentState is! VideoEditorStickerLoaded) return;
 
-    final allStickers = currentState.allStickers;
-    final query = event.query.trim().toLowerCase();
-
-    if (query.isEmpty) {
-      emit(
-        VideoEditorStickerLoaded(
-          stickers: allStickers,
-          allStickers: allStickers,
-        ),
-      );
-      return;
-    }
-
-    final filtered = allStickers.where((sticker) {
-      // Match across every localized description so a sticker is findable
-      // regardless of the user's locale (and by its English search keywords).
-      final descriptions = sticker.description.values.values.map(
-        (value) => value.toLowerCase(),
-      );
-      final tags = sticker.tags.map((tag) => tag.toLowerCase());
-
-      return descriptions.any((value) => value.contains(query)) ||
-          tags.any((tag) => tag.contains(query));
-    }).toList();
-
     emit(
-      VideoEditorStickerLoaded(
-        stickers: filtered,
-        allStickers: allStickers,
-        searchQuery: query,
+      _loaded(
+        currentState.allStickers,
+        query: event.query.trim().toLowerCase(),
+        mode: currentState.mode,
       ),
     );
+  }
+
+  void _onModeChanged(
+    VideoEditorStickerModeChanged event,
+    Emitter<VideoEditorStickerState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! VideoEditorStickerLoaded) return;
+
+    emit(
+      _loaded(
+        currentState.allStickers,
+        query: currentState.searchQuery,
+        mode: event.mode,
+      ),
+    );
+  }
+
+  /// The stickers of [allStickers] that match [query], in the version [mode]
+  /// shows.
+  VideoEditorStickerLoaded _loaded(
+    List<StickerData> allStickers, {
+    String query = '',
+    VideoEditorStickerMode mode = VideoEditorStickerMode.still,
+  }) => VideoEditorStickerLoaded(
+    stickers: [
+      for (final sticker in allStickers)
+        if (_matches(sticker, query))
+          if (mode == VideoEditorStickerMode.still)
+            sticker.still
+          else if (sticker.animation != null)
+            sticker,
+    ],
+    allStickers: allStickers,
+    searchQuery: query,
+    mode: mode,
+  );
+
+  bool _matches(StickerData sticker, String query) {
+    if (query.isEmpty) return true;
+
+    // Match across every localized description so a sticker is findable
+    // regardless of the user's locale (and by its English search keywords).
+    return sticker.description.values.values
+        .followedBy(sticker.tags)
+        .any((value) => value.toLowerCase().contains(query));
   }
 }

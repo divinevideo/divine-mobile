@@ -10,31 +10,40 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide NIP71VideoKinds;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
+import 'package:openvine/features/wallet/widgets/zap_video_action.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_tooltip.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/string_utils.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_shortcuts.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/profile_card.dart';
 import 'package:openvine/widgets/profile_badge_explanation_sheet.dart';
 import 'package:openvine/widgets/special_profile_checkmark.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -44,8 +53,10 @@ import 'package:openvine/widgets/video_feed_item/collaborator_avatar_row.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/list_attribution_chip.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_expanded_sheet.dart';
+import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:openvine/widgets/video_feed_item/video_follow_button.dart';
 import 'package:openvine/widgets/video_reply_parent_link.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_transition_target.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Size of the author avatar on the feed player, as designed. Its own box is
@@ -68,6 +79,25 @@ const double _authorRowBottomGap = _followTargetOffset;
 /// Gap between a [VideoOverlayActions.subtitleLayer] caption pill and the
 /// author row below it.
 const double videoOverlaySubtitleGap = 24;
+
+/// The scrims [VideoOverlayActions] lays under its controls, so a grid
+/// tile's flying picture can grow its own into them.
+abstract final class VideoOverlayScrims {
+  /// The color both scrims darken towards.
+  static const Color color = VineTheme.backgroundColor;
+
+  /// The top scrim's height, as a share of the screen's.
+  static const double topHeightFactor = 0.2;
+
+  /// How dark the top scrim is at its top edge, fading out downwards.
+  static const double topOpacity = 0.35;
+
+  /// The bottom scrim's height, as a share of the screen's.
+  static const double bottomHeightFactor = 0.25;
+
+  /// How dark the bottom scrim is at its bottom edge, fading out upwards.
+  static const double bottomOpacity = 0.5;
+}
 
 class VideoOverlayPreviewData {
   const VideoOverlayPreviewData({
@@ -100,6 +130,9 @@ class VideoOverlayActions extends ConsumerWidget {
     this.topOffset = 8.0,
     this.onInteracted,
     this.showSoundRowPlaceholder = false,
+    this.effectiveBadgeLabels,
+    this.isServerAgeRestricted = false,
+    this.videoInsets = EdgeInsets.zero,
   }) : previewData = null;
 
   const VideoOverlayActions.preview({
@@ -119,7 +152,10 @@ class VideoOverlayActions extends ConsumerWidget {
     this.topOffset = 8.0,
     this.onInteracted,
     this.showSoundRowPlaceholder = false,
-  }) : video = null;
+    this.effectiveBadgeLabels,
+    this.isServerAgeRestricted = false,
+  }) : video = null,
+       videoInsets = EdgeInsets.zero;
 
   final Widget? subtitleLayer;
   final VideoEvent? video;
@@ -135,6 +171,8 @@ class VideoOverlayActions extends ConsumerWidget {
   /// When true, users can preview how their video will appear to other users
   /// before publishing.
   final bool isPreviewMode;
+  final List<String>? effectiveBadgeLabels;
+  final bool isServerAgeRestricted;
 
   /// Set of curated list IDs this video is from (for list attribution display).
   final Set<String>? listSources;
@@ -154,6 +192,18 @@ class VideoOverlayActions extends ConsumerWidget {
   final bool showTopGradient;
 
   final VoidCallback? onInteracted;
+
+  /// Where the video's frame is within this overlay when the overlay reaches
+  /// past it, as on the desktop stage: the space between each edge of the
+  /// overlay and the frame, the same at both sides.
+  ///
+  /// With space at the sides the action column stands in it, beside the video
+  /// instead of over it, and the caption takes the video's full width. Both
+  /// end at the video's bottom edge, not the overlay's.
+  final EdgeInsets videoInsets;
+
+  /// Whether the action column stands beside the video, not over it.
+  bool get _actionsBesideVideo => videoInsets.left > 0;
 
   /// Whether to show [AudioAttributionPlaceholder] when the video has no sound
   /// row of its own.
@@ -215,11 +265,10 @@ class VideoOverlayActions extends ConsumerWidget {
         : viewPaddingTop;
 
     // In fullscreen mode, match the home feed overlay's baseline:
-    // 20 px above the safe-area bottom, with the action column flush to the
-    // author row instead of 6 px below it. Other consumers
-    // (video metadata preview, video editor preview) keep the legacy
-    // 14 px offset and the `-6` action-column adjustment so their layouts
-    // are unaffected.
+    // 20 px above the safe-area bottom, with the action column lowered by
+    // [_actionColumnBottomTrim]. The video metadata preview keeps the legacy
+    // 14 px offset and the `-6` action-column adjustment so its layout is
+    // unaffected.
     //
     // On a large screen with the large-screen layouts, a fullscreen overlay
     // that reaches the bottom edge (no bottom bar below it, as beside the
@@ -367,6 +416,27 @@ class VideoOverlayActions extends ConsumerWidget {
       ],
     ];
 
+    // A grid tile's flying picture draws the scrims under its copy of the
+    // controls, growing them out of the tile's own.
+    final inFlight = VideoTileFlightCopy.isIn(context);
+    final badgeLabels = video == null
+        ? const <String>[]
+        : <String>{
+            ...video.contentWarningLabels,
+            ...video.warnLabels,
+            ...video.moderationLabels,
+            if (hasNsfwHashtag(video.hashtags)) ContentLabel.nudity.value,
+            ...?effectiveBadgeLabels,
+          }.toList();
+    final isNsfw = isServerAgeRestricted || hasNsfwLabels(badgeLabels);
+    final showContentWarningBadge =
+        video != null &&
+        (isNsfw ||
+            (video.hasContentWarning &&
+                !shouldShowContentWarningOverlay(
+                  contentWarningLabels: video.contentWarningLabels,
+                  warnLabels: video.warnLabels,
+                )));
     return Stack(
       children: [
         // Top gradient overlay — sits behind the (transparent) app
@@ -377,7 +447,7 @@ class VideoOverlayActions extends ConsumerWidget {
         // [IgnorePointer] so tapping the gradient region falls
         // through to the video (or, in the top strip, to the
         // already-z-above app bar's controls).
-        if (showTopGradient)
+        if (showTopGradient && !inFlight)
           Positioned(
             left: 0,
             right: 0,
@@ -386,15 +456,19 @@ class VideoOverlayActions extends ConsumerWidget {
               child: FractionallySizedBox(
                 widthFactor: 1.0,
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.2,
+                  height:
+                      MediaQuery.sizeOf(context).height *
+                      VideoOverlayScrims.topHeightFactor,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          VineTheme.backgroundColor.withValues(alpha: 0.35),
-                          VineTheme.backgroundColor.withValues(alpha: 0.0),
+                          VideoOverlayScrims.color.withValues(
+                            alpha: VideoOverlayScrims.topOpacity,
+                          ),
+                          VideoOverlayScrims.color.withValues(alpha: 0.0),
                         ],
                       ),
                     ),
@@ -404,7 +478,7 @@ class VideoOverlayActions extends ConsumerWidget {
             ),
           ),
         // Bottom gradient overlay (sits below UI elements, only overlays video)
-        if (showBottomGradient)
+        if (showBottomGradient && !inFlight)
           Positioned(
             left: 0,
             right: 0,
@@ -413,15 +487,19 @@ class VideoOverlayActions extends ConsumerWidget {
               child: FractionallySizedBox(
                 widthFactor: 1.0,
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height / 4,
+                  height:
+                      MediaQuery.sizeOf(context).height *
+                      VideoOverlayScrims.bottomHeightFactor,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          VineTheme.backgroundColor.withValues(alpha: 0.0),
-                          VineTheme.backgroundColor.withValues(alpha: 0.5),
+                          VideoOverlayScrims.color.withValues(alpha: 0.0),
+                          VideoOverlayScrims.color.withValues(
+                            alpha: VideoOverlayScrims.bottomOpacity,
+                          ),
                         ],
                       ),
                     ),
@@ -430,32 +508,34 @@ class VideoOverlayActions extends ConsumerWidget {
               ),
             ),
           ),
-        // Content warning badge below back button area
-        if (video != null &&
-            video.hasContentWarning &&
-            !shouldShowContentWarningOverlay(
-              contentWarningLabels: video.contentWarningLabels,
-              warnLabels: video.warnLabels,
-            ))
+        // Content warning / persistent NSFW badge below back button area.
+        // NSFW videos remain visibly tagged as NSFW even after revealing a
+        // warning overlay or when the viewer's filter is set to Show.
+        if (showContentWarningBadge)
           PositionedDirectional(
-            top: safeAreaTop + topOffset + 56,
-            start: 16,
+            top: videoInsets.top + safeAreaTop + topOffset + 56,
+            start: 16 + videoInsets.left,
             child: GestureDetector(
               onTap: () => _showContentWarningDetails(
                 context,
                 ref,
-                video.contentWarningLabels,
+                badgeLabels,
                 isActive,
               ),
-              child: _ContentWarningBadge(labels: video.contentWarningLabels),
+              child: _ContentWarningBadge(
+                labels: badgeLabels,
+                isNsfw: isNsfw,
+              ),
             ),
           ),
         // Author info and video description overlay at the bottom start.
         // Directional so it mirrors with the action column below.
         PositionedDirectional(
-          bottom: bottomOffset - _authorRowBottomGap,
-          start: 16,
-          end: 68, // Leave space for action buttons
+          bottom: videoInsets.bottom + bottomOffset - _authorRowBottomGap,
+          start: 16 + videoInsets.left,
+          // Leave space for the action buttons where they stand over the
+          // video; beside it, the caption keeps the same inset on both sides.
+          end: _actionsBesideVideo ? 16 + videoInsets.right : 68,
           child: AnimatedOpacity(
             opacity: isActive ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
@@ -474,6 +554,11 @@ class VideoOverlayActions extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
+                // The series this video is an episode of, if any.
+                if (video != null &&
+                    !isPreviewMode &&
+                    video.seriesCoordinate != null)
+                  SeriesChip(video: video),
                 // Author avatar and info row
                 Consumer(
                   builder: (context, ref, _) {
@@ -511,24 +596,45 @@ class VideoOverlayActions extends ConsumerWidget {
                                 .value ??
                             false);
 
-                    void navigateToProfile() {
+                    void openAuthor() {
                       onInteracted?.call();
                       Log.info(
                         '👤 User tapped profile: videoId=${video?.id ?? "preview"}, authorPubkey=${pubkeyForLogs(authorPubkey)}',
                         name: 'VideoFeedItem',
                         category: LogCategory.ui,
                       );
-                      final npub = normalizeToNpub(authorPubkey);
-                      if (npub != null) {
-                        runDetached(
-                          OtherProfileRouteData(
-                            npub: npub,
-                          ).push<void>(context),
-                          'open author profile',
-                          logName: 'VideoOverlayActions',
-                          category: LogCategory.ui,
-                        );
+                      // On the desktop stage the creator shows in the panel
+                      // beside the video, which keeps playing.
+                      final stage = context.read<DesktopStageCubit?>();
+                      if (stage != null) {
+                        stage.showTab(DesktopStageTab.creator);
+                        return;
                       }
+                      final npub = normalizeToNpub(authorPubkey);
+                      if (npub == null) return;
+                      final route = OtherProfileRouteData(npub: npub);
+                      // Your own profile is a tab. An author who blocked or
+                      // muted the viewer opens the card like any other: the
+                      // card leaves out what they cannot do, and opening a
+                      // different screen would tell them.
+                      final opensCard =
+                          video != null &&
+                          !isPreviewMode &&
+                          !route.namesSignedInAccount(context);
+                      runDetached(
+                        opensCard
+                            ? showProfileCard(
+                                context,
+                                pubkey: authorPubkey,
+                                displayNameHint: video.displayAuthorName,
+                                avatarUrlHint: avatarUrl,
+                                playingVideoId: video.id,
+                              )
+                            : route.push<void>(context),
+                        'open author profile',
+                        logName: 'VideoOverlayActions',
+                        category: LogCategory.ui,
+                      );
                     }
 
                     return Stack(
@@ -548,7 +654,7 @@ class VideoOverlayActions extends ConsumerWidget {
                             // avatar would detach from it.
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Avatar (tappable to go to profile). Its box is
+                              // Avatar (tappable for the author). Its box is
                               // its tap target; nothing pads it.
                               UserAvatar(
                                 imageUrl: avatarUrl,
@@ -561,10 +667,10 @@ class VideoOverlayActions extends ConsumerWidget {
                                 size: _authorAvatarSize,
                                 semanticLabel:
                                     context.l10n.videoAuthorAvatarSemanticLabel,
-                                onTap: navigateToProfile,
+                                onTap: openAuthor,
                               ),
                               const SizedBox(width: _authorNameGap),
-                              // User name and loop count (tappable to go to profile)
+                              // User name and loop count (tappable for the author)
                               Expanded(
                                 child: Align(
                                   // Aligned OUTSIDE the detector so the target hugs
@@ -585,7 +691,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                     // action, so the tap target is never rendered
                                     // as an unlabelled node.
                                     excludeFromSemantics: true,
-                                    onTap: navigateToProfile,
+                                    onTap: openAuthor,
                                     child: Semantics(
                                       identifier: 'video_author_name',
                                       container: true,
@@ -595,7 +701,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                           .videoAuthorSemanticLabel(
                                             displayName,
                                           ),
-                                      onTap: navigateToProfile,
+                                      onTap: openAuthor,
                                       // Constrained to the avatar's height and
                                       // centred, so the name and meta line sit
                                       // vertically aligned with the avatar; that
@@ -739,21 +845,37 @@ class VideoOverlayActions extends ConsumerWidget {
         // Other consumers (video metadata preview, video editor preview)
         // keep the legacy 16 px so their layouts are unaffected.
         PositionedDirectional(
-          bottom: isFullscreen ? bottomOffset : bottomOffset - 6,
-          end: isFullscreen ? 12 : 16,
+          top: viewPaddingTop + (showTopGradient ? kToolbarHeight : 0),
+          bottom: bottomOffset - (isFullscreen ? _actionColumnBottomTrim : 6),
+          // Beside the video, the column takes the outer edge of the space
+          // there.
+          end: _actionsBesideVideo
+              ? 0
+              : isFullscreen
+              ? 12
+              : 16,
+          width: _actionsBesideVideo ? videoInsets.right : null,
           child: AnimatedOpacity(
             opacity: isActive ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
-            child: IgnorePointer(
-              ignoring: false, // Action buttons SHOULD receive taps
-              child: video == null
-                  ? _PreviewOverlayActionColumn(onInteracted: onInteracted)
-                  : VideoOverlayActionColumn(
-                      video: video,
-                      isFullscreen: isFullscreen,
-                      isPreviewMode: isPreviewMode,
-                      onInteracted: onInteracted,
-                    ),
+            child: _ActionColumnPosition(
+              besideVideo: _actionsBesideVideo,
+              spaceBelowVideo: videoInsets.bottom,
+              // Keep every action reachable when the rail is taller than
+              // the available space, with the bottom actions visible first.
+              child: SingleChildScrollView(
+                primary: false,
+                reverse: true,
+                child: video == null
+                    ? _PreviewOverlayActionColumn(onInteracted: onInteracted)
+                    : VideoOverlayActionColumn(
+                        video: video,
+                        isFullscreen: isFullscreen,
+                        isPreviewMode: isPreviewMode,
+                        onInteracted: onInteracted,
+                        isOnDesktopStage: _actionsBesideVideo,
+                      ),
+              ),
             ),
           ),
         ),
@@ -771,6 +893,69 @@ class VideoOverlayActions extends ConsumerWidget {
       builder: (context) => _ContentWarningDetailsSheet(labels: labels),
     );
   }
+}
+
+/// Stands the action column at the bottom of the space it is given or,
+/// [besideVideo], level with the video's bottom edge.
+class _ActionColumnPosition extends StatelessWidget {
+  const _ActionColumnPosition({
+    required this.besideVideo,
+    required this.spaceBelowVideo,
+    required this.child,
+  });
+
+  final bool besideVideo;
+
+  /// See [_BesideVideoLayout.spaceBelowVideo].
+  final double spaceBelowVideo;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!besideVideo) {
+      return Align(alignment: Alignment.bottomCenter, child: child);
+    }
+    return CustomSingleChildLayout(
+      delegate: _BesideVideoLayout(
+        spaceBelowVideo: spaceBelowVideo,
+        textDirection: Directionality.of(context),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Puts its child at the end edge, [spaceBelowVideo] above the bottom, or as
+/// much lower as it needs to fit: beside a video shorter than the column, the
+/// column runs past the video before it has to scroll.
+class _BesideVideoLayout extends SingleChildLayoutDelegate {
+  const _BesideVideoLayout({
+    required this.spaceBelowVideo,
+    required this.textDirection,
+  });
+
+  /// The space under the video's bottom edge.
+  final double spaceBelowVideo;
+  final TextDirection textDirection;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    switch (textDirection) {
+      TextDirection.ltr => size.width - childSize.width,
+      TextDirection.rtl => 0,
+    },
+    math.max(0, size.height - childSize.height - spaceBelowVideo),
+  );
+
+  @override
+  bool shouldRelayout(_BesideVideoLayout oldDelegate) =>
+      spaceBelowVideo != oldDelegate.spaceBelowVideo ||
+      textDirection != oldDelegate.textDirection;
 }
 
 /// One field of the video meta line, split around its emphasized count.
@@ -994,6 +1179,11 @@ class _VideoMetaLineContent extends ConsumerWidget {
   }
 }
 
+/// The space between the About icon and the bottom of its 48 px tap
+/// target, taken off the fullscreen action column's distance to the bottom
+/// edge.
+const double _actionColumnBottomTrim = (48 - 24) / 2;
+
 class _PreviewOverlayActionColumn extends StatelessWidget {
   const _PreviewOverlayActionColumn({this.onInteracted});
 
@@ -1002,7 +1192,7 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      spacing: 20,
+      spacing: actionColumnGap,
       children: [
         LikeActionButton.preview(onInteracted: onInteracted),
         CommentActionButton.preview(onInteracted: onInteracted),
@@ -1011,21 +1201,19 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
           icon: .shareFatDuo,
           semanticIdentifier: SemanticIds.shareButton,
           semanticLabel: context.l10n.shareVideoLabel,
-          labelWhenZero: context.l10n.videoActionShareLabel,
           onPressed: onInteracted,
         ),
+        SaveActionButton.preview(onInteracted: onInteracted),
         VideoActionButton(
           icon: DivineIconName.flag,
           semanticIdentifier: 'report_button',
           semanticLabel: context.l10n.videoActionReport,
-          labelWhenZero: context.l10n.videoActionReportLabel,
           onPressed: onInteracted,
         ),
         VideoActionButton(
-          icon: DivineIconName.info,
+          icon: DivineIconName.textAlignLeft,
           semanticIdentifier: 'more_button',
           semanticLabel: context.l10n.videoActionMoreOptions,
-          caption: context.l10n.videoActionAboutLabel,
           onPressed: onInteracted,
         ),
       ],
@@ -1040,12 +1228,18 @@ class VideoOverlayActionColumn extends ConsumerWidget {
     this.isPreviewMode = false,
     this.isFullscreen = false,
     this.onInteracted,
+    this.isOnDesktopStage = false,
   });
 
   final VideoEvent video;
   final bool isPreviewMode;
   final bool isFullscreen;
   final VoidCallback? onInteracted;
+
+  /// Whether the column stands beside the video on the desktop stage. Save is
+  /// then left to the video's right-click menu and its key, and a tooltip
+  /// names each action and the key that does the same.
+  final bool isOnDesktopStage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1060,36 +1254,68 @@ class VideoOverlayActionColumn extends ConsumerWidget {
     final isOwnVideo =
         currentUserPubkey != null && currentUserPubkey == video.pubkey;
     final showEditButton = !isPreviewMode && isOwnVideo;
+    final l10n = context.l10n;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: overlayActionColumnTextScaleLimit,
       child: Column(
-        spacing: 20,
+        spacing: actionColumnGap,
         children: [
           if (showEditButton)
             EditActionButton(video: video, onInteracted: onInteracted),
-          LikeActionButton(
-            video: video,
-            isPreviewMode: isPreviewMode,
-            isOwnVideo: isOwnVideo,
-            onInteracted: onInteracted,
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.videoActionLikeLabel,
+            shortcut: DesktopStageShortcuts.like,
+            child: LikeActionButton(
+              video: video,
+              isPreviewMode: isPreviewMode,
+              isOwnVideo: isOwnVideo,
+              onInteracted: onInteracted,
+            ),
           ),
-          CommentActionButton(
-            video: video,
-            isPreviewMode: isPreviewMode,
-            onInteracted: onInteracted,
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.desktopMenuComment,
+            shortcut: DesktopStageShortcuts.comment,
+            child: CommentActionButton(
+              video: video,
+              isPreviewMode: isPreviewMode,
+              onInteracted: onInteracted,
+            ),
           ),
-          RepostActionButton(
-            video: video,
-            isPreviewMode: isPreviewMode,
-            isOwnVideo: isOwnVideo,
-            onInteracted: onInteracted,
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.videoActionRepostLabel,
+            shortcut: DesktopStageShortcuts.revine,
+            child: RepostActionButton(
+              video: video,
+              isPreviewMode: isPreviewMode,
+              isOwnVideo: isOwnVideo,
+              onInteracted: onInteracted,
+            ),
           ),
-          ShareActionButton(video: video, onInteracted: onInteracted),
+          if (kZapWalletCompiled &&
+              !isPreviewMode &&
+              !isOwnVideo &&
+              !video.countsAsArchiveVine &&
+              ref.watch(canTargetUserProvider(video.pubkey)) &&
+              ref.watch(canSendZapsProvider))
+            ZapVideoAction(video: video, onInteracted: onInteracted),
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.videoActionShareLabel,
+            shortcut: DesktopStageShortcuts.share,
+            child: ShareActionButton(video: video, onInteracted: onInteracted),
+          ),
+          if (isPreviewMode)
+            SaveActionButton.preview(onInteracted: onInteracted)
+          else if (!isOnDesktopStage)
+            SaveActionButton(video: video, onInteracted: onInteracted),
           if (!isOwnVideo) ...[
             ReportActionButton(video: video, onInteracted: onInteracted),
             // Gate the slot itself so a build that cannot offer the action
-            // inserts no child into Column(spacing: 20) — a hidden
+            // inserts no child into the spaced Column — a hidden
             // SizedBox.shrink would still add a permanent gap between Report
             // and More. The gate covers the kill-switch *and* repository /
             // pubkey readiness; the button keeps the same checks defensively.
@@ -1104,6 +1330,27 @@ class VideoOverlayActionColumn extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The [DesktopTooltip] of an action beside the video on the desktop stage,
+/// or [child] alone anywhere else.
+class _StageTooltip extends StatelessWidget {
+  const _StageTooltip({
+    required this.isShown,
+    required this.label,
+    required this.shortcut,
+    required this.child,
+  });
+
+  final bool isShown;
+  final String label;
+  final SingleActivator shortcut;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => isShown
+      ? DesktopTooltip(label: label, shortcut: shortcut, child: child)
+      : child;
 }
 
 /// Repost header banner showing who reposted the video.
@@ -1131,7 +1378,8 @@ class VideoRepostHeader extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const DivineIcon(
+          const ShadowedDivineIcon(
+            shadows: [],
             icon: DivineIconName.repeat,
             color: VineTheme.vineGreen,
             size: 16,
@@ -1155,14 +1403,27 @@ class VideoRepostHeader extends ConsumerWidget {
   }
 }
 
-/// Small badge shown on videos that have NIP-32 content-warning self-labels.
+/// Small badge shown on videos that have NIP-32 content-warning or NSFW labels.
 class _ContentWarningBadge extends StatelessWidget {
-  const _ContentWarningBadge({required this.labels});
+  const _ContentWarningBadge({
+    required this.labels,
+    this.isNsfw = false,
+  });
 
   final List<String> labels;
+  final bool isNsfw;
 
   @override
   Widget build(BuildContext context) {
+    const labelStyle = TextStyle(
+      color: VineTheme.contentWarningAmber,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+    );
+    final detailText = labels.length == 1
+        ? _humanize(context, labels.first)
+        : context.l10n.contentWarningLabel;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1175,22 +1436,24 @@ class _ContentWarningBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const DivineIcon(
+          const ShadowedDivineIcon(
+            shadows: [],
             icon: DivineIconName.warning,
             color: VineTheme.contentWarningAmber,
             size: 14,
           ),
           const SizedBox(width: 4),
-          Text(
-            labels.length == 1
-                ? _humanize(context, labels.first)
-                : context.l10n.contentWarningLabel,
-            style: const TextStyle(
-              color: VineTheme.contentWarningAmber,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          if (isNsfw) ...[
+            Text(
+              context.l10n.contentWarningNsfwBadge,
+              style: labelStyle.copyWith(fontWeight: FontWeight.w700),
             ),
-          ),
+            if (labels.length == 1) ...[
+              const Text(' · ', style: labelStyle),
+              Text(detailText, style: labelStyle),
+            ],
+          ] else
+            Text(detailText, style: labelStyle),
         ],
       ),
     );
@@ -1329,34 +1592,47 @@ class _ContentWarningDetailsSheet extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(color: context.vineColors.outline),
             const SizedBox(height: 8),
-            // Manage content filters button
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  runDetached(
-                    context.push(RoutePaths.contentFilters),
-                    'open content filters',
-                    logName: 'VideoFeedItem',
-                    category: LogCategory.ui,
-                  );
-                },
-                icon: DivineIcon(
-                  icon: DivineIconName.slidersHorizontal,
-                  size: 18,
-                  color: context.vineColors.accentPositive,
+            // Manage content filters button (or web-only note for NSFW on Apple
+            // storefronts).
+            if (usesWebOnlyNsfwControls &&
+                (labels.isEmpty || labels.every(isNsfwContentLabel)))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  context.l10n.contentFiltersWebManagedNsfwMessage,
+                  style: VineTheme.bodySmallFont(
+                    color: context.vineColors.secondaryText,
+                  ).copyWith(fontSize: 13),
                 ),
-                label: Text(
-                  context.l10n.contentWarningManageFilters,
-                  style: TextStyle(
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    runDetached(
+                      context.push(RoutePaths.contentFilters),
+                      'open content filters',
+                      logName: 'VideoFeedItem',
+                      category: LogCategory.ui,
+                    );
+                  },
+                  icon: DivineIcon(
+                    icon: DivineIconName.slidersHorizontal,
+                    size: 18,
                     color: context.vineColors.accentPositive,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                  ),
+                  label: Text(
+                    context.l10n.contentWarningManageFilters,
+                    style: TextStyle(
+                      color: context.vineColors.accentPositive,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),

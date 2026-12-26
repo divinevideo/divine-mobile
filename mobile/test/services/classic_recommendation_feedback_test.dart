@@ -139,12 +139,83 @@ void main() {
     );
 
     test(
-      'confirmed likes tune recommendations while share intent does not',
+      'without loops, a clip under a second counts as a second long',
+      () async {
+        await analytics.initialize();
+        // By clip length, 900 ms of a 67 ms clip would be 13.4 loops, a
+        // replay; at one second per loop it is 0.9, a completed view.
+        await analytics.trackDetailedVideoViewWithUser(
+          _video,
+          userId: null,
+          source: 'mobile',
+          eventType: 'view_end',
+          watchDuration: const Duration(milliseconds: 900),
+          totalDuration: const Duration(milliseconds: 67),
+        );
+        await Future<void>.value();
+        expect(
+          outcomes.whereType<ClassicFeedInteraction>().map((v) => v.signal),
+          [ClassicFeedSignal.completed],
+        );
+      },
+    );
+
+    test(
+      'capped or zero loop credit does not turn continued watching into a skip',
+      () async {
+        await analytics.initialize();
+        for (final creditedLoops in [2.5, 0.5, 0.0]) {
+          await analytics.trackDetailedVideoViewWithUser(
+            _video,
+            userId: null,
+            source: 'mobile',
+            eventType: 'view_end',
+            loopCount: creditedLoops,
+            watchDuration: const Duration(seconds: 15),
+            totalDuration: const Duration(seconds: 6),
+          );
+        }
+        await Future<void>.value();
+        expect(
+          outcomes.whereType<ClassicFeedInteraction>().map((v) => v.signal),
+          [
+            ClassicFeedSignal.replay,
+            ClassicFeedSignal.replay,
+            ClassicFeedSignal.replay,
+          ],
+        );
+      },
+    );
+
+    test(
+      'credited loops classify a segment shorter than a whole second',
+      () async {
+        await analytics.initialize();
+        // 900 ms of a 67 ms clip reports zero whole seconds, so only its
+        // credit says how far the viewer got.
+        await analytics.trackDetailedVideoViewWithUser(
+          _video,
+          userId: null,
+          source: 'mobile',
+          eventType: 'view_end',
+          loopCount: 0.9,
+          watchDuration: Duration.zero,
+          totalDuration: const Duration(milliseconds: 67),
+        );
+        await Future<void>.value();
+        expect(
+          outcomes.whereType<ClassicFeedInteraction>().map((v) => v.signal),
+          [ClassicFeedSignal.completed],
+        );
+      },
+    );
+
+    test(
+      'confirmed likes tune recommendations until the reaction is retracted',
       () async {
         await analytics.initialize();
         final tracker = ConsumptionAnalyticsTracker(analytics: () => analytics);
         await tracker.reactionSent(targetVideoId: _videoId);
-        await tracker.shareTapped(targetVideoId: _videoId);
         await Future<void>.value();
         expect(
           outcomes.whereType<ClassicFeedInteraction>().map((v) => v.signal),

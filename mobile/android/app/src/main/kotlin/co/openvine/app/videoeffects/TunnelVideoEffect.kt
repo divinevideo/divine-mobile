@@ -18,11 +18,16 @@ import kotlin.math.roundToLong
  * middle leads one copy deeper.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
- * large the copy is), `periodUs` (how long a step takes; the Dart side fits a
- * whole number of steps into the effect's window, so a video that loops
- * zooms on seamlessly) and, for an effect on the beat, `beatsUs`: the beats,
- * in microseconds after the effect's start, each taking one step; see
- * [TunnelSteps].
+ * large the copy is), `speed` (0.25–3: how fast it zooms, as a share of the
+ * natural pace, when nothing else times it), `direction` (-1 to zoom out of the
+ * copies instead of into them), `periodUs` (how long a step takes; the Dart
+ * side fits a whole number of steps into the effect's window, so a video that
+ * loops zooms on seamlessly) and, for an effect on the beat, `beatsUs`: the
+ * beats, in microseconds after the effect's start, each taking one step; see
+ * TUNNEL_STEPS. `fadeInUs`, `fadeOutUs` and `durationUs` grow each copy's
+ * zoom, and the spiral's twist, from none at the start of the effect's window
+ * and shrink them back at its end, the copies' edges where they always are;
+ * see [EffectFade].
  */
 class TunnelVideoEffect(
     private val spiral: Boolean,
@@ -33,13 +38,23 @@ class TunnelVideoEffect(
 
     private val periodUs =
         (params["periodUs"] as? Number)?.toLong()?.takeIf { it > 0 }
-            ?: TunnelSteps.naturalPeriodUs(intensity)
+            ?: (TunnelSteps.naturalPeriodUs(intensity) /
+                numberOf(params, "speed", 1f, 0.25f, 3f)).roundToLong()
 
     private val beatsUs = BlurHits.beatsOf(params)
 
+    private val direction = directionOf(params)
+
+    private val fade = EffectFade.of(params)
+
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setFloat("uIntensity", intensity)
-        shader.setFloat("uPhase", TunnelSteps.phase(periodUs, beatsUs, effectTimeUs))
+        // Zooming out runs the phase backwards; the shader wraps it into a turn.
+        shader.setFloat(
+            "uPhase",
+            direction * TunnelSteps.phase(periodUs, beatsUs, effectTimeUs),
+        )
+        shader.setFloat("uFade", fade.at(effectTimeUs))
         shader.setFloat("uSpiral", if (spiral) 1f else 0f)
     }
 
@@ -59,15 +74,18 @@ class TunnelVideoEffect(
         // `level` is how many times e the picture grows from one copy to the
         // next, `f` how far a pixel lies into its copy (0 at its edge, 1 at the
         // next copy's edge), and `edge` how many pixels the point it reads lies
-        // inside its copy's edge. `s` is the frame's shorter side.
+        // inside its copy's edge. `s` is the frame's shorter side. Faded in
+        // part, by `uFade`, each pixel reads that share of the way from itself
+        // to its point, in scale and turn, and the edges shade that much.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uPhase;
+uniform float uFade;
 uniform float uSpiral;
 
 void main() {
   vec2 p = vTexCoord * uSize;
-  if (uIntensity <= 0.0) {
+  if (uIntensity <= 0.0 || uFade <= 0.0) {
     gl_FragColor = vec4(tap(p), 1.0);
     return;
   }
@@ -87,14 +105,22 @@ void main() {
     float b = a - lr * twist;
     q = c + r * vec2(cos(b), sin(b));
     edge = big - r;
+    if (uFade < 1.0) {
+      b = a - lr * twist * uFade;
+      q = c + big * exp(mix(lr, -level * f, uFade)) * vec2(cos(b), sin(b));
+    }
   } else {
     float m = max(max(abs(d.x) / c.x, abs(d.y) / c.y), 0.0001);
     float f = fract(-log(m) / level + uPhase);
-    q = c + d * (exp(-level * f) / m);
+    float zoom = exp(-level * f) / m;
+    q = c + d * zoom;
     vec2 e = c - abs(q - c);
     edge = min(e.x, e.y);
+    if (uFade < 1.0) {
+      q = c + d * pow(zoom, uFade);
+    }
   }
-  float shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.012 * s, edge));
+  float shade = 1.0 - 0.35 * uFade * (1.0 - smoothstep(0.0, 0.012 * s, edge));
   gl_FragColor = vec4(tap(q) * shade, 1.0);
 }
 """

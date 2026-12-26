@@ -78,7 +78,7 @@ Then classify each claim and load the lens it names:
 | Claim is about | Read | Cheapest environment that can falsify it |
 |---|---|---|
 | Widget, state, lifecycle, async, cache, performance | `flutter-lens.md` | unit/bloc test → simulator or emulator (debug only) → physical device for hardware, push, background, profile and release |
-| Events, relays, signing, DMs, deletion, identity, NIPs | `nostr-lens.md` | local `nak serve` → local stack → staging → production read-only |
+| Events, relays, signing, DMs, deletion, identity, NIPs | `nostr-lens.md` | local `nak serve` → local stack → staging, if it still answers (`flutter-lens.md` §1) → production read-only |
 | Both (most Divine bugs) | both | the wire first: establish which side is wrong before driving the UI |
 
 ## 2. Static grounding (read-only)
@@ -237,5 +237,5 @@ Deliver the way the repo asks; this skill does not restate those rules:
 | "I can find that out, so I won't ask" | Find it out, then ask the user to confirm what you found. |
 | "The issue is clear" · "Auto Mode says to minimize interruptions" · "every recommendation was taken, so I'm done" | The ledger decides: under 10 answered, Gate A is closed, and this skill's 10-20 rule wins over Auto Mode. |
 | "Probably unrelated" about an error in the run | Unproven. It is an adjacent finding until traced. |
-| "I'll hand the device run to a subagent" | Delegates run host-only commands, never device or local-stack work (`flutter-lens.md` §0). Run it yourself. |
+| "I'll hand the device run to a subagent" | Delegates stay on the host, except for an `integration_test/` suite that `mobile/scripts/agent_sim_test.sh` accepts (`flutter-lens.md` §0). Run the rest yourself. |
 | "The app threw, so the bug reproduced" | Run `taint` first. A probe that wrote mid-frame makes errors no user can reach; #10439 was filed from one. |

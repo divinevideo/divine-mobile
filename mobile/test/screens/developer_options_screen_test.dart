@@ -109,6 +109,16 @@ void main() {
       },
     );
 
+    testWidgets('offers no staging or POC environment on a production build', (
+      tester,
+    ) async {
+      await pumpScreen(tester, await mockPrefs());
+
+      expect(find.widgetWithText(ListTile, 'Production'), findsOneWidget);
+      expect(find.text('Staging'), findsNothing);
+      expect(find.text('POC'), findsNothing);
+    });
+
     testWidgets(
       'DeveloperOptionsScreen constrains menu content width on wide screens',
       (tester) async {
@@ -237,6 +247,127 @@ void main() {
       await tapTile(tester, 'DM inbox: 4-tab prototype');
 
       expect(find.byType(DmInboxTabsPrototypeScreen), findsOneWidget);
+    });
+  });
+
+  group('Divine Confirmation access override', () {
+    late bool previousHitTestWarningShouldBeFatal;
+
+    setUp(() {
+      previousHitTestWarningShouldBeFatal =
+          WidgetController.hitTestWarningShouldBeFatal;
+      WidgetController.hitTestWarningShouldBeFatal = true;
+    });
+
+    tearDown(() {
+      WidgetController.hitTestWarningShouldBeFatal =
+          previousHitTestWarningShouldBeFatal;
+    });
+
+    // Neighbouring rows can sit just outside the viewport, built but
+    // offstage, so they are found without skipping offstage widgets.
+    bool tileSelected(WidgetTester tester, String title) => tester
+        .widget<ListTile>(
+          find.widgetWithText(ListTile, title, skipOffstage: false),
+        )
+        .selected;
+
+    testWidgets('choosing "Has not" stores the override', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final prefs = await mockPrefs();
+      await pumpScreen(tester, prefs);
+
+      await tapTile(tester, l10n.devOptionsConfirmationAccessHasNot);
+
+      expect(prefs.getString('confirmation_access_override'), 'hasNot');
+      expect(
+        tileSelected(tester, l10n.devOptionsConfirmationAccessHasNot),
+        isTrue,
+      );
+      expect(
+        tileSelected(tester, l10n.devOptionsConfirmationAccessReal),
+        isFalse,
+      );
+      final title = find.text(l10n.devOptionsConfirmationAccessTitle);
+      await scrollUntilTappable(tester, title, -300);
+      expect(title, findsOneWidget);
+    });
+
+    testWidgets('choosing "Real answer" clears the override', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final prefs = await mockPrefs();
+      await prefs.setString('confirmation_access_override', 'unknown');
+      await pumpScreen(tester, prefs);
+
+      await scrollUntilTappable(
+        tester,
+        find.widgetWithText(ListTile, l10n.devOptionsConfirmationAccessUnknown),
+        300,
+      );
+      expect(
+        tileSelected(tester, l10n.devOptionsConfirmationAccessUnknown),
+        isTrue,
+      );
+      // "Real answer" sits above the row just scrolled to.
+      final realTile = find.widgetWithText(
+        ListTile,
+        l10n.devOptionsConfirmationAccessReal,
+      );
+      await scrollUntilTappable(tester, realTile, -300);
+      await tester.tap(realTile);
+      await tester.pumpAndSettle();
+
+      expect(prefs.containsKey('confirmation_access_override'), isFalse);
+      expect(
+        tileSelected(tester, l10n.devOptionsConfirmationAccessReal),
+        isTrue,
+      );
+    });
+  });
+
+  group('simulated Confirmation requirement', () {
+    late bool previousHitTestWarningShouldBeFatal;
+
+    setUp(() {
+      previousHitTestWarningShouldBeFatal =
+          WidgetController.hitTestWarningShouldBeFatal;
+      WidgetController.hitTestWarningShouldBeFatal = true;
+    });
+
+    tearDown(() {
+      WidgetController.hitTestWarningShouldBeFatal =
+          previousHitTestWarningShouldBeFatal;
+    });
+
+    bool switchOn(WidgetTester tester, String title) => tester
+        .widget<DivineSwitchTile>(
+          find.widgetWithText(DivineSwitchTile, title, skipOffstage: false),
+        )
+        .value;
+
+    testWidgets('turning it on stores the setting, and off clears it', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final prefs = await mockPrefs();
+      await pumpScreen(tester, prefs);
+      final title = l10n.devOptionsConfirmationRequirementSimulatedTitle;
+      final row = find.widgetWithText(DivineSwitchTile, title);
+      // The list builds rows as they scroll in.
+      await scrollUntilTappable(tester, row, 300);
+      expect(switchOn(tester, title), isFalse);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(prefs.getBool('confirmation_requirement_simulated'), isTrue);
+      expect(switchOn(tester, title), isTrue);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(prefs.containsKey('confirmation_requirement_simulated'), isFalse);
+      expect(switchOn(tester, title), isFalse);
     });
   });
 

@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
@@ -11,6 +12,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/curated_list_callbacks.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_relay_gateway.dart';
 import 'package:openvine/services/curated_lists/curated_list_account_authority.dart';
@@ -28,17 +30,21 @@ import 'package:openvine/services/curated_lists/prefs_curated_list_store.dart';
 import 'package:openvine/utils/curated_list_privacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:uuid/uuid.dart';
 
 export 'package:openvine/models/curated_list_callbacks.dart';
 export 'package:openvine/services/curated_lists/curated_list_account_authority.dart'
     show CuratedListAccountBoundaryException;
 
+part 'curated_lists/curated_list_creation.dart';
 part 'curated_lists/curated_list_deletion.dart';
 part 'curated_lists/curated_list_draft_recovery.dart';
 part 'curated_lists/curated_list_draft_restore.dart';
 part 'curated_lists/curated_list_playlist.dart';
 part 'curated_lists/curated_list_publication.dart';
 part 'curated_lists/curated_list_recovery_service.dart';
+part 'curated_lists/curated_list_series_append.dart';
+part 'curated_lists/curated_list_series_arrange.dart';
 
 /// A metadata update's bounded rejection reason.
 enum CuratedListUpdateRejection { failed, privateListFull }
@@ -73,6 +79,7 @@ class CuratedListService extends ChangeNotifier {
     OnListUnsubscribedCallback? onListUnsubscribed,
     CuratedDefaultSignedIntentStore? defaultSignedIntentStore,
     CuratedListDraftArchive? draftArchive,
+    ForgetCachedSeries? forgetCachedSeries,
     Duration relaySyncTimeout = const Duration(seconds: 10),
     Duration maxPublishClockDrift = const Duration(seconds: 60),
   }) : _nostrService = nostrService,
@@ -80,6 +87,7 @@ class CuratedListService extends ChangeNotifier {
        _prefs = prefs,
        _defaultSignedIntentStore = defaultSignedIntentStore,
        _draftArchive = draftArchive,
+       _forgetCachedSeries = forgetCachedSeries,
        _sessions =
            sessionCoordinator ??
            CuratedListSessionCoordinator.forPreferences(
@@ -157,6 +165,7 @@ class CuratedListService extends ChangeNotifier {
       isPublicationAuthorized: (target) =>
           _defaultAuthority.canPublish(target) && _relayEvidence.allows(target),
       onPublicationAccepted: _defaultAuthority.accepted,
+      onRevisionReplaced: _relayEvidence.replaced,
       persistSignedDefault: defaultSignedIntentStore == null
           ? null
           : (event) => _sessions.runCurrent<bool>(
@@ -179,6 +188,7 @@ class CuratedListService extends ChangeNotifier {
   final SharedPreferences _prefs;
   final CuratedDefaultSignedIntentStore? _defaultSignedIntentStore;
   final CuratedListDraftArchive? _draftArchive;
+  final ForgetCachedSeries? _forgetCachedSeries;
   Future<bool>? _draftRestoration;
   bool _draftsRestored = false;
   late final CuratedListAccountAuthority _accountAuthority;
@@ -271,6 +281,9 @@ class CuratedListService extends ChangeNotifier {
 
   // Track relay sync status
   bool _hasSyncedWithRelays = false;
+
+  /// The sync [_syncWithRelays] is running, if any.
+  Future<void>? _relaySync;
 
   /// Stops the service while the outgoing account is quiescent.
   bool _isSuspended = false;
@@ -407,7 +420,7 @@ class CuratedListService extends ChangeNotifier {
   /// Merges relay data with local cache when complete.
   Future<void> _syncWithRelaysInBackground() async {
     try {
-      await fetchUserListsFromRelays();
+      await _syncWithRelays();
       Log.info(
         'Background relay sync complete, now have ${_lists.length} lists',
         name: 'CuratedListService',
@@ -456,6 +469,73 @@ class CuratedListService extends ChangeNotifier {
     );
   }
 
+  /// Creates an empty public series named [name] and described by
+  /// [description] (#8105). Its [tags] are the ones every new episode
+  /// starts with.
+  ///
+  /// A successful result requires relay acceptance and a saved local copy.
+  /// A rejected send leaves no series for the picker or background backfill.
+  ///
+  /// A caller that repeats a failed try passes the [address] it saved before
+  /// the first one. Only set [freshAddress] on the first send of a newly
+  /// generated address. A saved address may already have episodes on relays.
+  Future<SeriesCreationResult> createSeries(
+    String name, {
+    String? description,
+    List<String> tags = const [],
+    SeriesCreationAddress? address,
+    bool freshAddress = false,
+  }) => _queueSeriesCreation(
+    name,
+    description,
+    tags,
+    address,
+    freshAddress: freshAddress,
+  );
+
+  /// Appends the published video at [episodeCoordinate]
+  /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
+  /// (#8105). Appending an episode the series holds publishes nothing. The
+  /// series is read from the relays before it is changed.
+  Future<SeriesAppendResult> appendToSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) => appendAllToSeries(seriesId, [episodeCoordinate]);
+
+  /// Appends the published videos at [episodeCoordinates] to the end of the
+  /// owned series [seriesId] in that order, in one revision, as
+  /// [appendToSeries] does for one (#11408). The episodes the series already
+  /// holds keep their place.
+  Future<SeriesAppendResult> appendAllToSeries(
+    String seriesId,
+    List<String> episodeCoordinates,
+  ) async {
+    if (!_authService.isAuthenticated ||
+        _authService.currentPublicKeyHex?.isNotEmpty != true) {
+      return const SeriesAppendUnauthenticated();
+    }
+    return _appendToSeries(seriesId, episodeCoordinates);
+  }
+
+  /// Saves the owner's new order of the series [seriesId] in one revision:
+  /// its episodes go from [before] to [after], which can leave some out
+  /// (#11408). After reading the series from the relays, [resolveRemovedAliases]
+  /// finds other names that revision holds a removed episode by.
+  ///
+  /// Returns true once this device saved it, even while no relay has it yet:
+  /// the next sync sends it.
+  Future<bool> arrangeSeries(
+    String seriesId, {
+    required List<String> before,
+    required List<String> after,
+    ResolveRemovedAliases? resolveRemovedAliases,
+  }) => _arrangeSeries(
+    seriesId,
+    before: before,
+    after: after,
+    resolveRemovedAliases: resolveRemovedAliases,
+  );
+
   /// Unreadable accepted evidence must be repaired before changing lists.
   bool get recoveryNeedsRepair {
     if (_cacheStore.hasUnreadableListSnapshot) return true;
@@ -485,107 +565,6 @@ class CuratedListService extends ChangeNotifier {
     }
   }
 
-  Future<CuratedList?> _createList({
-    required String name,
-    bool duringInitialization = false,
-    String? id,
-    String? description,
-    String? imageUrl,
-    bool isPublic = true,
-    List<String> tags = const [],
-    bool isCollaborative = false,
-    List<String> allowedCollaborators = const [],
-    String? thumbnailEventId,
-    PlayOrder playOrder = PlayOrder.chronological,
-  }) async {
-    try {
-      if (!hasValidCuratedListVisibility(isPublic, isCollaborative)) {
-        Log.warning(
-          'Cannot create a private collaborative list - private items are '
-          'encrypted to the owner only',
-          name: 'CuratedListService',
-          category: LogCategory.system,
-        );
-        return null;
-      }
-
-      if (!isCurrentSession || recoveryNeedsRepair) return null;
-      final now = clock.now();
-      final listId = id ?? _cacheIndex.nextLocalId(now);
-      final ownerPubkey = _relayGateway.currentAuthenticatedPubkey();
-
-      final newList = CuratedList(
-        id: listId,
-        name: name,
-        description: description,
-        imageUrl: imageUrl,
-        videoEventIds: const [],
-        pubkey: ownerPubkey,
-        createdAt: now,
-        updatedAt: now,
-        isPublic: isPublic,
-        tags: tags,
-        isCollaborative: isCollaborative,
-        allowedCollaborators: allowedCollaborators,
-        thumbnailEventId: thumbnailEventId,
-        playOrder: playOrder,
-      );
-
-      if (!_defaultAuthority.authorizeCreation(newList)) return null;
-      if (ownerPubkey != null) {
-        if (_cacheStore.wasListDeleted(ownerPubkey, listId) &&
-            !await _recovery.retirePermissions(ownerPubkey, listId)) {
-          return null;
-        }
-        await _cacheStore.forgetListDeletion(ownerPubkey, listId);
-      }
-
-      _lists.add(newList);
-      if (!await _saveLists()) {
-        _lists.remove(newList);
-        notifyListeners();
-        if (duringInitialization) {
-          throw const CuratedCacheWriteException(
-            CuratedCacheWriteStatus.storageRejected,
-          );
-        }
-        return null;
-      }
-
-      if (_authService.isAuthenticated) {
-        if (duringInitialization) {
-          await _publishListToNostr(
-            newList,
-            confirmed: true,
-            duringInitialization: true,
-          );
-        } else {
-          await _serializeListOperation(listId, () async {
-            final current = getListById(listId);
-            if (current == null || current.nostrEventId != null) return;
-            await _publishListToNostr(current, confirmed: true);
-          });
-        }
-      }
-
-      Log.info(
-        'Created new curated list: $name ($listId)',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-
-      return isCurrentSession ? getListById(listId) ?? newList : null;
-    } catch (e) {
-      Log.error(
-        'Failed to create curated list: $e',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      if (duringInitialization) rethrow;
-      return null;
-    }
-  }
-
   /// Reads only this account's proven rows, including during recovery holds.
   ///
   /// This is display evidence, never permission to save or sync. The current
@@ -607,15 +586,18 @@ class CuratedListService extends ChangeNotifier {
     );
   }
 
-  /// Add video to a list
-  Future<bool> addVideoToList(String listId, String videoEventId) {
-    return _serializeListOperation(
-      listId,
-      () => _addVideoToList(listId, videoEventId),
-      allowOfflineDraft: true,
-      cancelled: false,
-    );
-  }
+  /// Adds [videoEventId]; with [allowSeries] false a series is refused.
+  Future<bool> addVideoToList(
+    String listId,
+    String videoEventId, {
+    bool allowSeries = true,
+  }) => _serializeListOperation(
+    listId,
+    () => _addVideoToList(listId, videoEventId),
+    allowOfflineDraft: true,
+    allowSeries: allowSeries,
+    cancelled: false,
+  );
 
   Future<bool> _addVideoToList(String listId, String videoEventId) async {
     try {
@@ -632,7 +614,6 @@ class CuratedListService extends ChangeNotifier {
       final list = _lists[listIndex];
       if (!_canMutateCachedList(list)) return false;
 
-      // Check if video is already in the list
       if (list.videoEventIds.contains(videoEventId)) {
         Log.warning(
           'Video already in list: $videoEventId',
@@ -668,56 +649,74 @@ class CuratedListService extends ChangeNotifier {
     }
   }
 
-  /// Remove video from a list
-  Future<bool> removeVideoFromList(String listId, String videoEventId) {
-    return _serializeListOperation(
+  /// Removes [videoEventId]; with [allowSeries] false a series is refused.
+  Future<bool> removeVideoFromList(
+    String listId,
+    String videoEventId, {
+    bool allowSeries = true,
+  }) async {
+    final removed = await _serializeListOperation(
       listId,
       () => _removeVideoFromList(listId, videoEventId),
       allowOfflineDraft: true,
+      allowSeries: allowSeries,
       cancelled: false,
     );
-  }
-
-  Future<bool> _removeVideoFromList(String listId, String videoEventId) async {
-    try {
-      final listIndex = _listIndex(listId);
-      if (listIndex == -1) {
-        Log.warning(
-          'List not found: $listId',
-          name: 'CuratedListService',
-          category: LogCategory.system,
-        );
-        return false;
-      }
-
-      final list = _lists[listIndex];
-      final updatedVideoIds = list.videoEventIds
-          .where((id) => id != videoEventId)
-          .toList();
-
-      final updatedList = list.copyWith(
-        videoEventIds: updatedVideoIds,
-        updatedAt: clock.now(),
-      );
-
-      if (!await _commitListMutation(updatedList)) return false;
-
-      Log.debug(
-        '➖ Removed video from list "${list.name}": $videoEventId',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-
-      return true;
-    } catch (e) {
-      Log.error(
-        'Failed to remove video from list: $e',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      return false;
+    // A removal saved to send later returns false and leaves the revision as it
+    // was, so saving it did not forget the lookup.
+    final list = getListById(listId);
+    if (!removed &&
+        list != null &&
+        list.isSeries &&
+        !list.videoEventIds.contains(videoEventId)) {
+      await _forgetSeriesLookup('30005:${list.pubkey}:${list.id}');
     }
+    return removed;
   }
+
+  /// Takes the video at [episodeCoordinate] out of the series [seriesId].
+  ///
+  /// Returns true once a relay accepted that, or when another device made the
+  /// series an ordinary list, which keeps its videos. A removal that cannot be
+  /// sent now is not queued: it would also run on a list that stopped being a
+  /// series meanwhile.
+  Future<bool> removeEpisodeFromSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) => _serializeListOperation(
+    seriesId,
+    () async {
+      final series = getListById(seriesId);
+      if (series != null && !series.isSeries) {
+        await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
+        return true;
+      }
+      return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
+    },
+    cancelled: false,
+  );
+
+  /// Reads the series [seriesId] again and returns whether it can still take
+  /// episodes: another device can have made it private or an ordinary list.
+  /// False when its current version cannot be read, or when a change to who
+  /// can see it still waits to be synced.
+  Future<bool> refreshSeriesForEpisodes(String seriesId) =>
+      _serializeListOperation(
+        seriesId,
+        () async => _canTakeEpisodes(seriesId),
+        cancelled: false,
+      );
+
+  /// Reads a source series again before changing a video's series tag.
+  /// A complete relay read can establish that the source no longer exists, and
+  /// one deleted on this device is gone even while a relay still sends it.
+  Future<bool> refreshSeriesMoveSource(String authorScopedId) =>
+      _serializeListOperation(
+        authorScopedId,
+        () async => true,
+        readUncachedOwnedList: true,
+        cancelled: false,
+      );
 
   /// Retries this list's pending publication without changing its members.
   Future<bool> retryListSync(String listId) => _retryListSync(listId);
@@ -760,8 +759,7 @@ class CuratedListService extends ChangeNotifier {
   ///
   /// A null field is left unchanged. Passing an empty [description] clears it
   /// back to unset, which is how the edit dialog expresses "I emptied this
-  /// field": stored as `''` it would render an empty description block on the
-  /// list card and publish empty event content.
+  /// field". An empty [imageUrl] clears the image the same way.
   Future<bool> updateList({
     required String listId,
     String? name,
@@ -792,6 +790,7 @@ class CuratedListService extends ChangeNotifier {
 
   /// Updates metadata while identifying an impossible new private target.
   /// Other updates preserve the existing local-save and relay-ACK milestones.
+  /// An empty [description] or [imageUrl] clears it; null keeps it.
   Future<CuratedListUpdateResult> updateListWithResult({
     required String listId,
     String? name,
@@ -913,21 +912,24 @@ class CuratedListService extends ChangeNotifier {
           ? collaborators.isNotEmpty
           : isCollaborative ?? list.isCollaborative;
 
-      final updatedList = list.copyWith(
-        pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
-        name: name ?? list.name,
-        description: description ?? list.description,
-        clearDescription: description != null && description.isEmpty,
-        imageUrl: imageUrl ?? list.imageUrl,
-        isPublic: isPublic ?? list.isPublic,
-        clearPendingVisibility: isPublic != null,
-        tags: tags ?? list.tags,
-        isCollaborative: collaborative,
-        allowedCollaborators: collaborators,
-        thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
-        playOrder: playOrder ?? list.playOrder,
-        updatedAt: clock.now(),
-      );
+      final updatedList = list
+          .copyWith(
+            pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
+            name: name ?? list.name,
+            description: description ?? list.description,
+            clearDescription: description != null && description.isEmpty,
+            imageUrl: imageUrl ?? list.imageUrl,
+            clearImageUrl: imageUrl != null && imageUrl.isEmpty,
+            isPublic: isPublic ?? list.isPublic,
+            clearPendingVisibility: isPublic != null,
+            tags: tags ?? list.tags,
+            isCollaborative: collaborative,
+            allowedCollaborators: collaborators,
+            thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
+            playOrder: playOrder ?? list.playOrder,
+            updatedAt: clock.now(),
+          )
+          .withoutLapsedCover();
       if (!hasValidCuratedListVisibility(
         updatedList.isPublic,
         updatedList.isCollaborative,
@@ -1021,6 +1023,10 @@ class CuratedListService extends ChangeNotifier {
       return const CuratedListUpdateResult.failed();
     }
   }
+
+  /// Whether this device deleted the owned list at [authorScopedId].
+  bool wasListDeleted(String authorScopedId) =>
+      _cacheStore.wasScopedListDeleted(authorScopedId);
 
   /// Deletes the captured owned coordinate after confirming any relay deletion.
   Future<bool> deleteOwnedList(String listId) {
@@ -1415,11 +1421,13 @@ class CuratedListService extends ChangeNotifier {
         return false;
       }
       enteredCacheWrite = true;
+      final replacedSeries = _replacedSeriesRevisions();
       await _cacheStore.saveListsOrThrow(
         _lists,
         isCurrent: () => _isCurrent(owner),
         ownershipClaims: claims,
       );
+      await replacedSeries.map(_forgetSeriesLookup).wait;
       return true;
     } on Exception catch (error, stackTrace) {
       Log.error(
@@ -1696,11 +1704,20 @@ class CuratedListService extends ChangeNotifier {
         }
         final draft = confirmsTarget
             ? CuratedListEditDraft(
-                baseline: existing.localEditDraft!.baseline,
+                // This signed echo confirms the exact in-flight payload,
+                // even if the previous row still had pending edits.
+                baseline: decoded,
                 desired: target,
               )
             : existing.localEditDraft!;
-        final merged = CuratedListDraftReconciler.reconcile(draft, decoded);
+        final merged = CuratedListDraftReconciler.reconcile(
+          draft,
+          decoded,
+          legacyDescription:
+              decoded.isPublic && draft.desired.unresolvedDescription != null
+              ? CuratedListConverter.legacyPublicDescriptionSource(event)
+              : null,
+        );
         if (merged == null) {
           final retained = target == null
               ? existing
@@ -1810,17 +1827,4 @@ class CuratedListService extends ChangeNotifier {
           listId: listId,
         )
       : Future.value();
-
-  /// See [CuratedListRelayGateway.fetchPublicListsContainingVideo].
-  Future<List<CuratedList>> fetchPublicListsContainingVideo(
-    String videoEventId,
-  ) => _canReadPublicLists
-      ? _relayGateway.fetchPublicListsContainingVideo(videoEventId)
-      : Future.value(const []);
-
-  /// See [CuratedListRelayGateway.streamPublicListsContainingVideo].
-  Stream<CuratedList> streamPublicListsContainingVideo(String videoEventId) =>
-      _canReadPublicLists
-      ? _relayGateway.streamPublicListsContainingVideo(videoEventId)
-      : const Stream.empty();
 }

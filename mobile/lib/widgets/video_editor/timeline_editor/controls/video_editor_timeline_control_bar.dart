@@ -149,8 +149,9 @@ class TimelineControlsBar extends StatelessWidget {
         key: const ValueKey('timeline_controls_overlay'),
         item: selectedOverlayItem!,
       ),
-      null when showEditingTools => const TimelineEditingToolsBar(
-        key: ValueKey('timeline_controls_editing_tools'),
+      null when showEditingTools => TimelineEditingToolsBar(
+        key: const ValueKey('timeline_controls_editing_tools'),
+        playheadPosition: playheadPosition,
       ),
       null => const SizedBox(
         key: ValueKey('timeline_controls_hidden'),

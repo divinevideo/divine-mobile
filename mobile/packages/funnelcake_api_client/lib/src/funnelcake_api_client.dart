@@ -25,6 +25,44 @@ enum PopularVideosVariant {
   classic,
 }
 
+/// Public author activity families served by the index.
+enum ProfileActivity {
+  /// All reaction kinds of content. Repositories select positive reactions.
+  reactions('7', {EventKind.reaction}),
+
+  /// Generic reposts.
+  reposts('16', {EventKind.genericRepost}),
+
+  /// Text comments and vertical video candidates for video replies.
+  comments('comments', {EventKind.comment, EventKind.videoVertical});
+
+  const ProfileActivity(this._path, this._kinds);
+  final String _path;
+  final Set<int> _kinds;
+}
+
+/// A raw page, before local filtering or deduplication.
+class ProfileActivityPage {
+  /// Creates a page ordered by descending creation time and event id.
+  const ProfileActivityPage({required this.events, this.nextCursor})
+    : visibilityDenied = false;
+
+  /// An author-wide denial invalidates earlier pages, unlike an empty page.
+  const ProfileActivityPage.denied()
+    : events = const [],
+      nextCursor = null,
+      visibilityDenied = true;
+
+  /// Whether the author’s activity is unavailable publicly.
+  final bool visibilityDenied;
+
+  /// Events scoped to the requested author and activity.
+  final List<Event> events;
+
+  /// Opaque continuation within the same second, absent at the end.
+  final String? nextCursor;
+}
+
 /// HTTP client for the Funnelcake REST API.
 ///
 /// Funnelcake provides a ClickHouse-backed analytics API that offers
@@ -175,26 +213,28 @@ class FunnelcakeApiClient {
   /// therefore unchanged by retrying — which matters because callers await
   /// this inline (the login pre-fetch blocks the post-auth redirect on it),
   /// and a per-attempt bound would have multiplied that stall by
-  /// [maxGetAttempts]. The trade is that a request which burns the entire
+  /// [maxGetAttempts]. Domain-specific authoritative refusals may pass
+  /// `terminalStatusCodes` to [_retryRead] to bypass retries. The trade is
+  /// that a request which burns the entire
   /// budget in one attempt is not retried; the fast failures a flaky link
   /// actually produces — reset sockets, refused connections, 5xx — leave
   /// almost the whole budget intact and still get every attempt.
-  Future<http.Response> _get(Uri uri) => _retryRead(
+  Future<http.Response> _get(Uri uri) => _retryRead(uri, () => _sendGet(uri));
+
+  Future<http.Response> _sendGet(Uri uri) => _httpClient.get(
     uri,
-    () => _httpClient.get(
-      uri,
-      headers: {
-        'Accept': 'application/json',
-        ...buildDivineClientHeaders(appVersion: _appVersion),
-      },
-    ),
+    headers: {
+      'Accept': 'application/json',
+      ...buildDivineClientHeaders(appVersion: _appVersion),
+    },
   );
 
   /// Retries an idempotent read within one shared timeout budget.
   Future<http.Response> _retryRead(
     Uri uri,
-    Future<http.Response> Function() request,
-  ) async {
+    Future<http.Response> Function() request, {
+    Set<int> terminalStatusCodes = const {},
+  }) async {
     final elapsed = Stopwatch()..start();
     Duration remaining() => _timeout - elapsed.elapsed;
 
@@ -212,7 +252,8 @@ class FunnelcakeApiClient {
       try {
         final response = await request().timeout(remaining());
 
-        if (_canRetry(attempt, remaining()) &&
+        if (!terminalStatusCodes.contains(response.statusCode) &&
+            _canRetry(attempt, remaining()) &&
             _isRetryableStatus(response.statusCode)) {
           await _awaitRetryDelay(attempt, remaining());
           continue;
@@ -225,9 +266,12 @@ class FunnelcakeApiClient {
         if (e.duration != null) rethrow;
         if (!_canRetry(attempt, remaining())) rethrow;
         await _awaitRetryDelay(attempt, remaining());
+      } on FunnelcakeException {
+        // Domain or retirement errors (such as a retired account request) are
+        // terminal and must abort immediately rather than consume retry budget.
+        rethrow;
       } on Object {
-        // Nothing above constructs a FunnelcakeException, so any throw here
-        // is transport-level and worth another attempt.
+        // Any remaining throw is transport-level and worth another attempt.
         if (!_canRetry(attempt, remaining())) rethrow;
         await _awaitRetryDelay(attempt, remaining());
       }
@@ -339,7 +383,7 @@ class FunnelcakeApiClient {
   ///
   /// Mirrors the `unwrapListResponse<T>` helper in divine-web#277.
   static ({List<dynamic> items, bool? hasMore, String? nextCursor})
-  _unwrapListResponse(Object? decoded) {
+  _unwrapListResponse(Object? decoded, {bool requireValidPage = false}) {
     if (decoded is List) {
       return (items: decoded, hasMore: null, nextCursor: null);
     }
@@ -361,6 +405,9 @@ class FunnelcakeApiClient {
         }
         return (items: data, hasMore: hasMore, nextCursor: nextCursor);
       }
+    }
+    if (requireValidPage) {
+      throw const FunnelcakeException('Invalid video page response');
     }
     // Unrecognised shape — log so envelope regressions are visible, then
     // return empty so callers never throw.
@@ -436,6 +483,78 @@ class FunnelcakeApiClient {
   /// PR #4034's rollback semantics treat as a hard failure).
   Uri notificationsReadUri({required String pubkey}) =>
       Uri.parse('$_baseUrl/api/users/$pubkey/notifications/read');
+
+  static final _signatureHex = RegExp(r'^[0-9a-fA-F]{128}$');
+
+  /// Reads a single public profile page. A visibility denial is authoritative.
+  /// Make one bounded attempt so an unavailable index leaves time for the
+  /// repository's relay read. A cursor takes precedence over the time bound.
+  Future<ProfileActivityPage> getProfileActivity(
+    String pubkey,
+    ProfileActivity activity, {
+    required int limit,
+    int? until,
+    String? cursor,
+  }) async {
+    if (!isAvailable || isDisposed) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+    final uri =
+        Uri.parse(
+          '$_baseUrl/api/users/${Uri.encodeComponent(pubkey)}/activity/${activity._path}',
+        ).replace(
+          queryParameters: {
+            'limit': '$limit',
+            if (cursor != null)
+              'cursor': cursor
+            else if (until != null)
+              'until': '$until',
+          },
+        );
+    try {
+      const budget = Duration(seconds: 2);
+      final response = await _sendGet(
+        uri,
+      ).timeout(_timeout < budget ? _timeout : budget);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return const ProfileActivityPage.denied();
+      }
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Profile activity unavailable',
+          statusCode: response.statusCode,
+        );
+      }
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final rows = body['events'] as List<dynamic>;
+      final next = body['next_cursor'] as String?;
+      if (rows.length > limit ||
+          (next != null && (next.isEmpty || next == cursor || rows.isEmpty))) {
+        throw const FormatException();
+      }
+      final events = <Event>[];
+      for (final row in rows) {
+        final event = Event.fromJson(row as Map<String, dynamic>);
+        if (event.pubkey != pubkey ||
+            !activity._kinds.contains(event.kind) ||
+            !NostrHexUtils.isValidEventId(event.id) ||
+            !_signatureHex.hasMatch(event.sig) ||
+            event.createdAt < 0 ||
+            event.createdAt > 0xffffffff ||
+            (cursor == null && until != null && event.createdAt > until)) {
+          throw const FormatException();
+        }
+        events.add(event);
+      }
+      return ProfileActivityPage(events: events, nextCursor: next);
+    } on FunnelcakeException {
+      rethrow;
+    } on Object {
+      // Event.fromJson also rejects malformed fields with failed Dart casts.
+      throw const FunnelcakeException('Unable to read profile activity');
+    }
+  }
 
   /// Exact URL to bind in the activity request's NIP-98 signature.
   Uri get notificationActivityUri =>
@@ -513,7 +632,7 @@ class FunnelcakeApiClient {
   /// - [FunnelcakeNotFoundException] if the author is not found.
   /// - [FunnelcakeApiException] if the request fails with a non-success status.
   /// - [FunnelcakeTimeoutException] if the request times out.
-  /// - [FunnelcakeException] for other errors.
+  /// - [FunnelcakeException] for other errors, such as an answer with no list.
   Future<VideosByAuthorResponse> getVideosByAuthor({
     required String pubkey,
     int limit = 50,
@@ -546,12 +665,15 @@ class FunnelcakeApiClient {
       if (response.statusCode == 200) {
         final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
           jsonDecode(response.body),
+          // An empty page ends the author's list, so a bad answer must not pass
+          // for one.
+          requireValidPage: true,
         );
 
-        final videos = items
+        final rows = items
             .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
-            .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
             .toList();
+        final signedTimes = rows.map((v) => v.eventCreatedAt).nonNulls;
 
         // totalCount comes solely from the X-Total-Count response header.
         // It is null when the header is absent — the envelope pagination object
@@ -563,10 +685,16 @@ class FunnelcakeApiClient {
             : null;
 
         return VideosByAuthorResponse(
-          videos: videos,
+          videos: rows
+              .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
+              .toList(),
           totalCount: totalCount,
           nextOffset: _parseIntPageToken(nextCursor),
           hasMore: hasMore,
+          rowCount: rows.length,
+          oldestCreatedAt: signedTimes.isEmpty
+              ? null
+              : signedTimes.reduce(math.min),
         );
       } else if (response.statusCode == 404) {
         throw FunnelcakeNotFoundException(
@@ -586,6 +714,128 @@ class FunnelcakeApiClient {
       rethrow;
     } catch (e) {
       throw FunnelcakeException('Failed to fetch author videos: $e', cause: e);
+    }
+  }
+
+  /// Fetches the counters of every public video by [pubkey] in one request,
+  /// newest first.
+  ///
+  /// The response carries no media, so it stays small for creators with
+  /// hundreds of videos. Use [getVideosByAuthor] to show the videos.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if the pubkey is empty.
+  /// - [FunnelcakeNotFoundException] if the server has no such endpoint yet.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<UserVideoStatsResponse> getUserVideoStats({
+    required String pubkey,
+  }) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (pubkey.isEmpty) {
+      throw const FunnelcakeException('Pubkey cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/users/$pubkey/video-stats');
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        return UserVideoStatsResponse(
+          videos: (body['videos'] as List<dynamic>)
+              .map((v) => UserVideoStats.fromJson(v as Map<String, dynamic>))
+              .where((v) => v.id.isNotEmpty)
+              .toList(),
+          hasMore: body['has_more'] == true,
+        );
+      } else if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'User video stats',
+          url: uri.toString(),
+        );
+      } else {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch user video stats',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException(
+        'Failed to fetch user video stats: $e',
+        cause: e,
+      );
+    }
+  }
+
+  /// Fetches the videos [pubkey] pinned to their profile, in pin order.
+  ///
+  /// Returns the creator's pinned coordinates together with the videos that
+  /// resolve; a creator without a pin list gets two empty lists.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeNotFoundException] if the server does not serve the route.
+  /// - [FunnelcakeApiException] if the request fails with a non-success status.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<PinnedVideosResponse> getPinnedVideosByAuthor({
+    required String pubkey,
+  }) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (pubkey.isEmpty) {
+      throw const FunnelcakeException('Pubkey cannot be empty');
+    }
+
+    final uri = Uri.parse(
+      '$_baseUrl/api/users/$pubkey/pinned-videos',
+    ).replace(queryParameters: _videoQueryParameters({}));
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        final coordinates = (body['coordinates'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList();
+        final videos = (body['videos'] as List<dynamic>? ?? const [])
+            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+            .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
+            .toList();
+        return PinnedVideosResponse(coordinates: coordinates, videos: videos);
+      } else if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'Pinned videos',
+          url: uri.toString(),
+        );
+      } else {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch pinned videos',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to fetch pinned videos: $e', cause: e);
     }
   }
 
@@ -680,11 +930,16 @@ class FunnelcakeApiClient {
   /// drops malformed rows, so its length cannot distinguish "the source ran
   /// out" from "one row was unusable".
   ///
+  /// When [newCreatorsOnly] is true, the server returns only videos from
+  /// creators whose first video on Divine is at most 30 days old, at most
+  /// three per creator. That feed has no relay equivalent.
+  ///
   /// Throws the same exceptions as [getRecentVideos].
   Future<RecentVideosResponse> getRecentVideosPage({
     int limit = 50,
     int? before,
     String? cursor,
+    bool newCreatorsOnly = false,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -693,6 +948,7 @@ class FunnelcakeApiClient {
     final queryParams = _videoQueryParameters({
       'sort': 'published',
       'limit': limit.toString(),
+      if (newCreatorsOnly) 'creators': 'new',
     });
     if (before != null) {
       queryParams['before'] = before.toString();
@@ -713,14 +969,48 @@ class FunnelcakeApiClient {
           jsonDecode(response.body),
         );
 
+        final parsed = items
+            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+            .toList();
+        final playable = <VideoStats>[];
+        final rawVideoKeys = <String>{};
+        final rejectedRawVideos =
+            <({String id, String feedDedupKey, int? createdAt})>[];
+        int? newestRawPublication;
+        for (final stats in parsed) {
+          final video = stats.toVideoEvent();
+          if (video.id.isNotEmpty) {
+            rawVideoKeys.add(video.id.toLowerCase());
+          }
+          final dedupKey = video.feedDedupKey;
+          if (dedupKey.isNotEmpty) {
+            rawVideoKeys.add(dedupKey);
+          }
+          final publication = stats.publishedAt ?? stats.eventCreatedAt;
+          if (publication != null &&
+              (newestRawPublication == null ||
+                  publication > newestRawPublication)) {
+            newestRawPublication = publication;
+          }
+          if (stats.id.isNotEmpty && stats.videoUrl.isNotEmpty) {
+            playable.add(stats);
+          } else if (video.id.isNotEmpty || dedupKey.isNotEmpty) {
+            rejectedRawVideos.add((
+              id: video.id.toLowerCase(),
+              feedDedupKey: dedupKey,
+              createdAt: stats.eventCreatedAt ?? stats.publishedAt,
+            ));
+          }
+        }
+
         return RecentVideosResponse(
-          videos: items
-              .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
-              .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
-              .toList(),
+          videos: playable,
           serverItemCount: items.length,
           hasMore: hasMore,
           nextCursor: nextCursor,
+          rawVideoKeys: rawVideoKeys,
+          rejectedRawVideos: rejectedRawVideos,
+          newestRawPublication: newestRawPublication,
         );
       } else {
         throw FunnelcakeApiException(
@@ -1205,6 +1495,9 @@ class FunnelcakeApiClient {
   /// Larger holder sets are split by the repository before calling this API.
   /// JSON POST keeps full author chunks out of the request URL. The backend
   /// must support this route before callers ship; there is no GET fallback.
+  ///
+  /// Set [requireValidPage] when a malformed page must be distinguished
+  /// from a valid empty page, for example when computing catalog totals.
   Future<RecentVideosResponse> getVideosByAuthors({
     required List<String> authors,
     int limit = 50,
@@ -1212,6 +1505,7 @@ class FunnelcakeApiClient {
     int? before,
     String? cursor,
     String sort = 'recent',
+    bool requireValidPage = false,
   }) async {
     if (!isAvailable) throw const FunnelcakeNotConfiguredException();
     if (authors.isEmpty || authors.length > 200) {
@@ -1238,10 +1532,16 @@ class FunnelcakeApiClient {
       }
       final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
         jsonDecode(response.body),
+        requireValidPage: requireValidPage,
       );
       return RecentVideosResponse(
         videos: items
-            .map((item) => VideoStats.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => VideoStats.fromJson(
+                item as Map<String, dynamic>,
+                preferServerPublishedAt: sort == 'published',
+              ),
+            )
             .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
             .toList(),
         serverItemCount: items.length,
@@ -1253,7 +1553,10 @@ class FunnelcakeApiClient {
     } on FunnelcakeException {
       rethrow;
     } catch (error) {
-      throw FunnelcakeException('Failed to fetch videos by authors: $error');
+      throw FunnelcakeException(
+        'Failed to fetch videos by authors: $error',
+        cause: error,
+      );
     }
   }
 
@@ -1280,13 +1583,111 @@ class FunnelcakeApiClient {
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final holders = data['holders'] as List<dynamic>;
-      return holders.cast<String>();
+      // Copy eagerly: a lazy cast would throw a malformed holder at the
+      // caller's iteration, outside this method's error translation.
+      return List<String>.from(holders);
     } on TimeoutException {
       throw FunnelcakeTimeoutException(uri.toString());
     } on FunnelcakeException {
       rethrow;
     } catch (error) {
       throw FunnelcakeException('Failed to fetch badge holder preview: $error');
+    }
+  }
+
+  /// Fetches active and archived creators with server-side safety rules.
+  /// [cursor] is opaque; the client never interprets or increments it.
+  /// [requestHeaders] may authenticate this request's exact final GET URI.
+  /// It runs before each transport attempt, allowing account retirement checks.
+  /// [isCurrent] rejects retired work immediately before signing and dispatch.
+  /// Without authentication the server returns its safe public ranking.
+  Future<FollowSuggestionsPage> getFollowSuggestions({
+    required String pubkey,
+    int limit = 20,
+    String? cursor,
+    String contentSafety = 'default',
+    Future<Map<String, String>> Function(Uri)? requestHeaders,
+    bool Function()? isCurrent,
+  }) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(pubkey)) {
+      throw ArgumentError.value(pubkey, 'pubkey', 'Expected a full hex key');
+    }
+    final uri = Uri.parse('$_baseUrl/api/users/$pubkey/follow-suggestions')
+        .replace(
+          queryParameters: {
+            'limit': limit.clamp(1, 50).toString(),
+            'content_safety': contentSafety,
+            'policy_version': '2',
+            'cursor': ?cursor,
+          },
+        );
+    var active = true;
+    try {
+      // A policy refusal must invalidate every discovery surface immediately.
+      // Retrying here could hide it behind a later successful response.
+      final response = await _retryRead(
+        uri,
+        () async {
+          void requireCurrent() {
+            if (!active || _isDisposed || isCurrent?.call() == false) {
+              throw const FunnelcakeException(
+                'People suggestions request retired',
+              );
+            }
+          }
+
+          requireCurrent();
+          final Map<String, String>? headers;
+          try {
+            headers = await requestHeaders?.call(uri);
+          } finally {
+            requireCurrent();
+          }
+          return _httpClient.get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              ...buildDivineClientHeaders(appVersion: _appVersion),
+              ...?headers,
+            },
+          );
+        },
+        terminalStatusCodes: const {503},
+      );
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to load follow suggestions',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      // Any completed response without the current policy is a refusal,
+      // including a body that is not a JSON object.
+      Object? body;
+      try {
+        body = jsonDecode(response.body);
+      } on FormatException {
+        body = null;
+      }
+      if (body is! Map<String, dynamic> || body['policy_version'] != 2) {
+        throw FunnelcakeApiException(
+          message: 'Required people discovery policy unavailable',
+          statusCode: 503,
+          url: uri.toString(),
+        );
+      }
+      return FollowSuggestionsPage.fromJson(body);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (error) {
+      throw FunnelcakeException('Failed to load follow suggestions: $error');
+    } finally {
+      // A timed-out signer can still complete.
+      // Never dispatch that late request.
+      active = false;
     }
   }
 
@@ -1378,10 +1779,10 @@ class FunnelcakeApiClient {
   /// [pubkey] is the confirmed collaborator's public key (hex format).
   /// [limit] is the maximum number of videos to return
   /// (defaults to 50).
-  /// [before] is an optional Unix timestamp cursor for
-  /// pagination.
+  /// [offset] is how many of the server's rows to skip, newest first.
   ///
-  /// Returns a list of [VideoStats] objects.
+  /// Returns the page and the offset of the next one, which is null on the
+  /// last page. The offset counts rows left out here for a missing id or URL.
   ///
   /// Throws:
   /// - [FunnelcakeNotConfiguredException] if the API is
@@ -1390,10 +1791,10 @@ class FunnelcakeApiClient {
   /// - [FunnelcakeApiException] if the request fails.
   /// - [FunnelcakeTimeoutException] on timeout.
   /// - [FunnelcakeException] for other errors.
-  Future<List<VideoStats>> getCollabVideos({
+  Future<({List<VideoStats> videos, int? nextOffset})> getCollabVideos({
     required String pubkey,
     int limit = 50,
-    int? before,
+    int offset = 0,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -1403,10 +1804,10 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkey cannot be empty');
     }
 
-    final queryParams = _videoQueryParameters({'limit': limit.toString()});
-    if (before != null) {
-      queryParams['before'] = before.toString();
-    }
+    final queryParams = _videoQueryParameters({
+      'limit': limit.toString(),
+      if (offset > 0) 'offset': offset.toString(),
+    });
 
     final uri = Uri.parse(
       '$_baseUrl/api/users/$pubkey/collabs',
@@ -1416,14 +1817,19 @@ class FunnelcakeApiClient {
       final response = await _get(uri);
 
       if (response.statusCode == 200) {
-        final (:items, hasMore: _, nextCursor: _) = _unwrapListResponse(
+        final (:items, :hasMore, nextCursor: _) = _unwrapListResponse(
           jsonDecode(response.body),
         );
 
-        return items
-            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
-            .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
-            .toList();
+        return (
+          videos: items
+              .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+              .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
+              .toList(),
+          nextOffset: hasMore ?? items.length >= limit
+              ? offset + items.length
+              : null,
+        );
       } else if (response.statusCode == 404) {
         throw FunnelcakeNotFoundException(
           resource: 'Collab videos',
@@ -1574,24 +1980,23 @@ class FunnelcakeApiClient {
     }
   }
 
-  /// Fetches videos by hashtag, sorted by trending score.
+  /// Fetches a ranked hashtag page with its opaque continuation cursor.
   ///
-  /// [hashtag] is the hashtag to filter by (without `#` prefix).
-  /// [limit] is the maximum number of videos to return (defaults to 50).
-  /// [before] is an optional Unix timestamp cursor for pagination.
-  ///
-  /// Returns a list of [VideoStats] objects sorted by trending score.
+  /// [cursor] is the previous page's `nextCursor`; omit it for the first page.
+  /// A null `nextCursor` means there is no next page. The cursor comes from
+  /// Funnelcake and survives client-side row filtering.
   ///
   /// Throws:
   /// - [FunnelcakeNotConfiguredException] if the API is not configured.
-  /// - [FunnelcakeException] if the hashtag is empty.
-  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeException] if [hashtag] is empty or just `#`.
+  /// - [FunnelcakeApiException] if the server returns a non-200 status.
   /// - [FunnelcakeTimeoutException] if the request times out.
   /// - [FunnelcakeException] for other errors.
-  Future<List<VideoStats>> getVideosByHashtag({
+  Future<({List<VideoStats> videos, String? nextCursor})>
+  getVideosByHashtagPage({
     required String hashtag,
     int limit = 50,
-    int? before,
+    String? cursor,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -1606,27 +2011,29 @@ class FunnelcakeApiClient {
       'tag': normalizedTag,
       'sort': 'trending',
       'limit': limit.toString(),
+      'cursor': ?cursor,
     });
-    if (before != null) {
-      queryParams['before'] = before.toString();
-    }
 
     final uri = Uri.parse(
-      '$_baseUrl/api/videos',
+      '$_baseUrl/api/v2/videos',
     ).replace(queryParameters: queryParams);
 
     try {
       final response = await _get(uri);
 
       if (response.statusCode == 200) {
-        final (:items, hasMore: _, nextCursor: _) = _unwrapListResponse(
+        final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
           jsonDecode(response.body),
         );
 
-        return items
+        final videos = items
             .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
             .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
             .toList();
+        return (
+          videos: videos,
+          nextCursor: hasMore == false ? null : nextCursor,
+        );
       } else {
         throw FunnelcakeApiException(
           message: 'Failed to fetch videos by hashtag',
@@ -2346,6 +2753,103 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches the ranked public badge gallery and video previews in one read.
+  Future<List<IndexedBadgeCard>> getBadgeDiscovery() async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    final uri = Uri.parse(
+      '$_baseUrl/api/badges/discovery?limit=$badgeDiscoveryPageLimit',
+    );
+    late http.Response response;
+    try {
+      response = await _sendGet(uri).timeout(_timeout);
+    } on TimeoutException catch (_, stackTrace) {
+      Error.throwWithStackTrace(
+        FunnelcakeTimeoutException(uri.toString()),
+        stackTrace,
+      );
+    } on FunnelcakeException {
+      rethrow;
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        FunnelcakeException('Failed to fetch badge discovery', cause: error),
+        stackTrace,
+      );
+    }
+    if (response.statusCode != 200) {
+      throw FunnelcakeApiException(
+        message: 'Badge discovery unavailable',
+        statusCode: response.statusCode,
+        url: uri.toString(),
+      );
+    }
+    try {
+      return parseBadgeDiscoveryResponse(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        FunnelcakeException('Invalid badge discovery response', cause: error),
+        stackTrace,
+      );
+    }
+  }
+
+  /// Badges [pubkey] accepted onto their profile, newest award first.
+  ///
+  /// A badge awarded more than once comes back once per award, and an award
+  /// may be signed by someone other than the badge's creator. A malformed
+  /// entry is skipped with a warning. Throws a [FunnelcakeException] on an
+  /// HTTP failure or a malformed response.
+  Future<List<UserBadge>> getUserBadges(String pubkey) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    final uri = Uri.parse(
+      '$_baseUrl/api/users/${Uri.encodeComponent(pubkey)}/badges',
+    );
+    try {
+      final response = await _get(uri);
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch user badges',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final entries = data['badges'] as List<dynamic>;
+      final badges = [for (final badge in entries) ?_userBadgeOrNull(badge)];
+      final dropped = entries.length - badges.length;
+      if (dropped > 0) {
+        // Dropping every entry would otherwise look like no badges at all.
+        warningLogger(
+          'Dropped $dropped of ${entries.length} user badges as malformed',
+        );
+      }
+      return badges;
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (error) {
+      throw FunnelcakeException(
+        'Failed to fetch user badges: $error',
+        cause: error,
+      );
+    }
+  }
+
+  /// One entry of a user's badges, or null when it is malformed.
+  ///
+  /// A bad entry is dropped rather than failing the whole list: callers also
+  /// read badges from relays, which fill in whatever is dropped here.
+  static UserBadge? _userBadgeOrNull(Object? badge) {
+    if (badge is! Map<String, dynamic>) return null;
+    try {
+      return UserBadge.fromJson(badge);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Fetches a page of raw badge definition events published by [issuer].
   ///
   /// [limit] is the page size (the API accepts 1 through 100). [cursor] is
@@ -2456,6 +2960,109 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches the Nostr event of any kind with [eventId].
+  ///
+  /// Returns null when the server has no visible event with that id, which
+  /// includes one that was deleted or that moderation hides, and a version of
+  /// a video that an edit has replaced (see [getVideoRevisions]).
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<Event?> getEvent(String eventId) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (eventId.isEmpty) {
+      throw const FunnelcakeException('Event ID cannot be empty');
+    }
+
+    final uri = Uri.parse(
+      '$_baseUrl/api/event/${Uri.encodeComponent(eventId)}',
+    );
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 404) return null;
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch event',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic> || data['id'] != eventId) {
+        throw const FunnelcakeException('Malformed event response');
+      }
+      return Event.fromJson(data);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to fetch event: $e', cause: e);
+    }
+  }
+
+  /// Fetches the event ids of every version of the video [eventId] belongs to,
+  /// oldest first. Editing a video gives it a new event id.
+  ///
+  /// Returns an empty list when [eventId] is not a video the server knows. A
+  /// listed version may be deleted or hidden: only [getEvent] can tell.
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<List<String>> getVideoRevisions(String eventId) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (eventId.isEmpty) {
+      throw const FunnelcakeException('Event ID cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/videos/revisions/bulk');
+
+    try {
+      final response = await _post(
+        uri,
+        body: {
+          'event_ids': [eventId],
+        },
+      );
+
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch video revisions',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      return switch (jsonDecode(response.body)) {
+        {'revisions': final Map<String, dynamic> revisions} =>
+          switch (revisions[eventId]) {
+            null => const [],
+            final List<dynamic> ids => ids.cast<String>().toList(),
+            _ => throw const FunnelcakeException(
+              'Malformed video revisions response',
+            ),
+          },
+        _ => throw const FunnelcakeException(
+          'Malformed video revisions response',
+        ),
+      };
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException(
+        'Failed to fetch video revisions: $e',
+        cause: e,
+      );
+    }
+  }
+
   /// Fetches paginated comments for a specific video.
   ///
   /// [videoId] accepts either a video event ID or a d-tag supported by
@@ -2469,6 +3076,7 @@ class FunnelcakeApiClient {
     int limit = 25,
     int offset = 0,
     String? cacheBustToken,
+    bool includeVotes = true,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -2489,6 +3097,7 @@ class FunnelcakeApiClient {
         'sort': sort,
         'limit': limit.toString(),
         'offset': offset.toString(),
+        if (includeVotes) 'include': 'votes',
         if (cacheBustToken != null && cacheBustToken.isNotEmpty)
           '_cb': cacheBustToken,
       },
@@ -2515,6 +3124,55 @@ class FunnelcakeApiClient {
       rethrow;
     } catch (e) {
       throw FunnelcakeException('Failed to fetch video comments: $e');
+    }
+  }
+
+  /// Exact URL to sign for the NIP-98 owner profile-version check.
+  Uri currentProfileVersionUri({required String pubkey}) =>
+      Uri.parse('$_baseUrl/api/users/$pubkey/profile-version');
+
+  /// Returns the current Kind 0 ID agreed on by Funnelcake's replicas.
+  ///
+  /// A missing profile or unavailable version check cannot confirm a
+  /// candidate event. Transient refusals are left to the caller's save retry.
+  Future<String?> getCurrentProfileVersion({
+    required String pubkey,
+    required String authorization,
+  }) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    final uri = currentProfileVersionUri(pubkey: pubkey);
+    try {
+      final response = await _httpClient
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': authorization,
+              ...buildDivineClientHeaders(appVersion: _appVersion),
+            },
+          )
+          .timeout(_timeout);
+      if (response.statusCode == 404) return null;
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to confirm the current Kind 0',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final json = jsonDecode(response.body);
+      if (json case {
+        'event_id': final String id,
+      } when RegExp(r'^[0-9a-f]{64}$').hasMatch(id)) {
+        return id;
+      }
+      throw const FunnelcakeException('Invalid profile version response');
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on http.ClientException {
+      throw const FunnelcakeException('Profile version request failed');
+    } on FormatException {
+      throw const FunnelcakeException('Invalid profile version response');
     }
   }
 
@@ -2725,61 +3383,432 @@ class FunnelcakeApiClient {
     }
   }
 
-  /// Fetches the sounds being adopted right now, the most trending first,
-  /// each with its [SoundStats.usageCount].
+  /// Searches published sounds for [query], best match first, each with its
+  /// [SoundStats.usageCount].
   ///
-  /// Trending weighs recent reuse, so a sound climbs as people start using
-  /// it rather than by its lifetime total.
+  /// The server matches titles, tags, creators and descriptions despite
+  /// typos and partial words, and ranks by how well a sound matches, then by
+  /// its use, trend, age and creator, with Divine's own sounds first among
+  /// equal matches.
   ///
-  /// [limit] is the maximum number of results; the server caps it at 100.
-  /// [offset] skips that many of the ranking, for the pages after the first.
+  /// [kind] narrows the search to music or to effects as the server's audio
+  /// analysis classified them; `null` searches every sound. [authors] narrows
+  /// it to sounds by those creators, given as hex pubkeys; empty searches
+  /// every creator's. [SoundListSort.recent] orders equally good matches
+  /// newest first, ahead of Divine's own, the best matches still leading;
+  /// [SoundListSort.trending] and `null` keep the server's blended rank.
+  /// [limit] is the
+  /// most sounds a page holds; the server takes 1 to 100. [cursor] is the
+  /// [SoundSearchResponse.nextCursor] of the page before. A page can hold
+  /// fewer sounds than [limit], none even, and still not be the last; follow
+  /// [SoundSearchResponse.nextCursor] until it is `null`.
   ///
   /// Throws:
+  /// - [ArgumentError] if [authors] holds more than [maxSoundListAuthors].
   /// - [FunnelcakeNotConfiguredException] if the API is not configured.
-  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeException] if [query] is blank, since the endpoint lists
+  ///   sounds instead of searching without one.
+  /// - [FunnelcakeApiException] if the request fails; status 503 when the
+  ///   server's sound search is unavailable.
   /// - [FunnelcakeTimeoutException] if the request times out.
-  /// - [FunnelcakeException] for other errors.
-  Future<List<SoundStats>> getTrendingSounds({
+  /// - [FunnelcakeException] for other errors, a malformed answer included.
+  Future<SoundSearchResponse> searchSounds({
+    required String query,
+    SoundKind? kind,
+    List<String> authors = const [],
+    SoundListSort? sort,
     int limit = 50,
-    int offset = 0,
+    String? cursor,
   }) async {
+    if (authors.length > maxSoundListAuthors) {
+      throw ArgumentError.value(
+        authors.length,
+        'authors',
+        'At most $maxSoundListAuthors creators',
+      );
+    }
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
     }
 
-    final uri = Uri.parse('$_baseUrl/api/sounds').replace(
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      throw const FunnelcakeException('Search query cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/v2/search/sounds').replace(
       queryParameters: {
-        'sort': 'trending',
+        'q': trimmed,
+        if (kind != null) 'kind': _soundKindParameter(kind),
+        if (authors.isNotEmpty) 'authors': authors.join(','),
+        if (sort != null) 'sort': sort.name,
         'limit': limit.toString(),
-        if (offset > 0) 'offset': offset.toString(),
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
       },
     );
 
     try {
       final response = await _get(uri);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as List<dynamic>;
-        return data
-            .whereType<Map<String, dynamic>>()
-            .map(SoundStats.fromJson)
-            .toList();
-      } else {
+      if (response.statusCode != 200) {
         throw FunnelcakeApiException(
-          message: 'Failed to fetch trending sounds',
+          message: 'Failed to search sounds',
           statusCode: response.statusCode,
           url: uri.toString(),
         );
       }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw const FormatException('Malformed sound search response');
+      }
+      return SoundSearchResponse.fromJson(data);
     } on TimeoutException {
       throw FunnelcakeTimeoutException(uri.toString());
     } on FunnelcakeException {
       rethrow;
     } catch (e) {
-      throw FunnelcakeException(
-        'Failed to fetch trending sounds: $e',
-        cause: e,
+      throw FunnelcakeException('Failed to search sounds: $e', cause: e);
+    }
+  }
+
+  /// Most creators one [listSounds] call can narrow its list to.
+  static const maxSoundListAuthors = 100;
+
+  /// Lists published sounds without a search query, from the server's sound
+  /// index, each with its [SoundStats.usageCount].
+  ///
+  /// The list leaves out sounds the server's audio analysis found to be only
+  /// someone talking, sounds it found silent, and sounds whose file is gone.
+  ///
+  /// [sort] orders it newest first or by trending score. [authors] narrows it
+  /// to sounds by those creators, given as hex pubkeys; empty lists every
+  /// creator's. [kind] narrows it to music or to effects as the analysis
+  /// classified them; `null` lists every kind. [cursor] is the
+  /// [SoundSearchResponse.nextCursor] of the page before. A page can hold
+  /// fewer sounds than [limit], none even, and still not be the last.
+  ///
+  /// Throws:
+  /// - [ArgumentError] if [authors] holds more than [maxSoundListAuthors].
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeApiException] if the request fails; status 503 when the
+  ///   server's sound index is unavailable.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors, a malformed answer included.
+  Future<SoundSearchResponse> listSounds({
+    SoundListSort sort = SoundListSort.recent,
+    List<String> authors = const [],
+    SoundKind? kind,
+    int limit = 50,
+    String? cursor,
+  }) async {
+    if (authors.length > maxSoundListAuthors) {
+      throw ArgumentError.value(
+        authors.length,
+        'authors',
+        'At most $maxSoundListAuthors creators',
       );
+    }
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/v2/search/sounds').replace(
+      queryParameters: {
+        'sort': sort.name,
+        if (authors.isNotEmpty) 'authors': authors.join(','),
+        if (kind != null) 'kind': _soundKindParameter(kind),
+        'limit': limit.toString(),
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+      },
+    );
+
+    try {
+      final response = await _get(uri);
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to list sounds',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw const FormatException('Malformed sound list response');
+      }
+      return SoundSearchResponse.fromJson(data);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to list sounds: $e', cause: e);
+    }
+  }
+
+  /// The `kind` parameter of the sound index for [kind].
+  static String _soundKindParameter(SoundKind kind) => switch (kind) {
+    SoundKind.music => 'music',
+    SoundKind.effect => 'sfx',
+  };
+
+  /// Most lists one [searchLists] page holds, the server's limit.
+  static const maxListSearchLimit = 100;
+
+  /// Most hydrated items one [getListItemDetails] page holds, matching
+  /// Funnelcake's `MAX_LIST_ITEM_DETAILS_BATCH`.
+  static const maxListItemDetailsLimit = 25;
+
+  /// Searches public NIP-51 lists by [query] against their title and
+  /// description, from the server's list index.
+  ///
+  /// Every word of [query] must match. Cards come best match first: exact
+  /// titles, then title prefixes, then other title matches, then by loops and
+  /// members. Deleted lists, moderation sets and the empty default video list
+  /// are left out; the index refreshes every 30 minutes, so a list published
+  /// since may be missing. [kind] narrows the search to one list kind; `null`
+  /// searches both. [cursor] is the [ListSearchResponse.nextCursor] of the
+  /// page before.
+  ///
+  /// Throws:
+  /// - [ArgumentError] if [limit] is not between 1 and [maxListSearchLimit].
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if [query] is blank.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors, a malformed answer included.
+  Future<ListSearchResponse> searchLists({
+    required String query,
+    PublicListKind? kind,
+    int limit = 25,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > maxListSearchLimit) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'Must be between 1 and $maxListSearchLimit',
+      );
+    }
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      throw const FunnelcakeException('Search query cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/v2/search/lists').replace(
+      queryParameters: {
+        'q': trimmed,
+        if (kind != null) 'kind': kind.value.toString(),
+        'limit': limit.toString(),
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+      },
+    );
+    return _getListPage(uri, action: 'search lists');
+  }
+
+  /// Public NIP-51 lists of [kind], most recently updated first unless
+  /// [sort] says otherwise, from the server's list index, for browsing
+  /// without a search term.
+  ///
+  /// Leaves out what [searchLists] leaves out, plus empty lists and
+  /// direct-message bookkeeping sets; a people list appears only when its
+  /// owner has posted a video. The index refreshes every 30 minutes. [cursor]
+  /// is the [ListSearchResponse.nextCursor] of the page before.
+  ///
+  /// [series] keeps only video series or leaves them out; it applies to
+  /// [PublicListKind.videos] only. A server from before series discovery
+  /// ignores it, so callers check [PublicListCard.isSeries] themselves.
+  ///
+  /// [sort] picks the order, [PublicListSort.recent] when omitted. A server
+  /// from before list sorting ignores it and returns that order anyway.
+  ///
+  /// [client] keeps only the lists whose latest revision names that app in
+  /// its `client` tag; omitted, lists from every app come back. A server
+  /// from before this filter ignores it.
+  ///
+  /// Throws:
+  /// - [ArgumentError] if [limit] is not between 1 and [maxListSearchLimit],
+  ///   or [series] is given for [PublicListKind.people].
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors, a malformed answer included.
+  Future<ListSearchResponse> discoverLists({
+    required PublicListKind kind,
+    int limit = 25,
+    String? cursor,
+    PublicListSeriesFilter? series,
+    PublicListSort? sort,
+    PublicListClientFilter? client,
+  }) async {
+    if (limit < 1 || limit > maxListSearchLimit) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'Must be between 1 and $maxListSearchLimit',
+      );
+    }
+    if (series != null && kind != PublicListKind.videos) {
+      throw ArgumentError.value(
+        series,
+        'series',
+        'Only video lists can be series',
+      );
+    }
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/v2/lists/discover').replace(
+      queryParameters: {
+        'kind': kind.value.toString(),
+        'limit': limit.toString(),
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+        'series': ?series?.value,
+        'sort': ?sort?.value,
+        'client': ?client?.value,
+      },
+    );
+    return _getListPage(uri, action: 'discover lists');
+  }
+
+  /// Fetches hydrated video items for a public NIP-51 list from
+  /// `GET /api/v2/lists/{pubkey}/{d_tag}/items?include=details`.
+  ///
+  /// Throws:
+  /// - [ArgumentError] if [limit] is not between 1 and
+  ///   [maxListItemDetailsLimit].
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if the list coordinates are invalid or parsing
+  ///   fails.
+  /// - [FunnelcakeNotFoundException] if the list does not exist or is hidden.
+  /// - [FunnelcakeApiException] if the request fails with another HTTP error.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  Future<ListItemDetailsResponse> getListItemDetails({
+    required String pubkey,
+    required String dTag,
+    PublicListKind? kind,
+    int limit = maxListItemDetailsLimit,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > maxListItemDetailsLimit) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'Must be between 1 and $maxListItemDetailsLimit',
+      );
+    }
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final normalizedPubkey = pubkey.trim().toLowerCase();
+    if (!NostrHexUtils.isValidPubkey(normalizedPubkey) ||
+        dTag.trim().isEmpty ||
+        dTag == '.' ||
+        dTag == '..') {
+      throw const FunnelcakeException(
+        'List coordinates require a hex pubkey and a valid d-tag',
+      );
+    }
+
+    final uri =
+        Uri.parse(
+          '$_baseUrl/api/v2/lists/${Uri.encodeComponent(normalizedPubkey)}'
+          '/${Uri.encodeComponent(dTag)}/items',
+        ).replace(
+          queryParameters: _videoQueryParameters({
+            'include': 'details',
+            'limit': limit.toString(),
+            if (kind != null) 'kind': kind.value.toString(),
+            if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+          }),
+        );
+
+    try {
+      final response = await _get(uri);
+      if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'List',
+          url: uri.toString(),
+        );
+      }
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to get list items',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic> || data['data'] is! List) {
+        throw const FormatException('Malformed list items response');
+      }
+      final (:items, :hasMore, :nextCursor) = _unwrapListResponse(data);
+      final normalizedNextCursor = nextCursor != null && nextCursor.isNotEmpty
+          ? nextCursor
+          : null;
+      final videos = <VideoStats>[];
+      for (final item in items) {
+        if (item is! Map<String, dynamic>) continue;
+        try {
+          final stats = VideoStats.fromJson(item);
+          if (stats.id.isNotEmpty && stats.videoUrl.isNotEmpty) {
+            videos.add(stats);
+          }
+        } on FormatException {
+          continue;
+          // Malformed external JSON can fail typed casts on a single row.
+          // ignore: avoid_catching_errors
+        } on TypeError {
+          continue;
+        }
+      }
+      return ListItemDetailsResponse(
+        videos: videos,
+        nextCursor: normalizedNextCursor,
+        hasMore: hasMore ?? normalizedNextCursor != null,
+      );
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to get list items: $e', cause: e);
+    }
+  }
+
+  /// One page of list cards at [uri]; [action] names the call in errors.
+  Future<ListSearchResponse> _getListPage(
+    Uri uri, {
+    required String action,
+  }) async {
+    try {
+      final response = await _get(uri);
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to $action',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw FormatException('Malformed answer to $action');
+      }
+      return ListSearchResponse.fromJson(data);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to $action: $e', cause: e);
     }
   }
 
@@ -3050,6 +4079,7 @@ class FunnelcakeApiClient {
     String? category,
     String? cursor,
     String? seed,
+    String? seedVideoId,
     List<String> preferredLanguages = const [],
     String? viewerCountry,
   }) async {
@@ -3074,6 +4104,9 @@ class FunnelcakeApiClient {
     if (seed != null && seed.isNotEmpty) {
       queryParams['seed'] = seed;
     }
+    if (seedVideoId != null && seedVideoId.isNotEmpty) {
+      queryParams['seed_video_id'] = seedVideoId;
+    }
     _addViewerPreferenceQueryParameters(
       queryParams,
       preferredLanguages: preferredLanguages,
@@ -3085,7 +4118,16 @@ class FunnelcakeApiClient {
     ).replace(queryParameters: queryParams);
 
     try {
-      final response = await _get(uri);
+      final response = await _retryRead(
+        uri,
+        () => _sendGet(uri),
+        // Funnelcake's recommendations handler spends up to ~11s of internal
+        // budget before returning 500 when its fallback pool times out.
+        // Retrying 500 inside a 15s total budget leaves too little time for a
+        // second attempt to finish, turning an 8-11s 500 into a 15s timeout
+        // and doubling backend load instead of letting the caller fall back.
+        terminalStatusCodes: const {500},
+      );
 
       if (response.statusCode == 200) {
         final raw = jsonDecode(response.body) as Map<String, dynamic>;
@@ -3138,23 +4180,34 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Maximum number of pubkeys accepted by `POST /api/users/bulk` per request.
+  static const maxProfilesPerBulkRequest = 100;
+
+  static const _maxConcurrentBulkProfileChunks = 4;
+
   /// Fetches multiple user profiles in bulk.
   ///
-  /// [pubkeys] is the list of public keys to fetch.
+  /// [pubkeys] is the list of public keys to fetch. Duplicate pubkeys are
+  /// collapsed while preserving order, and lists larger than
+  /// [maxProfilesPerBulkRequest] are split into requests of at most
+  /// [maxProfilesPerBulkRequest] pubkeys and merged. The requests run a few at
+  /// a time, and if any of them fails the whole call throws and discards the
+  /// profiles the others returned.
   ///
   /// Returns a [BulkProfilesResponse] with a map of pubkey to
   /// [UserProfileResult]. Users that exist but have no Kind 0 profile are
   /// included as [UserProfileNotPublished] entries, and an account the server
   /// reports as erased as a [UserProfileVanished] one. A pubkey the server
   /// omits entirely — which includes an account with a vanish request still
-  /// pending — is simply absent from the map.
+  /// pending — is simply absent from the map, and a row for a pubkey that was
+  /// not requested is dropped.
   ///
   /// Throws:
   /// - [FunnelcakeNotConfiguredException] if the API is not
   ///   configured.
   /// - [FunnelcakeException] if pubkeys list is empty.
-  /// - [FunnelcakeApiException] if the request fails.
-  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeApiException] if any request fails.
+  /// - [FunnelcakeTimeoutException] if any request times out.
   /// - [FunnelcakeException] for other errors.
   Future<BulkProfilesResponse> getBulkProfiles(List<String> pubkeys) async {
     if (!isAvailable) {
@@ -3165,6 +4218,51 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkeys list cannot be empty');
     }
 
+    final uniquePubkeys = pubkeys
+        .map((pubkey) => pubkey.toLowerCase())
+        .toSet()
+        .toList(growable: false);
+    if (uniquePubkeys.length <= maxProfilesPerBulkRequest) {
+      return _getBulkProfilesChunk(uniquePubkeys);
+    }
+
+    final chunks = <List<String>>[
+      for (
+        var start = 0;
+        start < uniquePubkeys.length;
+        start += maxProfilesPerBulkRequest
+      )
+        uniquePubkeys.sublist(
+          start,
+          math.min(start + maxProfilesPerBulkRequest, uniquePubkeys.length),
+        ),
+    ];
+
+    final merged = <String, UserProfileResult>{};
+    for (
+      var waveStart = 0;
+      waveStart < chunks.length;
+      waveStart += _maxConcurrentBulkProfileChunks
+    ) {
+      final waveEnd = math.min(
+        waveStart + _maxConcurrentBulkProfileChunks,
+        chunks.length,
+      );
+      final waveResponses = await Future.wait([
+        for (var i = waveStart; i < waveEnd; i++)
+          _getBulkProfilesChunk(chunks[i]),
+      ]);
+      for (final response in waveResponses) {
+        merged.addAll(response.profiles);
+      }
+    }
+
+    return BulkProfilesResponse(profiles: merged);
+  }
+
+  Future<BulkProfilesResponse> _getBulkProfilesChunk(
+    List<String> pubkeys,
+  ) async {
     final uri = Uri.parse('$_baseUrl/api/users/bulk');
 
     try {
@@ -3173,12 +4271,16 @@ class FunnelcakeApiClient {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final usersData = data['users'] as List<dynamic>? ?? [];
+        // A row for a pubkey this request did not ask for is dropped, so it
+        // cannot overwrite the row another chunk returned for that pubkey.
+        final requested = pubkeys.toSet();
 
         final result = <String, UserProfileResult>{};
         for (final user in usersData) {
           if (user is Map<String, dynamic>) {
             final pubkey = user['pubkey']?.toString();
             if (pubkey == null || pubkey.isEmpty) continue;
+            if (!requested.contains(pubkey)) continue;
 
             final profileJson = user['profile'] as Map<String, dynamic>?;
             final socialJson = user['social'] as Map<String, dynamic>?;
@@ -3245,8 +4347,11 @@ class FunnelcakeApiClient {
     }
   }
 
-  /// The most event ids one `POST /api/videos/bulk` takes, the server's limit.
+  /// The most event IDs or coordinates one `POST /api/videos/bulk` takes.
   static const maxVideosPerBulkRequest = 100;
+
+  /// The server's UTF-8 byte limit for a bulk video coordinate's d-tag.
+  static const maxVideoCoordinateDTagBytes = 4096;
 
   /// Fetches the video rows for [eventIds] in one request, including each
   /// row's archive verdict (`verified_archive` and
@@ -3273,10 +4378,41 @@ class FunnelcakeApiClient {
       );
     }
 
+    return _getBulkVideos({'event_ids': eventIds});
+  }
+
+  /// Resolves up to [maxVideosPerBulkRequest] exact video coordinates to
+  /// their current visible revisions, including engagement counts.
+  /// Coordinates the server cannot resolve are omitted from the result.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if [addresses] is empty or longer than
+  ///   [maxVideosPerBulkRequest], or for other errors.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  Future<List<VideoStats>> getVideosByCoordinates(List<AId> addresses) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    if (addresses.isEmpty || addresses.length > maxVideosPerBulkRequest) {
+      throw const FunnelcakeException('Invalid bulk video coordinate count');
+    }
+    return _getBulkVideos({
+      'coordinates': [
+        for (final address in addresses)
+          {
+            'kind': address.kind,
+            'pubkey': address.pubkey,
+            'd_tag': address.dTag,
+          },
+      ],
+    });
+  }
+
+  Future<List<VideoStats>> _getBulkVideos(Map<String, dynamic> body) async {
     final uri = Uri.parse('$_baseUrl/api/videos/bulk');
 
     try {
-      final response = await _post(uri, body: {'event_ids': eventIds});
+      final response = await _post(uri, body: body);
       if (response.statusCode != 200) {
         throw FunnelcakeApiException(
           message: 'Failed to fetch videos in bulk',

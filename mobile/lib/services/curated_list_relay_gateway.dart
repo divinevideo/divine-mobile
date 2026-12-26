@@ -103,22 +103,50 @@ class CuratedListRelayGateway {
     );
   }
 
-  /// Fetches a complete source before an existing owned list is replaced.
+  /// Reads the current version of an owned list before it is replaced.
+  ///
+  /// The read is complete only when every relay answered: a replacement built
+  /// on a read that missed a relay deletes whatever only that relay held
+  /// (#11317). The snapshot carries the newest version, or no event when no
+  /// relay holds one; a failed read, or [cancelled] completing first, is
+  /// incomplete and carries none.
+  ///
+  /// [timeout] bounds each of up to two reads, so a call can take twice as
+  /// long. Throws [ArgumentError] when [listId] is empty or [ownerPubkey] is
+  /// not lowercase hex.
   Future<CuratedListRelaySnapshot> readOwnedListForMutation(
     String ownerPubkey,
     String listId, {
     required Duration timeout,
     required Future<void> cancelled,
-  }) =>
-      CuratedListRelaySnapshotReader(nostrClient: _nostrService)
-          .readForMutation(
-            ownerPubkey: ownerPubkey,
-            listId: listId,
-            timeout: timeout,
-            cancelled: cancelled,
-          );
+  }) async {
+    final read = await Future.any<CurrentVersionRead?>([
+      _nostrService.readCurrentVersion(
+        kind: 30005,
+        pubkey: ownerPubkey,
+        dTag: listId,
+        timeout: timeout,
+      ),
+      cancelled.then((_) => null),
+    ]);
+    return switch (read) {
+      CurrentVersionFound(:final event) => CuratedListRelaySnapshot(
+        events: [event],
+        completedNormally: true,
+      ),
+      CurrentVersionAbsent() => CuratedListRelaySnapshot(
+        events: const [],
+        completedNormally: true,
+      ),
+      CurrentVersionFailed() || null => CuratedListRelaySnapshot(
+        events: const [],
+        completedNormally: false,
+      ),
+    };
+  }
 
-  /// NIP-44 encrypts [list]'s item tags to their owner.
+  /// NIP-44 encrypts [list]'s sealed tags to their owner: its videos and the
+  /// preserved tags it keeps private.
   ///
   /// Encrypting to our own pubkey is what makes a list readable on our other
   /// devices and opaque to everyone else, including the relay storing it.
@@ -179,7 +207,7 @@ class CuratedListRelayGateway {
   }
 
   String _privateItemPlaintext(CuratedList list) {
-    return jsonEncode(CuratedListConverter.toItemTags(list));
+    return jsonEncode(CuratedListConverter.toSealedTags(list));
   }
 
   bool privateItemPayloadFits(CuratedList list) =>
@@ -444,173 +472,6 @@ class CuratedListRelayGateway {
         0;
   }
 
-  /// Fetch public lists from any user that contain a specific video
-  /// Uses Nostr #e filter to find kind 30005 events referencing the video
-  /// Returns list of CuratedList objects (progressive loading via stream version)
-  Future<List<CuratedList>> fetchPublicListsContainingVideo(
-    String videoEventId,
-  ) async {
-    Log.info(
-      '📋 Fetching public lists containing video: $videoEventId',
-      name: 'CuratedListRelayGateway',
-      category: LogCategory.system,
-    );
-
-    StreamSubscription<Event>? relaySubscription;
-    Timer? timeoutTimer;
-    try {
-      final completer = Completer<void>();
-      final receivedEvents = <Event>[];
-
-      // Build filter for lists containing this video
-      final filter = Filter(
-        kinds: [30005], // NIP-51 curated lists
-        e: [videoEventId], // Lists that reference this video event
-        limit: 50,
-      );
-
-      // Subscribe to matching events
-      final subscription = _nostrService.subscribe(
-        [filter],
-        closeOnEose: true,
-      );
-
-      // Set a timeout for the subscription
-      timeoutTimer = Timer(const Duration(seconds: 10), () {
-        Log.debug(
-          'Public lists containing video fetch timeout, processing received events',
-          name: 'CuratedListRelayGateway',
-          category: LogCategory.system,
-        );
-        if (!completer.isCompleted) {
-          final subscription = relaySubscription;
-          relaySubscription = null;
-          unawaited(subscription?.cancel());
-          completer.complete();
-        }
-      });
-
-      relaySubscription = subscription.listen(
-        (event) {
-          receivedEvents.add(event);
-          Log.debug(
-            'Received public list containing video: ${event.id}',
-            name: 'CuratedListRelayGateway',
-            category: LogCategory.system,
-          );
-        },
-        onDone: () {
-          timeoutTimer?.cancel();
-          if (!completer.isCompleted) {
-            completer.complete();
-          }
-        },
-        onError: (error) {
-          Log.error(
-            'Error fetching public lists containing video: $error',
-            name: 'CuratedListRelayGateway',
-            category: LogCategory.system,
-          );
-          timeoutTimer?.cancel();
-          if (!completer.isCompleted) {
-            completer.complete();
-          }
-        },
-      );
-
-      await completer.future;
-
-      // Process received events into CuratedList objects
-      final publicLists = <CuratedList>[];
-
-      if (receivedEvents.isNotEmpty) {
-        // Group events by 'd' tag to handle replaceable events (keep newest)
-        final eventsByDTag = <String, Event>{};
-
-        for (final event in receivedEvents) {
-          final dTag = CuratedListConverter.extractDTag(event);
-          if (dTag != null) {
-            final existingEvent = eventsByDTag[dTag];
-            if (existingEvent == null ||
-                event.createdAt > existingEvent.createdAt) {
-              eventsByDTag[dTag] = event;
-            }
-          }
-        }
-
-        Log.debug(
-          'Processing ${eventsByDTag.length} unique public lists containing video',
-          name: 'CuratedListRelayGateway',
-          category: LogCategory.system,
-        );
-
-        for (final event in eventsByDTag.values) {
-          final curatedList = _eventToCuratedList(event);
-          if (curatedList != null) {
-            publicLists.add(curatedList);
-          }
-        }
-      }
-
-      Log.info(
-        '✅ Found ${publicLists.length} public lists containing video',
-        name: 'CuratedListRelayGateway',
-        category: LogCategory.system,
-      );
-
-      return publicLists;
-    } catch (e) {
-      Log.error(
-        'Failed to fetch public lists containing video: $e',
-        name: 'CuratedListRelayGateway',
-        category: LogCategory.system,
-      );
-      return [];
-    } finally {
-      timeoutTimer?.cancel();
-      await relaySubscription?.cancel();
-    }
-  }
-
-  /// Stream public lists containing a specific video for progressive loading
-  /// Emits CuratedList objects as they arrive from relays
-  Stream<CuratedList> streamPublicListsContainingVideo(String videoEventId) {
-    Log.info(
-      '📋 Streaming public lists containing video: $videoEventId',
-      name: 'CuratedListRelayGateway',
-      category: LogCategory.system,
-    );
-
-    // Build filter for lists containing this video
-    final filter = Filter(
-      kinds: [30005], // NIP-51 curated lists
-      e: [videoEventId], // Lists that reference this video event
-      limit: 50,
-    );
-
-    // Track seen d-tags to handle replaceable events
-    final seenDTags = <String, Event>{};
-
-    // Subscribe and transform events to CuratedList objects
-    return _nostrService
-        .subscribe([filter], closeOnEose: true)
-        .map((event) {
-          final dTag = CuratedListConverter.extractDTag(event);
-          if (dTag == null) return null;
-
-          // Check if we've seen a newer version of this list
-          final existing = seenDTags[dTag];
-          if (existing != null && existing.createdAt >= event.createdAt) {
-            return null; // Skip older version
-          }
-          seenDTags[dTag] = event;
-
-          return _eventToCuratedList(event);
-        })
-        .where((list) => list != null)
-        .cast<CuratedList>();
-  }
-
   /// Convert a Nostr event to a CuratedList object
   /// Returns null if event is invalid or cannot be parsed
   CuratedList? _eventToCuratedList(Event event) {
@@ -765,14 +626,17 @@ class CuratedListRelayGateway {
     required String ownerPubkey,
     required int Function() createdAt,
   }) async {
-    if (list.pubkey != ownerPubkey ||
+    // An empty relay read cannot tell a legacy placeholder from a signed
+    // description. Leave the edit queued until we know what to publish.
+    if (list.unresolvedDescription != null ||
+        list.pubkey != ownerPubkey ||
         currentAuthenticatedPubkey() != ownerPubkey) {
       return null;
     }
     final String content;
     final List<List<String>> tags;
     if (list.isPublic) {
-      content = list.description ?? 'Curated video list: ${list.name}';
+      content = list.description ?? '';
       tags = CuratedListConverter.toEventTags(list);
     } else {
       final sealed = await sealItemTags(list);

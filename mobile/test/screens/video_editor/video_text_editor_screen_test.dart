@@ -19,14 +19,21 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
 import 'package:openvine/models/video_editor/text_gradient_presets.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/video_editor/video_text_editor_screen.dart';
+import 'package:openvine/widgets/video_editor/text_editor/text_formatting_controls.dart';
 import 'package:openvine/widgets/video_editor/text_editor/text_gradient_controls.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_effects_panel.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_font_selector.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_overlay_controls.dart';
+import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_panel_tabs.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
+import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_panel.dart';
+import 'package:openvine/widgets/video_editor/video_editor_slider_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -108,7 +115,12 @@ void main() {
       when(() => mockGoRouter.pop<void>()).thenAnswer((_) async {});
     });
 
-    Widget buildWidget({TextLayer? layer, VideoEditorTextState? state}) {
+    Widget buildWidget({
+      TextLayer? layer,
+      VideoEditorTextState? state,
+      Locale? locale,
+      VideoEditorTextBloc? bloc,
+    }) {
       if (state != null) {
         when(() => mockBloc.state).thenReturn(state);
       }
@@ -118,12 +130,13 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(sharedPreferences),
         ],
         child: MaterialApp(
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: InheritedGoRouter(
             goRouter: mockGoRouter,
             child: BlocProvider<VideoEditorTextBloc>.value(
-              value: mockBloc,
+              value: bloc ?? mockBloc,
               child: Scaffold(body: VideoTextEditorScreen(layer: layer)),
             ),
           ),
@@ -296,20 +309,7 @@ void main() {
       TextEditorState editor(WidgetTester tester) =>
           tester.state<TextEditorState>(find.byType(TextEditor));
 
-      /// Taps [label]'s slider once the panel has scrolled it into view: the
-      /// formatting controls come first.
       Future<void> tapSlider(WidgetTester tester, String label) async {
-        await scrollUntilTappable(
-          tester,
-          slider(label),
-          100,
-          scrollable: find
-              .descendant(
-                of: find.byType(VideoEditorTextEffectsPanel),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
         await tester.tap(slider(label));
         await tester.pump();
       }
@@ -359,7 +359,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(VideoEditorTextEffectsPanel), findsOneWidget);
-        expect(find.byType(TextEffectsControls), findsOneWidget);
+        expect(find.byType(TextFormattingControls), findsOneWidget);
         expect(find.byType(VideoEditorColorPickerSheet), findsNothing);
       });
 
@@ -388,7 +388,10 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildWidget(
-            state: const VideoEditorTextState(showEffectsPanel: true),
+            state: const VideoEditorTextState(
+              showEffectsPanel: true,
+              styleTab: VideoEditorTextStyleTab.outline,
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -406,7 +409,10 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildWidget(
-            state: const VideoEditorTextState(showEffectsPanel: true),
+            state: const VideoEditorTextState(
+              showEffectsPanel: true,
+              styleTab: VideoEditorTextStyleTab.shadow,
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -414,6 +420,455 @@ void main() {
         await tapSlider(tester, l10n.videoEditorTextShadowStrength);
 
         expect(editor(tester).selectedTextStyle.shadows, isNotEmpty);
+      });
+    });
+
+    group('Style tabs', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      VideoEditorTextState panelOn(
+        VideoEditorTextStyleTab tab, {
+        TextEffects effects = TextEffects.none,
+      }) => VideoEditorTextState(
+        showEffectsPanel: true,
+        styleTab: tab,
+        effects: effects,
+      );
+
+      Finder tabNamed(String label) => find.descendant(
+        of: find.byType(VideoEditorTextPanelTabs<VideoEditorTextStyleTab>),
+        matching: find.text(label),
+      );
+
+      final controlsOfTab = {
+        VideoEditorTextStyleTab.format: TextFormattingControls,
+        VideoEditorTextStyleTab.look: TextLookControls,
+        VideoEditorTextStyleTab.outline: TextOutlineControls,
+        VideoEditorTextStyleTab.shadow: TextShadowControls,
+      };
+
+      for (final MapEntry(key: tab, value: controls) in controlsOfTab.entries) {
+        testWidgets('shows only the ${tab.name} controls on its tab', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildWidget(state: panelOn(tab)));
+          await tester.pumpAndSettle();
+
+          for (final other in controlsOfTab.values) {
+            expect(
+              find.byType(other),
+              other == controls ? findsOneWidget : findsNothing,
+              reason: '$other',
+            );
+          }
+        });
+      }
+
+      testWidgets('picking a tab dispatches it', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(state: panelOn(VideoEditorTextStyleTab.format)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(tabNamed(l10n.videoEditorTextShadow));
+        await tester.pump();
+
+        verify(
+          () => mockBloc.add(
+            const VideoEditorTextStyleTabSelected(
+              VideoEditorTextStyleTab.shadow,
+            ),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('picking the shown tab dispatches nothing', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(state: panelOn(VideoEditorTextStyleTab.format)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(tabNamed(l10n.videoEditorTextStyleFormat));
+        await tester.pump();
+
+        verifyNever(
+          () => mockBloc.add(any(that: isA<VideoEditorTextStyleTabSelected>())),
+        );
+      });
+
+      testWidgets('tells screen readers which tabs the text uses', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildWidget(
+            state: panelOn(
+              VideoEditorTextStyleTab.format,
+              effects: const TextEffects(shadowStrength: 0.5),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(l10n.videoEditorTextShadow),
+          ),
+          isSemantics(
+            label: l10n.videoEditorTextShadow,
+            value: l10n.videoEditorTextStyleInUse,
+            isButton: true,
+            hasSelectedState: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(
+          tester
+              .getSemantics(find.bySemanticsLabel(l10n.videoEditorTextOutline))
+              .value,
+          isEmpty,
+        );
+        handle.dispose();
+      });
+
+      testWidgets('keeps its height on every tab, so the text stays put', (
+        tester,
+      ) async {
+        final heights = <double>{};
+        for (final tab in VideoEditorTextStyleTab.values) {
+          await tester.pumpWidget(buildWidget(state: panelOn(tab)));
+          await tester.pumpAndSettle();
+          heights.add(
+            tester.getSize(find.byType(VideoEditorTextEffectsPanel)).height,
+          );
+        }
+
+        expect(heights, hasLength(1));
+        expect(heights.single, greaterThan(0));
+      });
+
+      testWidgets('keeps the text above the tabs on a small phone at the '
+          'largest text size', (tester) async {
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          buildWidget(
+            layer: TextLayer(text: 'Sommer'),
+            state: const VideoEditorTextState(
+              text: 'Sommer',
+              showEffectsPanel: true,
+              styleTab: VideoEditorTextStyleTab.shadow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final editorArea = tester.getRect(find.byType(TextEditor));
+        final text = tester.getRect(find.byType(EditableText));
+        expect(text.bottom, lessThanOrEqualTo(editorArea.bottom));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('scrolls the tabs away so a control fits at the largest '
+          'text size', (tester) async {
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        // Indonesian has the longest tab names, which wrap the most.
+        await tester.pumpWidget(
+          buildWidget(
+            locale: const Locale('id'),
+            state: panelOn(VideoEditorTextStyleTab.shadow),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollable = find
+            .descendant(
+              of: find.byType(VideoEditorTextEffectsPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final row = find.byType(VideoEditorSliderRow);
+        await scrollUntilTappable(tester, row, 40, scrollable: scrollable);
+
+        final viewport = tester.getRect(scrollable);
+        final control = tester.getRect(row);
+        expect(control.top, greaterThanOrEqualTo(viewport.top));
+        expect(control.bottom, lessThanOrEqualTo(viewport.bottom));
+      });
+    });
+
+    group('Look', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final neon = TextEffects.none.withLookType(TextLookType.neon);
+
+      TextEditorState editor(WidgetTester tester) =>
+          tester.state<TextEditorState>(find.byType(TextEditor));
+
+      Finder iconButton(String label) => find.byWidgetPredicate(
+        (widget) => widget is DivineIconButton && widget.semanticLabel == label,
+      );
+
+      final slider = find.byType(VideoEditorVerticalSlider);
+      final settings = iconButton(l10n.videoEditorEffectSettingsOpen);
+
+      testWidgets('dispatches the look of the edited layer', (tester) async {
+        final layer = neon.applyTo(
+          TextLayer(text: 'Test', textStyle: const TextStyle()),
+        );
+
+        await tester.pumpWidget(buildWidget(layer: layer));
+        await tester.pump();
+
+        final captured = verify(
+          () => mockBloc.add(
+            captureAny(that: isA<VideoEditorTextInitFromLayer>()),
+          ),
+        ).captured;
+        final event = captured.first as VideoEditorTextInitFromLayer;
+        expect(event.effects.look, neon.look);
+        expect(editor(tester).effect, neon.look);
+      });
+
+      testWidgets('writes a look from the panel to the live editor', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorTextState(
+              showEffectsPanel: true,
+              styleTab: VideoEditorTextStyleTab.look,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final tile = find.text(l10n.videoEditorCaptionsPresetNeon);
+        await tester.tap(tile);
+        await tester.pump();
+
+        expect(editor(tester).effect, neon.look);
+        verify(() => mockBloc.add(VideoEditorTextLookPicked(neon))).called(1);
+      });
+
+      testWidgets('shows a picked look without the default background', (
+        tester,
+      ) async {
+        final bloc = VideoEditorTextBloc(
+          initialState: const VideoEditorTextState(
+            text: 'Sommer',
+            showEffectsPanel: true,
+            styleTab: VideoEditorTextStyleTab.look,
+          ),
+        );
+        addTearDown(bloc.close);
+        await tester.pumpWidget(buildWidget(bloc: bloc));
+        // The editor resets the text of a new layer as it opens.
+        await tester.pump();
+        bloc.add(const VideoEditorTextEffectsPanelToggled());
+        bloc.add(const VideoEditorTextStyleTabSelected(.look));
+        await tester.pumpAndSettle();
+        (LayerBackgroundMode, Color) style() =>
+            (editor(tester).backgroundColorMode, editor(tester).primaryColor);
+        final before = style();
+        expect(before.$1, LayerBackgroundMode.backgroundAndColor);
+
+        await tester.tap(find.text(l10n.videoEditorCaptionsPresetNeon));
+        await tester.pump();
+        expect(style(), (LayerBackgroundMode.onlyColor, VineTheme.whiteText));
+
+        await tester.tap(find.text(l10n.videoEditorEffectNone));
+        await tester.pump();
+        expect(style(), before);
+      });
+
+      testWidgets('starts new text afresh after a text with a look', (
+        tester,
+      ) async {
+        // The state the text before it left behind; one bloc serves them all.
+        final bloc = VideoEditorTextBloc(
+          initialState: VideoEditorTextState(
+            text: 'Sommer',
+            selectedFontIndex: 3,
+            alignment: TextAlign.left,
+            color: VineTheme.whiteText,
+            backgroundStyle: LayerBackgroundMode.onlyColor,
+            effects: neon,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        await tester.pumpWidget(buildWidget(bloc: bloc));
+        await tester.pumpAndSettle();
+
+        const fresh = VideoEditorTextState();
+        expect(bloc.state, fresh);
+        expect(editor(tester).backgroundColorMode, fresh.backgroundStyle);
+        expect(editor(tester).primaryColor, fresh.color);
+        expect(editor(tester).align, fresh.alignment);
+        expect(
+          editor(tester).selectedTextStyle.fontFamily,
+          fresh.selectedFont().fontFamily,
+        );
+      });
+
+      testWidgets('adjusts a picked effect and opens its color settings', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final bloc = VideoEditorTextBloc();
+        addTearDown(bloc.close);
+        await tester.pumpWidget(
+          buildWidget(
+            layer: TextLayer(text: 'Sommer'),
+            bloc: bloc,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(iconButton(l10n.videoEditorTextEffectsSemanticLabel));
+        await tester.pumpAndSettle();
+        final effectTab = find.descendant(
+          of: find.byType(VideoEditorTextPanelTabs<VideoEditorTextStyleTab>),
+          matching: find.text(l10n.videoEditorTextLook),
+        );
+        await tester.tap(effectTab);
+        await tester.pumpAndSettle();
+
+        expect(slider, findsNothing);
+        expect(settings, findsNothing);
+
+        final grid = find.byType(TextLookControls);
+        final scrollable = find
+            .descendant(
+              of: find.byType(VideoEditorTextEffectsPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final echo = find.text(l10n.videoEditorEffectEcho);
+        await scrollUntilTappable(tester, echo, 65, scrollable: scrollable);
+        await tester.tap(echo);
+        await tester.pumpAndSettle();
+
+        expect(bloc.state.effects.lookType, TextLookType.echo);
+        expect(
+          tester.getRect(settings).bottom,
+          // The grid itself reaches past its scroll view once it is scrolled.
+          lessThanOrEqualTo(tester.getTopLeft(scrollable).dy),
+        );
+        await tester.drag(slider, const Offset(0, -55));
+        await tester.pump();
+        final intensity = editor(tester).effect!.intensity;
+        expect(intensity, greaterThan(TextEffects.defaultAmount));
+
+        await tester.tap(settings);
+        await tester.pumpAndSettle();
+        expect(grid, findsNothing);
+        expect(slider, findsOneWidget);
+        expect(
+          find.text(
+            l10n.videoEditorEffectSettingsTitle(l10n.videoEditorEffectEcho),
+          ),
+          findsOneWidget,
+        );
+        DivineButton reset() => tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.videoEditorEffectLookReset),
+        );
+        expect(reset().onPressed, isNull);
+
+        const yellow = Color(0xFFFFF140);
+        final swatch = find.byWidgetPredicate(
+          (widget) =>
+              widget is VideoEditorColorTile &&
+              !widget.isCustom &&
+              widget.color == yellow,
+        );
+        await tester.tap(swatch);
+        await tester.pump();
+        expect(editor(tester).effect!.color, yellow);
+        expect(editor(tester).effect!.intensity, intensity);
+
+        await tester.tap(find.text(l10n.videoEditorEffectLookReset));
+        await tester.pump();
+        expect(editor(tester).effect!.color, TextLookType.echo.defaultColor);
+        expect(editor(tester).effect!.intensity, intensity);
+        expect(reset().onPressed, isNull);
+
+        await tester.tap(iconButton(l10n.commonBack));
+        await tester.pumpAndSettle();
+        expect(grid, findsOneWidget);
+        expect(find.byType(VideoEditorSettingsPanel), findsNothing);
+        // The grid is where it was left.
+        expect(echo.hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('switches to the settings as the video effects do', (
+        tester,
+      ) async {
+        final bloc = VideoEditorTextBloc();
+        addTearDown(bloc.close);
+        await tester.pumpWidget(buildWidget(bloc: bloc));
+        await tester.pump();
+        bloc
+          ..add(const VideoEditorTextEffectsPanelToggled())
+          ..add(const VideoEditorTextStyleTabSelected(.look))
+          ..add(VideoEditorTextLookPicked(neon));
+        await tester.pumpAndSettle();
+
+        final grid = find.byType(TextLookControls);
+        final panel = find.byType(VideoEditorSettingsPanel);
+        await tester.tap(settings);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+
+        // Halfway, both are there: the grid leaves as the settings come in.
+        expect(grid, findsOneWidget);
+        expect(panel, findsOneWidget);
+        expect(tester.hasRunningAnimations, isTrue);
+
+        await tester.pumpAndSettle();
+        expect(grid, findsNothing);
+        expect(panel.hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('shows only strength for a fixed-color effect', (
+        tester,
+      ) async {
+        final effects = TextEffects.none.withLookType(TextLookType.glitch);
+        await tester.pumpWidget(
+          buildWidget(
+            state: VideoEditorTextState(
+              showEffectsPanel: true,
+              styleTab: VideoEditorTextStyleTab.look,
+              effects: effects,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(settings, findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorTextLookStrength),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<VideoEditorVerticalSlider>(slider).value,
+          effects.lookIntensity,
+        );
+        expect(find.byType(VideoEditorSettingsPanel), findsNothing);
       });
     });
 
@@ -428,18 +883,6 @@ void main() {
           tester.state<TextEditorState>(find.byType(TextEditor));
 
       Future<void> tapToggle(WidgetTester tester, String label) async {
-        await scrollUntilTappable(
-          tester,
-          toggle(label),
-          100,
-          // The panel's own; the color rows inside it scroll sideways.
-          scrollable: find
-              .descendant(
-                of: find.byType(VideoEditorTextEffectsPanel),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
         await tester.tap(toggle(label));
         await tester.pump();
       }

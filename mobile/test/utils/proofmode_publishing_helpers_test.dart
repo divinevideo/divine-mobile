@@ -80,16 +80,16 @@ void main() {
         expect(decoded['videoHash'], equals('video_hash_123'));
       });
 
-      test('includes all manifest fields for complete data', () {
+      test('includes every manifest field but the PGP proof', () {
         final tag = createProofManifestTag(verifiedMobileData);
         final decoded = jsonDecode(tag) as Map<String, dynamic>;
 
         expect(decoded.containsKey('videoHash'), isTrue);
         expect(decoded.containsKey('sensorDataCsv'), isTrue);
-        expect(decoded.containsKey('pgpSignature'), isTrue);
-        expect(decoded.containsKey('publicKey'), isTrue);
         expect(decoded.containsKey('deviceAttestation'), isTrue);
         expect(decoded.containsKey('timestamp'), isTrue);
+        expect(decoded.containsKey('pgpSignature'), isFalse);
+        expect(decoded.containsKey('publicKey'), isFalse);
       });
 
       test('omits null fields in JSON output', () {
@@ -98,8 +98,6 @@ void main() {
 
         expect(decoded.containsKey('videoHash'), isTrue);
         expect(decoded.containsKey('sensorDataCsv'), isFalse);
-        expect(decoded.containsKey('pgpSignature'), isFalse);
-        expect(decoded.containsKey('publicKey'), isFalse);
         expect(decoded.containsKey('deviceAttestation'), isFalse);
         expect(decoded.containsKey('timestamp'), isFalse);
       });
@@ -126,73 +124,97 @@ void main() {
       });
     });
 
-    group('createPgpFingerprintTag', () {
-      test('returns fingerprint when public key present', () {
-        final tag = createPgpFingerprintTag(verifiedMobileData);
+    group('withoutPgpProof', () {
+      const signedManifest =
+          '{"videoHash":"abc123","pgpSignature":"signature",'
+          '"publicKey":"public key","deviceAttestation":"attestation"}';
 
-        expect(tag, isNotNull);
-        // Implementation returns first 40 chars of public key as fingerprint
-        expect(tag, equals('ABCD1234567890ABCD1234567890ABCD12345678'));
+      test('drops the signature, the public key and the fingerprint', () {
+        final tags = [
+          ['d', 'video'],
+          ['proofmode', signedManifest],
+          ['pgp_fingerprint', 'fingerprint'],
+          ['verification', 'verified_mobile'],
+        ];
+
+        expect(hasPgpProof(tags), isTrue);
+        final result = withoutPgpProof(tags);
+
+        expect(result, [
+          ['d', 'video'],
+          [
+            'proofmode',
+            '{"videoHash":"abc123","deviceAttestation":"attestation"}',
+          ],
+          ['verification', 'verified_mobile'],
+        ]);
+        expect(hasPgpProof(result), isFalse);
       });
 
-      test('returns different fingerprint for web data', () {
-        final tag = createPgpFingerprintTag(verifiedWebData);
+      test('drops the older signature that was an object', () {
+        const oldManifest =
+            '{"videoHash":"abc123",'
+            '"pgpSignature":{"publicKeyFingerprint":"fingerprint"}}';
 
-        expect(tag, isNotNull);
-        // Implementation returns first 40 chars of public key as fingerprint
-        expect(tag, equals('EFGH5678901234EFGH5678901234EFGH56789012'));
+        final result = withoutPgpProof([
+          ['proofmode', oldManifest],
+        ]);
+
+        expect(result, [
+          ['proofmode', '{"videoHash":"abc123"}'],
+        ]);
       });
 
-      test('returns null when public key is absent', () {
-        final tag = createPgpFingerprintTag(basicProofData);
-
-        expect(tag, isNull);
-      });
-
-      test('returns null for unverified data', () {
-        final tag = createPgpFingerprintTag(unverifiedData);
-
-        expect(tag, isNull);
-      });
+      for (final MapEntry(key: name, value: tag) in {
+        'a manifest without a PGP proof': [
+          'proofmode',
+          // Spacing that encoding it again would lose: the event id covers it.
+          '{ "videoHash": "abc123" }',
+        ],
+        'a value that is not JSON': ['proofmode', 'opaque'],
+        'a JSON value that is not an object': ['proofmode', '["a"]'],
+        'a tag without a value': ['proofmode'],
+        'an empty tag': <String>[],
+        'another tag with the same text': ['title', signedManifest],
+      }.entries) {
+        test('keeps $name as it is', () {
+          expect(hasPgpProof([tag]), isFalse);
+          expect(withoutPgpProof([tag]).single, same(tag));
+        });
+      }
     });
 
     group('integration tests', () {
-      test('verified_mobile data produces all 4 tags', () {
+      test('verified_mobile data produces all 3 tags', () {
         final verificationLevel = getVerificationLevel(verifiedMobileData);
         final manifestTag = createProofManifestTag(verifiedMobileData);
         final attestationTag = createDeviceAttestationTag(verifiedMobileData);
-        final fingerprintTag = createPgpFingerprintTag(verifiedMobileData);
 
         expect(verificationLevel, equals('verified_mobile'));
         expect(manifestTag, isNotEmpty);
         expect(attestationTag, isNotNull);
-        expect(fingerprintTag, isNotNull);
       });
 
-      test('verified_web data produces 3 tags (no attestation)', () {
+      test('verified_web data produces 2 tags (no attestation)', () {
         final verificationLevel = getVerificationLevel(verifiedWebData);
         final manifestTag = createProofManifestTag(verifiedWebData);
         final attestationTag = createDeviceAttestationTag(verifiedWebData);
-        final fingerprintTag = createPgpFingerprintTag(verifiedWebData);
 
         expect(verificationLevel, equals('verified_web'));
         expect(manifestTag, isNotEmpty);
         expect(attestationTag, isNull);
-        expect(fingerprintTag, isNotNull);
       });
 
       test(
-        'basic_proof data produces 2 tags (no attestation or fingerprint)',
+        'basic_proof data produces 2 tags (no attestation)',
         () {
           final verificationLevel = getVerificationLevel(basicProofData);
           final manifestTag = createProofManifestTag(basicProofData);
           final attestationTag = createDeviceAttestationTag(basicProofData);
-          final fingerprintTag = createPgpFingerprintTag(basicProofData);
 
           expect(verificationLevel, equals('basic_proof'));
           expect(manifestTag, isNotEmpty);
           expect(attestationTag, isNull);
-          expect(fingerprintTag, isNull);
         },
       );
 
@@ -200,12 +222,10 @@ void main() {
         final verificationLevel = getVerificationLevel(unverifiedData);
         final manifestTag = createProofManifestTag(unverifiedData);
         final attestationTag = createDeviceAttestationTag(unverifiedData);
-        final fingerprintTag = createPgpFingerprintTag(unverifiedData);
 
         expect(verificationLevel, equals('unverified'));
         expect(manifestTag, isNotEmpty); // Still produces JSON, just minimal
         expect(attestationTag, isNull);
-        expect(fingerprintTag, isNull);
       });
     });
   });

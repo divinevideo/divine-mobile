@@ -18,7 +18,6 @@ bugReportImagesCount # ratio: "{count} of {max}"
 contentPreferencesDoneCount # detached: parenthetical "Done ({count} selected)"
 deleteAccountProgressEvents # ratio: "{current} / {total}"
 devOptionsClipRecoveryOrphanFiles # detached: colon form
-exploreVideoCounter # ratio: "Video {current}/{total}"
 libraryClipsSavePartialResult # detached: "{n} saved, {n} failed" has no noun
 libraryCreateVideo # detached: parenthetical "Create Video ({count})"
 libraryDraftCopyTitle # ordinal: "(copy {number})"
@@ -28,7 +27,6 @@ profileVideoThumbnailLabel # ordinal: position in a grid
 relayDiagnosticConnectedRatio # ratio: "{connected}/{total}"
 relayDiagnosticEndpointSummary # ratio: "{ok}/{total} OK"
 rgbColorSemanticLabel # not a count: RGB channel values
-settingsStorageBrokenClipsFound # detached: colon form
 timeDaysAgo # unit: "{count}d" symbol
 timeHoursAgo # unit: "{count}h" symbol
 timeMinutesAgo # unit: "{count}m" symbol

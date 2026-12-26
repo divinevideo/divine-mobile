@@ -15,6 +15,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_render_prompt.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_stack.dart';
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_stack.dart';
 
@@ -220,19 +221,25 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
         unawaited(ref.read(videoEditorProvider.notifier).cancelRenderVideo());
       },
       // Dismiss keyboard when tapping outside input fields
-      child: GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: switch (recorderMode) {
-          // Stop-motion produces a normal video clip, so it shares the same
-          // capture-mode metadata UI. Upload has no video editor, so recorder
-          // navigation pushes this route without a mode query. A restored
-          // draft uses the capture stack even when upload is the persisted
-          // recorder mode.
-          .capture ||
-          .stopMotion ||
-          .upload => const VideoMetadataCaptureStack(),
-          .classic => const VideoMetadataClassicStack(),
-        },
+      child: AnimatedStickerRenderPrompt(
+        child: GestureDetector(
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: switch (recorderMode) {
+            // Stop-motion produces a normal video clip, so it shares the same
+            // capture-mode metadata UI. Upload has no video editor, so recorder
+            // navigation pushes this route without a mode query. A restored
+            // draft uses the capture stack even when upload is the persisted
+            // recorder mode. A Together room's video is put together from its
+            // parts and posted from here like a capture. A 60s recording posts
+            // from the capture stack too, which then edits each part.
+            .capture ||
+            .sixtySeconds ||
+            .stopMotion ||
+            .together ||
+            .upload => const VideoMetadataCaptureStack(),
+            .classic => const VideoMetadataClassicStack(),
+          },
+        ),
       ),
     );
   }

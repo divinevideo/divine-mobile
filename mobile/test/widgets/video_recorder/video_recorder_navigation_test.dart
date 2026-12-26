@@ -22,10 +22,13 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/library_screen.dart';
@@ -435,6 +438,46 @@ void main() {
         expect(find.text(l10n.videoRecorderClipUndoLabel), findsNothing);
       });
 
+      testWidgets('openVideoEditorFromRecorder hands the editor the moment '
+          '"Next" was tapped', (tester) async {
+        fakeClipManager
+          ..initialPendingDeletion = ClipPendingDeletion(
+            clip: DivineVideoClip(
+              id: 'pending-clip',
+              video: EditorVideo.file('/path/to/video.mp4'),
+              duration: const Duration(seconds: 1),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+            originalIndex: 0,
+          )
+          ..commitGate = Completer<void>();
+
+        await tester.pumpWidget(buildHarness());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('open-editor')));
+        await tester.pump();
+        // The pending deletion holds the editor back after the tap.
+        await tester.pump(const Duration(milliseconds: 400));
+        fakeClipManager.commitGate!.complete();
+        // The editor's first frame, before its entrance animation runs: no
+        // time has passed since the push, so the 400 ms come from the tap.
+        await tester.pump();
+        await tester.pump();
+
+        final extra = GoRouterState.of(
+          tester.element(find.text('editor')),
+        ).extra;
+        expect(extra, isA<EditorOpenRequest>());
+        expect(
+          (extra! as EditorOpenRequest).elapsedMs,
+          greaterThanOrEqualTo(400),
+        );
+        await tester.pumpAndSettle();
+      });
+
       testWidgets('openVideoEditorFromRecorder resets the session for a mode '
           'without a video editor (routes to metadata)', (tester) async {
         when(() => recorderBloc.state).thenReturn(
@@ -638,18 +681,70 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    void stubAutosaveDraft() {
+    void stubAutosaveDraft({bool series = false}) {
       when(() => mockDraftStorageService.getAutosaveDraft()).thenAnswer(
-        (_) async => DivineVideoDraft.create(
-          id: 'draft_autosave',
-          clips: [sessionClip],
-          title: '',
-          description: '',
-          hashtags: const {},
-          selectedApproach: 'video',
-        ),
+        (_) async =>
+            DivineVideoDraft.create(
+              id: 'draft_autosave',
+              clips: [sessionClip],
+              title: '',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'video',
+            ).copyWith(
+              maxOutputDuration: series
+                  ? VideoEditorConstants.seriesMaxDuration
+                  : null,
+            ),
       );
     }
+
+    testWidgets('a Library round trip keeps a reply out of series recovery', (
+      tester,
+    ) async {
+      stubAutosaveDraft(series: true);
+      await tester.pumpWidget(buildHarness());
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const Key('open-library'))),
+        listen: false,
+      );
+      final target = VideoReplyContext(
+        rootEventId: 'b' * 64,
+        rootEventKind: 34236,
+        rootAuthorPubkey: 'c' * 64,
+      );
+      container.read(videoReplyContextProvider.notifier).set(target);
+      await openThenCloseLibrary(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.videoRecorderAutosaveFoundTitle), findsNothing);
+      expect(container.read(videoReplyContextProvider), target);
+      expect(fakeEditor.restoreDraftCalls, isZero);
+    });
+
+    testWidgets('a restored single video leaves the remembered 60s mode', (
+      tester,
+    ) async {
+      when(() => recorderBloc.state).thenReturn(
+        const VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.sixtySeconds,
+        ),
+      );
+      stubAutosaveDraft();
+      fakeEditor.clipsToRestore = [sessionClip];
+      await tester.pumpWidget(buildHarness());
+      await tester.pumpAndSettle();
+      await openThenCloseLibrary(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l10n.videoRecorderAutosaveContinueButton));
+      await tester.pumpAndSettle();
+      verify(
+        () => recorderBloc.add(
+          const VideoRecorderSessionModeRestored(VideoRecorderMode.capture),
+        ),
+      ).called(1);
+      expect(fakeClipManager.state.clips, [sessionClip]);
+    });
 
     testWidgets('offers the session back when a draft emptied the recorder', (
       tester,
@@ -738,6 +833,65 @@ void main() {
       return l10n;
     }
 
+    testWidgets('does not bring a 60s recording back as a reply', (
+      tester,
+    ) async {
+      when(() => mockDraftStorageService.getAutosaveDraft()).thenAnswer(
+        (_) async => DivineVideoDraft.create(
+          id: VideoEditorConstants.autoSaveId,
+          clips: [offeredClip],
+          title: '',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          videoReplyContext: const VideoReplyContext(
+            rootEventId: 'root',
+            rootEventKind: 34236,
+            rootAuthorPubkey: 'author',
+          ),
+        ).copyWith(maxOutputDuration: VideoEditorConstants.seriesMaxDuration),
+      );
+      await tester.pumpWidget(buildHarness(pushRecorder: true));
+      await tester.pumpAndSettle();
+      unawaited(
+        GoRouter.of(tester.element(find.text('home'))).push<void>('/recorder'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('offer-autosave')));
+      await tester.pumpAndSettle();
+
+      verify(() => mockDraftStorageService.getAutosaveDraft()).called(1);
+      expect(
+        find.text(
+          lookupAppLocalizations(
+            const Locale('en'),
+          ).videoRecorderAutosaveFoundTitle,
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('holds remote record while the offer is open', (
+      tester,
+    ) async {
+      await pushRecorderAndOffer(tester);
+
+      verify(
+        () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+      ).called(1);
+      verifyNever(
+        () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+      );
+
+      // Tap the barrier above the sheet.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+      ).called(1);
+    });
+
     testWidgets('keeps the recorder open when the offer is dismissed while '
         'Continue restores', (tester) async {
       final restore = fakeEditor.restoreGate = Completer<void>();
@@ -756,6 +910,33 @@ void main() {
       expect(find.byKey(const Key('offer-autosave')), findsOneWidget);
       expect(find.text('editor'), findsNothing);
       expect(fakeClipManager.state.clips, equals([offeredClip]));
+    });
+
+    testWidgets('holds remote record until a dismissed Continue has restored', (
+      tester,
+    ) async {
+      final restore = fakeEditor.restoreGate = Completer<void>();
+      final l10n = await pushRecorderAndOffer(tester);
+
+      await tester.tap(find.text(l10n.videoRecorderAutosaveContinueButton));
+      await tester.pump();
+      // Tap the barrier above the sheet. The offer's own pause ends here,
+      // but the restore is still writing the session's clips.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      verify(
+        () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+      ).called(2);
+      verify(
+        () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+      ).called(1);
+
+      restore.complete();
+      await tester.pumpAndSettle();
+
+      verify(
+        () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+      ).called(1);
     });
 
     testWidgets('restores once when Continue is tapped twice', (tester) async {
@@ -789,12 +970,69 @@ void main() {
       expect(fakeEditor.removeAutosavedDraftCalls, equals(1));
       expect(find.byKey(const Key('offer-autosave')), findsOneWidget);
     });
+
+    testWidgets('tells the recorder the library changed once Discard has '
+        'removed the session', (tester) async {
+      final removal = fakeEditor.removeGate = Completer<void>();
+      final l10n = await pushRecorderAndOffer(tester);
+
+      await tester.tap(find.text(l10n.videoRecorderAutosaveDiscardButton));
+      await tester.pump();
+      verifyNever(() => recorderBloc.add(const VideoRecorderLibraryChanged()));
+
+      removal.complete();
+      await tester.pumpAndSettle();
+
+      verify(
+        () => recorderBloc.add(const VideoRecorderLibraryChanged()),
+      ).called(1);
+    });
+
+    testWidgets('tells the recorder the library changed when the offer was '
+        'dismissed while Discard ran', (tester) async {
+      final removal = fakeEditor.removeGate = Completer<void>();
+      final l10n = await pushRecorderAndOffer(tester);
+
+      await tester.tap(find.text(l10n.videoRecorderAutosaveDiscardButton));
+      await tester.pump();
+      // Tap the barrier above the sheet.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.videoRecorderAutosaveFoundTitle), findsNothing);
+
+      removal.complete();
+      await tester.pumpAndSettle();
+
+      verify(
+        () => recorderBloc.add(const VideoRecorderLibraryChanged()),
+      ).called(1);
+    });
+
+    testWidgets('drops the library change once the recorder has closed', (
+      tester,
+    ) async {
+      final removal = fakeEditor.removeGate = Completer<void>();
+      final l10n = await pushRecorderAndOffer(tester);
+
+      await tester.tap(find.text(l10n.videoRecorderAutosaveDiscardButton));
+      await tester.pump();
+      // Dismiss the offer; the recorder then closes before the discard ends.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      when(() => recorderBloc.isClosed).thenReturn(true);
+
+      removal.complete();
+      await tester.pumpAndSettle();
+
+      verifyNever(() => recorderBloc.add(const VideoRecorderLibraryChanged()));
+    });
   });
 }
 
 class _FakeClipManagerNotifier extends ClipManagerNotifier {
   bool muteAllClipsCalled = false;
   int commitPendingDeletionCalls = 0;
+  Completer<void>? commitGate;
   ClipPendingDeletion? initialPendingDeletion;
   List<DivineVideoClip> initialClips = const [];
 
@@ -816,6 +1054,7 @@ class _FakeClipManagerNotifier extends ClipManagerNotifier {
   @override
   Future<void> commitPendingDeletion() async {
     commitPendingDeletionCalls++;
+    await commitGate?.future;
     state = state.copyWith(clearPendingDeletion: true);
   }
 }

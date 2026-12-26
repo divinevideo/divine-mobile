@@ -3,12 +3,51 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import subprocess
 import time
 from typing import Protocol
 
+ANDROID_IDENTITY_FIELDS = ("number", "version", "sha", "digest", "build_id", "artifact_name")
 BOOTSTRAP_PATH = "allocations/bootstrap.json"
 _MAX_CONFLICT_RETRIES = 5
+ALLOWED_MACOS_DEFAULT_ENVS = frozenset({"PRODUCTION", "STAGING", "POC"})
+_SHA40_RE = re.compile(r"[0-9a-f]{40}")
+_SHA64_RE = re.compile(r"[0-9a-f]{64}")
+
+
+def validate_macos_provenance(
+    record: dict,
+    *,
+    expected_version: str | None,
+    expected_number: int,
+    expected_source: str | None = None,
+    require_production: bool = False,
+) -> str:
+    """Validate a macOS provenance record and return its verified DEFAULT_ENV."""
+    if not isinstance(record, dict):
+        raise ValueError("macOS provenance record must be a JSON object")
+    if not expected_version:
+        raise ValueError("macOS provenance expected_version missing")
+    if record.get("platform") != "macos":
+        raise ValueError("macOS provenance platform mismatch")
+    if record.get("release_version") != f"{expected_version}+{expected_number}":
+        raise ValueError("macOS provenance release_version mismatch")
+    source = record.get("build_source_commit")
+    if not _SHA40_RE.fullmatch(source or ""):
+        raise ValueError("macOS provenance has invalid build_source_commit")
+    if expected_source is not None and source != expected_source:
+        raise ValueError("macOS provenance build_source_commit mismatch")
+    if record.get("patchable") is not False:
+        raise ValueError("macOS provenance requires patchable=false")
+    if not _SHA64_RE.fullmatch(record.get("pkg_sha256") or ""):
+        raise ValueError("macOS provenance requires a 64-hex pkg_sha256")
+    default_env = record.get("default_env")
+    if default_env not in ALLOWED_MACOS_DEFAULT_ENVS:
+        raise ValueError(f"macOS provenance has invalid default_env: {default_env!r}")
+    if require_production and default_env != "PRODUCTION":
+        raise ValueError(f"macOS provenance default_env must be PRODUCTION, got {default_env!r}")
+    return default_env
 
 
 class LedgerError(RuntimeError):
@@ -16,11 +55,30 @@ class LedgerError(RuntimeError):
 
 
 class LedgerStore(Protocol):
-    def paths(self) -> frozenset[str]: ...
+    def paths(self, *, refresh=False) -> frozenset[str]: ...
 
     def read_json(self, path: str) -> dict: ...
 
     def create_json(self, path: str, record: dict, message: str) -> bool: ...
+
+
+def validate_android_rejection(record: dict, number: int):
+    """Require matching rejection evidence while allowing extra audit fields."""
+    if (type(record.get("number")) is not int or record["number"] != number
+            or record.get("status") != "failed" or record.get("reason") != "invalid-bundle"):
+        raise LedgerError("Conflicting Android bundle rejection record")
+
+
+def record_android_rejection(ledger: LedgerStore, number: int, *, verified_existing=False):
+    """Keep a permanent exclusion without replacing the original upload record."""
+    path = f"uploads/android/{number}.invalid.json"
+    failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
+    if path in ledger.paths():
+        if verified_existing:
+            return
+    elif ledger.create_json(path, failure, f"Record rejected Android bundle {number}"):
+        return
+    validate_android_rejection(ledger.read_json(path), number)
 
 
 def reservation_path(platform, n) -> str:
@@ -62,8 +120,8 @@ class GhLedgerStore:
             ["gh", "api", *args], capture_output=True, text=True, check=False, **kwargs
         )
 
-    def paths(self) -> frozenset[str]:
-        if self._paths is None:
+    def paths(self, *, refresh=False) -> frozenset[str]:
+        if refresh or self._paths is None:
             result = self._gh(
                 f"repos/{self._repository}/git/trees/{self._branch}?recursive=1"
             )

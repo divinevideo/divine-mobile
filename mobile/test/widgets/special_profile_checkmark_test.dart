@@ -51,7 +51,7 @@ void main() {
       expect(data.hasAction(ui.SemanticsAction.tap), isFalse);
       expect(
         find.byWidgetPredicate(
-          (w) => w is DivineIcon && w.icon == DivineIconName.check,
+          (w) => w is ShadowedDivineIcon && w.icon == DivineIconName.check,
         ),
         findsOneWidget,
       );
@@ -68,7 +68,7 @@ void main() {
 
       await tester.tap(
         find.byWidgetPredicate(
-          (w) => w is DivineIcon && w.icon == DivineIconName.check,
+          (w) => w is ShadowedDivineIcon && w.icon == DivineIconName.check,
         ),
       );
       await tester.pumpAndSettle();

@@ -7,6 +7,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 
+import '../helpers/relay_pages.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
@@ -47,7 +49,9 @@ void main() {
     setUp(() {
       nostrClient = _MockNostrClient();
       funnelcakeClient = _MockFunnelcakeApiClient();
-      when(() => nostrClient.publicKey).thenReturn(userPubkey);
+      when(
+        () => nostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => userPubkey);
       when(() => nostrClient.publishEvent(any())).thenAnswer((inv) async {
         final event = inv.positionalArguments.first as Event;
         return PublishSuccess(event: event);
@@ -223,9 +227,17 @@ void main() {
     group('loadCommentsByAuthor', () {
       test('drops a deleted comment a relay still returns', () async {
         when(
-          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+          () => nostrClient.readEvents(
+            any(),
+            timeout: any(named: 'timeout'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            silentRelayTimeout: any(named: 'silentRelayTimeout'),
+          ),
         ).thenAnswer(
-          (_) async => [relayComment(deletedId), relayComment(keptId)],
+          (_) async => relayRead([
+            relayComment(deletedId),
+            relayComment(keptId),
+          ]),
         );
         final beforeDelete = await repository.loadCommentsByAuthor(
           authorPubkey: userPubkey,

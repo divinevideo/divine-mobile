@@ -8,6 +8,9 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:models/models.dart'
+    show NostrHexUtils, ProofVerificationSummary, VideoEvent;
+
 /// Merges raw video tags with primary-wins semantics on duplicate keys
 /// (`{...secondary, ...primary}`), except `views` and distinct viewers: the
 /// higher parsed non-negative count wins (#3384). Distinct viewers are read
@@ -69,4 +72,123 @@ int? _parseNonNegativeIntTag(String? raw) {
 int? mergeNullableEngagementMax(int? primary, int? secondary) {
   if (primary == null && secondary == null) return null;
   return math.max(primary ?? 0, secondary ?? 0);
+}
+
+/// The backend's answer about [primary]'s proof, from either copy of a video.
+///
+/// Relay copies carry none, so [secondary]'s fills in, but only for the same
+/// event or an unchanged file: the answer describes the media. Of two answers
+/// about the same event, the later check wins.
+ProofVerificationSummary? mergeProofSummary(
+  VideoEvent primary,
+  VideoEvent secondary,
+) {
+  final own = primary.proofSummary;
+  final other = secondary.proofSummary;
+  if (primary.id != secondary.id) {
+    return own ?? (_hasSameMedia(primary, secondary) ? other : null);
+  }
+  if (own == null || other == null) return own ?? other;
+  final ownCheck = own.checkedAt;
+  final otherCheck = other.checkedAt;
+  if (otherCheck == null) return own;
+  return ownCheck == null || otherCheck.isAfter(ownCheck) ? other : own;
+}
+
+/// [primary] with the backend's match in the Vine archive from [secondary],
+/// another copy of the same event. Relay copies carry none.
+///
+/// The backend matches one exact event, so another revision's answer does not
+/// count. "Could not check" is not taken over: a later "no" looks like a relay
+/// copy, so no merge could clear it again.
+VideoEvent mergeArchiveAnswer(VideoEvent primary, VideoEvent secondary) {
+  if (primary.id != secondary.id || !secondary.isVerifiedArchive) {
+    return primary;
+  }
+  return primary.copyWith(
+    isVerifiedArchive: true,
+    isArchiveVerificationUnknown: false,
+    archiveAudioReuseEnabled:
+        primary.archiveAudioReuseEnabled || secondary.archiveAudioReuseEnabled,
+  );
+}
+
+/// Whether both events name the same file: by digest, or by URL when [video]
+/// is a legacy event without a digest.
+bool _hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
+    ? video.sha256 == other.sha256
+    : video.videoUrl != null && video.videoUrl == other.videoUrl;
+
+/// Whether [candidate] wins over [previous] at their shared address per NIP-01.
+bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
+    candidate.nostrCreatedAt > previous.nostrCreatedAt ||
+    (candidate.nostrCreatedAt == previous.nostrCreatedAt &&
+        candidate.id.compareTo(previous.id) < 0);
+
+/// [republished] as it should replace [existing] in a feed or cache after
+/// its owner republished the video (an edit, new subtitles, a sound).
+///
+/// **Timestamp preservation** — when neither version has a `published_at`
+/// tag (common for classic Vine imports), the original `createdAt` /
+/// `timestamp` values are kept so the video retains its chronological
+/// position in feeds.
+///
+/// Keep server-derived feed metadata when swapping in the signed revision.
+/// Proof and archive status describe the media, so carry them only when its
+/// digest (or its URL on legacy events without a digest) is unchanged.
+VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
+  final preserveTimestamp =
+      existing.publishedAt == null && republished.publishedAt == null;
+  final sameMedia = _hasSameMedia(republished, existing);
+  final captionRef = republished.textTrackRef;
+  final captionUrl = Uri.tryParse(captionRef ?? '');
+  // An unchanged content-addressed file can still use the indexed fallback.
+  // A mutable relay address can hold different captions under the same ref.
+  final sameCaptionFile =
+      captionRef == existing.textTrackRef &&
+      captionUrl != null &&
+      captionUrl.hasAuthority &&
+      NostrHexUtils.isValidHex32(
+        captionUrl.pathSegments.lastOrNull?.split('.').first,
+      );
+  return republished.copyWith(
+    createdAt: preserveTimestamp ? existing.createdAt : null,
+    timestamp: preserveTimestamp ? existing.timestamp : null,
+    liveLoops: mergeNullableEngagementMax(
+      republished.liveLoops,
+      existing.liveLoops,
+    ),
+    nostrLikeCount: republished.nostrLikeCount ?? existing.nostrLikeCount,
+    nostrCommentCount:
+        republished.nostrCommentCount ?? existing.nostrCommentCount,
+    nostrRepostCount: republished.nostrRepostCount ?? existing.nostrRepostCount,
+    authorName: republished.authorName ?? existing.authorName,
+    authorAvatar: republished.authorAvatar ?? existing.authorAvatar,
+    textTrackContent:
+        republished.textTrackContent ??
+        (sameCaptionFile ? existing.textTrackContent : null),
+    rawTags: mergeVideoRawTagsPrimaryWins(republished.rawTags, {
+      for (final key in const ['views', 'unique_views', 'unique_viewers'])
+        key: ?existing.rawTags[key],
+    }),
+    categories: republished.categories.isEmpty ? existing.categories : null,
+    moderationLabels: {
+      ...existing.moderationLabels,
+      ...republished.moderationLabels,
+    }.toList(),
+    proofSummary: sameMedia
+        ? republished.proofSummary ?? existing.proofSummary
+        : null,
+    isVerifiedArchive: sameMedia
+        ? republished.isVerifiedArchive || existing.isVerifiedArchive
+        : null,
+    isArchiveVerificationUnknown: sameMedia
+        ? republished.isArchiveVerificationUnknown ||
+              existing.isArchiveVerificationUnknown
+        : null,
+    archiveAudioReuseEnabled: sameMedia
+        ? republished.archiveAudioReuseEnabled ||
+              existing.archiveAudioReuseEnabled
+        : null,
+  );
 }

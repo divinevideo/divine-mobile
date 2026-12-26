@@ -24,6 +24,9 @@ class _RecordingGate implements ProtectedMinorInboxGate {
   final handed = <DmConversation>[];
 
   @override
+  bool get isRestricted => false;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override

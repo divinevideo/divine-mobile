@@ -39,6 +39,7 @@ void main() {
 
   ProfileSaveRetryService buildService({
     CrashReportingService? crashReporting,
+    Future<bool> Function()? isOffline,
   }) {
     final service = ProfileSaveRetryService(
       crashReporting: crashReporting ?? CrashReportingService(),
@@ -49,6 +50,7 @@ void main() {
       retryTriggerStream: retryTrigger.stream,
       retryConfig: config,
       now: () => clock,
+      isOffline: isOffline,
     );
     built.add(service);
     return service;
@@ -329,6 +331,241 @@ void main() {
     });
   });
 
+  group('offline gate', () {
+    void stubDrive(PendingSaveDriveOutcome outcome) {
+      when(
+        () => repository.drivePendingSave(
+          pubkey,
+          expectedGeneration: any(named: 'expectedGeneration'),
+        ),
+      ).thenAnswer((_) async => outcome);
+    }
+
+    void verifyNeverDriven() {
+      verifyNever(
+        () => repository.drivePendingSave(
+          any(),
+          expectedGeneration: any(named: 'expectedGeneration'),
+        ),
+      );
+    }
+
+    test(
+      'foreground transitions while offline neither drive nor charge a '
+      'queued save',
+      () async {
+        await seed();
+        stubDrive(PendingSaveDriveOutcome.retryableFailure);
+        final service = buildService(isOffline: () async => true);
+        await service.initialize();
+
+        // Spaced past every backoff window and more of them than maxRetries:
+        // before the gate, the third of these marked the save failed (#8389).
+        for (var i = 0; i < config.maxRetries + 2; i++) {
+          clock = clock.add(const Duration(hours: 1));
+          foreground.add(true);
+          await pumpEventQueue();
+        }
+
+        verifyNeverDriven();
+        final entry = await dao.get(pubkey);
+        expect(entry!.status, PendingProfileSaveStatus.pending);
+        expect(entry.retryCount, 0);
+        expect(entry.lastAttemptAt, isNull);
+      },
+    );
+
+    test(
+      'the self-scheduled timer does not charge a save queued while offline',
+      () async {
+        var drives = 0;
+        when(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).thenAnswer((_) async {
+          drives++;
+          return PendingSaveDriveOutcome.retryableFailure;
+        });
+
+        // Virtual time drives the enqueue backstop and every backoff timer,
+        // while database I/O stays real.
+        final fake = FakeAsync();
+        final service = ProfileSaveRetryService(
+          crashReporting: CrashReportingService(),
+          profileRepository: repository,
+          pendingProfileSavesDao: dao,
+          userPubkey: pubkey,
+          appForegroundStream: foreground.stream,
+          retryTriggerStream: retryTrigger.stream,
+          retryConfig: const ProfileSaveRetryConfig(
+            maxRetries: 3,
+            initialDelay: Duration(milliseconds: 5),
+            maxDelay: Duration(milliseconds: 40),
+          ),
+          now: fake.getClock(DateTime.utc(2026, 7, 13, 12)).now,
+          isOffline: () async => true,
+        );
+        built.add(service);
+
+        Future<void> settle() async {
+          for (var i = 0; i < 20; i++) {
+            fake.flushMicrotasks();
+            await pumpEventQueue();
+          }
+        }
+
+        var initialized = false;
+        fake.run(
+          (_) =>
+              unawaited(service.initialize().then((_) => initialized = true)),
+        );
+        while (!initialized) {
+          await settle();
+        }
+
+        // A fresh save, as the editor queues one offline (#8389 device run:
+        // failed 64 s later with the app in the foreground throughout).
+        await seed();
+        await settle();
+        for (var i = 0; i < 40; i++) {
+          fake.elapse(const Duration(milliseconds: 50));
+          await settle();
+        }
+
+        expect(drives, 0);
+        final entry = await dao.get(pubkey);
+        expect(entry!.status, PendingProfileSaveStatus.pending);
+        expect(entry.retryCount, 0);
+        expect(
+          fake.pendingTimers,
+          isEmpty,
+          reason: 'an offline pass arms no retry timer',
+        );
+      },
+    );
+
+    test(
+      'an offline pass cancels the pending backstop instead of polling',
+      () async {
+        var probes = 0;
+        final fake = FakeAsync();
+        final service = ProfileSaveRetryService(
+          crashReporting: CrashReportingService(),
+          profileRepository: repository,
+          pendingProfileSavesDao: dao,
+          userPubkey: pubkey,
+          appForegroundStream: foreground.stream,
+          retryTriggerStream: retryTrigger.stream,
+          retryConfig: config,
+          now: fake.getClock(DateTime.utc(2026, 7, 13, 12)).now,
+          isOffline: () async {
+            probes++;
+            return true;
+          },
+        );
+        built.add(service);
+
+        Future<void> settle() async {
+          for (var i = 0; i < 20; i++) {
+            fake.flushMicrotasks();
+            await pumpEventQueue();
+          }
+        }
+
+        var initialized = false;
+        fake.run(
+          (_) =>
+              unawaited(service.initialize().then((_) => initialized = true)),
+        );
+        while (!initialized) {
+          await settle();
+        }
+
+        // The enqueue arms the 2 s backstop; a foreground arrives first.
+        await seed();
+        await settle();
+        expect(fake.pendingTimers, hasLength(1), reason: 'backstop armed');
+        foreground.add(true);
+        await settle();
+
+        expect(probes, 1);
+        expect(fake.pendingTimers, isEmpty);
+      },
+    );
+
+    test(
+      'a reconnect publishes the kept save without having charged it',
+      () async {
+        await seed();
+        var offline = true;
+        when(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).thenAnswer((_) async {
+          if (offline) return PendingSaveDriveOutcome.retryableFailure;
+          await dao.clear(pubkey);
+          return PendingSaveDriveOutcome.confirmed;
+        });
+        final service = buildService(isOffline: () async => offline);
+        await service.initialize();
+
+        foreground.add(true);
+        await pumpEventQueue();
+        final kept = await dao.get(pubkey);
+        expect(kept!.retryCount, 0, reason: 'the offline pass charged nothing');
+
+        offline = false;
+        retryTrigger.add(null);
+        await pumpEventQueue();
+
+        expect(await dao.get(pubkey), isNull);
+        verify(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).called(1);
+      },
+    );
+
+    test('a probe that throws counts as online', () async {
+      await seed();
+      when(
+        () => repository.drivePendingSave(
+          pubkey,
+          expectedGeneration: any(named: 'expectedGeneration'),
+        ),
+      ).thenAnswer((_) async {
+        await dao.clear(pubkey);
+        return PendingSaveDriveOutcome.confirmed;
+      });
+
+      await buildService(
+        isOffline: () async => throw StateError('connectivity unavailable'),
+      ).sweep();
+
+      expect(await dao.get(pubkey), isNull);
+    });
+
+    test('does not probe connectivity when nothing is queued', () async {
+      var probes = 0;
+
+      await buildService(
+        isOffline: () async {
+          probes++;
+          return true;
+        },
+      ).sweep();
+
+      expect(probes, 0);
+      verifyNeverDriven();
+    });
+  });
+
   group('lifecycle', () {
     test('initialize resets an interrupted slot and is idempotent', () async {
       final service = buildService();
@@ -438,39 +675,52 @@ void main() {
     );
   });
 
-  group('retryNow', () {
-    test('resets a failed slot to a fresh retry and re-drives', () async {
-      await seed(status: PendingProfileSaveStatus.failed, retryCount: 3);
-      when(
-        () => repository.drivePendingSave(
-          pubkey,
-          expectedGeneration: any(named: 'expectedGeneration'),
-        ),
-      ).thenAnswer((_) async {
-        await dao.clear(pubkey);
-        return PendingSaveDriveOutcome.confirmed;
-      });
+  group('manual retry of a failed save', () {
+    test(
+      'a failed save re-queued with a new generation is driven again',
+      () async {
+        await seed(status: PendingProfileSaveStatus.failed, retryCount: 3);
+        final slotCleared = Completer<void>();
+        when(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).thenAnswer((_) async {
+          await dao.clear(pubkey);
+          if (!slotCleared.isCompleted) slotCleared.complete();
+          return PendingSaveDriveOutcome.confirmed;
+        });
 
-      await buildService().retryNow();
+        final service = ProfileSaveRetryService(
+          crashReporting: CrashReportingService(),
+          profileRepository: repository,
+          pendingProfileSavesDao: dao,
+          userPubkey: pubkey,
+          appForegroundStream: foreground.stream,
+          retryTriggerStream: retryTrigger.stream,
+          retryConfig: const ProfileSaveRetryConfig(
+            maxRetries: 3,
+            initialDelay: Duration(milliseconds: 5),
+            maxDelay: Duration(milliseconds: 40),
+          ),
+        );
+        addTearDown(service.dispose);
+        await service.initialize();
 
-      verify(
-        () => repository.drivePendingSave(
-          pubkey,
-          expectedGeneration: any(named: 'expectedGeneration'),
-        ),
-      ).called(1);
-      expect(await dao.get(pubkey), isNull);
-    });
+        // The actual atomic write used by retryFailedPendingSave must wake
+        // the worker through its slot watcher.
+        expect(await dao.retryFailed(pubkey), isTrue);
 
-    test('is a no-op when there is no slot', () async {
-      await buildService().retryNow();
-      verifyNever(
-        () => repository.drivePendingSave(
-          any(),
-          expectedGeneration: any(named: 'expectedGeneration'),
-        ),
-      );
-    });
+        await slotCleared.future;
+        verify(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).called(1);
+      },
+    );
   });
 
   group('self-scheduled retry (relay-recovery)', () {

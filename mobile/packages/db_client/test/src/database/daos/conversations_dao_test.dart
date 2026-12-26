@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
 import 'package:nostr_sdk/event_kind.dart';
 
 void main() {
@@ -626,6 +627,7 @@ void main() {
             'participant_pubkeys',
             'is_group',
             'last_message_content',
+            'last_message_id',
             'last_message_timestamp',
             'last_message_sender_pubkey',
             'last_message_created_at',
@@ -916,6 +918,29 @@ void main() {
             .first;
 
         expect(rows.map((r) => r.id), equals(['request_unread']));
+      });
+
+      // The classifier, not this query, decides whether a group the user has
+      // not written in reaches the inbox or Message requests (#7684).
+      test('returns a group the user has not written in', () async {
+        await dao.upsertConversation(
+          id: 'request_group',
+          participantPubkeys: '["$unreadOnlyOwner","peer_b","peer_c"]',
+          isGroup: true,
+          createdAt: 1700000000,
+          lastMessageTimestamp: 1700000200,
+          isRead: false,
+          ownerPubkey: unreadOnlyOwner,
+        );
+
+        final rows = await dao
+            .watchPotentialRequestConversations(ownerPubkey: unreadOnlyOwner)
+            .first;
+
+        expect(
+          rows.map((r) => r.id),
+          unorderedEquals(['request_group', 'request_read', 'request_unread']),
+        );
       });
     });
 
@@ -1248,6 +1273,120 @@ void main() {
 
         final result = await dao.getConversation('conv_1');
         expect(result!.lastReadTimestamp, isNull);
+      });
+
+      group('ignoring your own messages (#12038)', () {
+        Future<void> store(
+          String sender,
+          int at, {
+          String? owner = 'me',
+        }) => database.directMessagesDao.insertMessage(
+          id: '$sender-$at',
+          conversationId: 'conv_1',
+          senderPubkey: sender,
+          content: 'message',
+          createdAt: at,
+          giftWrapId: 'wrap-$sender-$at',
+          ownerPubkey: owner,
+        );
+
+        Future<void> storeUnreadRow({required String lastSender}) =>
+            dao.upsertConversation(
+              id: 'conv_1',
+              participantPubkeys: '["me","them"]',
+              isGroup: false,
+              createdAt: 100,
+              lastMessageTimestamp: 300,
+              lastMessageSenderPubkey: lastSender,
+              isRead: false,
+              ownerPubkey: 'me',
+            );
+
+        Future<bool> isReadUpTo(int cursor, {bool ignoring = true}) async {
+          await dao.applyReadCursor(
+            'conv_1',
+            cursor,
+            ownerPubkey: 'me',
+            ignoreOwnMessages: ignoring,
+          );
+          final row = await dao.getConversation('conv_1', ownerPubkey: 'me');
+          return row!.isRead;
+        }
+
+        test('the newest message from someone else decides', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 100);
+          await store('them', 200);
+          await store('me', 300);
+
+          expect(await isReadUpTo(199), isFalse);
+          expect(await isReadUpTo(200, ignoring: false), isFalse);
+          expect(await isReadUpTo(200), isTrue);
+        });
+
+        test('a deleted message and one from another account do not', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 100);
+          await store('them', 200);
+          await store('them', 250, owner: 'another account');
+          await dao.attachedDatabase.directMessagesDao.markMessageDeleted(
+            'them-200',
+            ownerPubkey: 'me',
+          );
+
+          expect(await isReadUpTo(99), isFalse);
+          expect(await isReadUpTo(100), isTrue);
+        });
+
+        // An ownerless copy, stored by an old app version, survives when the
+        // sender deletes the message.
+        test('a leftover copy newer than the latest message does not keep it '
+            'unread', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 400, owner: null);
+
+          expect(await isReadUpTo(299), isFalse);
+          expect(await isReadUpTo(300), isTrue);
+        });
+
+        for (final (name, lastSender, stored) in [
+          ('it is not yours', 'them', [100]),
+          ('nobody else has one stored', 'me', <int>[]),
+        ]) {
+          test('the latest message decides when $name', () async {
+            await storeUnreadRow(lastSender: lastSender);
+            for (final at in stored) {
+              await store('them', at);
+            }
+
+            expect(await isReadUpTo(299), isFalse);
+            expect(await isReadUpTo(300), isTrue);
+          });
+        }
+      });
+
+      test('markUnreadPastCursor marks unread only what the cursor does not '
+          'reach', () async {
+        for (final owner in ['me', 'another account']) {
+          await dao.upsertConversation(
+            id: 'conv_1',
+            participantPubkeys: '["me","them"]',
+            isGroup: false,
+            createdAt: 100,
+            lastMessageTimestamp: 200,
+            ownerPubkey: owner,
+          );
+        }
+        await dao.applyReadCursor('conv_1', 200, ownerPubkey: 'me');
+        Future<bool> isRead(String owner) async =>
+            (await dao.getConversation('conv_1', ownerPubkey: owner))!.isRead;
+
+        await dao.markUnreadPastCursor('conv_1', 200, ownerPubkey: 'me');
+        expect(await isRead('me'), isTrue);
+
+        await dao.markUnreadPastCursor('conv_1', 201, ownerPubkey: 'me');
+        expect(await isRead('me'), isFalse);
+        expect(await isRead('another account'), isTrue);
       });
     });
 
@@ -2078,8 +2217,8 @@ void main() {
       const userA = 'pubkey_a';
       const userB = 'pubkey_b';
 
-      test("keeps the preview on the sender's own unconfirmed retraction, "
-          'which the thread still shows (#9772)', () async {
+      test("moves the preview off the sender's own pending retraction, which "
+          'the thread has folded away (#9772)', () async {
         // What an account switch leaves behind: every other row went with
         // the account, and the queued retraction stayed to be sent.
         await dao.upsertConversation(
@@ -2105,6 +2244,105 @@ void main() {
           await database.directMessagesDao.markMessageDeletionPending(
             'msg_retracted',
             deletionRumorJson: '{"kind":5}',
+            ownerPubkey: userA,
+          ),
+          isTrue,
+        );
+
+        final updated = await dao.backfillLatestMessagePreviews(
+          ownerPubkey: userA,
+        );
+
+        expect(updated, equals(1));
+        final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
+        expect(conv!.lastMessageContent, isNull);
+        expect(conv.lastMessageTimestamp, isNull);
+        expect(conv.lastMessageSenderPubkey, isNull);
+      });
+
+      test("moves the preview off the sender's own pending retraction while "
+          'a legacy unowned copy of it is still live', () async {
+        await dao.upsertConversation(
+          id: 'conv_1',
+          participantPubkeys: '["$userA","$userB"]',
+          isGroup: false,
+          createdAt: 1700000000,
+          lastMessageContent: 'sent to the wrong room',
+          lastMessageTimestamp: 1700000002,
+          lastMessageSenderPubkey: userA,
+          ownerPubkey: userA,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'msg_kept',
+          conversationId: 'conv_1',
+          senderPubkey: userB,
+          content: 'see you there',
+          createdAt: 1700000001,
+          giftWrapId: 'gw_kept',
+          ownerPubkey: userA,
+        );
+        for (final owner in [userA, '']) {
+          await database.directMessagesDao.insertMessage(
+            id: 'msg_retracted',
+            conversationId: 'conv_1',
+            senderPubkey: userA,
+            content: 'sent to the wrong room',
+            createdAt: 1700000002,
+            giftWrapId: 'gw_retracted',
+            ownerPubkey: owner,
+          );
+        }
+        await database.directMessagesDao.markMessageDeletionPending(
+          'msg_retracted',
+          deletionRumorJson: '{"kind":5}',
+          ownerPubkey: userA,
+        );
+        final legacy = await database.directMessagesDao.getMessageById(
+          'msg_retracted',
+          ownerPubkey: '',
+        );
+        expect(legacy?.isDeleted, isFalse);
+
+        final updated = await dao.backfillLatestMessagePreviews(
+          ownerPubkey: userA,
+        );
+
+        expect(updated, equals(1));
+        final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
+        expect(conv!.lastMessageContent, equals('see you there'));
+        expect(conv.lastMessageTimestamp, equals(1700000001));
+        expect(conv.lastMessageSenderPubkey, equals(userB));
+      });
+
+      test("keeps the preview on the sender's own retraction whose retries "
+          'ran out, which the thread shows again (#9772)', () async {
+        await dao.upsertConversation(
+          id: 'conv_1',
+          participantPubkeys: '["$userA","$userB"]',
+          isGroup: false,
+          createdAt: 1700000000,
+          lastMessageContent: 'sent to the wrong room',
+          lastMessageTimestamp: 1700000002,
+          lastMessageSenderPubkey: userA,
+          ownerPubkey: userA,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'msg_retracted',
+          conversationId: 'conv_1',
+          senderPubkey: userA,
+          content: 'sent to the wrong room',
+          createdAt: 1700000002,
+          giftWrapId: 'gw_retracted',
+          ownerPubkey: userA,
+        );
+        await database.directMessagesDao.markMessageDeletionPending(
+          'msg_retracted',
+          deletionRumorJson: '{"kind":5}',
+          ownerPubkey: userA,
+        );
+        expect(
+          await database.directMessagesDao.markMessageDeletionUnconfirmed(
+            'msg_retracted',
             ownerPubkey: userA,
           ),
           isTrue,
@@ -2165,36 +2403,45 @@ void main() {
         },
       );
 
-      test('converts file messages to human-readable preview text', () async {
-        await dao.upsertConversation(
-          id: 'conv_1',
-          participantPubkeys: '["$userA","$userB"]',
-          isGroup: false,
-          createdAt: 1700000000,
-          ownerPubkey: userA,
-        );
-        await database.directMessagesDao.insertMessage(
-          id: 'msg_file',
-          conversationId: 'conv_1',
-          senderPubkey: userB,
-          content: 'https://cdn.example.com/video.mp4',
-          createdAt: 1700000002,
-          giftWrapId: 'gw_file',
-          messageKind: EventKind.fileMessage,
-          fileType: 'video/mp4',
-          ownerPubkey: userA,
-        );
+      test(
+        'upgrades a legacy file preview without losing the sender timestamp',
+        () async {
+          await dao.upsertConversation(
+            id: 'conv_1',
+            participantPubkeys: '["$userA","$userB"]',
+            isGroup: false,
+            createdAt: 1700000000,
+            lastMessageId: 'msg_file',
+            lastMessageContent: 'Sent a video',
+            lastMessageTimestamp: 1700000002,
+            lastMessageCreatedAt: 1700000060,
+            lastMessageSenderPubkey: userB,
+            ownerPubkey: userA,
+          );
+          await database.directMessagesDao.insertMessage(
+            id: 'msg_file',
+            conversationId: 'conv_1',
+            senderPubkey: userB,
+            content: 'https://cdn.example.com/video.mp4',
+            createdAt: 1700000002,
+            giftWrapId: 'gw_file',
+            messageKind: EventKind.fileMessage,
+            fileType: 'video/mp4',
+            ownerPubkey: userA,
+          );
 
-        final updated = await dao.backfillLatestMessagePreviews(
-          ownerPubkey: userA,
-        );
+          final updated = await dao.backfillLatestMessagePreviews(
+            ownerPubkey: userA,
+          );
 
-        expect(updated, equals(1));
-        final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
-        expect(conv!.lastMessageContent, equals('Sent a video'));
-        expect(conv.lastMessageTimestamp, equals(1700000002));
-        expect(conv.lastMessageSenderPubkey, equals(userB));
-      });
+          expect(updated, equals(1));
+          final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
+          expect(conv!.lastMessageContent, equals(DmFilePreview.video.token));
+          expect(conv.lastMessageTimestamp, equals(1700000002));
+          expect(conv.lastMessageCreatedAt, equals(1700000060));
+          expect(conv.lastMessageSenderPubkey, equals(userB));
+        },
+      );
 
       test(
         'clears stale preview when no non-deleted messages remain',
@@ -2472,8 +2719,8 @@ void main() {
           expect(seen?.content, equals('text of kept'));
         });
 
-        test("keeps the owner's own unconfirmed retraction, as the thread "
-            'does', () async {
+        test("skips the owner's own pending retraction, which the thread has "
+            'folded away', () async {
           await seedRoom();
           await message('visible', sender: visibleMember, createdAt: 100);
           await message('own', sender: owner, createdAt: 150);
@@ -2486,8 +2733,8 @@ void main() {
 
           final seen = await activity();
 
-          expect(seen?.content, equals('text of own'));
-          expect(seen?.senderPubkey, equals(owner));
+          expect(seen?.content, equals('text of visible'));
+          expect(seen?.senderPubkey, equals(visibleMember));
         });
 
         test("keeps the owner's own retraction whose retries ran out, as the "
@@ -2553,7 +2800,7 @@ void main() {
 
           final seen = await activity();
 
-          expect(seen?.content, equals('Sent a photo'));
+          expect(seen?.content, equals(DmFilePreview.photo.token));
         });
 
         test(
@@ -2644,6 +2891,27 @@ void main() {
 
           final seen = await activity();
 
+          expect(seen?.hasUnread, isFalse);
+        });
+
+        test('stays false while the deletion of the message the viewer wrote '
+            'after every visible member is pending', () async {
+          await seedRoom(readCursor: 50);
+          await message('visible', sender: visibleMember, createdAt: 100);
+          await message('own', sender: owner, createdAt: 150);
+          await message('hidden', sender: hiddenMember, createdAt: 200);
+          expect(
+            await database.directMessagesDao.markMessageDeletionPending(
+              'own',
+              deletionRumorJson: '{"kind":5}',
+              ownerPubkey: owner,
+            ),
+            isTrue,
+          );
+
+          final seen = await activity();
+
+          expect(seen?.content, equals('text of visible'));
           expect(seen?.hasUnread, isFalse);
         });
 

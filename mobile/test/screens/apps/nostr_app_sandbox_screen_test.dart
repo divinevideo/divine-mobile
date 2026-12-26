@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -13,12 +17,18 @@ import 'package:nostr_app_bridge_repository/nostr_app_bridge_repository.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_bridge.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_screen.dart';
+import 'package:openvine/screens/apps/sandbox_file_panel.dart';
+import 'package:openvine/screens/apps/sandbox_image_selection.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
+
+import '../../helpers/test_provider_overrides.dart' show MockAuthService;
 
 class _MockImagePicker extends Mock implements ImagePicker {}
 
@@ -60,6 +70,139 @@ void main() {
 
         expect(tester.takeException(), isNull);
       },
+    );
+
+    testWidgets(
+      'does not load the page when the Apple file panel is unavailable',
+      (
+        tester,
+      ) async {
+        final platform = _FilePanelWebViewPlatform();
+        WebViewPlatform.instance = platform;
+        const channel = MethodChannel(SandboxFilePanel.channelName);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            if (call.method == 'attach') {
+              throw PlatformException(code: 'WEBVIEW_NOT_FOUND');
+            }
+            return null;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NostrAppSandboxScreen(
+              app: _fixtureApp(),
+              currentUserPubkeyOverride: 'f' * 64,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(platform.controller.loadRequestCallCount, 0);
+        expect(find.text('Integration unavailable'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+    );
+
+    testWidgets(
+      'does not load the page on iOS without the open-panel hook',
+      (tester) async {
+        final platform = _FilePanelWebViewPlatform(
+          acceptsBackgroundColor: true,
+        );
+        WebViewPlatform.instance = platform;
+        const channel = MethodChannel(SandboxFilePanel.channelName);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async => call.method == 'attach' ? 'unsupported' : null,
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NostrAppSandboxScreen(
+              app: _fixtureApp(),
+              currentUserPubkeyOverride: 'f' * 64,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(platform.controller.loadRequestCallCount, 0);
+        expect(
+          find.text(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).appsSandboxUnavailableTitle,
+          ),
+          findsOneWidget,
+        );
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
+
+    testWidgets(
+      'loads the page once the Apple file panel hook is attached',
+      (tester) async {
+        final platform = _FilePanelWebViewPlatform();
+        WebViewPlatform.instance = platform;
+        final attachReply = Completer<String>();
+        final attachedWebViewIds = <Object?>[];
+        const channel = MethodChannel(SandboxFilePanel.channelName);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            if (call.method != 'attach') return null;
+            attachedWebViewIds.add((call.arguments as Map)['webViewId']);
+            return attachReply.future;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NostrAppSandboxScreen(
+              app: _fixtureApp(),
+              currentUserPubkeyOverride: 'f' * 64,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(attachedWebViewIds, [7]);
+        expect(platform.controller.loadRequestCallCount, 0);
+
+        attachReply.complete('picker');
+        await tester.pump();
+
+        expect(platform.controller.loadRequestCallCount, 1);
+        expect(find.text('Integration unavailable'), findsNothing);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.macOS}),
     );
 
     testWidgets('back button uses browser history before leaving the app', (
@@ -271,6 +414,58 @@ void main() {
         expect(find.text(l10n.appsSandboxBlockedTitle), findsNothing);
       },
     );
+
+    group('page completion lifecycle', () {
+      testWidgets('ignores page completion after the sandbox is disposed', (
+        tester,
+      ) async {
+        final platform = _BootstrapAwareWebViewPlatform();
+        WebViewPlatform.instance = platform;
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final auth = MockAuthService();
+        when(() => auth.currentPublicKeyHex).thenReturn('f' * 64);
+        final injectedScripts = <String>[];
+        final bootstrapClient = MockClient((_) async => http.Response('', 200));
+        addTearDown(bootstrapClient.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [authServiceProvider.overrideWithValue(auth)],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: NostrAppSandboxScreen(
+                app: _fixtureApp(),
+                bootstrapHttpClientOverride: bootstrapClient,
+                bridgeNonceOverride: 'page-completion-nonce',
+                javaScriptRunnerOverride: (script) async =>
+                    injectedScripts.add(script),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        debugDefaultTargetPlatformOverride = null;
+        final onPageFinished = platform.navigationDelegate!.onPageFinished!;
+
+        onPageFinished(_fixtureApp().launchUrl);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(injectedScripts, hasLength(1));
+        expect(injectedScripts.single, contains("_pubkey: '${'f' * 64}'"));
+        expect(injectedScripts.single, contains('page-completion-nonce'));
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(find.byType(NostrAppSandboxScreen), findsNothing);
+
+        onPageFinished(_fixtureApp().launchUrl);
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(injectedScripts, hasLength(1));
+      });
+    });
 
     group('pages without a web origin', () {
       // What Android WebView reported to onPageFinished in the crash (#10888).
@@ -1006,8 +1201,35 @@ void main() {
   group('sandboxAndroidFileSelector', () {
     late _MockImagePicker picker;
 
-    setUp(() {
+    late Directory pickedDirectory;
+
+    String pickedFile(String name) {
+      final file = File('${pickedDirectory.path}/$name')
+        ..writeAsStringSync('image bytes');
+      return file.path;
+    }
+
+    Future<List<String>> selectFiles(
+      FileSelectorParams params, {
+      SandboxImageMetadataStripper? metadataStripper,
+    }) {
+      final selection = SandboxImageSelection(
+        picker,
+        metadataStripper: metadataStripper,
+      );
+      addTearDown(selection.close);
+      return sandboxAndroidFileSelector(params, selection);
+    }
+
+    Matcher isUploadCopy(String name) =>
+        allOf(endsWith('/$name'), isNot(contains(pickedDirectory.path)));
+
+    setUp(() async {
       picker = _MockImagePicker();
+      pickedDirectory = await Directory.systemTemp.createTemp(
+        'sandbox_picked_',
+      );
+      addTearDown(() => pickedDirectory.delete(recursive: true));
     });
 
     FileSelectorParams params({
@@ -1024,58 +1246,119 @@ void main() {
 
     Future<File> passthroughStripper(File imageFile) async => imageFile;
 
-    test('returns a file:// URI picked from the gallery', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => XFile('/tmp/badge.png'));
+    for (final mode in [FileSelectorMode.open, FileSelectorMode.openMultiple]) {
+      test(
+        'returns no URI on native stripping failure in $mode mode',
+        () async {
+          final directory = await Directory.systemTemp.createTemp(
+            'sandbox_image_privacy_',
+          );
+          const channel = MethodChannel('image_metadata_stripper');
+          addTearDown(() async {
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(channel, null);
+            await directory.delete(recursive: true);
+          });
+          final file = File('${directory.path}/image.jpg');
+          final original = img.encodeJpg(img.Image(width: 2, height: 2));
+          await file.writeAsBytes(original);
+          when(
+            () => picker.pickImage(
+              source: ImageSource.gallery,
+              requestFullMetadata: false,
+            ),
+          ).thenAnswer((_) async => XFile(file.path));
+          when(() => picker.pickMultiImage(requestFullMetadata: false))
+              .thenAnswer((_) async => [XFile(file.path)]);
+          var nativeCalls = 0;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (_) async {
+                nativeCalls++;
+                throw PlatformException(code: 'STRIP_FAILED');
+              });
 
-      final result = await sandboxAndroidFileSelector(
+          final result = await selectFiles(
+            params(mode: mode),
+          );
+
+          expect(nativeCalls, 1);
+          expect(result, isEmpty);
+          expect(await file.readAsBytes(), original);
+        },
+      );
+    }
+
+    test('returns a file:// URI picked from the gallery', () async {
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(pickedFile('badge.png')));
+
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/badge.png']));
+      expect(result, [
+        allOf(startsWith('file://'), isUploadCopy('image-1.png')),
+      ]);
     });
 
     test('strips image metadata before returning the file URI', () async {
       final strippedPaths = <String>[];
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => XFile('/tmp/badge.png'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(pickedFile('badge.png')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: (imageFile) async {
           strippedPaths.add(imageFile.path);
           return File('/tmp/badge-stripped.jpg');
         },
       );
 
-      expect(strippedPaths, equals(['/tmp/badge.png']));
+      expect(strippedPaths, [isUploadCopy('image-1.png')]);
       expect(result, equals(['file:///tmp/badge-stripped.jpg']));
     });
 
     test('uses the camera when the input requests capture', () async {
-      when(() => picker.pickImage(source: ImageSource.camera))
-          .thenAnswer((_) async => XFile('/tmp/shot.jpg'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.camera,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(pickedFile('shot.jpg')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(isCaptureEnabled: true),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/shot.jpg']));
-      verifyNever(() => picker.pickImage(source: ImageSource.gallery));
+      expect(result, [isUploadCopy('image-1.jpg')]);
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      );
     });
 
     test('returns empty when the user cancels the picker', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => null);
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => null);
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1083,72 +1366,104 @@ void main() {
     });
 
     test('picks multiple images in openMultiple mode', () async {
-      when(() => picker.pickMultiImage())
-          .thenAnswer((_) async => [XFile('/tmp/a.png'), XFile('/tmp/b.png')]);
+      when(() => picker.pickMultiImage(requestFullMetadata: false)).thenAnswer(
+        (_) async => [XFile(pickedFile('a.png')), XFile(pickedFile('b.png'))],
+      );
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(mode: FileSelectorMode.openMultiple),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/a.png', 'file:///tmp/b.png']));
+      expect(result, [
+        isUploadCopy('image-1.png'),
+        isUploadCopy('image-2.png'),
+      ]);
     });
 
     test(
       'uses the camera for openMultiple when capture is requested',
       () async {
-        when(() => picker.pickImage(source: ImageSource.camera))
-            .thenAnswer((_) async => XFile('/tmp/capture.jpg'));
+        when(
+          () => picker.pickImage(
+            source: ImageSource.camera,
+            requestFullMetadata: false,
+          ),
+        ).thenAnswer((_) async => XFile(pickedFile('capture.jpg')));
 
-        final result = await sandboxAndroidFileSelector(
+        final result = await selectFiles(
           params(mode: FileSelectorMode.openMultiple, isCaptureEnabled: true),
-          picker,
           metadataStripper: passthroughStripper,
         );
 
-        expect(result, equals(['file:///tmp/capture.jpg']));
-        verifyNever(() => picker.pickMultiImage());
-        verifyNever(() => picker.pickImage(source: ImageSource.gallery));
+        expect(result, [isUploadCopy('image-1.jpg')]);
+        verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
+        verifyNever(
+          () => picker.pickImage(
+            source: ImageSource.gallery,
+            requestFullMetadata: false,
+          ),
+        );
       },
     );
 
     test('does not open the picker for save mode', () async {
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(mode: FileSelectorMode.save),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
       expect(result, isEmpty);
-      verifyNever(() => picker.pickImage(source: ImageSource.gallery));
-      verifyNever(() => picker.pickImage(source: ImageSource.camera));
-      verifyNever(() => picker.pickMultiImage());
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.camera,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
     });
 
     test('does not open the picker for a non-image accept type', () async {
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(acceptTypes: const ['application/pdf']),
-        picker,
       );
 
       expect(result, isEmpty);
-      verifyNever(() => picker.pickImage(source: ImageSource.gallery));
-      verifyNever(() => picker.pickImage(source: ImageSource.camera));
-      verifyNever(() => picker.pickMultiImage());
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.camera,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
     });
 
     test('falls back to gallery images when no accept type is set', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => XFile('/tmp/any.webp'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(pickedFile('any.webp')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(acceptTypes: const []),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/any.webp']));
+      expect(result, [isUploadCopy('image-1.webp')]);
     });
 
     // Android hands a plain `<input type="file">` (no accept attr) to the
@@ -1157,16 +1472,19 @@ void main() {
     for (final anyToken in const ['', '*', '*/*']) {
       test('opens the gallery for the accept-anything token '
           '"$anyToken"', () async {
-        when(() => picker.pickImage(source: ImageSource.gallery))
-            .thenAnswer((_) async => XFile('/tmp/any.png'));
+        when(
+          () => picker.pickImage(
+            source: ImageSource.gallery,
+            requestFullMetadata: false,
+          ),
+        ).thenAnswer((_) async => XFile(pickedFile('any.png')));
 
-        final result = await sandboxAndroidFileSelector(
+        final result = await selectFiles(
           params(acceptTypes: [anyToken]),
-          picker,
           metadataStripper: passthroughStripper,
         );
 
-        expect(result, equals(['file:///tmp/any.png']));
+        expect(result, [isUploadCopy('image-1.png')]);
       });
     }
 
@@ -1174,27 +1492,33 @@ void main() {
       test(
         'opens the gallery for image extension token "$extension"',
         () async {
-          when(() => picker.pickImage(source: ImageSource.gallery))
-              .thenAnswer((_) async => XFile('/tmp/extension-image'));
+          when(
+            () => picker.pickImage(
+              source: ImageSource.gallery,
+              requestFullMetadata: false,
+            ),
+          ).thenAnswer((_) async => XFile(pickedFile('extension-image')));
 
-          final result = await sandboxAndroidFileSelector(
+          final result = await selectFiles(
             params(acceptTypes: [extension]),
-            picker,
             metadataStripper: passthroughStripper,
           );
 
-          expect(result, equals(['file:///tmp/extension-image']));
+          expect(result, [isUploadCopy('image-1')]);
         },
       );
     }
 
     test('returns empty when picking throws', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenThrow(Exception('picker exploded'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenThrow(Exception('picker exploded'));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1272,6 +1596,51 @@ class _ThrowOnBackgroundColorWebViewPlatform extends WebViewPlatform {
   ) {
     return _FakeNavigationDelegate(params);
   }
+}
+
+class _FilePanelWebViewPlatform extends _ThrowOnBackgroundColorWebViewPlatform {
+  /// iOS sets the sandbox background; macOS never does, so only an iOS test
+  /// opts in.
+  _FilePanelWebViewPlatform({this.acceptsBackgroundColor = false});
+
+  final bool acceptsBackgroundColor;
+  late final _FilePanelWebViewController controller;
+
+  @override
+  PlatformWebViewController createPlatformWebViewController(
+    PlatformWebViewControllerCreationParams params,
+  ) => controller = _FilePanelWebViewController(
+    params,
+    acceptsBackgroundColor: acceptsBackgroundColor,
+  );
+}
+
+class _FilePanelWebViewController
+    extends _ThrowOnBackgroundColorWebViewController
+    implements WebKitWebViewController {
+  _FilePanelWebViewController(
+    super.params, {
+    required this.acceptsBackgroundColor,
+  });
+
+  final bool acceptsBackgroundColor;
+  int loadRequestCallCount = 0;
+
+  @override
+  Future<void> setBackgroundColor(Color color) async {
+    if (!acceptsBackgroundColor) await super.setBackgroundColor(color);
+  }
+
+  @override
+  int get webViewIdentifier => 7;
+
+  @override
+  Future<void> loadRequest(LoadRequestParams params) async {
+    loadRequestCallCount++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _HistoryAwareWebViewPlatform extends WebViewPlatform {

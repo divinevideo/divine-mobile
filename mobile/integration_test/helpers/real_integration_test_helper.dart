@@ -15,6 +15,7 @@ import 'package:openvine/services/nostr_service_factory.dart';
 /// Only mocks platform channels that can't be tested, uses real Nostr connections
 class RealIntegrationTestHelper {
   static bool _isSetup = false;
+  static final Map<String, String> _secureStorageValues = {};
 
   /// Setup test environment with platform channel mocks and real Nostr
   static Future<void> setupTestEnvironment() async {
@@ -74,17 +75,34 @@ class RealIntegrationTestHelper {
     // runner without it the failed listen lands in the test's zone (#11107).
     ConnectivityPlatform.instance = _AlwaysOnlineConnectivity();
 
-    // Mock secure storage
+    // In-memory secure storage. Startup reads the database key back after
+    // writing it and fails closed when the write did not persist.
     const MethodChannel secureStorageChannel = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
     );
+    _secureStorageValues.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(secureStorageChannel, (
           MethodCall methodCall,
         ) async {
+          final arguments = methodCall.arguments as Map<Object?, Object?>?;
+          final key = arguments?['key'] as String?;
           switch (methodCall.method) {
+            case 'write':
+              _secureStorageValues[key!] = arguments!['value']! as String;
+              return null;
+            case 'read':
+              return _secureStorageValues[key];
+            case 'containsKey':
+              return _secureStorageValues.containsKey(key);
+            case 'delete':
+              _secureStorageValues.remove(key);
+              return null;
+            case 'deleteAll':
+              _secureStorageValues.clear();
+              return null;
             case 'readAll':
-              return <String, String>{};
+              return Map<String, String>.of(_secureStorageValues);
             default:
               return null;
           }

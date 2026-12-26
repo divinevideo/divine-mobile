@@ -3,6 +3,7 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 
 /// Raw Nostr event payload produced by [Nip51PeopleListCodec.encode].
@@ -23,7 +24,8 @@ class PeopleListEventPayload extends Equatable {
   /// Ordered tags for the event.
   ///
   /// For an existing list this preserves every untouched source tag and all
-  /// of its positions. A new member receives a minimal `p` tag.
+  /// of its positions, except a `client` tag. A new member receives a
+  /// minimal `p` tag.
   final List<List<String>> tags;
 
   /// Event content, preserved verbatim from an existing list.
@@ -78,6 +80,17 @@ abstract final class Nip51PeopleListCodec {
     'dm-archive',
   };
 
+  /// Whether the NIP-40 `expiration` in [tags] has been reached at [now].
+  ///
+  /// Relays stop serving such an event and refuse it when it is published
+  /// again, so an expired list is gone rather than editable. A missing or
+  /// non-numeric `expiration` never expires.
+  static bool hasExpired(List<List<String>> tags, {required DateTime now}) {
+    final expiration = int.tryParse(_firstTagValue(tags, 'expiration') ?? '');
+    return expiration != null &&
+        expiration <= now.millisecondsSinceEpoch ~/ 1000;
+  }
+
   /// Encodes [list] into a [PeopleListEventPayload].
   ///
   /// When [sourceTags] is supplied, the payload is a membership edit over the
@@ -85,6 +98,10 @@ abstract final class Nip51PeopleListCodec {
   /// verbatim, removed members lose every matching tag, and new members are
   /// appended as minimal `p` tags. [sourceContent] is carried through without
   /// interpretation so private items written by another client survive.
+  ///
+  /// A source `client` tag is dropped: it names the app that published the
+  /// source, and the signing path adds Divine's own only while the user's
+  /// attribution setting is on.
   ///
   /// With no source, this creates a new list with `d`, `title`, optional
   /// metadata, and minimal `p` tags. The source arguments must either both be
@@ -139,8 +156,9 @@ abstract final class Nip51PeopleListCodec {
   /// the `d` tag when the source has none. The `description` tag is rewritten
   /// to [UserList.description] in place, added after the title when the
   /// source has none, or dropped when the description is empty. Any further
-  /// `title` or `description` tag is dropped, since each names one value.
-  /// Every other source tag is kept verbatim in its position and
+  /// `title` or `description` tag is dropped, since each names one value, and
+  /// so is a `client` tag, as in [encode]. Every other source tag is kept
+  /// verbatim in its position and
   /// [sourceContent] passes through without interpretation, so members, the
   /// image and private items written by another client survive the edit.
   ///
@@ -166,7 +184,7 @@ abstract final class Nip51PeopleListCodec {
     var descriptionWritten = descriptionTag == null;
     final tags = <List<String>>[];
 
-    for (final tag in sourceTags) {
+    for (final tag in Nip89ClientTag.withoutClientTag(sourceTags)) {
       switch (tag.firstOrNull) {
         case 'title':
           if (!titleWritten) {
@@ -206,12 +224,19 @@ abstract final class Nip51PeopleListCodec {
   /// and produces an event with `d` and `title` but no `p` tags.
   ///
   /// When [sourceTags] is supplied, membership is edited over the complete
-  /// source event and [sourceContent] passes through verbatim. The source
-  /// arguments must either both be present or both be absent.
+  /// source event as in [encode], which also drops a `client` tag, and
+  /// [sourceContent] passes through verbatim. The source arguments must
+  /// either both be present or both be absent.
+  ///
+  /// [addresses], when given, are the list's `a` tags: event coordinates
+  /// such as a series' `30005:<pubkey>:<d>`. They are edited the way
+  /// [pubkeys] edit the `p` tags. Left null, every `a` tag of the source is
+  /// kept as it is.
   static PeopleListEventPayload encodeReserved({
     required String dTag,
     required String title,
     required Iterable<String> pubkeys,
+    Iterable<String>? addresses,
     List<List<String>>? sourceTags,
     String? sourceContent,
   }) {
@@ -228,6 +253,7 @@ abstract final class Nip51PeopleListCodec {
       return _encodeMembershipEdit(
         dTag: dTag,
         pubkeys: pubkeys,
+        addresses: addresses,
         sourceTags: sourceTags,
         sourceContent: sourceContent!,
       );
@@ -239,6 +265,8 @@ abstract final class Nip51PeopleListCodec {
         ['title', title],
         for (final pubkey in pubkeys)
           if (pubkey.isNotEmpty) ['p', pubkey],
+        for (final address in {...?addresses})
+          if (address.isNotEmpty) ['a', address],
       ],
     );
   }
@@ -258,6 +286,19 @@ abstract final class Nip51PeopleListCodec {
     if (event.kind != kind) return null;
     if (_firstTagValue(event.tags, 'd') != dTag) return null;
     return _memberPubkeys(event.tags).toSet().toList(growable: false);
+  }
+
+  /// Decodes the `a` tag coordinates of the app-managed reserved list [dTag].
+  ///
+  /// Returns `null` for the same events [decodeReservedMembers] does.
+  /// Duplicates are collapsed while keeping first occurrence order.
+  static List<String>? decodeReservedAddresses(
+    Event event, {
+    required String dTag,
+  }) {
+    if (event.kind != kind) return null;
+    if (_firstTagValue(event.tags, 'd') != dTag) return null;
+    return _tagValues(event.tags, 'a').toSet().toList(growable: false);
   }
 
   /// Decodes [event] into a [UserList], or returns `null` when the event is
@@ -301,15 +342,23 @@ abstract final class Nip51PeopleListCodec {
   }
 
   /// Member pubkeys from every non-empty `p` tag, in tag order.
-  static Iterable<String> _memberPubkeys(List<List<String>> tags) => tags
-      .where((tag) => tag.length >= 2 && tag[0] == 'p' && tag[1].isNotEmpty)
-      .map((tag) => tag[1]);
+  static Iterable<String> _memberPubkeys(List<List<String>> tags) =>
+      _tagValues(tags, 'p');
+
+  /// Values of every non-empty tag named [name], in tag order.
+  static Iterable<String> _tagValues(List<List<String>> tags, String name) =>
+      tags
+          .where(
+            (tag) => tag.length >= 2 && tag[0] == name && tag[1].isNotEmpty,
+          )
+          .map((tag) => tag[1]);
 
   static PeopleListEventPayload _encodeMembershipEdit({
     required String dTag,
     required Iterable<String> pubkeys,
     required List<List<String>> sourceTags,
     required String sourceContent,
+    Iterable<String>? addresses,
   }) {
     if (_firstTagValue(sourceTags, 'd') != dTag) {
       throw ArgumentError.value(
@@ -318,25 +367,32 @@ abstract final class Nip51PeopleListCodec {
         'must contain the d tag represented by the list',
       );
     }
-    final wanted = pubkeys.where((pubkey) => pubkey.isNotEmpty).toSet();
-    final sourced = <String>{};
+    final members = {
+      'p': pubkeys.where((pubkey) => pubkey.isNotEmpty).toList(),
+      if (addresses != null)
+        'a': addresses.where((address) => address.isNotEmpty).toList(),
+    };
+    final wanted = {
+      for (final entry in members.entries) entry.key: entry.value.toSet(),
+    };
+    final sourced = {for (final name in members.keys) name: <String>{}};
     final tags = <List<String>>[];
 
-    for (final tag in sourceTags) {
-      if (tag.length < 2 || tag[0] != 'p' || tag[1].isEmpty) {
+    for (final tag in Nip89ClientTag.withoutClientTag(sourceTags)) {
+      final kept = tag.length < 2 ? null : wanted[tag[0]];
+      if (kept == null || tag[1].isEmpty) {
         tags.add(List<String>.of(tag));
         continue;
       }
-      final pubkey = tag[1];
-      if (wanted.contains(pubkey)) {
+      if (kept.contains(tag[1])) {
         tags.add(List<String>.of(tag));
-        sourced.add(pubkey);
+        sourced[tag[0]]!.add(tag[1]);
       }
     }
 
-    for (final pubkey in pubkeys) {
-      if (pubkey.isNotEmpty && sourced.add(pubkey)) {
-        tags.add(['p', pubkey]);
+    for (final entry in members.entries) {
+      for (final value in entry.value) {
+        if (sourced[entry.key]!.add(value)) tags.add([entry.key, value]);
       }
     }
     return PeopleListEventPayload(

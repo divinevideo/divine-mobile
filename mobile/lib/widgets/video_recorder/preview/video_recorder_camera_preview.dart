@@ -12,12 +12,16 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/l10n/camera_initialization_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/platform_helpers.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_backdrop.dart';
+import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_tap_to_pick.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_dual_camera_window.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_focus_peaking.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_level.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_placeholder.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_focus_point.dart';
@@ -31,12 +35,23 @@ class VideoRecorderCameraPreview extends StatelessWidget {
   /// Creates a camera preview widget.
   const VideoRecorderCameraPreview({
     this.enableTapToFocus = true,
+    this.enableFilterSwipe = false,
     this.borderRadius = .zero,
+    this.onColorPatchPicked,
     super.key,
   });
 
   final BorderRadius borderRadius;
   final bool enableTapToFocus;
+
+  /// Whether a sideways swipe across the picture switches the look's filter,
+  /// in the modes that offer one.
+  final bool enableFilterSwipe;
+
+  /// When set, a tap on the picture reads the patch of raw camera pixels
+  /// under the finger — below the color mask, so the wall's own color — and
+  /// hands it over as straight RGBA, for the color mask screen.
+  final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +62,15 @@ class VideoRecorderCameraPreview extends StatelessWidget {
         );
         // In vertical mode a phone, and the folded iPhone Duo, uses the full
         // available screen size, even if it's not exactly 16:9. The desktop,
-        // and with the large-screen layouts a large screen (the open iPhone
-        // Duo, iPads), shows the 9:16 frame that is recorded instead of more
-        // than lands in it.
+        // and with adaptive layouts a large or landscape window, shows the
+        // 9:16 frame that is recorded.
         final availableAspectRatio = constraints.biggest.aspectRatio;
+        final layout = context.adaptiveLayout;
         final showsRecordedFrame =
             isDesktopPlatform ||
-            (context.adaptiveLayout.isLargeScreen &&
+            (layout.enabled &&
+                (layout.isLargeScreen ||
+                    layout.size.width > layout.size.height) &&
                 availableAspectRatio > 9 / 16);
         final aspectRatioValue = aspectRatio == .vertical
             ? showsRecordedFrame
@@ -75,7 +92,11 @@ class VideoRecorderCameraPreview extends StatelessWidget {
                   // The blur wraps the whole stack from above its camera-rebuild
                   // [ValueKey], so a switch's rebuild doesn't dispose the ramp.
                   child: _CameraSwitchBlur(
-                    child: _StackItems(enableTapToFocus: enableTapToFocus),
+                    child: _StackItems(
+                      enableTapToFocus: enableTapToFocus,
+                      enableFilterSwipe: enableFilterSwipe,
+                      onColorPatchPicked: onColorPatchPicked,
+                    ),
                   ),
                 ),
               );
@@ -88,9 +109,15 @@ class VideoRecorderCameraPreview extends StatelessWidget {
 }
 
 class _StackItems extends StatelessWidget {
-  const _StackItems({required this.enableTapToFocus});
+  const _StackItems({
+    required this.enableTapToFocus,
+    required this.enableFilterSwipe,
+    required this.onColorPatchPicked,
+  });
 
   final bool enableTapToFocus;
+  final bool enableFilterSwipe;
+  final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +136,11 @@ class _StackItems extends StatelessWidget {
         // Simulators never initialize the camera, so the screenshot pipeline
         // renders the stubbed preview instead of the black placeholder.
         if (state.isCameraInitialized || ScreenshotMode.enabled)
-          _CameraPreview(enableTapToFocus: enableTapToFocus)
+          _CameraPreview(
+            enableTapToFocus: enableTapToFocus,
+            enableFilterSwipe: enableFilterSwipe,
+            onColorPatchPicked: onColorPatchPicked,
+          )
         else
           VideoRecorderCameraPlaceholder(
             errorMessage: switch (state.initializationError) {
@@ -121,8 +152,9 @@ class _StackItems extends StatelessWidget {
           ),
         const VideoRecorderGhostFrame(),
         if (ClipCropGuide.maybeOf(context) case final guide?)
-          _CropGuide(aspectRatio: guide.aspectRatio),
+          _CropGuide(aspectRatio: guide.aspectRatio, shape: guide.shape),
         const _OverlayGrid(),
+        const VideoRecorderLevel(),
         if (enableTapToFocus) const VideoRecorderFocusPoint(),
         if (state.isCameraInitialized && state.isDualCameraEnabled)
           const VideoRecorderDualCameraWindow(),
@@ -137,9 +169,10 @@ class _StackItems extends StatelessWidget {
 /// with — so the crop is cut from the sensor's shape, not the box's, and can
 /// reach past a square preview on one side.
 class _CropGuide extends StatelessWidget {
-  const _CropGuide({required this.aspectRatio});
+  const _CropGuide({required this.aspectRatio, required this.shape});
 
   final double aspectRatio;
+  final SplitScreenCellShape shape;
 
   @override
   Widget build(BuildContext context) {
@@ -150,14 +183,21 @@ class _CropGuide extends StatelessWidget {
     return ClipCropGuideOverlay(
       aspectRatio: aspectRatio,
       contentAspectRatio: sensorAspectRatio,
+      shape: shape,
     );
   }
 }
 
 class _CameraPreview extends StatelessWidget {
-  const _CameraPreview({required this.enableTapToFocus});
+  const _CameraPreview({
+    required this.enableTapToFocus,
+    required this.enableFilterSwipe,
+    required this.onColorPatchPicked,
+  });
 
   final bool enableTapToFocus;
+  final bool enableFilterSwipe;
+  final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -194,17 +234,76 @@ class _CameraPreview extends StatelessWidget {
               // preview to pick up its frames. Neither this remount nor the
               // camera-rebuild remount of the enclosing Stack resets the switch
               // blur — it lives above [_StackItems], so its ramp-out plays over
-              // the new frame.
-              _ChromaKeyViewfinder(
-                child: VideoRecorderMobilePreview(
-                  key: ValueKey(textureId),
-                  enableTapToFocus: enableTapToFocus,
+              // the new frame. Focus peaking wraps the graded picture, so the
+              // look's colors never tint the highlight.
+              VideoRecorderFocusPeaking(
+                child: _CaptureLookViewfinder(
+                  child: _ChromaKeyViewfinder(
+                    child: _TapToPickWhenAsked(
+                      onPatchPicked: onColorPatchPicked,
+                      child: VideoRecorderMobilePreview(
+                        key: ValueKey(textureId),
+                        enableTapToFocus: enableTapToFocus,
+                        enableFilterSwipe: enableFilterSwipe,
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Wraps [child] in [ChromaKeyTapToPick] when [onPatchPicked] is set, and
+/// passes it through otherwise.
+class _TapToPickWhenAsked extends StatelessWidget {
+  const _TapToPickWhenAsked({required this.onPatchPicked, required this.child});
+
+  final ValueChanged<Uint8List>? onPatchPicked;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPatchPicked = this.onPatchPicked;
+    if (onPatchPicked == null) return child;
+    return ChromaKeyTapToPick(onPatchPicked: onPatchPicked, child: child);
+  }
+}
+
+/// Previews the filter, contrast and saturation of the recorder's look over
+/// the picture, and passes it through untouched while there is none.
+///
+/// Preview only, like the color mask: the recorder writes the raw camera
+/// frames, and the editor applies the look as a filter and an Adjust set.
+/// Wraps the keyed picture because the editor grades the keyed take, backdrop
+/// included. The second camera's window is left out, as the editor's filters
+/// and Adjust leave out the layer it becomes.
+class _CaptureLookViewfinder extends StatefulWidget {
+  const _CaptureLookViewfinder({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CaptureLookViewfinder> createState() => _CaptureLookViewfinderState();
+}
+
+class _CaptureLookViewfinderState extends State<_CaptureLookViewfinder> {
+  /// Keeps the picture's state, such as a video backdrop's playback, when
+  /// the filter goes on or off around it.
+  final GlobalKey _childKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.select(
+      (VideoRecorderBloc b) => b.state.activeCaptureLook,
+    );
+    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    final matrix = look?.previewMatrix;
+    if (matrix == null) return child;
+    return ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: child);
   }
 }
 

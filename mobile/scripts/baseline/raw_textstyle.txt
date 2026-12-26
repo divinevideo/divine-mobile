@@ -8,18 +8,14 @@
 # Issue: #6145. Regenerate after migrating:
 #   UPDATE_BASELINE=1 bash scripts/check_raw_textstyle_ceiling.sh
 lib/app_update/view/update_dialog.dart	2
-lib/mixins/async_value_ui_helpers_mixin.dart	1
 lib/router/widgets/sound_detail_loader.dart	2
 lib/screens/auth/create_account_screen.dart	6
 lib/screens/auth/email_verification_screen.dart	10
 lib/screens/auth/login_options_screen.dart	4
 lib/screens/auth/nostr_connect_screen.dart	11
 lib/screens/auth/reset_password.dart	2
-lib/screens/auth/welcome_screen.dart	1
 lib/screens/comments/widgets/comment_item.dart	1
 lib/screens/comments/widgets/comments_empty_state.dart	2
-lib/screens/explore/widgets/explore_buffered_videos_banner.dart	1
-lib/screens/explore_screen_router.dart	1
 lib/screens/feed/video_feed_page/feed_empty_widget.dart	1
 lib/screens/followers/my_followers_screen.dart	2
 lib/screens/followers/others_followers_screen.dart	2

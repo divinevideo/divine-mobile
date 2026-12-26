@@ -41,9 +41,6 @@ class PostLiveActivitySettingsCubit extends Cubit<PostLiveActivitySettingsState>
   }
 
   /// Turns the in-app toggle on or off, writing through to the repository.
-  // The switch callback hands a positional bool; a named flag would not read
-  // better at the call site.
-  // ignore: avoid_positional_boolean_parameters
   Future<void> setToggleOn(bool on) async {
     await _repository.setToggleOn(on);
     emitIfOpen(state.copyWith(toggleOn: on));

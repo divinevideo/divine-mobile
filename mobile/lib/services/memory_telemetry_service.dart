@@ -1,8 +1,10 @@
-// ABOUTME: Always-on memory gauge sampler for OOM instrumentation
+// ABOUTME: Foreground memory gauge sampler for OOM instrumentation
 // ABOUTME: Reads injected gauges on an interval and emits a MemorySnapshot
 
 import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:openvine/observability/crash_reporter.dart';
 
 /// An immutable point-in-time reading of the app's memory-relevant gauges.
 class MemorySnapshot {
@@ -85,7 +87,7 @@ class MemoryTelemetryService {
     required int Function() imageCacheBytes,
     required int Function() imageCacheLiveCount,
     required void Function(MemorySnapshot snapshot, String trigger) emit,
-    this.interval = const Duration(seconds: 30),
+    this.interval = const Duration(seconds: 60),
   }) : _readRssBytes = readRssBytes,
        _readPeakRssBytes = readPeakRssBytes,
        _nativeControllerCount = nativeControllerCount,
@@ -156,6 +158,17 @@ class MemoryTelemetryService {
     }
   }
 
+  /// Enables sampling in the foreground and captures real transitions once.
+  void setForeground(bool foreground, {String trigger = 'lifecycle'}) {
+    if (foreground == (_timer != null)) return;
+    if (foreground) {
+      start();
+    } else {
+      stop();
+    }
+    sampleOnce(trigger: trigger);
+  }
+
   /// Begins periodic sampling on [interval]. Safe to call after [stop].
   void start() {
     _timer ??= Timer.periodic(interval, (_) => sampleOnce());
@@ -165,5 +178,39 @@ class MemoryTelemetryService {
   void stop() {
     _timer?.cancel();
     _timer = null;
+  }
+}
+
+/// Tracks which memory gauges have already been submitted to crash reporting.
+class MemoryCrashKeys {
+  MemoryCrashKeys(this._reporter);
+
+  final CrashReporter _reporter;
+  final _submitted = <String, ({Object value, Object attempt})>{};
+
+  Future<void> setIfChanged(
+    String key,
+    Object value, {
+    Object? comparisonValue,
+  }) async {
+    final comparable = comparisonValue ?? value;
+    if (_reporter case final DeduplicatingCrashReporter reporter) {
+      await reporter.setCustomKeyIfChanged(
+        key,
+        value,
+        comparisonValue: comparable,
+      );
+      return;
+    }
+    if (_submitted[key]?.value == comparable) return;
+
+    final attempt = Object();
+    _submitted[key] = (value: comparable, attempt: attempt);
+    try {
+      await _reporter.setCustomKey(key, value);
+    } catch (_) {
+      if (identical(_submitted[key]?.attempt, attempt)) _submitted.remove(key);
+      rethrow;
+    }
   }
 }

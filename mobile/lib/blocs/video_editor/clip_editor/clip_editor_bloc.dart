@@ -19,6 +19,7 @@ import 'package:openvine/models/video_editor/aspect_ratio_switch.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_editor/clip_style.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
@@ -291,6 +292,21 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
        super(const ClipEditorState()) {
     // Clip data
     on<ClipEditorInitialized>(_onInitialized);
+    on<ClipEditorMaxOutputDurationChanged>(
+      (event, emit) =>
+          emit(state.copyWith(maxOutputDuration: event.maxOutputDuration)),
+    );
+    on<ClipEditorSeriesCutsEdited>(
+      (event, emit) => emit(
+        state.copyWith(
+          seriesCuts: event.cuts,
+          seriesCutsRevision: state.seriesCutsRevision + 1,
+        ),
+      ),
+    );
+    on<ClipEditorSeriesCutsChanged>(
+      (event, emit) => emit(state.copyWith(seriesCuts: event.cuts)),
+    );
     on<ClipEditorClipRemoved>(_onClipRemoved);
     on<ClipEditorClipInserted>(_onClipInserted);
     on<ClipEditorClipUpdated>(_onClipUpdated);
@@ -337,6 +353,11 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
     on<ClipEditorTrimUpdated>(_onTrimUpdated, transformer: restartable());
     on<ClipEditorTrimDragStarted>(_onTrimDragStarted);
     on<ClipEditorTrimDragEnded>(_onTrimDragEnded);
+
+    // Sound fit
+    on<ClipEditorSoundFitRequested>(_onSoundFitRequested);
+    on<ClipEditorSoundLockReleased>(_onSoundLockReleased);
+    on<ClipEditorLockedSoundChanged>(_onLockedSoundChanged);
 
     // Audio extraction
     // sequential (not droppable) so an extraction requested on a different clip
@@ -489,6 +510,21 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
 
   // === CLIP DATA ===
 
+  /// Changes to the cut positions to sync back to the recording session.
+  ///
+  /// A duration change can emit the initial empty cuts before restored cuts
+  /// arrive. Treat that initial value as already seen or it overwrites the
+  /// session, which echoes it back as a new change. A later undo to empty
+  /// still needs to reach the session.
+  Stream<List<Duration>> get seriesCutsChanges {
+    final initial = state.seriesCuts;
+    const equality = ListEquality<Duration>();
+    return stream
+        .map((state) => state.seriesCuts)
+        .distinct(equality.equals)
+        .skipWhile((cuts) => equality.equals(cuts, initial));
+  }
+
   void _onInitialized(
     ClipEditorInitialized event,
     Emitter<ClipEditorState> emit,
@@ -618,6 +654,7 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         before,
         event.result,
         operationId: event.operationId,
+        maxOutputDuration: state.maxOutputDuration,
       );
       emit(
         state.copyWith(
@@ -1232,24 +1269,48 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
     final maxStart = (maxTrim - clip.trimEnd) < minStart
         ? minStart
         : maxTrim - clip.trimEnd;
-    final clampedStart = event.trimStart < minStart
+    var clampedStart = event.trimStart < minStart
         ? minStart
         : event.trimStart > maxStart
         ? maxStart
         : event.trimStart;
-    final clampedEnd = event.trimEnd < Duration.zero
+    var clampedEnd = event.trimEnd < Duration.zero
         ? Duration.zero
         : event.trimEnd > maxTrim - clampedStart
         ? maxTrim - clampedStart
         : event.trimEnd;
+
+    // Locked to a sound, the other clips make up the change so the video
+    // keeps ending with it, and the handle stops where they can give no more.
+    var clips = state.clips;
+    final base = state.soundLockTrimBase;
+    final lock = state.soundLock;
+    if (base != null && lock != null) {
+      final locked = lockedTrim(
+        base: base,
+        current: state.clips,
+        clipId: clip.id,
+        isStart: event.isStart,
+        length: clip.duration - clampedStart - clampedEnd,
+        target: lock.duration,
+      );
+      if (locked != null) {
+        clips = locked.clips;
+        if (event.isStart) {
+          clampedStart = clip.duration - clampedEnd - locked.length;
+        } else {
+          clampedEnd = clip.duration - clampedStart - locked.length;
+        }
+      }
+    }
 
     // A trimmed start leaves a mask's motion on the frames it was set on:
     // its keyframes count from the clip's start, so they move against it.
     final mask = clip.mask?.shiftedBy(
       -clip.sourceOffsetToPlaybackOffset(clampedStart - clip.trimStart),
     );
-    final newClips = List<DivineVideoClip>.of(state.clips);
-    newClips[index] = newClips[index].copyWith(
+    final newClips = List<DivineVideoClip>.of(clips);
+    newClips[index] = clip.copyWith(
       trimStart: clampedStart,
       trimEnd: clampedEnd,
       mask: mask,
@@ -1276,7 +1337,14 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
     ClipEditorTrimDragStarted event,
     Emitter<ClipEditorState> emit,
   ) {
-    emit(state.copyWith(isTrimDragging: true));
+    final locked = state.isLockedToSound;
+    emit(
+      state.copyWith(
+        isTrimDragging: true,
+        soundLockTrimBase: locked ? state.clips : null,
+        clearSoundLockTrimBase: !locked,
+      ),
+    );
   }
 
   void _onTrimDragEnded(
@@ -1288,8 +1356,81 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         isTrimDragging: false,
         clearTrimPosition: true,
         clearTrimmingClipId: true,
+        clearSoundLockTrimBase: true,
       ),
     );
+  }
+
+  // === SOUND FIT ===
+
+  void _onSoundFitRequested(
+    ClipEditorSoundFitRequested event,
+    Emitter<ClipEditorState> emit,
+  ) {
+    // A split in flight owns the clip list until it lands; trimming under it
+    // would be overwritten by the halves it inserts.
+    if (state.isSplitting || state.isTrimDragging) return;
+
+    final previousClips = state.clips;
+    final fitted = fitClipsToDuration(previousClips, event.soundEnd);
+    if (fitted == null) {
+      Log.info(
+        'Clips cannot fit the sound: ${previousClips.length} clip(s), '
+        'video ${soundFitOutputDuration(previousClips).inMilliseconds}ms, '
+        'sound ${event.soundEnd.inMilliseconds}ms',
+        name: 'ClipEditorBloc',
+        category: LogCategory.video,
+      );
+      emit(state.copyWith(lastSoundFitResult: ClipSoundFitImpossible()));
+      return;
+    }
+
+    final lock = ClipSoundLock(
+      soundId: event.soundId,
+      duration: event.soundEnd,
+      soundEnd: event.soundEnd,
+    );
+    if (identical(fitted, previousClips)) {
+      emit(
+        state.copyWith(
+          soundLock: lock,
+          lastSoundFitResult: ClipSoundFitAlreadyFitting(),
+        ),
+      );
+      return;
+    }
+
+    Log.info(
+      'Fitted ${fitted.length} clip(s) to the sound: '
+      '${soundFitOutputDuration(previousClips).inMilliseconds}ms -> '
+      '${soundFitOutputDuration(fitted).inMilliseconds}ms',
+      name: 'ClipEditorBloc',
+      category: LogCategory.video,
+    );
+    emit(
+      state.copyWith(
+        clips: List.unmodifiable(fitted),
+        soundLock: lock,
+        lastSoundFitResult: ClipSoundFitSuccess(previousClips: previousClips),
+      ),
+    );
+  }
+
+  void _onSoundLockReleased(
+    ClipEditorSoundLockReleased event,
+    Emitter<ClipEditorState> emit,
+  ) {
+    if (state.soundLock == null) return;
+    emit(state.copyWith(clearSoundLock: true, clearSoundLockTrimBase: true));
+  }
+
+  void _onLockedSoundChanged(
+    ClipEditorLockedSoundChanged event,
+    Emitter<ClipEditorState> emit,
+  ) {
+    final lock = state.soundLock;
+    if (lock == null || lock.soundEnd == event.soundEnd) return;
+    emit(state.copyWith(soundLock: lock.withSoundEnd(event.soundEnd)));
   }
 
   // === VOLUME ===
@@ -2024,11 +2165,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         forwardVideoPath = null;
         reversedVideoPath = null;
       } else if (clip.reversed) {
-        forwardVideoPath = renderedPath ?? currentClip.forwardVideoPath;
-        reversedVideoPath = currentClip.reversedVideoPath ?? videoPath;
+        // Only the file just reversed and its render: a cached direction that
+        // came with a received or restored clip was never rendered from it.
+        forwardVideoPath = renderedPath;
+        reversedVideoPath = videoPath;
       } else {
-        forwardVideoPath = currentClip.forwardVideoPath ?? videoPath;
-        reversedVideoPath = renderedPath ?? currentClip.reversedVideoPath;
+        forwardVideoPath = videoPath;
+        reversedVideoPath = renderedPath;
       }
 
       final updatedClip = currentClip.copyWith(
@@ -2483,13 +2626,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
   /// Whether footage that plays for [playback] would outgrow the export as a
   /// boomerang, which plays it twice; reports it when it would.
   ///
-  /// The export stops at [VideoEditorConstants.maxDuration], so the way back
-  /// would be cut off.
+  /// The export stops at [ClipEditorState.maxOutputDuration], so the way
+  /// back would be cut off.
   bool _rejectTooLongBoomerang(
     Duration playback,
     Emitter<ClipEditorState> emit,
   ) {
-    const maxDuration = VideoEditorConstants.maxDuration;
+    final maxDuration = state.maxOutputDuration;
     if (playback * 2 <= maxDuration) return false;
     emit(
       state.copyWith(
@@ -3064,6 +3207,12 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         sourcePath: source,
         chromaKey: key,
         thumbnailPath: clip.thumbnailPath,
+        signsAsEdit:
+            clip.derivedFrom != null &&
+            const ListEquality<C2paEditSource>().equals(
+              clip.derivedFrom,
+              clip.sourcesWithChromaKey(key),
+            ),
       ),
     );
   }
@@ -3426,7 +3575,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
       );
       return clip;
     }
-    final sources = clip.sourcesWithChromaKey(baked.chromaKey);
+    // A key baked on this device signs as the edit it was. One that came
+    // with a received or restored clip is footage of its own file: the baked
+    // file was checked on arrival, but which footage it was keyed from is only
+    // the file's word, and both drop the flag.
+    final sources = baked.signsAsEdit
+        ? clip.sourcesWithChromaKey(baked.chromaKey)
+        : null;
     return clip.copyWith(
       video: EditorVideo.file(baked.videoPath),
       chromaKey: baked.chromaKey,

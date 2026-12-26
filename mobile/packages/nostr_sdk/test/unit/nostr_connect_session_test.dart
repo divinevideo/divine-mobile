@@ -850,60 +850,172 @@ void main() {
   });
 
   group('terminal failure reasons and log redaction', () {
+    test('start() keeps secret= in connectUrl but never logs secret, full '
+        'nostrconnect:// URL, or nsec (#3356)', () async {
+      final relay = await TestRelayServer.start();
+      addTearDown(relay.close);
+
+      final logs = <String>[];
+      final session = NostrConnectSession(
+        relays: [relay.url],
+        appName: 'Divine',
+        callback: 'divine://nostrconnect',
+        logger: logs.add,
+      );
+      addTearDown(session.dispose);
+
+      await session.start();
+      final info = session.info!;
+      final connectUrl = session.connectUrl!;
+      final secret = info.optionalSecret!;
+      final nsec = info.nsec!;
+
+      // Pairing URL artifact itself MUST carry the secret for QR/copy/share.
+      expect(connectUrl, startsWith('nostrconnect://'));
+      expect(connectUrl, contains('secret=$secret'));
+
+      // Guard the guard: start() must still emit a useful diagnostic line.
+      expect(
+        logs.any(
+          (line) =>
+              line.contains('Generated pairing session:') &&
+              line.contains('scheme=nostrconnect') &&
+              line.contains('relays=1') &&
+              line.contains('hasCallback=true') &&
+              line.contains('hasPerms=true'),
+        ),
+        isTrue,
+        reason:
+            'start() must log non-sensitive session diagnostics via the '
+            'injected logger',
+      );
+
+      // No log line emitted by start() may contain the secret, full URL, or nsec.
+      for (final line in logs) {
+        expect(line, isNot(contains('secret=')));
+        expect(line, isNot(contains(secret)));
+        expect(line, isNot(contains(connectUrl)));
+        expect(line, isNot(contains('nostrconnect://')));
+        expect(line, isNot(contains(nsec)));
+        expect(line.toLowerCase(), isNot(contains('nsec1')));
+      }
+    });
+
+    test('never logs the pairing secret, full URL, or nsec across start() and '
+        'a successful connection response (#3356)', () async {
+      final relay = await TestRelayServer.start();
+      addTearDown(relay.close);
+
+      final logs = <String>[];
+      final session = NostrConnectSession(
+        relays: [relay.url],
+        logger: logs.add,
+      );
+      addTearDown(session.dispose);
+
+      await session.start();
+      await _waitUntil(() => relay.receivedMessages.any(_isReqMessage));
+      final info = session.info!;
+      final secret = info.optionalSecret!;
+      final connectUrl = session.connectUrl!;
+      final nsec = info.nsec!;
+      final response = await _encryptedResponseEvent(
+        clientPubkey: info.clientPubkey!,
+        result: secret,
+      );
+
+      final wait = session.waitForConnection(
+        timeout: const Duration(seconds: 5),
+      );
+      expect(relay.deliverToSubscribers(response), 1);
+      final result = await wait;
+
+      expect(result, isNotNull, reason: 'a matching secret should connect');
+      expect(session.state, equals(NostrConnectState.connected));
+      // Guard the guard: both start() and _handleResponse must log through
+      // the injected logger, or the redaction assertions below pass vacuously.
+      expect(
+        logs.any((line) => line.contains('Generated pairing session:')),
+        isTrue,
+      );
+      expect(
+        logs.any((line) => line.contains('Decrypted response')),
+        isTrue,
+        reason:
+            '_handleResponse must log via the injected logger so the '
+            'secret-redaction assertion covers the response path',
+      );
+      for (final line in logs) {
+        expect(
+          line,
+          isNot(contains(secret)),
+          reason: 'the pairing secret must never reach the logs',
+        );
+        expect(line, isNot(contains('secret=')));
+        expect(line, isNot(contains(connectUrl)));
+        expect(line, isNot(contains('nostrconnect://')));
+        expect(line, isNot(contains(nsec)));
+      }
+    });
+
     test(
-      'never logs the matched secret while handling a successful response',
+      'malformed responses and untrusted response IDs stay out of logs',
       () async {
         final relay = await TestRelayServer.start();
         addTearDown(relay.close);
-
         final logs = <String>[];
         final session = NostrConnectSession(
           relays: [relay.url],
           logger: logs.add,
         );
         addTearDown(session.dispose);
-
         await session.start();
+        await _waitUntil(() => relay.receivedMessages.any(_isReqMessage));
         final info = session.info!;
         final secret = info.optionalSecret!;
-        // The connect URL legitimately carries the secret and is logged at
-        // start(); drop those lines so the assertion only covers RESPONSE
-        // handling — the surface the #3760 redaction contract guards.
-        logs.clear();
-
+        final signer = LocalNostrSigner(generatePrivateKey());
+        final signerPubkey = (await signer.getPublicKey())!;
+        final malformed = Event(
+          signerPubkey,
+          EventKind.nostrRemoteSigning,
+          [
+            ['p', info.clientPubkey!],
+          ],
+          (await signer.nip44Encrypt(
+            info.clientPubkey!,
+            '{"result":"$secret"',
+          ))!,
+        );
         final wait = session.waitForConnection(
           timeout: const Duration(seconds: 5),
         );
-        relay.push([
-          'EVENT',
-          'sub',
-          await _encryptedResponseEvent(
-            clientPubkey: info.clientPubkey!,
-            result: secret,
+        expect(
+          relay.deliverToSubscribers(
+            (await signer.signEvent(malformed))!.toJson(),
           ),
-        ]);
-        final result = await wait;
+          1,
+        );
+        await _waitUntil(
+          () => logs.any(
+            (line) =>
+                line.contains('Failed to decrypt response') ||
+                line.contains('Error handling event'),
+          ),
+        );
+        expect(session.state, NostrConnectState.listening);
 
-        expect(result, isNotNull, reason: 'a matching secret should connect');
-        expect(session.state, equals(NostrConnectState.connected));
-        // Guard the guard: the response-handling path must actually route
-        // through the injected logger, or the redaction assertion below
-        // passes vacuously. This `Decrypted response` line is precisely
-        // where `response.result` (== the secret on a match) would most
-        // plausibly be interpolated by a future edit, so it must be one of
-        // the lines `logs` captures.
         expect(
-          logs.any((line) => line.contains('Decrypted response')),
-          isTrue,
-          reason:
-              '_handleResponse must log via the injected logger so the '
-              'secret-redaction assertion covers the response path',
+          relay.deliverToSubscribers(
+            await _encryptedResponseEvent(
+              clientPubkey: info.clientPubkey!,
+              result: secret,
+              requestId: secret,
+            ),
+          ),
+          1,
         );
-        expect(
-          logs.where((line) => line.contains(secret)),
-          isEmpty,
-          reason: 'the matched secret must never reach the logs',
-        );
+        expect(await wait, isNotNull);
+        expect(logs.where((line) => line.contains(secret)), isEmpty);
       },
     );
 

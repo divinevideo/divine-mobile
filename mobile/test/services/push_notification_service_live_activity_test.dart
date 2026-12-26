@@ -142,6 +142,8 @@ void main() {
         'app_route',
         'video_address',
         'creator_profile',
+        'announcement',
+        'featured_feed',
       ]);
       expect(plaintext['notificationsAuthorized'], isTrue);
       expect(plaintext['liveActivity'], registration.liveActivityWire());

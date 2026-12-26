@@ -11,8 +11,12 @@ enum SubtitleEditorStatus {
   /// Auto-transcription finished but found nothing to transcribe.
   empty,
 
-  /// No subtitle track could be reached for this video.
+  /// The video names no subtitle track, and no other source held one.
   unavailable,
+
+  /// The video names a subtitle track that could not be read. Saving captions
+  /// written now replaces it, so the creator is told before writing any.
+  trackUnreadable,
 
   /// Cues are loaded and ready to edit.
   ready,
@@ -82,9 +86,11 @@ class SubtitleEditorState extends Equatable {
     this.status = SubtitleEditorStatus.loading,
     this.cues = const [],
     this.isDirty = false,
+    this.isBurnedIn = false,
     this.updatedVideo,
     this.videoDurationMs,
     this.selectedCueIndex,
+    this.loadedTrackRef,
   });
 
   /// Timeline room left past the last cue when the video length is unknown.
@@ -102,6 +108,11 @@ class SubtitleEditorState extends Equatable {
   /// Whether [cues] have been modified since the last save or load.
   final bool isDirty;
 
+  /// Whether the video's picture shows the captions as well. A save keeps
+  /// that mark on the track. `null` when the video names a track that could
+  /// not be read, so a save has to look again.
+  final bool? isBurnedIn;
+
   /// Updated video event returned after a successful subtitle republish.
   final VideoEvent? updatedVideo;
 
@@ -115,6 +126,11 @@ class SubtitleEditorState extends Equatable {
   ///
   /// Drives which cue the preview seeks to and which row the list highlights.
   final int? selectedCueIndex;
+
+  /// The `text-track` reference [cues] were loaded from, or `null` when they
+  /// came from somewhere else or were written from scratch. A save replaces
+  /// that track, which can be a fallback in another language.
+  final String? loadedTrackRef;
 
   /// Whether [cues] can be published as they stand.
   bool get isValid => cues.isNotEmpty && cues.every((cue) => cue.isValid);
@@ -154,26 +170,35 @@ class SubtitleEditorState extends Equatable {
 
   /// Returns a copy with selected fields replaced.
   ///
-  /// Pass [clearSelectedCue] to drop the selection, which `null` cannot
-  /// express.
+  /// Pass [clearSelectedCue] to drop the selection, [clearLoadedTrackRef] to
+  /// drop the loaded track, or [clearIsBurnedIn] when the mark is unknown,
+  /// which `null` cannot express.
   SubtitleEditorState copyWith({
     SubtitleEditorStatus? status,
     List<EditableCue>? cues,
     bool? isDirty,
+    bool? isBurnedIn,
+    bool clearIsBurnedIn = false,
     VideoEvent? updatedVideo,
     int? videoDurationMs,
     int? selectedCueIndex,
     bool clearSelectedCue = false,
+    String? loadedTrackRef,
+    bool clearLoadedTrackRef = false,
   }) {
     return SubtitleEditorState(
       status: status ?? this.status,
       cues: cues ?? this.cues,
       isDirty: isDirty ?? this.isDirty,
+      isBurnedIn: clearIsBurnedIn ? null : (isBurnedIn ?? this.isBurnedIn),
       updatedVideo: updatedVideo ?? this.updatedVideo,
       videoDurationMs: videoDurationMs ?? this.videoDurationMs,
       selectedCueIndex: clearSelectedCue
           ? null
           : (selectedCueIndex ?? this.selectedCueIndex),
+      loadedTrackRef: clearLoadedTrackRef
+          ? null
+          : (loadedTrackRef ?? this.loadedTrackRef),
     );
   }
 
@@ -182,8 +207,10 @@ class SubtitleEditorState extends Equatable {
     status,
     cues,
     isDirty,
+    isBurnedIn,
     updatedVideo,
     videoDurationMs,
     selectedCueIndex,
+    loadedTrackRef,
   ];
 }

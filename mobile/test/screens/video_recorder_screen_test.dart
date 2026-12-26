@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/camera_permission/camera_permission_bloc.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
@@ -24,6 +25,7 @@ import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
+import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -33,6 +35,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -84,6 +87,16 @@ class _NonAutosaveVideoEditorNotifier extends VideoEditorNotifier {
   @override
   VideoEditorProviderState build() =>
       VideoEditorProviderState(isAutosavedDraft: false);
+}
+
+/// Leaves out the debounced autosave a sound change schedules, which would
+/// outlive a test that does not wait for it.
+class _NoAutosaveTimerVideoEditorNotifier extends VideoEditorNotifier {
+  @override
+  VideoEditorProviderState build() => VideoEditorProviderState();
+
+  @override
+  void triggerAutosave() {}
 }
 
 class _AutosaveVideoEditorNotifier extends VideoEditorNotifier {
@@ -193,6 +206,7 @@ Widget buildNavigatorTestWidget({
   required List<Override> overrides,
   ProviderContainer? container,
   CreationAnalyticsSession? reactionSession,
+  bool collabPart = false,
 }) {
   final child = MaterialApp(
     localizationsDelegates: appLocalizationsDelegates,
@@ -219,6 +233,7 @@ Widget buildNavigatorTestWidget({
                           ? CreationEntryPoint.direct
                           : CreationEntryPoint.library,
                       analyticsSession: reactionSession,
+                      collabPart: collabPart,
                     ),
                   ),
                 ),
@@ -392,6 +407,51 @@ void main() {
       }
     });
 
+    group('saved 60s mode', () {
+      for (final isReply in [false, true]) {
+        testWidgets(
+          isReply ? 'opens a video reply in Capture' : 'opens a new post in it',
+          (tester) async {
+            await testPrefs.setBool('why_six_seconds_shown', true);
+            await testPrefs.setString(
+              VideoRecorderMode.persistenceKey,
+              VideoRecorderMode.sixtySeconds.name,
+            );
+            if (isReply) {
+              container
+                  .read(videoReplyContextProvider.notifier)
+                  .set(
+                    const VideoReplyContext(
+                      rootEventId: 'root',
+                      rootEventKind: 34236,
+                      rootAuthorPubkey: 'author',
+                    ),
+                  );
+            }
+            await tester.pumpWidget(
+              buildNavigatorTestWidget(
+                fromEditor: false,
+                overrides: const [],
+                container: container,
+              ),
+            );
+            await tester.tap(find.text('Open recorder'));
+            await tester.pumpAndSettle();
+
+            final opened = verify(() => recorderBloc.add(captureAny())).captured
+                .whereType<VideoRecorderInitializeRequested>()
+                .single;
+            expect(
+              opened.recorderMode,
+              isReply ? VideoRecorderMode.capture : isNull,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpAndSettle();
+          },
+        );
+      }
+    });
+
     group('UI Components', () {
       testWidgets('renders capture stack by default', (tester) async {
         await tester.pumpWidget(buildTestWidget());
@@ -534,12 +594,18 @@ void main() {
 
           verify(
             () => recorderBloc.add(
-              const VideoRecorderAppLifecycleChanged(AppLifecycleState.paused),
+              const VideoRecorderAppLifecycleChanged(
+                AppLifecycleState.paused,
+                isTabTransition: true,
+              ),
             ),
           ).called(1);
           verify(
             () => recorderBloc.add(
-              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+              const VideoRecorderAppLifecycleChanged(
+                AppLifecycleState.resumed,
+                isTabTransition: true,
+              ),
             ),
           ).called(1);
           // Only the open initializes; the return resumes the live camera.
@@ -552,8 +618,9 @@ void main() {
         }
       });
 
-      testWidgets('keeps the camera paused when the app returns to the '
-          'Upload tab', (tester) async {
+      testWidgets('forwards resumes on the Upload tab to the recorder bloc', (
+        tester,
+      ) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
         try {
           when(() => recorderBloc.state).thenReturn(
@@ -570,11 +637,11 @@ void main() {
           );
           await tester.pump();
 
-          verifyNever(
+          verify(
             () => recorderBloc.add(
               const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
             ),
-          );
+          ).called(1);
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
@@ -679,6 +746,51 @@ void main() {
 
         expect(container.read(overlayVisibilityProvider).isPageOpen, isFalse);
         expect(pageOpenChanges, equals([false]));
+      });
+    });
+
+    group('Remote recorder state', () {
+      testWidgets('refreshes the remote when a sound is picked or removed', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        when(() => recorderBloc.isClosed).thenReturn(false);
+        try {
+          await tester.pumpWidget(
+            buildTestWidget(
+              overrides: [
+                videoEditorProvider.overrideWith(
+                  _NoAutosaveTimerVideoEditorNotifier.new,
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          clearInteractions(recorderBloc);
+          final editor = ProviderScope.containerOf(
+            tester.element(find.byType(VideoRecorderView)),
+          ).read(videoEditorProvider.notifier);
+
+          editor.selectSound(
+            AudioEvent(id: 'sound', pubkey: 'a' * 64, createdAt: 0),
+          );
+          await tester.pump();
+          verify(
+            () => recorderBloc.add(
+              const VideoRecorderRemoteStateRefreshRequested(),
+            ),
+          ).called(1);
+
+          editor.selectSound(null);
+          await tester.pump();
+          verify(
+            () => recorderBloc.add(
+              const VideoRecorderRemoteStateRefreshRequested(),
+            ),
+          ).called(1);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
     });
 
@@ -1104,6 +1216,39 @@ void main() {
         expect(fakeVideoPublishNotifier.clearAllCalls, equals(1));
         expect(fakeVideoPublishNotifier.keepAutosavedDraftValues, [isFalse]);
       });
+
+      testWidgets('keeps the autosave when a room part recorder pops', (
+        tester,
+      ) async {
+        SharedPreferences.setMockInitialValues({'why_six_seconds_shown': true});
+        final prefs = await SharedPreferences.getInstance();
+        final fakeVideoPublishNotifier = _FakeVideoPublishNotifier();
+
+        await tester.pumpWidget(
+          buildNavigatorTestWidget(
+            fromEditor: false,
+            collabPart: true,
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              // A part session never autosaves, yet the editor's flag still
+              // reads as autosaved: the slot belongs to the user's own work.
+              videoEditorProvider.overrideWith(
+                _AutosaveVideoEditorNotifier.new,
+              ),
+              videoPublishProvider.overrideWith(() => fakeVideoPublishNotifier),
+            ],
+          ),
+        );
+
+        await tester.tap(find.text('Open recorder'));
+        await tester.pumpAndSettle();
+
+        Navigator.of(tester.element(find.byType(VideoRecorderView))).pop();
+        await tester.pumpAndSettle();
+
+        expect(fakeVideoPublishNotifier.clearAllCalls, equals(1));
+        expect(fakeVideoPublishNotifier.keepAutosavedDraftValues, [isTrue]);
+      });
     });
 
     group('Error Handling', () {
@@ -1167,6 +1312,7 @@ void main() {
         Object? autosaveLookupError,
         bool failAutosaveLookupOnce = false,
       }) async {
+        when(() => recorderBloc.isClosed).thenReturn(false);
         final mockDraftStorage = _MockDraftStorageService();
         var autosaveReads = 0;
         when(mockDraftStorage.getAutosaveDraft).thenAnswer((_) {
@@ -1394,6 +1540,60 @@ void main() {
       });
     });
 
+    group('Why six seconds prompt', () {
+      testWidgets('holds remote record while the prompt is open', (
+        tester,
+      ) async {
+        when(() => recorderBloc.isClosed).thenReturn(false);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(testPrefs),
+              ..._stubServiceOverrides(),
+              videoEditorProvider.overrideWith(
+                _NonAutosaveVideoEditorNotifier.new,
+              ),
+            ],
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider<VideoRecorderBloc>.value(value: recorderBloc),
+                BlocProvider<CameraPermissionBloc>(
+                  create: (_) => MockCameraPermissionBloc(),
+                ),
+              ],
+              child: const MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: VideoRecorderView(),
+              ),
+            ),
+          ),
+        );
+        // Post-frame callback, then the prompt's preference write.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.videoRecorderWhySixSecondsTitle), findsOneWidget);
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+        ).called(2);
+        verifyNever(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        );
+
+        // Tap the barrier above the sheet.
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoRecorderWhySixSecondsTitle), findsNothing);
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        ).called(2);
+      });
+    });
+
     group('Autosave Restore Flow', () {
       testWidgets('a Library reaction skips recovery from an older project', (
         tester,
@@ -1437,12 +1637,13 @@ void main() {
         verifyNever(drafts.getAutosaveDraft);
       });
 
-      testWidgets('shows bottom sheet when autosaved draft has been edited', (
+      testWidgets('holds remote input during autosave lookup and offer', (
         tester,
       ) async {
         // Skip the "why six seconds" prompt
         SharedPreferences.setMockInitialValues({'why_six_seconds_shown': true});
         final prefs = await SharedPreferences.getInstance();
+        when(() => recorderBloc.isClosed).thenReturn(false);
 
         final mockDraftStorage = _MockDraftStorageService();
         final editedDraft = DivineVideoDraft(
@@ -1466,9 +1667,9 @@ void main() {
           publishStatus: PublishStatus.draft,
           publishAttempts: 0,
         );
-        when(
-          mockDraftStorage.getAutosaveDraft,
-        ).thenAnswer((_) async => editedDraft);
+        final lookup = Completer<DivineVideoDraft?>();
+        when(mockDraftStorage.getAutosaveDraft)
+            .thenAnswer((_) => lookup.future);
 
         final mockClipLibrary = _MockClipLibraryService();
         when(mockClipLibrary.getAllClips).thenAnswer((_) async => []);
@@ -1499,7 +1700,13 @@ void main() {
 
         // Trigger post-frame callback
         await tester.pump();
-        // Wait for async draft check
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+        ).called(1);
+        verifyNever(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        );
+        lookup.complete(editedDraft);
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump();
 
@@ -1514,6 +1721,18 @@ void main() {
           find.text(l10n.videoRecorderAutosaveDiscardButton),
           findsOneWidget,
         );
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+        ).called(1);
+        verifyNever(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        );
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoRecorderAutosaveFoundTitle), findsNothing);
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        ).called(2);
       });
 
       testWidgets('shows bottom sheet when autosaved draft only has clips', (

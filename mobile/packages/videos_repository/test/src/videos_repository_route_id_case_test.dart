@@ -1,9 +1,12 @@
 // ABOUTME: Pins that an upper-case hex route id reaches REST lowercased.
 // ABOUTME: The first-party API is case sensitive, so the original case 404s.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -60,6 +63,43 @@ void main() {
     VideosRepository build() =>
         VideosRepository(nostrClient: nostr, funnelcakeApiClient: funnelcake);
 
+    test(
+      'two cards share one lookup and play before slow stats resolve',
+      () async {
+        final stats = Completer<BulkVideoStatsResponse>();
+        when(
+          () => funnelcake.getBulkVideoStats(any()),
+        ).thenAnswer((_) => stats.future);
+        final repository = build();
+        final card = repository.fetchVideoWithStatsForRouteId(
+          _eventId,
+          expectedAuthor: _pubkey,
+        );
+        final second = repository.fetchVideoWithStatsForRouteId(
+          _eventId,
+          expectedAuthor: _pubkey,
+        );
+        expect(identical(card, second), isTrue);
+        final playable = await repository.pendingPlayableRoute(
+          _eventId,
+          expectedAuthor: _pubkey,
+        );
+        expect(playable?.id, _eventId);
+        expect(stats.isCompleted, isFalse);
+        expect(
+          repository.pendingPlayableRoute(_eventId, expectedAuthor: 'a' * 64),
+          isNull,
+        );
+        verify(() => funnelcake.getVideoEvent(_eventId)).called(1);
+        stats.completeError(const FunnelcakeException('no stats'));
+        expect((await card)?.id, _eventId);
+        expect(
+          repository.pendingPlayableRoute(_eventId, expectedAuthor: _pubkey),
+          isNull,
+        );
+      },
+    );
+
     test('lowercases an upper-case hex id before the REST lookup', () async {
       final upper = _eventId.toUpperCase();
       // Guard the fixture itself: a digits-only id would make this vacuous.
@@ -87,6 +127,30 @@ void main() {
         () => funnelcake.getVideoEvent(captureAny()),
       ).captured;
       expect(sent.single, equals(_eventId));
+    });
+
+    test('keeps an explicit note pinned to its event ID', () async {
+      const requested =
+          'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
+      // Simulate the legacy API resolving a same-author d tag equal to the
+      // requested hex ID when the exact event ID is absent.
+      when(() => funnelcake.getVideoEvent(requested)).thenAnswer(
+        (_) async => Event.fromJson({
+          ..._videoEvent().toJson(),
+          'tags': [
+            ['d', requested],
+            ['url', 'https://cdn.divine.video/fixture.mp4'],
+          ],
+        }),
+      );
+
+      final result = await build().fetchVideoWithStatsForRouteId(
+        Nip19.encodeNoteId(requested),
+        expectedAuthor: _pubkey,
+      );
+
+      expect(result, isNull);
+      verify(() => funnelcake.getVideoEvent(requested)).called(1);
     });
 
     test('still resolves an addressable id by its d tag', () async {

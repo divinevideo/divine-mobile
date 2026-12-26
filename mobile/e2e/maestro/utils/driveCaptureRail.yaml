@@ -149,20 +149,9 @@ appId: co.openvine.app.staging
 # stop-motion and classic flows that also toggle it.
 - runFlow: driveGridControl.yaml
 
-# 7. Ghost frame (onion-skin), deliberately last. Each tap raises a 4-second
-# confirmation snackbar that floats over the bottom of the screen, which is
-# where the stabilization sheet in step 5 opens its options.
+# 7. Ghost frame (onion-skin).
 - runFlow: driveGhostFrameControl.yaml
 
 # 8. Fold the rail again. The button that does it is the last control on the
-# unfolded rail, well above where the ghost frame's banner floats.
+# unfolded rail.
 - runFlow: foldCaptureRail.yaml
-
-# Let the banner go before handing over: it also floats over the record and
-# delete buttons the recording tests tap next.
-#
-# `waitForAnimationToEnd` runs its timeout out rather than returning early: it
-# waits for the screen to stop changing and the live camera preview never
-# does, which makes it the deterministic wait this needs.
-- waitForAnimationToEnd:
-    timeout: 4500

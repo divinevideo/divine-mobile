@@ -185,4 +185,72 @@ void main() {
       expect(_focusExcluded(tester, _keys[0]), isTrue);
     });
   });
+
+  group(AppShellBranchActivity, () {
+    testWidgets('notifies a branch descendant when its selection flips', (
+      tester,
+    ) async {
+      final index = ValueNotifier<int>(0);
+      addTearDown(index.dispose);
+      final seen = [<bool?>[], <bool?>[]];
+      // The same instances on every rebuild, so only a notification from
+      // AppShellBranchActivity can rebuild them.
+      final probes = [
+        for (final log in seen) _SelectionProbe(onBuild: log.add),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ValueListenableBuilder<int>(
+            valueListenable: index,
+            builder: (_, current, _) => AppShellBranchContainer(
+              currentIndex: current,
+              children: probes,
+            ),
+          ),
+        ),
+      );
+      expect(seen, [
+        [true],
+        [false],
+      ]);
+
+      index.value = 1;
+      await tester.pump();
+      expect(seen, [
+        [true, false],
+        [false, true],
+      ]);
+    });
+
+    testWidgets('reports no selection outside a shell branch', (
+      tester,
+    ) async {
+      final seen = <bool?>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: _SelectionProbe(onBuild: seen.add),
+        ),
+      );
+
+      expect(seen, [isNull]);
+    });
+  });
+}
+
+class _SelectionProbe extends StatelessWidget {
+  const _SelectionProbe({required this.onBuild});
+
+  final ValueChanged<bool?> onBuild;
+
+  @override
+  Widget build(BuildContext context) {
+    onBuild(AppShellBranchActivity.selectionOf(context));
+    return const SizedBox.shrink();
+  }
 }

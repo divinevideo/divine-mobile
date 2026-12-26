@@ -1,10 +1,12 @@
 // ABOUTME: Share action button for video feed overlay.
-// ABOUTME: Opens unified share sheet: tap a contact to select it (never an
-// ABOUTME: instant send), compose an optional message, send explicitly.
+// ABOUTME: Opens the unified share sheet for direct sends, optional messages,
+// ABOUTME: and other ways to share a video.
 
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
+import 'package:openvine/blocs/share_delivery/share_delivery_cubit.dart';
 import 'package:openvine/blocs/share_sheet/share_sheet_bloc.dart';
 import 'package:openvine/blocs/video_content_actions/video_content_actions_bloc.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_cubit.dart';
@@ -26,18 +30,25 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
+import 'package:openvine/providers/instagram_story_share_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
-import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/services/video_sharing_service.dart';
+import 'package:openvine/ui/desktop/desktop_key_cap.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/utils/proofmode_helpers.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/utils/watermark_text_resolver.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
+import 'package:openvine/widgets/email_confirmation/email_confirmation_share_prompt.dart';
 import 'package:openvine/widgets/find_people_sheet.dart';
+import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_name.dart';
@@ -52,9 +63,11 @@ import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:unified_logger/unified_logger.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
+part 'share_dialog.dart';
 part 'share_sheet_header.dart';
 part 'share_sheet_message_input.dart';
 part 'share_sheet_more_actions.dart';
@@ -74,9 +87,9 @@ void _runShareDetached(Future<void> operation, String description) {
 /// Shows a share icon that opens a unified share bottom sheet with:
 /// - Video context/preview header
 /// - "Share with" horizontal contact row with "Find people" search.
-///   Tapping contacts toggles their selection (tick on the avatar) —
-///   nothing is sent until the explicit send button, which fans the
-///   video out to every selected person as separate DMs.
+///   Tap a contact for a direct send, or long-press to start a selection.
+///   While a selection is open, taps toggle recipients and the composer
+///   sends the video to each selected person in a separate DM.
 /// - Message composer shown while any recipient is selected (replaces
 ///   the actions row)
 /// - "More actions" horizontal row (Save, download, Add to List, Copy,
@@ -87,7 +100,8 @@ class ShareActionButton extends StatelessWidget {
   final VideoEvent video;
   final VoidCallback? onInteracted;
 
-  /// Opens the unified share sheet for the given [video].
+  /// Opens the unified share sheet for the given [video], or the same
+  /// actions in a dialog in the desktop layout.
   ///
   /// This is exposed as a static method so share entry points can reuse the
   /// same bottom-sheet wiring without duplicating setup logic.
@@ -99,6 +113,22 @@ class ShareActionButton extends StatelessWidget {
     final profileRepository = container.read(profileReadRepositoryProvider);
     final videoSharingService = container.read(videoSharingServiceProvider);
     if (profileRepository == null || videoSharingService == null) return;
+
+    if (DesktopLayoutScope.isActiveOf(context)) {
+      _runShareDetached(
+        context.showVideoPausingDialog<void>(
+          barrierColor: VineTheme.scrim65,
+          builder: (dialogContext) => _UnifiedShareSheet(
+            video: video,
+            profileRepository: profileRepository,
+            videoSharingService: videoSharingService,
+            asDialog: true,
+          ),
+        ),
+        'present share dialog',
+      );
+      return;
+    }
 
     _runShareDetached(
       context.showVideoPausingVineBottomSheet<void>(
@@ -118,21 +148,8 @@ class ShareActionButton extends StatelessWidget {
       icon: .shareFatDuo,
       semanticIdentifier: SemanticIds.shareButton,
       semanticLabel: context.l10n.shareVideoLabel,
-      labelWhenZero: context.l10n.videoActionShareLabel,
       onPressed: () {
         onInteracted?.call();
-        unawaited(
-          ProviderScope.containerOf(context, listen: false)
-              .read(consumptionAnalyticsTrackerProvider)
-              .shareTapped(
-                targetVideoId: video.id,
-              ),
-        );
-        Log.info(
-          'Share button tapped for ${video.id}',
-          name: 'ShareActionButton',
-          category: LogCategory.ui,
-        );
         ShareActionButton.showShareSheet(context, video);
       },
     );
@@ -148,11 +165,15 @@ class _UnifiedShareSheet extends ConsumerStatefulWidget {
     required this.video,
     required this.profileRepository,
     required this.videoSharingService,
+    this.asDialog = false,
   });
 
   final VideoEvent video;
   final ProfileReader profileRepository;
   final VideoSharingService videoSharingService;
+
+  /// Whether this is the desktop layout's dialog rather than a sheet.
+  final bool asDialog;
 
   @override
   ConsumerState<_UnifiedShareSheet> createState() => _UnifiedShareSheetState();
@@ -164,6 +185,9 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
   OwnerVideoActionsCubit? _ownerVideoActionsCubit;
   VideoCrosspostCubit? _crosspostCubit;
   bool _crosspostRowExposed = false;
+  late final String? _owner;
+  bool _findingPeople = false;
+  bool _openingInstagramShare = false;
 
   @override
   void initState() {
@@ -177,16 +201,32 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
         eventId: widget.video.id,
       );
     }
+    final auth = ref.read(authServiceProvider);
+    final owner = _owner = auth.currentPublicKeyHex;
+    final delivery = context.read<ShareDeliveryCubit?>();
     _shareSheetBloc = ShareSheetBloc(
+      isOwnerCurrent: () => owner == auth.currentPublicKeyHex,
+      onQueued: (outcome) {
+        _runShareDetached(
+          Future<void>.sync(
+            () => delivery?.track(
+              ownerPubkey: outcome.ownerPubkey,
+              recipients: outcome.recipients,
+            ),
+          ),
+          'track queued share',
+        );
+        _runShareDetached(HapticFeedback.lightImpact(), 'confirm queued share');
+      },
       video: widget.video,
       videoSharingService: widget.videoSharingService,
       profileRepository: widget.profileRepository,
       followRepository: ref.read(followRepositoryProvider),
       rankingSignalsLoader: ref.read(userRankingSignalsLoaderProvider),
+      eligibilityChanges: ref.read(contentBlocklistRepositoryProvider).changes,
       // Empty when signed out: no viewer to exclude, and an empty
-      // string never matches a real pubkey (#8351).
-      currentUserPubkey:
-          ref.read(authServiceProvider).currentPublicKeyHex ?? '',
+      // string never matches a real pubkey.
+      currentUserPubkey: owner ?? '',
       cacheManager: openVineImageCache,
     )..add(const ShareSheetContactsLoadRequested());
   }
@@ -220,6 +260,12 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(nostrSessionProvider, (before, after) {
+      if (after.pubkey != _owner ||
+          after.phase == NostrSessionPhase.tearingDown) {
+        _shareSheetBloc.add(const ShareSheetOwnerChanged());
+      }
+    });
     // Provider scope and owner actions must come from the same decision made
     // in initState. Auth can change while the sheet is open; recomputing here
     // could expose owner UI without installing its cubit.
@@ -227,9 +273,11 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
 
     final sheetView = _UnifiedShareSheetView(
       video: widget.video,
+      dialogLink: widget.asDialog ? _shareLink() : null,
       messageController: _messageController,
       isOwnContent: isOwnContent,
       onFindPeople: _handleFindPeople,
+      onRecipientToggled: _toggleRecipient,
       onAddToList: () => openAddToList(context, widget.video),
       onEditVideo: switch (_ownerVideoActionsCubit) {
         null => null,
@@ -245,6 +293,10 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
       },
       onSaveOriginal: isOwnContent ? _handleSaveOriginal : null,
       onSaveWithWatermark: _handleSaveWithWatermark,
+      onShareToInstagramStories:
+          ref.watch(instagramStoryShareAvailableProvider).value ?? false
+          ? _handleShareToInstagramStories
+          : null,
       onCrosspost:
           isOwnContent &&
               ref.watch(crosspostingAvailabilityProvider) !=
@@ -313,98 +365,63 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
     );
   }
 
+  /// The link Copy puts on the clipboard: the short one when it is known.
+  String _shareLink() {
+    final service = widget.videoSharingService;
+    final link = service.generateShareUrl(widget.video);
+    return service.cachedShortUrl(link) ?? link;
+  }
+
+  void _announceFailure(BuildContext context, String text) {
+    _runShareDetached(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        text,
+        Directionality.of(context),
+      ),
+      'announce share failure',
+    );
+  }
+
   void _handleActionResult(BuildContext context, ShareSheetState state) {
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    if (!context.mounted) return;
+    final route = ModalRoute.of(context);
     final result = state.actionResult;
-    if (result == null) return;
+    if (result == null || route?.isActive == false) return;
+    if (route != null && !route.isCurrent) {
+      // An owner switch retires both the share sheet and its open picker.
+      // Late copy/send results must never pop the route on top.
+      if (result is ShareSheetEnqueueResult &&
+          result.recipients.any(
+            (r) => r.outcome.delivery == ShareDelivery.queued,
+          )) {
+        route.navigator!.removeRoute(route);
+        return;
+      }
+      if (result is! ShareSheetAccountChanged || !_findingPeople) return;
+      Navigator.of(context).popUntil((candidate) => candidate == route);
+    }
 
     final messenger = ScaffoldMessenger.of(context);
 
     switch (result) {
-      case ShareSheetSendSuccess(
-        :final recipientNames,
-        :final recipientPubkey,
-        :final conversationId,
-      ):
-        final sharedWithText = recipientNames.length == 1
-            ? context.l10n.sharePostSharedWith(recipientNames.single)
-            : context.l10n.sharePostSharedWithCount(recipientNames.length);
-        final viewChatLabel = context.l10n.dmReelReplyViewChat;
-        // "View chat" only when there is a single thread to open.
-        final showViewChat = conversationId != null && recipientPubkey != null;
-        // The snackbar action outlives the sheet, so capture a context that
-        // survives the pop for the conversation push.
-        final hostContext = Navigator.of(context, rootNavigator: true).context;
-        dismissSheet(context);
-        messenger.showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            sharedWithText,
-            actionLabel: showViewChat ? viewChatLabel : null,
-            onActionPressed: showViewChat
-                ? () {
-                    if (!hostContext.mounted) return;
-                    _runShareDetached(
-                      ConversationRouteData(
-                        id: conversationId,
-                        $extra: [recipientPubkey],
-                      ).push<void>(hostContext),
-                      'open shared conversation',
-                    );
-                  }
-                : null,
-          ),
-        );
-      case ShareSheetSendIncomplete(
-        :final sentNames,
-        :final retryingNames,
-        :final notSentNames,
-      ):
-        final l10n = context.l10n;
-        // One line per outcome, so a refused recipient is never folded into
-        // a success (#8672) and a queued one is never called a failure.
-        final message = [
-          if (sentNames.length == 1)
-            l10n.sharePostSharedWith(sentNames.single)
-          else if (sentNames.isNotEmpty)
-            l10n.sharePostSharedWithCount(sentNames.length),
-          if (retryingNames.length == 1)
-            l10n.shareStillTryingToSendTo(retryingNames.single)
-          else if (retryingNames.isNotEmpty)
-            l10n.shareStillTryingToSendToCount(retryingNames.length),
-          if (notSentNames.length == 1)
-            l10n.shareCouldNotSendTo(notSentNames.single)
-          else if (notSentNames.isNotEmpty)
-            l10n.shareCouldNotSendToCount(notSentNames.length),
-        ].join('\n');
-        // Read before the pop deactivates this context.
-        final view = View.of(context);
-        final textDirection = Directionality.of(context);
-        dismissSheet(context);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            DivineSnackbarContainer.snackBar(
-              message,
-              error: notSentNames.isNotEmpty,
-            ),
+      case ShareSheetEnqueueResult(:final recipients, :final noneQueued):
+        if (noneQueued) {
+          _announceFailure(
+            context,
+            recipients
+                .map((r) => context.l10n.shareCouldNotSendTo(r.name))
+                .join('\n'),
           );
-        _runShareDetached(
-          SemanticsService.sendAnnouncement(view, message, textDirection),
-          'announce incomplete share',
-        );
+          return;
+        }
+        dismissSheet(context);
+      case ShareSheetAccountChanged():
+        // Pop the same navigator that owns the share route, including when
+        // the picker on that navigator has just begun its exit animation.
+        if (route?.isCurrent ?? false) route!.navigator!.pop();
       case ShareSheetSendFailure():
-        // The whole send threw, so no recipient's outcome is known. Nothing
-        // is kept open: a retry from here could deliver a second copy of
-        // anything that did go out.
-        dismissSheet(context);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            DivineSnackbarContainer.snackBar(
-              context.l10n.shareFailedToSend,
-              error: true,
-            ),
-          );
+        _announceFailure(context, context.l10n.shareFailedToSend);
       case ShareSheetCopiedToClipboard(:final kind, :final text):
         final snackText = switch (kind) {
           ShareSheetCopiedKind.postLink => context.l10n.shareCopiedPostLink,
@@ -413,6 +430,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
           Clipboard.setData(ClipboardData(text: text)),
           'copy share value to clipboard',
         );
+        _warmShortLink(text);
         dismissSheet(context);
         messenger.showSnackBar(DivineSnackbarContainer.snackBar(snackText));
       case ShareSheetShareViaTriggered(
@@ -423,7 +441,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
       ):
         final files = thumbnailPath != null ? [XFile(thumbnailPath)] : null;
         _runShareDetached(
-          showShareSheet(
+          _shareOutside(
             context,
             ShareParams(
               text: shareUrl,
@@ -434,6 +452,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
           ),
           'present platform share sheet',
         );
+        _warmShortLink(shareUrl);
       case ShareSheetActionFailure():
         messenger.showSnackBar(
           DivineSnackbarContainer.snackBar(
@@ -444,16 +463,46 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
     }
   }
 
+  /// A share the platform confirms completes the 30 Days of Divine quest for
+  /// sharing a video outside the app.
+  Future<void> _shareOutside(BuildContext context, ShareParams params) async {
+    final creditQuest = ref.read(startQuestActionProvider)();
+    final result = await showShareSheet(context, params);
+    if (result.status == ShareResultStatus.success) {
+      creditQuest(QuestAppAction.videoSharedOutside);
+    }
+  }
+
+  // Called only after the clipboard/platform sheet handoff has started.
+  void _warmShortLink(String url) {
+    _runShareDetached(
+      widget.videoSharingService.shortenExternalUrl(url).then<void>((_) {}),
+      'warm external short link',
+    );
+  }
+
   Future<void> _handleFindPeople() async {
+    _findingPeople = true;
     final selectedUser = await FindPeopleSheet.show(
       context,
       contacts: _shareSheetBloc.state.contacts,
       currentUserPubkey:
           ref.read(authServiceProvider).currentPublicKeyHex ?? '',
     );
+    _findingPeople = false;
     if (selectedUser != null && mounted) {
-      _shareSheetBloc.add(ShareSheetRecipientToggled(selectedUser));
+      _toggleRecipient(selectedUser);
     }
+  }
+
+  void _toggleRecipient(ShareableUser user) {
+    final state = _shareSheetBloc.state;
+    if (state.isSending || state.ownerExpired) return;
+    if (state.attemptedRecipients.length == 1 &&
+        state.attemptedRecipients.single.pubkey == user.pubkey) {
+      _messageController.clear();
+    }
+    _shareSheetBloc.add(ShareSheetRecipientToggled(user));
   }
 
   Future<void> _handleCrosspost() async {
@@ -511,19 +560,36 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
     });
   }
 
+  Future<String> _resolveWatermarkText() => resolveCreatorWatermarkText(
+    profileReader: ref.read(profileReadRepositoryProvider),
+    pubkey: widget.video.pubkey,
+    fallbackAuthorName: widget.video.displayAuthorName,
+  );
+
   Future<void> _handleSaveWithWatermark() async {
-    final profileRepo = ref.read(profileReadRepositoryProvider);
-    final profile = await profileRepo?.getCachedProfile(
-      pubkey: widget.video.pubkey,
-    );
-    final watermarkText = resolveWatermarkText(
-      profile: profile,
-      fallbackAuthorName: widget.video.displayAuthorName,
-    );
+    final watermarkText = await _resolveWatermarkText();
 
     if (!mounted) return;
     await presentAfterSheetDismiss<void>(context, (hostContext) {
       return showWatermarkDownloadSheet(
+        context: hostContext,
+        video: widget.video,
+        watermarkText: watermarkText,
+      );
+    });
+  }
+
+  Future<void> _handleShareToInstagramStories() async {
+    final watermarkText = await _resolveWatermarkText();
+
+    if (!mounted ||
+        _openingInstagramShare ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _openingInstagramShare = true;
+    await presentAfterSheetDismiss<void>(context, (hostContext) {
+      return showInstagramStoryShareSheet(
         context: hostContext,
         video: widget.video,
         watermarkText: watermarkText,
@@ -542,29 +608,45 @@ class _UnifiedShareSheetView extends StatelessWidget {
     required this.messageController,
     required this.isOwnContent,
     required this.onFindPeople,
+    required this.onRecipientToggled,
     required this.onAddToList,
     required this.onSaveWithWatermark,
     required this.onCrosspostShown,
     this.onEditVideo,
     this.onDeleteVideo,
     this.onSaveOriginal,
+    this.onShareToInstagramStories,
     this.onCrosspost,
+    this.dialogLink,
   });
 
   final VideoEvent video;
   final TextEditingController messageController;
   final bool isOwnContent;
   final VoidCallback onFindPeople;
+  final ValueChanged<ShareableUser> onRecipientToggled;
   final Future<void> Function() onAddToList;
   final Future<void> Function()? onEditVideo;
   final Future<void> Function()? onDeleteVideo;
   final Future<void> Function()? onSaveOriginal;
   final Future<void> Function() onSaveWithWatermark;
+
+  /// Null until the lookup confirms this build can share to an installed
+  /// Instagram.
+  final Future<void> Function()? onShareToInstagramStories;
   final Future<void> Function()? onCrosspost;
   final VoidCallback onCrosspostShown;
 
+  /// The video's link, shown in the desktop layout's dialog. Null in the
+  /// sheet, which has no room for it.
+  final String? dialogLink;
+
   @override
   Widget build(BuildContext context) {
+    final emailConfirmationRequired = context
+        .select<EmailConfirmationCubit?, bool>(
+          (cubit) => cubit?.state.isUnconfirmed ?? false,
+        );
     final isDeletePending =
         isOwnContent &&
         context.select<OwnerVideoActionsCubit, bool>((cubit) {
@@ -574,88 +656,137 @@ class _UnifiedShareSheetView extends StatelessWidget {
         });
     final textScaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: 1.5);
+    final dialogLink = this.dialogLink;
+    final body = BlocBuilder<ShareSheetBloc, ShareSheetState>(
+      builder: (context, state) {
+        final bloc = context.read<ShareSheetBloc>();
+        final tapSends =
+            !emailConfirmationRequired &&
+            state.attemptedRecipients.isEmpty &&
+            messageController.text.isEmpty;
+        // A tap sends to that person straight away. A long-press starts a
+        // selection for a message or more recipients; while one is open, taps
+        // toggle ticks and nothing sends until the composer's send button.
+        // The draft is dropped only when the last recipient is deselected.
+        void onContactTapped(ShareableUser user) => tapSends
+            ? bloc.add(ShareSheetSendRequested(only: user))
+            : onRecipientToggled(user);
+        void copyLink() => bloc.add(const ShareSheetCopyLinkRequested());
+        final actions = _MoreActionsSection(
+          video: video,
+          isOwnContent: isOwnContent,
+          isDeletePending: isDeletePending,
+          asTiles: dialogLink != null,
+          onCrosspost: onCrosspost,
+          onCrosspostShown: onCrosspostShown,
+          onSaveOriginal: onSaveOriginal,
+          onSaveWithWatermark: onSaveWithWatermark,
+          onShareToInstagramStories: onShareToInstagramStories,
+          onEditVideo: onEditVideo,
+          onDeleteVideo: onDeleteVideo,
+          onAddToList: onAddToList,
+          onCopyLink: copyLink,
+          onShareVia: () => bloc.add(const ShareSheetShareViaRequested()),
+        );
+
+        final content = dialogLink != null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 20,
+                children: [
+                  const _ShareDialogHeader(),
+                  _ShareDialogVideo(video: video),
+                  _ShareDialogPeople(
+                    state: state,
+                    tapSends: tapSends,
+                    onFindPeople: onFindPeople,
+                    onContactTapped: onContactTapped,
+                    onContactLongPressed: onRecipientToggled,
+                  ),
+                  if (_ShareRecipients.hasContent(
+                    state,
+                    emailConfirmationRequired: emailConfirmationRequired,
+                  ))
+                    _ShareRecipients(
+                      state: state,
+                      messageController: messageController,
+                      emailConfirmationRequired: emailConfirmationRequired,
+                      onRecipientToggled: onRecipientToggled,
+                      sideMargin: 0,
+                      messagePadding: const EdgeInsets.only(top: 8),
+                    ),
+                  if (state.attemptedRecipients.isEmpty) ...[
+                    Divider(color: context.vineColors.outlineMuted, height: 1),
+                    actions,
+                    _ShareLinkField(url: dialogLink, onCopy: copyLink),
+                  ],
+                  const _ShareDialogFooter(),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _DragIndicator(),
+                  _ShareSheetHeader(video: video),
+                  Divider(color: context.vineColors.card, height: 1),
+                  _ShareWithSection(
+                    contacts: state.contacts,
+                    contactsLoaded:
+                        state.contactsLoaded || state.contacts.isNotEmpty,
+                    disabledPubkeys: state.disabledPubkeys,
+                    isSending: state.isSending,
+                    tapSends: tapSends,
+                    selectedPubkeys: {
+                      for (final r in state.selectedRecipients) r.pubkey,
+                    },
+                    onFindPeople: onFindPeople,
+                    onContactTapped: onContactTapped,
+                    onContactLongPressed: onRecipientToggled,
+                  ),
+                  _ShareRecipients(
+                    state: state,
+                    messageController: messageController,
+                    emailConfirmationRequired: emailConfirmationRequired,
+                    onRecipientToggled: onRecipientToggled,
+                  ),
+                  if (state.attemptedRecipients.isEmpty) ...[
+                    Divider(color: context.vineColors.card, height: 1),
+                    actions,
+                  ],
+                  const SizedBox(height: 8),
+                ],
+              );
+        return ExcludeFocus(
+          excluding: state.isSending,
+          child: IgnorePointer(ignoring: state.isSending, child: content),
+        );
+      },
+    );
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-      child: Material(
-        color: context.vineColors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            // Lift the content above the keyboard so the message TextField
-            // stays visible when a recipient is selected. Without this the
-            // sheet is anchored at the screen bottom and the field hides
-            // behind the keyboard, as ClipTitleSheet does.
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
+      child: dialogLink != null
+          ? _ShareDialogFrame(child: body)
+          : Material(
+              color: context.vineColors.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  // Lift the content above the keyboard so the message
+                  // TextField stays visible when a recipient is selected.
+                  // Without this the sheet is anchored at the screen bottom
+                  // and the field hides behind the keyboard, as
+                  // ClipTitleSheet does.
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom,
+                  ),
+                  child: body,
+                ),
+              ),
             ),
-            child: BlocBuilder<ShareSheetBloc, ShareSheetState>(
-              builder: (context, state) {
-                final bloc = context.read<ShareSheetBloc>();
-
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _DragIndicator(),
-                    _ShareSheetHeader(video: video),
-                    Divider(color: context.vineColors.card, height: 1),
-                    _ShareWithSection(
-                      contacts: state.contacts,
-                      contactsLoaded: state.contactsLoaded,
-                      selectedPubkeys: {
-                        for (final r in state.selectedRecipients) r.pubkey,
-                      },
-                      onFindPeople: onFindPeople,
-                      // Select-then-send, multi-select: each tap toggles a
-                      // recipient's tick. Nothing sends until the explicit
-                      // send button. The draft survives selection changes
-                      // and is dropped only when the last recipient is
-                      // deselected.
-                      onContactTapped: (user) {
-                        final deselectingLast =
-                            state.selectedRecipients.length == 1 &&
-                            state.isSelected(user);
-                        if (deselectingLast) messageController.clear();
-                        bloc.add(ShareSheetRecipientToggled(user));
-                      },
-                    ),
-                    if (state.selectedRecipients.isNotEmpty)
-                      _MessageInput(
-                        controller: messageController,
-                        isSending: state.isSending,
-                        onSend: () => bloc.add(
-                          ShareSheetSendRequested(
-                            message: messageController.text,
-                          ),
-                        ),
-                      ),
-                    if (state.selectedRecipients.isEmpty) ...[
-                      Divider(color: context.vineColors.card, height: 1),
-                      _MoreActionsSection(
-                        video: video,
-                        isOwnContent: isOwnContent,
-                        isDeletePending: isDeletePending,
-                        onCrosspost: onCrosspost,
-                        onCrosspostShown: onCrosspostShown,
-                        onSaveOriginal: onSaveOriginal,
-                        onSaveWithWatermark: onSaveWithWatermark,
-                        onEditVideo: onEditVideo,
-                        onDeleteVideo: onDeleteVideo,
-                        onAddToList: onAddToList,
-                        onCopyLink: () =>
-                            bloc.add(const ShareSheetCopyLinkRequested()),
-                        onShareVia: () =>
-                            bloc.add(const ShareSheetShareViaRequested()),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

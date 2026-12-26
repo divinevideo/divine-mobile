@@ -1,10 +1,11 @@
 // ABOUTME: Screen-scoped Cubit for profile monetization links settings.
-// ABOUTME: Owns validation, hidden-link preservation, save lifecycle, and analytics.
+// ABOUTME: Owns validation, changed-provider detection, save lifecycle, and analytics.
 
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/monetization_links_settings/monetization_links_settings_state.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -37,8 +38,10 @@ class MonetizationLinksSettingsCubit
   final MonetizationAnalyticsSink _trackConfiguredLink;
   final MonetizationProfileSaved _onProfileSaved;
 
-  /// Only a strict raw Kind 0 read can seed this replacement metadata editor.
-  /// Cached REST projections may omit both visible and hidden support links.
+  /// Loads through the read a settings-only save seeds from: a strict raw
+  /// Kind 0, never a cached REST projection that may omit visible and hidden
+  /// support links. A state that save would wait in fails the load, so the
+  /// form never offers a save that cannot go out yet.
   Future<void> load() async {
     if (isClosed || state.isLoading || state.isReady) return;
     final repository = _repository;
@@ -48,12 +51,22 @@ class MonetizationLinksSettingsCubit
       state.copyWith(loadStatus: MonetizationLinksSettingsLoadStatus.loading),
     );
     try {
-      final profile = await repository.fetchFreshProfile(
+      final read = await repository.readProfileForSettingsSave(
         pubkey: pubkey,
-        requireRawKind0: true,
       );
       if (isClosed) return;
-      if (profile == null || profile.pubkey != pubkey) {
+      final profile = read.profile;
+      if (profile == null || !read.conclusive || profile.pubkey != pubkey) {
+        final reason = !read.conclusive
+            ? 'the read was inconclusive'
+            : profile == null
+            ? 'the account has none'
+            : 'the answer belonged to another account';
+        Log.warning(
+          'Could not read the kind 0 for ${pubkeyForLogs(pubkey)}: $reason',
+          name: 'MonetizationLinksSettingsCubit',
+          category: LogCategory.system,
+        );
         emit(
           state.copyWith(
             loadStatus: MonetizationLinksSettingsLoadStatus.failure,
@@ -114,7 +127,6 @@ class MonetizationLinksSettingsCubit
       return;
     }
 
-    final visibleProviderSet = state.visibleProviders.toSet();
     final visibleLinks = <MonetizationLink>[];
     final errors =
         <MonetizationLinkProvider, MonetizationLinkInputInvalidReason>{};
@@ -147,13 +159,6 @@ class MonetizationLinksSettingsCubit
       return;
     }
 
-    final links = [
-      ...currentProfile.monetizationLinks.where(
-        (link) => !visibleProviderSet.contains(link.provider),
-      ),
-      ...visibleLinks,
-    ];
-
     emit(
       state.copyWith(
         status: MonetizationLinksSettingsSaveStatus.saving,
@@ -163,9 +168,18 @@ class MonetizationLinksSettingsCubit
       ),
     );
 
+    // The screen speaks only for the providers the user changed. Every other
+    // link, and the fields this screen does not edit, are taken from the
+    // profile as it is when the save goes out, not as it was when it opened.
+    final changedProviders = _changedProviders(currentProfile);
+    final links = [
+      for (final link in visibleLinks)
+        if (changedProviders.contains(link.provider)) link,
+    ];
+
     try {
       Log.info(
-        'Saving monetization links: count=${links.length}',
+        'Saving monetization links: changed=${changedProviders.length}',
         name: 'MonetizationLinksSettingsCubit',
         category: LogCategory.system,
       );
@@ -177,6 +191,8 @@ class MonetizationLinksSettingsCubit
         banner: currentProfile.banner,
         currentProfile: currentProfile,
         monetizationLinks: links,
+        replacedMonetizationProviders: changedProviders,
+        useLatestProfileFields: true,
       );
       if (isClosed) return;
       await _onProfileSaved(saved);
@@ -186,7 +202,13 @@ class MonetizationLinksSettingsCubit
         name: 'MonetizationLinksSettingsCubit',
         category: LogCategory.system,
       );
-      visibleLinks.forEach(_trackConfiguredLink);
+      // Report what this save published, not the screen's copy: a link another
+      // device removed while the screen was open is not on the saved profile.
+      final publishedShownLinks = [
+        for (final link in saved.enabledMonetizationLinks)
+          if (state.visibleProviders.contains(link.provider)) link,
+      ];
+      publishedShownLinks.forEach(_trackConfiguredLink);
       emit(
         _stateFromProfile(
           currentProfile: saved,
@@ -194,7 +216,7 @@ class MonetizationLinksSettingsCubit
         ).copyWith(
           status: MonetizationLinksSettingsSaveStatus.success,
           savedProfile: saved,
-          savedVisibleLinks: visibleLinks,
+          savedVisibleLinks: publishedShownLinks,
           clearFailure: true,
         ),
       );
@@ -211,6 +233,27 @@ class MonetizationLinksSettingsCubit
         MonetizationLinksSettingsSaveFailure.publishFailed,
       );
     }
+  }
+
+  /// The shown providers the user turned on or off, or changed the link of
+  /// while it is on, compared with the last profile loaded or saved here.
+  ///
+  /// A value typed into a provider that stays off publishes nothing, so it
+  /// does not make that provider the screen's to replace.
+  Set<MonetizationLinkProvider> _changedProviders(UserProfile opened) {
+    final openedLinks = {
+      for (final link in opened.monetizationLinks) link.provider: link,
+    };
+    return {
+      for (final provider in state.visibleProviders)
+        if (_isChanged(provider, openedLinks[provider])) provider,
+    };
+  }
+
+  bool _isChanged(MonetizationLinkProvider provider, MonetizationLink? opened) {
+    final enabled = state.isEnabled(provider);
+    if (enabled != (opened?.enabled ?? false)) return true;
+    return enabled && state.valueFor(provider) != (opened?.url ?? '');
   }
 
   void _emitFailure(

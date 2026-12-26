@@ -12,6 +12,7 @@ List<RouteBase> get $appRoutes => [
   $setupProfileRouteData,
   $followersRouteData,
   $followingRouteData,
+  $profileVideoSearchRouteData,
   $otherProfileRouteData,
 ];
 
@@ -26,6 +27,12 @@ RouteBase get $verifyRouteData => GoRouteData.$route(
       name: 'verify-connect',
       hasOverriddenOnExit: false,
       factory: $VerifyConnectRouteData._fromState,
+    ),
+    GoRouteData.$route(
+      path: 'confirmation',
+      name: 'verify-confirmation',
+      hasOverriddenOnExit: false,
+      factory: $VerifyConfirmationRouteData._fromState,
     ),
   ],
 );
@@ -65,6 +72,27 @@ mixin $VerifyConnectRouteData on GoRouteData {
     '/verify/connect/${Uri.encodeComponent(_self.platform)}',
     queryParams: {if (_self.replacing != null) 'replacing': _self.replacing},
   );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $VerifyConfirmationRouteData on GoRouteData {
+  static VerifyConfirmationRouteData _fromState(GoRouterState state) =>
+      const VerifyConfirmationRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/verify/confirmation');
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -206,6 +234,38 @@ mixin $FollowingRouteData on GoRouteData {
   @override
   void replace(BuildContext context) =>
       context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $profileVideoSearchRouteData => GoRouteData.$route(
+  path: '/profile-search/:pubkey',
+  name: 'profileVideoSearch',
+  hasOverriddenOnExit: false,
+  factory: $ProfileVideoSearchRouteData._fromState,
+);
+
+mixin $ProfileVideoSearchRouteData on GoRouteData {
+  static ProfileVideoSearchRouteData _fromState(GoRouterState state) =>
+      ProfileVideoSearchRouteData(pubkey: state.pathParameters['pubkey']!);
+
+  ProfileVideoSearchRouteData get _self => this as ProfileVideoSearchRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/profile-search/${Uri.encodeComponent(_self.pubkey)}',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
 }
 
 RouteBase get $otherProfileRouteData => GoRouteData.$route(

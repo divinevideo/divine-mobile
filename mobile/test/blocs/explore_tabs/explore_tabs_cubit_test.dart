@@ -7,6 +7,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/services/top_hashtags_service.dart';
 
+import '../../helpers/screen_load_recorder.dart';
+
 class _MockTopHashtagsLoader extends Mock implements TopHashtagsLoader {}
 
 class _RecordingAnalyticsSink implements AnalyticsEventSink {
@@ -48,8 +50,9 @@ void main() {
       expect(cubit.state.classicsAvailable, isFalse);
       expect(cubit.state.forYouAvailable, isFalse);
       expect(cubit.state.appsAvailable, isFalse);
+      expect(cubit.state.newCreatorsAvailable, isFalse);
       expect(cubit.state.tabNames, const [
-        'new',
+        'latest',
         'popular',
         'categories',
         'lists',
@@ -63,15 +66,17 @@ void main() {
       build: _buildCubit,
       act: (cubit) => cubit.updateAvailability(
         classicsAvailable: true,
+        newCreatorsAvailable: true,
         forYouAvailable: true,
         appsAvailable: true,
       ),
       expect: () => [
-        isA<ExploreTabsState>().having((s) => s.tabCount, 'tabCount', 8).having(
+        isA<ExploreTabsState>().having((s) => s.tabCount, 'tabCount', 9).having(
           (s) => s.tabNames,
           'tabNames',
           const [
             'classics',
+            'latest',
             'new',
             'popular',
             'categories',
@@ -85,10 +90,35 @@ void main() {
     );
 
     blocTest<ExploreTabsCubit, ExploreTabsState>(
+      'adds Series right after Lists when series are available',
+      build: _buildCubit,
+      act: (cubit) => cubit.updateAvailability(
+        classicsAvailable: false,
+        newCreatorsAvailable: false,
+        forYouAvailable: false,
+        appsAvailable: false,
+        seriesAvailable: true,
+      ),
+      expect: () => [
+        isA<ExploreTabsState>()
+            .having((s) => s.seriesAvailable, 'seriesAvailable', isTrue)
+            .having((s) => s.tabNames, 'tabNames', const [
+              'latest',
+              'popular',
+              'categories',
+              'lists',
+              exploreSeriesTabName,
+              'badges',
+            ]),
+      ],
+    );
+
+    blocTest<ExploreTabsCubit, ExploreTabsState>(
       'does not emit when availability is unchanged',
       build: _buildCubit,
       act: (cubit) => cubit.updateAvailability(
         classicsAvailable: false,
+        newCreatorsAvailable: false,
         forYouAvailable: false,
         appsAvailable: false,
       ),
@@ -99,15 +129,53 @@ void main() {
       test('shifts indices when an earlier optional tab appears', () {
         const withoutClassics = ExploreTabsState();
         expect(withoutClassics.indexForName('popular'), 1);
-        expect(withoutClassics.newVideosIndex, 0);
-        expect(withoutClassics.trendingIndex, 1);
+        expect(withoutClassics.indexForName(exploreLatestTabName), 0);
+        expect(withoutClassics.indexForName(explorePopularTabName), 1);
 
         const withClassics = ExploreTabsState(classicsAvailable: true);
         expect(withClassics.indexForName('classics'), 0);
         expect(withClassics.indexForName('popular'), 2);
-        expect(withClassics.newVideosIndex, 1);
-        expect(withClassics.trendingIndex, 2);
+        expect(withClassics.indexForName(exploreLatestTabName), 1);
+        expect(withClassics.indexForName(explorePopularTabName), 2);
       });
+
+      test('places New right after Latest only when it is available', () {
+        const withoutNew = ExploreTabsState();
+        expect(withoutNew.tabNames, isNot(contains(exploreNewTabName)));
+        expect(withoutNew.indexForName(exploreLatestTabName), 0);
+
+        const withNew = ExploreTabsState(newCreatorsAvailable: true);
+        expect(withNew.indexForName(exploreLatestTabName), 0);
+        expect(withNew.indexForName(exploreNewTabName), 1);
+        expect(withNew.indexForName(explorePopularTabName), 2);
+      });
+
+      test('defaults to the Latest tab', () {
+        const state = ExploreTabsState(newCreatorsAvailable: true);
+        expect(exploreDefaultTabName, exploreLatestTabName);
+        expect(
+          state.nameForIndex(state.indexForName(exploreDefaultTabName)),
+          exploreLatestTabName,
+        );
+      });
+
+      blocTest<ExploreTabsCubit, ExploreTabsState>(
+        'emits when only New availability changes',
+        build: _buildCubit,
+        act: (cubit) => cubit.updateAvailability(
+          classicsAvailable: false,
+          newCreatorsAvailable: true,
+          forYouAvailable: false,
+          appsAvailable: false,
+        ),
+        expect: () => [
+          isA<ExploreTabsState>().having(
+            (s) => s.tabNames.take(2),
+            'first tabs',
+            const ['latest', 'new'],
+          ),
+        ],
+      );
 
       test('nameForIndex round-trips with indexForName', () {
         const state = ExploreTabsState(
@@ -189,6 +257,90 @@ void main() {
         await cubit.loadHashtags();
 
         verify(() => topHashtags.loadTopHashtags()).called(1);
+      });
+    });
+
+    group('load telemetry', () {
+      late ScreenLoadRecorder recorder;
+      late ExploreTabsCubit cubit;
+
+      setUp(() {
+        recorder = ScreenLoadRecorder();
+        cubit = ExploreTabsCubit(
+          screenAnalytics: ScreenAnalyticsService(
+            history: PageLoadHistory(),
+            sink: const NoOpAnalyticsEventSink(),
+          ),
+          loadTelemetry: recorder.telemetry(AnalyticsSurface.explore),
+        );
+        addTearDown(cubit.close);
+      });
+
+      test('completes when the tab Explore opened on shows its grid', () async {
+        cubit
+          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..reportFeedTabShown(
+            exploreDefaultTabName,
+            itemCount: 30,
+            hasMore: true,
+          );
+        await pumpEventQueue();
+
+        expect(recorder.results, [SurfaceLoadResult.success]);
+        expect(
+          recorder.loads.single,
+          allOf(
+            containsPair(AnalyticsParam.tab, exploreDefaultTabName),
+            containsPair(AnalyticsParam.itemCount, 30),
+          ),
+        );
+      });
+
+      test('reports empty for a tab with no videos', () async {
+        cubit
+          ..trackScreenLoad(initialTabName: explorePopularTabName)
+          ..reportFeedTabShown(explorePopularTabName, itemCount: 0);
+        await pumpEventQueue();
+
+        expect(recorder.results, [SurfaceLoadResult.empty]);
+      });
+
+      test('reports failure when the tab shows its error', () async {
+        cubit
+          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..reportFeedTabFailed(exploreDefaultTabName);
+        await pumpEventQueue();
+
+        expect(recorder.results, [SurfaceLoadResult.failure]);
+      });
+
+      test('reports dismissed when the user leaves the tab first, and ignores '
+          'the tab they moved to', () async {
+        cubit
+          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..trackTabChange(explorePopularTabName)
+          ..reportFeedTabShown(explorePopularTabName, itemCount: 12);
+        await pumpEventQueue();
+
+        expect(recorder.results, [SurfaceLoadResult.dismissed]);
+      });
+
+      test('reports dismissed when closed before the grid showed', () async {
+        cubit.trackScreenLoad(initialTabName: exploreDefaultTabName);
+        await cubit.close();
+        await pumpEventQueue();
+
+        expect(recorder.results, [SurfaceLoadResult.dismissed]);
+      });
+
+      test('does not time a tab that reports no grid', () async {
+        cubit
+          ..trackScreenLoad(initialTabName: exploreClassicsTabName)
+          ..reportFeedTabShown(exploreDefaultTabName, itemCount: 30);
+        await cubit.close();
+        await pumpEventQueue();
+
+        expect(recorder.loads, isEmpty);
       });
     });
   });

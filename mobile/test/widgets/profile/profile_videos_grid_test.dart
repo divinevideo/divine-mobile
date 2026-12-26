@@ -14,6 +14,8 @@ import 'package:models/models.dart' as model;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -27,15 +29,39 @@ import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart'
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
+import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
+import 'package:openvine/widgets/profile/profile_series_shelf.dart';
+import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
+import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:riverpod/misc.dart' show Override;
 
 import '../../helpers/semantics_nodes.dart';
 import '../../helpers/test_provider_overrides.dart';
+
+class _ObservedVideo extends model.VideoEvent {
+  _ObservedVideo(this.onRead, DateTime now)
+    : super(
+        id: 'a' * 64,
+        pubkey: _ownPubkey,
+        createdAt: now.millisecondsSinceEpoch ~/ 1000,
+        content: '',
+        timestamp: now,
+        title: 'Test Draft',
+      );
+
+  final VoidCallback onRead;
+
+  @override
+  int get createdAt {
+    onRead();
+    return super.createdAt;
+  }
+}
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -102,6 +128,13 @@ Finder _thumbnail(int number) => find.bySemanticsLabel(
   lookupAppLocalizations(const Locale('en')).profileVideoThumbnailLabel(number),
 );
 
+/// Overrides that leave the series shelf out of the grid. It reads series
+/// from relays, so these tests cover the grid alone and
+/// profile_series_shelf_test.dart covers the shelf.
+final List<Override> _withoutSeriesShelf = [
+  isFeatureEnabledProvider(FeatureFlag.seriesPlayer).overrideWithValue(false),
+];
+
 /// The kind-5 a successful delete carries, handed on to enforcement.
 final _deletionEvent = Event.fromJson({
   'id': 'delete-event-id',
@@ -167,6 +200,7 @@ void main() {
       profileFeedCubit ??= _stubbedProfileFeedCubit();
       return testProviderScope(
         additionalOverrides: [
+          ..._withoutSeriesShelf,
           ...additionalOverrides,
           collaboratorInviteRecoveryRepositoryProvider.overrideWithValue(
             mockDmRepository,
@@ -279,6 +313,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -321,6 +356,8 @@ void main() {
           expect(args.initialVideoId, videos[2].id);
           expect(args.initialStableId, videos[2].stableId);
           expect(args.seedVideos, videos);
+          // The player grows out of the tapped tile.
+          expect(args.tileOrigin?.videoId, videos[2].id);
         },
       );
 
@@ -342,6 +379,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -417,6 +455,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -494,6 +533,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -654,6 +694,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -705,6 +746,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -1200,6 +1242,59 @@ void main() {
       });
     });
 
+    group('series shelf', () {
+      /// The creator's series shelf inside [state], for the profile shown.
+      ///
+      /// With the series flag off in tests the shelf draws nothing, so its
+      /// sliver has no height and counts as offstage.
+      Finder shelfIn(Finder state) => find.descendant(
+        of: state,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ProfileSeriesShelf &&
+              widget.creatorPubkey == _otherPubkey,
+          skipOffstage: false,
+        ),
+        skipOffstage: false,
+      );
+
+      testWidgets('shows the shelf with the empty state', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(buildSubject(userIdHex: _otherPubkey));
+
+        expect(shelfIn(find.byType(ProfileTabEmptyState)), findsOneWidget);
+      });
+
+      testWidgets('shows the shelf with the failed state', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _otherPubkey,
+            profileFeedCubit: _stubbedProfileFeedCubit(
+              state: const ProfileFeedState(status: ProfileFeedStatus.failure),
+            ),
+          ),
+        );
+
+        expect(shelfIn(find.byType(ProfileVideosLoadFailed)), findsOneWidget);
+      });
+
+      testWidgets('shows the shelf above the videos', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _otherPubkey,
+            videos: _createTestVideos(pubkey: _otherPubkey),
+          ),
+        );
+
+        expect(shelfIn(find.byType(CustomScrollView)), findsOneWidget);
+      });
+    });
+
     group('pinned videos', () {
       testWidgets(
         'a pinned tile carries the pin badge and a pinned semantic value',
@@ -1470,8 +1565,9 @@ void main() {
           await tester.tap(find.text(l10n.shareMenuDelete));
           await tester.pumpAndSettle();
 
-          verify(() => cubit.add(const ProfileFeedRefreshRequested()))
-              .called(1);
+          verify(
+            () => cubit.add(const ProfileFeedRefreshRequested()),
+          ).called(1);
           verify(
             () => cubit.add(ProfileFeedUnpinRequested(videos[0], quiet: true)),
           ).called(1);
@@ -1677,6 +1773,40 @@ void main() {
     });
 
     group('de-duplication', () {
+      testWidgets('a parent rebuild does not scan the same videos again', (
+        tester,
+      ) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        when(() => mockBloc.state).thenReturn(
+          BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(
+                draft: _createTestDraft(),
+                result: null,
+                progress: 0.5,
+              ),
+            ],
+          ),
+        );
+        var reads = 0;
+        final video = _ObservedVideo(() => reads++, DateTime.now());
+        await tester.pumpWidget(
+          buildSubject(userIdHex: _ownPubkey, videos: [video]),
+        );
+        await tester.pump();
+        expect(find.byType(PartialCircleSpinner), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Video thumbnail')), findsNothing);
+        expect(reads, greaterThan(0));
+        final firstScan = reads;
+        final builds = debugProfileVideosGridBuildCount;
+
+        tester.element(find.byType(ProfileVideosGrid)).markNeedsBuild();
+        await tester.pump();
+
+        expect(debugProfileVideosGridBuildCount, greaterThan(builds));
+        expect(reads, firstScan);
+      });
+
       testWidgets('filters relay video matching active upload title '
           'on own profile', (tester) async {
         when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
@@ -2040,6 +2170,37 @@ void main() {
 
     group('scroll coordination with NestedScrollView', () {
       testWidgets(
+        'keeps its scroll position measured when videos replace the skeleton',
+        (tester) async {
+          when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+          await tester.pumpWidget(
+            buildSubject(userIdHex: _otherPubkey, isLoading: true),
+          );
+          expect(find.byType(ProfileVideosGridSkeleton), findsOneWidget);
+          final controller = PrimaryScrollController.of(
+            tester.element(find.byType(ProfileVideosGrid)),
+          );
+          expect(controller.position.hasContentDimensions, isTrue);
+
+          // A fling in the profile's NestedScrollView can read this position
+          // before the tab is laid out again, so stop the frame after build.
+          await tester.pumpWidget(
+            buildSubject(
+              userIdHex: _otherPubkey,
+              videos: _createTestVideos(pubkey: _otherPubkey),
+            ),
+            phase: EnginePhase.build,
+          );
+
+          expect(controller.positions, hasLength(1));
+          expect(controller.position.hasContentDimensions, isTrue);
+          await tester.pump();
+          expect(find.byType(ProfileVideosGridSkeleton), findsNothing);
+          expect(find.byType(ProfileMasonryGrid), findsOneWidget);
+        },
+      );
+
+      testWidgets(
         'uses PrimaryScrollController from NestedScrollView ancestor',
         (tester) async {
           when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
@@ -2047,6 +2208,7 @@ void main() {
 
           await tester.pumpWidget(
             testProviderScope(
+              additionalOverrides: _withoutSeriesShelf,
               mockAuthService: mockAuth,
               child: BlocProvider<BackgroundPublishBloc>.value(
                 value: mockBloc,
@@ -2090,6 +2252,7 @@ void main() {
 
         await tester.pumpWidget(
           testProviderScope(
+            additionalOverrides: _withoutSeriesShelf,
             mockAuthService: mockAuth,
             child: BlocProvider<BackgroundPublishBloc>.value(
               value: mockBloc,
@@ -2133,6 +2296,155 @@ void main() {
 
         // Header should have scrolled off screen (clipped from tree)
         expect(find.text('Header'), findsNothing);
+      });
+    });
+
+    group('at the end of the list', () {
+      late StreamController<ProfileFeedState> states;
+
+      Future<ProfileFeedCubit> pumpFeed(
+        WidgetTester tester, {
+        required ProfileFeedState initial,
+      }) async {
+        states = StreamController<ProfileFeedState>();
+        addTearDown(states.close);
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(null);
+        final cubit = _MockProfileFeedCubit();
+        whenListen(cubit, states.stream, initialState: initial);
+        await tester.pumpWidget(
+          buildSubject(
+            videos: initial.videos,
+            userIdHex: _ownPubkey,
+            profileFeedCubit: cubit,
+          ),
+        );
+        return cubit;
+      }
+
+      Future<void> showState(
+        WidgetTester tester,
+        ProfileFeedState state,
+      ) async {
+        states.add(state);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('asks for the next page once one arrived', (tester) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final loading = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isLoadingMore: true,
+        );
+        final cubit = await pumpFeed(tester, initial: loading);
+
+        await showState(tester, loading.copyWith(isLoadingMore: false));
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('waits for a refresh that is still running', (tester) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final loading = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isLoadingMore: true,
+          isRefreshing: true,
+        );
+        final cubit = await pumpFeed(tester, initial: loading);
+
+        final refreshing = loading.copyWith(isLoadingMore: false);
+        await showState(tester, refreshing);
+        verifyNever(() => cubit.add(const ProfileFeedLoadMoreRequested()));
+
+        await showState(tester, refreshing.copyWith(isRefreshing: false));
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('asks for the next page once a finished list goes on', (
+        tester,
+      ) async {
+        const finished = ProfileFeedState(status: ProfileFeedStatus.failure);
+        final cubit = await pumpFeed(tester, initial: finished);
+
+        // The relays send videos after the API failed.
+        await showState(
+          tester,
+          finished.copyWith(
+            status: ProfileFeedStatus.ready,
+            videos: _createTestVideos(pubkey: _ownPubkey, count: 3),
+            hasMoreContent: true,
+          ),
+        );
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('asks for nothing after a page that failed', (tester) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final loading = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isLoadingMore: true,
+        );
+        final cubit = await pumpFeed(tester, initial: loading);
+        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+
+        await showState(
+          tester,
+          loading.copyWith(isLoadingMore: false, hasLoadMoreError: true),
+        );
+
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+        verifyNever(() => cubit.add(const ProfileFeedLoadMoreRequested()));
+      });
+
+      testWidgets('waits for the refresh of a list it opens with', (
+        tester,
+      ) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final refreshing = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isRefreshing: true,
+        );
+        final cubit = await pumpFeed(tester, initial: refreshing);
+        verifyNever(() => cubit.add(const ProfileFeedLoadMoreRequested()));
+
+        await showState(tester, refreshing.copyWith(isRefreshing: false));
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final cubit = await pumpFeed(
+          tester,
+          initial: ProfileFeedState(
+            status: ProfileFeedStatus.ready,
+            videos: videos,
+            hasMoreContent: true,
+          ),
+        );
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
       });
     });
   });

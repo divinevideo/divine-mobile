@@ -9,8 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as models;
 import 'package:openvine/constants/video_editor_constants.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -27,6 +25,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -123,9 +122,11 @@ void main() {
   late List<String> playerCalls;
 
   final createdPlayerIds = <int>{};
+  var requiresExplicitPlayback = false;
 
   setUp(() async {
     createdPlayerIds.clear();
+    requiresExplicitPlayback = false;
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     playerEvents = _PlayerEventsStreamHandler();
@@ -158,7 +159,10 @@ void main() {
                   EventChannel('divine_video_player/player_$id/events'),
                   playerEvents,
                 );
-            return <String, Object?>{'textureId': 1};
+            return <String, Object?>{
+              'textureId': 1,
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            };
           }
           return null;
         });
@@ -238,10 +242,6 @@ void main() {
           videoPublishProvider.overrideWith(
             () => _MockVideoPublishNotifier(const VideoPublishProviderState()),
           ),
-          if (largeScreenLayout)
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -380,6 +380,46 @@ void main() {
       expect(playerCalls, contains('pause'));
     });
 
+    testWidgets(
+      'on a Mac host, autoplays foregrounded and keeps the Play control its '
+      'on-screen size when paused',
+      (tester) async {
+        requiresExplicitPlayback = true;
+        await tester.pumpWidget(
+          buildTestWidget(
+            clip: _createTestClip(thumbnailPath: '/tmp/poster.jpg'),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(playerCalls, contains('setClips'));
+        expect(playerCalls.where((c) => c == 'play'), hasLength(1));
+
+        playerEvents.addState(<Object?, Object?>{
+          'status': 'paused',
+          'isFirstFrameRendered': true,
+          'videoWidth': 1080,
+          'videoHeight': 1920,
+        });
+        await tester.pump();
+        await tester.pump();
+
+        final pill = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(CenterPlaybackControl),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        expect(pill.width, moreOrLessEquals(64));
+        expect(pill.height, moreOrLessEquals(64));
+
+        await tester.tap(find.byType(CenterPlaybackControl));
+        await tester.pump();
+        expect(playerCalls.where((c) => c == 'play'), hasLength(2));
+      },
+    );
+
     testWidgets('sizes the fitted video from decoded source dimensions', (
       tester,
     ) async {
@@ -438,11 +478,14 @@ void main() {
             .first,
       );
       expect(fittedBox.fit, equals(BoxFit.contain));
+      // Placed where the feed letterboxes it, its bars to match.
+      expect(fittedBox.alignment, equals(feedLetterboxAlignment));
       final backdrop = tester.widget<BlurredVideoBackdrop>(
         find.byType(BlurredVideoBackdrop),
       );
       expect(backdrop.filePath, equals('/tmp/poster.jpg'));
       expect(backdrop.videoAspectRatio, equals(1.0));
+      expect(backdrop.videoAlignment, equals(feedLetterboxAlignment));
     });
 
     testWidgets('renders close button', (tester) async {
@@ -799,13 +842,15 @@ void main() {
             .first,
       );
       expect(targetBox.aspectRatio, equals(1.0));
-      expect(
-        find.ancestor(
-          of: find.byType(StopMotionPlayer),
-          matching: find.byType(Center),
-        ),
-        findsOneWidget,
+      final placement = tester.widget<Align>(
+        find
+            .ancestor(
+              of: find.byType(StopMotionPlayer),
+              matching: find.byType(Align),
+            )
+            .first,
       );
+      expect(placement.alignment, equals(feedLetterboxAlignment));
     });
 
     testWidgets('cover-fills vertical stop-motion clips edge to edge', (

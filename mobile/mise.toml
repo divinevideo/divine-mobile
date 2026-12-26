@@ -1,5 +1,5 @@
 [tools]
-flutter = "3.47.9"
+flutter = "3.50.3"
 # Android/Gradle builds need a JDK, and nothing else provisions one. 17 is what
 # the build actually targets: app/build.gradle.kts sets source/targetCompatibility
 # and jvmTarget to 17, and codemagic.yaml pins `java: 17` for every Android
@@ -91,6 +91,10 @@ run = "flutter gen-l10n"
 [tasks.lnav_setup]
 description = "Install Divine lnav log formats (requires: brew install lnav)"
 run = "lnav -i ../scripts/lnav/*.json"
+
+[tasks.test_web_db_upgrade]
+description = "Verify browser-local SQLite data survives the Drift worker upgrade"
+run = "dart test --platform chrome tools/web_db_upgrade_test.dart"
 
 [tasks.setup_hooks]
 description = "Install git hooks (pre-commit + pre-push) for local CI checks"

@@ -1,19 +1,24 @@
-// ABOUTME: Video routes (recorder, detail, sounds, editor, metadata, subtitle, fullscreen, engagement)
+// ABOUTME: Video routes (recorder, detail, sounds, editor, metadata, subtitle, fullscreen, engagement, creator invite)
 // ABOUTME: Typed with go_router_builder; conventions in .claude/rules/routing.md.
 
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:models/models.dart' show AudioEvent, VideoEvent;
 import 'package:openvine/blocs/video_engagement/video_engagement_bloc.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
 import 'package:openvine/features/creator_analytics/video_performance.dart';
+import 'package:openvine/features/creator_highlights/invite_friends_screen.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/editor_ready_trace.dart';
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/pooled_fullscreen_feed_route.dart';
 import 'package:openvine/router/recorder_sound_selection.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/routes/route_extras.dart';
+import 'package:openvine/router/video_tile_transition_page.dart';
 import 'package:openvine/router/widgets/sound_detail_loader.dart';
 import 'package:openvine/screens/creator_analytics_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -23,6 +28,7 @@ import 'package:openvine/screens/subtitle_editor/subtitle_editor_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/screens/video_engagement/video_engagement_list_screen.dart';
+import 'package:openvine/screens/video_lists/video_lists_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
@@ -48,11 +54,16 @@ class VideoRecorderRouteData extends GoRouteData with $VideoRecorderRouteData {
     this.challengeRecording,
     @TypedQueryParameter(name: VideoRecorderScreen.entryPointQueryParameter)
     this.entryPoint,
+    @TypedQueryParameter(name: VideoRecorderScreen.collabRoomQueryParameter)
+    this.collabRoom,
     this.$extra,
   });
 
   /// The id of the challenge this take is recorded for.
   final String? challengeRecording;
+
+  /// The id of the collaborative room whose part is filmed.
+  final String? collabRoom;
 
   /// A [CreationEntryPoint] name; anything else opens as
   /// [CreationEntryPoint.direct].
@@ -72,6 +83,7 @@ class VideoRecorderRouteData extends GoRouteData with $VideoRecorderRouteData {
             child: VideoRecorderRoute(
               initialSound: extraAs<RecorderSoundSelection>($extra),
               challengeRecordingId: challengeRecording,
+              collabRoomId: collabRoom,
               entryPoint: CreationEntryPoint.fromName(entryPoint),
               // Read from the URI, not a field: the screen owns the key and
               // its parsing, and pathForEntryPoint is the only builder that
@@ -83,6 +95,22 @@ class VideoRecorderRouteData extends GoRouteData with $VideoRecorderRouteData {
           ),
         ),
       );
+}
+
+@TypedGoRoute<InviteFriendsRouteData>(
+  path: InviteFriendsScreen.path,
+  name: InviteFriendsScreen.routeName,
+)
+/// The editable invite, pushed from the daily highlight in Inbox.
+class InviteFriendsRouteData extends GoRouteData with $InviteFriendsRouteData {
+  const InviteFriendsRouteData();
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      NavigatorKeys.root;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const InviteFriendsScreen();
 }
 
 @TypedGoRoute<CreatorAnalyticsRouteData>(
@@ -162,6 +190,11 @@ class VideoDetailRouteData extends GoRouteData with $VideoDetailRouteData {
   /// after a deep link.
   final Object? $extra;
 
+  /// A player, so the back swipe starts anywhere on it.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      backSwipePage(state: state, child: build(context, state));
+
   @override
   Widget build(BuildContext context, GoRouterState state) {
     if (id.isEmpty) {
@@ -175,6 +208,7 @@ class VideoDetailRouteData extends GoRouteData with $VideoDetailRouteData {
       fallbackVideoIds: routeExtra?.fallbackVideoIds ?? const [],
       initialVideo: routeExtra?.initialVideo,
       dmReplyContext: routeExtra?.dmReplyContext,
+      fromMessage: routeExtra?.fromMessage ?? false,
       focusCommentId: routeExtra?.focusCommentId,
     );
   }
@@ -186,9 +220,18 @@ class VideoDetailRouteData extends GoRouteData with $VideoDetailRouteData {
   name: SoundDetailScreen.routeName,
 )
 class SoundDetailRouteData extends GoRouteData with $SoundDetailRouteData {
-  const SoundDetailRouteData({required this.id, this.$extra});
+  const SoundDetailRouteData({
+    required this.id,
+    @TypedQueryParameter(name: SoundDetailScreen.purposeQueryParameter)
+    this.purpose,
+    this.$extra,
+  });
 
   final String id;
+
+  /// [SoundDetailScreen.chooseForVideoPurpose] when the editor's sound picker
+  /// opened the page, so Use Sound picks the sound for the video.
+  final String? purpose;
 
   /// The [AudioEvent], or for an original sound a map with `sound` and
   /// `sourceVideo`; absent after a deep link, when the sound loads by [id].
@@ -208,10 +251,15 @@ class SoundDetailRouteData extends GoRouteData with $SoundDetailRouteData {
       sound = extraAs<AudioEvent>(extra['sound']);
       sourceVideo = extraAs<VideoEvent>(extra['sourceVideo']);
     }
+    final choosesForVideo = purpose == SoundDetailScreen.chooseForVideoPurpose;
     if (sound != null) {
-      return SoundDetailScreen(sound: sound, sourceVideo: sourceVideo);
+      return SoundDetailScreen(
+        sound: sound,
+        sourceVideo: sourceVideo,
+        choosesForVideo: choosesForVideo,
+      );
     }
-    return SoundDetailLoader(soundId: id);
+    return SoundDetailLoader(soundId: id, choosesForVideo: choosesForVideo);
   }
 }
 
@@ -258,7 +306,8 @@ class VideoEditorRouteData extends GoRouteData with $VideoEditorRouteData {
   /// it only sets the `entry` of the `editor_ready` performance trace.
   final String? from;
 
-  /// The in-memory analytics session of a confirmed library reaction, if any.
+  /// The in-memory analytics session of a confirmed library reaction, or the
+  /// [EditorOpenRequest] of the recorder's "Next", if any.
   final Object? $extra;
 
   @override
@@ -267,6 +316,7 @@ class VideoEditorRouteData extends GoRouteData with $VideoEditorRouteData {
         child: VideoEditorScreen(
           fromLibrary: from == VideoEditorScreen.libraryOrigin,
           analyticsSession: extraAs<CreationAnalyticsSession>($extra),
+          openRequest: extraAs<EditorOpenRequest>($extra),
         ),
       );
 }
@@ -400,6 +450,21 @@ class PooledFullscreenVideoFeedRouteData extends GoRouteData
   String? redirect(BuildContext context, GoRouterState state) =>
       fullscreenFeedRedirect($extra, fallbackVideoId: video);
 
+  /// Flies out of the grid tile the feed was opened from, if any. Either way
+  /// the back swipe starts anywhere on the player.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    final origin = fullscreenFeedTileOrigin(state.extra);
+    if (origin == null) {
+      return backSwipePage(state: state, child: build(context, state));
+    }
+    return videoTileTransitionPage(
+      state: state,
+      origin: origin,
+      child: build(context, state),
+    );
+  }
+
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       buildPooledFullscreenFeed(context, state);
@@ -465,6 +530,47 @@ class VideoRepostersRouteData extends GoRouteData
         coordinate: a,
         type: VideoEngagementType.reposters,
       );
+}
+
+/// The public lists that hold a video, reached from the In lists section of
+/// its info sheet.
+@TypedGoRoute<VideoListsRouteData>(
+  path: VideoListsScreen.path,
+  name: VideoListsScreen.routeName,
+)
+class VideoListsRouteData extends GoRouteData with $VideoListsRouteData {
+  const VideoListsRouteData({
+    required this.eventId,
+    @TypedQueryParameter(name: VideoListsScreen.coordinateQueryParameter)
+    this.a,
+  });
+
+  /// The video in any form the detail route accepts.
+  final String eventId;
+
+  /// The video's `kind:pubkey:d-tag` coordinate, named after the `a` tag.
+  final String? a;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final ref = VideoRouteRef.parse(eventId);
+    if (ref == null) {
+      return RouteErrorScreen(message: context.l10n.routeInvalidVideoId);
+    }
+    // A list holds a video by its coordinate or by a version's event id, so
+    // the page asks by both. An naddr carries the coordinate; an explicit
+    // `?a=` from the sheet wins, and an empty one is not explicit.
+    final coordinate = a;
+    return VideoListsScreen(
+      videoRouteId: eventId,
+      video: CuratedListVideo(
+        eventId: ref.eventId ?? '',
+        address: coordinate == null || coordinate.isEmpty
+            ? ref.addressableId
+            : coordinate,
+      ),
+    );
+  }
 }
 
 /// Builds an engagement list for whichever form of the video [eventId]

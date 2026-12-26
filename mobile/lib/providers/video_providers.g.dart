@@ -176,7 +176,7 @@ final class SeenVideosServiceProvider
   }
 }
 
-String _$seenVideosServiceHash() => r'b7208357bb91e089ae950eb18dde422bd3104e52';
+String _$seenVideosServiceHash() => r'2573a97e009f58f55c2ec70680efaa45a13d734d';
 
 /// Subscription manager for centralized subscription management
 
@@ -320,7 +320,7 @@ final class VideoEventServiceProvider
   }
 }
 
-String _$videoEventServiceHash() => r'087ad8bcbbf30271e5ce29399829dc56cedc0736';
+String _$videoEventServiceHash() => r'fbebaf14969b99b035c78455ae7cb86eac50b10d';
 
 /// Video event publisher for publishing video events to Nostr relays
 
@@ -373,7 +373,7 @@ final class VideoEventPublisherProvider
 }
 
 String _$videoEventPublisherHash() =>
-    r'3a40d2a3de92880b3365f735fb22d2bddf85dfe3';
+    r'03a1e2a666a58647bbeb99af13b73b012782ab0c';
 
 /// View event publisher for kind 22236 ephemeral analytics events
 ///
@@ -577,7 +577,7 @@ final class VideoSharingServiceProvider
 }
 
 String _$videoSharingServiceHash() =>
-    r'9eb7e2f0e6e9e7ff4be4814706a05d7407d2c04f';
+    r'0603ad24e3b2cb7c6b7ccba59cdd1fb72d00ec60';
 
 /// Unified resolver for fetching a [VideoEvent] by its event id, with
 /// in-memory → personal cache → relay fallback. See [VideoEventResolver].
@@ -687,7 +687,7 @@ final class VideoMetadataUpdateServiceProvider
 }
 
 String _$videoMetadataUpdateServiceHash() =>
-    r'48a9d65aa426a0208c3e390607c644c7614b395f';
+    r'fe2b63aba132b0a8c5401d80dbe830aa49a6094e';
 
 /// Broken video tracker service for filtering non-functional videos.
 ///
@@ -773,7 +773,7 @@ final class BrokenVideoTrackerProvider
 }
 
 String _$brokenVideoTrackerHash() =>
-    r'a0b2af154496e50f633f49069986b3c0ee1f5585';
+    r'ad8e0f446adb233b25ea05b39fa358f9830cbf63';
 
 /// Guard that HEAD-confirms a feed item's media is 404 and verifies moderation
 /// says the blob is `blocked` before marking it broken. A canonical API 404
@@ -930,7 +930,7 @@ final class FeedUnavailabilityGateProvider
 }
 
 String _$feedUnavailabilityGateHash() =>
-    r'e6bdbe891fa7d22dfcb0cc6c7c35db7aa0722b12';
+    r'5dab0f84135dd2099e4e496a5a8499d694fa764a';
 
 /// Provider for VideoLocalStorage instance (SQLite-backed)
 ///
@@ -1008,9 +1008,10 @@ String _$videoLocalStorageHash() => r'0be44203ec8edf59105a013aae374c07637a3ba0';
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, or Divine-host filter preferences change. The version providers
-/// act as rebuild triggers since the underlying services are long-lived
-/// ChangeNotifiers that don't themselves cause provider invalidation.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1028,9 +1029,10 @@ final videosRepositoryProvider = VideosRepositoryProvider._();
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, or Divine-host filter preferences change. The version providers
-/// act as rebuild triggers since the underlying services are long-lived
-/// ChangeNotifiers that don't themselves cause provider invalidation.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1053,9 +1055,10 @@ final class VideosRepositoryProvider
   /// Works without authentication for public feeds.
   ///
   /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-  /// ratio, or Divine-host filter preferences change. The version providers
-  /// act as rebuild triggers since the underlying services are long-lived
-  /// ChangeNotifiers that don't themselves cause provider invalidation.
+  /// ratio, Divine-host, camera-verified, or seen-video filter preferences
+  /// change. Version and flag-state providers trigger rebuilds because the
+  /// underlying services are long-lived ChangeNotifiers that keep their identity
+  /// when preferences change.
   ///
   /// Uses:
   /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1096,7 +1099,7 @@ final class VideosRepositoryProvider
   }
 }
 
-String _$videosRepositoryHash() => r'6f608be410c29f3a369d699964ea7dd8ebbdfbde';
+String _$videosRepositoryHash() => r'6b83b50203b5fa64a12ff903c964831032b9148f';
 
 /// Provider for LikesRepository instance
 ///

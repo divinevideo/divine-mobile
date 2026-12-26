@@ -14,6 +14,7 @@ import 'package:keycast_flutter/src/oauth/callback_result.dart';
 import 'package:keycast_flutter/src/oauth/headless_models.dart';
 import 'package:keycast_flutter/src/oauth/oauth_client.dart';
 import 'package:keycast_flutter/src/oauth/oauth_config.dart';
+import 'package:keycast_flutter/src/oauth/pkce.dart';
 import 'package:keycast_flutter/src/storage/keycast_storage.dart';
 
 void main() {
@@ -153,12 +154,19 @@ void main() {
               'access_token': 'access_token_xyz',
               'token_type': 'Bearer',
               'expires_in': 3600,
+              'refresh_token': 'test-refresh-token',
+              'authorization_handle': 'test-handle',
             }),
             200,
           );
         });
 
-        final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+        final storage = MemoryKeycastStorage();
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: mockClient,
+          storage: storage,
+        );
         final response = await oauth.exchangeCode(
           code: 'auth_code',
           verifier: 'test_verifier',
@@ -167,6 +175,59 @@ void main() {
         expect(response.bunkerUrl, 'bunker://abc123');
         expect(response.accessToken, 'access_token_xyz');
         expect(response.expiresIn, 3600);
+        expect((await oauth.getSession())?.accessToken, 'access_token_xyz');
+        expect(await oauth.getAuthorizationHandle(), 'test-handle');
+        expect(
+          await storage.read('keycast_refresh_token'),
+          'test-refresh-token',
+        );
+      });
+
+      test('can return tokens without changing stored credentials', () async {
+        const previousSession = KeycastSession(
+          bunkerUrl: 'bunker://previous',
+          accessToken: 'previous-access-token',
+          authorizationHandle: 'previous-handle',
+          refreshToken: 'previous-refresh-token',
+        );
+        final storage = MemoryKeycastStorage();
+        await storage.write(
+          'keycast_session',
+          jsonEncode(previousSession.toJson()),
+        );
+        await storage.write('keycast_auth_handle', 'previous-handle');
+        await storage.write('keycast_refresh_token', 'previous-refresh-token');
+        final oauth = KeycastOAuth(
+          config: config,
+          storage: storage,
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'bunker_url': 'bunker://new',
+                'access_token': 'new-access-token',
+                'refresh_token': 'new-refresh-token',
+                'authorization_handle': 'new-handle',
+              }),
+              200,
+            ),
+          ),
+        );
+
+        final response = await oauth.exchangeCode(
+          code: 'auth_code',
+          verifier: 'test_verifier',
+          persistSession: false,
+        );
+
+        expect(response.accessToken, 'new-access-token');
+        expect(response.refreshToken, 'new-refresh-token');
+        expect(response.authorizationHandle, 'new-handle');
+        expect((await oauth.getSession())?.toJson(), previousSession.toJson());
+        expect(await oauth.getAuthorizationHandle(), 'previous-handle');
+        expect(
+          await storage.read('keycast_refresh_token'),
+          'previous-refresh-token',
+        );
       });
 
       test('throws OAuthException on error response', () async {
@@ -220,6 +281,7 @@ void main() {
         final result = await oauth.getSession();
 
         expect(result, isNull);
+        expect((await oauth.getStoredSession())?.toJson(), session.toJson());
       });
 
       test('returns null when no session stored', () async {
@@ -263,6 +325,44 @@ void main() {
         expect(await storage.read('keycast_auth_handle'), isNull);
         expect(await storage.read('keycast_refresh_token'), isNull);
       });
+
+      for (final slot in ['keycast_auth_handle', 'keycast_refresh_token']) {
+        test('keeps the session, which names the owner, while $slot cannot be '
+            'deleted', () async {
+          final storage = _UndeletableStorage(slot);
+          await storage.write('keycast_session', 'session_data');
+          await storage.write('keycast_auth_handle', 'handle_data');
+          await storage.write('keycast_refresh_token', 'refresh_data');
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((_) async => http.Response('', 200)),
+            storage: storage,
+          );
+
+          await expectLater(oauth.logout(), throwsException);
+
+          expect(await storage.read('keycast_session'), 'session_data');
+        });
+      }
+
+      for (final slot in ['keycast_auth_handle', 'keycast_refresh_token']) {
+        test('keeps the owner session when deletion of $slot is acknowledged '
+            'without removing it', () async {
+          final storage = _UndeletableStorage(slot, silently: true);
+          await storage.write('keycast_session', 'session_data');
+          await storage.write('keycast_auth_handle', 'handle_data');
+          await storage.write('keycast_refresh_token', 'refresh_data');
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((_) async => http.Response('', 200)),
+            storage: storage,
+          );
+
+          await expectLater(oauth.logout(), throwsException);
+
+          expect(await storage.read('keycast_session'), 'session_data');
+        });
+      }
 
       test('makes POST request to logout endpoint', () async {
         var logoutCalled = false;
@@ -372,6 +472,90 @@ void main() {
         expect(result.deviceCode, 'device_code_123');
         expect(verifier, isNotEmpty);
       });
+
+      test('omits instant_access unless asked for', () async {
+        Map<String, dynamic>? sentBody;
+        final mockClient = MockClient((request) async {
+          sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'pubkey': 'abc123pubkey',
+              'verification_required': true,
+              'device_code': 'device_code_123',
+            }),
+            200,
+          );
+        });
+
+        final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+        await oauth.headlessRegister(
+          email: 'test@example.com',
+          password: 'password123',
+        );
+
+        expect(sentBody, isNot(contains('instant_access')));
+      });
+
+      test(
+        'sends instant_access and returns the authorization code when granted',
+        () async {
+          Map<String, dynamic>? sentBody;
+          final mockClient = MockClient((request) async {
+            sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'pubkey': 'abc123pubkey',
+                'verification_required': false,
+                'email': 'test@example.com',
+                'code': 'auth_code_123',
+              }),
+              200,
+            );
+          });
+
+          final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+          final (result, _) = await oauth.headlessRegister(
+            email: 'test@example.com',
+            password: 'password123',
+            instantAccess: true,
+          );
+
+          expect(sentBody?['instant_access'], isTrue);
+          expect(result.isInstantAccess, isTrue);
+          expect(result.code, equals('auth_code_123'));
+          expect(result.deviceCode, isNull);
+        },
+      );
+
+      test(
+        'falls back to the device-code flow when instant access is not granted',
+        () async {
+          final mockClient = MockClient((request) async {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'pubkey': 'abc123pubkey',
+                'verification_required': true,
+                'device_code': 'device_code_123',
+              }),
+              200,
+            );
+          });
+
+          final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+          final (result, _) = await oauth.headlessRegister(
+            email: 'test@example.com',
+            password: 'password123',
+            instantAccess: true,
+          );
+
+          expect(result.isInstantAccess, isFalse);
+          expect(result.code, isNull);
+          expect(result.deviceCode, equals('device_code_123'));
+        },
+      );
 
       test('returns success result on 201 response', () async {
         final mockClient = MockClient((request) async {
@@ -641,6 +825,34 @@ void main() {
     });
 
     group('headlessLogin', () {
+      test('sends instant_access only when asked for', () async {
+        final bodies = <Map<String, dynamic>>[];
+        final mockClient = MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'code': 'auth_code',
+              'pubkey': 'pk',
+              'email_verified': false,
+            }),
+            200,
+          );
+        });
+
+        final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+        await oauth.headlessLogin(email: 'a@example.com', password: 'pw');
+        final (result, _) = await oauth.headlessLogin(
+          email: 'a@example.com',
+          password: 'pw',
+          instantAccess: true,
+        );
+
+        expect(bodies.first, isNot(contains('instant_access')));
+        expect(bodies.last['instant_access'], isTrue);
+        expect(result.emailVerified, isFalse);
+      });
+
       test('returns success result on 200 response', () async {
         final mockClient = MockClient((request) async {
           expect(request.url.path, '/api/headless/login');
@@ -929,6 +1141,205 @@ void main() {
         expect(result.errorCode, 'network_error');
         expect(result.failure, KeycastLoginFailure.network);
         expect(result.errorDescription, contains('Network error'));
+      });
+    });
+
+    group('headlessSocialLogin', () {
+      Future<SocialLoginResult> socialLoginAgainst(
+        FutureOr<http.Response> Function(http.Request request) respond,
+      ) async {
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: MockClient((request) async => respond(request)),
+        );
+        final (result, _) = await oauth.headlessSocialLogin(
+          provider: SocialProvider.google,
+          idToken: 'id.token.value',
+          rawNonce: 'raw-nonce',
+        );
+        return result;
+      }
+
+      test('posts the token, nonce and a PKCE challenge for the verifier '
+          'it returns', () async {
+        late Map<String, dynamic> sent;
+        late Uri sentTo;
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: MockClient((request) async {
+            sentTo = request.url;
+            sent = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({'success': true, 'code': 'auth_code'}),
+              200,
+            );
+          }),
+        );
+
+        final (_, verifier) = await oauth.headlessSocialLogin(
+          provider: SocialProvider.apple,
+          idToken: 'apple.id.token',
+          rawNonce: 'raw-nonce',
+          authorizationCode: 'apple-auth-code',
+          state: 'login_state',
+        );
+
+        expect(sentTo.path, '/api/headless/social-login');
+        expect(sent, {
+          'provider': 'apple',
+          'id_token': 'apple.id.token',
+          'raw_nonce': 'raw-nonce',
+          'authorization_code': 'apple-auth-code',
+          'client_id': 'test-client',
+          'redirect_uri': 'divine://oauth/callback',
+          'scope': 'policy:full',
+          'code_challenge': Pkce.generateChallenge(verifier),
+          'code_challenge_method': 'S256',
+          'state': 'login_state',
+        });
+      });
+
+      test('omits the authorization code and state when absent', () async {
+        late Map<String, dynamic> sent;
+        await socialLoginAgainst((request) {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(jsonEncode({'success': true}), 200);
+        });
+
+        expect(sent, isNot(contains('authorization_code')));
+        expect(sent, isNot(contains('state')));
+        expect(sent, isNot(contains('mailbox_proof')));
+        expect(sent, isNot(contains('mailbox_code')));
+        expect(sent['provider'], 'google');
+      });
+
+      test('repeats the PKCE challenge of the given verifier with the '
+          'emailed mailbox code', () async {
+        final sent = <Map<String, dynamic>>[];
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: MockClient((request) async {
+            sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+            return http.Response(
+              jsonEncode({
+                'error': 'Enter the code',
+                'code': 'MAILBOX_CODE_SENT',
+              }),
+              409,
+            );
+          }),
+        );
+
+        final (_, firstVerifier) = await oauth.headlessSocialLogin(
+          provider: SocialProvider.google,
+          idToken: 'id.token.value',
+          rawNonce: 'raw-nonce',
+          mailboxProof: true,
+        );
+        final (_, secondVerifier) = await oauth.headlessSocialLogin(
+          provider: SocialProvider.google,
+          idToken: 'id.token.value',
+          rawNonce: 'raw-nonce',
+          mailboxProof: true,
+          mailboxCode: '482913',
+          verifier: firstVerifier,
+        );
+
+        expect(secondVerifier, firstVerifier);
+        expect(sent[0]['mailbox_proof'], isTrue);
+        expect(sent[0], isNot(contains('mailbox_code')));
+        expect(sent[1]['mailbox_proof'], isTrue);
+        expect(sent[1]['mailbox_code'], '482913');
+        expect(sent[1]['code_challenge'], sent[0]['code_challenge']);
+      });
+
+      test(
+        'returns the authorization code and whether the account is new',
+        () async {
+          final result = await socialLoginAgainst(
+            (_) => http.Response(
+              jsonEncode({
+                'success': true,
+                'code': 'auth_code',
+                'pubkey': 'a' * 64,
+                'created': true,
+              }),
+              200,
+            ),
+          );
+
+          expect(result.success, isTrue);
+          expect(result.code, 'auth_code');
+          expect(result.pubkey, 'a' * 64);
+          expect(result.created, isTrue);
+          expect(result.errorCode, isNull);
+        },
+      );
+
+      for (final (status, code, failure) in [
+        (409, 'ACCOUNT_LINK_REQUIRED', SocialLoginFailure.accountLinkRequired),
+        (409, 'MAILBOX_CODE_SENT', SocialLoginFailure.mailboxCodeSent),
+        (403, 'INVALID_MAILBOX_CODE', SocialLoginFailure.invalidMailboxCode),
+        (400, 'EMAIL_MISSING', SocialLoginFailure.emailMissing),
+        (403, 'EMAIL_NOT_VERIFIED', SocialLoginFailure.emailNotVerified),
+        (401, 'INVALID_TOKEN', SocialLoginFailure.invalidToken),
+        (503, 'PROVIDER_UNAVAILABLE', SocialLoginFailure.providerUnavailable),
+        (400, 'INVALID_REQUEST', SocialLoginFailure.unknown),
+      ]) {
+        test('maps HTTP $status $code to $failure', () async {
+          final result = await socialLoginAgainst(
+            (_) => http.Response(
+              jsonEncode({'error': 'server prose', 'code': code}),
+              status,
+            ),
+          );
+
+          expect(result.success, isFalse);
+          expect(result.code, isNull);
+          expect(result.failure, failure);
+          expect(result.errorDescription, 'server prose');
+        });
+      }
+
+      test('treats a missing route as provider unavailable', () async {
+        final result = await socialLoginAgainst(
+          (_) => http.Response('', 404),
+        );
+
+        expect(result.failure, SocialLoginFailure.providerUnavailable);
+      });
+
+      test('treats any 429 as rate limited, whatever the body says', () async {
+        final result = await socialLoginAgainst(
+          (_) => http.Response(jsonEncode({'code': 'slow_down'}), 429),
+        );
+
+        expect(result.failure, SocialLoginFailure.rateLimited);
+      });
+
+      test('treats a non-JSON server error as unknown', () async {
+        final result = await socialLoginAgainst(
+          (_) => http.Response('<html>Bad Gateway</html>', 502),
+        );
+
+        expect(result.errorCode, 'server_error');
+        expect(result.failure, SocialLoginFailure.unknown);
+      });
+
+      test('treats a timeout as a network failure', () async {
+        final result = await socialLoginAgainst(
+          (_) => throw TimeoutException('slow'),
+        );
+
+        expect(result.failure, SocialLoginFailure.network);
+      });
+
+      test('treats a dropped connection as a network failure', () async {
+        final result = await socialLoginAgainst(
+          (_) => throw const SocketException('Connection refused'),
+        );
+
+        expect(result.failure, SocialLoginFailure.network);
       });
     });
 
@@ -1370,6 +1781,42 @@ void main() {
       });
     });
 
+    group('resendVerificationForAccount', () {
+      test('authenticates with the bearer token instead of an email', () async {
+        final mockClient = MockClient((request) async {
+          expect(request.url.path, '/api/auth/resend-verification');
+          expect(request.headers['Authorization'], 'Bearer session_token');
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body, isNot(contains('email')));
+          return http.Response(
+            jsonEncode({'success': true, 'message': 'Sent'}),
+            200,
+          );
+        });
+
+        final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+        final result = await oauth.resendVerificationForAccount(
+          'session_token',
+        );
+
+        expect(result.success, isTrue);
+      });
+
+      test('returns a server failure on 5xx', () async {
+        final mockClient = MockClient(
+          (request) async => http.Response('boom', 503),
+        );
+
+        final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+        final result = await oauth.resendVerificationForAccount(
+          'session_token',
+        );
+
+        expect(result.success, isFalse);
+        expect(result.errorCode, equals(ResendVerificationError.server));
+      });
+    });
+
     group('resendHeadlessVerification', () {
       test(
         'posts the device code to the headless resend-pin endpoint',
@@ -1514,6 +1961,39 @@ void main() {
         expect(result.success, isTrue);
         expect(result.message, 'Email sent');
       });
+
+      test('sends no authorization from the public form', () async {
+        final mockClient = MockClient((request) async {
+          expect(request.headers.containsKey('Authorization'), isFalse);
+          return http.Response(jsonEncode({'success': true}), 200);
+        });
+
+        final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+        final result = await oauth.sendPasswordResetEmail('test@example.com');
+
+        expect(result.success, isTrue);
+      });
+
+      test(
+        'carries the signed-in session for a first password setup',
+        () async {
+          final mockClient = MockClient((request) async {
+            expect(request.url.path, '/api/auth/forgot-password');
+            expect(request.headers['Authorization'], 'Bearer session-token');
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['email'], 'social@example.com');
+            return http.Response(jsonEncode({'success': true}), 200);
+          });
+
+          final oauth = KeycastOAuth(config: config, httpClient: mockClient);
+          final result = await oauth.sendPasswordResetEmail(
+            'social@example.com',
+            bearerToken: 'session-token',
+          );
+
+          expect(result.success, isTrue);
+        },
+      );
 
       test('returns success on 201 response', () async {
         final mockClient = MockClient((request) async {
@@ -2644,6 +3124,20 @@ void main() {
       });
     });
   });
+}
+
+/// Storage that fails to delete [slot]
+class _UndeletableStorage extends MemoryKeycastStorage {
+  _UndeletableStorage(this.slot, {this.silently = false});
+  final String slot;
+  final bool silently;
+
+  @override
+  Future<void> delete(String key) => key == slot
+      ? silently
+            ? Future.value()
+            : Future.error(Exception('delete'))
+      : super.delete(key);
 }
 
 /// Helper client that tracks when close() is called

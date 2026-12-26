@@ -21,6 +21,9 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
         EditorVideo,
+        LayerShapeMask,
+        LayerShapeMaskKeyframe,
+        LayerShapeMaskShape,
         VideoEffect,
         VideoEffectType,
         VideoSpeedRamp,
@@ -313,6 +316,41 @@ void main() {
             equals(const Duration(seconds: 3)),
           );
         },
+      );
+
+      blocTest<TimelineOverlayBloc, TimelineOverlayState>(
+        "carries the keyframe times of a video effect's shape mask",
+        build: TimelineOverlayBloc.new,
+        act: (bloc) => bloc.add(
+          TimelineOverlayItemsUpdate(
+            layers: const [],
+            filters: const <FilterState>[],
+            audioTracks: const [],
+            totalVideoDuration: const Duration(seconds: 6),
+            effects: [
+              const EditorVideoEffect(
+                id: 'pixelate',
+                effect: VideoEffect.pixelate(startTime: Duration(seconds: 1)),
+              ).withShapeMask(
+                const LayerShapeMask(
+                  shape: LayerShapeMaskShape.ellipse,
+                  keyframes: [
+                    LayerShapeMaskKeyframe(time: Duration(seconds: 2)),
+                    LayerShapeMaskKeyframe(time: Duration(milliseconds: 500)),
+                  ],
+                ),
+              ),
+              const EditorVideoEffect(id: 'vhs', effect: VideoEffect.vhs()),
+            ],
+          ),
+        ),
+        verify: (bloc) => expect(
+          bloc.state.items.map((i) => i.maskKeyframeTimes),
+          [
+            [const Duration(milliseconds: 500), const Duration(seconds: 2)],
+            isEmpty,
+          ],
+        ),
       );
 
       blocTest<TimelineOverlayBloc, TimelineOverlayState>(
@@ -859,6 +897,40 @@ void main() {
                 (s) => s.items.first.endTime,
                 'endTime',
                 VideoEditorConstants.maxDuration,
+              ),
+        ],
+      );
+
+      blocTest<TimelineOverlayBloc, TimelineOverlayState>(
+        'falls back to where a 60s recording stops, and lets a sound of '
+        'unknown length reach it',
+        build: TimelineOverlayBloc.new,
+        act: (bloc) => bloc.add(
+          TimelineOverlayItemsUpdate(
+            layers: const <Layer>[],
+            filters: const <FilterState>[],
+            audioTracks: [
+              _audioEvent(
+                id: 'sound-1',
+                start: Duration.zero,
+                end: Duration.zero,
+              ),
+            ],
+            totalVideoDuration: Duration.zero,
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+        expect: () => [
+          isA<TimelineOverlayState>()
+              .having(
+                (s) => s.items.first.endTime,
+                'endTime',
+                VideoEditorConstants.seriesMaxDuration,
+              )
+              .having(
+                (s) => s.items.first.maxDuration,
+                'maxDuration',
+                VideoEditorConstants.seriesMaxDuration,
               ),
         ],
       );

@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
@@ -20,6 +21,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/codec_heavy_surface/codec_heavy_surface_cubit.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_state.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
@@ -42,6 +44,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/bunny_playback_provider.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/playback_telemetry_provider.dart';
@@ -63,9 +66,11 @@ import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/video_feed_item/actions/help_classify_action_button.dart';
 import 'package:openvine/widgets/video_feed_item/actions/report_action_button.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
@@ -73,6 +78,7 @@ import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/pooled_video_error_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_feed_item/video_loading_placeholder.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_transition_target.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,6 +101,8 @@ class _MockVideoPlaybackStatusCubit extends MockCubit<VideoPlaybackStatusState>
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
+
+class _MockBookmarksRepository extends Mock implements BookmarksRepository {}
 
 class _MockFeedAutoAdvanceCubit extends MockCubit<FeedAutoAdvanceState>
     implements FeedAutoAdvanceCubit {}
@@ -195,6 +203,8 @@ VideoEvent _makeVideo({
   String? sha256,
   List<String> warnLabels = const [],
   List<String> contentWarningLabels = const [],
+  String? dimensions,
+  String? blurhash,
 }) {
   return VideoEvent(
     id: id ?? _testVideoId,
@@ -206,6 +216,8 @@ VideoEvent _makeVideo({
     sha256: sha256,
     warnLabels: warnLabels,
     contentWarningLabels: contentWarningLabels,
+    dimensions: dimensions,
+    blurhash: blurhash,
   );
 }
 
@@ -214,8 +226,14 @@ VideoEvent _makeVideo({
 // ---------------------------------------------------------------------------
 
 extension _PlaybackCubitStub on _MockVideoPlaybackStatusCubit {
-  void stub(PlaybackStatus status, String videoId) {
-    final baseState = VideoPlaybackStatusState();
+  void stub(
+    PlaybackStatus status,
+    String videoId, {
+    bool authRetryExhausted = false,
+  }) {
+    final baseState = authRetryExhausted
+        ? VideoPlaybackStatusState().withAuthRetryExhausted(videoId)
+        : VideoPlaybackStatusState();
     when(() => state).thenReturn(
       status == PlaybackStatus.ready
           ? baseState
@@ -349,7 +367,7 @@ List _buildOverrides({
 Future<ProviderContainer> _pumpFeedVideos(
   WidgetTester tester, {
   required List<VideoEvent> videos,
-  _MockVideoPlaybackStatusCubit? videoPlaybackStatusCubit,
+  VideoPlaybackStatusCubit? videoPlaybackStatusCubit,
   _MockFeedAutoAdvanceCubit? feedAutoAdvanceCubit,
   FeedImmersiveCubit? feedImmersiveCubit,
   CodecHeavySurfaceCubit? codecHeavySurfaceCubit,
@@ -366,6 +384,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   bool hasMore = false,
   bool isLoadingMore = false,
   Key? feedKey,
+  bool replaceInPlaceOnAdvance = false,
   ViewTrafficSource trafficSource = ViewTrafficSource.unknown,
   String? sourceDetail,
   int feedSessionRevision = 0,
@@ -373,6 +392,11 @@ Future<ProviderContainer> _pumpFeedVideos(
   List<NavigatorObserver> navigatorObservers = const <NavigatorObserver>[],
   List<dynamic> additionalOverrides = const [],
   ValueListenable<List<VideoEvent>>? videosListenable,
+  ValueListenable<VideoTileFlightPhase>? tileTransitionPhase,
+
+  /// Left out of the feed when `null`, so its own default applies.
+  bool? showTopScrim,
+  FeedStageStyle? stageStyle,
   ProviderContainer? providerContainer,
 }) async {
   final mockPlaybackCubit =
@@ -389,19 +413,59 @@ Future<ProviderContainer> _pumpFeedVideos(
   // tests assert the chrome that reacts to it.
   final immersiveCubit = feedImmersiveCubit ?? FeedImmersiveCubit();
   addTearDown(immersiveCubit.close);
-  Widget buildFeed(List<VideoEvent> list) => FeedVideos(
-    key: feedKey,
-    trafficSource: trafficSource,
-    sourceDetail: sourceDetail,
-    feedSessionRevision: feedSessionRevision,
-    videos: list,
-    onNearEnd: () {},
-    isActive: isActive,
-    releaseNeighboursWhenInactive: releaseNeighboursWhenInactive,
-    hasMore: hasMore,
-    isLoadingMore: isLoadingMore,
-    onActiveVideoChanged: onActiveVideoChanged,
-  );
+  Widget buildFeed(List<VideoEvent> list) {
+    if (showTopScrim == null) {
+      return FeedVideos(
+        key: feedKey,
+        trafficSource: trafficSource,
+        sourceDetail: sourceDetail,
+        feedSessionRevision: feedSessionRevision,
+        videos: list,
+        onNearEnd: () {},
+        isActive: isActive,
+        releaseNeighboursWhenInactive: releaseNeighboursWhenInactive,
+        hasMore: hasMore,
+        isLoadingMore: isLoadingMore,
+        stageStyle: stageStyle,
+        replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+        onActiveVideoChanged: onActiveVideoChanged,
+      );
+    }
+    return FeedVideos(
+      key: feedKey,
+      trafficSource: trafficSource,
+      sourceDetail: sourceDetail,
+      feedSessionRevision: feedSessionRevision,
+      videos: list,
+      onNearEnd: () {},
+      isActive: isActive,
+      releaseNeighboursWhenInactive: releaseNeighboursWhenInactive,
+      hasMore: hasMore,
+      isLoadingMore: isLoadingMore,
+      showTopScrim: showTopScrim,
+      stageStyle: stageStyle,
+      replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+      onActiveVideoChanged: onActiveVideoChanged,
+    );
+  }
+
+  final noFlight = ValueNotifier<VideoTileFlightFrame?>(null);
+  addTearDown(noFlight.dispose);
+  Widget body = buildFeed(videos);
+  if (videosListenable != null) {
+    body = ValueListenableBuilder<List<VideoEvent>>(
+      valueListenable: videosListenable,
+      builder: (context, list, _) => buildFeed(list),
+    );
+  }
+  if (tileTransitionPhase != null) {
+    body = VideoTileTransitionScope(
+      targets: VideoTileTransitionTargets(),
+      phase: tileTransitionPhase,
+      flight: noFlight,
+      child: body,
+    );
+  }
   final container =
       providerContainer ??
       ProviderContainer(
@@ -442,14 +506,7 @@ Future<ProviderContainer> _pumpFeedVideos(
             BlocProvider<VideoVolumeCubit>.value(value: mockVolumeCubit),
             BlocProvider<FeedImmersiveCubit>.value(value: immersiveCubit),
           ],
-          child: Scaffold(
-            body: videosListenable == null
-                ? buildFeed(videos)
-                : ValueListenableBuilder<List<VideoEvent>>(
-                    valueListenable: videosListenable,
-                    builder: (context, list, _) => buildFeed(list),
-                  ),
-          ),
+          child: Scaffold(body: body),
         ),
       ),
     ),
@@ -485,21 +542,25 @@ void main() {
   // chrome layer has its own wrapper, and the overlay actions carry an
   // unrelated AnimatedOpacity of their own further down.
   double chromeOpacity(WidgetTester tester, {required Type of}) => tester
-      .widget<AnimatedOpacity>(
+      .widget<FadeTransition>(
         find
             .ancestor(
               of: find.byType(of),
-              matching: find.byType(AnimatedOpacity),
+              matching: find.byType(FadeTransition),
             )
             .first,
       )
-      .opacity;
+      .opacity
+      .value;
 
-  // pumpAndSettle can't be used here: InfiniteVideoFeed keeps its own
-  // timers running, so settle never arrives. The fade is a fixed duration.
-  Future<void> pumpFade(WidgetTester tester) => tester.pump(
-    kFeedImmersiveFadeDuration + const Duration(milliseconds: 50),
-  );
+  // Deliver the cubit change and start the ticker before advancing the fade.
+  // The feed's own ongoing work rules out pumpAndSettle.
+  Future<void> pumpFade(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(
+      kFeedImmersiveFadeDuration + const Duration(milliseconds: 1),
+    );
+  }
 
   // -------------------------------------------------------------------------
   // _FeedLoadingOrRestrictedOverlayView modes
@@ -515,6 +576,336 @@ void main() {
         await tester.pump();
 
         expect(find.byType(VideoLoadingPlaceholder), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'letterboxes the poster of a video tagged square before it loads',
+      (tester) async {
+        final video = _makeVideo(dimensions: '480x480');
+        await _pumpFeedVideos(tester, videos: [video]);
+        await tester.pump();
+
+        expect(
+          tester
+              .widget<VideoLoadingPlaceholder>(
+                find.byType(VideoLoadingPlaceholder),
+              )
+              .isSquare,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'fills the screen with the poster of a video not tagged square',
+      (tester) async {
+        final video = _makeVideo(dimensions: '720x1280');
+        await _pumpFeedVideos(tester, videos: [video]);
+        await tester.pump();
+
+        expect(
+          tester
+              .widget<VideoLoadingPlaceholder>(
+                find.byType(VideoLoadingPlaceholder),
+              )
+              .isSquare,
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'fills the letterbox bars of a square video while it loads',
+      (tester) async {
+        final video = _makeVideo(
+          dimensions: '480x480',
+          blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+        );
+        await _pumpFeedVideos(tester, videos: [video]);
+        await tester.pump();
+
+        expect(find.byType(VideoLoadingPlaceholder), findsOneWidget);
+        expect(find.byType(BlurredVideoBackdrop), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'places the player and the letterbox bars at the feed alignment',
+      (tester) async {
+        final video = _makeVideo(
+          dimensions: '480x480',
+          blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+        );
+        await _pumpFeedVideos(tester, videos: [video]);
+        await tester.pump();
+
+        // The posters and sticker areas assume the feed alignment, so the
+        // player and the bars must be handed the same one.
+        expect(
+          tester
+              .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+              .letterboxAlignment,
+          equals(feedLetterboxAlignment),
+        );
+        expect(
+          tester
+              .widget<BlurredVideoBackdrop>(find.byType(BlurredVideoBackdrop))
+              .videoAlignment,
+          equals(feedLetterboxAlignment),
+        );
+      },
+    );
+
+    group('desktop stage preview', () {
+      const blurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
+      final sha256 = 'a' * 64;
+      final video = _makeVideo(
+        videoUrl: 'https://media.divine.video/$sha256',
+        sha256: sha256,
+        blurhash: blurhash,
+      );
+
+      testWidgets('withdraws the backdrop when loading finds a restriction', (
+        tester,
+      ) async {
+        final service = _MockVideoModerationStatusService();
+        when(() => service.fetchStatus(sha256)).thenAnswer(
+          (_) async => const VideoModerationStatus(
+            moderated: true,
+            blocked: true,
+            quarantined: false,
+            ageRestricted: false,
+            needsReview: false,
+            aiGenerated: false,
+          ),
+        );
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          stageStyle: const FeedStageStyle(),
+          moderationService: service,
+        );
+        expect(find.byType(FeedStageBackdrop), findsOneWidget);
+        tester
+            .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+            .debugMarkLoadingSourceFailed(0);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(PooledVideoErrorOverlay), findsOneWidget);
+        expect(find.byType(BlurredVideoBackdrop), findsNothing);
+      });
+
+      testWidgets('withholds warned posters while loading', (tester) async {
+        await _pumpFeedVideos(
+          tester,
+          videos: [
+            _makeVideo(blurhash: blurhash, warnLabels: ['nsfw']),
+          ],
+          stageStyle: const FeedStageStyle(),
+        );
+        expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
+        expect(find.byType(BlurredVideoBackdrop), findsNothing);
+      });
+
+      group('community warnings while loading', () {
+        late Duration elapsed;
+        late List<Completer<Set<String>>> lookups;
+
+        setUp(() {
+          elapsed = Duration.zero;
+          lookups = [];
+        });
+
+        Future<void> pumpLoading(
+          WidgetTester tester, {
+          Set<String>? cachedLabels,
+          Duration cacheAge = Duration.zero,
+        }) async {
+          final video = _makeVideo(blurhash: blurhash);
+          final repository = _MockCommunityContentLabelRepository();
+          when(() => repository.communityLabelsForVideo(video)).thenAnswer((_) {
+            final lookup = Completer<Set<String>>();
+            lookups.add(lookup);
+            return lookup.future;
+          });
+          final filter = _MockContentFilterService();
+          when(
+            () => filter.getPreference(ContentLabel.gambling),
+          ).thenReturn(ContentFilterPreference.warn);
+          final service = CommunityContentLabelService(
+            repository: repository,
+            contentFilterService: filter,
+            now: () => tester.binding.clock.now().add(elapsed),
+          );
+          if (cachedLabels != null) {
+            final cached = service.prefetch(video);
+            lookups.single.complete(cachedLabels);
+            await cached;
+            elapsed = cacheAge;
+          }
+          await _pumpFeedVideos(
+            tester,
+            videos: [video],
+            stageStyle: const FeedStageStyle(),
+            additionalOverrides: [
+              communityContentLabelServiceProvider.overrideWith(
+                (ref) => service,
+              ),
+              featureFlagServiceProvider.overrideWithValue(_communityFlagsOn()),
+            ],
+          );
+        }
+
+        void expectBackdrop({required bool isShown}) {
+          expect(
+            find.byType(FeedStageBackdrop),
+            isShown ? findsOneWidget : findsNothing,
+          );
+          expect(find.byType(VideoLoadingPlaceholder), findsOneWidget);
+        }
+
+        testWidgets('withholds the media while the lookup is pending', (
+          tester,
+        ) async {
+          await pumpLoading(tester);
+
+          expect(lookups, hasLength(1));
+          expect(find.byType(ContentWarningBlurOverlay), findsNothing);
+          expectBackdrop(isShown: false);
+
+          lookups.single.complete(const {});
+          await tester.pump();
+          await tester.pump();
+
+          expectBackdrop(isShown: true);
+        });
+
+        testWidgets('keeps the media withheld for a warned video', (
+          tester,
+        ) async {
+          await pumpLoading(tester);
+          lookups.single.complete({'gambling'});
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
+          expectBackdrop(isShown: false);
+        });
+
+        testWidgets('withholds the media again when the result expires', (
+          tester,
+        ) async {
+          // The feed's own pump takes three of the five seconds left.
+          await pumpLoading(
+            tester,
+            cachedLabels: const {},
+            cacheAge: const Duration(minutes: 4, seconds: 55),
+          );
+          expectBackdrop(isShown: true);
+
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pump();
+
+          expect(lookups, hasLength(2));
+          expectBackdrop(isShown: false);
+        });
+      });
+
+      for (final type in [
+        VideoErrorType.forbidden,
+        VideoErrorType.ageRestricted,
+        VideoErrorType.notFound,
+        VideoErrorType.generic,
+      ]) {
+        testWidgets('follows the preview policy for $type', (tester) async {
+          final pending = Completer<VideoModerationStatus?>();
+          final container = await _pumpFeedVideos(
+            tester,
+            videos: [video],
+            stageStyle: const FeedStageStyle(),
+            additionalOverrides: [
+              videoModerationStatusProvider.overrideWith(
+                (_, _) => pending.future,
+              ),
+            ],
+          );
+          final feed = find.byType(InfiniteVideoFeed);
+          final context = tester.element(feed);
+          final error = tester.widget<InfiniteVideoFeed>(feed).errorBuilder!(
+            context,
+            0,
+            () {},
+            type,
+          );
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: BlocProvider<VideoPlaybackStatusCubit>.value(
+                  value: context.read<VideoPlaybackStatusCubit>(),
+                  child: Scaffold(body: error),
+                ),
+              ),
+            ),
+          );
+          expect(find.byType(PooledVideoErrorOverlay), findsOneWidget);
+          expect(
+            find.byType(BlurredVideoBackdrop),
+            type == VideoErrorType.generic ? findsOneWidget : findsNothing,
+          );
+          pending.complete(null);
+          await tester.pump();
+          await tester.pump();
+          if (type == VideoErrorType.notFound) {
+            expect(find.byType(BlurredVideoBackdrop), findsOneWidget);
+          }
+        });
+      }
+    });
+
+    testWidgets(
+      'centers the player and the poster on the desktop stage',
+      (tester) async {
+        final video = _makeVideo(dimensions: '480x480');
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          stageStyle: const FeedStageStyle(),
+        );
+        await tester.pump();
+
+        // The stage draws its frame around a centered video, so the player
+        // and the poster must be centered too.
+        expect(
+          tester
+              .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+              .letterboxAlignment,
+          equals(Alignment.center),
+        );
+        expect(
+          FeedLetterboxAlignment.of(
+            tester.element(find.byType(VideoLoadingPlaceholder)),
+          ),
+          equals(Alignment.center),
+        );
+      },
+    );
+
+    testWidgets(
+      'leaves no letterbox bars around a portrait video while it loads',
+      (tester) async {
+        final video = _makeVideo(
+          dimensions: '720x1280',
+          blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+        );
+        await _pumpFeedVideos(tester, videos: [video]);
+        await tester.pump();
+
+        expect(find.byType(VideoLoadingPlaceholder), findsOneWidget);
+        expect(find.byType(BlurredVideoBackdrop), findsNothing);
       },
     );
 
@@ -577,6 +968,29 @@ void main() {
     );
 
     testWidgets(
+      'skips moderation lookup during healthy loading before any source failure',
+      (tester) async {
+        const sha256 =
+            '8ad13ea11bed00b086a4c93d1bbc43f85953cf05f7715bfb16200663b6e3c0ac';
+        final video = _makeVideo(
+          videoUrl: 'https://media.divine.video/$sha256',
+          sha256: sha256,
+        );
+        final moderationService = _MockVideoModerationStatusService();
+
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          moderationService: moderationService,
+        );
+        await tester.pump(const Duration(seconds: 2));
+
+        verifyNever(() => moderationService.fetchStatus(any()));
+        expect(find.byType(VideoLoadingPlaceholder), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'auto-authorizes age-restricted loading media when preferences allow show',
       (tester) async {
         const sha256 =
@@ -619,7 +1033,14 @@ void main() {
           mediaAuthInterceptor: mediaAuthInterceptor,
         );
         await tester.pump();
+        verifyNever(() => moderationService.fetchStatus(any()));
 
+        tester
+            .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+            .debugMarkLoadingSourceFailed(0);
+        await tester.pump();
+
+        verify(() => moderationService.fetchStatus(sha256)).called(1);
         verify(
           () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
             sha256Hash: sha256,
@@ -667,6 +1088,12 @@ void main() {
         );
         await tester.pump();
 
+        tester
+            .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+            .debugMarkLoadingSourceFailed(0);
+        await tester.pump();
+
+        verify(() => moderationService.fetchStatus(sha256)).called(1);
         verifyNever(() => playbackStatusCubit.markVerifying(video.id));
         verifyNever(
           () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
@@ -689,15 +1116,25 @@ void main() {
         final video = _makeVideo();
         final cubit = _MockVideoPlaybackStatusCubit()
           ..stub(PlaybackStatus.forbidden, video.id);
+        final phase = ValueNotifier(VideoTileFlightPhase.landed);
+        addTearDown(phase.dispose);
 
         await _pumpFeedVideos(
           tester,
           videos: [video],
           videoPlaybackStatusCubit: cubit,
+          tileTransitionPhase: phase,
         );
         await tester.pump();
 
         expect(find.byType(ModeratedContentOverlay), findsOneWidget);
+        final targets = tester
+            .widget<VideoTileTransitionScope>(
+              find.byType(VideoTileTransitionScope),
+            )
+            .targets;
+        expect(targets.blocksFlightFor(video.id), isTrue);
+        expect(targets.hasActiveSafetyOverlay, isTrue);
       },
     );
 
@@ -716,6 +1153,39 @@ void main() {
         await tester.pump();
 
         expect(find.byType(ModeratedContentOverlay), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'does not offer Verify age once a signed retry was exhausted',
+      (tester) async {
+        final video = _makeVideo();
+        final cubit = _MockVideoPlaybackStatusCubit()
+          ..stub(
+            PlaybackStatus.ageRestricted,
+            video.id,
+            authRetryExhausted: true,
+          );
+
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          videoPlaybackStatusCubit: cubit,
+        );
+        await tester.pump();
+
+        final overlay = tester.widget<ModeratedContentOverlay>(
+          find.byType(ModeratedContentOverlay),
+        );
+        expect(overlay.status, PlaybackStatus.unavailable);
+        expect(overlay.onVerifyAge, isNull);
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en'))
+                .videoErrorVerifyAgeButton,
+          ),
+          findsNothing,
+        );
       },
     );
 
@@ -850,16 +1320,26 @@ void main() {
       final cubit = _MockVideoPlaybackStatusCubit()
         ..stub(PlaybackStatus.ready, video.id);
 
+      final phase = ValueNotifier(VideoTileFlightPhase.landed);
+      addTearDown(phase.dispose);
       await _pumpFeedVideos(
         tester,
         videos: [video],
         videoPlaybackStatusCubit: cubit,
+        tileTransitionPhase: phase,
       );
       await tester.pump();
 
       final feed = tester.widget<InfiniteVideoFeed>(
         find.byType(InfiniteVideoFeed),
       );
+      final targets = tester
+          .widget<VideoTileTransitionScope>(
+            find.byType(VideoTileTransitionScope),
+          )
+          .targets;
+      expect(targets.blocksFlightFor(video.id), isTrue);
+      expect(targets.hasActiveSafetyOverlay, isTrue);
       expect(feed.canAutoPlay, isNotNull);
       expect(
         feed.canAutoPlay!(video),
@@ -872,6 +1352,8 @@ void main() {
       await tester.pump();
 
       expect(find.byType(ContentWarningBlurOverlay), findsNothing);
+      expect(targets.blocksFlightFor(video.id), isFalse);
+      expect(targets.hasActiveSafetyOverlay, isFalse);
       final revealedFeed = tester.widget<InfiniteVideoFeed>(
         find.byType(InfiniteVideoFeed),
       );
@@ -881,6 +1363,62 @@ void main() {
         reason: 'View Anyway opens the autoplay gate for this video',
       );
     });
+
+    testWidgets(
+      'does not mark a warned neighbour as the current page safety overlay',
+      (tester) async {
+        final current = _makeVideo(id: 'current-video');
+        final neighbour = _makeVideo(
+          id: 'neighbour-video',
+          warnLabels: ['nsfw'],
+        );
+        final phase = ValueNotifier(VideoTileFlightPhase.landed);
+        addTearDown(phase.dispose);
+
+        await _pumpFeedVideos(
+          tester,
+          videos: [current, neighbour],
+          tileTransitionPhase: phase,
+        );
+        await tester.pump();
+
+        final targets = tester
+            .widget<VideoTileTransitionScope>(
+              find.byType(VideoTileTransitionScope),
+            )
+            .targets;
+        expect(targets.blocksFlightFor(neighbour.id), isTrue);
+        expect(targets.hasActiveSafetyOverlay, isFalse);
+      },
+    );
+
+    testWidgets(
+      'does not mark a moderated neighbour as the current page safety overlay',
+      (tester) async {
+        final current = _makeVideo(id: 'current-video');
+        final neighbour = _makeVideo(id: 'neighbour-video');
+        final cubit = _MockVideoPlaybackStatusCubit()
+          ..stub(PlaybackStatus.forbidden, neighbour.id);
+        final phase = ValueNotifier(VideoTileFlightPhase.landed);
+        addTearDown(phase.dispose);
+
+        await _pumpFeedVideos(
+          tester,
+          videos: [current, neighbour],
+          videoPlaybackStatusCubit: cubit,
+          tileTransitionPhase: phase,
+        );
+        await tester.pump();
+
+        final targets = tester
+            .widget<VideoTileTransitionScope>(
+              find.byType(VideoTileTransitionScope),
+            )
+            .targets;
+        expect(targets.blocksFlightFor(neighbour.id), isTrue);
+        expect(targets.hasActiveSafetyOverlay, isFalse);
+      },
+    );
 
     testWidgets('allows autoplay for video without content warning', (
       tester,
@@ -1175,6 +1713,61 @@ void main() {
       await tester.pump();
       expect(feed().preferB2Original, isFalse);
     });
+
+    testWidgets('server Bunny flag rolls back and gives B2 precedence', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final flags = FeatureFlagService(
+        await SharedPreferences.getInstance(),
+        const BuildConfiguration(),
+        canOverrideInternalFlags: () => true,
+      );
+      await flags.initialize();
+      addTearDown(flags.dispose);
+      await _pumpFeedVideos(
+        tester,
+        videos: [_makeVideo()],
+        additionalOverrides: [
+          featureFlagServiceProvider.overrideWithValue(flags),
+        ],
+      );
+      InfiniteVideoFeed feed() => tester.widget(find.byType(InfiniteVideoFeed));
+      expect(feed().bunnyPlaybackSelector, isNull);
+      await flags.setFlag(FeatureFlag.bunnyPlayback, true);
+      await tester.pump();
+      final selector = feed().bunnyPlaybackSelector;
+      expect(selector, isNotNull);
+      await flags.setFlag(FeatureFlag.debugTools, true);
+      await tester.pump();
+      expect(feed().bunnyPlaybackSelector, selector);
+      await flags.setFlag(FeatureFlag.b2PlaybackCanary, true);
+      await tester.pump();
+      expect(feed().bunnyPlaybackSelector, isNull);
+      await flags.setFlag(FeatureFlag.b2PlaybackCanary, false);
+      await flags.setFlag(FeatureFlag.bunnyPlayback, false);
+      await tester.pump();
+      expect(feed().bunnyPlaybackSelector, isNull);
+      await flags.setFlag(FeatureFlag.bunnyPlayback, true);
+      await tester.pump();
+      expect(feed().bunnyPlaybackSelector, isNotNull);
+    });
+
+    testWidgets('desktop feed does not create a Bunny selector', (
+      tester,
+    ) async {
+      final container = await _pumpFeedVideos(
+        tester,
+        videos: [_makeVideo()],
+        additionalOverrides: [
+          isFeatureEnabledProvider(
+            FeatureFlag.bunnyPlayback,
+          ).overrideWithValue(true),
+        ],
+      );
+      expect(find.byType(InfiniteVideoFeed), findsOneWidget);
+      expect(container.exists(bunnyPlaybackSelectorProvider), isFalse);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
     testWidgets('Bunny exposes configured paths only while opted in', (
       tester,
@@ -2315,11 +2908,13 @@ void main() {
       addTearDown(analytics.dispose);
       final first = _makeVideo();
       final second = _makeVideo(id: 'b' * 64);
+      var activeIndex = 0;
       await _pumpFeedVideos(
         tester,
         videos: [first, second],
         feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
           ..stub(const FeedAutoAdvanceState(enabled: true)),
+        onActiveVideoChanged: (_, index) => activeIndex = index,
         additionalOverrides: [
           consumptionAnalyticsTrackerProvider.overrideWithValue(
             ConsumptionAnalyticsTracker(analytics: () => analytics),
@@ -2335,9 +2930,205 @@ void main() {
       recovery.onSkipBrokenVideo();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(activeIndex, equals(1));
       expect(analytics.events, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('automatic broken-video recovery cuts straight to the next '
+        'video when replacing in place', (tester) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      final first = _makeVideo();
+      final second = _makeVideo(id: 'b' * 64);
+      await _pumpFeedVideos(
+        tester,
+        videos: [first, second],
+        replaceInPlaceOnAdvance: true,
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.state<InfiniteVideoFeedState>(
+        find.byType(InfiniteVideoFeed),
+      );
+      final positions = <double>[];
+      feed.pagePositionListenable.addListener(
+        () => positions.add(feed.pagePositionListenable.value),
+      );
+      final recovery = tester
+          .widgetList<FeedAutoAdvancePastErrorListener>(
+            find.byType(FeedAutoAdvancePastErrorListener),
+          )
+          .singleWhere((listener) => listener.videoId == first.id);
+
+      recovery.onSkipBrokenVideo();
+
+      // The cut lands before any frame is drawn, in a single position update.
+      expect(feed.currentIndex, equals(1));
+      expect(positions, equals([1.0]));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(analytics.events, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    group('Auto past failed series episodes', () {
+      Future<InfiniteVideoFeedState> pumpSeries(
+        WidgetTester tester,
+        List<VideoEvent> episodes,
+        VideoPlaybackStatusCubit playback,
+      ) async {
+        await _pumpFeedVideos(
+          tester,
+          videos: episodes,
+          replaceInPlaceOnAdvance: true,
+          videoPlaybackStatusCubit: playback,
+          feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+            ..stub(const FeedAutoAdvanceState(enabled: true)),
+        );
+        await tester.pump();
+        return tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+      }
+
+      testWidgets('wraps past a failed final episode', (tester) async {
+        final first = _makeVideo();
+        final last = _makeVideo(id: 'b' * 64);
+        final playback = VideoPlaybackStatusCubit();
+        addTearDown(playback.close);
+        final feed = await pumpSeries(tester, [first, last], playback);
+        feed.jumpToPage(1);
+        await tester.pump();
+        expect(feed.currentIndex, 1);
+
+        playback.report(last.id, PlaybackStatus.generic);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
+
+        tester
+            .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+            .onVideoLoopCompleted!(0);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+      });
+
+      testWidgets('stays on the current error when every episode failed', (
+        tester,
+      ) async {
+        final first = _makeVideo();
+        final last = _makeVideo(id: 'b' * 64);
+        final playback = VideoPlaybackStatusCubit();
+        addTearDown(playback.close);
+        final feed = await pumpSeries(tester, [first, last], playback);
+
+        playback
+          ..report(last.id, PlaybackStatus.generic)
+          ..report(first.id, PlaybackStatus.generic);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+      });
+
+      for (final hasHealthyEpisode in [false, true]) {
+        testWidgets(
+          hasHealthyEpisode
+              ? 'keeps a healthy episode playing even after failures are evicted'
+              : 'stops even after the first failure is evicted',
+          (tester) async {
+            final first = _makeVideo();
+            final second = _makeVideo(id: 'b' * 64);
+            final episodes = [
+              first,
+              second,
+              if (hasHealthyEpisode) _makeVideo(id: 'c' * 64),
+            ];
+            final playback = VideoPlaybackStatusCubit(maxEntries: 1);
+            addTearDown(playback.close);
+            final feed = await pumpSeries(tester, episodes, playback);
+
+            playback.report(first.id, PlaybackStatus.generic);
+            await tester.pump();
+            await tester.pump();
+            expect(feed.currentIndex, 1);
+
+            playback.report(second.id, PlaybackStatus.generic);
+            await tester.pump();
+            await tester.pump();
+            expect(playback.state.statusFor(first.id), PlaybackStatus.ready);
+            expect(feed.currentIndex, hasHealthyEpisode ? 2 : 1);
+
+            if (hasHealthyEpisode) {
+              tester
+                  .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+                  .onVideoLoopCompleted!(2);
+              await tester.pump();
+              await tester.pump();
+              expect(feed.currentIndex, 2);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 4));
+          },
+        );
+      }
+    });
+
+    group('Auto past a broken video under reduced motion', () {
+      for (final (reduceMotion, replaceInPlaceOnAdvance, landsOn) in [
+        // Control: Auto skips a broken video.
+        (false, false, 1),
+        // A skip would swipe between pages, so the feed stays put.
+        (true, false, 0),
+        // A skip cuts in place, so a series still moves on.
+        (true, true, 1),
+      ]) {
+        testWidgets('lands on $landsOn with reduced motion $reduceMotion and '
+            'replaceInPlaceOnAdvance $replaceInPlaceOnAdvance', (tester) async {
+          if (reduceMotion) {
+            addTearDown(
+              tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+            );
+            tester.platformDispatcher.accessibilityFeaturesTestValue =
+                const FakeAccessibilityFeatures(disableAnimations: true);
+          }
+          final first = _makeVideo();
+          final second = _makeVideo(id: 'b' * 64);
+          var activeIndex = 0;
+          await _pumpFeedVideos(
+            tester,
+            videos: [first, second],
+            replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+            videoPlaybackStatusCubit: _MockVideoPlaybackStatusCubit()
+              ..stub(PlaybackStatus.notFound, first.id),
+            feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+              ..stub(const FeedAutoAdvanceState(enabled: true)),
+            onActiveVideoChanged: (_, index) => activeIndex = index,
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(activeIndex, equals(landsOn));
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
     });
 
     for (final status in [
@@ -3461,6 +4252,50 @@ void main() {
       expect(tester.widget<InfiniteVideoFeed>(feedFinder).isActive, isTrue);
     });
 
+    testWidgets('leaves the top scrim off by default', (tester) async {
+      await _pumpFeedVideos(tester, videos: [_makeVideo()]);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<VideoOverlayActions>(find.byType(VideoOverlayActions))
+            .showTopGradient,
+        isFalse,
+      );
+    });
+
+    testWidgets('scrims the top of each video when asked', (tester) async {
+      await _pumpFeedVideos(tester, videos: [_makeVideo()], showTopScrim: true);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<VideoOverlayActions>(find.byType(VideoOverlayActions))
+            .showTopGradient,
+        isTrue,
+      );
+    });
+
+    testWidgets('waits for a grid tile picture to be about to land to play', (
+      tester,
+    ) async {
+      final phase = ValueNotifier(VideoTileFlightPhase.flying);
+      addTearDown(phase.dispose);
+
+      await _pumpFeedVideos(
+        tester,
+        videos: [_makeVideo()],
+        tileTransitionPhase: phase,
+      );
+      final feedFinder = find.byType(InfiniteVideoFeed);
+      expect(tester.widget<InfiniteVideoFeed>(feedFinder).isActive, isFalse);
+
+      phase.value = VideoTileFlightPhase.arriving;
+      await tester.pump();
+
+      expect(tester.widget<InfiniteVideoFeed>(feedFinder).isActive, isTrue);
+    });
+
     testWidgets(
       'hides the paused affordance while the feed itself is inactive',
       (tester) async {
@@ -3681,9 +4516,6 @@ void main() {
         expect(find.text(topComment.content), findsOneWidget);
         // Hold the sheet's own load, so its pending focus stays observable.
         stubLoadComments((_) => Completer<CommentThread>().future);
-        when(
-          () => commentsRepository.stopWatchingComments(),
-        ).thenAnswer((_) async {});
 
         await tester.tap(find.text(topComment.content));
         await tester.pump();
@@ -3704,6 +4536,175 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
       },
     );
+  });
+
+  group('Auto beside the desktop stage', () {
+    final video = _makeVideo();
+    final nextVideo = _makeVideo(
+      id: '7777777777777777777777777777777777777777777777777777777777777777',
+    );
+
+    /// Pumps a two-video feed with Auto on, under a desktop stage whose
+    /// panel shows [tab], with the first video's playback reporting [status].
+    Future<({InfiniteVideoFeedState feed, DesktopStageCubit stage})>
+    pumpStageFeed(
+      WidgetTester tester, {
+      required DesktopStageTab tab,
+      PlaybackStatus status = PlaybackStatus.ready,
+    }) async {
+      final auto = FeedAutoAdvanceCubit()..setEnabled(enabled: true);
+      final stage = DesktopStageCubit()..showTab(tab);
+      addTearDown(auto.close);
+      addTearDown(stage.close);
+      final bookmarks = _MockBookmarksRepository();
+      when(() => bookmarks.hasUnreadablePrivateItems).thenReturn(false);
+      when(
+        () => bookmarks.isVideoBookmarkedGlobally(
+          any(),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenReturn(false);
+      when(
+        bookmarks.watchGlobalBookmarks,
+      ).thenAnswer((_) => const Stream.empty());
+      final container = ProviderContainer(
+        overrides: [
+          ..._buildOverrides().cast(),
+          bookmarksRepositoryProvider.overrideWith((ref) => bookmarks),
+        ],
+      );
+      addTearDown(container.dispose);
+      final playback = _MockVideoPlaybackStatusCubit()..stub(status, video.id);
+      final volume = _MockVideoVolumeCubit()..stub();
+      addTearDown(playback.close);
+      addTearDown(volume.close);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider<FeedAutoAdvanceCubit>.value(value: auto),
+                BlocProvider<DesktopStageCubit>.value(value: stage),
+                BlocProvider<VideoPlaybackStatusCubit>.value(value: playback),
+                BlocProvider<VideoVolumeCubit>.value(value: volume),
+              ],
+              child: Scaffold(
+                body: FeedVideos(
+                  videos: [video, nextVideo],
+                  onNearEnd: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 4));
+      return (
+        feed: tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        ),
+        stage: stage,
+      );
+    }
+
+    /// Lets a page change the feed already asked for run to its end.
+    Future<void> settlePageChange(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+    }
+
+    /// Reports that the first video finished a loop.
+    Future<void> completeFirstLoop(WidgetTester tester) async {
+      tester
+          .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+          .onVideoLoopCompleted!(0);
+      await settlePageChange(tester);
+    }
+
+    /// Unmounts the feed and lets its timers run out.
+    Future<void> unmountFeed(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
+    }
+
+    testWidgets('a loop moves on to the next video while About shows', (
+      tester,
+    ) async {
+      final (:feed, stage: _) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.about,
+      );
+      expect(feed.currentIndex, 0);
+
+      await completeFirstLoop(tester);
+
+      expect(feed.currentIndex, 1);
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a loop stays on the video while its comments show, so a '
+        'comment being written is not dropped', (tester) async {
+      final (:feed, stage: _) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.comments,
+      );
+
+      await completeFirstLoop(tester);
+
+      expect(feed.currentIndex, 0);
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a video that fails to play is skipped while About shows', (
+      tester,
+    ) async {
+      final (:feed, stage: _) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.about,
+        status: PlaybackStatus.generic,
+      );
+
+      await settlePageChange(tester);
+
+      expect(feed.currentIndex, 1);
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a video that fails to play stays while its comments show, '
+        'so a comment being written is not dropped', (tester) async {
+      final (:feed, stage: _) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.comments,
+        status: PlaybackStatus.generic,
+      );
+
+      await settlePageChange(tester);
+
+      expect(feed.currentIndex, 0);
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a video that fails to play is skipped once its comments are '
+        'left', (tester) async {
+      final (:feed, :stage) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.comments,
+        status: PlaybackStatus.generic,
+      );
+      await settlePageChange(tester);
+      expect(feed.currentIndex, 0);
+
+      stage.showTab(DesktopStageTab.about);
+      await settlePageChange(tester);
+      await settlePageChange(tester);
+
+      expect(feed.currentIndex, 1);
+      await unmountFeed(tester);
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -3784,9 +4785,6 @@ void main() {
           expect(auto.state.pendingPaginationAdvance, isTrue);
           await reactions.setEnabled(enabled: true);
           await tester.pump();
-          if (!reactionsInitiallyEnabled) {
-            expect(auto.state.pendingPaginationAdvance, isFalse);
-          }
           rebuildState(() => loading = false);
           await tester.pump();
           await tester.pump(const Duration(seconds: 4));

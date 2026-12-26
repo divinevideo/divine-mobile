@@ -130,6 +130,47 @@ void main() {
       );
     });
 
+    group('retryFailed', () {
+      test('re-queues only the failed slot with a fresh generation', () async {
+        final generation = await dao.upsert(
+          makeEntry(
+            status: PendingProfileSaveStatus.failed,
+            claimConfirmed: true,
+            retryCount: 4,
+            lastAttemptAt: DateTime.utc(2026, 7, 13),
+            lastError: 'no relays',
+          ),
+        );
+        await dao.upsert(
+          makeEntry(
+            userPubkey: userB,
+            status: PendingProfileSaveStatus.failed,
+          ),
+        );
+
+        expect(await dao.retryFailed(userA), isTrue);
+        final entry = (await dao.get(userA))!;
+        expect(entry.generation, isNot(generation));
+        expect(entry.payloadJson, '{"display_name":"alice"}');
+        expect(entry.claimConfirmed, isTrue);
+        expect(entry.status, PendingProfileSaveStatus.pending);
+        expect(entry.retryCount, 0);
+        expect(entry.lastAttemptAt, isNull);
+        expect(entry.lastError, isNull);
+        expect((await dao.get(userB))!.status, PendingProfileSaveStatus.failed);
+
+        expect(await dao.retryFailed(userA), isFalse);
+        expect((await dao.get(userA))!.generation, entry.generation);
+      });
+
+      test('does not recreate a cleared slot', () async {
+        await dao.upsert(makeEntry(status: PendingProfileSaveStatus.failed));
+        await dao.clear(userA);
+        expect(await dao.retryFailed(userA), isFalse);
+        expect(await dao.get(userA), isNull);
+      });
+    });
+
     group('markStatus', () {
       test('updates status + stamps lastAttemptAt', () async {
         await dao.upsert(makeEntry());
@@ -172,6 +213,28 @@ void main() {
         final ok = await dao.markClaimConfirmed(userA);
         expect(ok, isTrue);
         expect((await dao.get(userA))!.claimConfirmed, isTrue);
+      });
+    });
+
+    group('updatePayload', () {
+      test('rewrites the payload and keeps the row in the queue', () async {
+        final gen = await dao.upsert(makeEntry(retryCount: 2));
+
+        final ok = await dao.updatePayload(
+          userA,
+          '{"display_name":"later"}',
+          generation: gen,
+        );
+
+        expect(ok, isTrue);
+        final row = await dao.get(userA);
+        expect(row!.payloadJson, '{"display_name":"later"}');
+        expect(row.generation, gen);
+        expect(row.retryCount, 2);
+      });
+
+      test('returns false when no row exists', () async {
+        expect(await dao.updatePayload(userA, '{}'), isFalse);
       });
     });
 
@@ -306,6 +369,21 @@ void main() {
         final row = await dao.get(userA);
         expect(row!.claimConfirmed, isFalse);
         expect(row.retryCount, 0, reason: 'the newer row keeps its budget');
+      });
+
+      test('updatePayload no-ops under a stale generation', () async {
+        final gen = await dao.upsert(makeEntry());
+        await dao.upsert(makeEntry(payloadJson: '{"display_name":"new"}'));
+
+        expect(
+          await dao.updatePayload(
+            userA,
+            '{"display_name":"old"}',
+            generation: gen,
+          ),
+          isFalse,
+        );
+        expect((await dao.get(userA))!.payloadJson, '{"display_name":"new"}');
       });
 
       test('markStatus/incrementRetry stamp the injected attemptAt', () async {

@@ -12,8 +12,11 @@ import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bl
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/widgets/video_editor/clip_editor_result_listeners.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_layer_view.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -59,6 +62,8 @@ void main() {
       overlayBloc = _MockTimelineOverlayBloc();
       editor = _MockProImageEditorState();
       stateManager = _MockStateManager();
+      when(() => stateManager.activeFilters).thenReturn(const []);
+      when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
       when(() => overlayBloc.state).thenReturn(const TimelineOverlayState());
       when(() => editor.stateManager).thenReturn(stateManager);
       when(() => editor.activeLayers).thenReturn(const []);
@@ -490,6 +495,80 @@ void main() {
       expect(clips.map((c) => (c as Map<String, dynamic>)['id']), ['a', 'b']);
     });
 
+    group('a take recorded with a look', () {
+      // A look set over the middle take of three, 2 s to 4 s.
+      final looked = _clip('a').copyWith(
+        captureLook: const CaptureLook(contrast: 0.2),
+      );
+      final before = [_clip('x'), looked, _clip('y')];
+
+      setUp(() {
+        when(() => stateManager.activeTuneAdjustments).thenReturn(
+          captureLookTuneSets(
+            clips: before,
+            newSetId: () => 'look',
+          ).single.members,
+        );
+      });
+
+      testWidgets('takes its look along when removed with others', (
+        tester,
+      ) async {
+        whenListen(
+          clipBloc,
+          Stream.value(
+            ClipEditorState(
+              clips: [_clip('x'), _clip('y')],
+              lastClipsRemovedResult: ClipsRemovedResult(
+                previousClips: before,
+              ),
+            ),
+          ),
+          initialState: const ClipEditorState(),
+        );
+
+        await tester.pumpWidget(build());
+        await tester.pump();
+
+        // Left in place, the set would colour the clip that took its slot.
+        final tunes = verify(
+          () => editor.addHistory(
+            tuneAdjustments: captureAny(named: 'tuneAdjustments'),
+            meta: any(named: 'meta'),
+          ),
+        ).captured.single;
+        expect(tunes, isEmpty);
+      });
+
+      testWidgets('takes its look along when detached', (tester) async {
+        whenListen(
+          clipBloc,
+          Stream.value(
+            ClipEditorState(
+              clips: [_clip('x'), _clip('y')],
+              lastDetachResult: ClipDetachSuccess(
+                previousClips: before,
+                detachedClip: looked,
+              ),
+            ),
+          ),
+          initialState: const ClipEditorState(),
+        );
+
+        await tester.pumpWidget(build());
+        await tester.pump();
+
+        final tunes = verify(
+          () => editor.addHistory(
+            newLayer: any(named: 'newLayer'),
+            tuneAdjustments: captureAny(named: 'tuneAdjustments'),
+            meta: any(named: 'meta'),
+          ),
+        ).captured.single;
+        expect(tunes, isEmpty);
+      });
+    });
+
     testWidgets('a freeze moves the markers after it and commits the clips', (
       tester,
     ) async {
@@ -603,6 +682,117 @@ void main() {
         verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
       });
     });
+    group('sound fit', () {
+      testWidgets('commits the fitted clips in one entry and says they fit', (
+        tester,
+      ) async {
+        final clips = [_clip('a'), _clip('b')];
+        final fitted = fitClipsToDuration(clips, const Duration(seconds: 3))!;
+        whenListen(
+          clipBloc,
+          Stream.value(
+            ClipEditorState(
+              clips: fitted,
+              lastSoundFitResult: ClipSoundFitSuccess(previousClips: clips),
+            ),
+          ),
+          initialState: ClipEditorState(clips: clips),
+        );
+
+        await tester.pumpWidget(
+          build(child: const Scaffold(body: SizedBox.shrink())),
+        );
+        await tester.pump();
+
+        final meta =
+            verify(
+                  () => editor.addHistory(meta: captureAny(named: 'meta')),
+                ).captured.single
+                as Map<String, dynamic>;
+        final committed =
+            meta[VideoEditorConstants.clipsStateHistoryKey] as List<dynamic>;
+        final committedTrimEnds = committed
+            .map((c) => (c as Map<String, dynamic>)['trimEndMs'])
+            .toList();
+        expect(committedTrimEnds, hasLength(2));
+        expect(
+          committedTrimEnds,
+          fitted.map((clip) => clip.toJson()['trimEndMs']).toList(),
+        );
+        // The original, untrimmed clips would commit no trims at all.
+        expect(
+          committedTrimEnds,
+          isNot(clips.map((clip) => clip.toJson()['trimEndMs']).toList()),
+        );
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.videoEditorClipsFitToSound), findsOneWidget);
+      });
+
+      testWidgets('says so when the clips cannot get short enough', (
+        tester,
+      ) async {
+        whenListen(
+          clipBloc,
+          Stream.value(
+            ClipEditorState(
+              clips: [_clip('a'), _clip('b')],
+              lastSoundFitResult: ClipSoundFitImpossible(),
+            ),
+          ),
+          initialState: const ClipEditorState(),
+        );
+
+        await tester.pumpWidget(
+          build(child: const Scaffold(body: SizedBox.shrink())),
+        );
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.videoEditorClipsCannotFitSound), findsOneWidget);
+        verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+      });
+
+      testWidgets('tells the lock where its sound ends once the sounds '
+          'change', (tester) async {
+        when(() => clipBloc.state).thenReturn(
+          ClipEditorState(
+            clips: [_clip('a'), _clip('b')],
+            soundLock: const ClipSoundLock(
+              soundId: 'sound',
+              duration: Duration(seconds: 3),
+              soundEnd: Duration(seconds: 3),
+            ),
+          ),
+        );
+        whenListen(
+          overlayBloc,
+          Stream.value(
+            TimelineOverlayState(
+              audioTracks: [
+                AudioEvent(
+                  id: 'sound',
+                  pubkey: 'pub',
+                  createdAt: 0,
+                  duration: 30,
+                  endTime: const Duration(milliseconds: 2500),
+                ),
+              ],
+            ),
+          ),
+          initialState: const TimelineOverlayState(),
+        );
+
+        await tester.pumpWidget(build());
+        await tester.pump();
+
+        verify(
+          () => clipBloc.add(
+            const ClipEditorLockedSoundChanged(Duration(milliseconds: 2500)),
+          ),
+        ).called(1);
+      });
+    });
+
     group('boomerang', () {
       List<Map<String, dynamic>> committedClips() {
         final meta =

@@ -15,6 +15,7 @@ import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/byte_size_format.dart';
 import 'package:openvine/utils/clipboard_utils.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 /// Page: finds and reattaches recordings the app can no longer show.
 ///
@@ -75,19 +76,22 @@ class ClipRecoveryView extends StatelessWidget {
         onBackPressed: () =>
             context.safePop(fallback: RoutePaths.developerOptions),
       ),
-      backgroundColor: context.vineColors.background,
+      backgroundColor: context.vineColors.nav,
       // A CustomScrollView so the unreferenced-file rows can be a lazy sliver:
       // a reset can strand hundreds of recordings, and each row decodes its own
       // preview frame.
-      body: CustomScrollView(
-        slivers: [
-          const SliverToBoxAdapter(child: _Header()),
-          SliverList.builder(
-            itemCount: orphanFiles.length,
-            itemBuilder: (context, index) => _OrphanFileRow(orphanFiles[index]),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
+      body: RoundedContentPanel(
+        child: CustomScrollView(
+          slivers: [
+            const SliverToBoxAdapter(child: _Header()),
+            SliverList.builder(
+              itemCount: orphanFiles.length,
+              itemBuilder: (context, index) =>
+                  _OrphanFileRow(orphanFiles[index]),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ],
+        ),
       ),
     );
   }

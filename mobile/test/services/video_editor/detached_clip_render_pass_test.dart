@@ -9,6 +9,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/services/video_editor/detached_clip_render_pass.dart';
@@ -115,9 +116,11 @@ void main() {
   });
 
   Future<DetachedClipRenderPass> prepare(
-    List<pie.ExportedLayer> layers,
-  ) => DetachedClipRenderPass.prepare(
+    List<pie.ExportedLayer> layers, {
+    Size? bodySize = const Size(360, 640),
+  }) => DetachedClipRenderPass.prepare(
     capturedLayers: layers,
+    bodySize: bodySize,
     cacheDir: cacheDir,
     finalOutputPath: '${cacheDir.path}/final.mp4',
   );
@@ -158,18 +161,39 @@ void main() {
           expect(pass.baseImageLayers, [under]);
         },
       );
+
+      for (final bodySize in [null, Size.zero]) {
+        test(
+          'lets the base render write the export when the body size is '
+          '$bodySize',
+          () async {
+            final pass = await prepare([
+              _detachedLayer(_clip()),
+            ], bodySize: bodySize);
+
+            // Layer offsets are meaningless without the body they were laid
+            // out against, so the clip is left out — and the base render,
+            // being the export, keeps its loudness ceiling.
+            expect(pass.isActive, isFalse);
+            expect(pass.basePath, '${cacheDir.path}/final.mp4');
+            expect(pass.partitioned.detached, isEmpty);
+          },
+        );
+      }
     });
 
     group('composite', () {
-      Future<String> run(DetachedClipRenderPass pass, {Size? bodySize}) =>
-          pass.composite(
-            clips: [_clip(id: 'track')],
-            bodySize: bodySize ?? const Size(360, 640),
-            aspectRatio: model.AspectRatio.vertical,
-            taskId: 'task-1',
-            tempFilePaths: [],
-            maxOutputDuration: const Duration(seconds: 6),
-          );
+      Future<String> run(
+        DetachedClipRenderPass pass, {
+        double? maxLoudness,
+      }) => pass.composite(
+        clips: [_clip(id: 'track')],
+        aspectRatio: model.AspectRatio.vertical,
+        taskId: 'task-1',
+        tempFilePaths: [],
+        maxOutputDuration: const Duration(seconds: 6),
+        maxLoudness: maxLoudness,
+      );
 
       test('does nothing when nothing is detached', () async {
         final pass = await prepare([_textLayer('hello')]);
@@ -220,6 +244,32 @@ void main() {
         await run(pass);
 
         expect(editor.tasks.single.imageLayers, hasLength(1));
+      });
+
+      test("renders on the editor's frame grid", () async {
+        final pass = await prepare([
+          _detachedLayer(_clip()),
+          _textLayer('over'),
+        ]);
+        File(pass.basePath).writeAsBytesSync(const [1]);
+
+        await run(pass);
+
+        // The held-back layers include drawings shown for a single frame.
+        expect(
+          editor.tasks.single.constantFrameRate,
+          VideoEditorConstants.editorFps,
+        );
+      });
+
+      test('turns the mix down to the loudness it is given', () async {
+        final pass = await prepare([_detachedLayer(_clip())]);
+        File(pass.basePath).writeAsBytesSync(const [1]);
+
+        await run(pass, maxLoudness: -14);
+
+        // This pass writes the export, so the ceiling belongs on it.
+        expect(editor.tasks.single.maxLoudness, -14);
       });
 
       test('flattens a sped-up clip before compositing it', () async {
@@ -334,19 +384,6 @@ void main() {
 
           expect(failureOf(unsupported), same(unsupported));
         });
-      });
-
-      test('ships the base track when the body size is unknown', () async {
-        final pass = await prepare([_detachedLayer(_clip())]);
-        File(pass.basePath).writeAsBytesSync(const [1]);
-
-        final output = await run(pass, bodySize: Size.zero);
-
-        // Layer offsets are meaningless without the body they were laid out
-        // against; a guessed position is worse than no overlay.
-        expect(output, '${cacheDir.path}/final.mp4');
-        expect(editor.tasks, isEmpty);
-        expect(File('${cacheDir.path}/final.mp4').existsSync(), isTrue);
       });
     });
   });

@@ -2,6 +2,7 @@ package com.divinevideo.divine_video_player
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.MediaItem
@@ -27,17 +28,25 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
     private lateinit var binding: FlutterPlugin.FlutterPluginBinding
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private val preloads = mutableSetOf<TemporaryPreload>()
+
+    private val displayRate = PlaybackDisplayRate(mainHandler)
+
+    /** The players this engine created; see [PlayerRegistry]. */
+    internal val players = PlayerRegistry()
+
     companion object {
         // The plugin instance of the UI FlutterEngine, which owns the
-        // process-wide state: the native log sink, PlayerRegistry teardown and
-        // the video cache. Flutter creates a NEW plugin instance per engine,
-        // and background engines (Firebase messaging, WorkManager) register
-        // every plugin too.
+        // process-wide state: the native log sink and the video cache.
+        // Flutter creates a NEW plugin instance per engine, and background
+        // engines (Firebase messaging, WorkManager) register every plugin too.
         //
         // Ownership is claimed on Activity attachment, which only the UI
         // engine receives — never on engine attachment, where a background
         // engine can come first: a push that starts the process attaches the
-        // Firebase engine before MainActivity exists.
+        // Firebase engine before MainActivity exists. When the app is reopened
+        // before Android destroyed the old Activity, two UI engines are alive
+        // and the newer one owns the state.
         @Volatile
         private var uiPluginInstance: DivineVideoPlayerPlugin? = null
     }
@@ -47,7 +56,8 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
         // preceding onDetachedFromEngine. Dispose zombie players left over from
         // the previous Dart VM. main.dart also calls disposeAll() before
         // runApp() as belt-and-suspenders coverage.
-        if (uiPluginInstance === this) PlayerRegistry.disposeAll()
+        finishPreloads()
+        players.disposeAll()
 
         binding = flutterPluginBinding
 
@@ -64,20 +74,24 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
 
         flutterPluginBinding.platformViewRegistry.registerViewFactory(
             "divine_video_player_view",
-            DivineVideoPlayerViewFactory(flutterPluginBinding),
+            DivineVideoPlayerViewFactory(players),
         )
     }
 
     override fun onDetachedFromEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        finishPreloads()
         globalChannel.setMethodCallHandler(null)
-        if (uiPluginInstance !== this) {
-            // Background engine detaching — do not touch the UI engine's players.
-            return
+        // A background engine, or a UI engine that a newer one replaced, leaves
+        // the sink and the cache to their owner.
+        val ownsSharedState = uiPluginInstance === this
+        if (ownsSharedState) {
+            uiPluginInstance = null
+            DivineVideoPlayerLog.sink = null
         }
-        uiPluginInstance = null
-        DivineVideoPlayerLog.sink = null
-        PlayerRegistry.disposeAll()
-        VideoCache.release()
+        // Always here, while the engine is still attached: releasing a texture
+        // later throws "FlutterJNI is not attached to native".
+        players.disposeAll()
+        if (ownsSharedState) VideoCache.release()
     }
 
     private fun claimUiEngine() {
@@ -98,32 +112,36 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
 
     private val lifecycleObserver = object : DefaultLifecycleObserver {
         override fun onPause(owner: LifecycleOwner) {
-            PlayerRegistry.forAll { it.onAppBackgrounded() }
+            players.forAll { it.onAppBackgrounded() }
         }
 
         override fun onResume(owner: LifecycleOwner) {
-            PlayerRegistry.forAll { it.onAppForegrounded() }
+            players.forAll { it.onAppForegrounded() }
         }
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         claimUiEngine()
         (binding.activity as? LifecycleOwner)?.lifecycle?.addObserver(lifecycleObserver)
+        displayRate.attach(FlutterSurfaceDisplayRateTarget(binding.activity))
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
-        // No-op: observer is removed when activity is destroyed.
+        // The lifecycle observer is removed when the activity is destroyed.
+        displayRate.detach()
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         claimUiEngine()
         (binding.activity as? LifecycleOwner)?.lifecycle?.addObserver(lifecycleObserver)
+        displayRate.attach(FlutterSurfaceDisplayRateTarget(binding.activity))
     }
 
     override fun onDetachedFromActivity() {
+        displayRate.detach()
         // Stop every live player before the Activity unwinds; full release
         // happens later on engine detach. See #3416.
-        PlayerRegistry.forAll { it.stopForActivityDetach() }
+        players.forAll { it.stopForActivityDetach() }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -135,7 +153,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                 // MethodChannel/EventChannel handlers under the same
                 // channel name, so the old instance must release them
                 // first to avoid nullifying the new handlers.
-                PlayerRegistry.remove(id)?.dispose()
+                players.remove(id)?.dispose()
                 val bufferProfile = BufferProfile.fromWireValue(
                     call.argument<String>("bufferProfile"),
                 )
@@ -147,7 +165,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                     debugLabel = debugLabel,
                     bufferProfile = bufferProfile,
                 )
-                PlayerRegistry.put(id, instance)
+                players.put(id, instance)
 
                 val useTexture = call.argument<Boolean>("useTexture") ?: false
                 val logTarget =
@@ -158,15 +176,16 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                     name = "DivineVideoPlayer.Lifecycle",
                 )
                 if (useTexture) {
+                    instance.playingListener = { playing -> displayRate.setPlaying(id, playing) }
                     val useLegacySurface =
                         call.argument<Boolean>("useLegacySurface") ?: false
                     val textureId = instance.enableTextureOutput(
                         binding.textureRegistry,
                         useLegacySurface = useLegacySurface,
                     )
-                    result.success(mapOf("textureId" to textureId, "playbackTelemetrySupported" to true))
+                    result.success(mapOf("textureId" to textureId, "playbackTelemetrySupported" to true, "surfaceActivitySupported" to true))
                 } else {
-                    result.success(mapOf("playbackTelemetrySupported" to true))
+                    result.success(mapOf("playbackTelemetrySupported" to true, "surfaceActivitySupported" to true))
                 }
             }
             "dispose" -> {
@@ -176,7 +195,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                 // release makes teardown look finished while the hardware codec
                 // is still held, which misreads export encoder-init races on
                 // codec-limited devices (the #5522 decoder-release gate).
-                PlayerRegistry.remove(id)?.dispose()
+                players.remove(id)?.dispose()
                 DivineVideoPlayerLog.info(
                     "Player $id disposed",
                     name = "DivineVideoPlayer.Lifecycle",
@@ -193,7 +212,8 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                 result.success(null)
             }
             "disposeAll" -> {
-                PlayerRegistry.disposeAll()
+                finishPreloads()
+                players.disposeAll()
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -213,13 +233,6 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
             return
         }
 
-        val context: Context = binding.applicationContext
-        val preloadPlayer = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(VideoCache.dataSourceFactory(context)),
-            )
-            .build()
-
         val mediaItems = clipsRaw.mapNotNull { map ->
             val uri = map["uri"] as? String ?: return@mapNotNull null
             val startMs = (map["startMs"] as? Number)?.toLong() ?: 0L
@@ -236,37 +249,81 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
         }
 
         if (mediaItems.isEmpty()) {
-            preloadPlayer.release()
             result.success(null)
             return
         }
 
-        preloadPlayer.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY ||
-                    playbackState == Player.STATE_IDLE
-                ) {
-                    preloadPlayer.release()
-                    result.success(null)
-                }
-            }
+        val context: Context = binding.applicationContext
+        val preloadPlayer = ExoPlayer.Builder(context)
+            .setLoadControl(FeedLoadControl.build())
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(VideoCache.dataSourceFactory(context)),
+            )
+            .build()
 
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                preloadPlayer.release()
-                result.success(null)
-            }
-        })
+        lateinit var preload: TemporaryPreload
+        preload = TemporaryPreload(preloadPlayer, mainHandler) {
+            preloads.remove(preload)
+            result.success(null)
+        }
+        preloads.add(preload)
+        preload.start(mediaItems)
+    }
 
-        preloadPlayer.setMediaItems(mediaItems)
-        preloadPlayer.prepare()
+    private fun finishPreloads() {
+        preloads.toList().forEach { it.finish() }
+    }
+}
+
+/** One best-effort warmup. Readiness, errors, timeout and engine teardown can race. */
+internal class TemporaryPreload(
+    private val player: Player,
+    private val handler: Handler,
+    private val onFinished: () -> Unit,
+) : Player.Listener {
+    private val timeout = Runnable { finish() }
+    private var finished = false
+
+    fun start(mediaItems: List<MediaItem>) {
+        player.addListener(this)
+        // An unreachable source may stay buffering without a terminal callback.
+        handler.postDelayed(timeout, 10_000L)
+        try {
+            player.setMediaItems(mediaItems)
+            player.prepare()
+        } catch (error: RuntimeException) {
+            DivineVideoPlayerLog.warning("Preload could not prepare: ${error.javaClass.simpleName}")
+            finish()
+        }
+    }
+
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_READY || playbackState == Player.STATE_IDLE ||
+            playbackState == Player.STATE_ENDED
+        ) finish()
+    }
+
+    override fun onPlayerError(error: androidx.media3.common.PlaybackException) = finish()
+
+    fun finish() {
+        if (finished) return
+        finished = true
+        handler.removeCallbacks(timeout)
+        player.removeListener(this)
+        player.release()
+        onFinished()
     }
 }
 
 /**
- * Global registry so that [DivineVideoPlayerViewFactory] can find
- * instances created by [DivineVideoPlayerPlugin].
+ * The players one engine created, so that its [DivineVideoPlayerViewFactory]
+ * can find them.
+ *
+ * Every [DivineVideoPlayerPlugin] has its own, because two UI engines can be
+ * alive at once: each counts its player ids on its own, and a player only
+ * works, and can only be released, while the engine that made it is attached.
  */
-internal object PlayerRegistry {
+internal class PlayerRegistry {
     private val players = ConcurrentHashMap<Int, DivineVideoPlayerInstance>()
 
     fun get(id: Int): DivineVideoPlayerInstance? = players[id]

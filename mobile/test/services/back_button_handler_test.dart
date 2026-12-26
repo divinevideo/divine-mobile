@@ -22,6 +22,7 @@ void main() {
     _navChannel.setMethodCallHandler(null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_navChannel, null);
+    BackButtonHandler.leavesApp = false;
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -35,6 +36,8 @@ void main() {
     WidgetTester tester,
     List<String> visitedPaths, {
     String? pushAfter,
+    List<RouteBase> extraRoutes = const [],
+    Widget Function(BuildContext, GoRouterState)? homeBuilder,
   }) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final locations = StreamController<String>.broadcast();
@@ -43,13 +46,17 @@ void main() {
     final router = GoRouter(
       initialLocation: '/home/0',
       routes: [
-        GoRoute(path: '/home/:i', builder: (_, _) => const SizedBox()),
+        GoRoute(
+          path: '/home/:i',
+          builder: homeBuilder ?? (_, _) => const SizedBox(),
+        ),
         GoRoute(path: '/explore', builder: (_, _) => const SizedBox()),
         GoRoute(path: '/explore/:i', builder: (_, _) => const SizedBox()),
         GoRoute(path: '/notifications/:i', builder: (_, _) => const SizedBox()),
         GoRoute(path: '/inbox', builder: (_, _) => const SizedBox()),
         GoRoute(path: '/hashtag/:tag', builder: (_, _) => const SizedBox()),
         GoRoute(path: '/video-editor', builder: (_, _) => const SizedBox()),
+        ...extraRoutes,
       ],
     );
     addTearDown(router.dispose);
@@ -298,6 +305,113 @@ void main() {
 
         expect(result.handled, isFalse);
       });
+
+      // Regression for #10202: hardware back used to call router.pop()
+      // directly, leaving a busy screen even when its PopScope said canPop:
+      // false.
+      testWidgets(
+        'respects PopScope(canPop: false) on a pushed screen and invokes '
+        'onPopInvokedWithResult(false)',
+        (tester) async {
+          final popInvocations = <bool>[];
+
+          final result = await pressBackAfterVisiting(
+            tester,
+            ['/home/0'],
+            pushAfter: '/busy-connect',
+            extraRoutes: [
+              GoRoute(
+                path: '/busy-connect',
+                builder: (_, _) => PopScope(
+                  canPop: false,
+                  onPopInvokedWithResult: (didPop, _) =>
+                      popInvocations.add(didPop),
+                  child: const Scaffold(body: Text('busy-connect')),
+                ),
+              ),
+            ],
+          );
+
+          expect(
+            result.handled,
+            isTrue,
+            reason: 'PopScope consumed the back press',
+          );
+          expect(
+            result.pushedRoutePopped,
+            isFalse,
+            reason: 'screen with PopScope(canPop: false) must stay open',
+          );
+          expect(find.text('busy-connect'), findsOneWidget);
+          expect(popInvocations, equals([false]));
+        },
+      );
+
+      testWidgets(
+        'pops a pushed screen when its PopScope allows popping',
+        (tester) async {
+          final popInvocations = <bool>[];
+
+          final result = await pressBackAfterVisiting(
+            tester,
+            ['/home/0'],
+            pushAfter: '/idle-connect',
+            extraRoutes: [
+              GoRoute(
+                path: '/idle-connect',
+                builder: (_, _) => PopScope(
+                  onPopInvokedWithResult: (didPop, _) =>
+                      popInvocations.add(didPop),
+                  child: const SizedBox(),
+                ),
+              ),
+            ],
+          );
+
+          expect(result.handled, isTrue);
+          expect(result.pushedRoutePopped, isTrue);
+          expect(result.location, equals('/home/0'));
+          expect(popInvocations, equals([true]));
+        },
+      );
+
+      testWidgets('leaves the app while a screen stands in for all of it', (
+        tester,
+      ) async {
+        BackButtonHandler.leavesApp = true;
+
+        final result = await pressBackAfterVisiting(tester, [
+          '/home/0',
+          '/inbox',
+        ]);
+
+        expect(result.handled, isFalse);
+      });
+
+      testWidgets(
+        'respects PopScope(canPop: false) on a root screen instead of '
+        'exiting the app',
+        (tester) async {
+          final popInvocations = <bool>[];
+
+          final result = await pressBackAfterVisiting(
+            tester,
+            ['/home/0'],
+            homeBuilder: (_, _) => PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) => popInvocations.add(didPop),
+              child: const SizedBox(),
+            ),
+          );
+
+          expect(
+            result.handled,
+            isTrue,
+            reason: 'false would close the app while PopScope asked to stay',
+          );
+          expect(popInvocations, equals([false]));
+        },
+      );
     });
   });
 }

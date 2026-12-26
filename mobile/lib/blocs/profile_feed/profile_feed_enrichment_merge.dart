@@ -52,6 +52,7 @@ VideoEvent _mergeEnrichmentIntoCurrent(
       enriched.eventCreatedAt! > current.eventCreatedAt!;
   final primary = enrichedIsNewer ? enriched : current;
   final secondary = enrichedIsNewer ? current : enriched;
+  final eventMetadata = mergeProfileVideoEventMetadata(primary, secondary);
 
   return primary.copyWith(
     publishedAt:
@@ -68,7 +69,7 @@ VideoEvent _mergeEnrichmentIntoCurrent(
     moderationLabels: primary.moderationLabels.isNotEmpty
         ? primary.moderationLabels
         : secondary.moderationLabels,
-    proofSummary: primary.proofSummary ?? secondary.proofSummary,
+    proofSummary: mergeProofSummary(primary, secondary),
     title: primary.title ?? secondary.title,
     videoUrl: primary.videoUrl ?? secondary.videoUrl,
     thumbnailUrl: primary.thumbnailUrl ?? secondary.thumbnailUrl,
@@ -88,6 +89,10 @@ VideoEvent _mergeEnrichmentIntoCurrent(
     originalLoops: mergeNullableEngagementMax(
       primary.originalLoops,
       secondary.originalLoops,
+    ),
+    liveLoops: mergeNullableEngagementMax(
+      primary.liveLoops,
+      secondary.liveLoops,
     ),
     originalLikes: mergeNullableEngagementMax(
       primary.originalLikes,
@@ -118,15 +123,14 @@ VideoEvent _mergeEnrichmentIntoCurrent(
                 primary.textTrackRefs.isNotEmpty
             ? null
             : secondary.textTrackContent),
-    nostrEventTags: primary.nostrEventTags.isNotEmpty
-        ? primary.nostrEventTags
-        : secondary.nostrEventTags,
+    nostrEventTags: eventMetadata.tags,
     linkUrls: primary.linkUrls.isNotEmpty
         ? primary.linkUrls
         : secondary.linkUrls,
     stickerRegions: primary.stickerRegions.isNotEmpty
         ? primary.stickerRegions
         : secondary.stickerRegions,
+    seriesCoordinate: eventMetadata.seriesCoordinate,
     authorName: primary.authorName ?? secondary.authorName,
     authorAvatar: primary.authorAvatar ?? secondary.authorAvatar,
     nostrLikeCount: mergeNullableEngagementMax(

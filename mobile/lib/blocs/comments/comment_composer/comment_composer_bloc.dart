@@ -71,11 +71,13 @@ class CommentComposerBloc
        super(const CommentComposerState()) {
     on<CommentTextChanged>(_onTextChanged);
     on<CommentReplyToggled>(_onReplyToggled);
-    // droppable() on the two submit events: a rapid second tap on Send lands
+    // droppable() on submit events: a rapid second tap on Send lands
     // BEFORE the first handler emits the cleared input, so both reads of
     // state.mainInputText would otherwise insert two placeholders + double-
     // publish.
     on<CommentSubmitted>(_onSubmitted, transformer: droppable());
+    on<CommentStickerPicked>(_onStickerPicked);
+    on<CommentStickerRemoved>(_onStickerRemoved);
     on<CommentComposerErrorCleared>(_onErrorCleared);
     on<CommentEditModeEntered>(_onEditModeEntered);
     on<CommentEditModeCancelled>(_onEditModeCancelled);
@@ -136,6 +138,7 @@ class CommentComposerBloc
         state.copyWith(
           activeReplyCommentId: event.commentId,
           replyInputText: '',
+          clearReplySticker: true,
           activeMentions: const {},
           activeMentionBindings: const [],
         ),
@@ -144,6 +147,53 @@ class CommentComposerBloc
   }
 
   Future<void> _onSubmitted(
+    CommentSubmitted event,
+    Emitter<CommentComposerState> emit,
+  ) async {
+    final sticker = state.pendingSticker;
+    if (sticker == null) {
+      await _submitText(event, emit);
+      return;
+    }
+
+    // A stale Send must not retarget a sticker from a different draft.
+    if (event.parentCommentId != state.activeReplyCommentId) return;
+    final myPubkey = _requireAuthenticated(emit);
+    if (myPubkey == null) return;
+
+    // One Send owns both posts. Wait for the text flow to finish clearing
+    // its draft before restoring a failed sticker to that same composer.
+    final (failedPlaceholderId, _) = await (
+      _submitSticker(event, emit, sticker: sticker, myPubkey: myPubkey),
+      _submitText(event, emit),
+    ).wait;
+    if (failedPlaceholderId == null) return;
+
+    final parentId = event.parentCommentId;
+    var retryState = state;
+    if (parentId == null) {
+      retryState = state.copyWith(
+        mainPendingSticker: state.mainPendingSticker ?? sticker,
+      );
+    } else if (state.activeEditCommentId == null &&
+        (state.activeReplyCommentId == null ||
+            state.activeReplyCommentId == parentId)) {
+      retryState = state.copyWith(
+        activeReplyCommentId: parentId,
+        replyPendingSticker: state.replyPendingSticker ?? sticker,
+      );
+    }
+    emit(
+      retryState.copyWith(
+        error: parentId == null
+            ? ComposerError.postCommentFailed
+            : ComposerError.postReplyFailed,
+        outbox: ComposerOutboxRollbackPlaceholder(failedPlaceholderId),
+      ),
+    );
+  }
+
+  Future<void> _submitText(
     CommentSubmitted event,
     Emitter<CommentComposerState> emit,
   ) async {
@@ -187,6 +237,7 @@ class CommentComposerBloc
             ? state.clearActiveReply()
             : state.copyWith(
                 mainInputText: '',
+                replaceDraft: true,
                 activeMentions: const {},
                 activeMentionBindings: const [],
               ),
@@ -214,6 +265,7 @@ class CommentComposerBloc
         ? state.clearActiveReply()
         : state.copyWith(
             mainInputText: '',
+            replaceDraft: true,
             activeMentions: const {},
             activeMentionBindings: const [],
           );
@@ -269,6 +321,102 @@ class CommentComposerBloc
     }
   }
 
+  void _onStickerPicked(
+    CommentStickerPicked event,
+    Emitter<CommentComposerState> emit,
+  ) {
+    if (state.activeEditCommentId != null) return;
+    final sticker = PendingCommentSticker(
+      content: event.content,
+      emojiTag: event.emojiTag,
+    );
+    emit(
+      state.activeReplyCommentId == null
+          ? state.copyWith(mainPendingSticker: sticker)
+          : state.copyWith(replyPendingSticker: sticker),
+    );
+  }
+
+  void _onStickerRemoved(
+    CommentStickerRemoved event,
+    Emitter<CommentComposerState> emit,
+  ) {
+    if (state.activeEditCommentId != null) return;
+    emit(
+      state.activeReplyCommentId == null
+          ? state.copyWith(clearMainSticker: true)
+          : state.copyWith(clearReplySticker: true),
+    );
+  }
+
+  /// Posts the sticker as its own comment. Returns the failed placeholder's
+  /// ID on failure, so [_onSubmitted] can roll back after the text post.
+  Future<String?> _submitSticker(
+    CommentSubmitted event,
+    Emitter<CommentComposerState> emit, {
+    required PendingCommentSticker sticker,
+    required String myPubkey,
+  }) async {
+    final isReply = event.parentCommentId != null;
+    final emojiTags = [sticker.emojiTag];
+    final placeholderId =
+        '$commentPlaceholderIdPrefix${DateTime.now().microsecondsSinceEpoch}';
+    final placeholder = Comment(
+      id: placeholderId,
+      content: sticker.content,
+      authorPubkey: myPubkey,
+      createdAt: DateTime.now(),
+      rootEventId: _rootEventId,
+      rootAuthorPubkey: _rootAuthorPubkey,
+      replyToEventId: event.parentCommentId,
+      replyToAuthorPubkey: event.parentAuthorPubkey,
+      emojiTags: emojiTags,
+    );
+    // A reply sent as the sticker alone is done with; one with text too is
+    // closed when the text is sent.
+    final closesReply = isReply && state.replyInputText.trim().isEmpty;
+    emit(
+      (closesReply ? state.clearActiveReply() : state).copyWith(
+        clearMainSticker: !isReply,
+        clearReplySticker: isReply,
+        outbox: ComposerOutboxInsertPlaceholder(placeholder),
+      ),
+    );
+
+    try {
+      final postedComment = await _commentsRepository.postComment(
+        content: sticker.content,
+        rootEventId: _rootEventId,
+        rootEventKind: _rootEventKind,
+        rootEventAuthorPubkey: _rootAuthorPubkey,
+        rootAddressableId: _rootAddressableId,
+        replyToEventId: event.parentCommentId,
+        replyToAuthorPubkey: event.parentAuthorPubkey,
+        emojiTags: emojiTags,
+      );
+      emit(
+        state.copyWith(
+          outbox: ComposerOutboxConfirmPlaceholder(
+            placeholderId: placeholderId,
+            confirmed: postedComment,
+          ),
+        ),
+      );
+      unawaited(
+        _consumptionAnalytics.commentSent(targetVideoId: _rootEventId),
+      );
+    } catch (e, stackTrace) {
+      _logFailure(
+        e,
+        stackTrace,
+        CommentComposerBlocReportableSites.submitSticker,
+        'Error posting sticker comment',
+      );
+      return placeholderId;
+    }
+    return null;
+  }
+
   void _emitSubmitRollback(
     Emitter<CommentComposerState> emit, {
     required String placeholderId,
@@ -282,6 +430,7 @@ class CommentComposerBloc
       state.copyWith(
         mainInputText: isReply ? state.mainInputText : previousMain,
         replyInputText: isReply ? previousReply : state.replyInputText,
+        replaceDraft: true,
         activeMentions: previousMentions,
         activeMentionBindings: previousMentionBindings,
         error: isReply
@@ -362,6 +511,7 @@ class CommentComposerBloc
       state.clearActiveReply().copyWith(
         activeEditCommentId: event.commentId,
         editInputText: event.originalContent,
+        replaceDraft: true,
         activeEditOriginalReplyToEventId: event.originalReplyToEventId,
         activeEditOriginalReplyToAuthorPubkey:
             event.originalReplyToAuthorPubkey,

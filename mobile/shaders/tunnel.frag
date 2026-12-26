@@ -11,7 +11,9 @@
 // Flutter counts y down, so it is flipped on the way in. `level` is how many
 // times e the picture grows from one copy to the next, `f` how far a pixel
 // lies into its copy, `edge` how many pixels the point it reads lies inside
-// its copy's edge, and `s` the shorter side.
+// its copy's edge, and `s` the shorter side. Faded in part, by `uFade`, each
+// pixel reads that share of the way from itself to its point, in scale and
+// turn, and the edges shade that much.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -23,6 +25,9 @@ uniform float uIntensity;
 
 // How far the picture has zoomed into its copy, 0 to 1.
 uniform float uPhase;
+
+// How far the effect has faded in, 0 to 1; 1 on the tile.
+uniform float uFade;
 
 // 1 for the spiral tunnel, 0 for the plain one.
 uniform float uSpiral;
@@ -39,7 +44,7 @@ vec3 tap(vec2 q) {
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
   vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y);
-  if (uIntensity <= 0.0) {
+  if (uIntensity <= 0.0 || uFade <= 0.0) {
     fragColor = vec4(tap(p), 1.0);
     return;
   }
@@ -59,13 +64,21 @@ void main() {
     float b = a - lr * twist;
     q = c + r * vec2(cos(b), sin(b));
     edge = big - r;
+    if (uFade < 1.0) {
+      b = a - lr * twist * uFade;
+      q = c + big * exp(mix(lr, -level * f, uFade)) * vec2(cos(b), sin(b));
+    }
   } else {
     float m = max(max(abs(d.x) / c.x, abs(d.y) / c.y), 0.0001);
     float f = fract(-log(m) / level + uPhase);
-    q = c + d * (exp(-level * f) / m);
+    float zoom = exp(-level * f) / m;
+    q = c + d * zoom;
     vec2 e = c - abs(q - c);
     edge = min(e.x, e.y);
+    if (uFade < 1.0) {
+      q = c + d * pow(zoom, uFade);
+    }
   }
-  float shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.012 * s, edge));
+  float shade = 1.0 - 0.35 * uFade * (1.0 - smoothstep(0.0, 0.012 * s, edge));
   fragColor = vec4(tap(q) * shade, 1.0);
 }

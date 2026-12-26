@@ -4,10 +4,14 @@
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
-        PhotoCaptureResult;
+        DivineWhiteBalanceMode,
+        PhotoCaptureResult,
+        RemoteRecordTrigger;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
@@ -24,6 +28,7 @@ class MockCameraService extends CameraService {
   DivineCameraLens _currentLens = DivineCameraLens.back;
   DivineVideoStabilizationMode stabilizationMode =
       DivineVideoStabilizationMode.off;
+  CameraPictureSettings _pictureSettings = const CameraPictureSettings();
 
   MockCameraService.create({
     required super.onUpdateState,
@@ -91,6 +96,15 @@ class MockCameraService extends CameraService {
     stabilizationMode = mode;
     return true;
   }
+
+  @override
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async {
+    _pictureSettings = settings;
+    return true;
+  }
+
+  @override
+  Future<void> refreshPictureSettings() async {}
 
   @override
   Future<bool> startRecording({
@@ -189,6 +203,25 @@ class MockCameraService extends CameraService {
   bool get isVideoStabilizationSupported => true;
 
   @override
+  CameraPictureSettings get pictureSettings => _pictureSettings;
+
+  @override
+  CameraPictureCapabilities get pictureCapabilities =>
+      const CameraPictureCapabilities(
+        minExposureOffset: -2,
+        maxExposureOffset: 2,
+        exposureOffsetStep: 1 / 3,
+        isExposureLockSupported: true,
+        isFocusLockSupported: true,
+        isWhiteBalanceLockSupported: true,
+        availableWhiteBalanceModes: [
+          DivineWhiteBalanceMode.auto,
+          DivineWhiteBalanceMode.daylight,
+          DivineWhiteBalanceMode.cloudy,
+        ],
+      );
+
+  @override
   CameraLensMetadata? get currentLensMetadata => null;
 
   @override
@@ -205,7 +238,7 @@ class MockCameraService extends CameraService {
   }
 
   @override
-  void setOnRemoteRecordTrigger(void Function()? callback) {
+  void setOnRemoteRecordTrigger(void Function(RemoteRecordTrigger)? callback) {
     // Mock implementation - do nothing
   }
 }

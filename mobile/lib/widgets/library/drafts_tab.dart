@@ -1,27 +1,35 @@
 // ABOUTME: Drafts tab widget for the clip library screen
-// ABOUTME: Lists saved video drafts with options to post, edit, duplicate, delete
+// ABOUTME: Lists saved video drafts with options to post, edit, duplicate, convert, delete
 
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
+import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/draft_summary.dart';
+import 'package:openvine/providers/curated_list_editor_session_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/draft_copy_naming.dart';
-import 'package:openvine/widgets/library/draft_status_badge.dart';
+import 'package:openvine/widgets/library/add_drafts_to_series.dart';
+import 'package:openvine/widgets/library/draft_dm_share_sheet.dart';
+import 'package:openvine/widgets/library/draft_list_tile.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
 import 'package:openvine/widgets/library/scheduled_section.dart';
-import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+export 'draft_list_tile.dart';
 
 /// Tab widget displaying a list of saved drafts.
 ///
@@ -51,14 +59,32 @@ class DraftsTab extends StatelessWidget {
     return ScheduledPostsScope(
       builder: (context, {required available}) => _DraftsList(
         showRecordButton: showRecordButton,
+        standalone: true,
         scheduled: available ? const ScheduledSectionSliver() : null,
       ),
     );
   }
 }
 
+/// What the person picked in a draft's options sheet.
+enum _DraftOption {
+  post,
+  share,
+  addToSeries,
+  edit,
+  duplicate,
+  convertToClip,
+  delete,
+}
+
 class _DraftsList extends ConsumerWidget {
-  const _DraftsList({required this.showRecordButton, this.scheduled});
+  const _DraftsList({
+    required this.showRecordButton,
+    this.scheduled,
+    this.standalone = false,
+  });
+
+  final bool standalone;
 
   final bool showRecordButton;
 
@@ -67,6 +93,7 @@ class _DraftsList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showSeries = standalone && ref.watch(canPostIntoSeriesProvider);
     return BlocConsumer<DraftsLibraryBloc, DraftsLibraryState>(
       listenWhen: (previous, current) =>
           current is DraftsLibraryDraftDeleted ||
@@ -157,11 +184,18 @@ class _DraftsList extends ConsumerWidget {
               else ...[
                 SliverList.builder(
                   itemCount: drafts.length,
-                  itemBuilder: (context, index) {
+                  // The actions get the list's context, not the item
+                  // builder's: that one belongs to this sliver, which a
+                  // failed reload removes even while a draft's options sheet
+                  // is still open.
+                  itemBuilder: (_, index) {
                     final draft = drafts[index];
                     return DraftListTile(
                       draft: draft,
-                      onTap: () => _openDraft(context, ref, draft),
+                      showSeries: showSeries,
+                      onTap: () => draft.hasUnresolvedSeriesPart
+                          ? _openDraftOptions(context, ref, draft)
+                          : _openDraft(context, ref, draft),
                       onOpenMore: () => _openDraftOptions(context, ref, draft),
                     );
                   },
@@ -182,6 +216,13 @@ class _DraftsList extends ConsumerWidget {
     WidgetRef ref,
     DraftSummary draft,
   ) async {
+    final owner =
+        standalone &&
+            draft.canAddToSeries &&
+            ref.read(canPostIntoSeriesProvider)
+        ? ref.read(curatedListEditorSessionProvider).currentOwnerPubkey
+        : null;
+    _DraftOption? chosen;
     await VineBottomSheetActionMenu.show(
       context: context,
       title: DraftListTile(draft: draft, enableShrink: true),
@@ -190,26 +231,67 @@ class _DraftsList extends ConsumerWidget {
           VineBottomSheetActionData(
             iconPath: DivineIconName.paperPlaneTilt.assetPath,
             label: context.l10n.libraryDraftActionPost,
-            onTap: () => _postDraft(context, ref, draft),
+            onTap: () => chosen = .post,
           ),
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.pencilSimple.assetPath,
-          label: context.l10n.libraryDraftActionEdit,
-          onTap: () => _openDraft(context, ref, draft),
-        ),
+        if (!kIsWeb && draft.canPost)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.chatCircle.assetPath,
+            label: context.l10n.libraryDraftActionShare,
+            onTap: () => chosen = .share,
+          ),
+        if (owner != null && owner.isNotEmpty)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.listPlus.assetPath,
+            label: context.l10n.videoSeriesPickerTitle,
+            onTap: () => chosen = .addToSeries,
+          ),
+        if (!draft.hasUnresolvedSeriesPart)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.pencilSimple.assetPath,
+            label: context.l10n.libraryDraftActionEdit,
+            onTap: () => chosen = .edit,
+          ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.copySimple.assetPath,
           label: context.l10n.libraryDraftActionDuplicate,
-          onTap: () => _duplicateDraft(context, draft),
+          onTap: () => chosen = .duplicate,
         ),
+        if (draft.canPost)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.filmSlate.assetPath,
+            label: context.l10n.libraryDraftActionConvertToClip,
+            onTap: () => chosen = .convertToClip,
+          ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.trash.assetPath,
           label: context.l10n.libraryDraftActionDelete,
           isDestructive: true,
-          onTap: () => _deleteDraft(context, ref, draft),
+          onTap: () => chosen = .delete,
         ),
       ],
     );
+    // Acts once the sheet is gone, and only while the list that opened it
+    // still exists.
+    final option = chosen;
+    if (option == null || !context.mounted) return;
+    switch (option) {
+      case .post:
+        await _postDraft(context, ref, draft);
+      case .share:
+        await showDraftDmShare(context, ref, draft.id);
+      case .addToSeries:
+        if (owner != null) {
+          await showSeriesForDraft(context, ref, draft, owner);
+        }
+      case .edit:
+        await _openDraft(context, ref, draft);
+      case .duplicate:
+        _duplicateDraft(context, draft);
+      case .convertToClip:
+        _convertDraftToClip(context, draft);
+      case .delete:
+        await _deleteDraft(context, ref, draft);
+    }
   }
 
   void _duplicateDraft(BuildContext context, DraftSummary draft) {
@@ -232,6 +314,20 @@ class _DraftsList extends ConsumerWidget {
           );
     context.read<DraftsLibraryBloc>().add(
       DraftsLibraryDuplicateRequested(draft.id, newTitle: newTitle),
+    );
+  }
+
+  void _convertDraftToClip(BuildContext context, DraftSummary draft) {
+    Log.info(
+      '📚 Convert draft to clip: ${draft.id}',
+      name: 'DraftsTab',
+      category: LogCategory.video,
+    );
+    runDetached(
+      context.read<DraftClipConversionCubit>().convert(draft.id),
+      'convert draft to a library clip',
+      logName: 'DraftsTab',
+      category: LogCategory.video,
     );
   }
 
@@ -297,9 +393,9 @@ class _DraftsList extends ConsumerWidget {
       category: LogCategory.video,
     );
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: true);
+    // Resolve the app-scoped cleanup owner before this library can unmount.
+    final publisher = ref.read(videoPublishProvider.notifier);
+    await publisher.clearAll(keepAutosavedDraft: true);
 
     if (!context.mounted) return;
 
@@ -308,13 +404,13 @@ class _DraftsList extends ConsumerWidget {
       from: VideoEditorScreen.libraryOrigin,
     ).push<void>(context);
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: true);
+    await publisher.clearAll(keepAutosavedDraft: true);
 
-    // Reload drafts after returning
+    // The editor saves clips to the library without telling this screen,
+    // so the clips list reloads along with the drafts.
     if (context.mounted) {
       context.read<DraftsLibraryBloc>().add(const DraftsLibraryLoadRequested());
+      context.read<ClipsLibraryBloc>().add(const ClipsLibraryClipsChanged());
     }
   }
 
@@ -380,122 +476,5 @@ class _DraftsList extends ConsumerWidget {
         );
       }
     }
-  }
-}
-
-String _formatDraftSubtitle(BuildContext context, DateTime lastModified) {
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  final date = DateFormat.yMMMEd(locale).format(lastModified);
-  final time = MaterialLocalizations.of(context).formatTimeOfDay(
-    TimeOfDay.fromDateTime(lastModified),
-    alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
-  );
-  return '$date $time';
-}
-
-/// List tile widget displaying a single draft.
-class DraftListTile extends StatelessWidget {
-  /// Creates a draft list tile.
-  const DraftListTile({
-    required this.draft,
-    this.onTap,
-    this.onOpenMore,
-    this.enableShrink = false,
-    super.key,
-  });
-
-  /// The draft to display.
-  final DraftSummary draft;
-
-  /// Callback when the tile is tapped.
-  final VoidCallback? onTap;
-
-  /// Callback when more options button is tapped.
-  final VoidCallback? onOpenMore;
-
-  /// Whether to enable compact mode for bottom sheet usage.
-  final bool enableShrink;
-
-  @override
-  Widget build(BuildContext context) {
-    final thumbnailPath = draft.coverThumbnailPath;
-    final isAutosaveDraft = draft.id == VideoEditorConstants.autoSaveId;
-
-    return ListTile(
-      onTap: onTap,
-      minTileHeight: enableShrink ? null : 72,
-      contentPadding: EdgeInsetsDirectional.fromSTEB(
-        enableShrink ? 0 : 16,
-        0,
-        10,
-        0,
-      ),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: ShapeDecoration(
-          color: context.vineColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        foregroundDecoration: ShapeDecoration(
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: context.vineColors.disabled),
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        child: thumbnailPath != null
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: ClipThumbnailImage(
-                  path: thumbnailPath,
-                  fit: BoxFit.cover,
-                  placeholder: DivineIcon(
-                    icon: DivineIconName.filmSlate,
-                    color: context.vineColors.secondaryText,
-                    size: 20,
-                  ),
-                ),
-              )
-            : DivineIcon(
-                icon: DivineIconName.filmSlate,
-                color: context.vineColors.secondaryText,
-                size: 20,
-              ),
-      ),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(
-              draft.title.isEmpty ? context.l10n.draftUntitled : draft.title,
-              style: VineTheme.titleSmallFont(
-                color: context.vineColors.primaryText,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (isAutosaveDraft) ...[
-            const SizedBox(width: 8),
-            DraftStatusBadge(label: context.l10n.libraryDraftInProgressBadge),
-          ],
-        ],
-      ),
-      subtitle: Text(
-        _formatDraftSubtitle(context, draft.lastModified),
-        style: VineTheme.bodySmallFont(color: context.vineColors.primaryText),
-      ),
-      trailing: onOpenMore == null
-          ? null
-          : IconButton(
-              onPressed: onOpenMore,
-              icon: DivineIcon(
-                icon: DivineIconName.dotsThreeVertical,
-                color: context.vineColors.onSurface,
-                size: 28,
-              ),
-            ),
-    );
   }
 }

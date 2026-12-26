@@ -16,6 +16,7 @@ final class VideoRecorderInitializeRequested extends VideoRecorderEvent {
     this.fromEditor = false,
     this.recorderMode,
     this.autoStartRecording = false,
+    this.collabPart = false,
   });
 
   final DivineVideoQuality videoQuality;
@@ -43,30 +44,50 @@ final class VideoRecorderInitializeRequested extends VideoRecorderEvent {
   /// starts recording. Used by the bottom-nav hold-to-record shortcut.
   final bool autoStartRecording;
 
+  /// Films someone's part of a collaborative room: opens in capture mode
+  /// without touching the persisted last-used mode, and caps the part at the
+  /// post length.
+  final bool collabPart;
+
   @override
   List<Object?> get props => [
     videoQuality,
     fromEditor,
     recorderMode,
     autoStartRecording,
+    collabPart,
   ];
 }
 
 /// Forwarded from `WidgetsBindingObserver.didChangeAppLifecycleState`.
 final class VideoRecorderAppLifecycleChanged extends VideoRecorderEvent {
-  const VideoRecorderAppLifecycleChanged(this.state);
+  const VideoRecorderAppLifecycleChanged(
+    this.state, {
+    this.isTabTransition = false,
+  }) : isTipsSheetTransition = false;
+
+  /// Holds the preview paused across actual OS foreground transitions.
+  const VideoRecorderAppLifecycleChanged.tipsSheet({required bool isOpen})
+    : state = isOpen ? AppLifecycleState.paused : AppLifecycleState.resumed,
+      isTabTransition = false,
+      isTipsSheetTransition = true;
 
   final AppLifecycleState state;
+  final bool isTabTransition;
+  final bool isTipsSheetTransition;
 
   @override
-  List<Object?> get props => [state];
+  List<Object?> get props => [state, isTabTransition, isTipsSheetTransition];
 }
 
 /// Temporarily pauses remote record control (volume buttons / Bluetooth).
 ///
-/// Call while a sheet covers the preview, such as the sound picker or the
-/// color mask settings, so a press cannot start a take behind it and the
-/// sound picker's previews get the MediaSession back.
+/// Call while a sheet covers the preview, such as the sound picker, the color
+/// mask settings or the autosave offer, so a press cannot start a take behind
+/// it and the sound picker's previews get the MediaSession back. Sheets shown
+/// with `showWithRemoteRecordPaused` send this and its resume themselves.
+/// Each pause needs a matching resume; overlapping sheets keep control paused
+/// until the last one closes.
 final class VideoRecorderRemoteRecordPaused extends VideoRecorderEvent {
   const VideoRecorderRemoteRecordPaused();
 }
@@ -74,6 +95,22 @@ final class VideoRecorderRemoteRecordPaused extends VideoRecorderEvent {
 /// Resumes remote record control after [VideoRecorderRemoteRecordPaused].
 final class VideoRecorderRemoteRecordResumed extends VideoRecorderEvent {
   const VideoRecorderRemoteRecordResumed();
+}
+
+/// The recorded clips or the selected sound changed outside the recorder's
+/// own start and stop (a clip was added, deleted or restored, or a sound was
+/// picked or removed), so remote controls mirroring the clip budget and the
+/// shutter need the new state.
+final class VideoRecorderRemoteStateRefreshRequested
+    extends VideoRecorderEvent {
+  const VideoRecorderRemoteStateRefreshRequested();
+}
+
+/// The persisted clip library changed under the open recorder by something
+/// other than its own takes, such as discarding the autosaved session, which
+/// deletes the clips only that session held.
+final class VideoRecorderLibraryChanged extends VideoRecorderEvent {
+  const VideoRecorderLibraryChanged();
 }
 
 /// Cycles flash mode `off → torch → auto → off`.
@@ -186,16 +223,34 @@ final class VideoRecorderRecordingStartRequested extends VideoRecorderEvent {
 /// Registered with `transformer: sequential()` — see
 /// [VideoRecorderRecordingStartRequested].
 final class VideoRecorderRecordingStopRequested extends VideoRecorderEvent {
-  const VideoRecorderRecordingStopRequested({this.result}) : _teardown = null;
+  const VideoRecorderRecordingStopRequested()
+    : result = null,
+      _teardown = null,
+      _isAutoStop = false;
 
   const VideoRecorderRecordingStopRequested._forTeardown(this._teardown)
-    : result = null;
+    : result = null,
+      _isAutoStop = false;
+
+  /// The camera ended the take on its own, handing over [result] when it
+  /// captured anything.
+  const VideoRecorderRecordingStopRequested._autoStop(this.result)
+    : _teardown = null,
+      _isAutoStop = true;
 
   final EditorVideo? result;
   final Completer<void>? _teardown;
 
+  /// Whether the camera ended the take rather than the user. Telemetry only:
+  /// a stop handles a camera's result the same way whoever asked for it.
+  final bool _isAutoStop;
+
   @override
-  List<Object?> get props => [result, if (_teardown != null) _teardown];
+  List<Object?> get props => [
+    result,
+    if (_teardown != null) _teardown,
+    if (_isAutoStop) _isAutoStop,
+  ];
 }
 
 /// A long-press gesture began — captures the current zoom as the base that
@@ -306,6 +361,18 @@ final class VideoRecorderRecorderModeSet extends VideoRecorderEvent {
   List<Object?> get props => [mode, keepAutosavedDraft];
 }
 
+/// Shows [mode] for a session restored with its clips, such as an autosaved
+/// 60s recording, keeping the clips a [VideoRecorderRecorderModeSet] switch
+/// would clear.
+final class VideoRecorderSessionModeRestored extends VideoRecorderEvent {
+  const VideoRecorderSessionModeRestored(this.mode);
+
+  final VideoRecorderMode mode;
+
+  @override
+  List<Object?> get props => [mode];
+}
+
 /// Moves the timer to the next of the mode's
 /// [VideoRecorderMode.timerDurations], wrapping back to off.
 final class VideoRecorderTimerCycled extends VideoRecorderEvent {
@@ -317,9 +384,15 @@ final class VideoRecorderResetRequested extends VideoRecorderEvent {
   const VideoRecorderResetRequested();
 }
 
-/// Toggles the ghost-frame overlay of the last clip on the preview.
-final class VideoRecorderShowLastClipOverlayToggled extends VideoRecorderEvent {
-  const VideoRecorderShowLastClipOverlayToggled();
+/// Picks which frame, if any, the ghost lays over the preview.
+final class VideoRecorderGhostFrameModeSet extends VideoRecorderEvent {
+  const VideoRecorderGhostFrameModeSet(this.mode);
+
+  /// The frame to ghost, or [GhostFrameMode.off] for none.
+  final GhostFrameMode mode;
+
+  @override
+  List<Object?> get props => [mode];
 }
 
 /// Toggles the rule-of-thirds grid overlay on the preview.
@@ -333,22 +406,173 @@ final class VideoRecorderActionRailToggled extends VideoRecorderEvent {
   const VideoRecorderActionRailToggled();
 }
 
+/// Opens the camera settings page over the recorder.
+final class VideoRecorderCameraSettingsOpened extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsOpened();
+}
+
+/// Closes the camera settings page.
+final class VideoRecorderCameraSettingsClosed extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsClosed();
+}
+
+/// Applies new exposure, focus and white balance values to the camera.
+///
+/// Sent on every slider tick while dragging; the latest one wins.
+final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
+  const VideoRecorderPictureSettingsChanged(this.settings);
+
+  final CameraPictureSettings settings;
+
+  @override
+  List<Object?> get props => [settings];
+}
+
+/// Sets the filter, contrast, saturation and sharpness the takes recorded
+/// from now on carry into the editor; see [VideoRecorderBlocState.captureLook].
+///
+/// Sent on every slider tick while dragging and for each filter the strip
+/// picks; the latest one wins.
+final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
+  const VideoRecorderCaptureLookChanged(
+    this.look, {
+    this.fromFilterScroll = false,
+  });
+
+  final CaptureLook look;
+
+  /// True when the scrolling strip already moved to this pick.
+  final bool fromFilterScroll;
+
+  @override
+  List<Object?> get props => [look, fromFilterScroll];
+}
+
+/// Moves the look's filter [step] places along the filter strip's order, as a
+/// swipe across the viewfinder does: 1 to the next filter, -1 to the one
+/// before; see [CaptureLook.withFilterStep].
+///
+/// Ignored while the recorder offers no filters (see
+/// [VideoRecorderBlocState.offersFilters]), and while a take or a stop-motion
+/// interval runs.
+final class VideoRecorderCaptureFilterStepped extends VideoRecorderEvent {
+  const VideoRecorderCaptureFilterStepped(this.step);
+
+  final int step;
+
+  @override
+  List<Object?> get props => [step];
+}
+
+/// Shows or hides the focus highlight over the viewfinder while the manual
+/// focus slider is dragged; see [VideoRecorderBlocState.isFocusPeakingVisible].
+final class VideoRecorderFocusPeakingChanged extends VideoRecorderEvent {
+  const VideoRecorderFocusPeakingChanged({required this.isVisible});
+
+  final bool isVisible;
+
+  @override
+  List<Object?> get props => [isVisible];
+}
+
+/// Puts every value on the camera settings page back to its default: the
+/// picture settings to auto, the look to none and the filters off where the
+/// page shows them, the level and the low-light boost off, and the
+/// microphone back to the camera's pick.
+final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsReset();
+}
+
+/// Turns the viewfinder level on or off, from the camera settings page.
+final class VideoRecorderLevelChanged extends VideoRecorderEvent {
+  const VideoRecorderLevelChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Turns the filters on or off; see [VideoRecorderBlocState.showFilters].
+/// Turning them off takes the filter off the look too.
+final class VideoRecorderShowFiltersChanged extends VideoRecorderEvent {
+  const VideoRecorderShowFiltersChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Records from the microphone with [id] from
+/// [VideoRecorderBlocState.audioInputs], or lets the camera pick with null.
+final class VideoRecorderAudioInputSelected extends VideoRecorderEvent {
+  const VideoRecorderAudioInputSelected(this.id);
+
+  final String? id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+/// Turns the low-light boost on or off, from the camera settings page.
+final class VideoRecorderLowLightBoostChanged extends VideoRecorderEvent {
+  const VideoRecorderLowLightBoostChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 /// Turns dual-camera capture on or off: every take records the front and the
 /// back camera, and the viewfinder shows the second one in a small window.
 final class VideoRecorderDualCameraToggled extends VideoRecorderEvent {
   const VideoRecorderDualCameraToggled();
 }
 
-/// Moves the second camera's window in the viewfinder to [center], as
-/// fractions of the frame.
-final class VideoRecorderDualCameraPipMoved extends VideoRecorderEvent {
-  const VideoRecorderDualCameraPipMoved(this.center);
+/// Records the following takes in slow motion at [frameRate], one of the
+/// camera's [VideoRecorderBlocState.slowMotionFrameRates], or at normal
+/// speed when it is null. Turning it on turns dual-camera capture off, which
+/// cannot run with it.
+final class VideoRecorderSlowMotionFrameRateSelected
+    extends VideoRecorderEvent {
+  const VideoRecorderSlowMotionFrameRateSelected(this.frameRate);
 
-  /// The window's new center, as fractions of the frame's width and height.
-  final Offset center;
+  final int? frameRate;
 
   @override
-  List<Object?> get props => [center];
+  List<Object?> get props => [frameRate];
+}
+
+/// Places the second camera's window in the viewfinder where a drag or a
+/// pinch left it, or where the viewfinder had to move it to show it whole.
+final class VideoRecorderDualCameraPipChanged extends VideoRecorderEvent {
+  const VideoRecorderDualCameraPipChanged({
+    required this.center,
+    required this.scale,
+    required this.rotation,
+  });
+
+  /// The window's new center, as fractions of the width and height of the
+  /// picture the take keeps.
+  final Offset center;
+
+  /// The window's new size, as a multiple of its default size; see
+  /// [SecondaryCameraTake.pipScale].
+  final double scale;
+
+  /// The window's new turn, in radians clockwise.
+  final double rotation;
+
+  @override
+  List<Object?> get props => [center, scale, rotation];
+}
+
+/// Switches the second camera's window between the portrait picture and the
+/// square from its middle.
+final class VideoRecorderDualCameraPipShapeToggled extends VideoRecorderEvent {
+  const VideoRecorderDualCameraPipShapeToggled();
 }
 
 // === Stop-motion events ===
@@ -447,6 +671,20 @@ final class VideoRecorderChromaKeySettingsChanged extends VideoRecorderEvent {
   List<Object?> get props => [color, similarity, smoothness, spill];
 }
 
+/// Keys on the camera picture around a tap: [rgba] is the patch of the live
+/// preview under the finger, as straight RGBA pixels.
+///
+/// The key's color and amount both come from the patch, the way a measurement
+/// takes them from the wall behind the subject.
+final class VideoRecorderChromaKeyPatchPicked extends VideoRecorderEvent {
+  const VideoRecorderChromaKeyPatchPicked(this.rgba);
+
+  final Uint8List rgba;
+
+  @override
+  List<Object?> get props => [rgba];
+}
+
 /// Replaces what the chroma-key key puts behind the subject.
 final class VideoRecorderChromaKeyBackdropSet extends VideoRecorderEvent {
   /// Leaves the keyed area unfilled.
@@ -498,7 +736,9 @@ final class _VideoRecorderCameraStateChanged extends VideoRecorderEvent {
 /// Bluetooth media key). Dispatched from the
 /// `CameraService.setOnRemoteRecordTrigger` callback.
 final class _VideoRecorderRemoteRecordTriggered extends VideoRecorderEvent {
-  const _VideoRecorderRemoteRecordTriggered();
+  const _VideoRecorderRemoteRecordTriggered(this.trigger);
+
+  final RemoteRecordTrigger trigger;
 }
 
 /// Internal event: the camera auto-stopped recording on its own, without a

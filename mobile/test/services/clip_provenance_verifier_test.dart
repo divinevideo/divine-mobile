@@ -4,14 +4,20 @@
 import 'dart:convert';
 
 import 'package:bip340/bip340.dart' as schnorr;
+import 'package:c2pa_flutter/c2pa.dart';
+import 'package:cache_sync/cache_sync.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/services/c2pa_hard_binding.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 
 class _MockTrustAnchorService extends Mock implements C2paTrustAnchorService {}
+
+class _MockCacheDao extends Mock implements CacheDao {}
 
 const _manifestId = 'urn:c2pa:3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const _ingredientManifestId = 'urn:c2pa:7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -133,21 +139,45 @@ Map<String, dynamic> _trustedSigner(String label) => {
 const _otherBindingKey =
     'c90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b14e5c9';
 
-/// A creator binding signed with [key], as the reader returns it: keys
-/// sorted, which is not the order they were signed in.
-Map<String, dynamic> _binding({
+/// The digest of the hard binding of the manifest [label] in every report
+/// here.
+String _digestOf(String label) =>
+    C2paHardBinding.digestsByManifest(_detailed([label]))[label]!;
+
+/// The detailed report of a file holding the manifests [labels], each with a
+/// hard binding of its own.
+Map<String, dynamic> _detailed(Iterable<String> labels) => {
+  'active_manifest': labels.first,
+  'manifests': {
+    for (final label in labels)
+      label: {
+        'assertion_store': {
+          'c2pa.hash.bmff.v3': {'alg': 'sha256', 'hash': 'hash of $label'},
+        },
+      },
+  },
+};
+
+/// A creator binding [key] signed for the manifest [label], as the reader
+/// returns it: keys sorted, which is not the order they were signed in.
+///
+/// [version] 1 is how the app signed them before #9981, over the hash of a
+/// file.
+Map<String, dynamic> _binding(
+  String label, {
   bool tampered = false,
   String key = _bindingKey,
+  int version = 2,
 }) {
   final pubkey = schnorr.getPublicKey(key);
   final unsigned = <String, dynamic>{
-    'version': 1,
+    'version': version,
     'pubkey': pubkey,
     'sig_alg': 'nostr.secp256k1',
     'created_at': '2026-10-08T09:00:00.000Z',
     'claims': <String, dynamic>{},
     'referenced_assertions': ['c2pa.actions.v2'],
-    'hard_binding': {'alg': 'sha256', 'value': 'ab' * 32},
+    'hard_binding': {'alg': 'sha256', 'value': _digestOf(label)},
   };
   final digest = sha256.convert(utf8.encode(jsonEncode(unsigned))).toString();
   final signature = schnorr.sign(key, digest, 'cd' * 32);
@@ -390,6 +420,52 @@ void main() {
           expect(result.status, equals(ClipProvenanceStatus.verified));
         });
 
+        test('verifies a still edited from a photo the camera took', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'turned': _edit([_ingredient('photo', format: 'image/jpeg')]),
+              'photo': _capture(),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.verified));
+        });
+
+        test('rejects an edit whose parent is neither video nor photo', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'dubbed': _edit([_ingredient('sound', format: 'audio/mpeg')]),
+              'sound': _capture(),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
+        });
+
+        test('rejects an edit of a photo with no manifest', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'turned': _edit([_ingredient(null, format: 'image/jpeg')]),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
+        });
+
+        test('rejects an edit of a photo an untrusted signer signed', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain(
+              {
+                'turned': _edit([_ingredient('photo', format: 'image/jpeg')]),
+                'photo': _capture(),
+              },
+              untrusted: {'photo'},
+            ),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.untrustedSigner));
+        });
+
         test('rejects an edit of a video with no manifest', () {
           final result = ClipProvenanceVerifier.evaluate(
             _chain({
@@ -452,43 +528,85 @@ void main() {
           expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
         });
 
-        test('credits the editor, then the recorder', () {
-          final result = ClipProvenanceVerifier.evaluate(
-            _chain({
+        group('credits', () {
+          final editor = schnorr.getPublicKey(_otherBindingKey);
+          final recorder = schnorr.getPublicKey(_bindingKey);
+
+          ClipProvenanceResult evaluate(
+            Map<String, Map<String, dynamic>> manifests,
+          ) => ClipProvenanceVerifier.evaluate(
+            _chain(manifests),
+            hardBindingDigests: C2paHardBinding.digestsByManifest(
+              _detailed(manifests.keys),
+            ),
+          );
+
+          test('the editor, then the recorder', () {
+            final result = evaluate({
               'edit': _edit(
                 [_ingredient('rec')],
-                binding: _binding(key: _otherBindingKey),
+                binding: _binding('edit', key: _otherBindingKey),
               ),
-              'rec': _capture(binding: _binding()),
-            }),
-          );
+              'rec': _capture(binding: _binding('rec')),
+            });
 
-          expect(result.status, equals(ClipProvenanceStatus.verified));
-          expect(
-            result.contributors,
-            equals([
-              schnorr.getPublicKey(_otherBindingKey),
-              schnorr.getPublicKey(_bindingKey),
-            ]),
-          );
-        });
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, equals([editor, recorder]));
+          });
 
-        test('credits no one whose binding does not verify', () {
-          final result = ClipProvenanceVerifier.evaluate(
-            _chain({
+          test('no one whose binding does not verify', () {
+            final result = evaluate({
               'edit': _edit(
                 [_ingredient('rec')],
-                binding: _binding(key: _otherBindingKey),
+                binding: _binding('edit', key: _otherBindingKey),
               ),
-              'rec': _capture(binding: _binding(tampered: true)),
-            }),
-          );
+              'rec': _capture(binding: _binding('rec', tampered: true)),
+            });
 
-          expect(result.status, equals(ClipProvenanceStatus.verified));
-          expect(
-            result.contributors,
-            equals([schnorr.getPublicKey(_otherBindingKey)]),
-          );
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, equals([editor]));
+          });
+
+          test('no one whose binding was taken from another manifest', () {
+            final moved = _binding('rec');
+            expect(
+              evaluate({'rec': _capture(binding: moved)}).contributors,
+              equals([recorder]),
+            );
+
+            final result = evaluate({'other': _capture(binding: moved)});
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+
+          test('no one whose binding moved along the same history', () {
+            final result = evaluate({
+              'edit': _edit([_ingredient('rec')], binding: _binding('rec')),
+              'rec': _capture(),
+            });
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+
+          test('no one whose binding names a file instead of a manifest', () {
+            final result = evaluate({
+              'rec': _capture(binding: _binding('rec', version: 1)),
+            });
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+
+          test('no one in a manifest whose hard binding is not known', () {
+            final result = ClipProvenanceVerifier.evaluate(
+              _chain({'rec': _capture(binding: _binding('rec'))}),
+            );
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
         });
 
         test('rejects an edit of a video signed outside the anchors', () {
@@ -553,17 +671,24 @@ void main() {
     group('verify', () {
       late _MockTrustAnchorService trustAnchors;
       late List<String> readWithPems;
+      late List<String> readDetailed;
 
       setUp(() {
         trustAnchors = _MockTrustAnchorService();
         readWithPems = [];
+        readDetailed = [];
       });
 
       ClipProvenanceVerifier createVerifier(
-        Map<String, dynamic> Function(String pem) reportFor,
-      ) {
+        Map<String, dynamic> Function(String pem) reportFor, {
+        String? Function()? detailedReport,
+      }) {
         return ClipProvenanceVerifier(
           trustAnchors: trustAnchors,
+          readDetailedReport: (path) async {
+            readDetailed.add(path);
+            return detailedReport?.call();
+          },
           readManifestStore: (path, settingsJson) async {
             final settings = jsonDecode(settingsJson) as Map<String, dynamic>;
             final pem =
@@ -583,6 +708,66 @@ void main() {
         expect(result.status, equals(ClipProvenanceStatus.unavailable));
         expect(readWithPems, isEmpty);
       });
+
+      group('with a creator binding in the clip', () {
+        setUp(() {
+          when(trustAnchors.load).thenAnswer(
+            (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+          );
+        });
+
+        Map<String, dynamic> credited(String _) =>
+            _chain({'rec': _capture(binding: _binding('rec'))});
+
+        test('credits it by the hard bindings read from the clip', () async {
+          final result = await createVerifier(
+            credited,
+            detailedReport: () => jsonEncode(_detailed(['rec'])),
+          ).verify('/clip');
+
+          expect(readDetailed, equals(['/clip']));
+          expect(
+            result.contributors,
+            equals([schnorr.getPublicKey(_bindingKey)]),
+          );
+        });
+
+        for (final (name, report) in <(String, String? Function())>[
+          ('fail to read', () => throw const C2paSdkException('gone')),
+          ('are missing', () => null),
+          ('do not parse', () => 'not json'),
+        ]) {
+          test('accepts the clip and credits no one when they $name', () async {
+            final result = await createVerifier(
+              credited,
+              detailedReport: report,
+            ).verify('/clip');
+
+            expect(readDetailed, equals(['/clip']));
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+        }
+      });
+
+      for (final (name, report) in [
+        ('binds no one', _report()),
+        (
+          'holds file bindings only',
+          _chain({'rec': _capture(binding: _binding('rec', version: 1))}),
+        ),
+      ]) {
+        test('reads no hard bindings for a clip that $name', () async {
+          when(trustAnchors.load).thenAnswer(
+            (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+          );
+
+          final result = await createVerifier((_) => report).verify('/clip');
+
+          expect(result.status, equals(ClipProvenanceStatus.verified));
+          expect(readDetailed, isEmpty);
+        });
+      }
 
       test('retries an untrusted signer once with freshly fetched anchors '
           'after a key rotation', () async {
@@ -604,6 +789,39 @@ void main() {
 
         expect(result.status, equals(ClipProvenanceStatus.verified));
         expect(readWithPems, equals([_cachedPem, _freshPem]));
+      });
+
+      group('when the refresh after an untrusted signer fails', () {
+        setUp(() {
+          when(trustAnchors.load).thenAnswer(
+            (_) async =>
+                const C2paTrustAnchors(pem: _cachedPem, isFresh: false),
+          );
+          when(
+            () => trustAnchors.load(forceRefresh: true),
+          ).thenAnswer((_) async => null);
+        });
+
+        Map<String, dynamic> untrusted(String _) => _report(
+          validationState: 'Valid',
+          failureCodes: ['signingCredential.untrusted'],
+        );
+
+        test('keeps the cached verdict', () async {
+          final result = await createVerifier(untrusted).verify('/clip');
+
+          expect(result.status, equals(ClipProvenanceStatus.untrustedSigner));
+          expect(readWithPems, equals([_cachedPem]));
+        });
+
+        test('reports unavailable when the caller can try again', () async {
+          final result = await createVerifier(
+            untrusted,
+          ).verify('/clip', unsettledSignerIsUnavailable: true);
+
+          expect(result.status, equals(ClipProvenanceStatus.unavailable));
+          expect(readWithPems, equals([_cachedPem]));
+        });
       });
 
       test('does not retry when the anchors were already fresh', () async {
@@ -630,10 +848,10 @@ void main() {
           );
           final verifier = ClipProvenanceVerifier(
             trustAnchors: trustAnchors,
-            readManifestStore: (_, _) async => throw PlatformException(
-              code: 'C2PA_ERROR',
-              message: 'ManifestNotFound: no JUMBF data found',
-            ),
+            readManifestStore: (_, _) async =>
+                throw const C2paManifestNotFoundException(
+                  'ManifestNotFound: no JUMBF data found',
+                ),
           );
 
           final result = await verifier.verify('/clip');
@@ -642,19 +860,91 @@ void main() {
         },
       );
 
-      test('is unavailable where the platform has no C2PA reader', () async {
+      test('reports invalid when the reader rejects the clip', () async {
         when(trustAnchors.load).thenAnswer(
           (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
         );
         final verifier = ClipProvenanceVerifier(
           trustAnchors: trustAnchors,
           readManifestStore: (_, _) async =>
-              throw MissingPluginException('no c2pa on this platform'),
+              throw const C2paSdkException('JumbfParseError: bad box size'),
+        );
+
+        final result = await verifier.verify('/clip');
+
+        expect(result.status, equals(ClipProvenanceStatus.invalid));
+      });
+
+      test('is unavailable where the platform has no C2PA reader', () async {
+        when(trustAnchors.load).thenAnswer(
+          (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+        );
+        final verifier = ClipProvenanceVerifier(
+          trustAnchors: trustAnchors,
+          readManifestStore: (_, _) async => throw const C2paPlatformException(
+            'channel-error',
+            'Unable to establish connection on channel.',
+          ),
         );
 
         final result = await verifier.verify('/clip');
 
         expect(result.status, equals(ClipProvenanceStatus.unavailable));
+      });
+    });
+
+    group('forgetFailedAnchorFetch', () {
+      setUp(() async {
+        final cache = _MockCacheDao();
+        when(() => cache.readEntry(any())).thenAnswer((_) async => null);
+        when(
+          () => cache.write(
+            key: any(named: 'key'),
+            payload: any(named: 'payload'),
+            ttl: any(named: 'ttl'),
+          ),
+        ).thenAnswer((_) async {});
+        await CacheSync.init(dao: cache);
+      });
+
+      test('lets the next check fetch the anchors again', () async {
+        const certificate =
+            '-----BEGIN CERTIFICATE-----\n'
+            'MIIB0zCCAXmgAwIBAgIUAAAA\n'
+            '-----END CERTIFICATE-----\n';
+        final now = DateTime(2026, 9, 28, 12);
+        final readWithPems = <String>[];
+        var requests = 0;
+        var serverUp = false;
+        final verifier = ClipProvenanceVerifier(
+          trustAnchors: C2paTrustAnchorService(
+            now: () => now,
+            httpClient: MockClient((_) async {
+              requests++;
+              return serverUp
+                  ? http.Response(certificate, 200)
+                  : http.Response('unavailable', 503);
+            }),
+          ),
+          readManifestStore: (_, settingsJson) async {
+            final settings = jsonDecode(settingsJson) as Map<String, dynamic>;
+            readWithPems.add(
+              (settings['trust'] as Map<String, dynamic>)['trust_anchors']
+                  as String,
+            );
+            return jsonEncode(_report());
+          },
+        );
+        final failed = await verifier.verify('/clip');
+        serverUp = true;
+
+        verifier.forgetFailedAnchorFetch();
+        final result = await verifier.verify('/clip');
+
+        expect(failed.status, equals(ClipProvenanceStatus.unavailable));
+        expect(result.status, equals(ClipProvenanceStatus.verified));
+        expect(requests, equals(2));
+        expect(readWithPems, equals([certificate]));
       });
     });
   });

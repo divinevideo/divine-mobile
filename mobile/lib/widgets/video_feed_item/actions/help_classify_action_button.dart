@@ -51,7 +51,6 @@ class HelpClassifyActionButton extends ConsumerWidget {
       icon: DivineIconName.sealWarning,
       semanticIdentifier: 'help_classify_button',
       semanticLabel: context.l10n.communitySuggestTitle,
-      labelWhenZero: context.l10n.communitySuggestActionLabel,
       onPressed: () {
         onInteracted?.call();
         runDetached(

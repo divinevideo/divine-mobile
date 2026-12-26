@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
+import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
@@ -19,10 +20,13 @@ import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/filter_settings.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/layer_style.dart';
@@ -32,13 +36,15 @@ import 'package:openvine/models/video_editor/sticker_card_layer.dart';
 import 'package:openvine/models/video_editor/tappable_sticker_layer.dart';
 import 'package:openvine/models/video_editor/title_style.dart';
 import 'package:openvine/screens/video_editor/video_audio_editor_timing_screen.dart';
+import 'package:openvine/widgets/video_editor/audio_editor/sound_fit_actions.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_chroma_key.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_layer_view.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_reattach.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_transform.dart';
-import 'package:openvine/widgets/video_editor/effects_editor/flashing_effect_snack_bar.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_snack_bar.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
+import 'package:openvine/widgets/video_editor/filter_editor/open_filter_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor.dart';
@@ -46,15 +52,16 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_laye
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/layer_blend_mode_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/layer_style_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_audio_ducking_sheet.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_audio_fade_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_clip_speed_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_equalizer_sheet.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_fade_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_layer_animation_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_saved_title_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_voice_effect_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/layer_keyframe_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/playhead_on_keyframe_builder.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/tracking/effect_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline_geometry.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/open_tune_editor.dart';
@@ -552,7 +559,10 @@ class _CaptionOverlayControls extends StatelessWidget {
   }
 }
 
-/// Controls for filter overlays: delete, duplicate, split, and done.
+/// Controls for filter overlays: delete, edit, duplicate, split, and done.
+///
+/// Edit reopens the filter editor on this filter, keeping its window; only a
+/// filter committed with its settings (see [EditedFilter]) can be reopened.
 class _FilterOverlayControls extends StatelessWidget {
   const _FilterOverlayControls({required this.item});
 
@@ -560,11 +570,33 @@ class _FilterOverlayControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = VideoEditorScope.of(context);
+    final committed = scope.editor?.stateManager.activeFilters
+        .where((filter) => filter.id == item.id)
+        .firstOrNull;
+    final canEdit =
+        committed != null && EditedFilter.fromMeta(committed.meta) != null;
     return VideoEditorTimelineControls(
       onDelete: () => _removeFilter(context: context),
+      onEdit: canEdit ? () => _editFilter(context, scope) : null,
       onDuplicated: () => _duplicateFilter(context: context),
       onSplit: () => _splitFilter(context: context),
       onDone: () => TimelineOverlayControls._deselect(context),
+    );
+  }
+
+  void _editFilter(BuildContext context, VideoEditorScope scope) {
+    final playhead = scope.playTimeNotifier.value;
+    if (!item.showsAt(playhead) && item.duration > Duration.zero) {
+      // Sample inside the window, where a filter can be seen even when its
+      // start and end fade to the unfiltered image.
+      final sample = item.startTime + item.duration ~/ 2;
+      context.read<VideoEditorMainBloc>().add(VideoEditorSeekRequested(sample));
+    }
+    openFilterEditor(
+      context.read<VideoEditorFilterBloc>(),
+      scope,
+      editFilterId: item.id,
     );
   }
 
@@ -628,13 +660,17 @@ class _FilterOverlayControls extends StatelessWidget {
   }
 }
 
-/// Controls for a video effect: delete, edit, duplicate, split, and done.
+/// Controls for a video effect: delete, edit, fade, duplicate, split, and
+/// done.
 ///
-/// Edit reopens the effects editor on this effect, keeping its window.
+/// Edit reopens the effects editor on this effect, keeping its window. Fade
+/// sets how long it grows in at the start of its window and dies away at the
+/// end, for every effect that can fade (see [EditorEffectType.canFade]).
 /// Duplicate places the copy right after it in the list, overlapping until
-/// moved, except for a flashing effect, which may not overlap another; split
-/// cuts it at the playhead, the tail becoming a new effect whose animation
-/// starts over there. An intro or outro has no split: each half would play
+/// moved, except for an effect that reads earlier frames, which may not
+/// overlap another; split cuts it at the playhead, the tail becoming a new
+/// effect whose animation starts over there, the head keeping the fade in and
+/// the tail the fade out. An intro or outro has no split: each half would play
 /// the whole reveal or cover again.
 class _EffectOverlayControls extends StatelessWidget {
   const _EffectOverlayControls({required this.item});
@@ -643,6 +679,14 @@ class _EffectOverlayControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Read from the history, as a layer's own is: the controls rebuild with
+    // the timeline items whenever it changes.
+    final effect = VideoEditorScope.of(context)
+        .editor
+        ?.stateManager
+        .videoEffectEntries
+        .where((e) => e.id == item.id)
+        .firstOrNull;
     return VideoEditorTimelineControls(
       onDelete: () => _removeEffect(context: context),
       onEdit: () => openEffectsEditor(
@@ -651,10 +695,25 @@ class _EffectOverlayControls extends StatelessWidget {
         reduceMotion: context.reduceMotion,
         effectId: item.id,
       ),
+      onFade: item.effectType?.canFade ?? false
+          ? () => _fadeEffect(context: context)
+          : null,
+      hasFade: item.hasFade,
+      fadeIcon: DivineIconName.fadeInOut,
+      fadeSemanticLabel: context.l10n.videoEditorFadeEffectSemanticLabel,
       onDuplicated: () => _duplicateEffect(context: context),
       onSplit: item.effectType?.isIntroOutro ?? false
           ? null
           : () => _splitEffect(context: context),
+      onShapeMask: () => editEffectMask(context, item.id, item: item),
+      hasShapeMask: effect?.shapeMask != null,
+      // Follows a moving object: the track moves the effect's centre.
+      onTrack: canTrackEffect(effect?.type)
+          ? () => trackEffectCenter(context, item.id, item: item)
+          : null,
+      hasTrack: effect?.centerPath != null,
+      trackSemanticLabel:
+          context.l10n.videoEditorTrackEffectButtonSemanticLabel,
       onDone: () => TimelineOverlayControls._deselect(context),
     );
   }
@@ -664,6 +723,49 @@ class _EffectOverlayControls extends StatelessWidget {
     TimelineOverlayControls._deselect(context);
   }
 
+  /// Opens the fade sheet of the effect. A confirmed change becomes one undo
+  /// step.
+  Future<void> _fadeEffect({required BuildContext context}) async {
+    final editor = VideoEditorScope.of(context).editor;
+    if (editor == null) return;
+
+    final effect = editor.stateManager.videoEffectEntries
+        .where((e) => e.id == item.id)
+        .firstOrNull;
+    if (effect == null) return;
+
+    // Fades kept from before a trim can outlast the effect; the sheet opens
+    // on the shorter ones the effect plays with.
+    final shown = effectFadesWithin(
+      item.duration,
+      fadeIn: effect.fadeIn,
+      fadeOut: effect.fadeOut,
+    );
+    final result = await VineBottomSheet.show<FadeSelection>(
+      context: context,
+      expanded: false,
+      scrollable: false,
+      isScrollControlled: true,
+      body: VideoEditorFadeSheet(
+        length: item.duration,
+        initialFadeIn: shown.fadeIn,
+        initialFadeOut: shown.fadeOut,
+      ),
+    );
+    if (result == null || !context.mounted) return;
+
+    // Re-read the effects after the async gap: an undo may have changed them
+    // while the sheet was open.
+    final effects = editor.stateManager.videoEffectEntries;
+    final index = effects.indexWhere((e) => e.id == item.id);
+    if (index < 0) return;
+    effects[index] = effects[index].withFades(
+      fadeIn: result.fadeIn,
+      fadeOut: result.fadeOut,
+    );
+    editor.setVideoEffectEntries(effects);
+  }
+
   void _duplicateEffect({required BuildContext context}) {
     final editor = VideoEditorScope.of(context).editor;
     if (editor == null) return;
@@ -671,9 +773,10 @@ class _EffectOverlayControls extends StatelessWidget {
     final effects = editor.stateManager.videoEffectEntries;
     final index = effects.indexWhere((e) => e.id == item.id);
     if (index < 0) return;
-    // The copy would lie on top of the original and flash along with it.
-    if (effects[index].type.isFlashing) {
-      showFlashingEffectNotDuplicatedSnackBar(context);
+    // The copy would lie on top of the original and read the same earlier
+    // frames, which only one effect may.
+    if (effects[index].type.exclusiveGroup case final group?) {
+      showExclusiveEffectNotDuplicatedSnackBar(context, group);
       return;
     }
 
@@ -697,14 +800,20 @@ class _EffectOverlayControls extends StatelessWidget {
     if (index < 0) return;
 
     final effect = effects[index];
+    // The fade in stays with the head and the fade out with the tail: the cut
+    // itself is a new edge, which starts and ends at full strength.
     final second = effect
         .withId(_copyId(item.id))
-        .retimed(startTime: splitAt, endTime: item.endTime);
+        .retimed(
+          startTime: splitAt,
+          endTime: item.endTime,
+          keepsMaskOnFrames: true,
+        )
+        .withFades(fadeIn: Duration.zero, fadeOut: effect.fadeOut);
 
-    effects[index] = effect.retimed(
-      startTime: item.startTime,
-      endTime: splitAt,
-    );
+    effects[index] = effect
+        .retimed(startTime: item.startTime, endTime: splitAt)
+        .withFades(fadeIn: effect.fadeIn, fadeOut: Duration.zero);
     effects.insert(index + 1, second);
     editor.setVideoEffectEntries(effects);
     context.read<TimelineOverlayBloc>().add(
@@ -854,9 +963,23 @@ class _SoundOverlayControls extends StatelessWidget {
         track?.ducksUnderVoiceOver ?? false,
       );
     });
+    final track = context.select(
+      (TimelineOverlayBloc bloc) => bloc.state.audioTracks
+          .where((track) => track.id == item.id)
+          .firstOrNull,
+    );
+    final fitOffer = context.select(
+      (ClipEditorBloc bloc) => track == null
+          ? SoundFitOffer.none
+          : bloc.state.soundFitOfferFor(track),
+    );
     return VideoEditorTimelineControls(
       onDelete: () => _removeSound(context: context),
       onEdit: () => _editSound(context: context),
+      onFitClips: track == null || fitOffer == SoundFitOffer.none
+          ? null
+          : () => toggleClipsSoundFit(context, track),
+      isFitClipsLocked: fitOffer == SoundFitOffer.locked,
       onFade: () => _fadeSound(context: context),
       hasFade: item.hasFade,
       // A voice-over is what the other sounds duck under, never one of them.
@@ -884,6 +1007,7 @@ class _SoundOverlayControls extends StatelessWidget {
     final tracks = editor.stateManager.audioTracks;
     final sound = tracks.where((t) => t.id == item.id).firstOrNull;
     if (sound == null) return;
+    final maxDuration = context.read<ClipEditorBloc>().state.maxOutputDuration;
 
     final timingResult = await Navigator.of(context).push<AudioTimingResult>(
       PageRouteBuilder(
@@ -892,7 +1016,10 @@ class _SoundOverlayControls extends StatelessWidget {
         barrierColor: VineTheme.transparent,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
-        pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(sound: sound),
+        pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
+          sound: sound,
+          maxDuration: maxDuration,
+        ),
       ),
     );
     if (timingResult == null || !context.mounted) return;
@@ -923,13 +1050,13 @@ class _SoundOverlayControls extends StatelessWidget {
         .firstOrNull;
     if (sound == null) return;
 
-    final result = await VineBottomSheet.show<AudioFadeSelection>(
+    final result = await VineBottomSheet.show<FadeSelection>(
       context: context,
       expanded: false,
       scrollable: false,
       isScrollControlled: true,
-      body: VideoEditorAudioFadeSheet(
-        soundLength: item.duration,
+      body: VideoEditorFadeSheet(
+        length: item.duration,
         initialFadeIn: sound.fadeInDuration,
         initialFadeOut: sound.fadeOutDuration,
       ),

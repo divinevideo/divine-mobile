@@ -17,6 +17,8 @@ import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/music_mode_preference_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/scroll.dart';
+
 class _MockAudioSharingPreferenceService extends Mock
     implements AudioSharingPreferenceService {}
 
@@ -117,6 +119,12 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
+      // The list is lazy and the toggle sits below the fold.
+      await tester.scrollUntilVisible(
+        musicModeTile(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(musicModeTile(), findsOneWidget);
       expect(
         find.text(l10n.contentPreferencesMusicModeSubtitle),
@@ -135,6 +143,12 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
+      // The list is lazy and the toggle sits below the fold.
+      await tester.scrollUntilVisible(
+        musicModeTile(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(musicModeTile(), findsOneWidget);
 
       await disposeTree(tester);
@@ -160,6 +174,11 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        musicModeTile(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       final tile = tester.widget<DivineSwitchTile>(musicModeTile());
       expect(tile.value, isTrue);
 
@@ -172,6 +191,12 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
+      await scrollUntilTappable(
+        tester,
+        musicModeTile(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(musicModeTile());
       await tester.pumpAndSettle();
 

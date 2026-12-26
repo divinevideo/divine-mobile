@@ -83,6 +83,7 @@ void main() {
         'surface': (c) => c.surface,
         'surfaceContainer': (c) => c.surfaceContainer,
         'surfaceContainerHigh': (c) => c.surfaceContainerHigh,
+        'groupedCard': (c) => c.groupedCard,
         'containerLow': (c) => c.containerLow,
         'primaryContainer': (c) => c.primaryContainer,
         'nav': (c) => c.nav,
@@ -115,6 +116,10 @@ void main() {
         'inverseOnSurface': (c) => c.inverseOnSurface,
         'mediaChrome': (c) => c.mediaChrome,
         'mediaChromeForeground': (c) => c.mediaChromeForeground,
+        'onContrastButton': (c) => c.onContrastButton,
+        'outlineButtonSurface': (c) => c.outlineButtonSurface,
+        'onOutlineButtonSurface': (c) => c.onOutlineButtonSurface,
+        'outlineButtonBorder': (c) => c.outlineButtonBorder,
       };
 
       // Accent chips are pairs, not flat colors, so they cannot live in
@@ -137,6 +142,7 @@ void main() {
         surface: color,
         surfaceContainer: color,
         surfaceContainerHigh: color,
+        groupedCard: color,
         containerLow: color,
         primaryContainer: color,
         nav: color,
@@ -176,6 +182,10 @@ void main() {
         inverseOnSurface: color,
         mediaChrome: color,
         mediaChromeForeground: color,
+        onContrastButton: color,
+        outlineButtonSurface: color,
+        onOutlineButtonSurface: color,
+        outlineButtonBorder: color,
       );
 
       test('copyWith replaces each semantic color', () {
@@ -185,6 +195,7 @@ void main() {
           surface: const Color(0xFF000003),
           surfaceContainer: const Color(0xFF000004),
           surfaceContainerHigh: const Color(0xFF000005),
+          groupedCard: const Color(0xFF000012),
           containerLow: const Color(0xFF000011),
           nav: const Color(0xFF000006),
           iconButton: const Color(0xFF000007),
@@ -218,6 +229,10 @@ void main() {
           inverseOnSurface: const Color(0xFF000019),
           mediaChrome: const Color(0xFF00000F),
           mediaChromeForeground: const Color(0xFF000010),
+          onContrastButton: const Color(0xFF000025),
+          outlineButtonSurface: const Color(0xFF000027),
+          onOutlineButtonSurface: const Color(0xFF000028),
+          outlineButtonBorder: const Color(0xFF000029),
         );
 
         expect(copied.background, const Color(0xFF000001));
@@ -225,6 +240,7 @@ void main() {
         expect(copied.surface, const Color(0xFF000003));
         expect(copied.surfaceContainer, const Color(0xFF000004));
         expect(copied.surfaceContainerHigh, const Color(0xFF000005));
+        expect(copied.groupedCard, const Color(0xFF000012));
         expect(copied.containerLow, const Color(0xFF000011));
         expect(copied.nav, const Color(0xFF000006));
         expect(copied.iconButton, const Color(0xFF000007));
@@ -261,6 +277,10 @@ void main() {
         expect(copied.inverseOnSurface, const Color(0xFF000019));
         expect(copied.mediaChrome, const Color(0xFF00000F));
         expect(copied.mediaChromeForeground, const Color(0xFF000010));
+        expect(copied.onContrastButton, const Color(0xFF000025));
+        expect(copied.outlineButtonSurface, const Color(0xFF000027));
+        expect(copied.onOutlineButtonSurface, const Color(0xFF000028));
+        expect(copied.outlineButtonBorder, const Color(0xFF000029));
       });
 
       test(
@@ -337,6 +357,7 @@ void main() {
             surfaceContainerHigh: token == 'surfaceContainerHigh'
                 ? Colors.white
                 : null,
+            groupedCard: token == 'groupedCard' ? Colors.white : null,
             containerLow: token == 'containerLow' ? Colors.white : null,
             primaryContainer: token == 'primaryContainer' ? Colors.white : null,
             nav: token == 'nav' ? Colors.white : null,
@@ -371,6 +392,16 @@ void main() {
             inverseOnSurface: token == 'inverseOnSurface' ? Colors.white : null,
             mediaChrome: token == 'mediaChrome' ? Colors.white : null,
             mediaChromeForeground: token == 'mediaChromeForeground'
+                ? Colors.white
+                : null,
+            onContrastButton: token == 'onContrastButton' ? Colors.white : null,
+            outlineButtonSurface: token == 'outlineButtonSurface'
+                ? Colors.white
+                : null,
+            onOutlineButtonSurface: token == 'onOutlineButtonSurface'
+                ? Colors.white
+                : null,
+            outlineButtonBorder: token == 'outlineButtonBorder'
                 ? Colors.white
                 : null,
           );
@@ -651,6 +682,56 @@ void main() {
         expect(style.color, isNull);
       });
 
+      test(
+        'uses bundled font families directly when useBundledFonts is true',
+        () {
+          final previous = VineTheme.useBundledFonts;
+          VineTheme.useBundledFonts = true;
+          addTearDown(() => VineTheme.useBundledFonts = previous);
+
+          expect(
+            VineTheme.displayLargeFont().fontFamily,
+            VineTheme.fontFamilyBricolage,
+          );
+          expect(
+            VineTheme.tabTextStyle().fontFamily,
+            VineTheme.fontFamilyBricolage,
+          );
+          expect(
+            VineTheme.bodyLargeFont().fontFamily,
+            VineTheme.fontFamilyInter,
+          );
+          expect(
+            VineTheme.labelLargeFont().fontFamily,
+            VineTheme.fontFamilyInter,
+          );
+          expect(
+            VineTheme.captionPillFont().fontFamily,
+            VineTheme.fontFamilyChivoMono,
+          );
+          expect(
+            VineTheme.codeFont().fontFamily,
+            VineTheme.fontFamilyChivoMono,
+          );
+        },
+      );
+
+      testWidgets('bundled styles keep the google_fonts metrics', (
+        tester,
+      ) async {
+        final previous = VineTheme.useBundledFonts;
+        addTearDown(() => VineTheme.useBundledFonts = previous);
+
+        for (final (name, font) in _fontHelpers) {
+          VineTheme.useBundledFonts = false;
+          final remote = font(color: VineTheme.vineGreen);
+          VineTheme.useBundledFonts = true;
+          final bundled = font(color: VineTheme.vineGreen);
+
+          expect(_metrics(bundled), equals(_metrics(remote)), reason: name);
+        }
+      });
+
       testWidgets('captionPillFont accepts a color override', (tester) async {
         final style = VineTheme.captionPillFont(color: VineTheme.vineGreen);
         expect(style.color, VineTheme.vineGreen);
@@ -674,6 +755,14 @@ void main() {
         final style = VineTheme.labelSmallFont();
         expect(style.fontSize, 11);
         expect(style.fontWeight, FontWeight.w600);
+      });
+
+      testWidgets('labelTinyFont returns correct style', (tester) async {
+        final style = VineTheme.labelTinyFont();
+        expect(style.fontSize, 10);
+        expect(style.fontWeight, FontWeight.w600);
+        expect(style.height, 16 / 10);
+        expect(style.letterSpacing, 0);
       });
     });
 
@@ -806,3 +895,39 @@ void main() {
     });
   });
 }
+
+/// Every public [VineTheme] typography helper.
+final _fontHelpers = <(String, TextStyle Function({Color? color}))>[
+  ('displayLargeFont', VineTheme.displayLargeFont),
+  ('displayMediumFont', VineTheme.displayMediumFont),
+  ('displaySmallFont', VineTheme.displaySmallFont),
+  ('headlineLargeFont', VineTheme.headlineLargeFont),
+  ('headlineMediumFont', VineTheme.headlineMediumFont),
+  ('headlineSmallFont', VineTheme.headlineSmallFont),
+  ('titleLargeFont', VineTheme.titleLargeFont),
+  ('statNumberFont', VineTheme.statNumberFont),
+  ('titleMediumFont', VineTheme.titleMediumFont),
+  ('titleSmallFont', VineTheme.titleSmallFont),
+  ('titleTinyFont', VineTheme.titleTinyFont),
+  ('bodyLargeFont', VineTheme.bodyLargeFont),
+  ('bodyMediumFont', VineTheme.bodyMediumFont),
+  ('bodySmallFont', VineTheme.bodySmallFont),
+  ('bodyTinyFont', VineTheme.bodyTinyFont),
+  ('labelLargeFont', VineTheme.labelLargeFont),
+  ('labelMediumFont', VineTheme.labelMediumFont),
+  ('labelSmallFont', VineTheme.labelSmallFont),
+  ('labelTinyFont', VineTheme.labelTinyFont),
+  ('captionPillFont', VineTheme.captionPillFont),
+  ('codeFont', VineTheme.codeFont),
+  ('tabTextStyle', VineTheme.tabTextStyle),
+];
+
+/// What a style renders with, apart from its font family.
+List<Object?> _metrics(TextStyle style) => [
+  style.fontSize,
+  style.fontWeight,
+  style.height,
+  style.letterSpacing,
+  style.fontFeatures,
+  style.color,
+];

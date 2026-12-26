@@ -1,11 +1,9 @@
 // ABOUTME: Validates all app_router.dart routes have corresponding parseRoute cases
 // ABOUTME: Prevents route definition/parsing drift that caused the relay-settings bug
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/notifications/view/notifications_page.dart';
-import 'package:openvine/providers/active_video_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/apps/apps_directory_screen.dart';
@@ -39,21 +37,6 @@ import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 
 void main() {
-  group('activeVideoIdProvider', () {
-    test('crossposting route is nonvideo for activeVideoIdProvider', () {
-      final route = parseRoute(CrosspostingSettingsScreen.path);
-      final container = ProviderContainer(
-        overrides: [
-          pageContextProvider.overrideWithValue(AsyncValue.data(route)),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      expect(route.type, RouteType.crosspostingSettings);
-      expect(container.read(activeVideoIdProvider), isNull);
-    });
-  });
-
   group('Route Coverage Validation', () {
     group('Settings routes parse to their own RouteTypes', () {
       // Each settings sub-route has its own RouteType to prevent
@@ -400,6 +383,16 @@ void main() {
       test('/video without id redirects to home', () {
         final context = parseRoute('/video');
         expect(context.type, RouteType.home);
+      });
+    });
+
+    group('Invite friends route', () {
+      // Unrecognized paths fall back to Home, which tab history records as a
+      // Home visit, so the invite page needs its own non-tab type.
+      test('${RoutePaths.inviteFriends} parses to its own type and back', () {
+        final context = parseRoute(RoutePaths.inviteFriends);
+        expect(context.type, RouteType.inviteFriends);
+        expect(buildRoute(context), RoutePaths.inviteFriends);
       });
     });
 

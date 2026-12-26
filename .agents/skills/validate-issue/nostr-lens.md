@@ -107,7 +107,7 @@ Three rules before any command:
 | Build a wrap the way Divine does | `nak event -k 14 -c hi -p <B> \| nak gift wrap -p <B> --use-our-identity-key --use-their-identity-key` with the sender's `NOSTR_SECRET_KEY` exported (the flags stop a draft-NIP decoupled key from being used; `-p` is the recipient's public key, not a secret) |
 | Decode / build identifiers | `nak decode <npub\|nevent\|naddr>` / `nak encode …` |
 | NIP-98 request, Blossom, remote signer | `nak curl`, `nak blossom`, `nak bunker` |
-| A relay you control | `nak serve --port <p> [--auth] [--eager-auth] [--events seed.jsonl] </dev/null` (in memory; prints `relay running at ws://localhost:<p>`) |
+| A relay you control | `nak serve --port <p> [--auth] [--eager-auth] [--events seed.jsonl] </dev/null` (in memory; prints `relay running at ws://localhost:<p>`). It answers NIP-45 COUNT, but on 0.22.3 (2026-11-22) a filter with `#e` or `#E` counted 0 where the same events counted correctly by `#A`: seed and count by a tag it handles, and check the count against a REQ |
 
 Against a slow relay use one long-lived connection, not a process per query.
 Parallel one-shot processes return silent partial sets, and sequential ones
@@ -137,7 +137,7 @@ naming the first one that lacks it.
 |---|---|
 | Relay REQ | §3, one relay per call |
 | funnelcake REST | `curl -s -w '\nHTTP %{http_code}\n' "$API/api/videos?limit=1"`, where `API` is `apiBaseUrl` in `mobile/lib/models/environment_config.dart` (production: `https://api.divine.video`). The paths and parameters the app sends are in `mobile/packages/funnelcake_api_client/lib/src/funnelcake_api_client.dart` (for example `/api/users/<pubkey hex>/videos`). A public GET is a read-only production read; keep the status code beside the body, as with `nak` |
-| Local cache | The Drift file is `{appSupport}/openvine/database/divine_db.db` (`connection_native.dart`). It may be encrypted at rest (SQLite3MultipleCiphers, `mobile/docs/sqlcipher_at_rest_plan.md`), and then `sqlite3` on a copy of the file cannot open it: query the DAO in the running app with `evaluate` (flutter lens §4). Hive boxes and `cache_sync` entries the same way |
+| Local cache | The Drift file is whatever `getSharedDatabasePath()` returns (`connection_native.dart`): `{appSupport}/openvine/database/divine_db.db`, or one level above `{appSupport}` on a Mac that replaced the iPad app. It may be encrypted at rest (SQLite3MultipleCiphers, `mobile/docs/sqlcipher_at_rest_plan.md`), and then `sqlite3` on a copy of the file cannot open it: query the DAO in the running app with `evaluate` (flutter lens §4). Hive boxes and `cache_sync` entries the same way |
 | Bloc state | `evaluate` `bloc.state` (flutter lens §4) |
 
 ## 5. Failure classes
@@ -195,15 +195,17 @@ production.
 
   To put the app behind it, the environment decides how. In every non-production environment the app accepts only relays on the environment's own host (`lib/services/nostr_service_factory.dart`), so under STAGING it takes `relay.staging.divine.video` and nothing else: a loopback proxy cannot be added there. Under `DEFAULT_ENV=LOCAL` the host is `localhost`, the default relay is `ws://localhost:47777` and the REST API shares that port (`mobile/lib/models/environment_config.dart`):
 
-  - **No local stack.** Run the proxy with `--listen 47777` and any `--upstream`, for example `wss://relay.staging.divine.video`. The app's own default relay now goes through it, and nothing needs adding in the settings. Plain HTTP to that port is forwarded too, so REST reads work.
+  - **No local stack.** Start `nak serve --port 47778 </dev/null`, then run the proxy with `--listen 47777 --upstream ws://localhost:47778`. The LOCAL default relay goes through the proxy. The proxy also forwards HTTP to the upstream, so Funnelcake REST reads require an upstream that serves those endpoints. Use the local stack when the reproduction needs Funnelcake REST.
   - **With the local stack** (`mise run local_up` from `mobile/`; for the iOS simulator export `BLOSSOM_PUBLIC_URL=http://localhost:43003` first, per `AGENTS.md`): `--upstream ws://localhost:47777` (`localRelayPort`), the proxy on 47801, and add `ws://localhost:47801` in the app's relay settings. This route has not been run.
 
-  **Run with the app** on 2026-11-02: iOS 27.0 simulator, debug, the first route above, staging relay upstream.
+  **Run with the app** on 2026-11-02: iOS 27.0 simulator, debug, `DEFAULT_ENV=LOCAL`, proxy on port 47777 with the staging relay as upstream.
 
   - A signed-out app opens no relay WebSocket (every protected route redirects to the welcome screen, and the log says `relays: 0`). Account creation was not tried, because it writes. A session without a real account: import a throwaway key with `c.read(authServiceProvider).importFromHex(…)` through `evaluate`, post-frame, the expression read from a 0600 file on stdin and never in argv, and grep the run's logs for the key afterwards (0).
   - **Signing in writes on its own**: five kind 3083 and one kind 10002 event in the first seconds, then a kind 22236 about every 15 s. Run with `--reject-event <prefix> --reject-event-count 100000` as a write guard and compare `rejected-with-OK-false` with what the app tried. The app logged the refusals as `OK accepted=false (reason=rate-limited)`.
   - Plain HTTP through the proxy carries the method, path, query and `Accept` header only, no body and no `Authorization`: the `…/bulk` lookups answered 415 and authenticated endpoints 401, so REST writes cannot pass, and some REST on screen is partial.
   - The app's relay log keeps three lines a minute per relay, site and level (`RelayDiagnosticsAdapter`), then prints `Further requestSettlement warning diagnostics suppressed until …`, so a burst of refusals leaves at most three lines. Count frames at the proxy.
+
+  These rows were measured before #11603, which turned the 90 s idle drop off by default and gave native sockets a 30 s WebSocket ping instead. With the default config a native app no longer logs `Connection idle for …, forcing disconnect`, and a close now logs its code and reason; a missed pong appears as `Stream closed with code 1001 and no reason`.
 
   | Fault | What the app did |
   |---|---|
@@ -211,7 +213,7 @@ production.
   | `--close-after 8` (close frame 4000) | the same path, reconnected about 2 s later |
   | `--never-eose` (events flow, no EOSE) | after 10 s `Full-settlement request … ended inconclusively`; 5 s later `Relay sent no response during the settlement window; reconnecting`; the 10 REQs re-sent |
   | `--stall-after 6`, REQs outstanding | the same settlement-window reconnect within about 5 s of the stall; the next connection settled normally |
-  | `--stall-after-ms 60000`, nothing outstanding (idle), the connection that carries the traffic | for two minutes the app's 7 kind 22236 EVENTs (its periodic one) and 37 relay frames were swallowed, and I found no app log line about them. Then `Connection idle for 119s (timeout: 90s), forcing disconnect`, `Reconnecting in 2s (attempt 1/4)`, and the new connection reached the proxy 2.1 s later (an earlier run, proxy restarted under a live app: idle 92 s, then `Re-issuing 11 saved relay requests`). `WebSocketConnectionManager` checks every 30 s (`heartbeatInterval`) for 90 s without a *received* frame (`idleTimeout`), so detection lands 90 to 120 s after the last inbound frame, whatever the app sends. None of the swallowed EVENTs was sent again after the reconnect (each id appears once at the proxy, in two runs) |
+  | `--stall-after-ms 60000`, nothing outstanding (idle), the connection that carries the traffic | for two minutes the app's 7 kind 22236 EVENTs (its periodic one) and 37 relay frames were swallowed, and I found no app log line about them. Then `Connection idle for 119s (timeout: 90s), forcing disconnect`, `Reconnecting in 2s (attempt 1/4)`, and the new connection reached the proxy 2.1 s later (an earlier run, proxy restarted under a live app: idle 92 s, then `Re-issuing 11 saved relay requests`). Before #11603, `WebSocketConnectionManager` checked every 30 s (`heartbeatInterval`) for 90 s without a *received* frame (`idleTimeout`), so detection landed 90 to 120 s after the last inbound frame, whatever the app sent; that check is now off unless a caller sets `idleTimeout`. None of the swallowed EVENTs was sent again after the reconnect (each id appears once at the proxy, in two runs) |
   | `--close-req auth-required`, 6 REQs, no AUTH challenge first | none re-sent in 45 s; one `Relay closed request … (reason=auth-required)` line. A real relay sends the challenge first, which this fault does not |
 
   Not run with the app: `--drop-ok`, `--drop-event` and `--duplicate-event` (they need an app write to get through, which the guard prevents). Nothing was run on an iPhone.
@@ -235,10 +237,11 @@ production.
   | `--duplicate-event N` | the relay delivering an EVENT twice: client-side dedup |
   | `--close-req auth-required` | a refused REQ (`CLOSED`), for the first `--close-req-count` requests |
   | `--delay-eose-ms MS`, `--never-eose` | a slow relay, and a REQ that never terminates |
+  | `--notice-count` | a relay without NIP-45: every COUNT is answered with `["NOTICE","ERROR: bad msg: unknown cmd"]`, as strfry before 1.1 does, and not forwarded. The NOTICE names no subscription (#9009) |
   | `--hold-retraction-eose` | a vote read that finishes while the read of those votes' retractions (kind 5) does not: only the comments that have votes come back unknown |
   | `--refuse-connects N` | the first N WebSocket handshakes fail (HTTP 503), then recover. The NIP-11 fetch is forwarded and not counted, so a client that reads NIP-11 first still meets the refusal |
   | `--close-after N` | the connection closed with a close frame (code 4000) after N relay frames, for the first connection (`--close-after-count`): the reconnect path |
-  | `--stall-after N` | a half-open connection: socket open, nothing delivered either way after N relay frames, a close from the relay included |
+  | `--stall-after N` | a half-open connection: socket open, nothing delivered either way after N relay frames, a close from the relay included. The proxy accepts the app with `WebSocketTransformer.upgrade`, which still answers the app's WebSocket pings during a stall, so neither stall flag looks like a dead network to the native ping |
   | `--stall-after-ms MS` | the same, MS after the connection opens. It is the way to stall an idle connection: an idle app receives no frames for `--stall-after` to count. `--stall-after-count K` counts the first K connections, **the short probe connections the app opens at launch included**: on a cold start connections 1, 2 and 4 each lived 1 to 4 s and connection 3 carried all the traffic, so a stall aimed at connection 1 stalled nothing (the first run of this check logged a stall for a socket that was already closed, which is why the proxy now cancels the timer). Use `--stall-after-count 3` on a cold start, or restart the proxy under a running app, which reconnects on one connection |
   | `--delay-ms MS` | latency on every relay frame |
 

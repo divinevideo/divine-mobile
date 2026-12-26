@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:bookmarks_repository/bookmarks_repository.dart';
+import 'package:cache_sync/cache_sync.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,16 +14,128 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/profile_saved_videos/profile_saved_videos_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockProfileSavedVideosBloc
     extends MockBloc<ProfileSavedVideosEvent, ProfileSavedVideosState>
     implements ProfileSavedVideosBloc {}
 
+class _MockBookmarksRepository extends Mock implements BookmarksRepository {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+/// Records which snapshot keys the screen's bloc reads; stores nothing.
+class _RecordingCacheDao implements CacheDao {
+  final List<String> readKeys = [];
+
+  @override
+  Future<CacheEntry?> readEntry(String key) async {
+    readKeys.add(key);
+    return null;
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async {}
+
+  @override
+  Future<void> delete(String key) async {}
+
+  @override
+  Future<void> deletePrefix(String prefix) async {}
+
+  @override
+  Future<int> totalPayloadBytes() async => 0;
+
+  @override
+  Future<void> evictOldest(int bytesToFree) async {}
+}
+
 void main() {
+  group(SavedVideosScreen, () {
+    final viewer = testPubkeyFromSeed(1);
+
+    late _RecordingCacheDao cacheDao;
+    late _MockBookmarksRepository bookmarksRepository;
+    late _MockVideosRepository videosRepository;
+
+    setUp(() async {
+      cacheDao = _RecordingCacheDao();
+      await CacheSync.init(dao: cacheDao);
+      bookmarksRepository = _MockBookmarksRepository();
+      when(
+        bookmarksRepository.syncGlobalBookmarks,
+      ).thenAnswer((_) async => true);
+      when(
+        bookmarksRepository.watchBookmarkedVideoReferences,
+      ).thenAnswer((_) => const Stream<List<String>>.empty());
+      when(
+        () => bookmarksRepository.bookmarkedVideoReferences,
+      ).thenReturn(const []);
+      when(
+        () => bookmarksRepository.hasUnreadablePrivateItems,
+      ).thenReturn(false);
+      videosRepository = _MockVideosRepository();
+      when(
+        () => videosRepository.removedVideoIds,
+      ).thenAnswer((_) => const Stream<String>.empty());
+    });
+
+    /// The client's key cache is `''` from client creation until its key
+    /// refresh; the session already knows who is signed in.
+    Future<void> pumpScreen(
+      WidgetTester tester, {
+      required NostrSessionReadiness session,
+    }) async {
+      final nostr = createMockNostrService();
+      when(() => nostr.publicKey).thenReturn('');
+      await tester.pumpWidget(
+        testMaterialApp(
+          mockNostrService: nostr,
+          nostrSession: session,
+          additionalOverrides: [
+            bookmarksRepositoryProvider.overrideWithValue(bookmarksRepository),
+            videosRepositoryProvider.overrideWithValue(videosRepository),
+          ],
+          home: const SavedVideosScreen(),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('reads the bookmark snapshot cached for the session owner '
+        'while the client key cache is still empty', (tester) async {
+      await pumpScreen(
+        tester,
+        session: NostrSessionReadiness.identityKnown(pubkey: viewer),
+      );
+
+      expect(cacheDao.readKeys, contains('$viewer:profile_saved_videos_v4'));
+      expect(cacheDao.readKeys, isNot(contains(':profile_saved_videos_v4')));
+    });
+
+    testWidgets('reads no bookmark snapshot while nobody is signed in', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        session: const NostrSessionReadiness.signedOut(),
+      );
+
+      expect(cacheDao.readKeys, isEmpty);
+    });
+  });
+
   group(SavedVideosView, () {
     late _MockProfileSavedVideosBloc mockBloc;
 

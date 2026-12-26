@@ -34,6 +34,7 @@ import 'package:riverpod/misc.dart' show Override;
 
 import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockFeedTopCommentCubit extends MockCubit<FeedTopCommentState>
     implements FeedTopCommentCubit {}
@@ -128,6 +129,7 @@ void main() {
       TextScaler textScaler = TextScaler.noScaling,
       double topInset = 0,
       Locale? locale,
+      EdgeInsets? contentInsets,
       List<Override> extraOverrides = const [],
     }) => ProviderScope(
       overrides: [
@@ -150,7 +152,10 @@ void main() {
           child: Scaffold(
             body: BlocProvider<FeedTopCommentCubit>.value(
               value: cubit,
-              child: FeedReactionsOverlay(video: _video),
+              child: FeedReactionsOverlay(
+                video: _video,
+                contentInsets: contentInsets,
+              ),
             ),
           ),
         ),
@@ -388,11 +393,109 @@ void main() {
         );
       });
 
+      group('with content insets, as on the desktop stage', () {
+        // A video inset in a stage wider and taller than it.
+        const insets = EdgeInsets.fromLTRB(200, 120, 180, 90);
+
+        final solidScrim = find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == FeedReactionsOverlayLayout.scrim,
+        );
+        final fadingScrim = find.byWidgetPredicate((w) {
+          if (w is! DecoratedBox || w.decoration is! BoxDecoration) {
+            return false;
+          }
+          final gradient = (w.decoration as BoxDecoration).gradient;
+          return gradient is LinearGradient &&
+              gradient.colors.first == FeedReactionsOverlayLayout.scrim &&
+              gradient.colors.last == VineTheme.transparent;
+        });
+
+        testWidgets('the scrim covers the whole overlay, not only the part '
+            'inside the insets', (tester) async {
+          when(() => cubit.state).thenReturn(_visibleState);
+          await tester.pumpWidget(buildSubject(contentInsets: insets));
+          await tester.pump();
+
+          final overlay = tester.getRect(find.byType(FeedReactionsOverlay));
+          final solid = tester.getRect(solidScrim);
+          final fade = tester.getRect(fadingScrim);
+          expect(solid.top, equals(overlay.top));
+          expect(solid.left, equals(overlay.left));
+          expect(solid.right, equals(overlay.right));
+          expect(fade.top, equals(solid.bottom));
+          expect(fade.left, equals(overlay.left));
+          expect(fade.right, equals(overlay.right));
+          expect(fade.bottom, equals(overlay.bottom));
+        });
+
+        testWidgets('the comment stands inside the insets, the scrim solid '
+            'down to just below its author', (tester) async {
+          when(() => cubit.state).thenReturn(_visibleState);
+          await tester.pumpWidget(buildSubject(contentInsets: insets));
+          await tester.pump();
+
+          final overlay = tester.getRect(find.byType(FeedReactionsOverlay));
+          final bubble = tester.getRect(
+            find.ancestor(
+              of: find.text(_topComment.content),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is DecoratedBox &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration as BoxDecoration).color ==
+                        FeedReactionsOverlayLayout.bubbleColor,
+              ),
+            ),
+          );
+          expect(bubble.left, equals(overlay.left + insets.left));
+          expect(bubble.top, equals(overlay.top + insets.top));
+          expect(
+            bubble.right,
+            lessThanOrEqualTo(overlay.right - insets.right),
+          );
+          expect(
+            tester.getRect(solidScrim).bottom,
+            moreOrLessEquals(
+              tester.getRect(find.byType(UserAvatar)).bottom +
+                  FeedReactionsOverlayLayout.solidBelowContent,
+              epsilon: 2,
+            ),
+          );
+        });
+
+        testWidgets('a long comment ends above the part of the overlay the '
+            'insets keep clear at the bottom', (tester) async {
+          when(() => cubit.state).thenReturn(
+            _visibleState.copyWith(
+              topComment: Comment(
+                id: _topComment.id,
+                content: List.filled(40, 'reaction').join(' '),
+                authorPubkey: _commenter,
+                createdAt: DateTime(2026, 10, 28),
+                rootEventId: _video.id,
+                rootAuthorPubkey: _creator,
+              ),
+            ),
+          );
+          const tall = EdgeInsets.fromLTRB(200, 120, 180, 250);
+          await tester.pumpWidget(buildSubject(contentInsets: tall));
+          await tester.pump();
+
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.getRect(find.byType(UserAvatar)).bottom,
+            lessThanOrEqualTo(
+              tester.getRect(find.byType(FeedReactionsOverlay)).bottom -
+                  tall.bottom,
+            ),
+          );
+        });
+      });
+
       testWidgets('a mention as the comments sheet does, by display name', (
         tester,
       ) async {
-        const mentionedHex =
-            '6666666666666666666666666666666666666666666666666666666666666666';
+        const mentionedHex = syntheticTestPubkey;
         final npub = NostrKeyUtils.encodePubKey(mentionedHex);
         when(() => cubit.state).thenReturn(
           _visibleState.copyWith(
@@ -564,8 +667,7 @@ void main() {
         tester,
       ) async {
         final handle = tester.ensureSemantics();
-        const mentionedHex =
-            '6666666666666666666666666666666666666666666666666666666666666666';
+        const mentionedHex = syntheticTestPubkey;
         final npub = NostrKeyUtils.encodePubKey(mentionedHex);
         final withMention = _visibleState.copyWith(
           topComment: Comment(
@@ -664,8 +766,7 @@ void main() {
         tester,
       ) async {
         final handle = tester.ensureSemantics();
-        const mentionedHex =
-            '6666666666666666666666666666666666666666666666666666666666666666';
+        const mentionedHex = syntheticTestPubkey;
         final npub = NostrKeyUtils.encodePubKey(mentionedHex);
         when(() => cubit.state).thenReturn(
           _visibleState.copyWith(
@@ -714,8 +815,7 @@ void main() {
         (tester) async {
           final handle = tester.ensureSemantics();
           try {
-            const mentioned =
-                '6666666666666666666666666666666666666666666666666666666666666666';
+            const mentioned = syntheticTestPubkey;
             final npub = NostrKeyUtils.encodePubKey(mentioned);
             final router = MockGoRouter();
             when(() => router.push<void>(any())).thenAnswer((_) async {});
@@ -830,7 +930,7 @@ void main() {
             hashtag.owner!.performAction(hashtag.id, SemanticsAction.tap);
             await tester.pump();
             verify(
-              () => router.push<Object?>(
+              () => router.push<void>(
                 const HashtagRouteData(tag: 'synthetic').location,
               ),
             ).called(1);

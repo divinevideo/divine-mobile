@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,12 +14,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio, AudioEvent;
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
@@ -38,8 +42,10 @@ import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interfac
 
 import '../../helpers/test_helpers.dart' show TestHelpers;
 import '../../mocks/mock_path_provider_platform.dart';
+import 'helpers/start_observing_recorder.dart';
 
-class _MockCameraService extends Mock implements CameraService {}
+class _MockCameraService extends Mock
+    implements CameraService, LowLightBoostControl, AudioInputSelection {}
 
 /// An operation-scoped trace handle that records its attributes and stop count.
 class _RecordingTrace implements PerformanceTrace {
@@ -154,14 +160,22 @@ class _ThrowingWakelockDisablePlatform extends WakelockPlusPlatformInterface {
 /// after the native session has already started.
 class _GatedWakelockPlatform extends WakelockPlusPlatformInterface {
   final Completer<void> enableGate = Completer<void>();
+  final Completer<void> enableRequested = Completer<void>();
+  bool isEnabled = false;
+  int completedEnables = 0;
 
   @override
   Future<void> toggle({required bool enable}) async {
-    if (enable) await enableGate.future;
+    if (enable) {
+      if (!enableRequested.isCompleted) enableRequested.complete();
+      await enableGate.future;
+      completedEnables++;
+    }
+    isEnabled = enable;
   }
 
   @override
-  Future<bool> get enabled async => false;
+  Future<bool> get enabled async => isEnabled;
 }
 
 class _MockProVideoEditor extends Mock
@@ -198,6 +212,7 @@ void main() {
     registerFallbackValue(DivineVideoQuality.fhd);
     registerFallbackValue(AppLifecycleState.resumed);
     registerFallbackValue(Offset.zero);
+    registerFallbackValue(const CameraPictureSettings());
     registerFallbackValue(EditorVideo.file('/fallback.mp4'));
     registerFallbackValue(model.AspectRatio.vertical);
     registerFallbackValue(
@@ -259,6 +274,12 @@ void main() {
       () => cameraService.availableVideoStabilizationModes,
     ).thenReturn(const [DivineVideoStabilizationMode.off]);
     when(() => cameraService.isVideoStabilizationSupported).thenReturn(false);
+    when(
+      () => cameraService.pictureSettings,
+    ).thenReturn(const CameraPictureSettings());
+    when(
+      () => cameraService.pictureCapabilities,
+    ).thenReturn(const CameraPictureCapabilities());
     when(() => cameraService.initializationError).thenReturn(null);
     when(() => cameraService.dispose()).thenAnswer((_) async {});
     when(
@@ -276,6 +297,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
 
+    when(() => clipManager.postsAsSeries).thenReturn(false);
     when(() => videoEditor.state).thenReturn(VideoEditorProviderState());
     when(
       () => videoEditor.resetForRecorderMode(
@@ -294,9 +316,11 @@ void main() {
     ReactionRecordingOwner? reactionRecordingOwner,
     ReadClipManager? readClipManager,
     RecordingStartedCallback? onRecordingStarted,
+    RemoteRecorderStatePublisher? publishRemoteRecorderState,
     CameraServiceFactory? cameraServiceFactory,
     bool liveChromaKeySupported = false,
     ReadVideoEditorState readVideoEditorState = VideoEditorProviderState.new,
+    Future<void> Function(String path)? recordPhotoProof,
   }) {
     return VideoRecorderBloc(
       readClipManager: readClipManager ?? () => clipManager,
@@ -307,9 +331,20 @@ void main() {
       cameraService: cameraServiceFactory == null ? cameraService : null,
       cameraServiceFactory: cameraServiceFactory ?? CameraService.create,
       onRecordingStarted: onRecordingStarted,
+      publishRemoteRecorderState: publishRemoteRecorderState,
       liveChromaKeySupported: liveChromaKeySupported,
+      recordPhotoProof: recordPhotoProof ?? (_) async {},
     );
   }
+
+  /// The recorder [buildBloc] builds, reporting when a start handler ends.
+  StartObservingRecorder buildStartObservingBloc() => StartObservingRecorder(
+    readClipManager: () => clipManager,
+    readVideoEditor: () => videoEditor,
+    readVideoEditorState: VideoEditorProviderState.new,
+    readSharedPreferences: () => prefs,
+    cameraService: cameraService,
+  );
 
   group(VideoRecorderBloc, () {
     test('initial state has all defaults zeroed', () {
@@ -322,6 +357,9 @@ void main() {
       expect(bloc.state.isStartingRecording, isFalse);
       expect(bloc.state.isStoppingRecording, isFalse);
       expect(bloc.state.zoomLevel, 1.0);
+      // The same as every camera sync sets, so the flash control does not
+      // animate a change nobody made when the recorder opens.
+      expect(bloc.state.flashMode, DivineFlashMode.off);
       expect(bloc.state.baseZoomLevel, 1.0);
       expect(bloc.state.snappedTo1x, isFalse);
     });
@@ -517,6 +555,114 @@ void main() {
         expect(bloc.state.zoomLevel, closeTo(1.0, 0.02));
       });
 
+      test(
+        'snaps to 1.0 when one pinch update jumps across the detent',
+        () async {
+          when(
+            () => cameraService.setZoomLevel(any()),
+          ).thenAnswer((inv) async => inv.positionalArguments.first as double);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.emit(const VideoRecorderBlocState(zoomLevel: 1.5));
+          bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+          await pumpEventQueue();
+          // 1.5 × 0.9 = 1.35, above the detent.
+          bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.9)));
+          await pumpEventQueue();
+          // 1.5 × 0.62 = 0.93: a fast pinch steps over the whole capture
+          // window in one pointer update and never lands inside it.
+          bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.62)));
+          await pumpEventQueue();
+
+          expect(bloc.state.snappedTo1x, isTrue);
+          expect(bloc.state.zoomLevel, equals(1.0));
+        },
+      );
+
+      test('keeps 1× locked while a slow pinch stays inside the detent '
+          'and releases it once the pinch leaves', () {
+        when(
+          () => cameraService.setZoomLevel(any()),
+        ).thenAnswer((inv) async => inv.positionalArguments.first as double);
+        fakeAsync((async) {
+          final bloc = buildBloc();
+
+          void pinchTo(double scale) {
+            bloc.add(
+              VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: scale)),
+            );
+            async.flushMicrotasks();
+          }
+
+          bloc.emit(const VideoRecorderBlocState(zoomLevel: 1.5));
+          bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+          async.flushMicrotasks();
+          pinchTo(0.72); // 1.08×
+          pinchTo(0.70); // 1.05×: engages the detent.
+          expect(bloc.state.zoomLevel, equals(1.0));
+
+          // The fingers creep on past the hold time but stay in the detent.
+          async.elapse(const Duration(milliseconds: 400));
+          pinchTo(0.69); // 1.035×
+          // Released, the well would sit at about 1.008×, under the 0.01×
+          // the recorder sends, so zoomLevel alone cannot show the lock.
+          expect(bloc.state.snappedTo1x, isTrue);
+          expect(bloc.state.zoomLevel, equals(1.0));
+
+          pinchTo(0.6); // 0.9×: out of the detent.
+          expect(bloc.state.snappedTo1x, isFalse);
+          expect(bloc.state.zoomLevel, lessThan(0.98));
+
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('sends 1× on engaging the detent while an older zoom request is '
+          'still in flight', () async {
+        final pending = <double, Completer<double?>>{};
+        when(() => cameraService.setZoomLevel(any())).thenAnswer((inv) {
+          final value = inv.positionalArguments.first as double;
+          return (pending[value] = Completer<double?>()).future;
+        });
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        // Applied zoom stays at the default 1× while 1.35× is pending.
+        bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 1.35)));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.93)));
+        await pumpEventQueue();
+
+        expect(bloc.state.snappedTo1x, isTrue);
+        expect(pending.keys, containsAll(<double>[1.35, 1.0]));
+
+        pending[1.35]!.complete(1.35);
+        pending[1.0]!.complete(1.0);
+        await pumpEventQueue();
+
+        expect(bloc.state.zoomLevel, equals(1.0));
+      });
+
+      test('does not snap a pinch that starts at 1× and leaves it', () async {
+        when(
+          () => cameraService.setZoomLevel(any()),
+        ).thenAnswer((inv) async => inv.positionalArguments.first as double);
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.7)));
+        await pumpEventQueue();
+
+        expect(bloc.state.snappedTo1x, isFalse);
+        expect(bloc.state.zoomLevel, closeTo(0.7, 0.01));
+      });
+
       test('maps zoom multiplicatively as base × pinch scale', () async {
         when(
           () => cameraService.setZoomLevel(any()),
@@ -670,8 +816,8 @@ void main() {
             () => cameraService.setFlashMode(any()),
           ).thenAnswer((_) async => true);
         },
-        build: () => buildBloc()
-          ..emit(const VideoRecorderBlocState(flashMode: DivineFlashMode.off)),
+        // Starts on off, the default.
+        build: buildBloc,
         act: (bloc) async {
           bloc.add(const VideoRecorderFlashToggled());
           await pumpEventQueue();
@@ -679,12 +825,11 @@ void main() {
           await pumpEventQueue();
           bloc.add(const VideoRecorderFlashToggled());
         },
-        // off → torch → auto → off. Third state asserts flashMode: off
-        // explicitly; second state uses the default (auto) implicitly.
         expect: () => [
           const VideoRecorderBlocState(flashMode: DivineFlashMode.torch),
+          const VideoRecorderBlocState(flashMode: DivineFlashMode.auto),
+          // Back to off, the default.
           const VideoRecorderBlocState(),
-          const VideoRecorderBlocState(flashMode: DivineFlashMode.off),
         ],
       );
 
@@ -706,8 +851,27 @@ void main() {
       late Completer<bool> switchGate;
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'raises then clears isSwitchingCamera and propagates the new '
-        'previewTextureId on a successful switch',
+        'remembers a successful Mac camera switch under the Mac lens key',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          when(() => cameraService.switchCamera())
+              .thenAnswer((_) async => true);
+          when(() => cameraService.currentLens)
+              .thenReturn(DivineCameraLens.back);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
+        verify: (_) {
+          verify(() => prefs.setString('camera_macos_last_used_lens', 'back'))
+              .called(1);
+          verifyNever(() => prefs.setString('camera_last_used_lens', any()));
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'raises then clears isSwitchingCamera and isFlippingCamera and '
+        'propagates the new previewTextureId on a successful switch',
         setUp: () {
           when(
             () => cameraService.switchCamera(),
@@ -717,19 +881,19 @@ void main() {
         build: buildBloc,
         act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
         expect: () => [
-          isA<VideoRecorderBlocState>().having(
-            (s) => s.isSwitchingCamera,
-            'isSwitchingCamera',
-            isTrue,
-          ),
+          isA<VideoRecorderBlocState>()
+              .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isTrue)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isTrue),
           isA<VideoRecorderBlocState>()
               .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isFalse)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isFalse)
               .having((s) => s.previewTextureId, 'previewTextureId', 42),
         ],
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'still clears isSwitchingCamera via the finally when the switch fails',
+        'still clears isSwitchingCamera and isFlippingCamera via the finally '
+        'when the switch fails',
         setUp: () {
           when(
             () => cameraService.switchCamera(),
@@ -738,16 +902,12 @@ void main() {
         build: buildBloc,
         act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
         expect: () => [
-          isA<VideoRecorderBlocState>().having(
-            (s) => s.isSwitchingCamera,
-            'isSwitchingCamera',
-            isTrue,
-          ),
-          isA<VideoRecorderBlocState>().having(
-            (s) => s.isSwitchingCamera,
-            'isSwitchingCamera',
-            isFalse,
-          ),
+          isA<VideoRecorderBlocState>()
+              .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isTrue)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isTrue),
+          isA<VideoRecorderBlocState>()
+              .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isFalse)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isFalse),
         ],
       );
 
@@ -1263,14 +1423,28 @@ void main() {
       );
     });
 
-    group('VideoRecorderShowLastClipOverlayToggled', () {
+    group('VideoRecorderGhostFrameModeSet', () {
       setUp(stubRecorderDefaults);
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'toggles showLastClipOverlay',
+        'sets the ghost frame mode',
         build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderGhostFrameModeSet(GhostFrameMode.loopStart),
+        ),
+        expect: () => const [
+          VideoRecorderBlocState(ghostFrameMode: GhostFrameMode.loopStart),
+        ],
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'turns the ghost off',
+        build: buildBloc,
+        seed: () => const VideoRecorderBlocState(
+          ghostFrameMode: GhostFrameMode.lastTake,
+        ),
         act: (bloc) =>
-            bloc.add(const VideoRecorderShowLastClipOverlayToggled()),
-        expect: () => const [VideoRecorderBlocState(showLastClipOverlay: true)],
+            bloc.add(const VideoRecorderGhostFrameModeSet(GhostFrameMode.off)),
+        expect: () => const [VideoRecorderBlocState()],
       );
     });
 
@@ -1438,6 +1612,22 @@ void main() {
           });
         },
       );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'shows no focus ring when the camera refuses the point',
+        setUp: () {
+          when(
+            () => cameraService.setFocusPoint(any()),
+          ).thenAnswer((_) async => false);
+        },
+        build: buildBloc,
+        act: (bloc) =>
+            bloc.add(const VideoRecorderFocusPointSet(Offset(0.5, 0.5))),
+        expect: () => const <VideoRecorderBlocState>[],
+        verify: (_) => verify(
+          () => cameraService.setFocusPoint(const Offset(0.5, 0.5)),
+        ).called(1),
+      );
     });
 
     group('VideoRecorderRecordingToggleRequested', () {
@@ -1477,9 +1667,15 @@ void main() {
       );
     });
 
-    group('sound playback source selection', () {
+    group('recording sound preparation', () {
       setUp(stubRecorderDefaults);
       late _MockAudioPlaybackService audioService;
+      final remoteSound = model.AudioEvent(
+        id: 'remote',
+        pubkey: 'abc',
+        createdAt: 0,
+        url: 'https://example.com/audio.mp3',
+      );
 
       setUp(() {
         audioService = _MockAudioPlaybackService();
@@ -1499,8 +1695,8 @@ void main() {
         ).thenAnswer((_) async => true);
       });
 
-      VideoRecorderBloc buildBlocWithSound(model.AudioEvent sound) {
-        return VideoRecorderBloc(
+      StartObservingRecorder buildBlocWithSound(model.AudioEvent sound) {
+        return StartObservingRecorder(
           readClipManager: () => clipManager,
           readVideoEditor: () => videoEditor,
           readVideoEditorState: () =>
@@ -1535,20 +1731,75 @@ void main() {
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'loads remote audio via loadAudio',
-        build: () => buildBlocWithSound(
-          model.AudioEvent(
-            id: 'remote',
-            pubkey: 'abc',
-            createdAt: 0,
-            url: 'https://example.com/audio.mp3',
-          ),
-        ),
+        build: () => buildBlocWithSound(remoteSound),
         act: (bloc) => bloc.add(const VideoRecorderRecordingStartRequested()),
         verify: (_) {
           verify(
             () => audioService.loadAudio('https://example.com/audio.mp3'),
           ).called(1);
           verifyNever(() => audioService.loadAudioFromFile(any()));
+        },
+      );
+
+      test(
+        'keeps the take canceled after returning during sound prep',
+        () async {
+          final loadStarted = Completer<void>();
+          final loadResult = Completer<Duration>();
+          when(() => audioService.loadAudio(any())).thenAnswer((_) {
+            loadStarted.complete();
+            return loadResult.future;
+          });
+          when(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(named: 'initialLens'),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
+            () => cameraService.setRemoteRecordControlEnabled(
+              enabled: any(named: 'enabled'),
+            ),
+          ).thenAnswer((_) async => false);
+          when(cameraService.stopRecording).thenAnswer((_) async => null);
+          final bloc = buildBlocWithSound(remoteSound);
+          addTearDown(bloc.close);
+          addTearDown(() {
+            if (!loadResult.isCompleted) loadResult.complete(Duration.zero);
+          });
+
+          bloc.add(const VideoRecorderRecordingStartRequested());
+          await loadStarted.future;
+          expect(bloc.state.isStartingRecording, isTrue);
+
+          final paused = Completer<void>();
+          bloc
+            ..add(const VideoRecorderRecordingLockedForNavigation())
+            ..add(VideoRecorderCameraPausedForNavigation(completion: paused));
+          await paused.future;
+          expect(bloc.state.recordingLockedForNavigation, isTrue);
+          await _atRecorderState(
+            bloc,
+            (state) =>
+                state.isCameraInitialized &&
+                !state.recordingLockedForNavigation,
+            () => bloc.add(const VideoRecorderInitializeRequested()),
+          );
+
+          loadResult.complete(const Duration(seconds: 5));
+          await bloc.startDone.future;
+
+          expect(bloc.state.recordingState, VideoRecorderState.idle);
+          verifyNever(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          );
+          verifyNever(audioService.play);
         },
       );
     });
@@ -2199,6 +2450,9 @@ void main() {
               captureChromaKey: any(named: 'captureChromaKey'),
               secondaryRecording: any(named: 'secondaryRecording'),
               secondaryPipCenter: any(named: 'secondaryPipCenter'),
+              secondaryPipScale: any(named: 'secondaryPipScale'),
+              secondaryPipRotation: any(named: 'secondaryPipRotation'),
+              secondaryPipAspectRatio: any(named: 'secondaryPipAspectRatio'),
             ),
           ).thenReturn(take);
           when(() => clipManager.saveClipToLibrary(take)).thenAnswer(
@@ -2277,6 +2531,9 @@ void main() {
                 targetAspectRatio: any(named: 'targetAspectRatio'),
                 lensMetadata: any(named: 'lensMetadata'),
                 secondaryPipCenter: any(named: 'secondaryPipCenter'),
+                secondaryPipScale: any(named: 'secondaryPipScale'),
+                secondaryPipRotation: any(named: 'secondaryPipRotation'),
+                secondaryPipAspectRatio: any(named: 'secondaryPipAspectRatio'),
               ),
             ).thenReturn(clip);
 
@@ -2341,7 +2598,11 @@ void main() {
             expect(bloc.state.isRecording, isFalse);
             verify(() => cameraService.stopRecording()).called(1);
             if (stage == 'starting') {
-              verifyNever(() => clipManager.startRecording());
+              verifyNever(
+                () => clipManager.startRecording(
+                  timeScale: any(named: 'timeScale'),
+                ),
+              );
               verifyNever(() => clipManager.resetRecording());
             }
             verifyNever(
@@ -2352,6 +2613,9 @@ void main() {
                 lensMetadata: any(named: 'lensMetadata'),
                 limitClipDuration: any(named: 'limitClipDuration'),
                 secondaryPipCenter: any(named: 'secondaryPipCenter'),
+                secondaryPipScale: any(named: 'secondaryPipScale'),
+                secondaryPipRotation: any(named: 'secondaryPipRotation'),
+                secondaryPipAspectRatio: any(named: 'secondaryPipAspectRatio'),
               ),
             );
             verifyNever(() => clipManager.saveClipToLibrary(any()));
@@ -2390,6 +2654,9 @@ void main() {
               captureChromaKey: any(named: 'captureChromaKey'),
               secondaryRecording: any(named: 'secondaryRecording'),
               secondaryPipCenter: any(named: 'secondaryPipCenter'),
+              secondaryPipScale: any(named: 'secondaryPipScale'),
+              secondaryPipRotation: any(named: 'secondaryPipRotation'),
+              secondaryPipAspectRatio: any(named: 'secondaryPipAspectRatio'),
             ),
           ).thenReturn(
             DivineVideoClip(
@@ -2876,6 +3143,39 @@ void main() {
         ],
       );
 
+      // A camera swap re-syncs, and the second camera's window keeps where,
+      // how large, how turned and in which shape the creator left it.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the dual-camera window placement',
+        build: buildBlocCapturingUpdateState,
+        seed: () => const VideoRecorderBlocState(
+          dualCameraPipCenter: Offset(0.6, 0.4),
+          dualCameraPipScale: 1.5,
+          dualCameraPipRotation: 0.4,
+          dualCameraPipAspectRatio: model.AspectRatio.square,
+        ),
+        act: (_) => updateStateCallback(forceCameraRebuild: true),
+        expect: () => [
+          isA<VideoRecorderBlocState>()
+              .having(
+                (s) => s.dualCameraPipCenter,
+                'dualCameraPipCenter',
+                const Offset(0.6, 0.4),
+              )
+              .having((s) => s.dualCameraPipScale, 'dualCameraPipScale', 1.5)
+              .having(
+                (s) => s.dualCameraPipRotation,
+                'dualCameraPipRotation',
+                0.4,
+              )
+              .having(
+                (s) => s.dualCameraPipAspectRatio,
+                'dualCameraPipAspectRatio',
+                model.AspectRatio.square,
+              ),
+        ],
+      );
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'keeps the navigation lock until the next initialize',
         build: buildBlocCapturingUpdateState,
@@ -2905,6 +3205,22 @@ void main() {
             (s) => s.editorNavigationInProgress,
             'editorNavigationInProgress',
             isTrue,
+          ),
+        ],
+      );
+
+      // A re-sync runs on every camera report; a revision that fell back to 0
+      // there would read as a library change.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision',
+        build: buildBlocCapturingUpdateState,
+        seed: () => const VideoRecorderBlocState(libraryRevision: 2),
+        act: (_) => updateStateCallback(),
+        expect: () => [
+          isA<VideoRecorderBlocState>().having(
+            (s) => s.libraryRevision,
+            'libraryRevision',
+            2,
           ),
         ],
       );
@@ -3671,7 +3987,11 @@ void main() {
           expect(bloc.state.recordingLockedForNavigation, isTrue);
           expect(bloc.state.recordingState, VideoRecorderState.idle);
           verify(() => cameraService.stopRecording()).called(1);
-          verifyNever(() => clipManager.startRecording());
+          verifyNever(
+            () => clipManager.startRecording(
+              timeScale: any(named: 'timeScale'),
+            ),
+          );
         },
       );
 
@@ -3719,6 +4039,42 @@ void main() {
       late Completer<bool> startGate;
       late File orphanFile;
       late _GatedWakelockPlatform gatedWakelock;
+
+      for (final event in const <VideoRecorderEvent>[
+        VideoRecorderRecordingLockedForNavigation(),
+        VideoRecorderCameraPausedForNavigation(),
+      ]) {
+        test(
+          'releases the active take wakelock on $event before close',
+          () async {
+            final platform = _GatedWakelockPlatform()..enableGate.complete();
+            final previousPlatform = wakelockPlusPlatformInstance;
+            wakelockPlusPlatformInstance = platform;
+            addTearDown(() => wakelockPlusPlatformInstance = previousPlatform);
+            when(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            ).thenAnswer((_) async => true);
+            final bloc = buildStartObservingBloc();
+            addTearDown(bloc.close);
+
+            bloc.add(const VideoRecorderRecordingStartRequested());
+            await bloc.startDone.future;
+            expect(bloc.state.isRecording, isTrue);
+            expect(platform.isEnabled, isTrue);
+
+            await _atRecorderState(
+              bloc,
+              (state) => state.recordingLockedForNavigation,
+              () => bloc.add(event),
+            );
+
+            expect(bloc.state.recordingState, VideoRecorderState.idle);
+            expect(platform.isEnabled, isFalse);
+          },
+        );
+      }
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'resets an active recording to idle without disposing the camera — the '
@@ -3797,7 +4153,7 @@ void main() {
         },
       );
 
-      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+      blocTest<StartObservingRecorder, VideoRecorderBlocState>(
         'discards the orphaned file of an aborted in-flight start — the '
         'recording is never surfaced, so its file must not leak on disk',
         setUp: () {
@@ -3818,7 +4174,7 @@ void main() {
             () => cameraService.stopRecording(),
           ).thenAnswer((_) async => aborted);
         },
-        build: buildBloc,
+        build: buildStartObservingBloc,
         act: (bloc) async {
           bloc.add(const VideoRecorderRecordingStartRequested());
           await pumpEventQueue();
@@ -3827,7 +4183,7 @@ void main() {
           // Native start finally reports success after the lock landed — the
           // handler stops it and must delete the orphaned file.
           startGate.complete(true);
-          await pumpEventQueue();
+          await bloc.startDone.future;
         },
         verify: (_) {
           verify(() => cameraService.stopRecording()).called(1);
@@ -3836,61 +4192,224 @@ void main() {
         },
       );
 
-      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'aborts a started recording when navigation locks during the '
-        'wakelock-enable await — the clip manager timer is never armed and '
-        "the just-started session's file is discarded",
-        setUp: () {
-          gatedWakelock = _GatedWakelockPlatform();
-          wakelockPlusPlatformInstance = gatedWakelock;
-          when(
-            () => cameraService.startRecording(
-              maxDuration: any(named: 'maxDuration'),
-            ),
-          ).thenAnswer((_) async => true);
-          orphanFile = File(
-            '${Directory.systemTemp.createTempSync('rec_wakelock').path}'
-            '/clip.mp4',
-          )..writeAsStringSync('aborted recording');
-          final aborted = _MockEditorVideo();
-          when(aborted.safeFilePath).thenAnswer((_) async => orphanFile.path);
-          when(
-            () => cameraService.stopRecording(),
-          ).thenAnswer((_) async => aborted);
-        },
-        tearDown: () {
-          wakelockPlusPlatformInstance = _FakeWakelockPlatform();
-          orphanFile.parent.deleteSync(recursive: true);
-        },
-        build: buildBloc,
-        act: (bloc) async {
-          bloc.add(const VideoRecorderRecordingStartRequested());
-          await pumpEventQueue();
-          // The native start has returned true; the handler is now parked on
-          // the gated WakelockPlus.enable() await. The lock lands in that
-          // window, before clipManager.startRecording() runs.
-          bloc.add(const VideoRecorderRecordingLockedForNavigation());
-          await pumpEventQueue();
-          gatedWakelock.enableGate.complete();
-          await pumpEventQueue();
-        },
-        verify: (bloc) {
-          expect(bloc.state.recordingState, VideoRecorderState.idle);
-          // The re-arm after the await never happened — without the post-await
-          // re-check this would start a 60fps timer that nothing cancels.
-          verifyNever(() => clipManager.startRecording());
-          // The just-started native session was stopped and its file discarded.
-          verify(() => cameraService.stopRecording()).called(1);
-          expect(orphanFile.existsSync(), isFalse);
-        },
-      );
+      for (final returnsBeforeEnable in [false, true]) {
+        blocTest<StartObservingRecorder, VideoRecorderBlocState>(
+          'aborts a started recording when navigation locks during the '
+          'wakelock-enable await (returns before enable: $returnsBeforeEnable)',
+          setUp: () {
+            gatedWakelock = _GatedWakelockPlatform();
+            wakelockPlusPlatformInstance = gatedWakelock;
+            when(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            ).thenAnswer((_) async => true);
+            orphanFile = File(
+              '${Directory.systemTemp.createTempSync('rec_wakelock').path}'
+              '/clip.mp4',
+            )..writeAsStringSync('aborted recording');
+            final aborted = _MockEditorVideo();
+            when(aborted.safeFilePath).thenAnswer((_) async => orphanFile.path);
+            when(
+              () => cameraService.stopRecording(),
+            ).thenAnswer((_) async => aborted);
+          },
+          tearDown: () {
+            wakelockPlusPlatformInstance = _FakeWakelockPlatform();
+            orphanFile.parent.deleteSync(recursive: true);
+          },
+          build: buildStartObservingBloc,
+          act: (bloc) async {
+            bloc.add(const VideoRecorderRecordingStartRequested());
+            await pumpEventQueue();
+            // The native start has returned true; the handler is now parked on
+            // the gated WakelockPlus.enable() await. The lock lands in that
+            // window, before clipManager.startRecording() runs.
+            await gatedWakelock.enableRequested.future;
+            bloc.add(const VideoRecorderRecordingLockedForNavigation());
+            await pumpEventQueue();
+            if (returnsBeforeEnable) {
+              when(() => cameraService.isInitialized).thenReturn(false);
+              when(
+                () => cameraService.initialize(
+                  videoQuality: any(named: 'videoQuality'),
+                  initialLens: any(named: 'initialLens'),
+                  enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+                  preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+                  videoStabilizationMode: any(named: 'videoStabilizationMode'),
+                  mirrorFrontCameraOutput: any(
+                    named: 'mirrorFrontCameraOutput',
+                  ),
+                ),
+              ).thenAnswer((_) async {});
+              await _atRecorderState(
+                bloc,
+                (state) => !state.recordingLockedForNavigation,
+                () => bloc.add(const VideoRecorderInitializeRequested()),
+              );
+            }
+            gatedWakelock.enableGate.complete();
+            await bloc.startDone.future;
+            // blocTest closes the recorder before verify, which would otherwise
+            // release the leaked lock and hide the navigation regression.
+            expect(gatedWakelock.completedEnables, 1);
+            expect(gatedWakelock.isEnabled, isFalse);
+          },
+          verify: (bloc) {
+            expect(bloc.state.recordingState, VideoRecorderState.idle);
+            // The re-arm after the await never happened — without the post-await
+            // re-check this would start a 60fps timer that nothing cancels.
+            verifyNever(
+              () => clipManager.startRecording(
+                timeScale: any(named: 'timeScale'),
+              ),
+            );
+            // The just-started native session was stopped and its file discarded.
+            verify(() => cameraService.stopRecording()).called(1);
+            expect(orphanFile.existsSync(), isFalse);
+          },
+        );
+      }
     });
 
     group('VideoRecorderAppLifecycleChanged', () {
+      for (final mode in [
+        VideoRecorderMode.upload,
+        VideoRecorderMode.together,
+      ]) {
+        test(
+          'does not resume the camera when foregrounded on ${mode.name}',
+          () async {
+            final bloc = buildBloc()
+              ..emit(
+                VideoRecorderBlocState(recorderMode: mode),
+              );
+            addTearDown(bloc.close);
+
+            bloc.add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+            );
+            await pumpEventQueue();
+
+            verifyNever(
+              () => cameraService.handleAppLifecycleState(
+                AppLifecycleState.resumed,
+              ),
+            );
+          },
+        );
+      }
+
       setUp(stubRecorderDefaults);
       const initialized = VideoRecorderBlocState(
         isCameraInitialized: true,
         canRecord: true,
+      );
+
+      test(
+        'keeps the camera paused on foregrounding until tips close',
+        () async {
+          final bloc = buildBloc()..emit(initialized);
+          addTearDown(bloc.close);
+
+          bloc.add(
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: true),
+          );
+          await pumpEventQueue();
+          verify(
+            () =>
+                cameraService.handleAppLifecycleState(AppLifecycleState.paused),
+          ).called(1);
+
+          bloc
+            ..add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.paused),
+            )
+            ..add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+            );
+          await pumpEventQueue();
+          verifyNever(
+            () => cameraService.handleAppLifecycleState(
+              AppLifecycleState.resumed,
+            ),
+          );
+
+          bloc.add(
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: false),
+          );
+          await pumpEventQueue();
+          verify(
+            () => cameraService.handleAppLifecycleState(
+              AppLifecycleState.resumed,
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
+        'keeps the Watch shutter unavailable until the preview resumes '
+        'after foregrounding on Upload',
+        () async {
+          final publications = <RemoteRecorderState?>[];
+          final previewResumed = Completer<void>();
+          when(() => clipManager.durationLimit).thenReturn(
+            const Duration(milliseconds: 6300),
+          );
+          when(() => clipManager.activeRecordingDuration).thenReturn(
+            Duration.zero,
+          );
+          when(
+            () => cameraService.handleAppLifecycleState(
+              AppLifecycleState.resumed,
+            ),
+          ).thenAnswer((_) => previewResumed.future);
+          final bloc = buildBloc(
+            publishRemoteRecorderState: (state) async =>
+                publications.add(state),
+          )..emit(initialized);
+          addTearDown(bloc.close);
+          addTearDown(() {
+            if (!previewResumed.isCompleted) previewResumed.complete();
+          });
+
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.upload),
+          );
+          await pumpEventQueue();
+          bloc
+            ..add(
+              const VideoRecorderAppLifecycleChanged(
+                AppLifecycleState.paused,
+                isTabTransition: true,
+              ),
+            )
+            ..add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.paused),
+            )
+            ..add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+            );
+          await pumpEventQueue();
+          expect(publications, [isNotNull, isNull]);
+
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+          );
+          await pumpEventQueue();
+          bloc.add(
+            const VideoRecorderAppLifecycleChanged(
+              AppLifecycleState.resumed,
+              isTabTransition: true,
+            ),
+          );
+          await pumpEventQueue();
+          expect(publications, [isNotNull, isNull]);
+
+          previewResumed.complete();
+          await pumpEventQueue();
+          expect(publications, [isNotNull, isNull, isNotNull]);
+        },
       );
 
       test(
@@ -4023,10 +4542,130 @@ void main() {
         act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
         expect: () => const [VideoRecorderBlocState()],
       );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the pause of a sheet that is still open',
+        build: () => buildBloc()
+          ..emit(
+            const VideoRecorderBlocState(
+              zoomLevel: 3,
+              remoteRecordPauseCount: 1,
+            ),
+          ),
+        act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
+        expect: () => const [VideoRecorderBlocState(remoteRecordPauseCount: 1)],
+      );
+
+      // A revision that fell back to 0 would read as a library change.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision',
+        build: () => buildBloc()
+          ..emit(
+            const VideoRecorderBlocState(zoomLevel: 3, libraryRevision: 2),
+          ),
+        act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
+        expect: () => const [VideoRecorderBlocState(libraryRevision: 2)],
+      );
+    });
+
+    group('VideoRecorderLibraryChanged', () {
+      setUp(stubRecorderDefaults);
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'moves the library revision on every change',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoRecorderLibraryChanged())
+          ..add(const VideoRecorderLibraryChanged()),
+        expect: () => const [
+          VideoRecorderBlocState(libraryRevision: 1),
+          VideoRecorderBlocState(libraryRevision: 2),
+        ],
+      );
     });
 
     group('VideoRecorderRecorderModeSet', () {
       setUp(stubRecorderDefaults);
+      group('60s', () {
+        setUp(() {
+          when(
+            () => cameraService.setVideoStabilizationMode(any()),
+          ).thenAnswer((_) async => true);
+        });
+
+        test('gives the session a minute to record and render', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.sixtySeconds),
+          );
+          await pumpEventQueue();
+
+          expect(bloc.state.recorderMode, VideoRecorderMode.sixtySeconds);
+          verify(
+            () => clipManager.setMaxOutputDuration(
+              VideoEditorConstants.seriesMaxDuration,
+            ),
+          ).called(1);
+        });
+
+        test('goes back to a single post in capture', () async {
+          final bloc = buildBloc()
+            ..emit(
+              const VideoRecorderBlocState(
+                recorderMode: VideoRecorderMode.sixtySeconds,
+              ),
+            );
+          addTearDown(bloc.close);
+
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+          );
+          await pumpEventQueue();
+
+          verify(
+            () => clipManager.setMaxOutputDuration(
+              VideoEditorConstants.maxDuration,
+            ),
+          ).called(1);
+          verify(
+            () => clipManager.clearAll(
+              keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+            ),
+          ).called(1);
+        });
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'a restored 60s session shows its tab and keeps its clips',
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const VideoRecorderSessionModeRestored(
+              VideoRecorderMode.sixtySeconds,
+            ),
+          ),
+          expect: () => [
+            isA<VideoRecorderBlocState>().having(
+              (state) => state.recorderMode,
+              'recorderMode',
+              VideoRecorderMode.sixtySeconds,
+            ),
+          ],
+          verify: (_) {
+            verify(
+              () => prefs.setString(
+                VideoRecorderMode.persistenceKey,
+                VideoRecorderMode.sixtySeconds.name,
+              ),
+            ).called(1);
+            verifyNever(
+              () => clipManager.clearAll(
+                keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+              ),
+            );
+          },
+        );
+      });
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'capture → classic flips defaults and clears clips + editor',
         setUp: () {
@@ -4050,6 +4689,12 @@ void main() {
             aspectRatio: model.AspectRatio.square,
             showGridLines: true,
           ),
+          VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+            aspectRatio: model.AspectRatio.square,
+            showGridLines: true,
+            libraryRevision: 1,
+          ),
         ],
         verify: (_) {
           verify(
@@ -4071,6 +4716,41 @@ void main() {
             ),
           ).called(1);
         },
+      );
+
+      // The library lists the autosaved session's clips, and dropping the
+      // session deletes the ones only it held.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'moves the library revision when a recording-mode switch drops the '
+        'autosaved session',
+        setUp: () {
+          when(
+            () => cameraService.setVideoStabilizationMode(any()),
+          ).thenAnswer((_) async => true);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderRecorderModeSet(VideoRecorderMode.classic),
+        ),
+        verify: (bloc) => expect(bloc.state.libraryRevision, equals(1)),
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision when the switch keeps the autosaved '
+        'session',
+        setUp: () {
+          when(
+            () => cameraService.setVideoStabilizationMode(any()),
+          ).thenAnswer((_) async => true);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderRecorderModeSet(
+            VideoRecorderMode.classic,
+            keepAutosavedDraft: true,
+          ),
+        ),
+        verify: (bloc) => expect(bloc.state.libraryRevision, equals(0)),
       );
 
       // A delayed start carried into stop-motion would turn the next shutter
@@ -4136,6 +4816,29 @@ void main() {
           );
           verifyNever(
             () => videoEditor.resetForRecorderMode(
+              keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+            ),
+          );
+        },
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'a peek at together and back preserves clips and editor',
+        build: buildBloc,
+        act: (bloc) async {
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.together),
+          );
+          await pumpEventQueue();
+          expect(bloc.state.modeBeforeUpload, VideoRecorderMode.capture);
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+          );
+        },
+        verify: (bloc) {
+          expect(bloc.state.recorderMode, VideoRecorderMode.capture);
+          verifyNever(
+            () => clipManager.clearAll(
               keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
             ),
           );
@@ -4465,15 +5168,129 @@ void main() {
         });
       });
 
+      group('level', () {
+        test('shows the level the user turned on before', () async {
+          when(
+            () => prefs.getBool(VideoRecorderBloc.levelEnabledPrefsKey),
+          ).thenReturn(true);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          expect(bloc.state.showLevel, isFalse);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.showLevel, isTrue);
+        });
+      });
+
+      group('filters', () {
+        test('shows the filters the user turned on before', () async {
+          when(
+            () => prefs.getBool(VideoRecorderBloc.filtersEnabledPrefsKey),
+          ).thenReturn(true);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          expect(bloc.state.showFilters, isFalse);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.showFilters, isTrue);
+        });
+      });
+
+      group('microphone', () {
+        test('hands the chosen microphone to the new camera', () async {
+          when(
+            () => cameraService.setAudioInput('usb'),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc()
+            ..emit(const VideoRecorderBlocState(selectedAudioInputId: 'usb'));
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verify(() => cameraService.setAudioInput('usb')).called(1);
+        });
+      });
+
+      group('low-light boost', () {
+        test('hands the boost the user turned on to the new camera', () async {
+          when(
+            () => prefs.getBool(VideoRecorderBloc.lowLightBoostPrefsKey),
+          ).thenReturn(true);
+          when(
+            () => cameraService.setLowLightBoostEnabled(enabled: true),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.isLowLightBoostEnabled, isTrue);
+          verify(
+            () => cameraService.setLowLightBoostEnabled(enabled: true),
+          ).called(1);
+        });
+      });
+
+      group('picture settings', () {
+        const held = CameraPictureSettings(
+          exposureOffset: 1,
+          isExposureLocked: true,
+          whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+        );
+        late CameraPictureSettings applied;
+
+        setUp(() {
+          applied = const CameraPictureSettings();
+          when(() => cameraService.pictureSettings).thenAnswer((_) => applied);
+          when(() => cameraService.setPictureSettings(any())).thenAnswer((
+            invocation,
+          ) async {
+            applied =
+                invocation.positionalArguments.first as CameraPictureSettings;
+            return true;
+          });
+        });
+
+        test('applies the values held before the editor round trip', () async {
+          final bloc = buildBloc()
+            ..emit(const VideoRecorderBlocState(pictureSettings: held));
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verify(() => cameraService.setPictureSettings(held)).called(1);
+          expect(bloc.state.pictureSettings, held);
+        });
+
+        test('leaves a camera without held values on auto', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verifyNever(() => cameraService.setPictureSettings(any()));
+          expect(bloc.state.pictureSettings, const CameraPictureSettings());
+        });
+      });
+
       group('remote record trigger', () {
         setUp(stubRecorderDefaults);
-        void Function()? trigger;
+        void Function(RemoteRecordTrigger)? trigger;
 
         setUp(() {
           trigger = null;
           when(() => cameraService.setOnRemoteRecordTrigger(any())).thenAnswer(
             (invocation) => trigger =
-                invocation.positionalArguments.first as void Function()?,
+                invocation.positionalArguments.first
+                    as void Function(RemoteRecordTrigger)?,
           );
           when(
             () => cameraService.startRecording(
@@ -4488,7 +5305,7 @@ void main() {
           bloc.add(const VideoRecorderInitializeRequested());
           await pumpEventQueue();
 
-          trigger!();
+          trigger!(RemoteRecordTrigger.volumeUp);
           await pumpEventQueue();
 
           verify(
@@ -4497,6 +5314,234 @@ void main() {
             ),
           ).called(1);
         });
+
+        test('is ignored while a sheet covers the preview', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+          // The press lands before the pause has turned remote control off.
+          bloc.add(const VideoRecorderRemoteRecordPaused());
+          trigger!(RemoteRecordTrigger.volumeUp);
+          await pumpEventQueue();
+
+          verifyNever(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          );
+        });
+
+        test('stays paused until both overlapping sheets close', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+          verify(
+            () => cameraService.setRemoteRecordControlEnabled(enabled: true),
+          ).called(1);
+
+          bloc
+            ..add(const VideoRecorderRemoteRecordPaused())
+            ..add(const VideoRecorderRemoteRecordPaused())
+            ..add(const VideoRecorderRemoteRecordResumed());
+          await pumpEventQueue();
+          trigger!(RemoteRecordTrigger.volumeUp);
+          await pumpEventQueue();
+
+          expect(bloc.state.isRemoteRecordPaused, isTrue);
+          verifyNever(
+            () => cameraService.setRemoteRecordControlEnabled(enabled: true),
+          );
+          verifyNever(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          );
+
+          bloc.add(const VideoRecorderRemoteRecordResumed());
+          await pumpEventQueue();
+          expect(bloc.state.isRemoteRecordPaused, isFalse);
+          trigger!(RemoteRecordTrigger.volumeUp);
+          await pumpEventQueue();
+          verify(
+            () => cameraService.setRemoteRecordControlEnabled(enabled: true),
+          ).called(1);
+          verify(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          ).called(1);
+        });
+
+        test('stale Watch Stop never starts a take', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          trigger!(RemoteRecordTrigger.watchStop);
+          trigger!(RemoteRecordTrigger.watchStop);
+          await pumpEventQueue();
+          verifyNever(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          );
+
+          trigger!(RemoteRecordTrigger.watchStart);
+          await pumpEventQueue();
+          verify(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          ).called(1);
+        });
+
+        test(
+          'stale Watch Start leaves a running stop-motion interval alone',
+          () async {
+            final bloc = buildBloc();
+            addTearDown(bloc.close);
+            bloc.add(const VideoRecorderInitializeRequested());
+            await pumpEventQueue();
+            // The loop runs between stills: nothing is in flight and the
+            // recording state is idle, so only the active shutter tells a
+            // Start from a Watch that has not seen the loop yet.
+            bloc.emit(
+              bloc.state.copyWith(
+                recorderMode: VideoRecorderMode.stopMotion,
+                isIntervalCaptureRunning: true,
+              ),
+            );
+
+            trigger!(RemoteRecordTrigger.watchStart);
+            await pumpEventQueue();
+
+            expect(bloc.state.isIntervalCaptureRunning, isTrue);
+          },
+        );
+
+        test(
+          'reenables remote triggers after reinitializing a failed preview',
+          () async {
+            final bloc = buildBloc();
+            addTearDown(bloc.close);
+            bloc.add(const VideoRecorderInitializeRequested());
+            await pumpEventQueue();
+            when(
+              () => cameraService.handleAppLifecycleState(
+                AppLifecycleState.resumed,
+              ),
+            ).thenThrow(StateError('preview could not resume'));
+            bloc.add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+            );
+            await pumpEventQueue();
+            expect(bloc.state.isCameraInitialized, isFalse);
+
+            bloc.add(
+              const VideoRecorderRecorderModeSet(VideoRecorderMode.upload),
+            );
+            await pumpEventQueue();
+            bloc.add(
+              const VideoRecorderAppLifecycleChanged(
+                AppLifecycleState.paused,
+                isTabTransition: true,
+              ),
+            );
+            await pumpEventQueue();
+            bloc.add(
+              const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+            );
+            await pumpEventQueue();
+            bloc.add(const VideoRecorderInitializeRequested());
+            await pumpEventQueue();
+            expect(bloc.state.isCameraInitialized, isTrue);
+            trigger!(RemoteRecordTrigger.volumeUp);
+            await pumpEventQueue();
+            verify(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            ).called(1);
+          },
+        );
+
+        test('is ignored while a sheet pauses remote recording', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          bloc.add(const VideoRecorderRemoteRecordPaused());
+          await pumpEventQueue();
+          trigger!(RemoteRecordTrigger.volumeUp);
+          await pumpEventQueue();
+
+          verifyNever(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          );
+
+          bloc.add(const VideoRecorderRemoteRecordResumed());
+          await pumpEventQueue();
+          trigger!(RemoteRecordTrigger.volumeUp);
+          await pumpEventQueue();
+
+          verify(
+            () => cameraService.startRecording(
+              maxDuration: any(named: 'maxDuration'),
+            ),
+          ).called(1);
+        });
+
+        test(
+          'waits for preview resume before accepting a remote tap',
+          () async {
+            final resumed = Completer<void>();
+            when(
+              () => cameraService.handleAppLifecycleState(
+                AppLifecycleState.resumed,
+              ),
+            ).thenAnswer((_) => resumed.future);
+            final bloc = buildBloc();
+            addTearDown(bloc.close);
+            bloc.add(const VideoRecorderInitializeRequested());
+            await pumpEventQueue();
+
+            bloc.add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.paused),
+            );
+            await pumpEventQueue();
+            trigger!(RemoteRecordTrigger.volumeUp);
+            await pumpEventQueue();
+            bloc.add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+            );
+            await pumpEventQueue();
+            trigger!(RemoteRecordTrigger.volumeUp);
+            await pumpEventQueue();
+
+            verifyNever(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            );
+
+            resumed.complete();
+            await pumpEventQueue();
+            trigger!(RemoteRecordTrigger.volumeUp);
+            await pumpEventQueue();
+
+            verify(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            ).called(1);
+          },
+        );
 
         test('is ignored on the Upload tab, which shows no preview', () async {
           final bloc = buildBloc();
@@ -4508,7 +5553,7 @@ void main() {
           );
           await pumpEventQueue();
 
-          trigger!();
+          trigger!(RemoteRecordTrigger.volumeUp);
           await pumpEventQueue();
 
           verifyNever(
@@ -4687,6 +5732,71 @@ void main() {
         });
       });
 
+      group('filming a collaborative room part', () {
+        setUp(stubRecorderDefaults);
+
+        test('opens in capture with the post-length cap and leaves the '
+            'last-used mode alone', () async {
+          when(
+            () => prefs.getString(VideoRecorderMode.persistenceKey),
+          ).thenReturn(VideoRecorderMode.classic.name);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderInitializeRequested(collabPart: true));
+          await pumpEventQueue();
+
+          expect(bloc.state.recorderMode, VideoRecorderMode.capture);
+          expect(bloc.state.isCollabPart, isTrue);
+          expect(bloc.state.hasRecordingLimit, isTrue);
+          verifyNever(
+            () => prefs.setString(VideoRecorderMode.persistenceKey, any()),
+          );
+        });
+
+        test('stays a part when the editor hands the camera back', () async {
+          when(
+            () => prefs.getString(VideoRecorderMode.persistenceKey),
+          ).thenReturn(VideoRecorderMode.together.name);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderInitializeRequested(collabPart: true));
+          await pumpEventQueue();
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.recorderMode, VideoRecorderMode.capture);
+          expect(bloc.state.isCollabPart, isTrue);
+          verifyNever(
+            () => clipManager.clearAll(
+              keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+            ),
+          );
+        });
+      });
+
+      group('opening into the Together tab', () {
+        setUp(stubRecorderDefaults);
+
+        test('pauses the camera, as Upload does', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          bloc.add(
+            const VideoRecorderInitializeRequested(
+              recorderMode: VideoRecorderMode.together,
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(bloc.state.recorderMode, VideoRecorderMode.together);
+          expect(bloc.state.isCollabPart, isFalse);
+          verify(
+            () => cameraService.handleAppLifecycleState(
+              AppLifecycleState.paused,
+            ),
+          ).called(1);
+        });
+      });
+
       group('camera_startup trace', () {
         setUp(stubRecorderDefaults);
         // Telemetry-only: a regression here mislabels a Firebase sample, not a
@@ -4767,6 +5877,114 @@ void main() {
             ),
           ).called(1);
         },
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'opens a Mac on its own camera after a legacy webcam selection',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          when(() => prefs.getString('camera_last_used_lens'))
+              .thenReturn('back');
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (_) {
+          verify(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(
+                named: 'initialLens',
+                that: equals(DivineCameraLens.front),
+              ),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).called(1);
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'opens a Mac on the iPhone when it was used last',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          when(
+            () => prefs.getString('camera_macos_last_used_lens'),
+          ).thenReturn('back');
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (_) {
+          verify(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(
+                named: 'initialLens',
+                that: equals(DivineCameraLens.back),
+              ),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).called(1);
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'first opens a phone on its back camera',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (_) {
+          verify(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(
+                named: 'initialLens',
+                that: equals(DivineCameraLens.back),
+              ),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).called(1);
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'says why the camera did not open when initialize throws',
+        setUp: () {
+          when(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(named: 'initialLens'),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).thenThrow(
+            PlatformException(code: DivineCameraErrorCode.noAllowedCamera),
+          );
+          when(
+            () => cameraService.initializationError,
+          ).thenReturn(CameraInitializationError.noAllowedCamera);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (bloc) => expect(
+          bloc.state.initializationError,
+          CameraInitializationError.noAllowedCamera,
+        ),
+        errors: () => [isA<PlatformException>()],
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
@@ -5259,6 +6477,23 @@ void main() {
             expect(persistedMode, VideoRecorderMode.classic.name);
           },
         );
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'reopens the 60s tab from the editor of a 60s recording',
+          setUp: () => when(() => clipManager.postsAsSeries).thenReturn(true),
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const VideoRecorderInitializeRequested(fromEditor: true),
+          ),
+          verify: (bloc) {
+            expect(bloc.state.recorderMode, VideoRecorderMode.sixtySeconds);
+            verifyNever(
+              () => clipManager.clearAll(
+                keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+              ),
+            );
+          },
+        );
       });
 
       group('autoStartRecording', () {
@@ -5444,6 +6679,23 @@ void main() {
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'a still closes the camera settings page',
+        build: buildBloc,
+        seed: () => const VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.stopMotion,
+          isCameraSettingsOpen: true,
+        ),
+        act: (bloc) async {
+          bloc.add(const VideoRecorderStopMotionFrameCaptured());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          verify(() => cameraService.capturePhoto()).called(1);
+          expect(bloc.state.isCameraSettingsOpen, isFalse);
+        },
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'a captured frame is appended without rendering a clip',
         build: buildBloc,
         seed: () => const VideoRecorderBlocState(
@@ -5470,6 +6722,60 @@ void main() {
           );
         },
       );
+
+      group('proof of the stills', () {
+        late List<String> proven;
+
+        setUp(() => proven = []);
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'proves each still as a photo the camera took',
+          build: () => buildBloc(
+            recordPhotoProof: (path) async {
+              proven.add(path);
+            },
+          ),
+          seed: () => const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+          ),
+          act: (bloc) async {
+            bloc.add(const VideoRecorderStopMotionFrameCaptured());
+            await pumpEventQueue();
+          },
+          verify: (_) => expect(proven, [framePath]),
+        );
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'proves no still that lands after the session was assembled',
+          setUp: () {
+            stubClipIngest();
+            captureGate = Completer<void>();
+            when(() => cameraService.capturePhoto()).thenAnswer((_) async {
+              await captureGate.future;
+              return PhotoCaptureResult(filePath: framePath);
+            });
+          },
+          build: () => buildBloc(
+            recordPhotoProof: (path) async {
+              proven.add(path);
+            },
+          ),
+          seed: () => VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+            stopMotionFrames: [frameAPath],
+          ),
+          act: (bloc) async {
+            bloc.add(const VideoRecorderStopMotionFrameCaptured());
+            await pumpEventQueue();
+            bloc.add(const VideoRecorderStopMotionAssembleRequested());
+            await pumpEventQueue();
+            captureGate.complete();
+            await pumpEventQueue();
+          },
+          // The still is deleted, so nothing may ever sign it.
+          verify: (_) => expect(proven, isEmpty),
+        );
+      });
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'a frame captured while ready (assemble done, navigation pending) '

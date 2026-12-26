@@ -24,6 +24,9 @@ const Duration defaultEventCacheExpiry = Duration(days: 1);
 /// as past-dated ones, so NULL means *already expired*, not *never expires*.
 /// Anything that must outlive a cold start needs a real timestamp far enough
 /// out that it never arrives in practice (#8316).
+///
+/// Nothing stores this any more. The cleanup in `SeedDataPreloadService` finds
+/// the retired archive snapshot's rows by it, so the value must not change.
 const int neverExpiresAtUnix = 4102444800; // 2100-01-01T00:00:00Z
 
 @DriftAccessor(tables: [NostrEvents, VideoMetrics])

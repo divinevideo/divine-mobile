@@ -490,7 +490,7 @@ void main() {
       final result = await service(transport).uploadVideoInBackground(
         videoFile: videoFile,
         taskId: taskId,
-        proofManifestJson: '{"pgpSignature":"sig"}',
+        proofManifestJson: '{"videoHash":"abc123","pgpSignature":"sig"}',
       );
 
       expect(result.success, isTrue);
@@ -509,15 +509,11 @@ void main() {
             transport.enqueuedHeaders.single['X-ProofMode-Manifest']!,
           ),
         ),
-        '{"pgpSignature":"sig"}',
+        '{"videoHash":"abc123"}',
       );
       expect(
-        utf8.decode(
-          base64.decode(
-            transport.enqueuedHeaders.single['X-ProofMode-Signature']!,
-          ),
-        ),
-        'sig',
+        transport.enqueuedHeaders.single,
+        isNot(contains('X-ProofMode-Signature')),
       );
     });
 

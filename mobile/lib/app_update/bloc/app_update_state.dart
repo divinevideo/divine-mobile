@@ -36,7 +36,7 @@ class AppUpdateState extends Equatable {
   /// The latest available version string.
   final String? latestVersion;
 
-  /// The URL to open for the user to update.
+  /// The store URL found for the update; non-null means one can be started.
   final String? downloadUrl;
 
   /// Short feature names from the release.

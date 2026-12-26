@@ -118,7 +118,6 @@ void main() {
           service.updateRelayStatuses({'wss://relay.one': true});
 
           expect(service.isOnline, isTrue);
-          expect(service.connectionHealth, equals(1.0));
         });
       });
 

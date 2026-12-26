@@ -10,6 +10,7 @@ import 'package:openvine/constants/clip_library_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
@@ -208,65 +209,59 @@ class ClipLibraryService {
   /// A single corrupt row (e.g. a clip persisted without a file path) is
   /// skipped and logged rather than discarding the entire library — one bad
   /// row must never hide every other clip.
+  ///
+  /// Throws when the library itself cannot be read, such as a database
+  /// error, so a failed read is never mistaken for an empty library.
   Future<List<DivineVideoClip>> getAllClips() async {
-    try {
-      // Include the autosave draft so a just-recorded clip (which the editor
-      // immediately holds in its autosave draft) stays visible in the library.
-      // Clips saved into a named project keep their own draftId and stay hidden.
-      final rows = await _clipsDao.getLibraryClips(
+    // Include the autosave draft so a just-recorded clip (which the editor
+    // immediately holds in its autosave draft) stays visible in the library.
+    // Clips saved into a named project keep their own draftId and stay hidden.
+    final rows = await _clipsDao.getLibraryClips(
+      ownerPubkey: ownerPubkey,
+      includeAutosaveDraftId: VideoEditorConstants.autoSaveId,
+    );
+    // Trashing a clip trashes its autosave-draft copy too (see [softDelete]),
+    // but the editor's next autosave writes that copy again, untrashed. The
+    // library row decides, or the trashed clip would be listed again.
+    final trashedClipIds = {
+      for (final row in await _clipsDao.getTrashedLibraryClips(
         ownerPubkey: ownerPubkey,
-        includeAutosaveDraftId: VideoEditorConstants.autoSaveId,
-      );
-      // Trashing a clip trashes its autosave-draft copy too (see [softDelete]),
-      // but the editor's next autosave writes that copy again, untrashed. The
-      // library row decides, or the trashed clip would be listed again.
-      final trashedClipIds = {
-        for (final row in await _clipsDao.getTrashedLibraryClips(
-          ownerPubkey: ownerPubkey,
-        ))
-          row.id,
-      };
+      ))
+        row.id,
+    };
 
-      final documentsPath = await getDocumentsPath();
+    final documentsPath = await getDocumentsPath();
 
-      // The clips table keys draft clips by `<draftId>:<clipId>` (composite row
-      // id) but library clips by the plain clip id, so several rows can parse
-      // to the same `clip.id`: the library row, an autosave-draft row, and an
-      // autosave copy the recorder's delete detached from its draft (see
-      // [softDelete]) that a restore from the trash brought back. Keep one per
-      // clip id, preferring the library row: it is the row [saveClip] writes,
-      // so a clip shows exactly once and with the assets recovered for it.
-      final byClipId = <String, ({int rank, DivineVideoClip clip})>{};
-      for (final row in rows) {
-        final clip = _tryParseClipRow(row, documentsPath, label: 'clip');
-        if (clip == null) continue;
-        // A placeholder is the colour or still holding the slot a detached
-        // clip left behind. It is part of the composition, so the autosave
-        // draft has to carry it — but it is a backdrop the editor generated,
-        // not footage the user shot, and it has no meaning outside the
-        // composition it stands in. Listing it would put a flat colour in the
-        // library next to real recordings. A freeze frame is the same kind of
-        // generated still, held between two halves of a clip.
-        if (clip.isPlaceholder || clip.isFreezeFrame) continue;
-        final isLibraryRow = row.id == clip.id;
-        if (!isLibraryRow && trashedClipIds.contains(clip.id)) continue;
-        final rank = isLibraryRow ? 0 : (row.draftId == null ? 1 : 2);
-        final existing = byClipId[clip.id];
-        if (existing == null || rank < existing.rank) {
-          byClipId[clip.id] = (rank: rank, clip: clip);
-        }
+    // The clips table keys draft clips by `<draftId>:<clipId>` (composite row
+    // id) but library clips by the plain clip id, so several rows can parse
+    // to the same `clip.id`: the library row, an autosave-draft row, and an
+    // autosave copy the recorder's delete detached from its draft (see
+    // [softDelete]) that a restore from the trash brought back. Keep one per
+    // clip id, preferring the library row: it is the row [saveClip] writes,
+    // so a clip shows exactly once and with the assets recovered for it.
+    final byClipId = <String, ({int rank, DivineVideoClip clip})>{};
+    for (final row in rows) {
+      final clip = _tryParseClipRow(row, documentsPath, label: 'clip');
+      if (clip == null) continue;
+      // A placeholder is the colour or still holding the slot a detached
+      // clip left behind. It is part of the composition, so the autosave
+      // draft has to carry it — but it is a backdrop the editor generated,
+      // not footage the user shot, and it has no meaning outside the
+      // composition it stands in. Listing it would put a flat colour in the
+      // library next to real recordings. A freeze frame is the same kind of
+      // generated still, held between two halves of a clip.
+      if (clip.isPlaceholder || clip.isFreezeFrame) continue;
+      final isLibraryRow = row.id == clip.id;
+      if (!isLibraryRow && trashedClipIds.contains(clip.id)) continue;
+      final rank = isLibraryRow ? 0 : (row.draftId == null ? 1 : 2);
+      final existing = byClipId[clip.id];
+      if (existing == null || rank < existing.rank) {
+        byClipId[clip.id] = (rank: rank, clip: clip);
       }
-
-      return byClipId.values.map((e) => e.clip).toList()
-        ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
-    } catch (e) {
-      Log.error(
-        '❌ Failed to load clips: $e',
-        name: 'ClipLibraryService',
-        category: LogCategory.video,
-      );
-      return [];
     }
+
+    return byClipId.values.map((e) => e.clip).toList()
+      ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
   }
 
   /// The newest clip outside the trash imported from [video] whose video file
@@ -713,28 +708,21 @@ class ClipLibraryService {
   }
 
   /// Every category owned by the current account, in chip-row order.
+  ///
+  /// Throws when the categories cannot be read, such as a database error.
   Future<List<ClipCategory>> getCategories() async {
-    try {
-      final rows = await _clipCategoriesDao.getCategories(
-        ownerPubkey: ownerPubkey,
-      );
-      return [
-        for (final row in rows)
-          ClipCategory(
-            id: row.id,
-            name: row.name,
-            createdAt: row.createdAt,
-            orderIndex: row.orderIndex,
-          ),
-      ];
-    } catch (e) {
-      Log.error(
-        '❌ Failed to load clip categories: $e',
-        name: 'ClipLibraryService',
-        category: LogCategory.video,
-      );
-      return [];
-    }
+    final rows = await _clipCategoriesDao.getCategories(
+      ownerPubkey: ownerPubkey,
+    );
+    return [
+      for (final row in rows)
+        ClipCategory(
+          id: row.id,
+          name: row.name,
+          createdAt: row.createdAt,
+          orderIndex: row.orderIndex,
+        ),
+    ];
   }
 
   /// Create a category named [rawName], appended after the existing ones.
@@ -939,20 +927,21 @@ class ClipLibraryService {
       ownerPubkey: ownerPubkey,
     );
     if (expired.isEmpty) return 0;
+    Log.info(
+      '🧹 Purging ${expired.length} trashed clip(s) older than '
+      '${retention.inDays}d',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
-    var purged = 0;
+    final purgedClips = <DivineVideoClip>[];
     for (final row in expired) {
       try {
         final clipJson = json.decode(row.data) as Map<String, dynamic>;
         final clip = DivineVideoClip.fromJson(clipJson, documentsPath);
         await _clipsDao.deleteClip(row.id);
-        await FileCleanupService.deleteRecordingClipFiles(
-          clip,
-          draftsDao: _draftsDao,
-          clipsDao: _clipsDao,
-        );
-        purged++;
+        purgedClips.add(clip);
       } catch (e, s) {
         Log.error(
           '⚠️ Failed to purge trashed clip ${row.id}: $e',
@@ -964,12 +953,98 @@ class ClipLibraryService {
       }
     }
 
+    // Files are reaped once for the whole purge, after every row is gone: a
+    // check per clip rescanned every clip and draft for each one, and a
+    // backlog of expired trash kept startup busy for many minutes.
+    try {
+      await FileCleanupService.deleteRecordingClipsFiles(
+        purgedClips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      );
+    } catch (e, s) {
+      Log.error(
+        '⚠️ Failed to delete the files of purged trashed clips: $e',
+        name: 'ClipLibraryService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: s,
+      );
+    }
+
+    final purged = purgedClips.length;
     Log.info(
       '🧹 Purged $purged trashed clip(s) older than ${retention.inDays}d',
       name: 'ClipLibraryService',
       category: LogCategory.video,
     );
     return purged;
+  }
+
+  /// What the trash of every account on this device holds.
+  ///
+  /// The library shows only [ownerPubkey]'s trash, but the clips other
+  /// accounts deleted take up space on the same device.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from the database queries.
+  Future<ClipTrashUsage> trashUsage() async {
+    final rows = await _clipsDao.getAllTrashedClips();
+    if (rows.isEmpty) return ClipTrashUsage.empty;
+    final clips = await _parseTrashedRows(rows);
+    return ClipTrashUsage(
+      // A clip that went through the editor has two rows. Backdrops the editor
+      // generated are left out, as in [getTrashedClips].
+      clipCount: {
+        for (final clip in clips)
+          if (!clip.isPlaceholder && !clip.isFreezeFrame) clip.id,
+      }.length,
+      bytes: await FileCleanupService.sizeHeldByTrash(
+        clips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      ),
+      includesOtherAccounts: rows.any(
+        (row) => row.ownerPubkey != null && row.ownerPubkey != ownerPubkey,
+      ),
+    );
+  }
+
+  /// Permanently deletes every trashed clip of every account on this device,
+  /// and the files nothing else uses.
+  ///
+  /// Rows go in one step and files once afterwards, as in [purgeExpiredTrash].
+  /// A row too corrupt to parse leaves its files to the Storage screen, as in
+  /// [purgeOrphanedDraftClips].
+  ///
+  /// Returns the number of rows removed.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from deleting the rows. Failures to delete a file are logged.
+  Future<int> emptyTrashOfAllAccounts() async {
+    final rows = await _clipsDao.deleteAllTrashedClips();
+    if (rows.isEmpty) return 0;
+    await FileCleanupService.deleteRecordingClipsFiles(
+      await _parseTrashedRows(rows),
+      draftsDao: _draftsDao,
+      clipsDao: _clipsDao,
+    );
+    Log.info(
+      '🧹 Emptied the trash of every account: ${rows.length} clip row(s)',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
+    return rows.length;
+  }
+
+  Future<List<DivineVideoClip>> _parseTrashedRows(List<ClipRow> rows) async {
+    final documentsPath = await getDocumentsPath();
+    return [
+      for (final row in rows)
+        ?_tryParseClipRow(row, documentsPath, label: 'trashed clip'),
+    ];
   }
 
   /// Removes the clip rows of drafts that no longer exist, then the media only
@@ -983,8 +1058,9 @@ class ClipLibraryService {
   ///
   /// Files go through [FileCleanupService], which checks every remaining row
   /// and draft first, so a recording a library clip still uses survives. A row
-  /// too corrupt to parse leaves its files to the Storage screen's leftover
-  /// sweep, which reports them once no row points at them.
+  /// too corrupt to parse leaves its files to the Storage screen, which reports
+  /// them once no row points at them: camera recordings as unclaimed
+  /// recordings under Fix problems, everything else as leftover files.
   ///
   /// Returns the number of rows removed.
   Future<int> purgeOrphanedDraftClips() async {
@@ -992,6 +1068,12 @@ class ClipLibraryService {
       keepDraftIds: const {VideoEditorConstants.autoSaveId},
     );
     if (orphans.isEmpty) return 0;
+    Log.info(
+      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts, deleting '
+      'their files',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
     final clips = [
@@ -1005,7 +1087,7 @@ class ClipLibraryService {
     );
 
     Log.info(
-      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts',
+      '🧹 Deleted the files of ${orphans.length} clip row(s) of deleted drafts',
       name: 'ClipLibraryService',
       category: LogCategory.video,
     );
@@ -1093,7 +1175,8 @@ class ClipLibraryService {
         final videoPath = await clip.video!.safeFilePath();
         // Nothing to extract from, and trying anyway reports a failed
         // extraction to Crashlytics on every library load.
-        if (!File(videoPath).existsSync()) {
+        final source = File(videoPath).statSync();
+        if (source.type != FileSystemEntityType.file || source.size == 0) {
           missingVideoClipIds.add(clip.id);
           continue;
         }
@@ -1157,7 +1240,7 @@ class ClipLibraryService {
       // log summaries, which keep warnings but drop older debug lines.
       Log.warning(
         '📚 Skipped asset recovery for ${missingVideoClipIds.length} clip(s) '
-        'whose video file is missing: ${missingVideoClipIds.join(', ')}',
+        'whose video file is missing or empty: ${missingVideoClipIds.join(', ')}',
         name: 'ClipLibraryService',
         category: LogCategory.video,
       );

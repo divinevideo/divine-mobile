@@ -40,8 +40,8 @@ extension PauseAwareModals on BuildContext {
   /// drops the pending completer. `AppShell` therefore also clears the flag
   /// whenever the shell is uncovered — without that safety net a `go()`-style
   /// back (the Android back handler, a deep link, a refresh redirect) strands
-  /// the flag `true` and the home feed never autoplays again (#6239). Do not
-  /// make this future the only clear path.
+  /// the flag `true`, and the home feed and tab-hosted fullscreen feeds never
+  /// autoplay again (#6239). Do not make this future the only clear path.
   Future<T?> pushWithVideoPause<T extends Object?>(
     String location, {
     Object? extra,
@@ -126,6 +126,7 @@ extension PauseAwareModals on BuildContext {
     Widget? bottomInput,
     bool expanded = true,
     bool showHeaderDivider = true,
+    bool showBottomInputDivider = true,
     // Nullable so the handle keeps following VineBottomSheet.show's
     // enableDrag-derived default (#8462); a non-null default here would pin it
     // on for every caller.
@@ -142,6 +143,7 @@ extension PauseAwareModals on BuildContext {
     // VineBottomSheet.show and the sibling showVideoPausingDialog.
     bool useRootNavigator = true,
     bool tapOutsideToDismiss = true,
+    bool enableDrag = true,
     Widget Function(BuildContext context, Widget child)? contentWrapper,
     DraggableScrollableController? draggableController,
     EdgeInsetsGeometry? headerPadding,
@@ -198,6 +200,7 @@ extension PauseAwareModals on BuildContext {
       bottomInput: bottomInput,
       expanded: expanded,
       showHeaderDivider: showHeaderDivider,
+      showBottomInputDivider: showBottomInputDivider,
       showDragHandle: showDragHandle,
       isScrollControlled: isScrollControlled,
       initialChildSize: initialChildSize,
@@ -207,6 +210,7 @@ extension PauseAwareModals on BuildContext {
       snapSizes: snapSizes,
       useRootNavigator: useRootNavigator,
       tapOutsideToDismiss: tapOutsideToDismiss,
+      enableDrag: enableDrag,
       contentWrapper: contentWrapper,
       draggableController: draggableController,
       headerPadding: headerPadding,

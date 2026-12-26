@@ -10,6 +10,21 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String dmNotificationSwitchAccountPrompt(String account) {
+    return 'Bu mesajı açmak için $account hesabına geçilsin mi?';
+  }
+
+  @override
+  String get notificationSettingsDirectMessages => 'Özel mesajlar';
+
+  @override
+  String get notificationSettingsDirectMessagesSubtitle =>
+      'Gönderenin adını veya mesaj içeriğini göstermeden bildirim gönder.';
+
+  @override
+  String get dmNotificationMessageUnavailable => 'Bu mesaj kullanılamıyor.';
+
+  @override
   String get devOptionsClipRecovery => 'Klip kurtarma';
 
   @override
@@ -247,30 +262,44 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hangi kullanım verilerini paylaştığını seç';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALİTİK';
+  String get privacySettingsAnalyticsSection => 'Analitik';
 
   @override
   String get privacySettingsShareUsage => 'Kullanım verilerini paylaş';
 
   @override
   String get privacySettingsShareUsageSubtitle =>
-      'İnsanların gerçekte neyi kullandığını görmemize yardımcı olur. Kapatırsan bu cihazda sırada bekleyen veriler silinir.';
+      'İnsanların gerçekte neyi kullandığını görmemize yardımcı olur. Kapatırsan bu cihazda sırada bekleyen veriler silinir. Hataları düzeltebilmemiz için çökme raporları gönderilmeye devam eder.';
 
   @override
   String get privacySettingsSaveFailed =>
       'Bunu kaydedemedik. Kullanım verileri şimdilik kapalı kalıyor.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'ENTEGRASYONLAR';
+  String get privacySettingsMessagesSection => 'Mesajlar';
 
   @override
-  String get generalSettingsSectionViewing => 'İZLEME';
+  String get privacySettingsTypingIndicators => 'Yazıyor göstergeleri';
 
   @override
-  String get generalSettingsSectionCreating => 'OLUŞTURMA';
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Biri sana yazarken gör. Bir güncelleme Divine\'ın bunu paylaşmasına izin verdiğinde, sen yazarken onlar da görecek.';
 
   @override
-  String get generalSettingsSectionApp => 'UYGULAMA';
+  String get privacySettingsTypingSaveFailed =>
+      'Bunu kaydedemedik. Yazıyor göstergeleri olduğu gibi kalıyor.';
+
+  @override
+  String get generalSettingsSectionIntegrations => 'Entegrasyonlar';
+
+  @override
+  String get generalSettingsSectionViewing => 'İzleme';
+
+  @override
+  String get generalSettingsSectionCreating => 'Oluşturma';
+
+  @override
+  String get generalSettingsSectionApp => 'Uygulama';
 
   @override
   String get appearanceSettingsTitle => 'Görünüm';
@@ -420,36 +449,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get contentPreferencesAudioInputDevice => 'Ses Giriş Cihazı';
-
-  @override
-  String get contentPreferencesAutoRecommended => 'Otomatik (önerilen)';
-
-  @override
-  String get contentPreferencesAutoSelectsBest =>
-      'En iyi mikrofonu otomatik olarak seçer';
-
-  @override
-  String get contentPreferencesSelectAudioInput => 'Ses Girişi Seç';
-
-  @override
-  String get contentPreferencesUnknownMicrophone => 'Bilinmeyen Mikrofon';
-
-  @override
-  String get contentFiltersAdultContent => 'YETİŞKİN İÇERİĞİ';
+  String get contentFiltersAdultContent => 'Yetişkin içeriği';
 
   @override
   String get contentFiltersViolenceGore => 'ŞİDDET VE KAN';
 
   @override
-  String get contentFiltersSubstances => 'MADDELER';
+  String get contentFiltersSubstances => 'Maddeler';
 
   @override
-  String get contentFiltersOther => 'DİĞER';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Yetişkin içerik filtrelerini açmak için yaşını Güvenlik ve Gizlilik ayarlarında doğrula';
+  String get contentFiltersOther => 'Diğer';
 
   @override
   String get contentFiltersShow => 'Göster';
@@ -459,6 +468,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtrele';
+
+  @override
+  String get contentFiltersShowDescription => 'Her zamanki gibi oynar';
+
+  @override
+  String get contentFiltersWarnDescription => 'Önce sana sorar';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Hiç görünmez';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      '18 yaşında veya daha büyük olduğunu doğrula';
+
+  @override
+  String get contentFiltersAgeGateBody => 'Bu, kilit işaretli filtreleri açar.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage bölümünü aç';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Bu hesap kullanılamıyor';
@@ -562,6 +592,19 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileCollaboratorInviteRetryingAction => 'Tekrar deneniyor';
+
+  @override
+  String get profileSaveFailedTitle => 'Profil değişikliklerin gönderilmedi';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Onları sakladık. Şimdi göndermek için tekrar dene.';
+
+  @override
+  String get profileSaveRetryAction => 'Tekrar dene';
+
+  @override
+  String get profileSaveRetryingAction => 'Tekrar deneniyor';
 
   @override
   String get profileCollaboratorInviteRetryUnavailable =>
@@ -677,6 +720,26 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'Rozet ver';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Son ziyaretinden beri, $days gün önce',
+      one: 'Son ziyaretinden beri, dün',
+      zero: 'Son ziyaretinden beri, bugün',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName adlı kullanıcıya rozet ver';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName kişisini listeye ekle';
   }
@@ -768,6 +831,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => 'Henüz Video Yok';
+
+  @override
+  String get profileVideoSearchLabel => 'Video ara';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Videolarında ara';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name videolarında ara';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Başlığı, açıklaması veya hashtag\'leriyle istediğin videoyu bul.';
 
   @override
   String get profileNoVideosOwnSubtitle =>
@@ -1027,7 +1105,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Harf, rakam veya tire kullan. Kullanıcı adın bir divine.video adresine dönüşür. Boşluk veya simgeler için görünen adını kullan.';
+      'Sadece harf (a-z), rakam ve tire kullan: bu senin web adresin olacak, seninadin.divine.video. Boşluk ve simgeleri Görünen Ad alanında kullanabilirsin.';
 
   @override
   String get profileSetupSaveButton => 'Kaydet';
@@ -1161,7 +1239,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Sadece harfler, rakamlar ve tire kullanılabilir';
+      'Sadece harfler (a-z), rakamlar ve tire kullanılabilir';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1211,6 +1289,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Kendi NIP-05 adresini kullan';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com gibi, Nostr hesabına işaret eden bir ad. Kendi alan adın yok mu? Bunu atla: divine.video kullanıcı adın bu işi zaten görüyor.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 Adresi';
@@ -1296,7 +1378,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get nostrInfoNsecWarning => 'her zaman gizli tut!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr kullanıcı adı:';
+  String get nostrInfoUsernameLabel => 'Nostr kullanıcı adı (NIP-05 adresi):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1336,7 +1418,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get exploreTabClassics => 'Klasikler';
 
   @override
+  String get exploreTabLatest => 'Son Eklenenler';
+
+  @override
   String get exploreTabNew => 'Yeni';
+
+  @override
+  String get exploreTabNewDiviners => 'Yeni Diviners';
 
   @override
   String get exploreTabPopular => 'Popüler';
@@ -1389,11 +1477,6 @@ class AppLocalizationsTr extends AppLocalizations {
       one: '1 yeni video',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    return '$count yeni video yükle';
   }
 
   @override
@@ -1625,9 +1708,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get communitySuggestAlready => 'Bunu önerdin';
 
   @override
-  String get communitySuggestActionLabel => 'Sınıflandır';
-
-  @override
   String get videoErrorNotFound => 'Video bulunamadı';
 
   @override
@@ -1698,6 +1778,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoDetailNotFoundBody =>
       'Silinmiş, ulaşılamıyor ya da ayarların yüzünden gizlenmiş olabilir.';
+
+  @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
 
   @override
   String get databaseCorruptionTitle => 'Yerel verilerin bozuldu';
@@ -1773,51 +1863,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareVideoLabel => 'Videoyu paylaş';
 
   @override
-  String sharePostSharedWith(String recipientName) {
-    return 'Gönderi $recipientName ile paylaşıldı';
-  }
-
-  @override
-  String sharePostSharedWithCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Gönderi $count kişiyle paylaşıldı',
-      one: 'Gönderi $count kişiyle paylaşıldı',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String shareStillTryingToSendTo(String recipientName) {
-    return 'Hâlâ gönderilmeye çalışılıyor: $recipientName';
-  }
-
-  @override
-  String shareStillTryingToSendToCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Hâlâ $count kişiye gönderilmeye çalışılıyor',
-      one: 'Hâlâ $count kişiye gönderilmeye çalışılıyor',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String shareCouldNotSendTo(String recipientName) {
     return 'Gönderilemedi: $recipientName';
-  }
-
-  @override
-  String shareCouldNotSendToCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kişiye gönderilemedi',
-      one: '$count kişiye gönderilemedi',
-    );
-    return '$_temp0';
   }
 
   @override
@@ -1852,12 +1899,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareFindPeopleMultiline => 'Kişi\nbul';
 
   @override
+  String get shareDeliveryFailed => 'Henüz gönderilemedi';
+
+  @override
+  String shareDeliveryHeld(String name) {
+    return '$name erişilebilir olduğunda gönderilecek';
+  }
+
+  @override
+  String shareDeliveryForRecipient(String name, String status) {
+    return '$name — $status';
+  }
+
+  @override
   String get shareSent => 'Gönderildi';
 
   @override
   String shareSelectedRecipientAnnouncement(String name) {
     return '$name seçildi';
   }
+
+  @override
+  String shareRecipientSendTo(String name) {
+    return '$name adlı kişiye gönder';
+  }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Göndermek için dokun. Mesaj eklemek için basılı tut.';
 
   @override
   String get shareMessageHint => 'Opsiyonel mesaj ekle...';
@@ -1875,9 +1944,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoActionLikeLabel => 'Beğen';
 
   @override
-  String get videoActionReplyLabel => 'Yanıtla';
-
-  @override
   String get videoActionRepostLabel => 'Yeniden Paylaş';
 
   @override
@@ -1890,7 +1956,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoActionReport => 'Videoyu bildir';
 
   @override
-  String get videoActionEditLabel => 'Düzenle';
+  String get videoActionSave => 'Videoyu kaydet';
 
   @override
   String get videoActionEdit => 'Videoyu düzenle';
@@ -1985,6 +2051,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Oynatma listesi çıkartması, $title listesini açar';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Meydan okuma çıkartması, $title sayfasını açar';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Bahsetme çıkartması, profili açar';
 
@@ -2008,6 +2084,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Yanıt çıkartması, bu videonun yanıt verdiği şeyi açar';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Ekip çıkartması, bu videoda kimlerin olduğunu gösterir';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Bu videoda';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Burada gösterilecek kimse yok.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2037,6 +2123,52 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Zamanı geldi! Kaydettiğin geri sayım az önce bitti.';
+
+  @override
+  String get videoStickerRsvpButton => 'Katılıyorum';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Katılıyorsun';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kişi katılıyor',
+      one: '$count kişi katılıyor',
+      zero: 'Henüz kimse yok',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count kişi katılıyor';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Katılıyorum: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Katıldığını söylemek için giriş yap.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Hesabın için etkinliklere katılma kullanılamıyor.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Gönderilemedi. Tekrar dene.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Katılıyorsun! Başladığında hatırlatırız.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Şimdi başlıyor. Katılacağını söylemiştin.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Doğru cevap';
@@ -2080,6 +2212,341 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoStickerAddYoursButton => 'Sıra sende';
+
+  @override
+  String get videoStickerAddYoursWatchSeries => 'Seriyi izle';
+
+  @override
+  String videoStickerAddYoursWatchSeriesSemanticLabel(String prompt) {
+    return 'Seriyi izle: $prompt';
+  }
+
+  @override
+  String videoSeriesChipEpisode(String episode, String total) {
+    return '$episode. bölüm / $total';
+  }
+
+  @override
+  String videoSeriesChipSemanticLabel(
+    String seriesName,
+    String episode,
+    String total,
+  ) {
+    return '$seriesName serisi, $episode. bölüm / $total';
+  }
+
+  @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return '$episode. bölüm';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return '$episode. bölüm';
+  }
+
+  @override
+  String get seriesStripLabel => 'Bölümler';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '$episode. bölüm, izlendi';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '$episode. bölüm, oynatılıyor';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '$episode. bölüm, henüz izlenmedi';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '$episode. bölüm, yeni';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '$episode. bölüm, kullanılamıyor';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted bölüm',
+      one: '$formatted bölüm',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seri sayfası';
+
+  @override
+  String get seriesSheetPlaying => 'Oynatılıyor';
+
+  @override
+  String get seriesSheetNew => 'Yeni';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tüm bölümleri göster';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '$episode. bölümden mi başlıyorsun?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '$first. bölümden başla';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '$episode. bölüm çıkınca bildirim al';
+  }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'Yeni bölümler çıkınca sana haber vereceğiz.';
+
+  @override
+  String get seriesShelfTitle => 'Seriler';
+
+  @override
+  String get seriesShelfSeeAll => 'Tümünü gör';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total bölümün $episode. bölümüne kadar';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Henüz seri yok';
+
+  @override
+  String get exploreTabSeries => 'Seriler';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Henüz seri yok';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Üreticiler bölüm paylaşmaya başladığında serileri burada görünür.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Seriler yüklenemedi';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Tekrar dene';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Seriler yükleniyor';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '$episode. bölüm, sıradaki';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
+  String get videoSeriesNotCreated =>
+      'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get videoSeriesPartTooShort =>
+      'Paylaşmadan önce her bölümün en az yarım saniye sürdüğünden emin ol.';
+
+  @override
+  String get videoSeriesScheduled =>
+      '60s Seri hemen yayınlanır, bu yüzden paylaşım saati olamaz. Paylaşım saatini “Şimdi” yap.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Seri';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Seri seç';
+
+  @override
+  String get videoMetadataSeriesNone => 'Yok';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · $episode. bölüm olarak paylaşılır';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Adsız seri';
+
+  @override
+  String get videoSeriesPickerTitle => 'Seriye ekle';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm',
+      one: '$count bölüm',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'bu video $episode. bölüm olur';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return '$episode. bölüm olurdu';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Seri yok';
+
+  @override
+  String get seriesAddEpisodesAction => 'Bölüm ekle';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Videolara, oynatılmasını istediğin sırayla dokun.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm ekle',
+      one: '$count bölüm ekle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm eklendi',
+      one: '$count bölüm eklendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video eklenemedi. Tekrar dene.',
+      one: '$count video eklenemedi. Tekrar dene.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Eklenecek başka video yok';
+
+  @override
+  String get seriesCreateNext => 'İleri';
+
+  @override
+  String get seriesCreateSkip => 'Atla';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Bölümleri daha sonra mı ekleyeceksin?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Boş seriler Keşfet’te veya herkese açık profilinde görünmez. Bağlantıya sahip herkes onları açabilir.';
+
+  @override
+  String get seriesManageEpisodesTitle => 'Bölümleri yönet';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Bölüm kalmadı';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Bölümler güncellendi';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Değişikliklerin kaydedilemedi. Tekrar dene.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '$date tarihinde paylaşıldı';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return '$episode. bölümü kaldır';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '$episode. bölüm kaldırılsın mı?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Kaydettiğinde seriden çıkar. Video silinmez.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Kaldır';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Bu seriye taşınsın mı?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video başka bir serinin bölümü. O seriden çıkarılacaklar.',
+      one: '$count video başka bir serinin bölümü. O seriden çıkarılacak.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Taşı';
+
+  @override
+  String get videoSeriesNewSeries => 'Yeni seri';
+
+  @override
+  String get videoSeriesNameLabel => 'Seri adı';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Bölüm etiketleri';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Yeni bölümler bu etiketlerle başlar. Her gönderide yine de değiştirebilirsin.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2250,15 +2717,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Bu sinyaller kameradan ve video dosyasının kendisinden gelir. Bir video ne kadar çok sinyal taşırsa, nereden geldiğine dair o kadar çok şey kanıtlayabiliriz.';
+      'Onay işaretleri hangi kanıtların mevcut olduğunu gösterir. Tek başına bir onay işareti, kanıtın doğrulandığı anlamına gelmez.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonun işletim sistemi, bunu kaydeden uygulamaya kefil oldu. Bunun bir kameradan geldiğine, yüklenmiş bir dosya olmadığına dair güçlü bir kanıt.';
+      'Geçerli bir cihaz tasdiki, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video, çekildiği anda kriptografik olarak imzalandı. Sonrasında tek bir kare değişse imza bozulur.';
+      'Geçerli bir PGP imzası, tamamlanmış videonun imzalandığından beri değişmediğini belirlemeye yardımcı olur.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2266,11 +2733,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Tam ProofMode kaydı: dosya parmak izi, zaman damgası ve çekim bağlamı, videoyla birlikte.';
+      'Videoyla birlikte yayınlanan ProofMode kaydı: dosyanın parmak izi ve ona eşlik eden kanıtlar.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eksik bir kontrol videoyu sahte yapmaz. Eski klipler ve yüklemeler hiç almadı — yalnızca o kısmı kanıtlayamadığımız anlamına gelir.';
+      'Eksik bir kontrol videoyu sahte yapmaz. Bu, o kanıtın eksik olduğu anlamına gelir.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -2288,6 +2755,33 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Yeniden paylaşan';
+
+  @override
+  String get metadataInListsLabel => 'Bulunduğu listeler';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count daha',
+      one: '+$count daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tümünü gör';
+
+  @override
+  String get videoListsTitle => 'Bu videonun bulunduğu listeler';
+
+  @override
+  String get videoListsEmpty => 'Herkese açık liste bulunamadı';
+
+  @override
+  String get videoListsIncomplete =>
+      'En son güncellenen listeler gösteriliyor.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -2763,7 +3257,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır.';
+      'Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır. Onsuz kaydettiğin listeler Keşfet’te görünmez.';
 
   @override
   String get nostrSettingsMoveAccount => 'Hesabını taşı';
@@ -2971,6 +3465,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Varsayılanlara sıfırla';
 
   @override
+  String get notificationSettingsDelivery => 'Teslimat';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Anında';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Her bildirim, olduğu anda';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Özet';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Daha az bildirim: beğenileri ve yeniden paylaşımları bir araya toplar, geceleri sessiz kalırız';
+
+  @override
   String get notificationSettingsTypes => 'Bildirim Türleri';
 
   @override
@@ -3071,13 +3582,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Diğer medya sunucularından sunulan videoları gizle';
 
   @override
-  String get safetySettingsModeration => 'MODERASYON';
+  String get safetySettingsModeration => 'Moderasyon';
 
   @override
-  String get safetySettingsBlockedUsers => 'ENGELLENEN KULLANICILAR';
+  String get safetySettingsBlockedUsers => 'Engellenen kullanıcılar';
 
   @override
-  String get safetySettingsAgeVerification => 'YAŞ DOĞRULAMA';
+  String get safetySettingsAgeVerification => 'Yaş doğrulama';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -3088,7 +3599,25 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yetişkin içeriği görüntülemek için gereklidir';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Alkol, tütün, uyuşturucu, küfür ve kumar filtrelerinin kilidini açar. NSFW içerik ayarları divine.video üzerinden yönetilir.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Hesabın için kilitli';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Hesabın henüz onaylanmadı, bu yüzden bu ayar beklemede.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Tekrar dene';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Kontrol ediliyor...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Hesabın şu an kontrol edilemiyor. Biraz sonra tekrar dene.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -3176,6 +3705,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => 'Görüntüleme Verileri';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      'Burada yalnızca en yeni videoların sayılıyor. Daha eskiler yüklenmedi.';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -3428,6 +3961,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authSignInDifferentAccount => 'Farklı bir hesapla giriş yap';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Bu anahtar zaten bir Divine hesabına bağlı. Hesabını kurtarmak için e-postanla giriş yap.';
+
+  @override
   String get authUseAnotherAccount => 'Başka bir hesap kullan';
 
   @override
@@ -3444,15 +3981,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'Buradan giriş yaparsan o taslaklar ve klipler gizlenir';
 
   @override
-  String get authTermsPrefix =>
-      'Aşağıdaki seçeneklerden birini seçerek en az 16 yaşında olduğunu (ya da ';
+  String get authWatchClassicsAsGuest => 'Klasikleri misafir olarak izle';
 
   @override
-  String get authTermsAgeAuthorizationCta => 'Divine yaş doğrulamasını';
-
-  @override
-  String get authTermsAfterAgeAuthorization =>
-      ' tamamladığını) onaylıyor ve şunları kabul ediyorsun: ';
+  String get authTermsAgeConfirmation =>
+      'By selecting an option below, you confirm you are at least 16 years old and agree to the ';
 
   @override
   String get authTermsOfService => 'Hizmet Şartları';
@@ -3580,6 +4113,48 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get authSignInErrorGeneric =>
       'Bir şeyler ters gitti. Lütfen tekrar dene.';
+
+  @override
+  String get authContinueWithApple => 'Apple ile devam et';
+
+  @override
+  String get authContinueWithGoogle => 'Google ile devam et';
+
+  @override
+  String get authContinueWithNostr => 'Nostr ile devam et';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Bu giriş seçeneği bu cihazda kullanılamıyor.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'E-postanı kontrol et';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Bu adresin sana ait olduğunu doğrulamak için az önce bir kod gönderdik. Girişi tamamlamak için kodu gir. Kod 5 dakika geçerli.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Devam';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Bu kod çalışmadı ya da süresi doldu. Kontrol et ya da geri dönüp baştan başla.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Bu e-postayla zaten bir Divine hesabı var. E-posta ve parolanla giriş yap.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Hesabını oluşturmak için e-postana ihtiyacımız var. Giriş yaparken paylaş ya da e-posta ve parola kullan.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Bu e-posta henüz doğrulanmadı. Önce Google veya Apple\'da doğrula, sonra tekrar dene.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -3916,9 +4491,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Filigranlı Kaydet';
 
   @override
-  String get dmAttachVideo => 'Video ekle';
-
-  @override
   String get dmVideoUnavailable => 'Video açılamadı';
 
   @override
@@ -3926,6 +4498,22 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Video gönderilemedi';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Gönderirken bağlantın koptu. Tekrar dene.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Taslağı gönderirken bağlantın koptu. Tekrar dene.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Sunucumuzda bir aksilik oldu. Birazdan tekrar dene.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Taslak gönderilirken sunucumuzda bir aksilik oldu. Birazdan tekrar dene.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -3937,6 +4525,41 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Galerinden video';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Kütüphanenden taslak';
+
+  @override
+  String get dmDraftPickerTitle => 'Taslak ekle';
+
+  @override
+  String get dmComposerShowEmoji => 'Emojileri göster';
+
+  @override
+  String get dmComposerShowKeyboard => 'Klavyeyi göster';
+
+  @override
+  String get dmAttachRecordVideo => 'Video kaydet';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Taslak';
+
+  @override
+  String get dmAttachSticker => 'Çıkartma ekle';
+
+  @override
+  String get dmSticker => 'Çıkartma';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Çıkartma: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Gönderdiklerini kullanabilirler';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -3994,8 +4617,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gönderilemedi';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden klip olarak gönderilemez.';
+  String get dmClipNotVerifiedWarning =>
+      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden kendi kliplerine ekleyemezler.';
+
+  @override
+  String get dmClipSendAnyway => 'Yine de gönder';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Bir klip doğrulanamadı. Yine de göndermek için sohbeti aç.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip henüz gönderilmedi';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4054,6 +4687,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String get remixStartFailed => 'Remiks başlatılamadı. Tekrar dene.';
 
   @override
+  String get remixNoCameraProofTitle => 'Kamera kanıtı eksik';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Bu videonun Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan videoyu remiksleyemez veya kliplerine ekleyemezsin.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Bu klibin Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan klibi kullanamazsın. Klip kütüphanende kalıyor.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Bu kliplerden bazılarının Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Onları seçiminden çıkardık. Klipler kütüphanende kalıyor.';
+
+  @override
+  String get remixSettingSaveFailed =>
+      'Remiks ayarın güncellenemedi. Tekrar dene.';
+
+  @override
   String get remixSettingAllowTitle =>
       'Başkalarının videolarımı remikslemesine izin ver';
 
@@ -4091,6 +4743,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetShareVia => 'Şununla paylaş';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Olay JSON\'u';
 
   @override
@@ -4108,6 +4763,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get crosspostSheetSubtitle =>
       'Bağlı platformlarına gönder. Paylaşım birkaç dakika sürebilir.';
+
+  @override
+  String get crosspostStarted =>
+      'Diğer platformlarda arka planda paylaşılıyor.';
 
   @override
   String get crosspostSubmit => 'Çapraz Paylaş';
@@ -4167,6 +4826,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get crosspostFailedGeneric => 'Çapraz paylaşım başarısız oldu.';
 
   @override
+  String crosspostPlatformFailure(String platform, String reason) {
+    return '$platform: $reason';
+  }
+
+  @override
   String get crosspostStillWorking =>
       'Hâlâ çalışıyoruz. Bunu kapatabilirsin — paylaşım arka planda devam edecek.';
 
@@ -4221,6 +4885,12 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Filigranlı video kamera rulosuna kaydediliyor...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram Açılıyor';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram\'da paylaşılamadı';
 
   @override
   String get shareMenuBookmarks => 'Yer İmleri';
@@ -4453,6 +5123,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Relay değişikliği kabul etmedi. Birazdan tekrar dene.';
 
   @override
+  String get videoUpdateErrorConcurrentEditsOverLimit =>
+      'Bu video başka bir cihazda değişti ve artık çok fazla etiketi ya da işbirlikçisi var. Tekrar aç ve birkaçını kaldır.';
+
+  @override
   String get videoUpdateErrorGeneric => 'Bu video güncellenemedi. Tekrar dene.';
 
   @override
@@ -4543,6 +5217,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get soundsNoSoundsFoundDescription => 'Farklı bir arama terimi dene';
+
+  @override
+  String soundsSearchResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ses bulundu',
+      one: '$count ses bulundu',
+      zero: 'Hiç ses bulunamadı',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get soundsSavedToLibrary => 'Seslere kaydedildi';
@@ -4831,6 +5517,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Takip ettiğin kişilerden yeni bir şey yok.\nBeğendiğin daha fazla içerik üreticisini bulup takip et.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Her şeyi gördün.\nTakip ettiğin kişilerin tüm videolarını izledin.';
+
+  @override
+  String get feedFollowingShowSeen => 'Tekrar izle';
+
+  @override
   String get feedLatestEmpty =>
       'Henüz yeni video yok.\nYakında tekrar kontrol et.';
 
@@ -4995,9 +5688,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get navExploreClassics => 'Klasikler';
-
-  @override
-  String get navExploreNewVideos => 'Yeni Videolar';
 
   @override
   String get navExploreTrending => 'Trend';
@@ -5238,6 +5928,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'İstenmeyen veya tekrarlayan içerik';
 
   @override
+  String get reportReasonImpersonation => 'Başkasının kimliğine bürünme';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Başka biriymiş gibi davranma';
+
+  @override
   String get reportReasonHarassment => 'Taciz, Zorbalık veya Tehdit';
 
   @override
@@ -5382,6 +6079,45 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get profileListsEmpty =>
       'Henüz liste yok. Bir arada tutmak istediğin döngüler için bir tane oluştur.';
+
+  @override
+  String get seriesCoverLabel => 'Kapak';
+
+  @override
+  String get seriesCoverPickerTitle => 'Kapak seç';
+
+  @override
+  String get seriesEditInfoAction => 'Seri bilgilerini düzenle';
+
+  @override
+  String get seriesNameLabel => 'Seri Adı';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
+
+  @override
+  String get seriesDeleteAction => 'Seriyi sil';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Seri silinsin mi?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Bu, seriyi rölelerden kaldırır. Serideki videolar silinmez.';
+
+  @override
+  String get seriesDeleteFailed => 'Seri silinemedi';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Kaydettiğinde seçtiğin kapak kaldırılır. Bölüm listesini yalnızca sen görebilirsin. Ad, açıklama ve etiketler görünür kalır.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Kaydettiğinde seçtiğin kapak kaldırılır. Bölüm listesi şifrelenir, böylece listeyi yalnızca sen görebilirsin. Ad, açıklama ve etiketler görünür kalır. Daha önce paylaşılan kopyalar kalabilir.';
+
+  @override
+  String get seriesEditTitle => 'Seriyi düzenle';
 
   @override
   String get listEditTitle => 'Listeyi düzenle';
@@ -5679,9 +6415,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get soundOriginalSound => 'Orijinal ses';
 
   @override
-  String get soundVideosUsingThisSound => 'Bu sesi kullanan videolar';
-
-  @override
   String get soundSourceVideo => 'Kaynak video';
 
   @override
@@ -5736,9 +6469,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get soundCloseTooltip => 'Kapat';
-
-  @override
-  String get exploreNotExploreRoute => 'Keşif rotası değil';
 
   @override
   String get legalTitle => 'Yasal';
@@ -6308,6 +7038,52 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxCollabInviteSentStatus => 'Davet gönderildi';
 
   @override
+  String get inboxSharedVideoPreview => 'Bir video paylaştı';
+
+  @override
+  String get inboxFilePreviewFile => 'Bir dosya gönderdi';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Bir fotoğraf gönderdi';
+
+  @override
+  String get inboxFilePreviewVideo => 'Bir video gönderdi';
+
+  @override
+  String get inboxFilePreviewAudio => 'Bir sesli mesaj gönderdi';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Sesli mesaj';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Sesli mesajı oynat';
+
+  @override
+  String get inboxVoiceMessagePause => 'Sesli mesajı duraklat';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Sesli mesaj yükleniyor';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Sesli mesajdaki konum';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Bu sesli mesaj yüklenemedi. Tekrar denemek için oynata dokun.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Bu sesli mesaj artık kullanılamıyor.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Bu sesli mesaj burada oynatılamıyor.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'İşbirliği daveti';
 
   @override
@@ -6349,9 +7125,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu sohbeti kimse okumuyor. Bunun yerine Divine Moderation\'a yazın.';
 
   @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
-
-  @override
   String get dmDeleteRefusedMessage => 'Herkesten silinemedi.';
 
   @override
@@ -6362,6 +7135,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmFormerModerationAccountName => 'Eski moderasyon hesabı';
+
+  @override
+  String get dmNoteToSelfName => 'Ben';
 
   @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
@@ -6397,6 +7173,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Mesajlar yüklenemedi';
+
+  @override
+  String get dmConversationTyping => 'Yazıyor…';
 
   @override
   String get dmMessageInputHint => 'Bir şeyler yaz…';
@@ -6546,6 +7325,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Herkese gönderilmedi';
 
   @override
+  String get dmStatusNotSent => 'Gönderilmedi';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Sohbet işlemleri';
 
   @override
@@ -6559,32 +7341,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kişi daha',
-    );
-    return '$name ve $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => 'Sohbet işlemlerini göster';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Başlık: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Ara...';
@@ -6721,6 +7478,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'İçerik kimlik bilgileri eklemek için Divine\'ı App Store\'dan yükle.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animasyon indirilemedi';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Şunun animasyonunu indiremedik: $names. Tekrar dene veya sabit sürümle devam et.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Sabit sürümü kullan';
+
+  @override
   String get videoMetadataGenerationFailed => 'Oluşturma başarısız';
 
   @override
@@ -6765,6 +7535,46 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Taslaklar ve klipler cihazında saklanır; yönetmek için Divine’ı telefonda aç.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Seriler nasıl çalışır?';
+
+  @override
+  String get librarySeriesIntro =>
+      'Bir seri, başkalarının sırayla izleyebileceği videolarını bir araya getirir.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'İlk bölümü eklemeden önce bile serinin adı ve açıklaması herkese açıktır.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Paylaştığın videoları oynatılmasını istediğin sırayla seç. Bir videoyu başka bir seriye taşıdığında video ilk seriden çıkar.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ayrıntılarını düzenlemek için seriye dokun. Bir bölümü seriden çıkardığında video profilinde kalır.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Bir bölümü taşımak için yanındaki altı noktayı sürükle, ardından değişiklikleri kaydetmek için onay işaretine dokun. İlk video 1. bölüm olur.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Seri oluşturmak ve serilerini yönetmek için giriş yap.';
+
+  @override
+  String get librarySeriesEdit => 'Seriyi düzenle';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Ekleyebileceğin taslak yok';
+
+  @override
+  String get librarySeriesAddDrafts => 'Taslak ekle';
 
   @override
   String get libraryTabDrafts => 'Taslaklar';
@@ -7111,6 +7921,54 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get libraryDraftActionDuplicate => 'Çoğalt';
+
+  @override
+  String get libraryDraftActionConvertToClip => 'Klibe dönüştür';
+
+  @override
+  String get libraryDraftConvertingToClip => 'Klibe dönüştürülüyor...';
+
+  @override
+  String get libraryDraftConvertedToClipSnackbar => 'Taslak klibe dönüştürüldü';
+
+  @override
+  String get libraryDraftConvertToClipFailedSnackbar =>
+      'Taslak dönüştürülemedi';
+
+  @override
+  String get libraryDraftConvertOverlaysUnavailable =>
+      'Bu taslaktaki yazı ve çıkartmalar hazırlanamadı. Düzenleyicide aç ve tekrar dene.';
+
+  @override
+  String get libraryDraftActionShare => 'Taslağı paylaş';
+
+  @override
+  String libraryDraftShareConfirm(String name) {
+    return '$name adlı hesaba düzenlenebilir taslak gönderilsin mi?';
+  }
+
+  @override
+  String get libraryDraftShareNotice =>
+      'Orijinal klipleri ve düzenleme geçmişini paylaşıyorsun. Alıcı kestiğin kısımları görebilir, kendi kopyasını düzenleyebilir, paylaşabilir veya sana geri gönderebilir.';
+
+  @override
+  String get libraryDraftShareFailed => 'Taslak gönderilemedi.';
+
+  @override
+  String get libraryDraftShareTooLarge =>
+      'Taslak gönderilemeyecek kadar büyük.';
+
+  @override
+  String get dmSharedDraft => 'Paylaşılan taslak';
+
+  @override
+  String get dmOpenDraft => 'İçe aktar ve düzenle';
+
+  @override
+  String get dmDraftImportFailed => 'Taslak içe aktarılamadı.';
+
+  @override
+  String get libraryDraftSent => 'Taslak gönderildi';
 
   @override
   String get libraryDraftActionDelete => 'Taslağı sil';
@@ -7519,7 +8377,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yeni içerik için daha sonra tekrar bak';
 
   @override
-  String get newVideosTabEmptyTitle => 'Yeni Videolar\'da video yok';
+  String get newDivinersTabEmptyTitle => 'Yeni Diviners\'te video yok';
+
+  @override
+  String get latestVideosTabEmptyTitle => 'Son Eklenenler\'de video yok';
 
   @override
   String get popularVideosContextTitle => 'Popüler Videolar';
@@ -7741,6 +8602,14 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String messageRequestGroupWantsToMessageYou(String messageText) {
+    return 'Bu grup sana mesaj göndermek istiyor, $messageText gönderdiler.';
+  }
+
+  @override
+  String get messageRequestGroupMembersHeading => 'Bu grupta';
+
+  @override
   String get deleteAccountAccountChanged =>
       'Hesap değiştirdin, bu yüzden hiçbir şey silinmedi. Kaldırmak istediğin hesap için silme ekranını yeniden aç.';
 
@@ -7881,7 +8750,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Bu, hesabın ve içeriğin için silme istekleri gönderir, mümkün olduğunda Divine hesabını siler ve bu cihazda oturumunu kapatır. Bazı röleler, istemciler ve arama dizinleri kopyaları saklayabilir. Oturum açmış diğer cihazlar, oradaki anahtarları kaldırana kadar aktif kalır.';
+      'Bu, hesabın ve içeriğin için silme istekleri gönderir, mümkün olduğunda Divine hesabını siler ve bu cihazda oturumunu kapatır. Bazı röleler, istemciler ve arama dizinleri kopyaları saklayabilir. Oturum açmış diğer cihazlar, oradaki anahtarları kaldırana kadar aktif kalır. Bu hesap için bu cihazda kayıtlı taslaklar ve klipler silinir.';
 
   @override
   String get findPeopleNoContacts =>
@@ -8017,6 +8886,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bir şeyler ters gitti. Lütfen tekrar dene.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bu bölüm paylaşıldı ama henüz serinde değil. Eklemek için tekrar dene.';
+
+  @override
   String get publishErrorRateLimited =>
       'Şu anda çok fazla yükleme var. Biraz bekleyip tekrar dene.';
 
@@ -8039,6 +8912,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Hesabın soru çıkartması paylaşamaz, çünkü yanıtlar özel mesaj olarak gelir. Çıkartmayı kaldır, sonra yeniden paylaş.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Hesabın etkinlik çıkartması paylaşamaz. Çıkartmayı kaldır, sonra yeniden paylaş.';
 
   @override
   String get publishErrorTooManyDetachedClips =>
@@ -8747,9 +9624,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get commentReplyToPrefix => 'Yan:';
 
   @override
-  String get commentHideKeyboard => 'Klavyeyi gizle';
-
-  @override
   String get commentsErrorLoadFailed => 'Yorumlar yüklenemedi';
 
   @override
@@ -8916,6 +9790,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get cameraCouldNotStart => 'Kamera başlatılamadı';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine yalnızca Mac\'inin kamerasıyla veya iPhone\'unla kayıt yapar.\nMacBook\'un varsa kapağını aç. Yoksa iPhone\'unu yaklaştır ve tekrar dene.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'Kamera bu platformda henüz kullanılamıyor.\nYine de videolara göz atıp izleyebilirsin.';
 
@@ -9014,21 +9892,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderDualCameraSwapLabel => 'Kameraların yerini değiştir';
 
   @override
+  String get videoRecorderDualCameraShapeHint =>
+      'Dikey ve kare arasında geçiş yap';
+
+  @override
   String videoRecorderZoomLevelLabel(String zoom) {
     return '$zoom× yakınlaştır';
   }
 
   @override
   String get videoRecorderToggleGridLabel => 'Izgarayı değiştir';
-
-  @override
-  String get videoRecorderToggleGhostFrameLabel => 'Hayalet kareyi değiştir';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Hayalet kare etkin';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Hayalet kare devre dışı';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -9157,6 +10030,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderRailGhostFrameLabel => 'Hayalet kare';
 
   @override
+  String get videoRecorderGhostFrameOff => 'Kapalı';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Son çekim';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Son çekimin nerede bittiğini gör ve tam oradan devam et.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Döngü başı';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Videonun ilk karesini gör, kesintisiz bir döngü için onunla bitir.';
+
+  @override
   String get videoRecorderRailGridLabel => 'Izgara';
 
   @override
@@ -9167,6 +10057,231 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderRailHideOptionsLabel => 'Kamera seçeneklerini gizle';
+
+  @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Kamera ayarlarını aç';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Ayarlar';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Kamera ayarları';
+
+  @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Kamera düz olduğunda yeşile dönen bir çizgi gösterir';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Pozlama';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Parlaklık';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Pozlamayı kilitle';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Parlaklığı klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Düşük ışık güçlendirme';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Karanlık sahneleri aydınlatır ama video orada takılabilir';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Ağır çekim';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normal hız';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Yarım hız';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Çeyrek hız';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'Sekizde bir hız';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$fps fps\'de $speed, sessiz';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Ses eklenmişken kullanılamaz';
+
+  @override
+  String get videoRecorderCameraSettingsModeAuto => 'Otomatik';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuel';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'Manuel pozlama';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO ve deklanşör hızını kendin ayarla. Parlaklık, düşük ışık güçlendirme ve otomatik flaş kapanır.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Deklanşör hızı';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator saniye';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Odak';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Odağı kilitle';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Odağı mevcut mesafede tutar';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manuel odak';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Odağı kendin ayarla. Sürüklerken keskin kenarlar kırmızı yanar.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Mesafe';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Yakın';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Uzak';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Beyaz dengesi';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Işık';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Otomatik';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Ampul';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Floresan';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Gün ışığı';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Bulutlu';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Beyaz dengesini kilitle';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Renkleri klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Yalnızca Otomatik ile';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manuel beyaz dengesi';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Renk sıcaklığını ve tonu kendin ayarla.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsLookSection => 'Görünüm';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Vizörde değil, düzenleyicide görünür';
+
+  @override
+  String get videoRecorderFilterOriginal => 'Orijinal';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Filtreleri göster';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Kayıt düğmesinin yanından bir filtre seç ya da vizörde kaydır';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Sonraki filtre';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Önceki filtre';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filtre: $name';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatik';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Mikrofonu kamera seçer';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefon mikrofonu';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kablolu';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, daha düşük kalitede kaydeder';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Tümünü sıfırla';
+
+  @override
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Kamerayı çevirdiğinde ya da kapattığında pozlama, odak ve beyaz dengesi otomatiğe döner.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Sabitleme';
@@ -9356,7 +10471,46 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectEcho => 'Yankı';
 
   @override
+  String get videoEditorEffectTimeSplit => 'Zaman Bölme';
+
+  @override
+  String get videoEditorEffectTimeMirror => 'Zaman Aynası';
+
+  @override
+  String get videoEditorEffectLongExposure => 'Uzun Pozlama';
+
+  @override
+  String get videoEditorEffectMotionOnly => 'Sadece Hareket';
+
+  @override
+  String get videoEditorEffectStutter => 'Takılma';
+
+  @override
+  String get videoEditorEffectTimeWarp => 'Zaman Bükme';
+
+  @override
+  String get videoEditorEffectCloneTrail => 'Klon İzi';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Kaset Geri Sarma';
+
+  @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Piksel Sıralama';
+
+  @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Piksel Germe';
+
+  @override
   String get videoEditorEffectFisheye => 'Balık Gözü';
+
+  @override
+  String get videoEditorEffectPinch => 'Sıkıştırma';
 
   @override
   String get videoEditorEffectDrops => 'Damlalar';
@@ -9387,6 +10541,81 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectLightning => 'Şimşek';
+
+  @override
+  String get videoEditorEffectLensFlare => 'Lens parlaması';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Polis ışıkları';
+
+  @override
+  String get videoEditorEffectAurora => 'Kutup ışıkları';
+
+  @override
+  String get videoEditorEffectFirelight => 'Ateş ışığı';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Kara ışık';
+
+  @override
+  String get videoEditorEffectInstantPhoto => 'Şipşak fotoğraf';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Kırık ekran';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Dijital yağmur';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Kara tahta';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Su altı';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Kara delik';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Böcek gözü';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Yıldız parıltısı';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D eğim';
+
+  @override
+  String get videoEditorEffectFrozenWindow => 'Donan Pencere';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Piksel Tozu';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robot Görüşü';
+
+  @override
+  String get videoEditorEffectKnitted => 'Örgü';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Çizgi Kabartma';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Lunapark Aynası';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Ayna Göl';
+
+  @override
+  String get videoEditorEffectFrost => 'Buz Çiçekleri';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neon Çerçeve';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Geçen Araba';
 
   @override
   String get videoEditorEffectSnow => 'Kar';
@@ -9434,6 +10663,42 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectBalloons => 'Balonlar';
 
   @override
+  String get videoEditorEffectEmojiRain => 'Emoji yağmuru';
+
+  @override
+  String get videoEditorEffectFireworks => 'Havai fişek';
+
+  @override
+  String get videoEditorEffectFog => 'Sis';
+
+  @override
+  String get videoEditorEffectButterflies => 'Kelebekler';
+
+  @override
+  String get videoEditorEffectFlames => 'Alevler';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Kayan yıldızlar';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'Kâğıt uçaklar';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpantinler';
+
+  @override
+  String get videoEditorEffectDandelions => 'Karahindibalar';
+
+  @override
+  String get videoEditorEffectBats => 'Yarasalar';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Yıldız Uçuşu';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Renkli Toz';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -9441,6 +10706,33 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Dönme Bulanıklığı';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'El Kamerası';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Hız Çizgileri';
+
+  @override
+  String get videoEditorEffectShockwave => 'Şok Dalgası';
+
+  @override
+  String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Kalp Atışı';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'Yavaş Zoom';
+
+  @override
+  String get videoEditorEffectPlasma => 'Plazma';
+
+  @override
+  String get videoEditorEffectEnergyWave => 'Enerji Dalgası';
+
+  @override
+  String get videoEditorEffectSmokeBurst => 'Duman Patlaması';
 
   @override
   String get videoEditorEffectComic => 'Çizgi Roman';
@@ -9455,16 +10747,43 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Yivli Cam';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Buzlu Cam';
+
+  @override
   String get videoEditorEffectTunnel => 'Tünel';
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Spiral Tünel';
 
   @override
+  String get videoEditorEffectHeatHaze => 'Isı Dalgalanması';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Kırık Cam';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Minik Gezegen';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override
   String get videoEditorEffectAnaglyph => '3D Gözlük';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Video Kamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'El Konsolu Ekranı';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'Film Yanığı';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED Ekran';
+
+  @override
+  String get videoEditorEffectCctv => 'Güvenlik Kamerası';
 
   @override
   String get videoEditorEffectRiso => 'Riso Baskı';
@@ -9509,6 +10828,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectXRay => 'Röntgen';
 
   @override
+  String get videoEditorEffectHologram => 'Hologram';
+
+  @override
+  String get videoEditorEffectEmboss => 'Kabartma';
+
+  @override
+  String get videoEditorEffectBlueprint => 'Teknik Çizim';
+
+  @override
   String get videoEditorEffectTealOrange => 'Turkuaz ve Turuncu';
 
   @override
@@ -9539,6 +10867,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectSilver => 'Gümüş';
 
   @override
+  String get videoEditorEffectInfrared => 'Kızılötesi';
+
+  @override
+  String get videoEditorEffectHorror => 'Korku';
+
+  @override
+  String get videoEditorEffectColorSplash => 'Renk Vurgusu';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Siberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Gökkuşağı döngüsü';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -9557,6 +10903,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectCategoryMotion => 'Hareket';
 
   @override
+  String get videoEditorEffectCategoryTime => 'Zaman';
+
+  @override
   String get videoEditorEffectCategoryParticles => 'Parçacıklar';
 
   @override
@@ -9567,6 +10916,36 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectCategoryOutro => 'Çıkış';
+
+  @override
+  String get videoEditorEffectCategoryFavorites => 'Favoriler';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Son kullanılanlar';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Favorilere ekle: $effect';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Favorilerden çıkar: $effect';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return 'Favorilere eklendi: $effect';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return 'Favorilerden çıkarıldı: $effect';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Favorilerin güncellenemedi. Tekrar dene.';
 
   @override
   String get videoEditorEffectShapeFadeColor => 'Geçiş Rengi, Siyahtan Beyaza';
@@ -9582,6 +10961,30 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeFocusBlur => 'Bulanıklık Gücü';
+
+  @override
+  String get videoEditorEffectShapeTvGlow => 'Parıltı Boyutu';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Film Yıpranması';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => 'Blok Şekli, Kareden Şeride';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Piksel boyutu';
+
+  @override
+  String get videoEditorEffectShapeShutterBlades => 'Kanat Sayısı';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'Lamel Sayısı';
+
+  @override
+  String get videoEditorEffectShapeInkDrops => 'Mürekkep Damlası Sayısı';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => 'Diş Boyutu';
 
   @override
   String get videoEditorEffectFadeIn => 'Belirme';
@@ -9614,6 +11017,63 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectFocusOut => 'Bulanıklaşma';
 
   @override
+  String get videoEditorEffectTvOn => 'TV Açılış';
+
+  @override
+  String get videoEditorEffectTvOff => 'TV Kapanış';
+
+  @override
+  String get videoEditorEffectCountdown => 'Geri Sayım';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch Açılış';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch Kapanış';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Piksel Açılış';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Piksel Kapanış';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Deklanşör Açılış';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Deklanşör Kapanış';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Jaluzi Açılış';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Jaluzi Kapanış';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Göz Açılışı';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Göz Kapanışı';
+
+  @override
+  String get videoEditorEffectInkIn => 'Mürekkep Açılış';
+
+  @override
+  String get videoEditorEffectInkOut => 'Mürekkep Kapanış';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Fermuar Açılış';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Fermuar Kapanış';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Yanma Açılış';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Yanma Kapanış';
+
+  @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
 
   @override
@@ -9635,7 +11095,56 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tonlar';
 
   @override
-  String get videoEditorDropsSettingsTitle => 'Damlaları ayarla';
+  String get videoEditorEffectSearchHint => 'Efekt ara';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Efekt bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Filtre ara';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Filtre bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Aramayı kapat';
+
+  @override
+  String get videoEditorFilterSettingsOpen => 'Filtre ayarları';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Işık';
+
+  @override
+  String get videoEditorFilterLightReset => 'Işığı sıfırla';
+
+  @override
+  String get videoEditorFilterColorReset => 'Rengi sıfırla';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Kaplama';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Kaplamayı sıfırla';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Renk kayması';
+
+  @override
+  String get videoEditorFilterCastReset => 'Renk kaymasını sıfırla';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Renk dengesi';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Renk dengesini sıfırla';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
 
   @override
   String get videoEditorDropsCountLabel => 'Sayı';
@@ -9656,12 +11165,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Karıştır';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir, bu yüzden buradaki diğerini değiştirdik.';
+  String get videoEditorEffectsTimeReplaced =>
+      'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür, bu yüzden buradaki diğerini değiştirdik.';
 
   @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir.';
+  String get videoEditorEffectsTimeNotDuplicated =>
+      'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Ritme göre';
@@ -9675,6 +11184,282 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Müzik ekle ya da bir klibin sesini aç';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Sesi takip et';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Kapalı';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tümü';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Orta';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tiz';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Ses dinleniyor…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Ses okunamadı, bu yüzden efekt sabit kalıyor';
+
+  @override
+  String get videoEditorEffectSettingsOpen => 'Efekt ayarları';
+
+  @override
+  String videoEditorEffectSettingsTitle(String effect) {
+    return 'Ayarlar: $effect';
+  }
+
+  @override
+  String videoEditorEffectSeconds(String seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String get videoEditorEffectHitDuration => 'Süre';
+
+  @override
+  String get videoEditorEffectHitRepeat => 'Tekrarla';
+
+  @override
+  String get videoEditorEffectHitOnce =>
+      'Bir kez, efektin zaman çizelgesinde başladığı yerde';
+
+  @override
+  String get videoEditorEffectHitInterval => 'Aralık';
+
+  @override
+  String get videoEditorEffectLookTitle => 'Görünüm';
+
+  @override
+  String get videoEditorEffectHitHorizontal => 'Yatay konum';
+
+  @override
+  String get videoEditorEffectHitVertical => 'Dikey konum';
+
+  @override
+  String get videoEditorEffectHitReach => 'Menzil';
+
+  @override
+  String get videoEditorEffectHitShake => 'Sarsıntı';
+
+  @override
+  String get videoEditorEffectHitPunch => 'Zoom darbesi';
+
+  @override
+  String get videoEditorEffectLookReset => 'Görünümü sıfırla';
+
+  @override
+  String get videoEditorEffectTimingTitle => 'Zamanlama';
+
+  @override
+  String get videoEditorEffectTimingReset => 'Zamanlamayı sıfırla';
+
+  @override
+  String get videoEditorEffectMotionTitle => 'Hareket';
+
+  @override
+  String get videoEditorEffectMotionReset => 'Hareketi sıfırla';
+
+  @override
+  String get videoEditorEffectSettingFocus => 'Odak';
+
+  @override
+  String get videoEditorEffectSettingWidth => 'Genişlik';
+
+  @override
+  String get videoEditorEffectSettingDirection => 'Yön';
+
+  @override
+  String get videoEditorEffectSettingHorizontal => 'Yatay';
+
+  @override
+  String get videoEditorEffectSettingVertical => 'Dikey';
+
+  @override
+  String get videoEditorEffectSettingClockwise => 'Saat yönünde';
+
+  @override
+  String get videoEditorEffectSettingAnticlockwise => 'Saat yönünün tersine';
+
+  @override
+  String get videoEditorEffectSettingZoomIn => 'Yakınlaştır';
+
+  @override
+  String get videoEditorEffectSettingZoomOut => 'Uzaklaştır';
+
+  @override
+  String get videoEditorEffectSettingSpacing => 'Aralık';
+
+  @override
+  String get videoEditorEffectSettingAngle => 'Açı';
+
+  @override
+  String get videoEditorEffectSettingHue => 'Ton';
+
+  @override
+  String get videoEditorEffectSettingLength => 'Uzunluk';
+
+  @override
+  String get videoEditorEffectSettingSensitivity => 'Hassasiyet';
+
+  @override
+  String get videoEditorEffectSettingPosition => 'Konum';
+
+  @override
+  String get videoEditorEffectSettingWind => 'Rüzgâr';
+
+  @override
+  String get videoEditorEffectSettingDotSize => 'Nokta boyutu';
+
+  @override
+  String get videoEditorEffectSettingOutline => 'Kontur';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'Derinlik';
+
+  @override
+  String get videoEditorEffectSettingLevels => 'Seviyeler';
+
+  @override
+  String get videoEditorEffectSettingPixelSize => 'Piksel boyutu';
+
+  @override
+  String get videoEditorEffectSettingOffset => 'Kayma';
+
+  @override
+  String get videoEditorEffectSettingBrushSize => 'Fırça boyutu';
+
+  @override
+  String get videoEditorEffectSettingDensity => 'Yoğunluk';
+
+  @override
+  String get videoEditorEffectSettingGrain => 'Gren';
+
+  @override
+  String get videoEditorEffectSettingGrid => 'Izgara';
+
+  @override
+  String get videoEditorEffectSettingLayers => 'Katmanlar';
+
+  @override
+  String get videoEditorEffectSettingShadow => 'Gölge';
+
+  @override
+  String get videoEditorEffectSettingFirstInk => 'Birinci mürekkep';
+
+  @override
+  String get videoEditorEffectSettingSecondInk => 'İkinci mürekkep';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Sol ışık';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Sağ ışık';
+
+  @override
+  String get videoEditorEffectSettingColors => 'Renkler';
+
+  @override
+  String get videoEditorEffectSettingOriginalColors => 'Orijinal';
+
+  @override
+  String get videoEditorEffectSettingSingleColor => 'Tek renk';
+
+  @override
+  String get videoEditorEffectSettingDelay => 'Gecikme';
+
+  @override
+  String get videoEditorEffectSettingDown => 'Aşağı';
+
+  @override
+  String get videoEditorEffectSettingUp => 'Yukarı';
+
+  @override
+  String get videoEditorEffectSettingRight => 'Sağa';
+
+  @override
+  String get videoEditorEffectSettingLeft => 'Sola';
+
+  @override
+  String get videoEditorEffectSettingFrequency => 'Sıklık';
+
+  @override
+  String get videoEditorEffectSettingDistance => 'Mesafe';
+
+  @override
+  String get videoEditorEffectSettingScanlines => 'Tarama çizgileri';
+
+  @override
+  String get videoEditorEffectSettingGrainSize => 'Gren boyutu';
+
+  @override
+  String get videoEditorEffectSettingSepia => 'Sepya';
+
+  @override
+  String get videoEditorEffectSettingFlicker => 'Titreme';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Parıltı';
+
+  @override
+  String get videoEditorEffectSettingVignette => 'Vinyet';
+
+  @override
+  String get videoEditorEffectSettingTempo => 'Tempo';
+
+  @override
+  String get videoEditorEffectSettingWavelength => 'Dalga boyu';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Yanıp sönen REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tarih damgası';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tarih';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Biçim';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Saat';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Açık ton';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Koyu ton';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Aralık';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Yumuşaklık';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Şekil';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'Emoji';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'Daha fazla emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Eğim';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Yoğunluk';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -9788,7 +11573,27 @@ class AppLocalizationsTr extends AppLocalizations {
       'Altyazı düzenleyicisini aç';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Videoya göm';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Yalnızca CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'İzleyiciler altyazıları açıp kapatabilir.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Altyazılar videonun bir parçasıdır ve her zaman görünür.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Başlangıç';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Bitiş';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Videodaki konum';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Özel';
@@ -9843,20 +11648,38 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sesini altyazı önerilerine dönüştürüyoruz.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Hiç konuşma duyamadık. Altyazıları yine de kendin yazabilirsin.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Altyazılar hazır';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Konuşma tanıma bu cihazda kullanılamıyor. Altyazıları kendin yazabilirsin.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Hiç konuşma duyamadık';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Konuşma tanımaya izin verilmiyor. Ayarlar\'dan aç ya da altyazıları kendin yaz.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Altyazıları yine de kendin yazabilirsin.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Yazıya dökme bu sefer işe yaramadı. Altyazıları kendin yazabilirsin.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Konuşma tanıma bu cihazda kullanılamıyor';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Altyazıları kendin yazabilirsin.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Konuşma tanımaya izin verilmiyor';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Ayarlar\'dan aç ya da altyazıları kendin yaz.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Yazıya dökme bu sefer işe yaramadı';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Altyazıları kendin yazabilirsin.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -9867,9 +11690,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Altyazı metni';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Altyazıyı sil';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Tüm altyazıları kaldır';
@@ -9974,6 +11794,30 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu stili zaten kullanan metinler görünümünü korur.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Kaydedilmiş efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Bu videonun efektlerini kaydet';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Bir stil uygulamak bu videonun efektlerinin yerini alır. Geri al ile onları geri getirebilirsin.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Önce bu videoya bir efekt ekle, sonra görünümü buraya kaydet.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Henüz kaydedilmiş bir şey yok. Efekt karışımını buraya kaydet ve sonraki videona tek dokunuşla aynı görünümü ver.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Bu stili zaten kullanan videolar efektlerini korur.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Klasik';
 
   @override
@@ -10067,6 +11911,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Sinema';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Kelime kutusu';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Büyüyen kelime';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Birlikte söyle';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Prompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Tek kelime';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Yazılıyor';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Sinema sarısı';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Metin düzenleyiciyi aç';
 
   @override
@@ -10103,6 +11971,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Daire';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Ses';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Bloklar';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Baloncuk';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Görselleştirici ekle';
@@ -10228,6 +12105,117 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Gölge rengi';
 
   @override
+  String get videoEditorTextLook => 'Efekt';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Parlama';
+
+  @override
+  String get videoEditorTextLookHollow => 'İçi boş';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nefes';
+
+  @override
+  String get videoEditorTextLookEclipse => 'Tutulma';
+
+  @override
+  String get videoEditorTextLookOnFire => 'Alevler';
+
+  @override
+  String get videoEditorTextLookGold => 'Altın';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Dolum';
+
+  @override
+  String get videoEditorTextLookDrip => 'Damlama';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jöle';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zum izi';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Karlı';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dans';
+
+  @override
+  String get videoEditorTextLookScramble => 'Karışık';
+
+  @override
+  String get videoEditorTextLookLava => 'Lav';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Pano';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Deprem';
+
+  @override
+  String get videoEditorTextLookShatter => 'Paramparça';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Yazı tura';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'İplerde';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Fidye notu';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Büyüteç';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopar';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Disko topu';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Sprey boya';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Düşüş';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Rüzgârda';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Oynar gözler';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Minik bacaklar';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Sansürlü';
+
+  @override
+  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
+
+  @override
   String get videoEditorTextLineHeight => 'Satır yüksekliği';
 
   @override
@@ -10250,6 +12238,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Kavis';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Biçim';
+
+  @override
+  String get videoEditorTextThickness => 'Kalınlık';
+
+  @override
+  String get videoEditorTextStrength => 'Yoğunluk';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Kullanımda';
 
   @override
   String get videoEditorTextFillSolid => 'Düz';
@@ -10602,6 +12602,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Yok';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Özel';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Alanın çevresine nokta koymak için dokun.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Şekli kapatmak için ilk noktaya dokun.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Taşımak için bir noktayı sürükle. Nokta eklemek için küçük bir daireyi sürükle.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Noktayı sil';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Daire';
 
   @override
@@ -10680,18 +12698,21 @@ class AppLocalizationsTr extends AppLocalizations {
       'Maskelenen rengin ne kadarı kaybolacak';
 
   @override
-  String get videoEditorChromaKeyEdgeLabel => 'Kenar';
+  String get videoEditorChromaKeyEdgeLabel => 'Yumuşak kenar';
 
   @override
   String get videoEditorChromaKeyEdgeHint =>
       'Kesiti yumuşatır, saçlar tırtıklı çıkmaz';
 
   @override
-  String get videoEditorChromaKeySpillLabel => 'Renk taşması';
+  String get videoEditorChromaKeySpillLabel => 'Tonu kaldır';
 
   @override
   String get videoEditorChromaKeySpillHint =>
       'Maskelenen rengin tonunu öznenin üzerinden çeker';
+
+  @override
+  String get videoEditorChromaKeyFineTune => 'İnce ayar';
 
   @override
   String get videoEditorChromaKeyBackgroundLabel => 'Şununla değiştir';
@@ -10700,17 +12721,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorChromaKeyBackgroundNone => 'Hiçbir şey';
 
   @override
+  String get videoEditorChromaKeyBackgroundBlack => 'Siyah';
+
+  @override
   String get videoEditorChromaKeyBackgroundColor => 'Renk';
 
   @override
-  String get videoEditorChromaKeyBackgroundImage => 'Görsel';
+  String get videoEditorChromaKeyBackgroundImage => 'Fotoğraf';
 
   @override
   String get videoEditorChromaKeyBackgroundVideo => 'Klip';
-
-  @override
-  String get videoEditorChromaKeyTransparentHint =>
-      'Video saydamlık tutamaz, bu yüzden dışa aktarımda siyah olur.';
 
   @override
   String get videoEditorChromaKeyCanvasTransparentHint =>
@@ -10727,6 +12747,12 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorChromaKeyDetectTimedOut =>
       'Klibi okumak çok uzun sürdü. Otomatik algıla\'yı yeniden dene ya da rengi elle seç.';
+
+  @override
+  String get videoEditorChromaKeyTapToPick => 'Kaldırmak istediğin renge dokun';
+
+  @override
+  String get videoEditorChromaKeyDetecting => 'Kaldırılacak renk aranıyor…';
 
   @override
   String get videoEditorChromaKeyPickClipTitle => 'Bir klip seç';
@@ -11059,6 +13085,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçili ses için yavaş giriş ve çıkışı ayarla';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Seçili efekt için yavaş giriş ve çıkışı ayarla';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Yavaş giriş ve çıkış';
 
   @override
@@ -11073,6 +13103,31 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorDuckingSemanticLabel =>
       'Biri konuşurken seçili sesi kıs';
+
+  @override
+  String get videoEditorFitClipsLabel => 'Klipleri sığdır';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Klipleri bu sese sığdır';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Kliplerin bu sesle bağını kaldır';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klipler sese uyuyor. Birini kırparsan diğerleri kendini ayarlar.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Kliplerin sesle bağı kaldırıldı.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Bu ses için çok fazla klip var.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'Klipler bu sese kilitli';
 
   @override
   String get videoEditorDuckingSheetTitle => 'Seslere yer aç';
@@ -11273,10 +13328,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTransitionCube => 'Küp';
 
   @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Başka bir flaşa bir saniyeden yakın, bu yüzden burada erime olarak oynatılır. Fazla yanıp sönme hassas kişilere zarar verebilir.';
-
-  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';
 
   @override
@@ -11404,6 +13455,21 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yarı yolda gözden kayboldu. Katman oradan itibaren sabit kalır.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Efektin hareket eden bir şeyi takip etmesini sağla';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Yarı yolda gözden kayboldu. Efekt oradan itibaren sabit kalır.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Çerçevelediğin şeyi takip ediyor';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Takibi durdur';
+
+  @override
   String get videoEditorLoopLabel => 'Döngüyü hizala';
 
   @override
@@ -11506,6 +13572,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorAudioUseSound => 'Kullan';
 
   @override
+  String get videoEditorAudioOpenSoundDetails => 'Ses ayrıntılarını aç';
+
+  @override
   String get videoEditorAudioFileMissing => 'Ses dosyası artık cihazda yok';
 
   @override
@@ -11529,10 +13598,30 @@ class AppLocalizationsTr extends AppLocalizations {
       'Videon için ses bölümünü seç';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Ritme yapıştır';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vuruş',
+      one: '$count vuruş',
+    );
+    return '$seconds sn · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Döngü uzunluğu';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Topluluk';
 
   @override
   String get videoEditorAudioCategoryMySounds => 'Seslerim';
+
+  @override
+  String get videoEditorAudioCategorySongs => 'Songs';
 
   @override
   String get videoEditorAudioFilterEffects => 'Efektler';
@@ -11569,6 +13658,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Orijinaller';
 
   @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Şunun animasyonunu indiremedik: $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Sabit';
+
+  @override
+  String get videoEditorStickersAnimated => 'Hareketli';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Sabit veya hareketli çıkartmalar';
+
+  @override
   String get videoEditorStickerSearchHint => 'Çıkartma ara...';
 
   @override
@@ -11600,6 +13704,55 @@ class AppLocalizationsTr extends AppLocalizations {
       'Gönderinde bu kişiden bahsedilir ve bildirim alır.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Ekip';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first ve $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count kişi daha',
+      one: '+$count kişi daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Elif';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Can';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Birini ekle';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name adlı kişiyi çıkar';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Sırayı değiştirmek için $name adlı kişiyi sürükle';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'En az iki kişi ekle.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Bir çıkartmaya daha fazla kişi sığmaz.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Üzerindeki herkesten gönderinde bahsedilir ve herkes bildirim alır.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Hashtag yaz';
 
   @override
@@ -11627,6 +13780,34 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu henüz bir web adresi değil.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Oynatma listesi';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Tüm tariflerim';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Başlık';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Herkese açık listelerinden birini seç. İzleyenler çıkartmaya dokunup listeyi açar.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Henüz herkese açık liste yok. Profilinde herkese açık yaptığın listeler burada görünür.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'İzleyenler özel listeleri göremez. Burada seçmek için profilinde birini herkese açık yap.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Meydan okuma';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'İzleyenler dokunup meydan okumayı açar ve katılabilir.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Etkileşimli';
 
   @override
@@ -11646,6 +13827,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'O an geçti. Yenisini seç.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Katılıyorum';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Kaykay buluşması';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Etkinlik adı';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'İzleyenler katılacaklarını söyleyebilir ve başladığında hatırlatma alır.';
 
   @override
   String get videoEditorSocialStickerReply => 'Yanıt';
@@ -11754,6 +13948,34 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerRepliesNote =>
       'Bu videoya videoyla yanıt verenleri gösterir. İzleyenler dokunup yanıtları izler.';
+
+  @override
+  String get videoEditorSocialStickerAudienceTitle => 'Kimler yanıt verebilir';
+
+  @override
+  String get videoEditorSocialStickerAudienceEveryone => 'Herkes';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowing => 'Arkadaşlar';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreator => 'Yalnızca ben';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowingAddYoursNote =>
+      'Yalnızca takip ettiğin kişiler katılabilir. Diğer herkes, biri katıldığında çıkartmayı görür.';
+
+  @override
+  String get videoEditorSocialStickerAudienceFollowingRepliesNote =>
+      'Çıkartma yalnızca takip ettiğin kişilerin video yanıtlarını gösterir. Diğer herkes, onlardan biri yanıt verdiğinde çıkartmayı görür.';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreatorAddYoursNote =>
+      'Yalnızca sen katılabilirsin. Sen katılana kadar çıkartmayı başka kimse görmez.';
+
+  @override
+  String get videoEditorSocialStickerAudienceCreatorRepliesNote =>
+      'Çıkartma yalnızca senin video yanıtlarını gösterir. Sen yanıt verene kadar çıkartmayı başka kimse görmez.';
 
   @override
   String get videoEditorInteractiveCardAreaHint =>
@@ -12289,6 +14511,55 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Fırça boyutu';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Animasyon ayarları';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animasyon';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Kare kare çiz';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Her çizim bir anlığına görünür, sonra yerini sıradaki alır; tıpkı bir çevirmeli defter gibi.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Kare süresi';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Sonuna kadar';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Önceki kareleri göster';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Kapalı';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Kare $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Kare $current, toplam $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Önceki kare';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Sonraki kare';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Gönderi ayrıntılarını kapat';
 
@@ -12391,6 +14662,26 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Açık kalır: videonda yanıp sönen bir efekt var';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Açık kalır: videon hızlı yanıp sönüyor';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Videonda yanıp sönme kontrol ediliyor…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Açık kalır: videonda yanıp sönme kontrol edilemedi';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Yanıp sönen ışık uyarısı ekledik';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Videon, yanıp sönen ışığa duyarlı kişileri etkileyebilecek kadar hızlı yanıp sönüyor.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>
@@ -12534,13 +14825,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Your badge subscriptions are public.';
 
   @override
-  String get badgeSubscribeAction => 'Rozete abone ol';
+  String get badgeSubscribeAction => 'Topluluğu takip et';
 
   @override
-  String get badgeSubscribedAction => 'Abone olundu';
+  String get badgeSubscribedAction => 'Topluluk takip ediliyor';
 
   @override
-  String get badgeAcceptedHoldersTitle => 'Rozeti kabul edenler';
+  String get badgeAcceptedHoldersTitle => 'Bu topluluktaki insanlar';
 
   @override
   String get badgeSubscriptionLoadError =>
@@ -12716,6 +15007,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get badgeEditorSaveError => 'Rozet yayınlanamadı';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Tekrar dene ya da o röleleri kaldır.',
+      one:
+          '$relays yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Tekrar dene ya da o röleyi kaldır.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine\'ın rölesi yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Birazdan tekrar dene.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Rölelerinin hiçbirine ulaşılamadı, bu yüzden hiçbir şey yayınlanmadı. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Bu rozet artık rölelerinde yok, bu yüzden güncellenecek bir şey de yok. Başka bir uygulamada silinmiş olabilir.';
+
+  @override
+  String get badgeEditorManageRelays => 'Röleleri yönet';
+
+  @override
   String get badgeEditorLoadError => 'Bu rozet yüklenemedi';
 
   @override
@@ -12860,6 +15179,15 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Ver';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Verildi';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Rozet verildi';
+
+  @override
   String get profileBadgeAwardedBy => 'Veren';
 
   @override
@@ -12893,8 +15221,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'Henüz 16 değil misin? Sorun değil.';
 
   @override
-  String get minorAccountReviewWelcomeBody =>
-      'Seni içeri alacak cevabı seçmek yerine bu sayfaya kadar gelmiş olman önemli. Dürüstlüğü, karakteri ve çevrendeki insanlara gerçek bir özeni gösteriyor.\n\n16 yaşın altındakiler için kurallar yaşadığın yere göre değişiyor. Divine olarak ailelerin bunu birlikte konuşmasını ve sağlıklı sosyal medya kullanımının nasıl olduğuna birlikte karar vermesini istiyoruz.';
+  String get minorAccountReviewFamilyGuideBody =>
+      'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.';
 
   @override
   String get minorAccountReviewModerationTitle => 'Bir adım daha gerekiyor';
@@ -12923,15 +15251,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get minorAccountReviewKidsPolicyCta =>
       'Divine\'ın çocuk politikasını oku';
-
-  @override
-  String get minorAccountReviewChooseAgeBandTitle => 'Sana uyan yolu seç';
-
-  @override
-  String get minorAccountReviewUnder13Cta => '13 yaş altı';
-
-  @override
-  String get minorAccountReviewTeenCta => '13-15 yaş';
 
   @override
   String get minorAccountReviewFamilyResourcesBody =>
@@ -12998,6 +15317,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.';
 
   @override
+  String get minorAccountReviewContentReviewBody =>
+      'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.';
+
+  @override
   String get minorAccountReviewResponseClockRunningTitle => 'Time to respond';
 
   @override
@@ -13054,15 +15377,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle => 'Think we got this wrong?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage =>
@@ -13090,6 +15406,18 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get minorAccountReviewInProgressBody =>
       'Şimdilik ihtiyacımız olan bilgi elimizde. Ekibimiz, hesabın normal erişimini geri vermeden önce bu vakayı inceliyor.';
+
+  @override
+  String get minorAccountReviewFollowUpTitle =>
+      'Our team is reviewing this account';
+
+  @override
+  String get minorAccountReviewFollowUpBody =>
+      'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.';
+
+  @override
+  String get minorAccountReviewSupportReviewBody =>
+      'Contact Divine support so our team can review this account.';
 
   @override
   String get minorAccountReviewUnder13Title => '13 yaş altı hesaplar';
@@ -13135,153 +15463,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'Genç insanların Divine\'ı kendileri ve çevrelerindekiler için sağlıklı ve olumlu şekillerde kullanmalarına yardımcı olmaya çalışıyoruz. Ayrıca farklı yerlerde farklı olan yasalara uymak zorundayız. Yani 13 yaşından küçüksen, cevap bugün kendi hesabına sahip olamayacağın.';
 
   @override
-  String get minorAccountReviewTeenBody =>
-      'Bu hesap 13-15 yaş arası birine aitse, ebeveyn onayı talimatları için moderasyon mesajını ya da destek yolunu kullan.';
-
-  @override
-  String get minorAccountReviewParentConsentTitle =>
-      'Hesap 13-15 yaş arası birine ait olacaksa';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'Bir ebeveyn ya da vasi, kısa ve özel bir videoyla Divine desteğine e-posta göndermeli. Ekibimiz inceleyip sonraki adımlarda yardımcı olacak.\n\nEbeveyn ya da vasiyle iletişim kurmak mümkün değilse veya bu birini riske atacaksa, Divine desteğine e-posta gönder ve bize bildir.';
-
-  @override
-  String get minorAccountReviewParentConsentPauseNote =>
-      'Bu, Divine destek ekibi videoyu incelerken verilen bir mola. Onaylanırsa, yeni hesabı kurma sürecinde sana yol gösterecekler.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'Neden bir ebeveynin ya da vasinin dahil olmasını istiyoruz';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine, dünya çapındaki yaşla ilgili yasalara uymak zorunda. Ayrıca çoğu teknik yaş kapısının kusurlu olduğunu da biliyoruz. Kuralların yokmuş gibi davranmak ya da yaşın hakkında yalan söylemenin havalı olduğunu düşünmek yerine, gençlerin ve ailelerin Divine\'ı en iyi nasıl kullanacaklarına dair düşünceli kararlar vermelerini istiyoruz. Bu yüzden 13-15 yaş arası kişiler için ebeveynlerin hesap oluşturma sürecinin bir parçası olmasını istiyoruz.';
-
-  @override
-  String get minorAccountReviewParentConsentLegalBody =>
-      'Ayrıca yasalara da uymak zorundayız ve bu kurallar kişinin yaşadığı yere göre değişir. Bu yüzden kuralların yokmuş gibi davranmak yerine, bir ebeveynin ya da vasinin sürecin bir parçası olmasını istiyoruz.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'Video neyi göstermeli';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => 'Videodaki genci';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'Kamera karşısında konuşan bir ebeveyn veya vasi';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'Gencin 13-15 yaş arasında olduğunu ve Divine\'ı kullanma izni olduğunu açıkça belirten bir ifade';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'Ebeveyn veya vasinin hesaptan haberdar olduğunu ve kullanımını denetleyeceğini açıkça belirten bir ifade';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'Nasıl gönderilir';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Divine desteğine e-posta gönderirken videoyu ekle';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'Videoyu özel tut ve uygulamada paylaşma';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'Ekibimiz inceleyip sonraki adımlarla dönüş yapacak';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta =>
-      'Divine desteğine e-posta gönder';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Divine Greenlight inceleme yardımı (13-15 yaş)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Merhaba Divine destek ekibi,\n\n13-15 yaş arası bir genç için Divine Greenlight hakkında yazıyorum.\n\nŞunları gösteren kısa ve özel bir video ekledim:\n- genci\n- kamera karşısında konuşan bir ebeveyn veya vasiyi\n- gencin Divine\'ı kullanma izni olduğunu\n- ebeveyn veya vasinin hesaptan haberdar olduğunu ve kullanımını denetleyeceğini\n\nİkamet edilen ülke/ülkeler:\n\nFaydalı bilgiler:\n\nTeşekkürler.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'Ebeveyn destek talimatları';
-
-  @override
-  String get minorAccountReviewContinue => 'Devam';
 
   @override
   String get minorAccountReviewErrorTitle =>
@@ -13294,49 +15477,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'Tekrar dene';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'Ebeveyn iletişimi';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'Bir ebeveyn veya vasi e-postası ekle';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'Bu adresi $caseId numaralı vakadaki ebeveyn onayı incelemesi için kullanacağız.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'Ebeveyn veya vasi e-postası';
-
-  @override
-  String get minorAccountReviewSubmitting => 'Gönderiliyor...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'E-postayı gönder';
-
-  @override
   String get minorAccountReviewBackToReview => 'Hesap incelemesine dön';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'E-posta gönderildi';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '$email adresini incelemeye gönderdik. Onay için bu adrese e-posta atacağız. Ebeveynin veya vasin yanıt verdiğinde vakan ilerleyecek. Güncellemeler için hesap inceleme ekranındaki «Tekrar kontrol et»i kullan.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'Bu hesap için ebeveyn veya vasi iletişim bilgisini aldık. Erişimi geri vermeden önce ekibimiz inceleyecek.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'Bu hesap için aktif bir inceleme vakası bulamadık.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'Ebeveyn e-postası gönderilemedi. Lütfen tekrar dene.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'Ebeveyn desteği';
@@ -13553,6 +15694,29 @@ class AppLocalizationsTr extends AppLocalizations {
       'Korunan-reşit olmayan geçersiz kılması temizlendi';
 
   @override
+  String get devOptionsConfirmationAccessTitle => 'Divine Confirmation access';
+
+  @override
+  String get devOptionsConfirmationAccessReal => 'Real answer';
+
+  @override
+  String get devOptionsConfirmationAccessHas => 'Has Confirmation';
+
+  @override
+  String get devOptionsConfirmationAccessHasNot => 'Doesn\'t have Confirmation';
+
+  @override
+  String get devOptionsConfirmationAccessUnknown => 'Couldn\'t check';
+
+  @override
+  String get devOptionsConfirmationRequirementSimulatedTitle =>
+      'Act as if Confirmation is required';
+
+  @override
+  String get devOptionsConfirmationRequirementSimulatedSubtitle =>
+      'Treats signing in as needing Confirmation even when the verifier doesn\'t. Needs the Confirmation Sign-in flag; choose \"Doesn\'t have Confirmation\" above to see the offer. The verifier still approves sign-ins.';
+
+  @override
   String get commentsRecordVideoButtonLabel => 'Video yorum kaydet';
 
   @override
@@ -13615,6 +15779,32 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Kapak karesi seçmek için videoda gezin';
+
+  @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Bölüm $number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Buradan kes';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Kesimi kaldır';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '$first. ve $second. bölüm arasındaki kesim';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Seri';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Bir dakika, bölümler halinde';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine videoları en fazla 6,3 saniye sürer, bu yüzden dakikan sırayla bir seri olarak paylaşılan bölümlere kesilir. Farklı kesimler mi istiyorsun? Düzenleyicide kesimleri taşı veya yenilerini ekle.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Etiket ara veya ekle';
@@ -13687,13 +15877,14 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get authMinAgeNotice => 'Divine Greenlight';
-
-  @override
   String get authUnder16Prefix => 'Henüz 16 değil misin? Sorun değil. ';
 
   @override
-  String get authUnder16ChoicesCta => 'İşte seçeneklerin.';
+  String get authAgeRequirementNotice =>
+      'Divine accounts are for people 16 and older.';
+
+  @override
+  String get authUnder16FamilyCta => 'Here\'s how families can use Divine.';
 
   @override
   String get minorAccountReviewUnder13WhyTitle => 'Nedeni şu';
@@ -13812,6 +16003,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Kendin yaz';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Bu videonun zaten altyazıları var. Yenilerini yazarsan, kaydettiğinde eskilerin yerini alır.';
 
   @override
   String get subtitleEditorAddCue => 'Satır ekle';
@@ -14016,84 +16211,131 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsStorageTitle => 'Depolama';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Önbelleğe alınan medya';
+  String get settingsStorageUsedByDivine => 'Divine\'ın kullandığı';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Önbelleğe alınan akış videoları, küçük resimler ve geçici işlemeler. Bunları temizlemek güvenlidir – gerektiğinde yeniden indirilir veya oluşturulur.';
+  String get settingsStorageCacheLegend => 'Önbellek';
+
+  @override
+  String get settingsStorageOtherLegend => 'Diğer uygulamalar ve sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Boş alan';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Yer aç';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size boşalt';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Kliplerin ve taslakların kalır.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size boşaltılsın mı?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Bu işlem önbellekteki videoları, küçük resimleri ve artık hiçbir klibin ya da taslağın kullanmadığı dosyaları siler. Kliplerin ve taslakların kalır.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Boşalt';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size boşaltıldı';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Video önbelleği';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'İzlediğin videolar bir süre saklanır, böylece bir dahaki sefere hemen başlar.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Otomatik, en fazla $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'En fazla $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Sorunları gider';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kliplerini kontrol et veya uygulama verilerini sıfırla';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count klip oynatılamıyor';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Video dosyası eksik. Kaldırmak için dokun.';
+
+  @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count silinen klip';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Hâlâ $size yer kaplıyor. Çöp kutusunu boşaltmak için dokun.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Buna bu cihazdaki diğer hesaplarının klipleri de dahil.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count kayıt kütüphanende yok';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size kullanımda. Silmek için dokun.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '$count kayıt silinsin mi?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Hiçbir klip ya da taslak bu kayıtları kullanmıyor ama hâlâ senin videoların. Silmek $size yer açar. Bu geri alınamaz.',
+      one:
+          'Hiçbir klip ya da taslak bu kaydı kullanmıyor ama hâlâ senin videon. Silmek $size yer açar. Bu geri alınamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Kayıtlar silindi';
+
+  @override
+  String get settingsStorageChecking => 'Kontrol ediliyor…';
 
   @override
   String get settingsStorageMeasuring => 'Hesaplanıyor…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size kullanımda';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Önbelleği temizle';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Önbelleğe alınan medya temizlensin mi?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Bu, $size yer açar. Klip kitaplığın etkilenmez.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Temizle';
-
-  @override
-  String get settingsStorageCleared => 'Önbellek temizlendi';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Kliplerin ve taslakların';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Yaptığın kayıtlar, taslaklar ve sesler. Önbelleği temizlemek bunlara hiç dokunmaz; burada yer açmak için kitaplığından klip sil.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Artık dosya yok';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count artık dosya, $size',
-      one: '$count artık dosya, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Artık dosyaları kaldır';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Artık dosyalar kaldırılsın mı?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Bu, hiçbir klibin, taslağın veya yüklemenin artık kullanmadığı $count dosyayı siler ve $size yer açar. Geri alınamaz.',
-      one:
-          'Bu, hiçbir klibin, taslağın veya yüklemenin artık kullanmadığı $count dosyayı siler ve $size yer açar. Geri alınamaz.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Artık dosyalar kaldırıldı';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Klip kitaplığı';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -14104,14 +16346,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Bozuk klip bulunamadı';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Bulunan bozuk klipler: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Bozuk klipleri kaldır';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Bozuk klipler kaldırıldı';
@@ -14146,9 +16380,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Bozuk klipler kaldırılsın mı?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Kurulumu onar';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -14307,7 +16538,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Destekçi ol';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -14378,6 +16609,17 @@ class AppLocalizationsTr extends AppLocalizations {
       'Divine\'ın bu sürümünde üyelikler Google Play veya App Store üzerinden alınır. Divine\'ı desteklemenin başka yolları da yolda.';
 
   @override
+  String get supporterPricePerMonth => 'aylık';
+
+  @override
+  String get supporterPricePerYear => 'yıllık';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent tasarruf et';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Satın alımları geri yükle';
 
   @override
@@ -14401,6 +16643,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Satın alma tamamlanamadı. Senden ücret alınmadı.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Sen ödemeden önce fiyat veya teklif değişti. Senden ücret alınmadı. Planlara göz at ve tekrar dene.';
 
   @override
   String get supporterErrorPurchasePending => 'Satın alımın onay bekliyor.';
@@ -14612,6 +16858,90 @@ class AppLocalizationsTr extends AppLocalizations {
   String get verifyStatusAccountChanged => 'Account changed';
 
   @override
+  String get verifyStatusNeedsConfirmation => 'Needs Confirmation';
+
+  @override
+  String get verifyConfirmationTitle => 'Divine Confirmation';
+
+  @override
+  String get verifyConfirmationHeroBody =>
+      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+
+  @override
+  String get verifyConfirmationIncludedTitle => 'What\'s included';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+
+  @override
+  String get verifyConfirmationUnavailable =>
+      'Divine Confirmation isn\'t available to buy here yet.';
+
+  @override
+  String get verifyConfirmationPurchaseConfirming =>
+      'Confirming your purchase…';
+
+  @override
+  String get verifyConfirmationAlreadyHave =>
+      'You already have Divine Confirmation.';
+
+  @override
+  String get verifyConfirmationPurchased =>
+      'Purchase complete. Thanks for getting Divine Confirmation!';
+
+  @override
+  String get verifyConfirmationErrorNotConfirmed =>
+      'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.';
+
+  @override
+  String get verifyConfirmationErrorServiceUnavailable =>
+      'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRestoreFailed =>
+      'The store couldn\'t restore your purchases. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRefused =>
+      'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.';
+
+  @override
+  String get verifyConfirmationReceivedNotActive =>
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
+
+  @override
+  String get verifyConfirmationIncludedNotActive =>
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
+
+  @override
+  String get verifyConfirmationStoreOnly =>
+      'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
+
+  @override
+  String get verifyConfirmationCardTitle => 'Link by signing in';
+
+  @override
+  String get verifyConfirmationCardBody =>
+      'One-tap linking is part of Divine Confirmation.';
+
+  @override
+  String get verifyGetConfirmation => 'Get Divine Confirmation';
+
+  @override
+  String get verifyProofAlwaysAvailable => 'Proof posts are always available';
+
+  @override
+  String get verifyConfirmationSheetTitle =>
+      'Linking by signing in needs Divine Confirmation';
+
+  @override
+  String get verifyConfirmationSheetSubtitle =>
+      'You can still link this account with a proof post.';
+
+  @override
+  String get verifyConfirmationSheetUseProof => 'Use a proof post';
+
+  @override
   String verifyUnlinkSemanticLabel(String platform, String identity) {
     return '$platform hesabı $identity bağlantısını kaldır';
   }
@@ -14643,7 +16973,26 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String verifyLinkNeedsConfirmationSemanticLabel(String platform) {
+    return 'Link your $platform account. Signing in needs Divine Confirmation';
+  }
+
+  @override
   String get verifyOneTapBadge => 'Tek dokunuş';
+
+  @override
+  String get verifyOneTapWithConfirmationBadge => 'One tap with Confirmation';
+
+  @override
+  String get verifyRenewConfirmation => 'Renew Confirmation';
+
+  @override
+  String verifyRenewConfirmationSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Renew Divine Confirmation to restore $platform account $identity';
+  }
 
   @override
   String verifyConnectSignInLifetime(int days) {
@@ -14755,6 +17104,18 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get verifyErrorPublishFailed =>
       'Doğrulandı ama hiçbir röle güncellemeyi kabul etmedi. Tekrar dene.';
+
+  @override
+  String get verifyErrorConfirmationRequired =>
+      'Linking by signing in needs Divine Confirmation. You can still link with a proof post.';
+
+  @override
+  String get verifyErrorConfirmationUnavailable =>
+      'Couldn\'t check Divine Confirmation right now. Try again in a few minutes.';
+
+  @override
+  String get verifyErrorConfirmationPending =>
+      'This can take a minute after buying. Try again shortly.';
 
   @override
   String get verifyErrorOauthUnavailable =>
@@ -15006,6 +17367,18 @@ class AppLocalizationsTr extends AppLocalizations {
       'Oturumun doldu. Bu değişikliği yapmak için tekrar giriş yap.';
 
   @override
+  String get accountCredentialsPasswordNotSet =>
+      'Google veya Apple ile giriş yaptın, bu yüzden henüz bir parolan yok. Bir tane belirlemen için e-postana bir bağlantı gönderebiliriz.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend =>
+      'Bana e-postayla bağlantı gönder';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Parolanı belirlemek için e-postandaki bağlantıya bak.';
+
+  @override
   String get accountCredentialsRateLimited =>
       'Çok fazla deneme. Birkaç dakika bekle.';
 
@@ -15031,7 +17404,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get changeEmailSubtitle =>
-      'Yeni adresine ve hesabındaki adrese birer onay bağlantısı yolluyoruz. E-postan ikisini de onaylayınca değişir.';
+      'Yeni e-posta adresine bir bağlantı göndereceğiz. Hesabında zaten bir e-posta adresi varsa oraya da bağlantı göndereceğiz.';
 
   @override
   String changeEmailCurrentAddress(String email) {
@@ -15051,19 +17424,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get changeEmailWrongPassword => 'Bu senin şifren değil.';
 
   @override
-  String get changeEmailSubmit => 'Onay bağlantılarını gönder';
+  String get changeEmailSubmit => 'Onay iste';
 
   @override
-  String get changeEmailSentTitle => 'İki bağlantı yolda';
+  String get changeEmailSentTitle => 'E-postanı kontrol et';
 
   @override
   String changeEmailSentMessage(String email) {
-    return '$email adresinden ve hesabındaki adresten onayla. İkisi de bitince e-postan değişir.';
+    return '$email adresine gelen bağlantıyı aç. Hesabında zaten bir e-posta adresi varsa oraya gelen bağlantıyı da aç.';
   }
 
   @override
   String get changeEmailSentExpiry =>
-      'Bağlantılar 24 saat sonra geçersiz olur.';
+      'Her bağlantının süresi 24 saat sonra dolar.';
 
   @override
   String get changeEmailSentDone => 'Anladım';
@@ -15262,20 +17635,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get accountStatusAgeClosureHeading => 'Your account has been closed';
 
   @override
-  String get accountStatusAgeClosureBody =>
-      'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.';
+  String get accountStatusAgeClosureAgeRuleBody =>
+      'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.';
 
   @override
-  String get accountStatusAgeClosureRejoinBody =>
-      'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.';
-
-  @override
-  String get accountStatusAgeClosureGreenlightCta =>
-      'Learn about Divine Greenlight';
-
-  @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
+  String get accountStatusAgeClosureFamilyBody =>
+      'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
   String get accountStatusAgeClosureMistakeBody =>
@@ -15317,11 +17682,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.';
 
   @override
-  String get accountStatusAppealHeading => 'If you think this is wrong';
+  String get accountAppealHeading => 'Think we got this wrong?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';
@@ -15330,7 +17695,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'Yeni bir güncelleme çıktı. Göz at →';
+  String get updateGentleTitle => 'Yeni bir güncelleme';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version sürümü çıktı';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -15340,10 +17710,31 @@ class AppLocalizationsTr extends AppLocalizations {
   String get updateUrgentTitle => 'Önemli düzeltmeleri kaçırıyorsun';
 
   @override
+  String get requiredUpdateTitle => 'Divine\'ı güncelleme zamanı';
+
+  @override
+  String get requiredUpdateBody =>
+      'Bu sürümde öylece bırakamayacağımız bir sorun var. Devam etmek için güncelle. Taslakların ve kliplerin bu cihazda kalır.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'Bu sürüm artık kullanılamıyor';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Öylece bırakamayacağımız bir sorunu var ve bu cihaz için henüz bir güncelleme bulamıyoruz. Daha sonra tekrar dene veya destekle iletişime geç. Uygulamayı silme, yoksa taslaklarını ve kliplerini kaybedersin.';
+
+  @override
   String get updateNotNow => 'Şimdi değil';
 
   @override
   String get updateAction => 'Güncelle';
+
+  @override
+  String get announcementViewContest => 'Yarışmayı görüntüle';
+
+  @override
+  String get featuredFeedUnavailable =>
+      'Bu öne çıkan akış artık kullanılamıyor.';
 
   @override
   String updateNewIn(String version) {
@@ -15496,6 +17887,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Destek, yasal bilgiler ve uygulama ayrıntıları';
 
   @override
+  String get settingsDiscordTitle => 'Discord sunucumuza katıl';
+
+  @override
+  String get settingsDiscordSubtitle =>
+      'Divine ekibi ve topluluğuyla sohbet et';
+
+  @override
+  String get settingsDiscordOpenError => 'Discord açılamadı';
+
+  @override
   String listLoopsCount(int count, String formatted) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -15538,7 +17939,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Yeni video listesi';
+  String get peopleListsExplainer =>
+      'Kişileri bir listeye ekle, en yeni videoları herkesin izleyebileceği tek bir akışta toplansın.';
 
   @override
   String get peopleListsPublicNotice =>
@@ -15768,6 +18170,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get messagesNoRooms => 'Henüz oda yok';
 
   @override
+  String get messagesRoomConnectionError =>
+      'Bu odaya ulaşılamadı. Bağlantını kontrol et ve tekrar dene.';
+
+  @override
   String get followedHashtagsTitle => 'Takip edilen etiketler';
 
   @override
@@ -15911,6 +18317,52 @@ class AppLocalizationsTr extends AppLocalizations {
       'Resim içinde resim, sağ alt';
 
   @override
+  String get videoEditorLayoutPresetSlantedSideBySide => 'Çapraz yan yana';
+
+  @override
+  String get videoEditorLayoutPresetSlantedStacked => 'Çapraz üst üste';
+
+  @override
+  String get videoEditorLayoutPresetSlantedThreeStacked => 'Çapraz üç satır';
+
+  @override
+  String get videoEditorLayoutPresetFourColumns => 'Yan yana dört';
+
+  @override
+  String get videoEditorLayoutPresetFourStacked => 'Dört satır';
+
+  @override
+  String get videoEditorLayoutPresetThreeOverOne => 'Üstte üç, altta bir';
+
+  @override
+  String get videoEditorLayoutPresetOneBesideThree => 'Solda bir, sağda üç';
+
+  @override
+  String get videoEditorLayoutPresetThreeBesideOne => 'Solda üç, sağda bir';
+
+  @override
+  String get videoEditorLayoutPresetCircleTopLeft =>
+      'Yuvarlak pencere, sol üst';
+
+  @override
+  String get videoEditorLayoutPresetCircleTopRight =>
+      'Yuvarlak pencere, sağ üst';
+
+  @override
+  String get videoEditorLayoutPresetCircleBottomLeft =>
+      'Yuvarlak pencere, sol alt';
+
+  @override
+  String get videoEditorLayoutPresetCircleBottomRight =>
+      'Yuvarlak pencere, sağ alt';
+
+  @override
+  String get videoEditorLayoutPresetTwoCircles => 'İki yuvarlak pencere';
+
+  @override
+  String get videoEditorLayoutPresetThreeCircles => 'Üç yuvarlak pencere';
+
+  @override
   String videoEditorLayoutCellSemanticLabel(String number) {
     return 'Hücre $number';
   }
@@ -15919,6 +18371,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Hücre $number, boş';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Hücredeki klibi değiştir';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Klibi hücreden çıkar';
@@ -15952,6 +18407,40 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Gruptan çık';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Grup üyeleri';
+
+  @override
+  String get inboxRenameGroup => 'Grubu yeniden adlandır';
+
+  @override
+  String get inboxGroupNameLabel => 'Grup adı';
+
+  @override
+  String get inboxRenameGroupSave => 'Kaydet';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Grup yeniden adlandırılamadı. Tekrar dene.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Grubun adını “$name” olarak değiştirdin';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender, grubun adını “$name” olarak değiştirdi';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Grubun adı artık “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Gruptan çıkılsın mı?';
@@ -16007,16 +18496,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Ortak ekle';
-
-  @override
   String get listMakePublicLabel => 'Herkese açık yap';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine\'da ara...';
-
-  @override
-  String get listCollaboratorsNone => 'Yok';
 
   @override
   String get listMakePublicSubtitle => 'Başkaları bu listeyi görebilsin';
@@ -16027,7 +18507,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Bu listeyi özel yapmak, ortak çalışanlarını da kaldırır. Yalnızca sen video ekleyebilirsin.';
+      'Bu listeyi özel yapmak, ortak çalışanlarını da kaldırır.';
 
   @override
   String get listVideoPendingSync =>
@@ -16326,6 +18806,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creatorHighlightAnalytics => 'İstatistiklerine bak';
 
   @override
+  String get creatorHighlightInvite => 'Arkadaşlarını getir';
+
+  @override
+  String get inviteFriendsTitle => 'Arkadaşlarını getir';
+
+  @override
+  String get inviteFriendsMessageLabel => 'Mesajın';
+
+  @override
+  String get inviteFriendsDefaultMessage =>
+      'Divine\'da döngüler yapıyorum. Tepki verebilir ve benimle iş birliği yapabilirsin!';
+
+  @override
+  String inviteFriendsLinkNote(String url) {
+    return 'Bağlantın sona eklenir: $url';
+  }
+
+  @override
+  String get inviteFriendsShare => 'Paylaş';
+
+  @override
+  String get inviteFriendsShareFailed => 'Paylaşım açılamadı. Tekrar dene.';
+
+  @override
   String get messagesPublicRoomsDisclosure =>
       'These rooms are public. Anyone with access can read your messages, and rooms linked to Discord show them there with your name and profile picture.';
 
@@ -16340,22 +18844,1365 @@ class AppLocalizationsTr extends AppLocalizations {
   String get messagesRoomDiscardDraft => 'Discard draft';
 
   @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'Videon incelenmek üzere gönderildi.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'Video gönderildi';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'Videonuz incelenmek üzere Divine Destek ve Güven ve Güvenlik ekiplerine özel olarak gönderilir. Yayınlanmaz veya diğer kullanıcılarla paylaşılmaz.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'Gönderimin kabul edilmedi. E-posta adresini kontrol et, videoyu yeniden kaydet veya e-posta kullan.';
-
-  @override
   String dmVideoOutcomeInChat(String chat, String outcome) {
     return '$chat: $outcome';
+  }
+
+  @override
+  String get collabRoomInviteDmBody =>
+      'Hadi birlikte video yapalım! Divine\'ı aç, odama katıl ve kendi bölümünü çek.';
+
+  @override
+  String get collabRoomJoinDmBody =>
+      'Ben de varım! Bölümümü çekmek için sabırsızlanıyorum.';
+
+  @override
+  String get collabRoomDeclineDmBody => 'Bu sefer olmuyor. İyi eğlenceler!';
+
+  @override
+  String get collabRoomLeaveDmBody => 'Video odamızdan ayrıldım.';
+
+  @override
+  String get collabRoomStartedDmBody =>
+      'Çekime başladık! Divine\'ı aç ve kendi bölümünü çek.';
+
+  @override
+  String get collabRoomPostedDmBody =>
+      'Videomuz yayında! Parçası olduğun için teşekkürler.';
+
+  @override
+  String get collabRoomCancelledDmBody => 'Video odamızı iptal ettim.';
+
+  @override
+  String get collabRoomUpdatedDmBody =>
+      'Video odamızda bir şey değişti. Yenilikleri görmek için Divine\'ı aç.';
+
+  @override
+  String get collabRoomCameraMode => 'Birlikte';
+
+  @override
+  String get collabRoomTitle => 'Birlikte yapın';
+
+  @override
+  String get collabRoomMissing => 'Bu oda artık yok.';
+
+  @override
+  String get collabRoomYou => 'Sen';
+
+  @override
+  String get collabRoomHost => 'Ev sahibi';
+
+  @override
+  String get collabRoomStatusInvited => 'Davet edildi';
+
+  @override
+  String get collabRoomStatusJoined => 'Katıldı';
+
+  @override
+  String get collabRoomStatusPartIn => 'Bölüm geldi';
+
+  @override
+  String get collabRoomStatusDeclined => 'Katılamıyor';
+
+  @override
+  String get collabRoomStatusLeft => 'Ayrıldı';
+
+  @override
+  String get collabRoomStatusRemoved => 'Bu seferlik yok';
+
+  @override
+  String get collabRoomPickLayout => 'Bir düzen seç';
+
+  @override
+  String get collabRoomStartButton => 'Çekime başla';
+
+  @override
+  String get collabRoomStartHint =>
+      'Biri katılır katılmaz başla. O zamana kadar katılmayanlar bu seferlik dışarıda kalır.';
+
+  @override
+  String get collabRoomWaitingForHost =>
+      'Ev sahibinin çekime başlaması bekleniyor.';
+
+  @override
+  String get collabRoomJoinButton => 'Katıl';
+
+  @override
+  String get collabRoomLeaveButton => 'Odadan ayrıl';
+
+  @override
+  String get collabRoomFilmPartButton => 'Bölümümü çek';
+
+  @override
+  String get collabRoomRefilmPartButton => 'Tekrar çek';
+
+  @override
+  String get collabRoomFilmHint =>
+      'Herkes kendi bölümünü çeker. Bölümün, hücrenin şekline göre kırpılır.';
+
+  @override
+  String get collabRoomComposeButton => 'Birleştir';
+
+  @override
+  String get collabRoomComposeWaiting => 'Herkesin bölümü bekleniyor.';
+
+  @override
+  String get collabRoomSoundHint => 'Sesini kullanmak için bir bölüme dokun.';
+
+  @override
+  String get collabRoomSoundSemanticLabel => 'Bu bölümün sesini kullan';
+
+  @override
+  String get collabRoomRemoveMember => 'Çıkar';
+
+  @override
+  String get collabRoomCancelButton => 'İptal et';
+
+  @override
+  String get collabRoomCancelConfirmTitle => 'Bu video iptal edilsin mi?';
+
+  @override
+  String get collabRoomCancelConfirmBody => 'Oda herkes için kapanır.';
+
+  @override
+  String get collabRoomPickNewLayout =>
+      'Biri ayrıldı. Kalanlar için bir düzen seç.';
+
+  @override
+  String get collabRoomPickLayoutForAll =>
+      'Biri katıldı. Herkes için bir düzen seç.';
+
+  @override
+  String get collabRoomComposing => 'Birleştiriliyor…';
+
+  @override
+  String get collabRoomComposeFailed => 'Video birleştirilemedi. Tekrar dene.';
+
+  @override
+  String get collabRoomPosted => 'Bu video yayında. Herkes harikaydı!';
+
+  @override
+  String get collabRoomCancelled => 'Bu oda iptal edildi.';
+
+  @override
+  String get collabRoomActionFailed =>
+      'Gönderilemedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get collabRoomRemovedYou => 'Bu seferlik yoksun.';
+
+  @override
+  String get collabRoomDeclinedYou => 'Bunu reddettin.';
+
+  @override
+  String get collabRoomPartSent =>
+      'Bölümün geldi. Ev sahibi her şeyi birleştirecek.';
+
+  @override
+  String get collabRoomPartTitle => 'Senin bölümün';
+
+  @override
+  String get collabRoomPartRendering => 'Bölümün hazırlanıyor…';
+
+  @override
+  String get collabRoomPartRenderFailed => 'Bölümün hazırlanamadı.';
+
+  @override
+  String get collabRoomPartSendButton => 'Bölümümü gönder';
+
+  @override
+  String collabRoomPartUploading(String progress) {
+    return 'Bölümün yükleniyor… $progress';
+  }
+
+  @override
+  String get collabRoomPartUploaded => 'Yüklendi. Göndermeye hazır.';
+
+  @override
+  String get collabRoomInviteAgain => 'Yeniden davet et';
+
+  @override
+  String get collabRoomLeaveConfirmTitle => 'Bu odadan ayrılmak istiyor musun?';
+
+  @override
+  String get collabRoomLeaveConfirmBody =>
+      'Seni yalnızca ev sahibi yeniden davet edebilir.';
+
+  @override
+  String get collabRoomPartSendFailed => 'Bölümün gönderilemedi. Tekrar dene.';
+
+  @override
+  String get collabRoomLobbyTitle => 'Birlikte video yapın';
+
+  @override
+  String get collabRoomLobbyBody =>
+      '3 arkadaşına kadar davet et. Herkes kendi bölümünü çeker ve hepsi tek bir bölünmüş ekran videoda birleşir.';
+
+  @override
+  String get collabRoomLobbyInvite => 'Arkadaşlarını davet et';
+
+  @override
+  String get collabRoomInvitePickerTitle => 'Kimler var?';
+
+  @override
+  String get collabRoomLobbyRooms => 'Odaların';
+
+  @override
+  String get collabRoomTileHosting => 'Senin odan';
+
+  @override
+  String get collabRoomTileGuest => 'Bir arkadaşın odası';
+
+  @override
+  String get collabRoomPhaseLobby => 'Katılımcılar bekleniyor';
+
+  @override
+  String get collabRoomPhaseRecording => 'Bölümler çekiliyor';
+
+  @override
+  String get collabRoomPhaseReady => 'Çekime hazır';
+
+  @override
+  String get collabRoomPhaseWaitingForHost =>
+      'Ev sahibinin çekime başlaması bekleniyor';
+
+  @override
+  String get collabRoomPhaseInvited => 'Davet edildin. Katılmak için dokun.';
+
+  @override
+  String get collabRoomCreateFailed => 'Davetler gönderilemedi. Tekrar dene.';
+
+  @override
+  String get collabRoomInviteCardTitle => 'Hadi birlikte video yapalım';
+
+  @override
+  String get collabRoomInviteCardBody =>
+      'Odaya katıl, herkes kendi bölümünü çeksin.';
+
+  @override
+  String get collabRoomOpenButton => 'Odayı aç';
+
+  @override
+  String get collabRoomCallMute => 'Sesi kapat';
+
+  @override
+  String get collabRoomCallUnmute => 'Sesi aç';
+
+  @override
+  String get collabRoomCallCameraOn => 'Kamerayı aç';
+
+  @override
+  String get collabRoomCallCameraOff => 'Kamerayı kapat';
+
+  @override
+  String get collabRoomCallConnecting => 'Görüşmen bağlanıyor…';
+
+  @override
+  String get collabRoomCallFailed =>
+      'Görüşme başlatılamadı. Divine\'ın mikrofonunu kullanabildiğinden emin ol.';
+
+  @override
+  String get collabRoomCallUnreachable =>
+      'Diğerlerine ulaşılamadı. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get collabRoomCallJoin => 'Görüşmeye katıl';
+
+  @override
+  String get collabRoomCallCameraFailed => 'Kameran açılamadı.';
+
+  @override
+  String get collabRoomCallMuted => 'Sessizde';
+
+  @override
+  String get collabRoomSwapSeatHint =>
+      'Yerlerini değiştirmek için düzende iki yere dokun.';
+
+  @override
+  String get collabRoomSwapSeatSemanticLabel => 'Bu yeri değiştir';
+
+  @override
+  String get collabRoomArrangementSideBySide => 'Yan yana';
+
+  @override
+  String get collabRoomArrangementSeries => 'Art arda';
+
+  @override
+  String get collabRoomPartLengthLabel => 'Her bölüm';
+
+  @override
+  String get collabRoomSwapOrderHint =>
+      'Sıralarını değiştirmek için iki bölüme dokun.';
+
+  @override
+  String collabRoomFilmSeriesHint(String seconds) {
+    return 'Herkes kendi bölümünü en fazla $seconds sn çeker. Bölümler art arda oynar.';
+  }
+
+  @override
+  String get collabRoomSeriesReadyHint => 'Tüm bölümler geldi. Birleştir!';
+
+  @override
+  String get badgeDiscoveryTitle => 'Rozetler insanları bir araya getirir';
+
+  @override
+  String get badgeDiscoveryBody =>
+      'Herkes rozet oluşturup verebilir. Profilinde hangilerinin görüneceğini sen seçersin. Bir rozeti keşfederek topluluğunu tanı ve içindeki insanları takip et.';
+
+  @override
+  String get badgeDiscoveryMyBadges => 'Rozetlerim';
+
+  @override
+  String get badgeDiscoveryEmpty =>
+      'Henüz topluluk bulunamadı. Tekrar denemek için aşağı çek.';
+
+  @override
+  String get badgeCommunityFollowHint =>
+      'Topluluk videolarını Takip Edilenler akışına ekler. İnsanları ayrı ayrı takip et.';
+
+  @override
+  String get badgeOfficialLabel => 'Resmî';
+
+  @override
+  String badgeDiscoveryCardLabel(String badgeName, String issuerName) {
+    return '$badgeName, $issuerName';
+  }
+
+  @override
+  String badgeDiscoveryOfficialCardLabel(
+    String badgeName,
+    String issuerName,
+    String officialLabel,
+  ) {
+    return '$badgeName, $issuerName, $officialLabel';
+  }
+
+  @override
+  String badgeDiscoveryWebsiteLabel(String website) {
+    return '$website adresinde daha fazla bilgi edinin';
+  }
+
+  @override
+  String badgeDiscoveryVideosLabel(String badgeName) {
+    return '$badgeName videoları';
+  }
+
+  @override
+  String get menuBarEdit => 'Düzen';
+
+  @override
+  String get menuBarUndo => 'Geri al';
+
+  @override
+  String get menuBarRedo => 'Yinele';
+
+  @override
+  String get menuBarCut => 'Kes';
+
+  @override
+  String get menuBarCopy => 'Kopyala';
+
+  @override
+  String get menuBarPaste => 'Yapıştır';
+
+  @override
+  String get menuBarSelectAll => 'Tümünü seç';
+
+  @override
+  String get menuBarView => 'Görüntü';
+
+  @override
+  String get menuBarVideo => 'Video';
+
+  @override
+  String get menuBarPreviousVideo => 'Önceki video';
+
+  @override
+  String get menuBarNextVideo => 'Sonraki video';
+
+  @override
+  String get menuBarPlayPause => 'Oynat/duraklat';
+
+  @override
+  String get menuBarMute => 'Sessize al';
+
+  @override
+  String get menuBarUnmute => 'Sesi aç';
+
+  @override
+  String get menuBarWindow => 'Pencere';
+
+  @override
+  String get menuBarHelp => 'Yardım';
+
+  @override
+  String get emailConfirmationTitle => 'E-postanı doğrula';
+
+  @override
+  String emailConfirmationProfileSubtitle(String email) {
+    return '$email adresine bir bağlantı gönderdik. Mesajların kilidini açmak ve hesabına her zaman geri dönebilmek için bağlantıya dokun.';
+  }
+
+  @override
+  String get emailConfirmationResendButton => 'E-postayı Tekrar Gönder';
+
+  @override
+  String emailConfirmationNotice(String email) {
+    return 'İçeridesin! Hesabını doğrulamak için $email adresini kontrol et.';
+  }
+
+  @override
+  String get emailConfirmationResendSent =>
+      'Onay istendi. Gelen kutunu kontrol et.';
+
+  @override
+  String get emailConfirmationResendFailed =>
+      'Gönderemedik. Biraz sonra tekrar dene.';
+
+  @override
+  String get emailConfirmationMessagesTitle =>
+      'Mesajlaşmaya başlamak için e-postanı doğrula';
+
+  @override
+  String emailConfirmationMessagesBody(String email) {
+    return '$email adresine gönderdiğimiz bağlantıya dokun. Sonra mesajlar tamamen senin.';
+  }
+
+  @override
+  String get emailConfirmationCheckInbox =>
+      'Onay bağlantısı için gelen kutuna bak.';
+
+  @override
+  String get emailConfirmationDone =>
+      'E-posta doğrulandı. Mesajların kilidi açıldı.';
+
+  @override
+  String get emailConfirmationLinkConfirmed => 'E-posta doğrulandı.';
+
+  @override
+  String get emailConfirmationAddEmailTitle => 'E-posta ekle';
+
+  @override
+  String get emailConfirmationAddEmailSubtitle =>
+      'Hesabında şu anda e-posta yok. Her zaman geri dönebilmek için bir tane ekle.';
+
+  @override
+  String get emailConfirmationAddEmailButton => 'E-posta ekle';
+
+  @override
+  String get emailConfirmationSendBlocked =>
+      'Mesaj göndermek için e-postanı doğrula.';
+
+  @override
+  String get emailConfirmationCapReached =>
+      'Yeni hesaplar için saatlik sınır bu kadar. Sınırı kaldırmak için e-postanı doğrula.';
+
+  @override
+  String get findPeopleTitle => 'Kişileri bul';
+
+  @override
+  String get findPeopleDescription =>
+      'Aktif içerik üreticilerini ve geri yüklenen Vine arşivlerini takip et.';
+
+  @override
+  String get findPeopleSuggested => 'Senin için önerildi';
+
+  @override
+  String get findPeopleArchive => 'Geri yüklenen Vine arşivi';
+
+  @override
+  String get findPeopleEmpty =>
+      'Şimdilik başka öneri yok. Birini aramayı dene.';
+
+  @override
+  String get findPeopleDismiss => 'Öneriyi gizle';
+
+  @override
+  String get findPeopleLoadMore => 'Daha fazla yükle';
+
+  @override
+  String get findPeopleContinueWatching => 'İzlemeye devam et';
+
+  @override
+  String get settingsSearchHint => 'Ayarlarda ara';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Ayar bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema karanlık mod aydınlık mod renkler';
+
+  @override
+  String get libraryBackupTitle => 'Kitaplık yedeği';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Kliplerini ve taslaklarını başka bir cihaza taşı. İçerik kimlik bilgileri de onlarla gelir.';
+
+  @override
+  String get settingsStorageBackupButton => 'Yedekle veya geri yükle';
+
+  @override
+  String get libraryBackupIntro =>
+      'Kliplerini ve taslaklarını tek bir dosyaya kaydet, sonra başka bir cihazda geri yükle. İçerik kimlik bilgileri kliplerinde kalır.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Dosya şifrelidir. Onu yalnızca senin hesabın açabilir.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Kitaplığı yedekle';
+
+  @override
+  String get libraryBackupRestoreButton => 'Yedekten geri yükle';
+
+  @override
+  String get libraryBackupPreparing => 'Kitaplığın hazırlanıyor…';
+
+  @override
+  String get libraryBackupWriting => 'Yedek kaydediliyor…';
+
+  @override
+  String get libraryBackupReading => 'Yedek açılıyor…';
+
+  @override
+  String get libraryBackupRestoring => 'Kitaplık geri yükleniyor…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Yedek kaydedildi';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Kitaplık geri yüklendi';
+
+  @override
+  String get libraryBackupSizeLabel => 'Boyut';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Bazı klipler dışarıda kalıyor';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Bir yedek yalnızca içerik kimlik bilgileri olan klipleri ve tüm kliplerinde bu bilgiler olan taslakları içerir; böylece geri yüklenen her şey Divine ile çekildiğini kanıtlamaya devam eder. Bunlar yedeğe giremez:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Dışarıda kalan klipler';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Kalanını yedekle';
+
+  @override
+  String get libraryBackupNothingLeft => 'Henüz hiçbir şey yedeğe giremiyor.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Video dosyası artık bu cihazda değil.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'İçerik kimlik bilgileri şu an eklenemedi, belki çevrimdışı olduğun için. Eklemek için daha sonra tekrar yedekle.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine\'ın bu sürümü içerik kimlik bilgisi ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop motion klipler fotoğraflardan oluşur ve fotoğraflar içerik kimlik bilgisi taşıyamaz.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'İçerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'İçerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Dışarıda kalan taslaklar';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Kliplerinden biri artık bu cihazda değil.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kliplerinden birine içerik kimlik bilgileri şu an eklenemedi, belki çevrimdışı olduğun için. Eklemek için daha sonra tekrar yedekle.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Kliplerinden birinin içerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kliplerinden birinin içerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Bu cihazda zaten var';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Atlandı, okunamadı';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Atlandı, geçerli içerik kimlik bilgileri yok';
+
+  @override
+  String get libraryBackupDoneButton => 'Tamam';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Hesabın henüz hazır değil. Birazdan tekrar dene.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Henüz yedeklenecek bir şey yok.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Hesabının anahtarına ulaşılamadı. Bağlantını kontrol et ve tekrar dene.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'İçerik kimlik bilgileri kontrol edilemedi. İnternete bağlan ve tekrar dene.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Bu yedek başka bir hesaba ait. Geri yüklemek için o hesapla giriş yap.';
+
+  @override
+  String get libraryBackupNotABackup => 'Bu dosya bir Divine yedeği değil.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Bu yedek, Divine\'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Bu yedek bozuk. Hiçbir şey geri yüklenmedi.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW içerik ayarları divine.video üzerinden yönetilir.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Bu video yaş kısıtlamalıdır. Yetişkin içeriği ayarlarını divine.video üzerinden yönetin.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine, sakıncalı içeriğe veya kötüye kullanan kullanıcılara kesinlikle tolerans göstermez.';
+
+  @override
+  String get cameraTipsOpenLabel => '6 saniyelik ipuçları';
+
+  @override
+  String get cameraTipsSheetTitle => '6 Saniyelik İpuçları';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine eğitimleri';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Bu araç için';
+
+  @override
+  String get cameraTipsMoreSection => 'Daha fazla 6 saniyelik ipucu';
+
+  @override
+  String get cameraTipsAllSection => '6 saniyelik eğitimleri izle';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Video eğitimler yüklenemedi';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Tekrar dene';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      '@howtodivine hesabından yeni 6 saniyelik eğitimler için yakında tekrar bak.';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Eğitimi oynat';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Eğitimi duraklat';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Eğitim oynatıcısını kapat';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'Eğitimi tam ekran izle';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Tam ekrandan çık';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Eğitimler yükleniyor';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Müzik: $author - $work';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Eser sahibi';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source üzerinde $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Lisans';
+
+  @override
+  String get cameraTipsCreditEdited => 'Bu eğitim için düzenlendi';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Önizleme şu anda kullanılamıyor';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '6 saniyeye kadar klip çekmek için deklanşöre dokun veya basılı tut, ardından düzenleyicide son dokunuşu yap.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Kare kare çekim yapıp döngüsel animasyon oluşturmak için deklanşöre dokun.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Arkadaşlarını bölünmüş ekranda birlikte 6 saniyelik döngü çekmeye davet et.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Anında 6 saniyelik döngüler çekmek için kare önizlemenin herhangi bir yerine dokunup basılı tut.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Akışın insan yapımı kalması için her Divine videosu uygulama içinde çekilir.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Klipleri kırp, ses ekle, çizim yap veya çıkartma yerleştir — keşfederken taslağın güvende kalır.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Metin katmanlarını biçimlendir ve kadrajda istediğin yere sürükle.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Doğrudan videonun üzerine çiz, anları vurgula veya gizlemek istediğin alanları kapat.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Başkalarının döngüne katılabilmesi için bahsetme, istem veya yanıt çıkartmaları ekle.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Müzik, özel sesler veya seslendirme ekle ve kliplerine göre zamanla.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Klipleri bölünmüş ekran düzenine yerleştir veya yüzen katman olarak ayır.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Döngüne özgün bir görünüm kazandırmak için görsel efektleri, filtreleri veya renk ayarlarını birleştir.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Ses ve efektlerle çoklu klip çekimi';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'Kare kare animasyon yakala';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Arkadaşlarla bölünmüş ekran döngüsü çek';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Kare 6 sn döngüler için herhangi bir yere basılı tut';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Bir dakikaya kadar çek, seri olarak paylaşılır';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Divine videoları neden uygulama içinde çekilir';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Çekmek için dokun veya basılı tut';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'Kare yakalamak için dokun';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Çekmek için herhangi bir yere dokun ve basılı tut';
+
+  @override
+  String get walletTitle => 'Cüzdan';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash ve Zap\'ler';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Cüzdan bu hesap için kullanılamıyor.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Cüzdan kurulumunu onayla';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Cashu cüzdanını kurmak için imzalayıcının izni gerekiyor.';
+
+  @override
+  String get walletApprovalNeededAction => 'Tekrar dene';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Önceki bir ödeme arka planda kontrol ediliyor. Bakiyen eksik görünüyorsa yenile.';
+
+  @override
+  String get walletRefreshTooltip => 'Cüzdanı yenile';
+
+  @override
+  String get walletDepositAction => 'Yatır';
+
+  @override
+  String get walletWithdrawAction => 'Çek';
+
+  @override
+  String get walletReceiveTokenAction => 'Token al';
+
+  @override
+  String get walletSendTokenAction => 'Token gönder';
+
+  @override
+  String get walletDepositTitle => 'Lightning ile yatır';
+
+  @override
+  String get walletAmountSatsLabel => 'Tutar (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Fatura oluştur';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning faturası';
+
+  @override
+  String get walletCopyInvoiceAction => 'Faturayı kopyala';
+
+  @override
+  String get walletInvoiceCopied => 'Fatura panoya kopyalandı';
+
+  @override
+  String get walletCheckPaymentAction => 'Ödemeyi kontrol et';
+
+  @override
+  String get walletDismissAction => 'Kapat';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning faturası öde';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 faturası';
+
+  @override
+  String get walletPayInvoiceAction => 'Faturayı öde';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu token kullan';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Kullan';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu token oluştur';
+
+  @override
+  String get walletExportTokenAction => 'Token oluştur';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu token hazır';
+
+  @override
+  String get walletCopyTokenAction => 'Tokeni kopyala';
+
+  @override
+  String get walletTokenCopied => 'Token panoya kopyalandı';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning adresi kopyalandı';
+
+  @override
+  String get walletMintsSectionTitle => 'Mintler';
+
+  @override
+  String get walletNoMintsConfigured => 'Henüz yapılandırılmış mint yok.';
+
+  @override
+  String get walletAddMintAction => 'Mint ekle';
+
+  @override
+  String get walletAddMintTitle => 'Cashu mint ekle';
+
+  @override
+  String get walletMintUrlLabel => 'Mint URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Son etkinlikler';
+
+  @override
+  String get walletHistoryEmpty => 'Henüz cüzdan etkinliği yok.';
+
+  @override
+  String get walletHistoryReceived => 'Alındı';
+
+  @override
+  String get walletHistorySent => 'Gönderildi';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cüzdanına $count sats eklendi',
+      one: 'Cüzdanına $count sat eklendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Fatura henüz ödenmedi. Faturayı ödeyip tekrar kontrol et.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats kullanıldı',
+      one: '$count sat kullanıldı',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats tutarında token oluşturuldu',
+      one: '$count sat tutarında token oluşturuldu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ödendi',
+      one: '$count sat ödendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Ödeme onay bekliyor.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Ödeme durumu belirsiz — fonlar hâlâ yolda olabilir. Tekrar denemeden önce cüzdanını yenile.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint eklendi';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Tutarı ve ücretleri karşılayacak kadar sat yok.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'Bu kişi Zap alamıyor.';
+
+  @override
+  String get walletGenericError => 'Cüzdan işlemi başarısız oldu';
+
+  @override
+  String get walletNotReadyError =>
+      'Cüzdan henüz hazır değil. Kurulumu tamamlamak için Ayarlar\'dan Cüzdan\'ı aç.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient kişisine Zap gönder';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap gönder';
+
+  @override
+  String get zapCustomAmountLabel => 'Özel tutar (sats)';
+
+  @override
+  String get zapCommentLabel => 'Not (herkese açık olabilir)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap gönder',
+      one: '$count sat Zap gönder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Yetersiz bakiye. Devam etmek için Lightning ile sats yatır.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning ile sats ekle';
+
+  @override
+  String get zapSendingLabel => 'Zap gönderiliyor...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap gönderildi',
+      one: '$count sat Zap gönderildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap onay bekliyor';
+
+  @override
+  String get zapUncertainTitle => 'Zap durumu belirsiz';
+
+  @override
+  String get zapUncertainBody =>
+      'Bu ödeme hâlâ yolda olabilir. Körlemesine tekrar deneme — tekrar göndermeden önce cüzdanını yenile.';
+
+  @override
+  String get zapFailedTitle => 'Zap başarısız oldu';
+
+  @override
+  String get zapDoneAction => 'Bitti';
+
+  @override
+  String get zapRetryAction => 'Tekrar dene';
+
+  @override
+  String get zapCancelAction => 'İptal';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Bu hesap için Zap gönderme devre dışı bırakıldı.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Lütfen faturayı veya jetonu kontrol edip tekrar deneyin.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Önce cüzdan bakiyenizi taşıyın';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Cüzdanınızda hâlâ ecash sat bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Bir cüzdan ödemesi arka planda hâlâ sonuçlanıyor. Bu hesabı silmeden önce cüzdanınızı açıp işlem bitene kadar yenileyin.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Henüz alınmamış, dışa aktarılmış bir Cashu jetonunuz var. Bu hesabı silmeden önce durumunu kontrol edin veya geri alın.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Bu cihazda yerel bir cüzdan dosyası var ancak şifreleme anahtarı okunamadı. Bu hesabı silmeden önce cüzdanınızı kontrol edin.';
+
+  @override
+  String get walletOpenWalletAction => 'Cüzdanı Aç';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash bakiyeleri Divine tarafından değil Cashu darphaneniz tarafından tutulur. Bir darphane kapanırsa veya jetonları kabul etmeyi bırakırsa Divine fonları kurtaramaz.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Bu hesap için Zap gönderme ve yeni yatırma işlemleri devre dışı. Kalan bakiyenizi yine de çekebilir veya dışa aktarabilirsiniz.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Geri al';
+
+  @override
+  String get walletReviewPaymentAction => 'Ödemeyi incele';
+
+  @override
+  String get walletReviewTokenAction => 'Jetonu incele';
+
+  @override
+  String get walletPreviewAmountLabel => 'Tutar';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Maks. ücret rezervi';
+
+  @override
+  String get walletPreviewMintLabel => 'Darphane';
+
+  @override
+  String get walletEditInputAction => 'Düzenle';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Bu jeton tanınmayan bir darphaneden ($mintHost) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.';
+  }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Henüz süresi dolmamış etkin bir Lightning yatırma faturanız var. Bu hesabı silmeden önce cüzdanınızı açıp ödemeyi kontrol edin.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Cüzdanınızda hâlâ $count sats bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.',
+      one:
+          'Cüzdanınızda hâlâ $count sat bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Yine de sil';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Cüzdan fonları kalıcı olarak kaybedilsin mi?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan ecash bakiyesi veya bekleyen ödeme sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan $count sats sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.',
+      one:
+          'Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan $count sat sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'Sil ve fonları kaybet';
+
+  @override
+  String get yearInReviewTitle => 'Döngülerle 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'Yıl özetin şu anda kullanılamıyor.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date tarihine kadar';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'İstatistiklerimi göster';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'En çok beğenilen $countString videom';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Bir sonraki döngüde görüşürüz.';
+
+  @override
+  String get yearInReviewPreview => 'Özetimi oluştur';
+
+  @override
+  String get yearInReviewSharePost => 'Gönderiyi paylaş';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Bu gönderiyi herkes izleyebilir ve paylaşabilir.';
+
+  @override
+  String get yearInReviewPost => 'Divine’da yayınla';
+
+  @override
+  String get yearInReviewCommunity => 'Döngülerle Divine’ın yılı';
+
+  @override
+  String get yearInReviewPosts => 'Paylaştığım videolar';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date tarihinden beri izleyenler';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Bazı videolara ulaşılamadığı için özete eklenmedi.';
+
+  @override
+  String get watchHistoryTitle => 'İzleme geçmişi';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'Bu cihazda izlediğin videolar';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Henüz bir şey izlenmedi';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'İzlediğin videolar burada görünür, böylece onları tekrar bulabilirsin.';
+
+  @override
+  String get watchHistoryClearLabel => 'İzleme geçmişini temizle';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'İzleme geçmişin temizlensin mi?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Geçmiş bu cihazdan silinir ve bu işlem geri alınamaz. Daha önce izlediğin videolar akışında tekrar görünebilir.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Temizle';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'İzleme geçmişin temizlenemedi. Tekrar dene.';
+
+  @override
+  String get desktopRailActivity => 'Hareketler';
+
+  @override
+  String get desktopRailLibrary => 'Kütüphane';
+
+  @override
+  String get desktopRailCreate => 'Oluştur';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Otomatik ilerleme';
+
+  @override
+  String get desktopToggleReactions => 'Tepkiler';
+
+  @override
+  String get desktopAboutMadeWith => 'Birlikte yapanlar';
+
+  @override
+  String get desktopProvenanceVerified => 'Doğrulandı';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine kamerasıyla çekildi ve cihazda imzalandı.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Nasıl doğruluyoruz';
+
+  @override
+  String get desktopMenuComment => 'Yorum yap';
+
+  @override
+  String get desktopCopyLink => 'Bağlantıyı kopyala';
+
+  @override
+  String get desktopShareTitle => 'Loop\'u paylaş';
+
+  @override
+  String get desktopShareSendTo => 'Şuna gönder';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Kitaplığa kaydet';
+
+  @override
+  String get desktopShareEscToClose => 'Kapatmak için Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'En yeni loop\'lar';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Profili aç';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name takip ediyor';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first ve $second takip ediyor';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first, $second ve $count kişi daha takip ediyor';
   }
 }

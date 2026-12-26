@@ -63,6 +63,7 @@ class PopularVideosFeed extends _$PopularVideosFeed {
     // Watch content filter version — rebuilds when preferences change.
     ref.watch(contentFilterVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
+    ref.watch(videoProvenanceFilterVersionProvider);
     ref.watch(languagePreferenceVersionProvider);
 
     // Watch blocklist version — rebuilds when block/unblock actions occur.

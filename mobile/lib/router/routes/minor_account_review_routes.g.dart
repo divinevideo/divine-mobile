@@ -10,9 +10,6 @@ List<RouteBase> get $appRoutes => [
   $minorAccountReviewWelcomeRouteData,
   $minorAccountReviewRouteData,
   $minorAccountReviewLoadingRouteData,
-  $minorAccountReviewParentConsentRouteData,
-  $minorAccountReviewRecordConsentRouteData,
-  $minorAccountReviewParentContactRouteData,
   $minorAccountReviewUnder13RouteData,
   $minorAccountReviewUnder13SupportRouteData,
 ];
@@ -56,10 +53,15 @@ RouteBase get $minorAccountReviewRouteData => GoRouteData.$route(
 
 mixin $MinorAccountReviewRouteData on GoRouteData {
   static MinorAccountReviewRouteData _fromState(GoRouterState state) =>
-      const MinorAccountReviewRouteData();
+      MinorAccountReviewRouteData(dmTap: state.uri.queryParameters['dmTap']);
+
+  MinorAccountReviewRouteData get _self => this as MinorAccountReviewRouteData;
 
   @override
-  String get location => GoRouteData.$location('/account-review');
+  String get location => GoRouteData.$location(
+    '/account-review',
+    queryParams: {if (_self.dmTap != null) 'dmTap': _self.dmTap},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -89,102 +91,6 @@ mixin $MinorAccountReviewLoadingRouteData on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/account-review/checking');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
-RouteBase get $minorAccountReviewParentConsentRouteData => GoRouteData.$route(
-  path: '/account-review/parent-consent',
-  name: 'minor-account-review-parent-consent',
-  hasOverriddenOnExit: false,
-  parentNavigatorKey:
-      MinorAccountReviewParentConsentRouteData.$parentNavigatorKey,
-  factory: $MinorAccountReviewParentConsentRouteData._fromState,
-);
-
-mixin $MinorAccountReviewParentConsentRouteData on GoRouteData {
-  static MinorAccountReviewParentConsentRouteData _fromState(
-    GoRouterState state,
-  ) => const MinorAccountReviewParentConsentRouteData();
-
-  @override
-  String get location =>
-      GoRouteData.$location('/account-review/parent-consent');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
-RouteBase get $minorAccountReviewRecordConsentRouteData => GoRouteData.$route(
-  path: '/account-review/parent-consent/record',
-  name: 'minor-account-review-record-consent',
-  hasOverriddenOnExit: false,
-  parentNavigatorKey:
-      MinorAccountReviewRecordConsentRouteData.$parentNavigatorKey,
-  factory: $MinorAccountReviewRecordConsentRouteData._fromState,
-);
-
-mixin $MinorAccountReviewRecordConsentRouteData on GoRouteData {
-  static MinorAccountReviewRecordConsentRouteData _fromState(
-    GoRouterState state,
-  ) => const MinorAccountReviewRecordConsentRouteData();
-
-  @override
-  String get location =>
-      GoRouteData.$location('/account-review/parent-consent/record');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
-RouteBase get $minorAccountReviewParentContactRouteData => GoRouteData.$route(
-  path: '/account-review/parent-contact',
-  name: 'minor-account-review-parent-contact',
-  hasOverriddenOnExit: false,
-  parentNavigatorKey:
-      MinorAccountReviewParentContactRouteData.$parentNavigatorKey,
-  factory: $MinorAccountReviewParentContactRouteData._fromState,
-);
-
-mixin $MinorAccountReviewParentContactRouteData on GoRouteData {
-  static MinorAccountReviewParentContactRouteData _fromState(
-    GoRouterState state,
-  ) => const MinorAccountReviewParentContactRouteData();
-
-  @override
-  String get location =>
-      GoRouteData.$location('/account-review/parent-contact');
 
   @override
   void go(BuildContext context) => context.go(location);

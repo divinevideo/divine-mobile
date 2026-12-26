@@ -1,23 +1,17 @@
 // ABOUTME: Tests the large-screen layout classes and the orientation policy
-// ABOUTME: the adaptive layout scope applies with the flag on
+// ABOUTME: the adaptive layout scope applies
 
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
-import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 const _duoInnerPortrait = Size(669, 951);
 const _duoInnerLandscape = Size(951, 669);
@@ -27,13 +21,13 @@ const _duoOuter = Size(466, 678);
 void main() {
   group(AdaptiveLayout, () {
     group('isLargeScreen', () {
-      test('is off with the flag off, however wide the window', () {
+      test('is off when disabled, however wide the window', () {
         const layout = AdaptiveLayout(enabled: false, size: Size(1376, 1032));
 
         expect(layout.isLargeScreen, isFalse);
       });
 
-      test('is on from the large breakpoint with the flag on', () {
+      test('is on from the large breakpoint', () {
         expect(
           const AdaptiveLayout(enabled: true, size: _phone).isLargeScreen,
           isFalse,
@@ -75,7 +69,7 @@ void main() {
         );
       });
 
-      test('is off with the flag off', () {
+      test('is off when disabled', () {
         expect(
           const AdaptiveLayout(
             enabled: false,
@@ -119,7 +113,7 @@ void main() {
         );
       });
 
-      test('is none with the flag off', () {
+      test('is none when disabled', () {
         const off = AdaptiveLayout(enabled: false, size: Size(466, 678));
 
         expect(off.statusBarColumn(const EdgeInsets.only(right: 84)), isNull);
@@ -127,44 +121,17 @@ void main() {
     });
 
     group('gridColumns', () {
-      test('keeps the phone count with the flag off', () {
+      test('keeps the phone count when disabled', () {
         const layout = AdaptiveLayout(enabled: false, size: Size.zero);
 
         expect(layout.gridColumns(compact: 3, width: 1300), equals(3));
       });
 
-      test("keeps a grid's own large-window count with the flag off", () {
-        const layout = AdaptiveLayout(enabled: false, size: Size.zero);
+      test("reads the grid's own width", () {
+        // The side navigation leaves a 1440 pt window's grid under 1200.
+        const layout = AdaptiveLayout(enabled: true, size: Size(1440, 900));
 
-        expect(
-          layout.gridColumns(
-            compact: 2,
-            width: 599,
-            largeColumnsWithoutFlag: 3,
-          ),
-          equals(2),
-        );
-        expect(
-          layout.gridColumns(
-            compact: 2,
-            width: 1300,
-            largeColumnsWithoutFlag: 3,
-          ),
-          equals(3),
-        );
-      });
-
-      test('ignores the flag-off count with the flag on', () {
-        const layout = AdaptiveLayout(enabled: true, size: Size.zero);
-
-        expect(
-          layout.gridColumns(
-            compact: 2,
-            width: 1300,
-            largeColumnsWithoutFlag: 3,
-          ),
-          equals(5),
-        );
+        expect(layout.gridColumns(compact: 2, width: 1150), equals(4));
       });
 
       test('adds a column at each breakpoint the grid crosses', () {
@@ -180,11 +147,9 @@ void main() {
 
   group(AdaptiveLayoutScope, () {
     late List<List<String>> orientationCalls;
-    late List<bool> reportedFlags;
 
     setUp(() {
       orientationCalls = [];
-      reportedFlags = [];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (
@@ -195,26 +160,16 @@ void main() {
         }
         return null;
       });
-      messenger.setMockMethodCallHandler(largeScreenLayoutChannel, (
-        call,
-      ) async {
-        if (call.method == 'setEnabled') {
-          reportedFlags.add(call.arguments as bool);
-        }
-        return null;
-      });
     });
 
     tearDown(() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-      messenger.setMockMethodCallHandler(largeScreenLayoutChannel, null);
     });
 
     Future<void> pumpScope(
       WidgetTester tester, {
-      required bool enabled,
       required Size size,
       Widget child = const SizedBox.shrink(),
     }) async {
@@ -223,16 +178,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(enabled),
-          ],
-          child: MediaQuery(
-            data: MediaQueryData(size: size),
-            child: AdaptiveLayoutScope(child: child),
-          ),
+        MediaQuery(
+          data: MediaQueryData(size: size),
+          child: AdaptiveLayoutScope(child: child),
         ),
       );
     }
@@ -256,11 +204,12 @@ void main() {
         expect(layout.isWideLandscape, isFalse);
       });
 
-      testWidgets('publishes the flag and the window size', (tester) async {
+      testWidgets('turns the layouts on and publishes the window size', (
+        tester,
+      ) async {
         late AdaptiveLayout layout;
         await pumpScope(
           tester,
-          enabled: true,
           size: _duoInnerLandscape,
           child: Builder(
             builder: (context) {
@@ -277,40 +226,37 @@ void main() {
     });
 
     group('orientation', () {
-      testWidgets('leaves startup portrait lock alone with the flag off', (
-        tester,
-      ) async {
-        await pumpScope(tester, enabled: false, size: _duoInnerPortrait);
-
-        expect(orientationCalls, isEmpty);
-      });
-
-      testWidgets('allows rotation on a large screen with the flag on', (
-        tester,
-      ) async {
-        await pumpScope(tester, enabled: true, size: _duoInnerPortrait);
+      testWidgets('allows rotation on a large screen', (tester) async {
+        await pumpScope(tester, size: _duoInnerPortrait);
 
         expect(orientationCalls, hasLength(1));
         expect(orientationCalls.single, hasLength(4));
       });
 
-      testWidgets("leaves a phone in startup's portrait with the flag on", (
+      testWidgets('returns to portrait when an Android foldable folds', (
         tester,
       ) async {
-        await pumpScope(tester, enabled: true, size: _phone);
+        await pumpScope(tester, size: _duoInnerPortrait);
+        await pumpScope(tester, size: _phone);
+
+        expect(orientationCalls.last, ['DeviceOrientation.portraitUp']);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+      testWidgets("leaves a phone in startup's portrait", (tester) async {
+        await pumpScope(tester, size: _phone);
 
         expect(orientationCalls, isEmpty);
       });
 
-      testWidgets('makes no orientation call for the camera with the flag '
-          'off', (tester) async {
+      testWidgets('makes no orientation call for the camera on a phone', (
+        tester,
+      ) async {
         await pumpScope(
           tester,
-          enabled: false,
-          size: _duoInnerPortrait,
+          size: _phone,
           child: const PortraitOrientationLock(child: SizedBox.shrink()),
         );
-        await pumpScope(tester, enabled: false, size: _duoInnerPortrait);
+        await pumpScope(tester, size: _phone);
 
         expect(orientationCalls, isEmpty);
       });
@@ -320,9 +266,9 @@ void main() {
         (tester) async {
           // Folding the open iPhone Duo and opening it again: the inner
           // display, the outer one, then the inner one again.
-          await pumpScope(tester, enabled: true, size: _duoInnerLandscape);
-          await pumpScope(tester, enabled: true, size: _duoOuter);
-          await pumpScope(tester, enabled: true, size: _duoInnerLandscape);
+          await pumpScope(tester, size: _duoInnerLandscape);
+          await pumpScope(tester, size: _duoOuter);
+          await pumpScope(tester, size: _duoInnerLandscape);
 
           // Never portrait, or iOS would turn the opened Duo to portrait
           // and refuse to turn it back.
@@ -339,87 +285,23 @@ void main() {
         ) async {
           await pumpScope(
             tester,
-            enabled: true,
             size: _duoInnerPortrait,
             child: const PortraitOrientationLock(child: SizedBox.shrink()),
           );
 
           expect(orientationCalls.last, ['DeviceOrientation.portraitUp']);
 
-          await pumpScope(tester, enabled: true, size: _duoInnerPortrait);
+          await pumpScope(tester, size: _duoInnerPortrait);
 
           expect(orientationCalls.last, hasLength(4));
         },
       );
-
-      testWidgets(
-        'reports the flag to the app delegate on iOS',
-        (tester) async {
-          await pumpScope(tester, enabled: true, size: _duoOuter);
-          await pumpScope(tester, enabled: true, size: _duoInnerLandscape);
-          await pumpScope(tester, enabled: false, size: _duoInnerLandscape);
-
-          expect(reportedFlags, [true, false]);
-        },
-        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-      );
-
-      testWidgets(
-        'reports nothing to the app delegate with the flag off',
-        (tester) async {
-          await pumpScope(tester, enabled: false, size: _duoInnerLandscape);
-
-          expect(reportedFlags, isEmpty);
-        },
-        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-      );
-
-      testWidgets(
-        'reports a build that turns the flag on by default, with no '
-        'override stored',
-        (tester) async {
-          SharedPreferences.setMockInitialValues({});
-          final prefs = await SharedPreferences.getInstance();
-          tester.view.physicalSize = _duoInnerLandscape;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                sharedPreferencesProvider.overrideWithValue(prefs),
-                buildConfigurationProvider.overrideWithValue(
-                  const _LargeScreenLayoutByDefault(),
-                ),
-              ],
-              child: const MediaQuery(
-                data: MediaQueryData(size: _duoInnerLandscape),
-                child: AdaptiveLayoutScope(child: SizedBox.shrink()),
-              ),
-            ),
-          );
-
-          expect(prefs.containsKey('ff_largeScreenLayout'), isFalse);
-          expect(reportedFlags, [true]);
-        },
-        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-      );
-
-      testWidgets('reports nothing to an app delegate outside iOS', (
-        tester,
-      ) async {
-        await pumpScope(tester, enabled: true, size: _duoInnerLandscape);
-
-        expect(reportedFlags, isEmpty);
-      });
 
       testWidgets('lets a page pushed over the camera rotate, and locks '
           'portrait again when it pops', (tester) async {
         final navigatorKey = GlobalKey<NavigatorState>();
         await pumpScope(
           tester,
-          enabled: true,
           size: _duoInnerPortrait,
           child: MaterialApp(
             navigatorKey: navigatorKey,
@@ -447,7 +329,6 @@ void main() {
         final navigatorKey = GlobalKey<NavigatorState>();
         await pumpScope(
           tester,
-          enabled: true,
           size: _duoInnerPortrait,
           child: MaterialApp(
             navigatorKey: navigatorKey,
@@ -484,7 +365,6 @@ void main() {
         addTearDown(router.dispose);
         await pumpScope(
           tester,
-          enabled: true,
           size: _duoInnerPortrait,
           child: MaterialApp.router(
             localizationsDelegates: appLocalizationsDelegates,
@@ -537,15 +417,6 @@ void main() {
 
         expect(orientationCalls.last, ['DeviceOrientation.portraitUp']);
       });
-
-      testWidgets('restores portrait when the flag is turned off', (
-        tester,
-      ) async {
-        await pumpScope(tester, enabled: true, size: _duoInnerPortrait);
-        await pumpScope(tester, enabled: false, size: _duoInnerPortrait);
-
-        expect(orientationCalls.last, ['DeviceOrientation.portraitUp']);
-      });
     });
   });
 
@@ -555,7 +426,6 @@ void main() {
 
     Future<void> pumpSafeArea(
       WidgetTester tester, {
-      required bool enabled,
       required EdgeInsets padding,
     }) async {
       tester.view.physicalSize = outerDisplay;
@@ -577,18 +447,11 @@ void main() {
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(enabled),
-          ],
-          child: MediaQuery.fromView(
-            view: tester.view,
-            child: const AdaptiveLayoutScope(
-              child: StatusBarColumnSafeArea(
-                child: SizedBox.expand(key: contentKey),
-              ),
+        MediaQuery.fromView(
+          view: tester.view,
+          child: const AdaptiveLayoutScope(
+            child: StatusBarColumnSafeArea(
+              child: SizedBox.expand(key: contentKey),
             ),
           ),
         ),
@@ -603,7 +466,6 @@ void main() {
       ) async {
         await pumpSafeArea(
           tester,
-          enabled: true,
           padding: const EdgeInsets.only(right: 84, bottom: 34),
         );
 
@@ -619,7 +481,6 @@ void main() {
       ) async {
         await pumpSafeArea(
           tester,
-          enabled: true,
           padding: const EdgeInsets.only(left: 84, bottom: 34),
         );
 
@@ -630,18 +491,7 @@ void main() {
       testWidgets('leaves a status bar along the top alone', (tester) async {
         await pumpSafeArea(
           tester,
-          enabled: true,
           padding: const EdgeInsets.only(top: 62, right: 84, bottom: 34),
-        );
-
-        expect(content(tester), equals(Offset.zero & outerDisplay));
-      });
-
-      testWidgets('leaves the column alone with the flag off', (tester) async {
-        await pumpSafeArea(
-          tester,
-          enabled: false,
-          padding: const EdgeInsets.only(right: 84, bottom: 34),
         );
 
         expect(content(tester), equals(Offset.zero & outerDisplay));
@@ -656,7 +506,6 @@ void main() {
     Future<void> pumpFrame(
       WidgetTester tester, {
       required EdgeInsets padding,
-      bool enabled = true,
       Widget child = const SizedBox.expand(key: contentKey),
     }) async {
       final fakePadding = FakeViewPadding(
@@ -674,19 +523,12 @@ void main() {
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(enabled),
-          ],
-          child: MediaQuery.fromView(
-            view: tester.view,
-            child: Theme(
-              data: VineTheme.theme,
-              child: AdaptiveLayoutScope(
-                child: StatusBarColumnFrame(child: child),
-              ),
+        MediaQuery.fromView(
+          view: tester.view,
+          child: Theme(
+            data: VineTheme.theme,
+            child: AdaptiveLayoutScope(
+              child: StatusBarColumnFrame(child: child),
             ),
           ),
         ),
@@ -740,21 +582,6 @@ void main() {
         expect(content(tester), equals(Offset.zero & innerDisplay));
         expect(navStrips(tester), isEmpty);
       });
-
-      testWidgets('leaves the page alone with the flag off', (tester) async {
-        await pumpFrame(
-          tester,
-          enabled: false,
-          padding: const EdgeInsets.only(right: 84, bottom: 34),
-        );
-
-        expect(content(tester), equals(Offset.zero & innerDisplay));
-        expect(navStrips(tester), isEmpty);
-        expect(
-          MediaQuery.paddingOf(tester.element(find.byKey(contentKey))).right,
-          equals(84),
-        );
-      });
     });
 
     group('interactions', () {
@@ -773,29 +600,6 @@ void main() {
         await pumpFrame(
           tester,
           padding: const EdgeInsets.only(right: 84, bottom: 34),
-          child: const _Counter(key: contentKey),
-        );
-
-        expect(content(tester).right, equals(867));
-        expect(find.text('1'), findsOneWidget);
-      });
-
-      testWidgets('keeps the page state when the layouts turn on', (
-        tester,
-      ) async {
-        const padding = EdgeInsets.only(right: 84, bottom: 34);
-        await pumpFrame(
-          tester,
-          enabled: false,
-          padding: padding,
-          child: const _Counter(key: contentKey),
-        );
-        await tester.tap(find.byKey(contentKey));
-        await tester.pump();
-
-        await pumpFrame(
-          tester,
-          padding: padding,
           child: const _Counter(key: contentKey),
         );
 
@@ -822,29 +626,22 @@ void main() {
       addTearDown(tester.view.resetViewPadding);
       final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
-          ],
-          child: MaterialApp(
-            navigatorKey: navigatorKey,
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: VineTheme.theme.copyWith(
-              pageTransitionsTheme: PageTransitionsTheme(
-                builders: {
-                  for (final platform in TargetPlatform.values)
-                    platform: const StatusBarColumnPageTransitionsBuilder(
-                      CupertinoPageTransitionsBuilder(),
-                    ),
-                },
-              ),
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: VineTheme.theme.copyWith(
+            pageTransitionsTheme: PageTransitionsTheme(
+              builders: {
+                for (final platform in TargetPlatform.values)
+                  platform: const StatusBarColumnPageTransitionsBuilder(
+                    CupertinoPageTransitionsBuilder(),
+                  ),
+              },
             ),
-            builder: (context, child) => AdaptiveLayoutScope(child: child!),
-            home: const SizedBox.expand(),
           ),
+          builder: (context, child) => AdaptiveLayoutScope(child: child!),
+          home: const SizedBox.expand(),
         ),
       );
 
@@ -903,14 +700,4 @@ class _CounterState extends State<_Counter> {
       child: Center(child: Text('$_taps')),
     ),
   );
-}
-
-/// A build that turns the large-screen layouts on by default, as
-/// `FF_LARGE_SCREEN_LAYOUT=true` does.
-class _LargeScreenLayoutByDefault extends BuildConfiguration {
-  const _LargeScreenLayoutByDefault();
-
-  @override
-  bool getDefault(FeatureFlag flag) =>
-      flag == FeatureFlag.largeScreenLayout || super.getDefault(flag);
 }

@@ -1,5 +1,5 @@
-// ABOUTME: A playing video's tappable stickers (link, mention, sound, place,
-// ABOUTME: countdown, reply, poll, question and the like), drawn over its frames.
+// ABOUTME: A playing video's tappable stickers (link, mention, crew, playlist,
+// ABOUTME: challenge, sound, place, poll, RSVP and more), drawn over its frames.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -12,8 +12,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart'
     show VideoEvent, VideoStickerKind, VideoStickerRegion;
 import 'package:openvine/blocs/countdown_reminder/countdown_reminder_cubit.dart';
+import 'package:openvine/features/challenges/challenge_link.dart';
+import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/router/routes/challenge_routes.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -23,10 +27,14 @@ import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/live_countdown.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/countdown_sticker_reminder.dart';
+import 'package:openvine/widgets/video_feed_item/crew_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/link_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/poll_sticker_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/rsvp_sticker_overlay.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Opens what a tapped sticker on [video] points to; replaced in tests.
@@ -36,12 +44,14 @@ typedef VideoStickerOpener = void Function(
   VideoEvent video,
 );
 
-/// Opens what [region] on [video] points to: a profile, a hashtag's feed, a
-/// sound, a link through [openVideoLink], a place in a map app, or what the
-/// video replies to; a countdown sets or removes a reminder instead. A poll,
-/// quiz or slider takes votes on its answers instead; see
-/// [PollStickerOverlay]. A question, Add yours or replies sticker opens what
-/// its own buttons open; see [InteractiveStickerOverlay].
+/// Opens what [region] on [video] points to: a profile, the people a crew
+/// names, a hashtag's feed, a video list, a challenge, a sound, a link through
+/// [openVideoLink], a place in a map app, or what the video replies to; a
+/// countdown sets or removes a reminder instead. A poll, quiz or slider takes
+/// votes on its answers instead; see [PollStickerOverlay]. A question, Add
+/// yours or replies sticker opens what its own buttons open; see
+/// [InteractiveStickerOverlay]. An RSVP takes the viewer's answer on its
+/// button; see [RsvpStickerOverlay].
 void openVideoSticker(
   BuildContext context,
   VideoStickerRegion region,
@@ -57,8 +67,40 @@ void openVideoSticker(
       );
     case VideoStickerKind.mention:
       LinkifiedTextNavigation.navigateToProfile(context, region.target);
+    case VideoStickerKind.crew:
+      runDetached(
+        showCrewStickerSheet(context, region.crewPubkeys),
+        'open the people of a crew sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
     case VideoStickerKind.hashtag:
       LinkifiedTextNavigation.navigateToHashtagFeed(context, region.target);
+    case VideoStickerKind.playlist:
+      final list = region.listCoordinate;
+      if (list == null) return;
+      runDetached(
+        context.pushWithVideoPause(
+          CuratedListByAuthorRouteData(
+            pubkey: list.pubkey,
+            listId: list.listId,
+          ).location,
+        ),
+        'open the list of a playlist sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
+    case VideoStickerKind.challenge:
+      final link = _challengeLinkOf(region);
+      if (link == null) return;
+      runDetached(
+        context.pushWithVideoPause(
+          ChallengeRouteData(naddr: link.naddr).location,
+        ),
+        'open the challenge of a challenge sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
     case VideoStickerKind.sound:
       final soundId = region.target.isNotEmpty
           ? region.target
@@ -116,27 +158,41 @@ void openVideoSticker(
         VideoStickerKind.slider ||
         VideoStickerKind.question ||
         VideoStickerKind.prompt ||
-        VideoStickerKind.replies:
+        VideoStickerKind.replies ||
+        VideoStickerKind.rsvp:
       // Voted on or opened through its own buttons, never as a whole.
       break;
   }
 }
 
+/// The link to the challenge a challenge sticker [region] opens, or `null`
+/// when it names none a link can.
+ChallengeLink? _challengeLinkOf(VideoStickerRegion region) {
+  final challenge = region.challengeCoordinate;
+  return challenge == null
+      ? null
+      : ChallengeLink.ofCoordinate(
+          pubkey: challenge.pubkey,
+          identifier: challenge.identifier,
+        );
+}
+
 /// The rect a video of [aspectRatio] fills in [box], the way the feed fits
-/// it: covering the box, unless it is square or [shouldPortraitExpand] is
-/// off, when it is contained in it.
+/// it: covering the box, centered, unless it is square or
+/// [shouldPortraitExpand] is off, when it is contained in it at
+/// [letterboxAlignment].
 Rect videoFrameRect(
   double aspectRatio,
   Size box, {
   required bool shouldPortraitExpand,
+  Alignment letterboxAlignment = feedLetterboxAlignment,
 }) {
   // Allows the same float rounding of a square video the player allows.
   final covers = shouldPortraitExpand && (aspectRatio - 1).abs() >= 1e-6;
-  // Covering, the frame is as tall as it must be to reach every side of the
-  // box; contained, as tall as it may be to stay inside them.
-  final height = covers
-      ? math.max(box.width / aspectRatio, box.height)
-      : math.min(box.width / aspectRatio, box.height);
+  if (!covers) {
+    return letterboxVideoRect(aspectRatio, box, alignment: letterboxAlignment);
+  }
+  final height = math.max(box.width / aspectRatio, box.height);
   return Rect.fromCenter(
     center: box.center(Offset.zero),
     width: height * aspectRatio,
@@ -155,7 +211,10 @@ Rect videoFrameRect(
 /// A poll, quiz or slider takes votes on its answers, and a question, Add
 /// yours or replies sticker opens what its buttons open; their buttons keep
 /// the pointer from the player. Each reads its poll, or who joined or
-/// replied, only once the video [isActive]. [onVoteStarted] tells the feed a
+/// replied, as soon as the feed builds the video, to be in when the viewer
+/// swipes to it, and keeps it while the video is paused under a sheet; a
+/// poll shows its votes only while the video [isCurrent], and the buttons
+/// take taps only while it [isActive]. [onVoteStarted] tells the feed a
 /// viewer started to vote or tapped one.
 class VideoStickerTapAreas extends StatefulWidget {
   const VideoStickerTapAreas({
@@ -164,7 +223,10 @@ class VideoStickerTapAreas extends StatefulWidget {
     this.shouldPortraitExpand = true,
     this.onOpen = openVideoSticker,
     this.canSetReminders = !kIsWeb,
+    this.opensChallenges = challengesTestEnabled,
     this.isActive = true,
+    this.isCurrent = true,
+    this.isAddYoursSeries = false,
     this.onVoteStarted,
     super.key,
   });
@@ -182,8 +244,23 @@ class VideoStickerTapAreas extends StatefulWidget {
   /// without, a countdown is drawn with its time left and is no button.
   final bool canSetReminders;
 
-  /// Whether the video is the one the feed plays, whose polls are read.
+  /// Whether a challenge sticker opens its challenge: only in a build that
+  /// offers challenges. Elsewhere it shows only as it is in the frames.
+  final bool opensChallenges;
+
+  /// Whether the video is the one the feed plays, whose stickers take taps.
   final bool isActive;
+
+  /// Whether the video is the feed's current one, also while the feed is
+  /// paused under a sheet or a page: a poll shows its votes only then, so
+  /// they grow in each time the viewer swipes to it.
+  final bool isCurrent;
+
+  /// Whether the feed is the series an Add yours collects, opened from its
+  /// sticker. Every answer carries the same sticker; one only the player
+  /// draws, which only some may answer, is left out there, as the viewer is
+  /// watching the series already. One in the frames is still drawn over.
+  final bool isAddYoursSeries;
 
   /// Called when a viewer starts to vote on a poll, quiz or slider.
   final VoidCallback? onVoteStarted;
@@ -212,7 +289,8 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   void didUpdateWidget(VideoStickerTapAreas oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller ||
-        oldWidget.video.stickerRegions != widget.video.stickerRegions) {
+        oldWidget.video.stickerRegions != widget.video.stickerRegions ||
+        oldWidget.isAddYoursSeries != widget.isAddYoursSeries) {
       unawaited(_subscription?.cancel());
       _subscribe();
     }
@@ -274,27 +352,45 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   /// Whether a tap on [region] has somewhere to go: a sound sticker that
   /// names no sound of its own needs the video's audio reference, which a
   /// video whose sound was not published for reuse goes without; a poll,
-  /// quiz or slider needs its poll's id, and a look its copy is drawn in.
+  /// quiz or slider needs its poll's id, and a look its copy is drawn in; an
+  /// RSVP needs its calendar event, published by whoever posted the video; a
+  /// playlist needs a list of the video author's own, since one of anyone
+  /// else's, under a title the author typed, could pass for theirs; a
+  /// challenge needs a build that opens challenges, see
+  /// [VideoStickerTapAreas.opensChallenges], and a link to it.
   bool _opensSomething(VideoStickerRegion region) => switch (region.kind) {
+    VideoStickerKind.playlist =>
+      region.listCoordinate?.pubkey == widget.video.pubkey.toLowerCase(),
+    VideoStickerKind.challenge =>
+      widget.opensChallenges && _challengeLinkOf(region) != null,
     VideoStickerKind.sound =>
       region.target.isNotEmpty || widget.video.audioEventId != null,
     VideoStickerKind.poll || VideoStickerKind.quiz || VideoStickerKind.slider =>
       region.target.isNotEmpty && SocialStickerData.ofRegion(region) != null,
+    VideoStickerKind.prompt
+        when widget.isAddYoursSeries && region.audience.isRestricted =>
+      false,
     VideoStickerKind.question ||
     VideoStickerKind.prompt ||
     VideoStickerKind.replies => SocialStickerData.ofRegion(region) != null,
+    VideoStickerKind.rsvp =>
+      CalendarEvent.pubkeyOfAddress(region.target) ==
+              widget.video.pubkey.toLowerCase() &&
+          SocialStickerData.ofRegion(region) != null,
     _ => true,
   };
 
   @override
   Widget build(BuildContext context) {
     if (_shown.isEmpty || _aspectRatio <= 0) return const SizedBox.shrink();
+    final letterboxAlignment = FeedLetterboxAlignment.of(context);
     final areas = LayoutBuilder(
       builder: (context, constraints) {
         final frame = videoFrameRect(
           _aspectRatio,
           constraints.biggest,
           shouldPortraitExpand: widget.shouldPortraitExpand,
+          letterboxAlignment: letterboxAlignment,
         );
         // A sticker reaching past a contained video's edge is cut there in
         // the frames, so its copy and its button are cut there too.
@@ -309,6 +405,7 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
                     frame: frame,
                     video: widget.video,
                     isActive: widget.isActive,
+                    isCurrent: widget.isCurrent,
                     onVoteStarted: widget.onVoteStarted,
                   )
                 else
@@ -327,10 +424,14 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
       },
     );
     // A tap on a countdown sets its reminder through the scope's cubit.
-    return widget.canSetReminders &&
-            _shown.any((region) => region.kind == VideoStickerKind.countdown)
-        ? CountdownReminderScope(child: areas)
-        : areas;
+    return TickerMode(
+      enabled: widget.isActive,
+      child:
+          widget.canSetReminders &&
+              _shown.any((region) => region.kind == VideoStickerKind.countdown)
+          ? CountdownReminderScope(child: areas)
+          : areas,
+    );
   }
 }
 
@@ -422,9 +523,15 @@ class _StickerTapArea extends StatelessWidget {
       region.target,
     ),
     VideoStickerKind.mention => context.l10n.videoStickerMentionSemanticLabel,
+    VideoStickerKind.crew => context.l10n.videoStickerCrewSemanticLabel,
     VideoStickerKind.hashtag => context.l10n.videoStickerHashtagSemanticLabel(
       region.target,
     ),
+    VideoStickerKind.playlist => context.l10n.videoStickerPlaylistSemanticLabel(
+      region.label ?? '',
+    ),
+    VideoStickerKind.challenge =>
+      context.l10n.videoStickerChallengeSemanticLabel(region.label ?? ''),
     VideoStickerKind.sound => context.l10n.videoStickerSoundSemanticLabel,
     VideoStickerKind.place => context.l10n.videoStickerPlaceSemanticLabel(
       region.label ?? region.target,
@@ -438,16 +545,18 @@ class _StickerTapArea extends StatelessWidget {
     VideoStickerKind.slider ||
     VideoStickerKind.question ||
     VideoStickerKind.prompt ||
-    VideoStickerKind.replies => region.labelLines.firstOrNull ?? '',
+    VideoStickerKind.replies ||
+    VideoStickerKind.rsvp => region.labelLines.firstOrNull ?? '',
   };
 }
 
 /// Whether a sticker of [kind] is a card with buttons of its own other than
-/// a vote: a question, Add yours or replies.
+/// a vote: a question, Add yours, replies or RSVP.
 bool _isCard(VideoStickerKind kind) =>
     kind == VideoStickerKind.question ||
     kind == VideoStickerKind.prompt ||
-    kind == VideoStickerKind.replies;
+    kind == VideoStickerKind.replies ||
+    kind == VideoStickerKind.rsvp;
 
 /// An interactive card drawn over its area, turned with it, at its exact
 /// size: a poll's answers or a question's field are its buttons, and they
@@ -458,6 +567,7 @@ class _CardStickerArea extends StatelessWidget {
     required this.frame,
     required this.video,
     required this.isActive,
+    required this.isCurrent,
     required this.onVoteStarted,
   });
 
@@ -465,6 +575,7 @@ class _CardStickerArea extends StatelessWidget {
   final Rect frame;
   final VideoEvent video;
   final bool isActive;
+  final bool isCurrent;
   final VoidCallback? onVoteStarted;
 
   @override
@@ -482,6 +593,15 @@ class _CardStickerArea extends StatelessWidget {
         angle: region.rotation,
         child: region.kind.isPoll
             ? PollStickerOverlay(
+                region: region,
+                video: video,
+                data: data,
+                isActive: isActive,
+                isCurrent: isCurrent,
+                onInteraction: onVoteStarted,
+              )
+            : region.kind == VideoStickerKind.rsvp
+            ? RsvpStickerOverlay(
                 region: region,
                 video: video,
                 data: data,

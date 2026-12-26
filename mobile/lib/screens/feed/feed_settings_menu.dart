@@ -13,11 +13,13 @@ import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dar
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/delete_result_localization.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/owner_video_cleanup_feedback.dart';
 import 'package:openvine/widgets/owner_video_delete_confirmation_dialog.dart';
+import 'package:openvine/widgets/series/add_published_video_to_series.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
 
 /// More icon button + playback-controls popover for feed surfaces.
@@ -30,11 +32,26 @@ import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart
 /// controls: playback mode (auto-advance), audio mute, and closed captions.
 ///
 /// The popover content is the shared [FeedPlaybackTogglesPill] widget.
-/// Pass [video] only on surfaces that should expose owner edit/delete actions.
+/// Pass [video] only on surfaces that should expose owner actions.
 class FeedSettingsMenu extends ConsumerStatefulWidget {
-  const FeedSettingsMenu({super.key, this.video});
+  const FeedSettingsMenu({
+    super.key,
+    this.video,
+    this.onInteraction,
+    this.onOpenChanged,
+    this.allowAutoAdvanceWithReducedMotion = false,
+  });
 
   final VideoEvent? video;
+
+  /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
+  final bool allowAutoAdvanceWithReducedMotion;
+
+  /// Reports activation of the trigger or a control in its popover.
+  final VoidCallback? onInteraction;
+
+  /// Called with true when the popover opens and false when it closes.
+  final ValueChanged<bool>? onOpenChanged;
 
   @override
   ConsumerState<FeedSettingsMenu> createState() => _FeedSettingsMenuState();
@@ -50,6 +67,10 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   /// [OverlayPortalController] is not a [Listenable], so we drive this
   /// notifier from the toggle / close callbacks alongside the controller.
   final ValueNotifier<bool> _isShowing = ValueNotifier(false);
+  VideoEvent? _menuVideo;
+
+  VideoEvent? get _actionVideo =>
+      _menuVideo?.id == widget.video?.id ? _menuVideo : null;
 
   @override
   void initState() {
@@ -64,30 +85,49 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   @override
+  void didUpdateWidget(FeedSettingsMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isShowing.value || oldWidget.video?.id == widget.video?.id) return;
+    // The source can replace an episode without a swipe. Close its menu after
+    // the rebuild, and invalidate its actions immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _actionVideo == null) _close();
+    });
+  }
+
+  @override
   void dispose() {
+    final onOpenChanged = widget.onOpenChanged;
+    if (_isShowing.value && onOpenChanged != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onOpenChanged(false));
+    }
     unawaited(_ownerVideoActionsCubit.close());
     _isShowing.dispose();
     super.dispose();
   }
 
   void _toggle() {
+    widget.onInteraction?.call();
     if (_controller.isShowing) {
-      _controller.hide();
-      _isShowing.value = false;
-    } else {
-      _controller.show();
-      _isShowing.value = true;
+      _close();
+      return;
     }
+    _menuVideo = widget.video;
+    _controller.show();
+    _isShowing.value = true;
+    widget.onOpenChanged?.call(true);
   }
 
   void _close() {
     if (!_controller.isShowing) return;
     _controller.hide();
+    _menuVideo = null;
     _isShowing.value = false;
+    widget.onOpenChanged?.call(false);
   }
 
   bool get _isOwnVideo {
-    final video = widget.video;
+    final video = _actionVideo;
     if (video == null) return false;
     final currentUserPubkey = ref
         .watch(authServiceProvider)
@@ -95,8 +135,34 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
     return currentUserPubkey != null && currentUserPubkey == video.pubkey;
   }
 
+  bool _addingToSeries = false;
+
+  void _addToSeries() {
+    final video = _actionVideo;
+    if (_addingToSeries ||
+        video == null ||
+        _ownerVideoActionsCubit.isDeleteInProgress(video.id)) {
+      return;
+    }
+    _close();
+    setState(() => _addingToSeries = true);
+    runDetached(
+      addPublishedVideoToSeries(
+        context,
+        video,
+        isCurrentVideo: () =>
+            widget.video?.addressableId == video.addressableId,
+      ).whenComplete(() {
+        if (mounted) setState(() => _addingToSeries = false);
+      }),
+      'add published video to series',
+      logName: 'FeedSettingsMenu',
+      category: LogCategory.ui,
+    );
+  }
+
   void _editVideo() {
-    final video = widget.video;
+    final video = _actionVideo;
     if (video == null) return;
     if (_ownerVideoActionsCubit.isDeleteInProgress(video.id)) return;
     _close();
@@ -112,7 +178,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   Future<void> _confirmDeleteVideo() async {
-    final video = widget.video;
+    final video = _actionVideo;
     if (video == null) return;
 
     final confirmed = await showOwnerVideoDeleteConfirmationDialog(context);
@@ -164,11 +230,26 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
           value: _ownerVideoActionsCubit,
           child: BlocBuilder<OwnerVideoActionsCubit, OwnerVideoActionsState>(
             builder: (context, state) {
-              final operation = state.forVideo(widget.video?.id ?? '');
+              final video = _actionVideo;
+              final operation = state.forVideo(video?.id ?? '');
+              final isOwnVideo = _isOwnVideo;
+              final canAddToSeries =
+                  isOwnVideo &&
+                  video != null &&
+                  video.referenceKind ==
+                      NIP71VideoKinds.addressableShortVideo &&
+                  video.hasAddressableDTag &&
+                  !video.isVideoReply &&
+                  ref.watch(canPostIntoSeriesProvider);
               return _FeedSettingsOverlay(
                 link: _link,
                 onClose: _close,
-                isOwnVideo: _isOwnVideo,
+                onInteraction: widget.onInteraction,
+                allowAutoAdvanceWithReducedMotion:
+                    widget.allowAutoAdvanceWithReducedMotion,
+                isOwnVideo: isOwnVideo,
+                isAddingToSeries: _addingToSeries,
+                onAddToSeries: canAddToSeries ? _addToSeries : null,
                 isDeleting:
                     operation.deleteStatus == OwnerVideoDeleteStatus.deleting ||
                     operation.cleanupStatus ==
@@ -182,7 +263,9 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
         child: ValueListenableBuilder<bool>(
           valueListenable: _isShowing,
           builder: (context, isShowing, _) => DivineIconButton(
-            icon: isShowing ? DivineIconName.x : DivineIconName.dotsThree,
+            icon: isShowing
+                ? DivineIconName.x
+                : DivineIconName.slidersHorizontal,
             size: DivineIconButtonSize.small,
             type: DivineIconButtonType.ghostOverMedia,
             semanticLabel: isShowing
@@ -203,16 +286,24 @@ class _FeedSettingsOverlay extends StatelessWidget {
   const _FeedSettingsOverlay({
     required this.link,
     required this.onClose,
+    required this.onInteraction,
+    required this.allowAutoAdvanceWithReducedMotion,
     required this.isOwnVideo,
     required this.isDeleting,
+    required this.isAddingToSeries,
+    required this.onAddToSeries,
     required this.onEditVideo,
     required this.onDeleteVideo,
   });
 
   final LayerLink link;
   final VoidCallback onClose;
+  final VoidCallback? onInteraction;
+  final bool allowAutoAdvanceWithReducedMotion;
   final bool isOwnVideo;
   final bool isDeleting;
+  final bool isAddingToSeries;
+  final VoidCallback? onAddToSeries;
   final VoidCallback onEditVideo;
   final VoidCallback onDeleteVideo;
 
@@ -234,7 +325,10 @@ class _FeedSettingsOverlay extends StatelessWidget {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onClose,
+              onTap: () {
+                onInteraction?.call();
+                onClose();
+              },
             ),
           ),
           CompositedTransformFollower(
@@ -250,13 +344,31 @@ class _FeedSettingsOverlay extends StatelessWidget {
                 children: [
                   if (isOwnVideo) ...[
                     _OwnerVideoActionsPill(
-                      onEditVideo: onEditVideo,
-                      onDeleteVideo: onDeleteVideo,
+                      isAddingToSeries: isAddingToSeries,
+                      onAddToSeries: onAddToSeries == null
+                          ? null
+                          : () {
+                              onInteraction?.call();
+                              onAddToSeries!();
+                            },
+                      onEditVideo: () {
+                        onInteraction?.call();
+                        onEditVideo();
+                      },
+                      onDeleteVideo: () {
+                        onInteraction?.call();
+                        onDeleteVideo();
+                      },
                       isDeleting: isDeleting,
                     ),
                     const SizedBox(height: 8),
                   ],
-                  FeedPlaybackTogglesPill(onAutoAdvanceToggled: onClose),
+                  FeedPlaybackTogglesPill(
+                    onAutoAdvanceToggled: onClose,
+                    onInteraction: onInteraction,
+                    allowAutoAdvanceWithReducedMotion:
+                        allowAutoAdvanceWithReducedMotion,
+                  ),
                 ],
               ),
             ),
@@ -269,11 +381,15 @@ class _FeedSettingsOverlay extends StatelessWidget {
 
 class _OwnerVideoActionsPill extends StatelessWidget {
   const _OwnerVideoActionsPill({
+    required this.isAddingToSeries,
+    required this.onAddToSeries,
     required this.onEditVideo,
     required this.onDeleteVideo,
     required this.isDeleting,
   });
 
+  final bool isAddingToSeries;
+  final VoidCallback? onAddToSeries;
   final VoidCallback onEditVideo;
   final VoidCallback onDeleteVideo;
   final bool isDeleting;
@@ -289,22 +405,32 @@ class _OwnerVideoActionsPill extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          runSpacing: 8,
           spacing: 8,
           children: [
             _OwnerVideoAction(
               icon: DivineIconName.pencilSimpleLine,
               label: context.l10n.shareMenuEditVideo,
               onTap: onEditVideo,
-              isDisabled: isDeleting,
+              isDisabled: isDeleting || isAddingToSeries,
             ),
+            if (onAddToSeries case final add?)
+              _OwnerVideoAction(
+                icon: DivineIconName.listNumbers,
+                label: context.l10n.videoSeriesPickerTitle,
+                onTap: add,
+                isBusy: isAddingToSeries,
+                isDisabled: isDeleting,
+              ),
             _OwnerVideoAction(
               icon: DivineIconName.trash,
               label: context.l10n.shareMenuDeleteVideo,
               onTap: onDeleteVideo,
               isDestructive: true,
               isBusy: isDeleting,
+              isDisabled: isAddingToSeries,
             ),
           ],
         ),
@@ -362,7 +488,12 @@ class _OwnerVideoAction extends StatelessWidget {
                   )
                 else
                   DivineIcon(icon: icon, color: color, size: 18),
-                Text(label, style: VineTheme.labelSmallFont(color: color)),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: VineTheme.labelSmallFont(color: color),
+                  ),
+                ),
               ],
             ),
           ),

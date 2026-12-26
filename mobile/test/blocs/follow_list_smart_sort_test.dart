@@ -77,7 +77,6 @@ void main() {
       when(() => repository.watchMyFollowingCached())
           .thenAnswer((_) => snapshots.stream);
       when(() => blocklist.isBlocked(any())).thenReturn(false);
-      when(() => blocklist.isFollowSevered(any())).thenReturn(false);
       when(() => loader.isEligible(any()))
           .thenAnswer((call) => call.positionalArguments.first != _self);
       when(() => loader.load(any())).thenAnswer(
@@ -584,7 +583,6 @@ void main() {
       when(() => repository.watchMyFollowersCached())
           .thenAnswer((_) => snapshots.stream);
       when(() => blocklist.isBlocked(any())).thenReturn(false);
-      when(() => blocklist.isFollowSevered(any())).thenReturn(false);
       when(() => loader.isEligible(any()))
           .thenAnswer((call) => call.positionalArguments.first != _self);
       when(() => loader.load(any())).thenAnswer(

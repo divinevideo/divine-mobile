@@ -53,6 +53,7 @@ enum RouteType {
   peopleListRoster, // Full member roster of a people list
   peopleListAddPeople, // Full-screen picker for adding people to a list
   creatorAnalytics, // Creator analytics dashboard (profile owner)
+  inviteFriends, // Editable invite to Divine, opened from the daily highlight
   sound, // Sound detail screen for audio reuse
   originalSound, // Original sound detail screen (creator's own audio)
   contentPreferences, // Content preferences (language, audio, filters)
@@ -110,12 +111,11 @@ class RouteContext {
   /// What this route is *about*, with [videoIndex] deliberately left out.
   ///
   /// A shell branch re-creates its provider scope when this changes and
-  /// reuses it when it does not. That split matters because two feeds
-  /// rewrite their own URL on every swipe — `ExploreFeedContent`'s and
-  /// `ProfileVideoFeedView`'s `onPageChanged` both call `context.go` with a
-  /// new index — so keying on the whole path would tear down the players and
-  /// scroll position mid-swipe. Opening a different account or list is a
-  /// different subject and does rebuild.
+  /// reuses it when it does not. That split matters because
+  /// `ProfileVideoFeedView`'s `onPageChanged` calls `context.go` with a new
+  /// index on every swipe — so keying on the whole path would tear down the
+  /// players and scroll position mid-swipe. Opening a different account or list
+  /// is a different subject and does rebuild.
   ///
   /// Add any new subject-bearing field here. [videoIndex] is the only one
   /// that must stay out.
@@ -400,6 +400,9 @@ RouteContext? _parseRoute(String path, {required bool knownOnly}) {
 
     case 'creator-analytics':
       return const RouteContext(type: RouteType.creatorAnalytics);
+
+    case 'invite-friends':
+      return const RouteContext(type: RouteType.inviteFriends);
 
     case 'relay-settings':
       return const RouteContext(type: RouteType.relaySettings);
@@ -832,6 +835,9 @@ String buildRoute(RouteContext context) {
 
     case RouteType.creatorAnalytics:
       return RoutePaths.creatorAnalytics;
+
+    case RouteType.inviteFriends:
+      return RoutePaths.inviteFriends;
 
     case RouteType.sound:
       return RoutePaths.soundDetailForId(context.soundId ?? '');

@@ -41,7 +41,11 @@ class CuratedListRelayMerger {
     final localSecond = local.updatedAt.millisecondsSinceEpoch ~/ 1000;
     final incomingSecond = incoming.updatedAt.millisecondsSinceEpoch ~/ 1000;
     return local.nostrEventId != incoming.nostrEventId &&
-        ((local.pendingRepublish && !publicationInFlight) ||
+        // An unresolved description cannot have been sent, even while
+        // publication is in flight for this list.
+        ((local.pendingRepublish &&
+                (!publicationInFlight ||
+                    local.unresolvedDescription != null)) ||
             (local.nostrEventId != null &&
                 (localSecond > incomingSecond ||
                     (local.pendingRepublish &&
@@ -91,14 +95,18 @@ class CuratedListRelayMerger {
   /// Compare the intended payload, independently of local/retry timestamps.
   /// A relay echo can confirm an earlier send whose acknowledgement was lost.
   static bool samePublicationValue(CuratedList left, CuratedList right) {
+    // Hidden legacy text is absent from the outgoing tags. A different
+    // revision with no description cannot acknowledge that pending edit.
+    if (left.nostrEventId != right.nostrEventId &&
+        ((left.pendingRepublish && left.unresolvedDescription != null) ||
+            (right.pendingRepublish && right.unresolvedDescription != null))) {
+      return false;
+    }
     String value(CuratedList list) {
       final target = list.publicationTarget;
-      final normalized = target.isPublic && target.description == null
-          ? target.copyWith(description: 'Curated video list: ${target.name}')
-          : target;
       return jsonEncode([
-        normalized.isPublic,
-        CuratedListConverter.toEventTags(normalized),
+        target.isPublic,
+        CuratedListConverter.toEventTags(target),
       ]);
     }
 
@@ -156,8 +164,49 @@ class CuratedListRelayMerger {
     );
 
     if (existingListIndex != -1) {
-      // Update existing list if relay version is newer
       final existingList = lists[existingListIndex];
+      if (existingList.nostrEventId == event.id) {
+        // A row cached by an older app may lack the tags that this same
+        // signed revision carries. Recover them without replacing local state.
+        // A pending row from before drafts only needs resolution if it
+        // still has ambiguous text. A pending clear must stay cleared.
+        final unresolved = existingList.unresolvedDescription;
+        final recoverDescription =
+            existingList.isPublic &&
+            curatedList.isPublic &&
+            // A pending deletion of an earlier public event does not
+            // change the description on the current signed revision.
+            !existingList.hasRelayConflict &&
+            existingList.localEditDraft == null &&
+            !existingList.hasPendingPermissionRecovery &&
+            existingList.pendingVisibility == null &&
+            existingList.description == null &&
+            (existingList.pendingRepublish
+                ? unresolved != null
+                : CuratedList.legacyPublicDescription(
+                        curatedList.description,
+                      ) ==
+                      null);
+        // Older builds cached the description tag or, without one, content.
+        // Text differing from that exact revision was edited locally.
+        final description =
+            recoverDescription &&
+                existingList.pendingRepublish &&
+                unresolved != null
+            ? CuratedListDraftReconciler.resolvePendingDescription(
+                unresolved,
+                curatedList,
+                CuratedListConverter.legacyPublicDescriptionSource(event),
+              )
+            : curatedList.description;
+        lists[existingListIndex] = existingList.copyWith(
+          description: recoverDescription ? description : null,
+          clearDescription: recoverDescription && description == null,
+          preservedTags: curatedList.preservedTags,
+          preservedPrivateTags: curatedList.preservedPrivateTags,
+        );
+        return;
+      }
       final isSameOwner =
           existingList.pubkey == event.pubkey ||
           (existingList.pubkey == null &&

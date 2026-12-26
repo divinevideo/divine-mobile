@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,13 +16,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/social_sign_in_providers.dart';
+import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/screens/auth/login_options_screen.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 
+import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
@@ -30,6 +37,21 @@ class _MockAuthService extends Mock implements AuthService {}
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
+
+class _MockSocialSignInRepository extends Mock
+    implements SocialSignInRepository {}
+
+class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
+
+class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
+  final events = <Map<String, Object>>[];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async => events.add({'name': name, ...parameters});
+}
 
 /// Where the harness mounts the screen; it does not need the app's route.
 const _loginOptionsPath = '/login-options';
@@ -47,7 +69,10 @@ void main() {
   late _MockKeycastOAuth mockOAuth;
   late _MockAuthService mockAuthService;
   late _MockPendingVerificationService mockPendingVerification;
+  late _MockSocialSignInRepository mockSocialSignIn;
   Map<String, String>? verifyEmailQuery;
+
+  setUpAll(() => registerFallbackValue(SocialProvider.google));
 
   setUp(() {
     verifyEmailQuery = null;
@@ -60,7 +85,33 @@ void main() {
     ).thenAnswer((_) => const Stream<AuthState>.empty());
   });
 
-  Widget createTestWidget({String initialLocation = _loginOptionsPath}) {
+  Widget createTestWidget({
+    String initialLocation = _loginOptionsPath,
+    bool offerSocialSignIn = false,
+    bool sessionExpired = false,
+    bool nostrOnly = false,
+    AuthAnalyticsTracker? analyticsTracker,
+  }) {
+    when(
+      () => mockAuthService.hasExpiredOAuthSession,
+    ).thenReturn(sessionExpired);
+    mockSocialSignIn = _MockSocialSignInRepository();
+    when(
+      () => mockSocialSignIn.isAvailable(any()),
+    ).thenReturn(offerSocialSignIn);
+    when(mockSocialSignIn.confirmAvailability).thenAnswer((_) async {});
+    // A provider sign-in stays running, so a test can look at the screen
+    // while it does.
+    when(
+      () => mockSocialSignIn.signIn(
+        any(),
+        ensureCurrent: any(named: 'ensureCurrent'),
+      ),
+    ).thenAnswer((_) => Completer<SocialSignInResult>().future);
+    when(
+      () => mockAuthService.capturePendingAuthAttempt(),
+    ).thenReturn(_MockPendingAuthAttempt());
+    when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
     return ProviderScope(
       overrides: [
         ...getStandardTestOverrides(mockAuthService: mockAuthService),
@@ -68,6 +119,9 @@ void main() {
         pendingVerificationServiceProvider.overrideWithValue(
           mockPendingVerification,
         ),
+        socialSignInRepositoryProvider.overrideWithValue(mockSocialSignIn),
+        if (analyticsTracker != null)
+          authAnalyticsTrackerProvider.overrideWithValue(analyticsTracker),
       ],
       child: MaterialApp.router(
         localizationsDelegates: appLocalizationsDelegates,
@@ -82,6 +136,7 @@ void main() {
               builder: (_, state) => LoginOptionsScreen(
                 initialEmail: state.uri.queryParameters['email'],
                 initialError: state.uri.queryParameters['error'],
+                nostrOnly: nostrOnly,
               ),
             ),
             GoRoute(
@@ -110,6 +165,44 @@ void main() {
   }
 
   group(LoginOptionsScreen, () {
+    group('Nostr sign-in', () {
+      for (final (String label, String destination) in [
+        ('Import Nostr key', 'Key Import'),
+        ('Connect with a signer app', 'Nostr Connect'),
+      ]) {
+        testWidgets('opens $destination directly from Nostr sign-in', (
+          tester,
+        ) async {
+          await tester.pumpWidget(createTestWidget(nostrOnly: true));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Continue with Nostr'), findsOneWidget);
+          expect(find.byType(DivineAuthTextField), findsNothing);
+          await tester.tap(find.widgetWithText(DivineButton, label));
+          await tester.pumpAndSettle();
+
+          expect(find.text(destination), findsOneWidget);
+        });
+      }
+
+      testWidgets('expired sessions still show the full sign-in screen', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          createTestWidget(
+            nostrOnly: true,
+            sessionExpired: true,
+            offerSocialSignIn: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DivineAuthTextField), findsNWidgets(2));
+        expect(find.text('Continue with Apple'), findsOneWidget);
+        expect(find.text('Continue with Nostr'), findsNothing);
+      });
+    });
+
     group('renders', () {
       testWidgets('displays Sign in title', (tester) async {
         await tester.pumpWidget(createTestWidget());
@@ -304,6 +397,134 @@ void main() {
       });
     });
 
+    group('social sign-in', () {
+      testWidgets('offers Apple and Google after a session expired, so a '
+          'password-less account can sign back in', (tester) async {
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
+      });
+
+      testWidgets('leaves Apple and Google to the welcome screen while the '
+          'session has not expired', (tester) async {
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authContinueWithApple), findsNothing);
+        expect(find.text(l10n.authContinueWithGoogle), findsNothing);
+        expect(find.byType(AuthTermsNotice), findsNothing);
+      });
+
+      testWidgets('shows no provider button where the device offers none', (
+        tester,
+      ) async {
+        await tester.pumpWidget(createTestWidget(sessionExpired: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authContinueWithApple), findsNothing);
+        expect(find.text(l10n.authContinueWithGoogle), findsNothing);
+        expect(find.byType(AuthTermsNotice), findsNothing);
+      });
+
+      testWidgets('shows the age and terms notice above the provider buttons, '
+          'since a provider tap accepts them', (tester) async {
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.byType(AuthTermsNotice), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.byType(AuthTermsNotice)).dy,
+          lessThan(tester.getTopLeft(find.text(l10n.authContinueWithApple)).dy),
+        );
+      });
+
+      testWidgets('locks provider sign-in while the Amber install check runs', (
+        tester,
+      ) async {
+        const androidPlugin = MethodChannel('nostrmoPlugin');
+        final installCheck = Completer<bool>();
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(
+          androidPlugin,
+          (call) => installCheck.future,
+        );
+        addTearDown(
+          () => messenger.setMockMethodCallHandler(androidPlugin, null),
+        );
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final amberButton = find.text(l10n.authSignInWithAmber);
+        await scrollUntilTappable(
+          tester,
+          amberButton,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(amberButton);
+        await tester.pump();
+
+        DivineButton googleButton() => tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.authContinueWithGoogle),
+        );
+        expect(googleButton().onPressed, isNull);
+
+        installCheck.complete(false);
+        await tester.pumpAndSettle();
+
+        expect(googleButton().onPressed, isNotNull);
+      });
+
+      testWidgets('signs in with the tapped provider and locks the other '
+          'options while it runs', (tester) async {
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final googleButton = find.text(l10n.authContinueWithGoogle);
+        await scrollUntilTappable(
+          tester,
+          googleButton,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(googleButton);
+        await tester.pump();
+        await tester.pump();
+
+        verify(
+          () => mockSocialSignIn.signIn(
+            SocialProvider.google,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).called(1);
+        final signInButton = tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.authSignInButton),
+        );
+        expect(signInButton.onPressed, isNull);
+        final backButton = tester.widget<AuthBackButton>(
+          find.byType(AuthBackButton),
+        );
+        expect(backButton.enabled, isFalse);
+      });
+    });
+
     group('interactions', () {
       testWidgets('tapping info button shows info bottom sheet', (
         tester,
@@ -367,6 +588,119 @@ void main() {
           verify(() => mockAuthService.connectWithNip07()).called(1);
         },
       );
+
+      testWidgets('records a failed browser-extension sign-in', (
+        tester,
+      ) async {
+        final sink = _RecordingAnalyticsSink();
+        when(() => mockAuthService.isNip07Available).thenReturn(true);
+        when(
+          () => mockAuthService.connectWithNip07(),
+        ).thenAnswer((_) async => AuthResult.failure('stubbed'));
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          createTestWidget(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final button = find.widgetWithText(
+          DivineButton,
+          l10n.authSignInWithBrowserExtension,
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'method': 'nostr_nip07',
+            'flow': 'sign_in',
+          },
+          {
+            'name': 'auth_method_completed',
+            'method': 'nostr_nip07',
+            'flow': 'sign_in',
+            'outcome': 'failure',
+            'failure_reason': 'nostr_sign_in_failed',
+          },
+        ]);
+      });
+
+      for (final installed in [false, true]) {
+        testWidgets(
+          installed
+              ? 'records a failed Amber sign-in'
+              : 'records a missing Amber app as amber_not_installed',
+          (tester) async {
+            const androidPlugin = MethodChannel('nostrmoPlugin');
+            final messenger = TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger;
+            messenger.setMockMethodCallHandler(
+              androidPlugin,
+              (call) async => installed,
+            );
+            addTearDown(
+              () => messenger.setMockMethodCallHandler(androidPlugin, null),
+            );
+            when(
+              () => mockAuthService.connectWithAmber(),
+            ).thenAnswer((_) async => AuthResult.failure('stubbed'));
+            final sink = _RecordingAnalyticsSink();
+            await tester.pumpWidget(
+              createTestWidget(
+                analyticsTracker: AuthAnalyticsTracker(
+                  analytics: sink,
+                  collectionAllowed: () => true,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            final amberButton = find.text(l10n.authSignInWithAmber);
+            await scrollUntilTappable(
+              tester,
+              amberButton,
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.tap(amberButton);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+
+            expect(sink.events, [
+              {
+                'name': 'auth_method_started',
+                'method': 'nostr_amber',
+                'flow': 'sign_in',
+              },
+              {
+                'name': 'auth_method_completed',
+                'method': 'nostr_amber',
+                'flow': 'sign_in',
+                'outcome': 'failure',
+                'failure_reason': installed
+                    ? 'nostr_sign_in_failed'
+                    : 'amber_not_installed',
+              },
+            ]);
+            if (installed) {
+              verify(() => mockAuthService.connectWithAmber()).called(1);
+            } else {
+              verifyNever(() => mockAuthService.connectWithAmber());
+            }
+          },
+        );
+      }
 
       testWidgets('tapping forgot password shows dialog', (tester) async {
         await tester.pumpWidget(createTestWidget());
@@ -448,6 +782,7 @@ void main() {
             email: any(named: 'email'),
             password: any(named: 'password'),
             scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         ).thenAnswer(
           (_) async => (
@@ -489,6 +824,7 @@ void main() {
             email: 'test@example.com',
             password: 'SecurePass123!',
             scope: 'policy:full',
+            instantAccess: true,
           ),
         ).called(1);
       });
@@ -501,6 +837,7 @@ void main() {
               email: any(named: 'email'),
               password: any(named: 'password'),
               scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -561,6 +898,7 @@ void main() {
             email: any(named: 'email'),
             password: any(named: 'password'),
             scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         ).thenAnswer(
           (_) async => (
@@ -609,6 +947,7 @@ void main() {
               email: any(named: 'email'),
               password: any(named: 'password'),
               scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -670,13 +1009,14 @@ void main() {
             email: any(named: 'email'),
             password: any(named: 'password'),
             scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         );
       });
     });
 
     group('email verification', () {
-      testWidgets('opens verification with the code, verifier and email', (
+      testWidgets('opens verification with only the saved attempt identity', (
         tester,
       ) async {
         await tester.pumpWidget(createTestWidget());
@@ -686,6 +1026,7 @@ void main() {
           tester.element(find.byType(DivineAuthTextField).first),
         ).emitIfOpen(
           const DivineAuthEmailVerification(
+            attemptId: 'pending_verification_record_test',
             email: 'test@example.com',
             deviceCode: 'test-device-code',
             verifier: 'test-verifier',
@@ -697,9 +1038,7 @@ void main() {
         expect(
           verifyEmailQuery,
           equals(<String, String>{
-            'deviceCode': 'test-device-code',
-            'verifier': 'test-verifier',
-            'email': 'test@example.com',
+            'attempt': 'pending_verification_record_test',
           }),
         );
       });
@@ -756,6 +1095,7 @@ void main() {
             email: any(named: 'email'),
             password: any(named: 'password'),
             scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
           ),
         ).thenAnswer((_) => Completer<(HeadlessLoginResult, String)>().future);
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:collection/collection.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,6 +11,7 @@ import 'package:openvine/blocs/comments/comments_list/batched_subscription.dart'
 import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart';
 import 'package:openvine/blocs/comments/comments_list/reportable_sites.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'comments_list_event.dart';
@@ -18,9 +20,10 @@ part 'comments_list_state.dart';
 /// BLoC owning the canonical store of [Comment]s for one video.
 ///
 /// Loads, paginates, sorts, and watches the live stream of comments for one
-/// video. Mutations from [CommentComposerBloc] and [CommentReactionsBloc]
-/// flow in through UI [BlocListener]s as Optimistic*/CommentReplacedInStore /
-/// CommentRemovedFromStore / CommentsRemovedByAuthorFromStore events.
+/// video, video replies included. Mutations from [CommentComposerBloc] and
+/// [CommentReactionsBloc] flow in through UI [BlocListener]s as
+/// Optimistic*/CommentReplacedInStore / CommentRemovedFromStore /
+/// CommentsRemovedByAuthorFromStore events.
 /// Top sort needs vote counts from [CommentReactionsBloc]; see
 /// [CommentsListState.displayCommentsWith].
 ///
@@ -36,7 +39,6 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
     required String rootAuthorPubkey,
     String? rootAddressableId,
     int? initialTotalCount,
-    bool includeVideoReplies = false,
     String? focusCommentId,
     CommentModerationRepository? commentModerationRepository,
     String? viewerPubkey,
@@ -45,7 +47,6 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
   }) : _commentsRepository = commentsRepository,
        _commentModerationRepository = commentModerationRepository,
        _initialTotalCount = initialTotalCount,
-       _includeVideoReplies = includeVideoReplies,
        super(
          CommentsListState(
            rootEventId: rootEventId,
@@ -60,7 +61,16 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
     on<CommentsLoadRequested>(_onLoadRequested);
     on<CommentsLoadMoreRequested>(_onLoadMoreRequested);
     on<CommentsSortModeChanged>(_onSortModeChanged);
+    on<CommentsFocusRequested>(_onFocusRequested);
     on<CommentsTopOrderFrozen>(_onTopOrderFrozen);
+    on<CommentsRowsDisplayed>((event, emit) {
+      if (state.status != CommentsStatus.success ||
+          state.hasDisplayedComments ||
+          state.shownCommentsById.isEmpty) {
+        return;
+      }
+      emit(state.copyWith(hasDisplayedComments: true));
+    });
     on<NewCommentsBatchReceived>(_onNewCommentsBatchReceived);
     on<CommentsInitialBackfillCompleted>(_onInitialBackfillCompleted);
     on<NewCommentsAcknowledged>(_onNewCommentsAcknowledged);
@@ -116,7 +126,6 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
   final CommentsRepository _commentsRepository;
   final CommentModerationRepository? _commentModerationRepository;
   StreamSubscription<Set<String>>? _viewerBlocksSubscription;
-  final bool _includeVideoReplies;
   BatchedSubscription<Comment>? _commentStreamSubscription;
   StreamSubscription<CommentDeletion>? _commentDeletionSubscription;
 
@@ -158,6 +167,7 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
         status: CommentsStatus.loading,
         newCommentIds: const {},
         isBackfillComplete: false,
+        hasDisplayedComments: false,
       ),
     );
 
@@ -171,9 +181,12 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
         rootEventKind: state.rootEventKind,
         rootAddressableId: state.rootAddressableId,
         limit: _pageSize,
-        includeVideoReplies: _includeVideoReplies,
+        includeVideoReplies: true,
       );
       final loadedModeration = await moderation;
+      // The sheet can close while the page loads: a watch opened now would
+      // have no owner left to close it (#9689).
+      if (isClosed) return;
 
       final commentsById = {
         ...state.commentsById,
@@ -267,7 +280,7 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
         limit: _pageSize,
         before: cursor,
         offset: state.nextOffset ?? 0,
-        includeVideoReplies: _includeVideoReplies,
+        includeVideoReplies: true,
       );
 
       final loadedBefore = state.commentsById.length;
@@ -356,6 +369,19 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
     } else {
       emit(state.copyWith(clearPendingFocus: true));
     }
+  }
+
+  /// Brings a comment into view in a thread that is already open, keeping
+  /// what is loaded. A comment that is not loaded yet is looked for in older
+  /// pages, as the comment the list was opened on is.
+  void _onFocusRequested(
+    CommentsFocusRequested event,
+    Emitter<CommentsListState> emit,
+  ) {
+    emit(state.copyWith(pendingFocusCommentId: event.commentId));
+    // A load in flight looks for it when it ends.
+    if (state.status != CommentsStatus.success || state.isLoadingMore) return;
+    _focusWhenLoaded(emit, pageAddedComments: true);
   }
 
   void _onSortModeChanged(
@@ -454,9 +480,9 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
 
     for (final comment in incoming) {
       // Skip if already in the map by id (relay echo of a confirmed comment),
-      // unless the echo carries video metadata missing from the REST bootstrap
-      // copy. In that case, upgrade in place so a REST-loaded video reply can
-      // render as soon as the relay echo arrives.
+      // unless the echo carries video or emoji metadata missing from the REST
+      // bootstrap copy. Upgrade in place so it can render as soon as the relay
+      // echo arrives.
       // The repository's watchComments stream already drops blocked and
       // muted authors, except the owner's own blocks on their video, which
       // stay as comments the owner hid.
@@ -470,6 +496,13 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
             videoDuration: comment.videoDuration,
             videoBlurhash: comment.videoBlurhash,
             stickerTags: comment.stickerTags,
+            emojiTags: comment.emojiTags.isEmpty ? null : comment.emojiTags,
+          );
+          changed = true;
+        } else if (existingComment.emojiTags.isEmpty &&
+            comment.emojiTags.isNotEmpty) {
+          store[comment.id] = existingComment.copyWith(
+            emojiTags: comment.emojiTags,
           );
           changed = true;
         }
@@ -477,15 +510,18 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
       }
 
       // Optimistic-post reconciliation: if a pending placeholder matches this
-      // relay echo by author + content, swap it for the canonical comment so
-      // the user sees their own post settle into its real id without a
-      // duplicate row. Counter does not bump because the placeholder was
-      // already on screen.
+      // relay echo by author + content + emoji tags, swap it for the canonical
+      // comment so the user's post settles into its real id without a duplicate
+      // row. The counter does not bump because the placeholder was on screen.
       final placeholder = placeholders
           .where(
             (existing) =>
                 existing.authorPubkey == comment.authorPubkey &&
-                existing.content == comment.content,
+                existing.content == comment.content &&
+                const DeepCollectionEquality().equals(
+                  existing.emojiTags,
+                  comment.emojiTags,
+                ),
           )
           .firstOrNull;
 
@@ -868,7 +904,7 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
         rootEventId: state.rootEventId,
         rootEventKind: state.rootEventKind,
         rootAddressableId: state.rootAddressableId,
-        includeVideoReplies: _includeVideoReplies,
+        includeVideoReplies: true,
         onEose: () {
           // The stored comments are still in the open window; take them in
           // first, or the backfill would be called complete before they
@@ -894,7 +930,10 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
       _commentDeletionSubscription = _commentsRepository
           .watchCommentDeletions(
             rootEventId: state.rootEventId,
-            includeVideoReplies: _includeVideoReplies,
+            commentAuthors: this.stream
+                .map((state) => state.commentAuthors)
+                .startWith(state.commentAuthors),
+            includeVideoReplies: true,
           )
           .listen(
             (deletion) {
@@ -926,11 +965,15 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
 
   @override
   Future<void> close() async {
-    await _commentStreamSubscription?.cancel();
-    await _commentDeletionSubscription?.cancel();
-    await _viewerBlocksSubscription?.cancel();
-    await _commentsRepository.stopWatchingComments();
-    return super.close();
+    // Cancelling a watch closes its relay subscription. Nothing is awaited
+    // before super.close(), which flips isClosed at once: a page that lands
+    // during an earlier await would open a watch past these cancels (#9689).
+    final cancels = [
+      _commentStreamSubscription?.cancel(),
+      _commentDeletionSubscription?.cancel(),
+      _viewerBlocksSubscription?.cancel(),
+    ];
+    await Future.wait([super.close(), ...cancels.nonNulls]);
   }
 
   bool _hasMoreContent({

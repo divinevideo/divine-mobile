@@ -15,6 +15,7 @@ import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/blocs/profile_feed/profile_videos_grid_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/grid_prefetch_mixin.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
@@ -29,36 +30,14 @@ import 'package:openvine/widgets/owner_video_actions_sheet.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/profile/pending_collaborator_invite_banner_cubit.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
+import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_more_sliver.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail_placeholder.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
 import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
-
-/// Internal class that represents a video entry in the grid
-/// It can be a video event or an uploading video
-sealed class _GridVideoEntry {}
-
-class _GridVideoEventEntry extends _GridVideoEntry {
-  _GridVideoEventEntry(this.videoEvent);
-
-  final VideoEvent videoEvent;
-}
-
-class _GridUploadingVideoEntry extends _GridVideoEntry {
-  _GridUploadingVideoEntry({
-    required this.draftId,
-    required this.thumbnailPath,
-    required this.aspectRatio,
-  });
-
-  final String draftId;
-  final String? thumbnailPath;
-
-  /// Width/height ratio of the draft's canvas, when it has a clip.
-  final double? aspectRatio;
-}
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
 /// Debug-only counter incremented at the top of every
 /// [_ProfileVideosGridState.build] call. Used by tests to pin the
@@ -70,7 +49,7 @@ class _GridUploadingVideoEntry extends _GridVideoEntry {
 int debugProfileVideosGridBuildCount = 0;
 
 /// Equatable wrapper over the list of active uploads consumed by
-/// [_ProfileVideosGridState.build]. Exists because `context.select`
+/// [ProfileVideosGrid.build]. Exists because `context.select`
 /// compares its selected value with `==`, and a raw list of records falls
 /// through to identity equality even when the records themselves compare
 /// equal structurally. Equatable's deep `iterableEquals` gives the selector
@@ -94,7 +73,7 @@ class ActiveUploadsView extends Equatable {
   uploads;
 
   /// Projects the bloc's [BackgroundPublishState] into the shape the grid
-  /// renders. Used as the selector callback in [_ProfileVideosGridState.build].
+  /// renders. Used as the selector callback in [ProfileVideosGrid.build].
   factory ActiveUploadsView.fromState(BackgroundPublishState state) {
     return ActiveUploadsView([
       for (final upload in state.uploads)
@@ -119,7 +98,7 @@ class ActiveUploadsView extends Equatable {
 }
 
 /// Grid widget displaying user's videos on their profile
-class ProfileVideosGrid extends ConsumerStatefulWidget {
+class ProfileVideosGrid extends ConsumerWidget {
   const ProfileVideosGrid({
     required this.videos,
     required this.userIdHex,
@@ -134,10 +113,49 @@ class ProfileVideosGrid extends ConsumerStatefulWidget {
   final bool isLoading;
 
   @override
-  ConsumerState<ProfileVideosGrid> createState() => _ProfileVideosGridState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
+    // Progress belongs to the individual tile. Only changes to the list of
+    // drafts or their display metadata should update the grid.
+    final uploads = viewer == userIdHex
+        ? context.select<BackgroundPublishBloc, ActiveUploadsView>(
+            (bloc) => ActiveUploadsView.fromState(bloc.state),
+          )
+        : const ActiveUploadsView([]);
+    return BlocProvider(
+      create: (_) => ProfileVideosGridCubit(),
+      child: _ProfileVideosGridView(
+        videos: videos,
+        userIdHex: userIdHex,
+        isLoading: isLoading,
+        viewer: viewer,
+        activeUploads: uploads,
+      ),
+    );
+  }
 }
 
-class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
+class _ProfileVideosGridView extends ConsumerStatefulWidget {
+  const _ProfileVideosGridView({
+    required this.videos,
+    required this.userIdHex,
+    required this.isLoading,
+    required this.viewer,
+    required this.activeUploads,
+  });
+
+  final List<VideoEvent> videos;
+  final String userIdHex;
+  final bool isLoading;
+  final String? viewer;
+  final ActiveUploadsView activeUploads;
+
+  @override
+  ConsumerState<_ProfileVideosGridView> createState() =>
+      _ProfileVideosGridState();
+}
+
+class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
     with GridPrefetchMixin, ScrollPaginationMixin {
   List<VideoEvent>? _lastPrefetchedVideos;
 
@@ -145,6 +163,10 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
 
   /// Resolved from [PrimaryScrollController] provided by [NestedScrollView].
   ScrollController? _primaryScrollController;
+
+  /// Shared by every state this tab shows; see
+  /// [ProfileVideosGridSkeleton.scrollViewKey].
+  final GlobalKey _scrollViewKey = GlobalKey();
 
   @override
   ScrollController get paginationScrollController => _primaryScrollController!;
@@ -158,9 +180,16 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
   @override
   void onLoadMore() => _triggerLoadMore();
 
+  /// Whether the feed has settled on what it shows and can be asked for more.
+  static bool _isSettled(ProfileFeedState state) =>
+      !state.isLoadingMore &&
+      !state.isRefreshing &&
+      !state.isFetchingTotalCount;
+
   @override
   void initState() {
     super.initState();
+    _updatePublishedVideos();
     _ownerVideoActionsCubit = OwnerVideoActionsCubit(
       contentDeletionService: () =>
           ref.read(contentDeletionServiceProvider.future),
@@ -184,6 +213,11 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open. One still loading is picked up when it settles.
+      if (_isSettled(context.read<ProfileFeedCubit>().state)) {
+        continuePagination();
+      }
     }
   }
 
@@ -200,12 +234,23 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
   }
 
   @override
-  void didUpdateWidget(ProfileVideosGrid oldWidget) {
+  void didUpdateWidget(_ProfileVideosGridView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.videos != widget.videos ||
+        oldWidget.activeUploads != widget.activeUploads) {
+      _updatePublishedVideos();
+    }
     // Prefetch when video list changes
     if (oldWidget.videos != widget.videos) {
       _prefetchIfNeeded();
     }
+  }
+
+  void _updatePublishedVideos() {
+    context.read<ProfileVideosGridCubit>().update(
+      widget.videos,
+      widget.activeUploads.uploads.map((upload) => upload.title),
+    );
   }
 
   void _prefetchIfNeeded() {
@@ -270,6 +315,7 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
     VideoEvent tappedVideo, {
     required int fallbackIndex,
     required List<VideoEvent> displayedVideos,
+    VideoTileOrigin? origin,
   }) {
     final currentFeedVideos = context.read<ProfileFeedCubit>().state.videos;
     final videos = currentFeedVideos.isNotEmpty
@@ -290,6 +336,7 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
           seedVideos: videos,
           initialVideoId: tappedVideo.id,
           initialStableId: tappedVideo.stableId,
+          tileOrigin: origin,
         ),
       ).push<void>(context),
       'open profile video',
@@ -304,113 +351,41 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
       debugProfileVideosGridBuildCount++;
       return true;
     }(), 'debug build counter must not throw');
-    final authService = ref.read(authServiceProvider);
-    final currentUserPubkey = authService.currentPublicKeyHex;
-    final isOwnProfile =
-        currentUserPubkey != null && currentUserPubkey == widget.userIdHex;
-
-    // Subscribe to the *shape* of the active upload list (id + title +
-    // thumbnailPath + aspect ratio per upload). Progress is intentionally
-    // excluded so that per-tick progress emissions don't rebuild the grid —
-    // each upload tile subscribes to its own progress in
-    // [_VideoGridUploadingTile].
-    //
-    // The selector returns [ActiveUploadsView] (Equatable) rather than a raw
-    // [List]: `context.select` compares its result with `==`, and `List`
-    // equality is identity-based — without the wrapper, a freshly-built list
-    // every tick would defeat the optimization regardless of record equality
-    // inside it.
-    final activeUploads = isOwnProfile
-        ? context
-              .select<BackgroundPublishBloc, ActiveUploadsView>(
-                (bloc) => ActiveUploadsView.fromState(bloc.state),
-              )
-              .uploads
-        : const <
-            ({
-              String draftId,
-              String? title,
-              String? thumbnailPath,
-              double? aspectRatio,
-            })
-          >[];
-
-    // De-duplicate relay-delivered videos against active uploads.
-    //
-    // When a video is published, the relay may deliver it to the profile
-    // feed before the [BackgroundPublishBloc] removes the upload from its
-    // state. This causes a brief visual duplicate: the upload tile and
-    // the published video tile appear side-by-side.
-    //
-    // To prevent this we filter relay videos by:
-    //  1. Only inspecting videos created within the last 5 minutes —
-    //     older videos cannot be duplicates of an in-progress upload.
-    //  2. Matching by title against the active upload drafts.
-    //  3. Removing only the *first* match per title so that legitimate
-    //     older videos with the same title are not hidden.
-    final now = DateTime.now();
-    final matchedTitles = <String>{};
-    final filteredVideos = isOwnProfile
-        ? widget.videos.where((video) {
-            // Step 1: Skip de-duplication for videos older than 5 minutes.
-            final videoTime = DateTime.fromMillisecondsSinceEpoch(
-              video.createdAt * 1000,
-            );
-            if (now.difference(videoTime).inMinutes > 5) return true;
-
-            // Step 2: Check if this video's title matches an active upload
-            // that hasn't been matched yet.
-            final isDuplicate =
-                !matchedTitles.contains(video.title) &&
-                activeUploads.any((upload) => upload.title == video.title);
-
-            // Step 3: Mark the title as matched so only the first duplicate
-            // per upload is filtered out.
-            if (isDuplicate) {
-              if (video.title case final title?) {
-                matchedTitles.add(title);
-              }
-              return false;
-            }
-            return true;
-          }).toList()
-        : widget.videos;
-
-    final allVideos = [
-      ...activeUploads.map(
-        (upload) => _GridUploadingVideoEntry(
-          draftId: upload.draftId,
-          thumbnailPath: upload.thumbnailPath,
-          aspectRatio: upload.aspectRatio,
-        ),
-      ),
-      ...filteredVideos.map(_GridVideoEventEntry.new),
-    ];
-
+    final currentUserPubkey = widget.viewer;
+    final isOwnProfile = currentUserPubkey == widget.userIdHex;
+    final activeUploads = widget.activeUploads.uploads;
+    final filteredVideos = context.watch<ProfileVideosGridCubit>().state;
+    final uploadingCount = activeUploads.length;
+    final tileCount = uploadingCount + filteredVideos.length;
     final feedState = context.watch<ProfileFeedCubit>().state;
 
-    if (allVideos.isEmpty) {
-      if (widget.isLoading) {
-        return const ProfileVideosGridSkeleton();
-      }
-      if (feedState.status == ProfileFeedStatus.failure) {
-        return ProfileVideosLoadFailed(isOwnProfile: isOwnProfile);
-      }
-      if (!isOwnProfile || feedState.unavailablePinnedCoordinates.isEmpty) {
-        return ProfileTabEmptyState(
-          title: context.l10n.profileNoVideosTitle,
-          subtitle: isOwnProfile
-              ? context.l10n.profileNoVideosOwnSubtitle
-              : context.l10n.profileNoVideosOtherSubtitle,
-        );
-      }
+    final Widget? placeholder;
+    if (tileCount > 0) {
+      placeholder = null;
+    } else if (widget.isLoading) {
+      placeholder = ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
+    } else if (feedState.status == ProfileFeedStatus.failure) {
+      placeholder = ProfileVideosLoadFailed(
+        isOwnProfile: isOwnProfile,
+        scrollViewKey: _scrollViewKey,
+        header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+      );
+    } else if (!isOwnProfile ||
+        feedState.unavailablePinnedCoordinates.isEmpty) {
+      placeholder = ProfileTabEmptyState(
+        scrollViewKey: _scrollViewKey,
+        header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+        title: context.l10n.profileNoVideosTitle,
+        subtitle: isOwnProfile
+            ? context.l10n.profileNoVideosOwnSubtitle
+            : context.l10n.profileNoVideosOtherSubtitle,
+      );
+    } else {
+      placeholder = null;
     }
 
-    // Count uploading videos to offset indices for published videos
-    final uploadingCount = activeUploads.length;
-
     final isLoadingMore = feedState.isLoadingMore;
-    final pendingInviteGroups = isOwnProfile
+    final pendingInviteGroups = isOwnProfile && placeholder == null
         ? ref
               .watch(pendingCollaboratorInviteGroupsProvider)
               .maybeWhen(
@@ -419,99 +394,109 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
               )
         : const <PendingCollaboratorInviteGroup>[];
 
-    return CustomScrollView(
-      physics: const ClampingScrollPhysics(),
-      slivers: [
-        if (pendingInviteGroups.isNotEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Column(
-                children: [
-                  for (final group in pendingInviteGroups)
-                    Padding(
-                      // Each banner owns a retry cubit; keep it with its group
-                      // when another group clears or a newer one is inserted.
-                      key: ValueKey(group.videoAddress),
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _PendingCollaboratorInviteBanner(group: group),
+    return BlocListener<ProfileFeedCubit, ProfileFeedState>(
+      listenWhen: (_, current) =>
+          _isSettled(current) && !current.hasLoadMoreError,
+      listener: (_, _) => continuePagination(),
+      child:
+          placeholder ??
+          CustomScrollView(
+            key: _scrollViewKey,
+            physics: const ClampingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+              ),
+              if (pendingInviteGroups.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Column(
+                      children: [
+                        for (final group in pendingInviteGroups)
+                          Padding(
+                            // Each banner owns a retry cubit; keep it with
+                            // its group when another group clears or a newer
+                            // one is inserted.
+                            key: ValueKey(group.videoAddress),
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _PendingCollaboratorInviteBanner(
+                              group: group,
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          ),
-        if (isOwnProfile && feedState.unavailablePinnedCoordinates.isNotEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: DivineButton(
-                label: context.l10n.profilePinReviewUnavailable,
-                type: DivineButtonType.secondary,
-                expanded: true,
-                leadingIcon: DivineIconName.warningCircle,
-                onPressed: () async {
-                  final feedCubit = context.read<ProfileFeedCubit>();
-                  await context.push(
-                    RoutePaths.profileUnavailablePinsForNpub(widget.userIdHex),
-                  );
-                  // The recovery page runs its own cubit over the shared
-                  // repository; pick up whatever it removed.
-                  feedCubit.addIfOpen(const ProfileFeedPinsReloadRequested());
-                },
-              ),
-            ),
-          ),
-        SliverPadding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          sliver: ProfileMasonryGrid(
-            childCount: allVideos.length,
-            aspectRatioOf: (index) => switch (allVideos[index]) {
-              // A draft still uploading takes the shape it will publish
-              // with, so the tile does not change shape when it lands.
-              final _GridUploadingVideoEntry entry =>
-                profileTileAspectRatioForRatio(entry.aspectRatio),
-              final _GridVideoEventEntry entry =>
-                profileTileAspectRatioForVideo(
-                  entry.videoEvent,
-                ),
-            },
-            itemBuilder: (context, index) {
-              final videoEntry = allVideos[index];
-              return switch (videoEntry) {
-                final _GridUploadingVideoEntry uploadEntry =>
-                  _VideoGridUploadingTile(
-                    draftId: uploadEntry.draftId,
-                    thumbnailPath: uploadEntry.thumbnailPath,
                   ),
-                final _GridVideoEventEntry eventEntry => _VideoGridTile(
-                  videoEvent: eventEntry.videoEvent,
-                  userIdHex: widget.userIdHex,
-                  index: index,
-                  isPinned: feedState.isPinned(eventEntry.videoEvent),
-                  viewerPubkey: currentUserPubkey,
-                  onOwnerLongPress: () =>
-                      _showOwnVideoActions(eventEntry.videoEvent),
-                  onTap: () {
-                    // Adjust index to account for uploading videos at the top
-                    final publishedIndex = index - uploadingCount;
-                    if (publishedIndex >= 0) {
-                      final displayedVideos = filteredVideos;
-                      _onVideoTapped(
-                        eventEntry.videoEvent,
-                        fallbackIndex: publishedIndex,
-                        displayedVideos: displayedVideos,
+                ),
+              if (isOwnProfile &&
+                  feedState.unavailablePinnedCoordinates.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: DivineButton(
+                      label: context.l10n.profilePinReviewUnavailable,
+                      type: DivineButtonType.secondary,
+                      expanded: true,
+                      leadingIcon: DivineIconName.warningCircle,
+                      onPressed: () async {
+                        final feedCubit = context.read<ProfileFeedCubit>();
+                        await context.push(
+                          RoutePaths.profileUnavailablePinsForNpub(
+                            widget.userIdHex,
+                          ),
+                        );
+                        // The recovery page runs its own cubit over the shared
+                        // repository; pick up whatever it removed.
+                        feedCubit.addIfOpen(
+                          const ProfileFeedPinsReloadRequested(),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                sliver: ProfileMasonryGrid(
+                  childCount: tileCount,
+                  aspectRatioOf: (index) => index < uploadingCount
+                      ? profileTileAspectRatioForRatio(
+                          activeUploads[index].aspectRatio,
+                        )
+                      : profileTileAspectRatioForVideo(
+                          filteredVideos[index - uploadingCount],
+                        ),
+                  itemBuilder: (context, index) {
+                    if (index < uploadingCount) {
+                      final upload = activeUploads[index];
+                      return _VideoGridUploadingTile(
+                        draftId: upload.draftId,
+                        thumbnailPath: upload.thumbnailPath,
                       );
                     }
+                    final publishedIndex = index - uploadingCount;
+                    final video = filteredVideos[publishedIndex];
+                    return _VideoGridTile(
+                      videoEvent: video,
+                      userIdHex: widget.userIdHex,
+                      index: index,
+                      isPinned: feedState.isPinned(video),
+                      viewerPubkey: currentUserPubkey,
+                      onOwnerLongPress: () => _showOwnVideoActions(video),
+                      onTap: (origin) => _onVideoTapped(
+                        video,
+                        fallbackIndex: publishedIndex,
+                        displayedVideos: filteredVideos,
+                        origin: origin,
+                      ),
+                    );
                   },
                 ),
-              };
-            },
+              ),
+              if (isLoadingMore) const ProfileTabLoadingMoreSliver(),
+            ],
           ),
-        ),
-        if (isLoadingMore) const ProfileTabLoadingMoreSliver(),
-      ],
     );
   }
 }
@@ -582,7 +567,9 @@ class _VideoGridTile extends StatelessWidget {
 
   /// The creator pinned this video to the top of their profile.
   final bool isPinned;
-  final VoidCallback onTap;
+
+  /// Opens the video, growing the player out of this tile.
+  final ValueChanged<VideoTileOrigin?> onTap;
 
   /// The signed-in viewer, or `null` when no one is signed in.
   final String? viewerPubkey;
@@ -595,7 +582,7 @@ class _VideoGridTile extends StatelessWidget {
     video: videoEvent,
     viewerPubkey: viewerPubkey,
     index: index,
-    onTap: onTap,
+    onTap: () => onTap(VideoTileOrigin.captureVideo(context, videoEvent)),
     onOwnerLongPress: onOwnerLongPress,
     // Read after the label ("Video thumbnail 2, Pinned"): the badge itself
     // is decorative, so this is the only way a screen reader learns of the
@@ -608,9 +595,12 @@ class _VideoGridTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ProfileTabThumbnail(
-              thumbnailUrl: videoEvent.thumbnailUrl,
-              blurhash: videoEvent.blurhash,
+            VideoTileThumbnailBoundary(
+              key: ValueKey(videoEvent.id),
+              child: ProfileTabThumbnail(
+                thumbnailUrl: videoEvent.thumbnailUrl,
+                blurhash: videoEvent.blurhash,
+              ),
             ),
             if (isPinned) const _PinnedBadge(),
           ],

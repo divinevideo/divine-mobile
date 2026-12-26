@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:divine_video_player/src/linux/linux_video_player_backend.dart';
 import 'package:divine_video_player/src/web/web_video_player_backend.dart';
@@ -83,6 +85,7 @@ void main() {
   Future<DivineVideoPlayerController> initTextureController(
     Map<Object?, Object?> state, {
     _StateStreamHandler? events,
+    List<MethodCall>? calls,
   }) async {
     final nextId = DivineVideoPlayerController.nextId;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -93,7 +96,10 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             ..setMockMethodCallHandler(
               MethodChannel('divine_video_player/player_$nextId'),
-              (call) async => null,
+              (call) async {
+                calls?.add(call);
+                return null;
+              },
             )
             ..setMockStreamHandler(
               EventChannel('divine_video_player/player_$nextId/events'),
@@ -107,6 +113,156 @@ void main() {
   }
 
   group(DivineVideoPlayer, () {
+    testWidgets('ignores a retired output that reports a late frame', (
+      tester,
+    ) async {
+      final player = await initLinuxController();
+      addTearDown(player.dispose);
+      final backend = _FakeLinuxBackend.instance!;
+      final retired = backend.frame;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: DivineVideoPlayer(
+              controller: player,
+              placeholder: const Text('Waiting for current output'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Waiting for current output'), findsOneWidget);
+      backend
+        ..frame = Completer<bool>()
+        ..emitState(
+          const DivineVideoPlayerState(status: PlaybackStatus.buffering),
+        );
+      retired.complete(true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Waiting for current output'), findsOneWidget);
+      backend.emitState(
+        const DivineVideoPlayerState(isFirstFrameRendered: true),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Waiting for current output'), findsNothing);
+    });
+
+    testWidgets('keeps a cancelled poster until a later output renders', (
+      tester,
+    ) async {
+      final player = await initLinuxController();
+      addTearDown(player.dispose);
+      final backend = _FakeLinuxBackend.instance!;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: DivineVideoPlayer(
+              controller: player,
+              placeholder: const Text('Waiting for video'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Waiting for video'), findsOneWidget);
+      backend.frame.complete(false);
+      await tester.pump();
+      await tester.pump();
+
+      expect(player.state.isFirstFrameRendered, isFalse);
+      expect(find.text('Waiting for video'), findsOneWidget);
+      backend
+        ..frame = Completer<bool>()
+        ..emitState(
+          const DivineVideoPlayerState(status: PlaybackStatus.buffering),
+        );
+      await tester.pump();
+      expect(find.text('Waiting for video'), findsOneWidget);
+      backend.emitState(
+        const DivineVideoPlayerState(isFirstFrameRendered: true),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Waiting for video'), findsNothing);
+    });
+
+    testWidgets(
+      'updates a mounted desktop surface and removes it on disposal',
+      (tester) async {
+        final linuxController = await initLinuxController();
+        final backend = _FakeLinuxBackend.instance!;
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: DivineVideoPlayer(controller: linuxController),
+          ),
+        );
+        expect(find.text('Linux player view'), findsOneWidget);
+
+        backend
+          ..viewLabel = 'Replacement desktop view'
+          ..emitState(
+            const DivineVideoPlayerState(status: PlaybackStatus.buffering),
+          );
+        expect(linuxController.state.status, PlaybackStatus.buffering);
+        // Drain broadcast delivery before checking the rebuilt surface.
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('Replacement desktop view'), findsOneWidget);
+        expect(find.text('Linux player view'), findsNothing);
+        await linuxController.dispose();
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Replacement desktop view'), findsNothing);
+      },
+    );
+
+    testWidgets('renders the native texture on Windows', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        final nextId = DivineVideoPlayerController.nextId;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('divine_video_player'),
+              (call) async {
+                if (call.method != 'create') return null;
+                TestDefaultBinaryMessengerBinding
+                    .instance
+                    .defaultBinaryMessenger
+                    .setMockStreamHandler(
+                      EventChannel('divine_video_player/player_$nextId/events'),
+                      _FirstFrameStreamHandler(),
+                    );
+                return <Object?, Object?>{'textureId': 7};
+              },
+            );
+        // Windows renders into a texture even when none was asked for.
+        final windowsController = DivineVideoPlayerController();
+        await windowsController.initialize();
+        addTearDown(windowsController.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: DivineVideoPlayer(controller: windowsController),
+          ),
+        );
+
+        expect(find.byType(Texture), findsOneWidget);
+        expect(find.text('Linux player view'), findsNothing);
+        expect(find.text('Platform not supported'), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('renders Linux backend view on Linux', (tester) async {
       final linuxController = await initLinuxController();
 
@@ -118,6 +274,43 @@ void main() {
       );
 
       expect(find.text('Linux player view'), findsOneWidget);
+    });
+
+    testWidgets('keeps the Linux video at its own aspect ratio by default', (
+      tester,
+    ) async {
+      final linuxController = await initLinuxController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(controller: linuxController),
+        ),
+      );
+
+      final requests = _FakeLinuxBackend.instance!.stretchToBoxRequests;
+      expect(requests, isNotEmpty);
+      expect(requests, everyElement(isFalse));
+    });
+
+    testWidgets('asks the Linux backend to stretch the video to its box', (
+      tester,
+    ) async {
+      final linuxController = await initLinuxController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(
+            controller: linuxController,
+            stretchToBox: true,
+          ),
+        ),
+      );
+
+      final requests = _FakeLinuxBackend.instance!.stretchToBoxRequests;
+      expect(requests, isNotEmpty);
+      expect(requests, everyElement(isTrue));
     });
 
     testWidgets('renders Web backend view on web', (tester) async {
@@ -133,22 +326,41 @@ void main() {
       expect(find.text('Web player view'), findsOneWidget);
     });
 
-    testWidgets('renders Text for unsupported fuchsia', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
+    testWidgets('keeps the web video at its own aspect ratio by default', (
+      tester,
+    ) async {
+      final webController = await initWebController();
 
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: DivineVideoPlayer(controller: controller),
+          child: DivineVideoPlayer(controller: webController),
         ),
       );
 
-      expect(find.text('Platform not supported'), findsOneWidget);
-      debugDefaultTargetPlatformOverride = null;
+      expect(_FakeWebBackend.instance!.stretchToBoxRequests, equals([false]));
     });
 
-    testWidgets('renders Text for unsupported windows', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    testWidgets('asks the web backend to stretch the video to its box', (
+      tester,
+    ) async {
+      final webController = await initWebController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(
+            controller: webController,
+            stretchToBox: true,
+          ),
+        ),
+      );
+
+      expect(_FakeWebBackend.instance!.stretchToBoxRequests, equals([true]));
+    });
+
+    testWidgets('renders Text for unsupported fuchsia', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
 
       await tester.pumpWidget(
         Directionality(
@@ -289,6 +501,147 @@ void main() {
         expect(rotatedBox.quarterTurns, equals(1));
       },
     );
+
+    group('shown size', () {
+      final iOS = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+      /// The sizes the player was told its texture shows at, in order.
+      List<Object?> shownSizes(List<MethodCall> calls) => calls
+          .where((call) => call.method == 'setFrameEffectsShownSize')
+          .map((call) => call.arguments)
+          .toList();
+
+      Widget shown(Widget player, {double scale = 1}) => MediaQuery(
+        data: const MediaQueryData(devicePixelRatio: 3),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: Transform.scale(
+              scale: scale,
+              child: SizedBox(width: 108, height: 192, child: player),
+            ),
+          ),
+        ),
+      );
+
+      testWidgets('tells the player its size in physical pixels', (
+        tester,
+      ) async {
+        final calls = <MethodCall>[];
+        final player = await initTextureController(_playingState, calls: calls);
+        addTearDown(player.dispose);
+
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: player)));
+        await tester.pump();
+
+        expect(shownSizes(calls), [
+          {'width': 324.0, 'height': 576.0},
+        ]);
+      }, variant: iOS);
+
+      testWidgets('follows a zoom above it', (tester) async {
+        final calls = <MethodCall>[];
+        final player = await initTextureController(_playingState, calls: calls);
+        addTearDown(player.dispose);
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: player)));
+        await tester.pump();
+
+        await tester.pumpWidget(
+          shown(DivineVideoPlayer(controller: player), scale: 2),
+        );
+        await tester.pump();
+
+        expect(shownSizes(calls).last, {'width': 648.0, 'height': 1152.0});
+      }, variant: iOS);
+
+      testWidgets('measures the texture in its own orientation', (
+        tester,
+      ) async {
+        final calls = <MethodCall>[];
+        final player = await initTextureController({
+          ..._playingState,
+          'videoWidth': 1080,
+          'videoHeight': 1920,
+          'rotationDegrees': 90,
+        }, calls: calls);
+        addTearDown(player.dispose);
+
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: player)));
+        await tester.pump();
+        await tester.pump();
+
+        expect(shownSizes(calls).last, {'width': 576.0, 'height': 324.0});
+      }, variant: iOS);
+
+      testWidgets('reports nothing while scaled to nothing', (tester) async {
+        final calls = <MethodCall>[];
+        final player = await initTextureController(_playingState, calls: calls);
+        addTearDown(player.dispose);
+
+        await tester.pumpWidget(
+          shown(DivineVideoPlayer(controller: player), scale: 0),
+        );
+        await tester.pump();
+
+        expect(shownSizes(calls), isEmpty);
+      }, variant: iOS);
+
+      testWidgets('forgets its size once removed', (tester) async {
+        final calls = <MethodCall>[];
+        final player = await initTextureController(_playingState, calls: calls);
+        addTearDown(player.dispose);
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: player)));
+        await tester.pump();
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+
+        expect(shownSizes(calls), [
+          {'width': 324.0, 'height': 576.0},
+          null,
+        ]);
+      }, variant: iOS);
+
+      testWidgets('moves its size to a new controller', (tester) async {
+        final firstCalls = <MethodCall>[];
+        final first = await initTextureController(
+          _playingState,
+          calls: firstCalls,
+        );
+        addTearDown(first.dispose);
+        final secondCalls = <MethodCall>[];
+        final second = await initTextureController(
+          _playingState,
+          calls: secondCalls,
+        );
+        addTearDown(second.dispose);
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: first)));
+        await tester.pump();
+
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: second)));
+        await tester.pump();
+
+        expect(shownSizes(firstCalls), [
+          {'width': 324.0, 'height': 576.0},
+          null,
+        ]);
+        expect(shownSizes(secondCalls), [
+          {'width': 324.0, 'height': 576.0},
+        ]);
+      }, variant: iOS);
+
+      testWidgets('reports nothing on Android', (tester) async {
+        final calls = <MethodCall>[];
+        final player = await initTextureController(_playingState, calls: calls);
+        addTearDown(player.dispose);
+
+        await tester.pumpWidget(shown(DivineVideoPlayer(controller: player)));
+        await tester.pump();
+
+        expect(find.byType(Texture), findsOneWidget);
+        expect(shownSizes(calls), isEmpty);
+      });
+    });
 
     group('texture crop', () {
       testWidgets('draws only the cropped part of a padded texture', (
@@ -664,12 +1017,18 @@ void main() {
   });
 }
 
-class _FakeLinuxBackend implements LinuxVideoPlayerBackend {
+class _FakeLinuxBackend
+    implements LinuxVideoPlayerBackend, DesktopVideoFrameReadiness {
   _FakeLinuxBackend() {
     instance = this;
   }
 
   static _FakeLinuxBackend? instance;
+  String viewLabel = 'Linux player view';
+  Completer<bool> frame = Completer<bool>();
+
+  @override
+  Future<bool> get firstFrameRendered => frame.future;
 
   late void Function(DivineVideoPlayerState state) _onStateChanged;
 
@@ -681,10 +1040,19 @@ class _FakeLinuxBackend implements LinuxVideoPlayerBackend {
     _onStateChanged = onStateChanged;
   }
 
-  void emitState(DivineVideoPlayerState state) => _onStateChanged(state);
+  void emitState(DivineVideoPlayerState state) {
+    if (state.isFirstFrameRendered && !frame.isCompleted) frame.complete(true);
+    _onStateChanged(state);
+  }
+
+  /// The `stretchToBox` of every [buildView] call, in order.
+  final List<bool> stretchToBoxRequests = <bool>[];
 
   @override
-  Widget buildView() => const Text('Linux player view');
+  Widget buildView({bool stretchToBox = false}) {
+    stretchToBoxRequests.add(stretchToBox);
+    return Text(viewLabel);
+  }
 
   @override
   Future<void> dispose() async {}
@@ -748,8 +1116,14 @@ class _FakeWebBackend implements WebVideoPlayerBackend {
 
   void emitState(DivineVideoPlayerState state) => _onStateChanged(state);
 
+  /// The `stretchToBox` of every [buildView] call, in order.
+  final List<bool> stretchToBoxRequests = <bool>[];
+
   @override
-  Widget buildView() => const Text('Web player view');
+  Widget buildView({bool stretchToBox = false}) {
+    stretchToBoxRequests.add(stretchToBox);
+    return const Text('Web player view');
+  }
 
   @override
   Future<void> dispose() async {}

@@ -39,8 +39,9 @@ save re-seeds from the freshest relay copy so they survive edits):
   profile.
 - `divine_allow_video_reuse` - Account-wide remix block. JSON `false` means
   nobody else may use this account's videos as clips ("Add to clips",
-  the info sheet's "Remix", and adding a clip received in a direct message that
-  credits the account all refuse, except a clip the account sent itself);
+  the info sheet's "Remix", and adding a clip received in a direct message or
+  one of the account's posts from the gallery all refuse, except a clip the
+  account sent itself);
   absent or `true` means remixing follows each
   video's own `allow_video_reuse` tag. Only the creator's own
   "Let people remix my videos" setting writes it: turning the setting off
@@ -182,6 +183,27 @@ save re-seeds from the freshest relay copy so they survive edits):
   until then, and whenever it does not answer in time, the app counts on the
   device
 
+### Kind 31923 - Calendar Events (NIP-52)
+**Used for:** The event an RSVP sticker on a video invites viewers to
+
+**Implementation:**
+- A time-based calendar event, published in the video's publish step just
+  ahead of the video; the video's `sticker` tag of kind `rsvp` names its
+  address (see `mobile/docs/NOSTR_VIDEO_EVENTS.md`)
+- Tags `d`, `title`, `start` and `D`; the content is empty
+- Built by `mobile/packages/rsvp_repository`, which reads the version it
+  replaces with `readCurrentVersion` before publishing
+
+### Kind 31925 - Calendar Event RSVPs (NIP-52)
+**Used for:** A viewer saying they come to the event on an RSVP sticker, or
+no longer do
+
+**Implementation:**
+- `RsvpRepository` publishes `["a", "<event address>"]`,
+  `["d", "<event address>"]`, `["status", "accepted" | "declined"]` and
+  `["p", "<creator pubkey>"]`; RSVPs are public
+- One RSVP per pubkey counts, the latest, counted on the device
+
 ### Kind 30078 - Video Reply Curation (NIP-78)
 **Used for:** The video reply a creator pinned to the front of the replies to
 one of their videos, and the ones they hid
@@ -228,6 +250,223 @@ one of their videos, and the ones they hid
   `["divine:question", "<question>", "<video event id>"]`
 - Sent by `QuestionAnswerCubit` through `DmRepository.sendSharedVideo`; never
   sent as a plaintext kind 4 copy
+
+### Collaborative Recording Rooms (NIP-17)
+**Used for:** The camera's Together mode, where up to four people each film
+their own part of one split-screen video
+
+**Implementation:**
+- No new event kind. A room lives in one-to-one NIP-17 messages between its
+  author and each invitee, so members never message each other and nothing
+  about the room is public until the video is posted
+- Every room message carries `["divine", "collab-room", "1"]` and
+  `["collab-room", "<room id>", "<type>", "<recipient pubkey>"]`. The room id
+  is 16 random bytes in hex. The recipient must be the other side of the
+  message's conversation, or the message is ignored
+- Kind 14 types: `invite`, `state` (author to member), `join`, `decline`,
+  `leave` (member to author). `invite` and `state` also carry
+  `["collab-room-state", "<snapshot JSON>"]`: revision, phase
+  (`lobby`/`recording`/`posted`/`cancelled`), members with status and layout
+  cell, layout name, `vertical` or `square`, whose sound the video keeps, the
+  finished parts, and the posted video's address. The highest revision wins
+- The snapshot can also carry the host's lobby settings: `gap`, the space
+  between cells as a fraction of the frame's shorter side; `border`, the gaps'
+  colour as six lowercase hex digits (`rrggbb`); `arrange`, which is `series`
+  when the parts play one after another, full frame, in seat order; and
+  `partMs`, how long each part plays in series, in milliseconds. A snapshot
+  without them is side by side with the app's default gap and colour. A series
+  snapshot still names a layout so an older app can seat its people and film.
+  Older apps still use the split-screen crop guide and ignore the series part
+  length. When the host composes the video, parts with a different aspect
+  ratio are center-cropped to fill the frame. The composer joins the parts in
+  seat order, trimming longer parts to `partMs` and keeping each part's own
+  sound. The host fixes `partMs` when filming starts. Later invitations
+  reserve room for another part at that length; someone leaving does not
+  change the length for the people still filming.
+- Kind 15 type `part`: a member's finished part, an AES-GCM encrypted video on
+  Blossom sent to the author as a NIP-17 file message. The author forwards each
+  part's URL and key to joined members while the room is open
+- The author is whoever sent the account its invite. Room ids are random, so
+  an honest room has one inviter; a room the account was invited to by two
+  people is dropped, since rumor timestamps are the senders' own to choose.
+  On a member's device the member counts as joined only once its own `join`
+  for the current invite revision is in its history, whatever the author's
+  snapshot says
+- Every device folds its own DM history into its rooms
+  (`foldCollabRooms` in `dm_repository`); the author's device publishes a new
+  snapshot whenever it knows more than its last one shows. With nobody left in
+  the room, a snapshot goes to everyone it ever had, since the author's device
+  only learns its own snapshots from the messages it sent
+- The author can invite someone who left, declined or was removed again: a new
+  `invite` to them, with a snapshot listing them as invited and the member's
+  new `invite` revision. Replies and parts for a repeat invitation carry
+  that revision as a fifth field in their `collab-room` tag, so delayed
+  answers or takes from the previous invitation are ignored
+- The posted video tags everyone who handed in a part with the usual
+  collaborator `p` tag, so the collaborator invite and kind 34238 acceptance
+  run as for any other collaboration
+- The snapshot also carries the room's call key, a private key the author
+  generates. Joined members are in a peer-to-peer WebRTC call while the room
+  is open on their screen; it joins on its own with the microphone on. Each
+  signal is NIP-44 encrypted between the sender and recipient's accounts
+  and bound to the room key's public key. A short-lived kind 1059 event wraps
+  the encrypted signal and routing information using the room key, with
+  `["p", "<call pubkey>"]` and a NIP-40 `["expiration", ...]` ten minutes out.
+  relay.divine.video accepts only an allowlist of kinds, and none of its
+  ephemeral kinds fits. The JSON inside says `hello`, `offer`, `answer`,
+  `state`, `bye` or `lobby`. The routing is sealed only to the room key, which
+  never changes, so everyone who ever held it, a member taken out included,
+  can see who signals whom and when, though not what
+- `lobby` is the author's lobby as it stands — the layout and who sits where —
+  so the others see a change within a few hundred milliseconds instead of
+  waiting for the next snapshot, which is held back half a second to batch
+  taps and then signed through the account's signer. It is only a preview:
+  members apply it only from the author's pubkey and only in the lobby, and the
+  first snapshot with a revision past the one it names replaces it. The
+  signed room snapshot stays the record
+
+### Typing Signals (NIP-17)
+**Used for:** Showing someone that you are typing to them in a direct message
+(#11817, part of #11820)
+
+**Implementation:**
+- Two parts: a marker on messages the account sends, and a short-lived signal
+  sent while someone types. Both are off unless the user turns on Settings →
+  Privacy & safety → Messages → Typing indicators, which is off by default.
+  Divine receives typing signals. It also sends them behind the `dmTypingSend`
+  flag, which is off by default in every build until Divine's relay asks clients to sign
+  in in production (#11819, divinevideo/divine-funnelcake#1810)
+- The marker is the rumor tag `["signals", "typing"]`: tag name `signals`, one
+  string per signal. It sits inside the encrypted rumor of a kind 14 or kind 15
+  NIP-17 message, so relays never see it. It says that this account handles
+  typing signals and has them switched on. Divine writes only `typing`. Divine
+  does not advertise `read`: read receipts wait for #7989
+- A message carries the marker only while the user shares typing. It never
+  does when the account is a protected minor or signs through Amber, a NIP-46
+  bunker or NIP-07, when any recipient is a moderation or official account,
+  when the message is only to the account itself, or when the send is
+  idempotent (`idempotencyKey` set, as for moderation reports and sound
+  requests). The NIP-04 fallback copy never carries it
+- The marker is decided once per rumor, before the size check, so every copy of
+  one send is identical: a group send's one shared rumor carries it for every
+  recipient or for none. The rumor id covers its tags, so a retry or replay
+  reuses the stored rumor unchanged. A retry keeps the retained rumor even if
+  the preference changed since, and a rumor built without the marker never
+  gains it later
+- Divine reads the marker to decide whom it sends typing to (#11819). The
+  newest stored message the person wrote in the 1:1 chat decides: a NIP-04
+  copy counts and means no, because it is stored without tags (when a NIP-04
+  copy arrives before its NIP-17 twin, the twin and its tags are dropped), and
+  a message the person later deleted counts too. A message counts as sharing
+  typing only with exactly one `signals` tag of at most 8 values, each at most
+  32 characters, one of them `typing`. Unknown values are ignored; a missing,
+  malformed or oversized tag means no
+- Who gets a typing signal: only a 1:1 chat that passes the same eligibility
+  rule as the indicator, only while the user shares typing (so never for
+  Amber, a NIP-46 bunker or NIP-07, and never for a protected minor), only
+  when the account can sign right now, and only when the person's latest
+  message shares typing. In the composer, text counts as typing when it grows
+  and does not start with `/`
+- A signal goes only to the person's inbox relays (kind 10050) that are the
+  environment's Divine relay, the same address the app advertises as its own
+  inbox. Discovery also asks only that relay so unrelated relays cannot see
+  which conversation prompted it. A local-network relay is admitted for
+  typing only when it is that same configured relay, which the local stack
+  needs; message sends keep the stricter rule
+- Timing: at most one signal per person every 30 seconds, sent on the leading
+  edge. A message to the person stops a signal still in flight as soon as it
+  starts going out. A slot already taken stays held until the recipient
+  publish settles with a relay acceptance. The next keystroke may signal
+  while the sender's own copy is still publishing. A signal is dated now, or
+  one second after the last signal or the newest message this device had the
+  person's relay accept this session, if later. Nothing
+  goes while that date would be more than 60 seconds ahead, so a newest message
+  or last signal more than 59 seconds ahead stops it, and a signal not written
+  within 30 seconds is dropped
+- A refusal that takes no slot (the chat's own rule says no, the person does
+  not share typing, or none of their relays qualifies) is repeated for 30
+  seconds, or until the person's relay accepts a message to them. The sender
+  checks the switch, the account's sharing choice and its restriction before
+  reusing a refusal. A fresh eligibility check also requires the app to be in
+  the foreground. Refusals based on these conditions are never remembered.
+  The person's inbox lookup stays cached across message acceptance for 10
+  minutes (30 seconds when it could not be read), so "none of their relays
+  qualifies" can come back until that lookup expires
+- A typing signal is Armada's format: a rumor of kind `23311` with empty
+  content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
+  `21059` ephemeral gift wrap. A relay is not expected to store an ephemeral
+  kind, but some keep one for a few minutes (strfry's default is five) and
+  replay it to every new subscription, so a signal can also reach a client
+  that subscribes shortly after it was sent. A relay has to accept kind 21059
+  at all; what Divine's own relay must change first is tracked in
+  divinevideo/divine-funnelcake#1810
+- Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter
+  and no `since`) on the default relay pool plus the account's own inbox
+  relays when it advertises them, and only while an accepted one-to-one
+  chat is open: exactly one peer, not a note to self, the account has sent in
+  the chat or follows the peer, the peer is not blocked or muted (an unknown
+  block list counts as blocked), the peer is not a moderation or official
+  account, the account is not a protected minor and does not sign through
+  Amber, a NIP-46 bunker or NIP-07, and typing is on. The subscription closes
+  and any visible indicator clears immediately when any of these stops holding
+  or the chat closes. It also closes while an opaque page covers the chat and
+  reopens when that page is popped; it stays open under sheets and dialogs
+  opened from the chat (including while `inactive`, as under the notification
+  shade). It closes synchronously when the app becomes `hidden`, `paused`, or
+  `detached` (without waiting for a widget frame) and reopens on `resumed`
+- The subscription's id and filter name only the account, never the peer. Open
+  chats share one subscription that closes with the last of them
+- The filter has no `since` because relays apply it to the wrap's
+  `created_at`, which NIP-59 lets a sender backdate (Divine's own wraps are
+  dated up to two days back), so a `since` would drop such a sender's signals.
+  Freshness is checked on the rumor's `created_at` instead
+- Each open chat limits how many wraps it opens and skips a wrap it opened in
+  the last five minutes, also after the chat is reopened. That outlasts the
+  one-minute age limit below because a relay can replay a wrap for longer
+- A signal is accepted only if all of these hold:
+  - the wrap is kind 21059 and its signature verifies
+  - the seal is kind 13 and its signature verifies, and the seal's pubkey
+    equals the rumor's `pubkey`; a mismatch is rejected, not repaired with the
+    seal's key
+  - the rumor is kind 23311 and its author is the open chat's peer
+  - the rumor's `p` tags are exactly one, naming the account
+  - the rumor's `created_at` is at most 60 seconds old and at most 60 seconds
+    ahead of now
+  - it is newer than the last signal accepted from that peer, and newer than
+    the peer's newest message in the chat
+- The indicator shows "Typing…" for 35 seconds after an accepted signal; a
+  newer one restarts the 35 seconds, and a message the peer sent at or after
+  the active signal (or loss of eligibility or backgrounding) clears it.
+  Both times are capped at the receiving device's clock before comparison.
+  This can suppress a signal that follows a message in the same local second.
+  The receiver still uses the original signal time for replay checks
+- Signals are never stored: not in the message tables, the processed gift wrap
+  ledger, the pending wrap queue or the Nostr event cache, and they never raise
+  a notification. A sent signal is never copied to the account itself, queued,
+  retried or cached, and no log line names the person, the one-time key or the
+  wrap id (the relay pool names an event id and the relay's reply in an `OK`
+  line only for an ordinary event it sent or an AUTH answer it awaits, and
+  logs any other well-formed id, a wrap's included, as `<unknown event id>`
+  and an id that is not 64 hex characters as `<malformed event id>`).
+  The typing read's own rejections do not log the wrap ID or sender; the relay
+  pool's shared checks, which run for every kind, still log
+  the public ID of an event whose id or signature is invalid, that falls
+  outside the subscription's filter, or whose read closes while its signature
+  is checked. A kind 21059 wrap is never written to the
+  local event cache, whether it arrives on a subscription, comes back from a
+  query or is published, and is not copied to the relay pool's cache relay
+- Accounts signed in with Amber, a NIP-46 bunker or NIP-07 get no typing
+  indicators at all, as protected minors get none: those signers can ask the
+  person to approve each request. The setting, its search result and the
+  indicator are hidden, no signal is read or sent and no message carries the
+  marker
+- The preference is the pubkey-scoped boolean
+  `dm_share_typing_<lowercase owner pubkey hex>` in `SharedPreferences`,
+  removed when the account's data is deleted
+- The choice is stored on each device, while the marker goes out with the
+  account's messages to every peer: turning typing off on one device changes
+  what peers see only once that device sends its next message
+- divine-web support is tracked in divinevideo/divine-web#854
 
 ## Event Subscription Requirements
 
@@ -336,6 +575,7 @@ If updating existing Divine installations:
 - **NIP-18:** Reposts (Kind 16)
 - **NIP-25:** Reactions (Kind 7)
 - **NIP-71:** Video Events (Kind 22)
+- **NIP-52:** Calendar Events (Kind 31923, 31925)
 - **NIP-88:** Polls (Kind 1068, 1018)
 - **NIP-78:** Application-specific data (Kind 30078, video reply curation)
 

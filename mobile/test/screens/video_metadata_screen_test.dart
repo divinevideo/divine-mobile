@@ -14,6 +14,7 @@ import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
@@ -28,6 +29,8 @@ import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_cap
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_stack.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/animated_sticker_fixture.dart';
 
 DivineVideoClip _createTestClip({String id = 'test-clip'}) {
   return DivineVideoClip(
@@ -231,6 +234,8 @@ void main() {
         await tester.ensureVisible(
           find.text('Allow others to remix this sound'),
         );
+        // The scroll view lays its slivers out on the next frame.
+        await tester.pump();
         await tester.tap(find.text('Allow others to remix this sound'));
         await tester.pumpAndSettle();
 
@@ -455,6 +460,82 @@ void main() {
         notifier.state = notifier.state.copyWith(c2paSigningFailed: true);
         await tester.pumpAndSettle();
       }
+
+      group('animated stickers that did not download', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        Future<_MockVideoEditorNotifier> pumpFailed(
+          WidgetTester tester, {
+          bool failedBeforeOpening = false,
+        }) async {
+          final failed = VideoEditorProviderState(
+            renderFailed: true,
+            renderFailureReason: VideoRenderFailureReason.stickerUnavailable,
+            unavailableStickers: const [animatedTestSticker],
+          );
+          final notifier = _MockVideoEditorNotifier(
+            failedBeforeOpening ? failed : VideoEditorProviderState(),
+          );
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(prefs),
+                clipManagerProvider.overrideWith(
+                  () => _MockClipManagerNotifier([testClip]),
+                ),
+                videoEditorProvider.overrideWith(() => notifier),
+              ],
+              child: const MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: VideoMetadataScreen(),
+              ),
+            ),
+          );
+          await tester.pump();
+          if (!failedBeforeOpening) notifier.state = failed;
+          await tester.pumpAndSettle();
+          return notifier;
+        }
+
+        testWidgets('are named, and downloaded again on Retry', (tester) async {
+          final notifier = await pumpFailed(tester);
+          expect(
+            find.text(l10n.videoMetadataAnimatedStickersMissingBody('Heart')),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.text(l10n.commonRetry));
+          await tester.pumpAndSettle();
+
+          expect(notifier.renders, [isEmpty]);
+        });
+
+        testWidgets('render as their still version when asked to', (
+          tester,
+        ) async {
+          final notifier = await pumpFailed(tester);
+
+          await tester.tap(
+            find.text(l10n.videoMetadataAnimatedStickersMissingUseStill),
+          );
+          await tester.pumpAndSettle();
+
+          expect(notifier.renders, [
+            {animatedTestSticker.assetPath},
+          ]);
+        });
+
+        testWidgets('are asked about too when the render failed before the '
+            'screen opened', (tester) async {
+          await pumpFailed(tester, failedBeforeOpening: true);
+
+          expect(
+            find.text(l10n.videoMetadataAnimatedStickersMissingBody('Heart')),
+            findsOneWidget,
+          );
+        });
+      });
 
       testWidgets('blames the service when the device has a network', (
         tester,
@@ -969,6 +1050,12 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   _MockVideoEditorNotifier(this._initialState);
 
   final VideoEditorProviderState _initialState;
+
+  /// What a render was started with: the stickers to keep still.
+  final List<Set<String>> renders = [];
+
+  @override
+  Future<void> startRenderVideo() async => renders.add(state.stillStickers);
 
   @override
   VideoEditorProviderState build() => _initialState;

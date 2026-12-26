@@ -137,11 +137,9 @@ device runs a German system locale and `loginFreshInstall`'s `clearState` drops
 the per-app English override mid-run (see step 0b). The login and `removeKeys`
 bookends of those two flows are the same ones `captureModeFlow` already runs.
 
-The classic run settled the two things only hardware could, both of which had
-been flagged as unknowns while it was written: the native auto-stop reaches the
-Flutter side as a clip, so `classicModeRecordingLimit` sees the session hold it,
-and the ghost-frame snackbar does not cover the action row `classicModeControls`
-drives above it.
+The classic run settled what only hardware could, which had been flagged as
+unknown while it was written: the native auto-stop reaches the Flutter side as
+a clip, so `classicModeRecordingLimit` sees the session hold it.
 
 None of them is in **`smoke.yaml`**, and all three are deliberately off the iOS
 lane:
@@ -225,7 +223,8 @@ ratio and `camera_rail_options_button`, which unfolds it to list every other
 control and folds it again. The rest are not built while it is folded, so a
 flow taps the options button (`utils/unfoldCaptureRail`) before it drives or
 asserts one of them, and folds the rail back (`utils/foldCaptureRail`) before
-it hands over. A take or a stop-motion interval folds it as well.
+it hands over. A take, a stop-motion interval, or turning dual capture on or
+off folds it as well.
 
 The color mask button is on capture's rail only where the renderer can key the
 viewfinder live, and the dual-camera button only where the device can run both
@@ -255,15 +254,15 @@ rail*, the two capture-stack modes drive them with the same three files —
 `utils/driveAspectRatioControl`, `utils/driveLensControl`,
 `utils/driveFlashControl`. Capture wraps those in
 `utils/driveCaptureRail.yaml`, which adds the stabilization control it alone
-renders, the timer, the grid and the ghost toggle. The grid toggle
-(`supportGridLines`) and the ghost toggle (`supportsGhostFrame`) are shared by
+renders, the timer, the grid and the ghost control. The grid toggle
+(`supportGridLines`) and the ghost control (`supportsGhostFrame`, which opens
+a menu of frames to ghost) are shared by
 capture, stop-motion and classic, so they are
 per-control utils on the same rule — `utils/driveGridControl`,
 `utils/driveGhostFrameControl`. Each mode's
 `…Controls` test is a sequence of those utils plus its own mode assert, and
 what it owns is the **order**, not the sequences. `classicModeControls` is the
-worked example: the same three utils stop-motion runs, in the order classic's
-horizontal action row needs them — ghost last, then the banner wait.
+worked example: the same three utils stop-motion runs, in classic's own order.
 
 Classic is the case none of the above covers, because it is a different stack
 rather than the same one with a different rail. Two consequences for its
@@ -337,11 +336,6 @@ Capture only:
   first tap does nothing and `captureModeRecordClip` fails on its wait.
   Stop-motion is immune: the record button disables long-press outright for any
   mode that captures stills.
-- **The ghost-frame snackbar, under the stabilization sheet.** The same
-  4-second banner stop-motion has floats over the bottom of the screen, which
-  is where the stabilization sheet lists its modes and where the record and
-  delete buttons sit. `utils/driveCaptureRail` therefore drives ghost last and
-  waits the banner out before handing over.
 
 Capture's sound:
 
@@ -377,10 +371,6 @@ Stop-motion only:
   directly instead of hopping: Stop Motion sits next to Capture, so the lazy
   `ListView` has it built in both states this flow can arrive in. From Classic
   or Upload it would not be, same trap as everywhere else on this wheel.
-- **The ghost-frame snackbar.** Each toggle raises a 4-second confirmation
-  banner that floats over the bottom of the screen — the record and undo
-  buttons included — so the controls test waits it out before handing over to
-  the shutter test.
 - **Undo leaving nothing behind.** Stills are written to the clip library as
   they are shot (the session is upserted on every frame, not on the assemble),
   so `stopMotionModeUndoFrame` is load-bearing teardown: undoing the last still
@@ -427,13 +417,6 @@ Classic only:
   never stops it, and waits for the top bar to come back — which only the
   native auto-stop can do. It deliberately does not assert *when*, because the
   budget left depends on what the previous test spent.
-- **The ghost-frame snackbar, over a horizontal row.** Each toggle raises the
-  same 4-second banner stop-motion has, but classic's controls are a row above
-  the mode wheel rather than a vertical rail on the right. The banner sits
-  below that row, so the two taps that restore the toggle are not covered —
-  but `classicModeControls` still drives ghost *last*, so if that turns out to
-  be wrong on some screen size the failure lands on that control alone rather
-  than taking the lens and grid blocks with it.
 
 Account creation is a precondition, not part of what is tested. The recorder
 route itself is public (`appRouterRedirect` exempts it), but the only way in is
@@ -607,10 +590,9 @@ Four traps worth knowing:
   next/delete assertions rely on. A control that is only wrapped in
   `IgnorePointer` stays in the tree and will happily satisfy `assertVisible`
   while being untappable.
-- **`TabBar` composes a compound label.** A tab reads as `"New\nTab 2 of 6"`,
-  and Maestro matches the whole label, so a bare `New` does not match. Use a
-  prefix (`New.*`) or the tab's identifier — never the `Tab N of M` count,
-  which varies with feature flags and with whose profile you are on.
+- **`TabBar` adds the tab position to the label.** Target a stable identifier
+  such as `explore_latest_tab`. The spoken tab count varies with feature
+  flags and whose profile you are on.
 - **`env` is read-only inside `evalScript`.** Write to `output.*` and read it
   back as `${output.NAME}`; `${NAME}` still resolves to the `env` default.
   An empty default is worse than a wrong one: an empty pattern matches an

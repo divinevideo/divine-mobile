@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:notification_repository/notification_repository.dart';
+import 'package:openvine/features/creator_highlights/creator_highlights_inbox_view.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
 import 'package:openvine/notifications/view/inbox_notifications_page.dart';
@@ -173,6 +174,10 @@ void main() {
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
+      final highlights = tester.element(
+        find.byType(CreatorHighlightsInboxView),
+      );
+      expect(TickerMode.valuesOf(highlights).enabled, isTrue);
       verify(() => mockNotificationRepo.refreshFeed(null)).called(1);
       verify(() => mockNotificationRepo.markAllAsRead()).called(1);
       clearInteractions(mockNotificationRepo);
@@ -180,6 +185,8 @@ void main() {
       await tester.tap(find.byType(Tab).at(1));
       await tester.pumpAndSettle();
 
+      expect(highlights.mounted, isTrue);
+      expect(TickerMode.valuesOf(highlights).enabled, isFalse);
       verify(
         () => mockNotificationRepo.refreshFeed(NotificationKind.like),
       ).called(1);
@@ -189,6 +196,7 @@ void main() {
       await tester.tap(find.byType(Tab).at(0));
       await tester.pumpAndSettle();
 
+      expect(TickerMode.valuesOf(highlights).enabled, isTrue);
       verifyNever(() => mockNotificationRepo.refreshFeed(null));
       verifyNever(() => mockNotificationRepo.markAllAsRead());
     });

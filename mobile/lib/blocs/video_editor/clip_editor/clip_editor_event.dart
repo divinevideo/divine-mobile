@@ -24,6 +24,42 @@ class ClipEditorInitialized extends ClipEditorEvent {
   List<Object?> get props => [clips];
 }
 
+/// The session's export now stops at [maxOutputDuration]: a 60s recording
+/// edits a minute, posted as a series of parts.
+class ClipEditorMaxOutputDurationChanged extends ClipEditorEvent {
+  const ClipEditorMaxOutputDurationChanged(this.maxOutputDuration);
+
+  final Duration maxOutputDuration;
+
+  @override
+  List<Object?> get props => [maxOutputDuration];
+}
+
+/// The series of this session is now cut into parts at [cuts], positions
+/// in the rendered video. Sent when a restored draft brings its cuts and
+/// when undo or redo puts earlier ones back; see [ClipEditorSeriesCutsEdited]
+/// for the user's own edits.
+class ClipEditorSeriesCutsChanged extends ClipEditorEvent {
+  const ClipEditorSeriesCutsChanged(this.cuts);
+
+  final List<Duration> cuts;
+
+  @override
+  List<Object?> get props => [cuts];
+}
+
+/// The user moved, added or removed a cut, leaving the series cut at
+/// [cuts]. Unlike [ClipEditorSeriesCutsChanged] this is an edit, which goes
+/// into the editor's undo history.
+class ClipEditorSeriesCutsEdited extends ClipEditorEvent {
+  const ClipEditorSeriesCutsEdited(this.cuts);
+
+  final List<Duration> cuts;
+
+  @override
+  List<Object?> get props => [cuts];
+}
+
 /// Remove a clip by its ID.
 class ClipEditorClipRemoved extends ClipEditorEvent {
   const ClipEditorClipRemoved(this.clipId);
@@ -253,7 +289,10 @@ class ClipEditorSplitRequested extends ClipEditorEvent {
 
 /// Update the trim boundaries of a clip.
 ///
-/// Applies updated trim values to the target clip.
+/// Applies updated trim values to the target clip. While the video is locked
+/// to a sound ([ClipEditorState.isLockedToSound] when the drag started), the
+/// other clips grow or shrink to keep its length, and the dragged handle stops
+/// where they can give no more.
 class ClipEditorTrimUpdated extends ClipEditorEvent {
   const ClipEditorTrimUpdated({
     required this.clipId,
@@ -294,6 +333,53 @@ class ClipEditorTrimDragEnded extends ClipEditorEvent {
 
   @override
   List<Object?> get props => [];
+}
+
+// === SOUND FIT ===
+
+/// Trim the clips so the video ends where the sound [soundId] ends, at
+/// [soundEnd] on the timeline, and lock the video's length to it.
+///
+/// Every clip gives up the same share of its length at its end, so each cut
+/// stays in the video; see `fitClipsToDuration`. While the lock holds, a trim
+/// of one clip is spread across the others (see [ClipEditorTrimUpdated]).
+///
+/// The bloc owns the clip list; the widget layer, which reads the sound, sends
+/// its end and consumes [ClipSoundFitResult] to commit the change to editor
+/// history.
+class ClipEditorSoundFitRequested extends ClipEditorEvent {
+  const ClipEditorSoundFitRequested({
+    required this.soundId,
+    required this.soundEnd,
+  });
+
+  final String soundId;
+  final Duration soundEnd;
+
+  @override
+  List<Object?> get props => [soundId, soundEnd];
+}
+
+/// Release the lock [ClipEditorSoundFitRequested] put on the video's length.
+///
+/// The clips stay as they are; a trim changes only the clip it is on again.
+class ClipEditorSoundLockReleased extends ClipEditorEvent {
+  const ClipEditorSoundLockReleased();
+}
+
+/// The sound the video is locked to now ends at [soundEnd] on the timeline,
+/// or is gone when it is `null`.
+///
+/// Dispatched by the widget layer, which reads the sounds, whenever the locked
+/// sound changes. The lock pauses while its sound no longer ends where the
+/// video does, and resumes when an undo brings it back.
+class ClipEditorLockedSoundChanged extends ClipEditorEvent {
+  const ClipEditorLockedSoundChanged(this.soundEnd);
+
+  final Duration? soundEnd;
+
+  @override
+  List<Object?> get props => [soundEnd];
 }
 
 // === AUDIO EXTRACTION ===

@@ -196,11 +196,11 @@ void main() {
       expect(find.text('scoped=$npubA'), findsNothing);
     });
 
-    // ExploreFeedContent and ProfileVideoFeedView both write their own URL
-    // from `onPageChanged`, so a feed rewrites its path on EVERY swipe.
-    // Keying the branch scope on the whole path would therefore dispose the
-    // video players and the scroll position mid-swipe — which is why
-    // `RouteContext.subjectKey` leaves `videoIndex` out.
+    // ProfileVideoFeedView writes its own URL from `onPageChanged`, so a feed
+    // rewrites its path on EVERY swipe. Keying the branch scope on the whole
+    // path would therefore dispose the video players and the scroll position
+    // mid-swipe — which is why `RouteContext.subjectKey` leaves `videoIndex`
+    // out.
     testWidgets('paging within the same subject does not re-scope', (
       tester,
     ) async {

@@ -13,6 +13,7 @@ import 'package:feed_tuning_repository/feed_tuning_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
 import 'package:openvine/utils/video_identity.dart';
@@ -86,6 +87,10 @@ const _maxConcurrentCacheDownloads = 1;
 /// - An [initialIndex] for starting playback position
 /// - A [MediaCacheManager] for cache resolution and background caching
 /// - An optional [BlossomAuthService] for authenticated content caching
+/// - An optional `onVideosFiltered` callback, called for each source list
+///   with the videos that survived filtering
+/// - An optional `onPlayableVideosChanged` callback, called whenever the
+///   playable list is replaced, with the clip then active
 ///
 /// The source BLoC/provider remains the single source of truth for the video
 /// list. This BLoC only manages fullscreen-specific state (current index,
@@ -113,6 +118,10 @@ class FullscreenFeedBloc
     ConfirmVideoUnavailable? confirmVideoUnavailable,
     VideoHideFilter? hideFilter,
     UnavailableVideoFilter? unavailableFilter,
+    void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+    onVideosFiltered,
+    void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+    onPlayableVideosChanged,
     FeedTuningRepository? feedTuningRepository,
     void Function(ClassicFeedFeedback)? recommendationFeedback,
   }) : _videosStream = videosStream,
@@ -129,6 +138,8 @@ class FullscreenFeedBloc
            confirmVideoUnavailable ?? _defaultConfirmVideoUnavailable,
        _hideFilter = hideFilter,
        _unavailableFilter = unavailableFilter,
+       _onVideosFiltered = onVideosFiltered,
+       _onPlayableVideosChanged = onPlayableVideosChanged,
        _feedTuningRepository = feedTuningRepository,
        _recommendationFeedback = recommendationFeedback,
        super(FullscreenFeedState(currentIndex: initialIndex)) {
@@ -137,13 +148,11 @@ class FullscreenFeedBloc
     on<FullscreenFeedLoadMoreRequested>(_onLoadMoreRequested);
     on<FullscreenFeedIndexChanged>(_onIndexChanged);
     on<FullscreenFeedVideoCacheStarted>(_onVideoCacheStarted);
-    // Sequential: the HEAD check is async and the dedupe decision depends
-    // on previously-removed ids, so two concurrent unavailable events for
-    // different videos must not overlap.
-    on<FullscreenFeedVideoUnavailable>(
-      _onVideoUnavailable,
-      transformer: sequential(),
-    );
+    // Concurrent across distinct videos so a slow or stalled preload
+    // confirmation cannot head-of-line block removal of the active video;
+    // `_confirmingUnavailableIds` deduplicates concurrent events for the same
+    // id and all post-await state mutations run synchronously.
+    on<FullscreenFeedVideoUnavailable>(_onVideoUnavailable);
     // Sequential: removal mutates videos + currentIndex + removedVideoIds
     // together; concurrent emits for different ids must not interleave.
     on<FullscreenFeedVideoRemoved>(_onVideoRemoved, transformer: sequential());
@@ -171,9 +180,14 @@ class FullscreenFeedBloc
   final ConfirmVideoUnavailable _confirmVideoUnavailable;
   final VideoHideFilter? _hideFilter;
   final UnavailableVideoFilter? _unavailableFilter;
+  final void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+  _onVideosFiltered;
+  final void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+  _onPlayableVideosChanged;
   final FeedTuningRepository? _feedTuningRepository;
   final void Function(ClassicFeedFeedback)? _recommendationFeedback;
   StreamSubscription<bool>? _hasMoreSubscription;
+  bool _paginationEnded = false;
   StreamSubscription<String>? _removedIdsSubscription;
   int _tuningActionSequence = 0;
 
@@ -242,6 +256,15 @@ class FullscreenFeedBloc
     }
   }
 
+  @override
+  void onChange(Change<FullscreenFeedState> change) {
+    super.onChange(change);
+    final next = change.nextState;
+    if (!identical(change.currentState.videos, next.videos)) {
+      _onPlayableVideosChanged?.call(next.videos, next.currentVideo);
+    }
+  }
+
   /// Handle feed started - subscribe to the videos stream using emit.forEach.
   ///
   /// emit.forEach automatically:
@@ -266,6 +289,13 @@ class FullscreenFeedBloc
           error: error,
           stackTrace: stackTrace,
         );
+      },
+      // A finished stream keeps its last value, which can still be `true`
+      // when the source bloc closed under this route. Nothing can report a
+      // next page any more, so stop asking for one.
+      onDone: () {
+        _paginationEnded = true;
+        if (!isClosed) add(const FullscreenFeedHasMoreChanged(false));
       },
     );
 
@@ -299,6 +329,7 @@ class FullscreenFeedBloc
         final videos = _applySessionRemovedFilter(
           _applyUnavailableFilter(_applyHideFilter(incoming)),
         );
+        _onVideosFiltered?.call(incoming, videos);
 
         Log.debug(
           'FullscreenFeedBloc: Videos updated, count=${videos.length}',
@@ -352,15 +383,24 @@ class FullscreenFeedBloc
       },
     );
 
-    // The source stream completed. Single-emit sources — a static video list,
-    // the hashtag snapshot (`Stream.fromFuture`) — cannot deliver anything
-    // else, so an empty list here is terminal rather than a warm-up. Without
-    // this the screen holds its loading placeholder forever. Live sources
-    // only complete when the route is going away, which `isDone` covers.
-    if (!emit.isDone &&
-        state.videos.isEmpty &&
-        state.status != FullscreenFeedStatus.emptyAfterRemoval) {
-      emit(state.copyWith(status: FullscreenFeedStatus.empty));
+    // The source stream completed, so nothing else can arrive. Single-emit
+    // sources such as a static video list end right away,
+    // and an empty list there is terminal rather than a warm-up. A live source
+    // ends under an open route when its owning bloc closes, e.g. the search
+    // page replacing its VideoSearchBloc, so pagination ends too. `isDone`
+    // covers a route that is going away.
+    if (!emit.isDone) {
+      _paginationEnded = true;
+      final terminalEmpty =
+          state.videos.isEmpty &&
+          state.status != FullscreenFeedStatus.emptyAfterRemoval;
+      emit(
+        state.copyWith(
+          status: terminalEmpty ? FullscreenFeedStatus.empty : null,
+          canLoadMore: false,
+          isLoadingMore: false,
+        ),
+      );
     }
   }
 
@@ -423,10 +463,12 @@ class FullscreenFeedBloc
     FullscreenFeedHasMoreChanged event,
     Emitter<FullscreenFeedState> emit,
   ) {
+    // Either stream can end while the other still has messages queued.
+    final hasMore = event.hasMore && !_paginationEnded;
     emit(
       state.copyWith(
-        canLoadMore: event.hasMore,
-        isLoadingMore: state.isLoadingMore && event.hasMore,
+        canLoadMore: hasMore,
+        isLoadingMore: state.isLoadingMore && hasMore,
       ),
     );
   }
@@ -437,7 +479,7 @@ class FullscreenFeedBloc
     Emitter<FullscreenFeedState> emit,
   ) {
     final onLoadMore = _onLoadMore;
-    if (onLoadMore == null || state.isLoadingMore) return;
+    if (onLoadMore == null || _paginationEnded || state.isLoadingMore) return;
 
     Log.debug(
       'FullscreenFeedBloc: Load more requested',
@@ -615,88 +657,126 @@ class FullscreenFeedBloc
     }
   }
 
+  /// Video IDs with an unavailability confirmation currently in flight.
+  /// Prevents duplicate concurrent probes for the same video while allowing
+  /// distinct videos (e.g. active vs. preloaded) to confirm independently.
+  final Set<String> _confirmingUnavailableIds = {};
+
+  /// Video IDs reported unavailable again while a confirmation for them was
+  /// already in flight. The newer report may follow a recovery or a guard
+  /// change, so it is replayed once the in-flight check settles without
+  /// removing the video.
+  final Set<String> _unavailableRecheckIds = {};
+
   /// Handle a player-reported unavailable video.
   ///
   /// Confirms the asset is safe to prune before permanently removing it.
   /// Transient player errors (network flake, slow TLS, etc.) and recoverable
   /// age-restricted media must not trigger removal.
-  ///
-  /// Uses `sequential()` to serialize concurrent unavailable events so the
-  /// dedupe set in [FullscreenFeedState.removedVideoIds] is authoritative
-  /// even when multiple error callbacks race.
   Future<void> _onVideoUnavailable(
     FullscreenFeedVideoUnavailable event,
     Emitter<FullscreenFeedState> emit,
   ) async {
     final videoId = event.videoId;
     if (state.removedVideoIds.contains(videoId)) return;
-
-    // Find the video in the current list (may have been pruned already).
-    final index = state.videos.indexWhere((v) => v.id == videoId);
-    if (index < 0) return;
-
-    final video = state.videos[index];
-    final videoUrl = video.videoUrl;
-    if (videoUrl == null || videoUrl.isEmpty) return;
-
-    final unavailable = await _confirmVideoUnavailable(
-      videoId: videoId,
-      videoUrl: videoUrl,
-      explicitSha256: video.sha256,
-    );
-    if (!unavailable.shouldRemoveFromSession) {
-      Log.warning(
-        'FullscreenFeedBloc: Player reported notFound for $videoId but '
-        'confirmation did not allow prune — video stays.',
-        name: 'FullscreenFeedBloc',
-        category: LogCategory.video,
-      );
+    if (!_confirmingUnavailableIds.add(videoId)) {
+      _unavailableRecheckIds.add(videoId);
       return;
     }
 
-    // Re-check dedupe and re-resolve the index after the await. A source
-    // re-push or hide-filter can shift the list while confirmation runs.
-    if (state.removedVideoIds.contains(videoId)) return;
-    var currentIndex = state.videos.indexWhere((v) => v.id == videoId);
-    if (currentIndex < 0) return;
-    final currentVideo = state.videos[currentIndex];
+    try {
+      // Find the video in the current list (may have been pruned already).
+      final index = state.videos.indexWhere((v) => v.id == videoId);
+      if (index < 0) return;
 
-    // Persist only a terminal (HEAD 404 + blocked) verdict. An API 404 is
-    // session-only because funnelcake also 404s reversible states.
-    if (unavailable.shouldPersist) {
-      _onVideoConfirmedUnavailable?.call(currentVideo);
-    }
+      final video = state.videos[index];
+      final videoUrl = video.videoUrl;
+      if (videoUrl == null || videoUrl.isEmpty) return;
 
-    _onRemoveVideo?.call(videoId);
+      final unavailable = await _confirmVideoUnavailable(
+        videoId: videoId,
+        videoUrl: videoUrl,
+        explicitSha256: video.sha256,
+      );
+      if (!unavailable.shouldRemoveFromSession) {
+        Log.warning(
+          'FullscreenFeedBloc: Player reported notFound for $videoId but '
+          'confirmation did not allow prune — video stays.',
+          name: 'FullscreenFeedBloc',
+          category: LogCategory.video,
+        );
+        return;
+      }
 
-    if (state.removedVideoIds.contains(videoId)) return;
-    currentIndex = state.videos.indexWhere((v) => v.id == videoId);
-    if (currentIndex < 0) return;
+      // Re-check dedupe and re-resolve the index after the await. A source
+      // re-push, hide-filter, or concurrent removal can shift the list while
+      // confirmation runs.
+      if (state.removedVideoIds.contains(videoId)) return;
+      var removedIndex = state.videos.indexWhere((v) => v.id == videoId);
+      if (removedIndex < 0) return;
+      final currentVideo = state.videos[removedIndex];
 
-    final updatedRemoved = {...state.removedVideoIds, videoId};
-    final updatedVideos = [...state.videos]..removeAt(currentIndex);
+      // Persist only a terminal (HEAD 404 + blocked) verdict. An API 404 is
+      // session-only because funnelcake also 404s reversible states.
+      if (unavailable.shouldPersist) {
+        _onVideoConfirmedUnavailable?.call(currentVideo);
+      }
 
-    if (updatedVideos.isEmpty) {
+      _onRemoveVideo?.call(videoId);
+
+      if (state.removedVideoIds.contains(videoId)) return;
+      removedIndex = state.videos.indexWhere((v) => v.id == videoId);
+      if (removedIndex < 0) return;
+
+      final updatedRemoved = {...state.removedVideoIds, videoId};
+      final updatedVideos = [...state.videos]..removeAt(removedIndex);
+
+      if (updatedVideos.isEmpty) {
+        emit(
+          state.copyWith(
+            status: FullscreenFeedStatus.emptyAfterRemoval,
+            videos: const [],
+            removedVideoIds: updatedRemoved,
+            clearPendingSkipTarget: true,
+          ),
+        );
+        return;
+      }
+
+      // Only trigger a skip when removing the currently active video.
+      // Preloaded off-screen videos confirmed unavailable in the background are
+      // spliced out silently so the active video keeps playing undisturbed.
+      if (removedIndex == state.currentIndex) {
+        final nextIndex = removedIndex.clamp(0, updatedVideos.length - 1);
+        emit(
+          state.copyWith(
+            videos: updatedVideos,
+            currentIndex: nextIndex,
+            removedVideoIds: updatedRemoved,
+            pendingSkipTarget: nextIndex,
+          ),
+        );
+        return;
+      }
+
+      final shifted = removedIndex < state.currentIndex
+          ? state.currentIndex - 1
+          : state.currentIndex;
+      final clampedIndex = shifted.clamp(0, updatedVideos.length - 1);
       emit(
         state.copyWith(
-          status: FullscreenFeedStatus.emptyAfterRemoval,
-          videos: const [],
+          videos: updatedVideos,
+          currentIndex: clampedIndex,
           removedVideoIds: updatedRemoved,
-          clearPendingSkipTarget: true,
         ),
       );
-      return;
+    } finally {
+      _confirmingUnavailableIds.remove(videoId);
+      if (_unavailableRecheckIds.remove(videoId) &&
+          !state.removedVideoIds.contains(videoId)) {
+        addIfOpen(FullscreenFeedVideoUnavailable(videoId));
+      }
     }
-
-    final nextIndex = currentIndex.clamp(0, updatedVideos.length - 1);
-    emit(
-      state.copyWith(
-        videos: updatedVideos,
-        currentIndex: nextIndex,
-        removedVideoIds: updatedRemoved,
-        pendingSkipTarget: nextIndex,
-      ),
-    );
   }
 
   /// Fails closed: without an injected confirmer there is no moderation

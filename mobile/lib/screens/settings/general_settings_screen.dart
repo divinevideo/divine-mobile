@@ -24,9 +24,12 @@ import 'package:openvine/screens/settings/app_language_screen.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
 import 'package:openvine/screens/settings/bluesky_settings_screen.dart';
 import 'package:openvine/screens/settings/crossposting_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class GeneralSettingsScreen extends ConsumerWidget {
   static const routeName = 'general-settings';
@@ -54,161 +57,142 @@ class GeneralSettingsScreen extends ConsumerWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            children: [
-              if (showBluesky || showCrossposting)
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              children: [
+                if (showBluesky || showCrossposting)
+                  DivineSectionHeader(
+                    context.l10n.generalSettingsSectionIntegrations,
+                  ),
+                if (showBluesky)
+                  DivineListItem(
+                    title: SettingsSearchItem.settingsBlueskyPublishing.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsBlueskyPublishingSubtitle,
+                    leading: Icon(
+                      Icons.cloud_upload,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: context.vineColors.accentBrand,
+                    ),
+                    onTap: () => context.push(BlueskySettingsScreen.path),
+                  ),
+                if (showCrossposting)
+                  DivineListItem(
+                    title: SettingsSearchItem.settingsCrosspostingTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsCrosspostingSubtitle,
+                    leading: DivineIcon(
+                      icon: DivineIconName.shareNetwork,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: context.vineColors.accentBrand,
+                    ),
+                    onTap: () => context.push(CrosspostingSettingsScreen.path),
+                  ),
+                DivineSectionHeader(context.l10n.generalSettingsSectionViewing),
+                const ClosedCaptionsSetting(),
+                const SquareVideosSetting(),
+                const StatsVisibilitySettings(),
                 DivineSectionHeader(
-                  context.l10n.generalSettingsSectionIntegrations,
+                  context.l10n.generalSettingsSectionCreating,
                 ),
-              if (showBluesky)
-                ListTile(
-                  leading: Icon(
-                    Icons.cloud_upload,
-                    color: context.vineColors.accentPositive,
+                const AudioSharingSetting(),
+                const HoldToRecordSetting(),
+                DivineSectionHeader(context.l10n.generalSettingsSectionApp),
+                const AppLanguageSetting(),
+                DivineListItem(
+                  title: SettingsSearchItem.appearanceSettingsTitle.title(
+                    context.l10n,
                   ),
-                  title: Text(
-                    context.l10n.settingsBlueskyPublishing,
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.settingsBlueskyPublishingSubtitle,
-                    style: _subtitleStyleOf(context),
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
-                  ),
-                  onTap: () => context.push(BlueskySettingsScreen.path),
-                ),
-              if (showCrossposting)
-                ListTile(
+                  subtitle: context.l10n.appearanceSettingsSubtitle,
                   leading: DivineIcon(
-                    icon: DivineIconName.shareNetwork,
-                    color: context.vineColors.accentPositive,
-                  ),
-                  title: Text(
-                    context.l10n.settingsCrosspostingTitle,
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.settingsCrosspostingSubtitle,
-                    style: _subtitleStyleOf(context),
+                    icon: DivineIconName.sun,
+                    color: context.vineColors.onSurfaceVariant,
                   ),
                   trailing: DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
+                    color: context.vineColors.accentBrand,
                   ),
-                  onTap: () => context.push(CrosspostingSettingsScreen.path),
+                  onTap: () => context.push(AppearanceSettingsScreen.path),
                 ),
-              DivineSectionHeader(context.l10n.generalSettingsSectionViewing),
-              const ClosedCaptionsSetting(),
-              const SquareVideosSetting(),
-              const StatsVisibilitySettings(),
-              DivineSectionHeader(context.l10n.generalSettingsSectionCreating),
-              const AudioSharingSetting(),
-              const HoldToRecordSetting(),
-              DivineSectionHeader(context.l10n.generalSettingsSectionApp),
-              const AppLanguageSetting(),
-              ListTile(
-                leading: DivineIcon(
-                  icon: DivineIconName.sun,
-                  color: context.vineColors.accentPositive,
-                ),
-                title: Text(
-                  context.l10n.appearanceSettingsTitle,
-                  style: _titleStyleOf(context),
-                ),
-                subtitle: Text(
-                  context.l10n.appearanceSettingsSubtitle,
-                  style: _subtitleStyleOf(context),
-                ),
-                trailing: DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.mutedText,
-                ),
-                onTap: () => context.push(AppearanceSettingsScreen.path),
-              ),
-              ListTile(
-                leading: DivineIcon(
-                  icon: DivineIconName.stackSimple,
-                  color: context.vineColors.accentPositive,
-                ),
-                title: Text(
-                  context.l10n.settingsStorageTitle,
-                  style: _titleStyleOf(context),
-                ),
-                trailing: DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.mutedText,
-                ),
-                onTap: () => context.push(StorageManagementPage.path),
-              ),
-              DivineSectionHeader(context.l10n.generalSettingsSectionIdentity),
-              if (showAccountCredentials) ...[
-                ListTile(
+                DivineListItem(
+                  title: SettingsSearchItem.settingsStorageTitle.title(
+                    context.l10n,
+                  ),
                   leading: DivineIcon(
-                    icon: DivineIconName.envelope,
-                    color: context.vineColors.accentPositive,
-                  ),
-                  title: Text(
-                    context.l10n.accountSettingsChangeEmail,
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.accountSettingsChangeEmailSubtitle,
-                    style: _subtitleStyleOf(context),
+                    icon: DivineIconName.stackSimple,
+                    color: context.vineColors.onSurfaceVariant,
                   ),
                   trailing: DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
+                    color: context.vineColors.accentBrand,
                   ),
-                  onTap: () => context.push(ChangeEmailScreen.path),
+                  onTap: () => context.push(StorageManagementPage.path),
                 ),
-                ListTile(
+                DivineSectionHeader(
+                  context.l10n.generalSettingsSectionIdentity,
+                ),
+                if (showAccountCredentials) ...[
+                  DivineListItem(
+                    title: SettingsSearchItem.accountSettingsChangeEmail.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.accountSettingsChangeEmailSubtitle,
+                    leading: DivineIcon(
+                      icon: DivineIconName.envelope,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: context.vineColors.accentBrand,
+                    ),
+                    onTap: () => context.push(ChangeEmailScreen.path),
+                  ),
+                  DivineListItem(
+                    title: SettingsSearchItem.accountSettingsChangePassword
+                        .title(
+                          context.l10n,
+                        ),
+                    subtitle:
+                        context.l10n.accountSettingsChangePasswordSubtitle,
+                    leading: DivineIcon(
+                      icon: DivineIconName.lockSimple,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: context.vineColors.accentBrand,
+                    ),
+                    onTap: () => context.push(ChangePasswordScreen.path),
+                  ),
+                ],
+                DivineListItem(
+                  title: SettingsSearchItem.verifyTitle.title(context.l10n),
+                  subtitle: context.l10n.verifyIntro,
                   leading: DivineIcon(
-                    icon: DivineIconName.lockSimple,
-                    color: context.vineColors.accentPositive,
-                  ),
-                  title: Text(
-                    context.l10n.accountSettingsChangePassword,
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.accountSettingsChangePasswordSubtitle,
-                    style: _subtitleStyleOf(context),
+                    icon: DivineIconName.sealCheck,
+                    color: context.vineColors.onSurfaceVariant,
                   ),
                   trailing: DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
+                    color: context.vineColors.accentBrand,
                   ),
-                  onTap: () => context.push(ChangePasswordScreen.path),
+                  onTap: () => const VerifyRouteData().push<void>(context),
                 ),
               ],
-              ListTile(
-                leading: DivineIcon(
-                  icon: DivineIconName.sealCheck,
-                  color: context.vineColors.accentPositive,
-                ),
-                title: Text(
-                  context.l10n.verifyTitle,
-                  style: _titleStyleOf(context),
-                ),
-                subtitle: Text(
-                  context.l10n.verifyIntro,
-                  style: _subtitleStyleOf(context),
-                ),
-                trailing: DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.mutedText,
-                ),
-                onTap: () => const VerifyRouteData().push<void>(context),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -216,24 +200,24 @@ class GeneralSettingsScreen extends ConsumerWidget {
   }
 }
 
-TextStyle _titleStyleOf(BuildContext context) =>
-    VineTheme.titleMediumFont(color: context.vineColors.primaryText);
-
-TextStyle _subtitleStyleOf(BuildContext context) =>
-    VineTheme.bodyMediumFont(color: context.vineColors.mutedText);
-
 class ClosedCaptionsSetting extends ConsumerWidget {
   const ClosedCaptionsSetting({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(subtitleVisibilityProvider);
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.closedCaptioning,
-      title: context.l10n.generalSettingsClosedCaptions,
-      subtitle: context.l10n.generalSettingsClosedCaptionsSubtitle,
-      value: enabled,
-      onChanged: (_) => ref.read(subtitleVisibilityProvider.notifier).toggle(),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.generalSettingsClosedCaptions.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.closedCaptioning,
+        title: SettingsSearchItem.generalSettingsClosedCaptions.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.generalSettingsClosedCaptionsSubtitle,
+        value: enabled,
+        onChanged: (_) =>
+            ref.read(subtitleVisibilityProvider.notifier).toggle(),
+      ),
     );
   }
 }
@@ -249,18 +233,23 @@ class SquareVideosSetting extends ConsumerWidget {
     // the notifier — not the provider — is what reports a preference flip.
     return ListenableBuilder(
       listenable: service,
-      builder: (context, _) => DivineSwitchTile(
-        leadingIcon: DivineIconName.cropSquare,
-        title: context.l10n.generalSettingsVideoShapeSquareOnly,
-        subtitle: context.l10n.generalSettingsVideoShapeSquareOnlySubtitle,
-        value: service.preference == FeedAspectRatioPreference.squareOnly,
-        onChanged: (value) async {
-          await service.setPreference(
-            value
-                ? FeedAspectRatioPreference.squareOnly
-                : FeedAspectRatioPreference.squareAndPortrait,
-          );
-        },
+      builder: (context, _) => SettingsSearchTarget(
+        id: SettingsSearchItem.generalSettingsVideoShapeSquareOnly.name,
+        child: DivineSwitchTile(
+          leadingIcon: DivineIconName.cropSquare,
+          title: SettingsSearchItem.generalSettingsVideoShapeSquareOnly.title(
+            context.l10n,
+          ),
+          subtitle: context.l10n.generalSettingsVideoShapeSquareOnlySubtitle,
+          value: service.preference == FeedAspectRatioPreference.squareOnly,
+          onChanged: (value) async {
+            await service.setPreference(
+              value
+                  ? FeedAspectRatioPreference.squareOnly
+                  : FeedAspectRatioPreference.squareAndPortrait,
+            );
+          },
+        ),
       ),
     );
   }
@@ -282,26 +271,41 @@ class StatsVisibilitySettings extends ConsumerWidget {
       listenable: service,
       builder: (context, _) => Column(
         children: [
-          DivineSwitchTile(
-            leadingIcon: DivineIconName.trendUp,
-            title: context.l10n.generalSettingsShowTotalLoops,
-            subtitle: context.l10n.generalSettingsShowTotalLoopsSubtitle,
-            value: service.showTotalLoops,
-            onChanged: service.setShowTotalLoops,
+          SettingsSearchTarget(
+            id: SettingsSearchItem.generalSettingsShowTotalLoops.name,
+            child: DivineSwitchTile(
+              leadingIcon: DivineIconName.trendUp,
+              title: SettingsSearchItem.generalSettingsShowTotalLoops.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.generalSettingsShowTotalLoopsSubtitle,
+              value: service.showTotalLoops,
+              onChanged: service.setShowTotalLoops,
+            ),
           ),
-          DivineSwitchTile(
-            leadingIcon: DivineIconName.repeat,
-            title: context.l10n.generalSettingsShowVideoLoops,
-            subtitle: context.l10n.generalSettingsShowVideoLoopsSubtitle,
-            value: service.showVideoLoops,
-            onChanged: service.setShowVideoLoops,
+          SettingsSearchTarget(
+            id: SettingsSearchItem.generalSettingsShowVideoLoops.name,
+            child: DivineSwitchTile(
+              leadingIcon: DivineIconName.repeat,
+              title: SettingsSearchItem.generalSettingsShowVideoLoops.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.generalSettingsShowVideoLoopsSubtitle,
+              value: service.showVideoLoops,
+              onChanged: service.setShowVideoLoops,
+            ),
           ),
-          DivineSwitchTile(
-            leadingIcon: DivineIconName.timer,
-            title: context.l10n.generalSettingsShowPublishedDate,
-            subtitle: context.l10n.generalSettingsShowPublishedDateSubtitle,
-            value: service.showPublishedDate,
-            onChanged: service.setShowPublishedDate,
+          SettingsSearchTarget(
+            id: SettingsSearchItem.generalSettingsShowPublishedDate.name,
+            child: DivineSwitchTile(
+              leadingIcon: DivineIconName.timer,
+              title: SettingsSearchItem.generalSettingsShowPublishedDate.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.generalSettingsShowPublishedDateSubtitle,
+              value: service.showPublishedDate,
+              onChanged: service.setShowPublishedDate,
+            ),
           ),
         ],
       ),
@@ -325,15 +329,20 @@ class _AudioSharingSettingState extends ConsumerState<AudioSharingSetting> {
     );
     final isEnabled = audioSharingService.isAudioSharingEnabled;
 
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.musicNote,
-      title: context.l10n.contentPreferencesAudioSharing,
-      subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
-      value: isEnabled,
-      onChanged: (value) async {
-        await audioSharingService.setAudioSharingEnabled(value);
-        setState(() {});
-      },
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.contentPreferencesAudioSharing.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.musicNote,
+        title: SettingsSearchItem.contentPreferencesAudioSharing.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
+        value: isEnabled,
+        onChanged: (value) async {
+          await audioSharingService.setAudioSharingEnabled(value);
+          setState(() {});
+        },
+      ),
     );
   }
 }
@@ -346,15 +355,20 @@ class HoldToRecordSetting extends ConsumerWidget {
     final service = ref.watch(holdToRecordPreferenceServiceProvider);
     final isEnabled = service.isHoldToRecordEnabled;
 
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.cameraRetro,
-      title: context.l10n.generalSettingsHoldToRecord,
-      subtitle: context.l10n.generalSettingsHoldToRecordSubtitle,
-      value: isEnabled,
-      onChanged: (value) async {
-        await service.setHoldToRecordEnabled(value);
-        ref.invalidate(holdToRecordPreferenceServiceProvider);
-      },
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.generalSettingsHoldToRecord.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.cameraRetro,
+        title: SettingsSearchItem.generalSettingsHoldToRecord.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.generalSettingsHoldToRecordSubtitle,
+        value: isEnabled,
+        onChanged: (value) async {
+          await service.setHoldToRecordEnabled(value);
+          ref.invalidate(holdToRecordPreferenceServiceProvider);
+        },
+      ),
     );
   }
 }
@@ -375,19 +389,16 @@ class AppLanguageSetting extends StatelessWidget {
               )
             : LocalePreferenceService.nativeNameFor(locale.languageCode);
 
-        return ListTile(
+        return DivineListItem(
+          title: SettingsSearchItem.settingsAppLanguage.title(context.l10n),
+          subtitle: subtitle,
           leading: DivineIcon(
             icon: DivineIconName.globe,
-            color: context.vineColors.accentPositive,
+            color: context.vineColors.onSurfaceVariant,
           ),
-          title: Text(
-            context.l10n.settingsAppLanguage,
-            style: _titleStyleOf(context),
-          ),
-          subtitle: Text(subtitle, style: _subtitleStyleOf(context)),
           trailing: DivineIcon(
             icon: DivineIconName.caretRight,
-            color: context.vineColors.mutedText,
+            color: context.vineColors.accentBrand,
           ),
           onTap: () => context.push(AppLanguageScreen.path),
         );

@@ -90,6 +90,31 @@ void main() {
       }
     });
 
+    group('setDismissed', () {
+      test('names the chat by its participants, in case it is not stored yet '
+          '(#12038)', () async {
+        const participants = [currentUserPubkey, pubkey];
+        when(
+          () => mockDmRepo.setConversationDismissed(
+            conversationId,
+            dismissed: true,
+            participantPubkeys: participants,
+          ),
+        ).thenAnswer((_) async {});
+        final cubit = createCubit();
+        addTearDown(cubit.close);
+
+        expect(
+          await cubit.setDismissed(
+            conversationId,
+            dismissed: true,
+            participantPubkeys: participants,
+          ),
+          isTrue,
+        );
+      });
+    });
+
     group('isBlocked', () {
       test('delegates to ContentBlocklistRepository', () async {
         when(() => mockBlocklistRepository.isBlocked(pubkey)).thenReturn(true);

@@ -188,7 +188,7 @@ void main() {
                 CuratedListConverter.toEventTags(
                   created.copyWith(name: newName),
                 ),
-                'Curated video list: $newName',
+                '',
                 createdAt: sent.first.createdAt,
               ).id.compareTo(sent.first.id) <
               0) {

@@ -71,6 +71,9 @@ class PrefsCuratedListStore {
     _savedLists = List.unmodifiable(lists);
   }
 
+  /// The rows this adapter acknowledged in its own baseline.
+  List<CuratedList> get acknowledgedLists => _savedLists;
+
   /// The row this adapter acknowledged in its own baseline, if present.
   /// A later refusal restores that row rather than undoing its owner claim.
   CuratedList? acknowledgedList(String authorScopedId) {
@@ -659,6 +662,10 @@ class PrefsCuratedListStore {
   /// [listId].
   bool wasListDeleted(String ownerPubkey, String listId) =>
       _deletedCoordinates().contains(_coordinate(ownerPubkey, listId));
+
+  /// [wasListDeleted] for a list's `pubkey:d-tag` id.
+  bool wasScopedListDeleted(String authorScopedId) =>
+      _deletedCoordinates().contains(authorScopedId);
 
   /// Remembers that [ownerPubkey]'s list [listId] was deleted.
   Future<bool> recordListDeletion(String ownerPubkey, String listId) async {

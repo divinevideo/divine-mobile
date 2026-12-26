@@ -9,6 +9,8 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart'
+    show FunnelcakeApiClient;
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -24,6 +26,8 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockHttpClient extends Mock implements http.Client {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 const _pubkey =
     'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
@@ -66,11 +70,15 @@ void main() {
       onProfileSaved: savedProfiles.add,
     );
 
+    /// Answers the load's read and each save's seed read from [answer].
     void stubReadResult(Future<FreshProfileRead> Function() answer) {
       when(
-        () => repository.readFreshProfile(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer((_) => answer());
+      when(
+        () => repository.readProfileForSettingsSave(
           pubkey: _pubkey,
-          requireRawKind0: true,
+          retryDelays: const [Duration(milliseconds: 250)],
         ),
       ).thenAnswer((_) => answer());
     }
@@ -85,15 +93,11 @@ void main() {
       stubReadResult(() async => pending.removeAt(0));
     }
 
-    void stubCached(UserProfile? profile) {
-      when(
-        () => repository.getCachedProfile(pubkey: _pubkey),
-      ).thenAnswer((_) async => profile);
-    }
-
     void stubSave(Future<UserProfile> Function(bool? allow) answer) {
       when(
         () => repository.saveProfileEvent(
+          useLatestProfileFields: true,
+          shouldPublish: any(named: 'shouldPublish'),
           displayName: any(named: 'displayName'),
           about: any(named: 'about'),
           website: any(named: 'website'),
@@ -131,10 +135,7 @@ void main() {
           ),
         ],
         verify: (_) => verify(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).called(1),
       );
 
@@ -172,6 +173,19 @@ void main() {
         'fails when the kind 0 read is inconclusive',
         setUp: () =>
             stubReadResult(() async => (profile: null, conclusive: false)),
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          const RemixSettingsState(loadStatus: RemixSettingsLoadStatus.loading),
+          const RemixSettingsState(loadStatus: RemixSettingsLoadStatus.failure),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'fails when the read returns a profile it could not confirm',
+        setUp: () => stubReadResult(
+          () async => (profile: _profile(), conclusive: false),
+        ),
         build: buildCubit,
         act: (cubit) => cubit.load(),
         expect: () => [
@@ -273,6 +287,8 @@ void main() {
         verify: (_) {
           verify(
             () => repository.saveProfileEvent(
+              useLatestProfileFields: true,
+              shouldPublish: any(named: 'shouldPublish'),
               displayName: 'Creator',
               about: 'bio',
               website: 'https://creator.example',
@@ -308,6 +324,8 @@ void main() {
         },
         verify: (_) => verify(
           () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
             displayName: 'Renamed',
             about: 'new bio',
             website: 'https://creator.example',
@@ -328,7 +346,6 @@ void main() {
         'publishes a first kind 0 when the account has none',
         setUp: () {
           stubReadResult(() async => (profile: null, conclusive: true));
-          stubCached(null);
           stubSave((allow) async => _profile(allowVideoReuse: allow));
         },
         build: buildCubit,
@@ -345,33 +362,10 @@ void main() {
         ],
         verify: (_) => verify(
           () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
             displayName: '',
             allowVideoReuse: false,
-          ),
-        ).called(1),
-      );
-
-      blocTest<RemixSettingsCubit, RemixSettingsState>(
-        'seeds a first kind 0 from the cached profile, not empty fields',
-        setUp: () {
-          stubReadResult(() async => (profile: null, conclusive: true));
-          stubCached(_profile());
-          stubSave((allow) async => _profile(allowVideoReuse: allow));
-        },
-        build: buildCubit,
-        act: (cubit) async {
-          await cubit.load();
-          await cubit.setAllowVideoReuse(false);
-        },
-        verify: (_) => verify(
-          () => repository.saveProfileEvent(
-            displayName: 'Creator',
-            about: 'bio',
-            website: 'https://creator.example',
-            picture: 'https://cdn.example/p.png',
-            banner: '#112233',
-            allowVideoReuse: false,
-            currentProfile: _profile(),
           ),
         ).called(1),
       );
@@ -391,16 +385,21 @@ void main() {
           await cubit.setAllowVideoReuse(false);
         },
         skip: 3,
-        errors: () => [isA<ProfilePublishFailedException>()],
-        expect: () => const [
-          RemixSettingsState(
-            loadStatus: RemixSettingsLoadStatus.ready,
-            saveStatus: RemixSettingsSaveStatus.failedPublish,
-          ),
+        errors: () => [isA<Exception>()],
+        expect: () => [
+          isA<RemixSettingsState>()
+              .having((s) => s.allowVideoReuse, 'rollback', isTrue)
+              .having(
+                (s) => s.saveStatus,
+                'failure phase',
+                RemixSettingsSaveStatus.failedRead,
+              ),
         ],
         verify: (_) {
           verifyNever(
             () => repository.saveProfileEvent(
+              useLatestProfileFields: true,
+              shouldPublish: any(named: 'shouldPublish'),
               displayName: any(named: 'displayName'),
               about: any(named: 'about'),
               website: any(named: 'website'),
@@ -413,6 +412,108 @@ void main() {
           expect(savedProfiles, isEmpty);
         },
       );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'can save after an inconclusive read without reloading the screen',
+        setUp: () {
+          stubReads([
+            (profile: _profile(), conclusive: true),
+            (profile: null, conclusive: false),
+            (profile: _profile(about: 'new bio'), conclusive: true),
+          ]);
+          stubSave((allow) async => _profile(allowVideoReuse: allow));
+        },
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.setAllowVideoReuse(false);
+          expect(cubit.state.saveStatus, RemixSettingsSaveStatus.failedRead);
+          await cubit.setAllowVideoReuse(false);
+        },
+        errors: () => [isA<Exception>()],
+        verify: (cubit) {
+          expect(cubit.state.allowVideoReuse, isFalse);
+          expect(cubit.state.saveStatus, RemixSettingsSaveStatus.idle);
+          verify(
+            () => repository.readProfileForSettingsSave(
+              pubkey: _pubkey,
+              retryDelays: const [Duration(milliseconds: 250)],
+            ),
+          ).called(2);
+          verify(
+            () => repository.saveProfileEvent(
+              useLatestProfileFields: true,
+              shouldPublish: any(named: 'shouldPublish'),
+              displayName: 'Creator',
+              about: 'new bio',
+              website: 'https://creator.example',
+              picture: 'https://cdn.example/p.png',
+              banner: '#112233',
+              allowVideoReuse: false,
+              currentProfile: _profile(about: 'new bio'),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'refuses to publish when the save read belongs to another account',
+        setUp: () => stubReads([
+          (profile: _profile(), conclusive: true),
+          (profile: _profile(pubkey: 'd' * 64), conclusive: true),
+        ]),
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.setAllowVideoReuse(false);
+        },
+        skip: 3,
+        errors: () => [isA<Exception>()],
+        expect: () => const [
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            saveStatus: RemixSettingsSaveStatus.failedRead,
+          ),
+        ],
+        verify: (_) => verifyNever(
+          () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
+            displayName: any(named: 'displayName'),
+            about: any(named: 'about'),
+            website: any(named: 'website'),
+            picture: any(named: 'picture'),
+            banner: any(named: 'banner'),
+            allowVideoReuse: any(named: 'allowVideoReuse'),
+            currentProfile: any(named: 'currentProfile'),
+          ),
+        ),
+      );
+
+      test('does not publish if closed during the save read', () async {
+        final read = Completer<FreshProfileRead>();
+        final cubit = buildCubit();
+        await cubit.load();
+        stubReadResult(() => read.future);
+        final save = cubit.setAllowVideoReuse(false);
+        await cubit.close();
+        read.complete((profile: _profile(), conclusive: true));
+        await save;
+
+        verifyNever(
+          () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
+            displayName: any(named: 'displayName'),
+            about: any(named: 'about'),
+            website: any(named: 'website'),
+            picture: any(named: 'picture'),
+            banner: any(named: 'banner'),
+            allowVideoReuse: any(named: 'allowVideoReuse'),
+            currentProfile: any(named: 'currentProfile'),
+          ),
+        );
+      });
 
       blocTest<RemixSettingsCubit, RemixSettingsState>(
         'reverts the switch when the publish is rejected',
@@ -462,6 +563,8 @@ void main() {
         expect: () => const <RemixSettingsState>[],
         verify: (_) => verifyNever(
           () => repository.saveProfileEvent(
+            useLatestProfileFields: true,
+            shouldPublish: any(named: 'shouldPublish'),
             displayName: any(named: 'displayName'),
             allowVideoReuse: any(named: 'allowVideoReuse'),
             currentProfile: any(named: 'currentProfile'),
@@ -502,6 +605,7 @@ void main() {
         when(
           () => client.sendProfileAwaitOk(
             profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
             requireDefaultRelay: true,
           ),
         ).thenAnswer(
@@ -509,7 +613,7 @@ void main() {
             Event(
               _pubkey,
               0,
-              const [],
+              invocation.namedArguments[#tags] as List<List<String>>,
               jsonEncode(invocation.namedArguments[#profileContent]),
             ),
           ),
@@ -567,6 +671,218 @@ void main() {
       tearDown(() => db.close());
 
       test(
+        'classifies an inconclusive publish-seed read as a read failure',
+        () async {
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (
+              events: [
+                Event(_pubkey, 0, const [], '{"display_name":"Creator"}'),
+              ],
+              timedOut: reads >= 3,
+              noRelays: false,
+            );
+          });
+          final cubit = buildPublishingCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+
+          await cubit.setAllowVideoReuse(false);
+
+          expect(cubit.state.saveStatus, RemixSettingsSaveStatus.failedRead);
+          expect(cubit.state.allowVideoReuse, isTrue);
+          expect(savedProfiles, isEmpty);
+          verifyNever(
+            () => client.sendProfileAwaitOk(
+              profileContent: any(named: 'profileContent'),
+              tags: any(named: 'tags'),
+              requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          );
+        },
+      );
+
+      test('preserves profile details from the newer publish seed', () async {
+        final earlier = Event(
+          _pubkey,
+          0,
+          const [],
+          '{"display_name":"Creator","about":"Old bio","picture":"old"}',
+          createdAt: 1790000000,
+        );
+        final later = Event(
+          _pubkey,
+          0,
+          const [],
+          '{"display_name":"New name","about":"New bio"}',
+          createdAt: 1790000001,
+        );
+        var reads = 0;
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [if (++reads <= 2) earlier else later],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+        final cubit = buildPublishingCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.setAllowVideoReuse(false);
+
+        expect(savedProfiles.single.displayName, 'New name');
+        expect(savedProfiles.single.about, 'New bio');
+        expect(savedProfiles.single.picture, isNull);
+        expect(savedProfiles.single.allowsVideoReuse, isFalse);
+      });
+
+      test('does not publish after close during the repository read', () async {
+        final event = Event(_pubkey, 0, const [], '{"display_name":"Creator"}');
+        final read = (events: [event], timedOut: false, noRelays: false);
+        final started = Completer<void>();
+        final finish = Completer<void>();
+        var reads = 0;
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) async {
+          if (++reads == 3) {
+            started.complete();
+            await finish.future;
+          }
+          return read;
+        });
+        final cubit = buildPublishingCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        final save = cubit.setAllowVideoReuse(false);
+        await started.future;
+        await cubit.close();
+        finish.complete();
+        await save;
+
+        verifyNever(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        );
+      });
+
+      test('preserves fields and tags removed on the newer profile', () async {
+        final earlier = Event(
+          _pubkey,
+          0,
+          [
+            ['i', 'example:user'],
+          ],
+          '{"name":"creator","display_name":"Creator"}',
+          createdAt: 1790000000,
+        );
+        final later = Event(
+          _pubkey,
+          0,
+          const [],
+          '{"name":"creator"}',
+          createdAt: 1790000001,
+        );
+        var reads = 0;
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [if (++reads <= 2) earlier else later],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+        final cubit = buildPublishingCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.setAllowVideoReuse(false);
+
+        expect(savedProfiles.single.rawData, {
+          'name': 'creator',
+          divineAllowVideoReuseKey: false,
+        });
+        expect(savedProfiles.single.rawTags, isEmpty);
+      });
+
+      test('keeps a profile first published after the setting loads', () async {
+        stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+        final cubit = buildPublishingCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final firstProfile = Event(
+          _pubkey,
+          0,
+          const [],
+          '{"display_name":"Creator","about":"New bio"}',
+          createdAt: 1700000000,
+        );
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async =>
+              (events: [firstProfile], timedOut: false, noRelays: false),
+        );
+
+        await cubit.setAllowVideoReuse(false);
+
+        expect(savedProfiles.single.displayName, 'Creator');
+        expect(savedProfiles.single.about, 'New bio');
+        expect(savedProfiles.single.allowsVideoReuse, isFalse);
+      });
+
+      test('seeds a first kind 0 from the cached profile, not empty '
+          'fields', () async {
+        await db.userProfilesDao.upsertProfile(_profile());
+        stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+        final cubit = buildPublishingCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.setAllowVideoReuse(false);
+
+        expect(savedProfiles.single.displayName, 'Creator');
+        expect(savedProfiles.single.about, 'bio');
+        expect(savedProfiles.single.rawData['custom_field'], 'kept');
+        expect(savedProfiles.single.allowsVideoReuse, isFalse);
+      });
+
+      test(
         'reverts the switch when only a relay other than the default one '
         'accepts the save',
         () async {
@@ -607,6 +923,106 @@ void main() {
             ),
           );
           expect(savedProfiles.single.allowsVideoReuse, isFalse);
+        },
+      );
+
+      test(
+        'saves a newer profile only a slower indexer still serves',
+        () async {
+          Event kind0(String name, int createdAt) => Event(
+            _pubkey,
+            0,
+            const [],
+            '{"display_name":"$name"}',
+            createdAt: createdAt,
+          );
+          final newer = kind0('Newer', 1790000100);
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(_pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(_pubkey, {
+                'display_name': 'Newer',
+                'profile_updated': DateTime.fromMillisecondsSinceEpoch(
+                  1790000100 * 1000,
+                  isUtc: true,
+                ).toIso8601String(),
+              }),
+            ),
+          );
+          profileRepository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          await db.userProfilesDao.upsertProfile(
+            UserProfile.fromNostrEvent(newer),
+          );
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer(
+            (_) async => (
+              events: [kind0('Older', 1790000000)],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          when(
+            () => client.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async {
+            // The connected relays have long answered by now.
+            await pumpEventQueue();
+            return [newer];
+          });
+          stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+          final cubit = buildPublishingCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+          expect(cubit.state.loadStatus, RemixSettingsLoadStatus.ready);
+
+          await cubit.setAllowVideoReuse(false);
+
+          expect(cubit.state.saveStatus, RemixSettingsSaveStatus.idle);
+          expect(savedProfiles.single.displayName, 'Newer');
+          expect(savedProfiles.single.allowsVideoReuse, isFalse);
+        },
+      );
+
+      test(
+        'fails to load while REST has a profile no connected relay serves',
+        () async {
+          // A save would wait for the relays to serve this profile, so the
+          // screen must not offer a switch that cannot be saved.
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(_pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(_pubkey, const {
+                'display_name': 'Creator',
+              }),
+            ),
+          );
+          profileRepository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          final cubit = buildPublishingCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.loadStatus, RemixSettingsLoadStatus.failure);
         },
       );
     });

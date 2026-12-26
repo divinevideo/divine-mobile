@@ -9,6 +9,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
@@ -71,6 +72,7 @@ class StopMotionSessionStore {
     List<String> framePaths, {
     required model.AspectRatio aspectRatio,
     CameraLensMetadata? lensMetadata,
+    CaptureLook? captureLook,
   }) {
     return _enqueue(() async {
       if (framePaths.isEmpty) return;
@@ -87,6 +89,7 @@ class StopMotionSessionStore {
         duration: StopMotionFrameOps.totalDuration(frames),
         thumbnailPath: frames.first.path,
         lensMetadata: lensMetadata,
+        captureLook: captureLook,
       );
       if (!saved) {
         Log.warning(
@@ -119,13 +122,16 @@ class StopMotionSessionStore {
   ///
   /// With [appendToComposition], a session shot over an existing stop-motion
   /// composition goes onto the end of that composition's frames clip instead
-  /// (see [_appendToComposition]).
+  /// (see [_appendToComposition]). That clip keeps the look it was shot
+  /// with: one clip carries one look, so [captureLook] reaches only the
+  /// session's own library row.
   ///
   /// Throws a [StateError] when no still in [framePaths] is readable.
   DivineVideoClip ingest(
     List<String> framePaths, {
     required model.AspectRatio aspectRatio,
     CameraLensMetadata? lensMetadata,
+    CaptureLook? captureLook,
     bool appendToComposition = false,
   }) {
     final clipManager = _readClipManager();
@@ -160,6 +166,7 @@ class StopMotionSessionStore {
           duration: StopMotionFrameOps.totalDuration(frames),
           thumbnailPath: frames.first.path,
           lensMetadata: lensMetadata,
+          captureLook: captureLook,
         ),
       );
       return _appendToComposition(clipManager, composition, frames);
@@ -173,6 +180,7 @@ class StopMotionSessionStore {
       duration: StopMotionFrameOps.totalDuration(frames),
       thumbnailPath: frames.first.path,
       lensMetadata: lensMetadata,
+      captureLook: captureLook,
     );
 
     final updatedClip = clipManager.clips.firstWhere(

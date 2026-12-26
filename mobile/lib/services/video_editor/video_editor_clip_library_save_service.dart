@@ -5,16 +5,32 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:models/models.dart' show AudioEvent;
+import 'package:models/models.dart'
+    show AudioEvent, NativeProofData, StickerData;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/animated_stickers_missing_choice.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
+import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
+import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
+
+/// A newly rendered draft clip and the source thumbnail it might borrow.
+typedef DraftLibraryRender = ({
+  DivineVideoClip clip,
+  String? sourceThumbnailPath,
+});
 
 /// Service for saving a single timeline clip to the persistent clip library.
 class VideoEditorClipLibrarySaveService {
@@ -41,13 +57,16 @@ class VideoEditorClipLibrarySaveService {
   /// [overlays] are the layers/filters/tune/effects/blur that were over *this
   /// clip*, already windowed and rebased to start at zero by
   /// [EditorOverlaySnapshot.windowedTo]. They get baked into the output too, so
-  /// the saved clip looks the way it looked on the timeline, except for
-  /// flashing effects, which are left out. Pass `null` (or an empty snapshot)
-  /// to render the bare video. Only *visual* overlays are baked
-  /// — session audio (background music, voice-over) spans the whole project
-  /// timeline and is deliberately not carried onto a single saved clip. The
-  /// clip's own sound is the exception, even after Extract audio moved it onto
-  /// a track: see [withExtractedSound].
+  /// the saved clip looks the way it looked on the timeline. Flashing effects
+  /// among them, or already baked into [clip] or a video layer over it, mark
+  /// the saved clip with [DivineVideoClip.hasBakedFlashingEffects], so a video
+  /// reusing it still carries the Flashing Lights warning while no flash check
+  /// of its own decides. Pass `null` (or an empty snapshot) to render the bare
+  /// video. Only *visual* overlays are baked — session audio (background
+  /// music, voice-over) spans the whole project timeline and is deliberately
+  /// not carried onto a single saved clip. The clip's own sound is the
+  /// exception, even after Extract audio moved it onto a track: see
+  /// [withExtractedSound].
   ///
   /// [renderId] keys the native progress/cancel stream.
   ///
@@ -69,10 +88,7 @@ class VideoEditorClipLibrarySaveService {
       category: LogCategory.video,
     );
 
-    // A library clip keeps no record of the effects baked into it, so a video
-    // reusing it could neither require the Flashing Lights warning nor keep a
-    // second flashing effect off it.
-    final parameters = _renderParameters(overlays?.withoutFlashingEffects());
+    final parameters = _renderParameters(overlays);
 
     // usePersistentStorage writes into the documents dir, which the library
     // requires: it persists only a basename and resolves it back against
@@ -103,7 +119,9 @@ class VideoEditorClipLibrarySaveService {
       id: 'clip_library_${DateTime.now().microsecondsSinceEpoch}',
       video: EditorVideo.file(outputPath),
       duration: clip.playbackDuration,
-      recordedAt: clip.recordedAt,
+      // Stamped now, so the saved clip shows first in the library like a
+      // converted draft does, not among clips from the source's recording day.
+      recordedAt: DateTime.now(),
       targetAspectRatio: clip.targetAspectRatio,
       originalAspectRatio: clip.originalAspectRatio,
       // Fall back to the source clip's frame when extraction fails; a library
@@ -111,6 +129,14 @@ class VideoEditorClipLibrarySaveService {
       thumbnailPath: thumbnail?.path ?? clip.thumbnailPath,
       thumbnailTimestamp: thumbnail?.timestamp,
       lensMetadata: clip.lensMetadata,
+      hasBakedFlashingEffects:
+          hasBakedFlashingEffects(
+            clips: [clip],
+            layers:
+                parameters?.capturedLayers.map((item) => item.layer) ??
+                const [],
+          ) ||
+          (overlays?.hasFlashingEffects ?? false),
       // A flatten re-renders the same logical clip, so every imported-source
       // credit carries over unchanged — a merged clip keeps all of them, since
       // the library clip is reusable in later videos and a dropped credit here
@@ -129,6 +155,140 @@ class VideoEditorClipLibrarySaveService {
             )
           : null,
     );
+  }
+
+  /// Renders the whole [draft] — every clip with its edits, overlays and
+  /// sound — into one standalone file and returns it as a fresh library clip.
+  ///
+  /// This is the render a post from the library runs, with the overlays the
+  /// stored parameters drop restored by [renderParameters], so the clip looks
+  /// and sounds like the draft, flashing effects included: as in
+  /// [flattenClipForLibrary], they mark the clip with
+  /// [DivineVideoClip.hasBakedFlashingEffects]. Flash transitions become
+  /// dissolves, as in the merge.
+  ///
+  /// [renderId] keys the native progress/cancel stream. Pending recorded
+  /// chroma keys are baked through [bakeCapturedChromaKey] first.
+  /// [chooseMissingStickers] can retry or produce the new clip with stills
+  /// if an animation is unavailable.
+  ///
+  /// Throws:
+  ///
+  /// * [DraftOverlayRestoreException] when the draft's overlays cannot be
+  ///   reproduced.
+  /// * [VideoRenderFailedException] when the render produced no video.
+  ///
+  /// The returned clip's file lives in the persistent documents dir; when it
+  /// does not reach the library, pass it to [cleanupFlattenedClip] with
+  /// the result's `sourceThumbnailPath` as the thumbnail to keep.
+  static Future<DraftLibraryRender> renderDraftForLibrary({
+    required DivineVideoDraft draft,
+    required DraftRenderParametersService renderParameters,
+    required String renderId,
+    Future<DivineVideoClip> Function(DivineVideoClip clip)?
+    bakeCapturedChromaKey,
+    Future<AnimatedStickersMissingChoice?> Function(List<StickerData> missing)?
+    chooseMissingStickers,
+  }) async {
+    Log.info(
+      '💾 Rendering draft ${draft.id} (${draft.clips.length} clip(s)) '
+      'for the clip library',
+      name: 'VideoEditorClipLibrarySaveService',
+      category: LogCategory.video,
+    );
+
+    final parameters = await renderParameters.buildForDraft(draft);
+    final clips = VideoEditorMergeService.withoutFlashTransitions(
+      bakeCapturedChromaKey == null
+          ? draft.clips
+          : await bakePendingCapturedChromaKeys(
+              draft.clips,
+              bakeCapturedChromaKey,
+            ),
+    );
+
+    // A 60s draft keeps its whole minute.
+    final maxOutputDuration =
+        draft.maxOutputDuration ?? VideoEditorConstants.maxDuration;
+    Future<(DivineVideoClip, String?)> render(CompleteParameters? parameters) =>
+        VideoEditorRenderService.renderVideoToClip(
+          clips: clips,
+          parameters: parameters,
+          editorStateHistory: draft.editorStateHistory,
+          taskId: renderId,
+          maxOutputDuration: maxOutputDuration,
+          // A library clip is material for another edit, whose export turns
+          // the mix down; turning it down here too would only cost time.
+          maxLoudness: null,
+        );
+
+    final (rendered, proofJson) = chooseMissingStickers == null
+        ? await render(parameters)
+        : await renderWithStickerFallback(
+            parameters: parameters,
+            render: render,
+            choose: chooseMissingStickers,
+          );
+
+    final proof = proofJson == null
+        ? null
+        : NativeProofData.fromJson(
+            jsonDecode(proofJson) as Map<String, dynamic>,
+          );
+
+    final clip = rendered.copyWith(
+      id: 'clip_library_${DateTime.now().microsecondsSinceEpoch}',
+      lensMetadata: draft.clips.first.lensMetadata,
+      sourceCredits: DivineVideoClip.combinedSourceCredits(draft.clips),
+      hasBakedFlashingEffects:
+          _hasFlashingEffects(parameters) ||
+          hasBakedFlashingEffects(
+            clips: draft.clips,
+            layers:
+                parameters?.capturedLayers.map((item) => item.layer) ??
+                const [],
+          ),
+      // Its hash lets an offline conversion be signed later, as a flattened
+      // clip is.
+      proofManifestJson: proofJson,
+      // Left unsigned, for example offline, an edit of it is signed against
+      // the media the draft was made from, as with a flattened clip: the
+      // clips the capped render shows, as its proof names them.
+      derivedFrom: proof?.c2paManifestId == null
+          ? await VideoEditorRenderService.renderedVideoSources(
+              clips: clipsShownInExport(
+                clips,
+                maxOutputDuration: maxOutputDuration,
+              ),
+              parameters: parameters,
+            )
+          : null,
+    );
+    // The bake can give the source clip a new thumbnail before rendering.
+    // The rendered clip can borrow that thumbnail when extraction fails.
+    return (clip: clip, sourceThumbnailPath: clips.first.thumbnailPath);
+  }
+
+  /// Whether [parameters] carry a flashing effect (see
+  /// [isFlashingVideoEffect] and [isFlashingCustomVideoEffect]) the render
+  /// reads from its meta.
+  static bool _hasFlashingEffects(CompleteParameters? parameters) {
+    final raw = parameters?.meta[VideoEditorConstants.effectsStateHistoryKey];
+    return raw is List && raw.any(_isFlashingEffectEntry);
+  }
+
+  static bool _isFlashingEffectEntry(Object? entry) {
+    for (final effect in videoEffectEntriesFromMeta([entry])) {
+      if (effect.effect case final builtIn?
+          when isFlashingVideoEffect(builtIn.type)) {
+        return true;
+      }
+      if (effect.custom case final custom?
+          when isFlashingCustomVideoEffect(custom.id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// [clip] with its own sound turned back up when Extract audio moved that

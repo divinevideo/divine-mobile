@@ -1,10 +1,11 @@
-// ABOUTME: Disk-backed cache for the home feed, enabling instant cold start.
+// ABOUTME: Disk-backed cache for resuming Home on cold start.
 // ABOUTME: Stores a forward window of videos starting just past the user's
 // last-viewed position, account-scoped, via CacheSync.
 
 import 'dart:convert';
 
 import 'package:cache_sync/cache_sync.dart';
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:models/models.dart';
 
 /// Maximum age of a cached home feed before it is considered stale.
@@ -15,18 +16,24 @@ const homeFeedCacheMaxAge = Duration(hours: 6);
 
 /// Upper bound on how many videos are persisted per mode.
 ///
-/// The cached window only has to bridge the gap until the parallel fresh
-/// load lands (a few seconds), so it is deliberately small. It also bounds
+/// The cached window only has to bridge the gap until the fresh load lands
+/// (a few seconds), so it is deliberately small. It also bounds
 /// the per-swipe write cost.
 const _forwardWindowSize = 30;
 
-/// Reads and writes the cached home-feed videos for instant cold start.
+/// Minimum serialized JSON length (chars) decoded on a background isolate.
+const _backgroundDecodeThreshold = 4096;
+
+/// Minimum video count encoded on a background isolate.
+const _backgroundEncodeThreshold = 4;
+
+/// Reads and writes the cached Home videos for cold-start resume.
 ///
 /// The cache stores a **forward window**: the videos starting just past the
 /// user's last-viewed position (already-watched videos are intentionally
 /// dropped — the user resumes at the top of the window and cannot scroll back
-/// to content they have seen). On cold start the window is served at index 0
-/// while fresh data loads in parallel.
+/// to that part of the window). On cold start Home applies the current filters
+/// and can serve the surviving videos at index 0 before the fresh load.
 ///
 /// Entries are keyed by account pubkey and feed mode and persisted through
 /// [CacheSync], so signing out clears them via the account-scoped
@@ -54,13 +61,30 @@ class HomeFeedCache {
     required String? pubkey,
     required String mode,
   }) async {
+    final key = _videosKey(pubkey, mode);
+    String? rawJson;
     try {
-      final entry = await CacheSync.readEntry<List<VideoEvent>>(
-        key: _videosKey(pubkey, mode),
-        fromJson: _decodeVideos,
+      final entry = await CacheSync.readEntry<String>(
+        key: key,
+        fromJson: _identityJson,
       );
-      return entry?.data;
+      rawJson = entry?.data;
     } on Object {
+      return null;
+    }
+    if (rawJson == null) return null;
+    try {
+      return !kIsWeb && rawJson.length >= _backgroundDecodeThreshold
+          ? await compute(_decodeVideos, rawJson)
+          : _decodeVideos(rawJson);
+    } on Object {
+      // Evict corrupt entries so subsequent cold starts do not repeatedly
+      // fail decoding (matching CacheSync.readEntry's on-error eviction).
+      try {
+        await CacheSync.invalidate(key);
+      } on Object {
+        // Best-effort eviction.
+      }
       return null;
     }
   }
@@ -80,10 +104,13 @@ class HomeFeedCache {
         ? videos.sublist(0, _forwardWindowSize)
         : videos;
     try {
-      await CacheSync.write<List<VideoEvent>>(
+      final encoded = !kIsWeb && capped.length >= _backgroundEncodeThreshold
+          ? await compute(_encodeVideos, capped)
+          : _encodeVideos(capped);
+      await CacheSync.write<String>(
         key: _videosKey(pubkey, mode),
-        value: capped,
-        toJson: _encodeVideos,
+        value: encoded,
+        toJson: _identityJson,
         ttl: homeFeedCacheMaxAge,
       );
     } on Object {
@@ -106,6 +133,8 @@ class HomeFeedCache {
       // Best-effort; ignore failures.
     }
   }
+
+  static String _identityJson(String raw) => raw;
 
   static String _encodeVideos(List<VideoEvent> videos) =>
       jsonEncode({'videos': videos.map((v) => v.toJson()).toList()});

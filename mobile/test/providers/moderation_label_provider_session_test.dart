@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -90,15 +91,20 @@ void main() {
       await pumpEventQueue();
 
       verifyNever(
-        () => nostrClient.queryEventsDetailed(
+        () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       );
     });
 
     test('subscribes labelers once active Nostr client is ready', () async {
       final nostrClient = _MockNostrClient();
+      when(() => nostrClient.relayStatuses).thenReturn(const {});
+      when(() => nostrClient.relayStatusStream).thenAnswer(
+        (_) => const Stream<Map<String, RelayConnectionStatus>>.empty(),
+      );
       final followRepository = _MockFollowRepository();
       final followingController = StreamController<List<String>>.broadcast();
       final labelTail = StreamController<Event>.broadcast();
@@ -108,18 +114,28 @@ void main() {
       when(() => nostrClient.hasKeys).thenReturn(true);
       when(() => nostrClient.publicKey).thenReturn(testPubkey);
       when(
-        () => nostrClient.queryEventsDetailed(
+        () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).thenAnswer(
-        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        (_) async => const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          sentTo: ['wss://relay.example'],
+          confirmedExhaustive: true,
+        ),
       );
       when(
         () => nostrClient.subscribe(
           any(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => labelTail.stream);
       when(() => followRepository.followingPubkeys).thenReturn(const []);
@@ -141,9 +157,10 @@ void main() {
       await pumpEventQueue();
 
       verify(
-        () => nostrClient.queryEventsDetailed(
+        () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).called(1);
     });
@@ -170,15 +187,17 @@ void main() {
         await pumpEventQueue();
 
         verifyNever(
-          () => activeClient.queryEventsDetailed(
+          () => activeClient.readEvents(
             any(),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
           ),
         );
         verifyNever(
-          () => staleReadyClient.queryEventsDetailed(
+          () => staleReadyClient.readEvents(
             any(),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
           ),
         );
       },

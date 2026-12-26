@@ -15,8 +15,10 @@ class ProfileTabEmptyState extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.action,
+    this.header,
     this.padding = const EdgeInsets.fromLTRB(48, 64, 48, 48),
     this.physics = const ClampingScrollPhysics(),
+    this.scrollViewKey,
     super.key,
   });
 
@@ -29,6 +31,10 @@ class ProfileTabEmptyState extends StatelessWidget {
   /// Optional control shown under the subtitle, such as a retry button.
   final Widget? action;
 
+  /// Optional widget rendered above the empty state inside the same scroll
+  /// view, such as a creator's series shelf.
+  final Widget? header;
+
   /// Space around the message inside the tab.
   final EdgeInsetsGeometry padding;
 
@@ -39,10 +45,17 @@ class ProfileTabEmptyState extends StatelessWidget {
   /// an empty tab can still be overscrolled far enough to trigger it.
   final ScrollPhysics physics;
 
+  /// Key for the wrapping [CustomScrollView].
+  ///
+  /// See `ProfileTabLoadingState.scrollViewKey`.
+  final GlobalKey? scrollViewKey;
+
   @override
   Widget build(BuildContext context) => CustomScrollView(
+    key: scrollViewKey,
     physics: physics,
     slivers: [
+      if (header case final header?) SliverToBoxAdapter(child: header),
       SliverFillRemaining(
         hasScrollBody: false,
         child: Padding(

@@ -3,6 +3,8 @@
 
 import 'package:divine_camera/src/models/camera_lens.dart';
 import 'package:divine_camera/src/models/camera_lens_metadata.dart';
+import 'package:divine_camera/src/models/camera_picture_capabilities.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/secondary_camera_state.dart';
 import 'package:divine_camera/src/models/video_stabilization_mode.dart';
@@ -38,6 +40,10 @@ class CameraState extends Equatable {
     this.isVideoStabilizationSupported = false,
     this.isDualCameraSupported = false,
     this.secondaryCamera,
+    this.slowMotionFrameRates = const [],
+    this.slowMotionFrameRate,
+    this.pictureSettings = const CameraPictureSettings(),
+    this.pictureCapabilities = const CameraPictureCapabilities(),
   });
 
   /// Creates a [CameraState] from a map.
@@ -90,6 +96,17 @@ class CameraState extends Equatable {
               map['secondaryCamera'] as Map<dynamic, dynamic>,
             )
           : null,
+      slowMotionFrameRates: [
+        for (final rate in map['slowMotionFrameRates'] as List<dynamic>? ?? [])
+          (rate as num).toInt(),
+      ],
+      slowMotionFrameRate: (map['slowMotionFrameRate'] as num?)?.toInt(),
+      pictureSettings: map['pictureSettings'] != null
+          ? CameraPictureSettings.fromMap(
+              map['pictureSettings'] as Map<dynamic, dynamic>,
+            )
+          : const CameraPictureSettings(),
+      pictureCapabilities: CameraPictureCapabilities.fromMap(map),
     );
   }
 
@@ -183,8 +200,32 @@ class CameraState extends Equatable {
   /// this one records a second, silent file of every take.
   final SecondaryCameraState? secondaryCamera;
 
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  ///
+  /// A slow-motion take is slowed to 30 fps before it is saved, so 60 plays
+  /// at half speed, 120 at a quarter and 240 at an eighth.
+  final List<int> slowMotionFrameRates;
+
+  /// The frame rate slow motion records at, or null when it is off.
+  ///
+  /// Every take is slowed by `slowMotionFrameRate / 30` and has no sound.
+  final int? slowMotionFrameRate;
+
+  /// The exposure, lock and white balance values the camera applies.
+  final CameraPictureSettings pictureSettings;
+
+  /// Which of [pictureSettings] the active camera supports.
+  final CameraPictureCapabilities pictureCapabilities;
+
   /// Whether dual-camera capture is on.
   bool get isDualCameraEnabled => secondaryCamera != null;
+
+  /// Whether the active camera can record slow motion.
+  bool get isSlowMotionSupported => slowMotionFrameRates.isNotEmpty;
+
+  /// Whether slow motion is on.
+  bool get isSlowMotionEnabled => slowMotionFrameRate != null;
 
   /// Whether the camera can record video.
   bool get canRecord => isInitialized && !isRecording;
@@ -242,6 +283,11 @@ class CameraState extends Equatable {
     bool? isDualCameraSupported,
     SecondaryCameraState? secondaryCamera,
     bool clearSecondaryCamera = false,
+    List<int>? slowMotionFrameRates,
+    int? slowMotionFrameRate,
+    bool clearSlowMotionFrameRate = false,
+    CameraPictureSettings? pictureSettings,
+    CameraPictureCapabilities? pictureCapabilities,
   }) {
     return CameraState(
       isInitialized: isInitialized ?? this.isInitialized,
@@ -279,6 +325,12 @@ class CameraState extends Equatable {
       secondaryCamera: clearSecondaryCamera
           ? null
           : secondaryCamera ?? this.secondaryCamera,
+      slowMotionFrameRates: slowMotionFrameRates ?? this.slowMotionFrameRates,
+      slowMotionFrameRate: clearSlowMotionFrameRate
+          ? null
+          : slowMotionFrameRate ?? this.slowMotionFrameRate,
+      pictureSettings: pictureSettings ?? this.pictureSettings,
+      pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
     );
   }
 
@@ -313,6 +365,10 @@ class CameraState extends Equatable {
       'isVideoStabilizationSupported': isVideoStabilizationSupported,
       'isDualCameraSupported': isDualCameraSupported,
       'secondaryCamera': secondaryCamera?.toMap(),
+      'slowMotionFrameRates': slowMotionFrameRates,
+      'slowMotionFrameRate': slowMotionFrameRate,
+      'pictureSettings': pictureSettings.toMap(),
+      ...pictureCapabilities.toMap(),
     };
   }
 
@@ -342,7 +398,11 @@ class CameraState extends Equatable {
         '$availableVideoStabilizationModes, '
         'isVideoStabilizationSupported: $isVideoStabilizationSupported, '
         'isDualCameraSupported: $isDualCameraSupported, '
-        'secondaryCamera: $secondaryCamera)';
+        'secondaryCamera: $secondaryCamera, '
+        'slowMotionFrameRates: $slowMotionFrameRates, '
+        'slowMotionFrameRate: $slowMotionFrameRate, '
+        'pictureSettings: $pictureSettings, '
+        'pictureCapabilities: $pictureCapabilities)';
   }
 
   @override
@@ -371,5 +431,9 @@ class CameraState extends Equatable {
     isVideoStabilizationSupported,
     isDualCameraSupported,
     secondaryCamera,
+    slowMotionFrameRates,
+    slowMotionFrameRate,
+    pictureSettings,
+    pictureCapabilities,
   ];
 }

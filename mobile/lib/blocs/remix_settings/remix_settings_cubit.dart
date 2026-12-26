@@ -22,6 +22,8 @@ typedef RemixProfileSaved = FutureOr<void> Function(UserProfile profile);
 /// strict raw kind 0 and takes those fields from that read rather than from
 /// [load]. An account that confirmably has no kind 0 loads as allowed, and a
 /// save then publishes its first kind 0 from the locally cached profile.
+/// [load] reads the way that save seeds, so a profile REST has and no
+/// connected relay serves, which the save would wait for, fails the load.
 class RemixSettingsCubit extends Cubit<RemixSettingsState>
     with CloseGuardedEmit<RemixSettingsState> {
   RemixSettingsCubit({
@@ -50,9 +52,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     }
     emit(state.copyWith(loadStatus: RemixSettingsLoadStatus.loading));
     try {
-      final read = await repository.readFreshProfile(
+      final read = await repository.readProfileForSettingsSave(
         pubkey: pubkey,
-        requireRawKind0: true,
       );
       final profile = read.profile;
       // An account that confirmably has no kind 0 has blocked nothing; it
@@ -61,8 +62,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
         emitIfOpen(state.copyWith(loadStatus: RemixSettingsLoadStatus.ready));
         return;
       }
-      if (profile == null || profile.pubkey != pubkey) {
-        final reason = profile == null
+      if (profile == null || !read.conclusive || profile.pubkey != pubkey) {
+        final reason = profile == null || !read.conclusive
             ? 'the read was inconclusive'
             : 'the answer belonged to another account';
         Log.warning(
@@ -98,7 +99,7 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
   }
 
   /// Publishes [allow] to the account's kind 0, reverting the switch when
-  /// the publish fails.
+  /// a read or publish fails.
   Future<void> setAllowVideoReuse(bool allow) async {
     final repository = _repository;
     final pubkey = _pubkey;
@@ -117,8 +118,24 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
       ),
     );
 
+    final UserProfile? seed;
     try {
-      final seed = await _readSaveSeed(repository, pubkey);
+      seed = await _readSaveSeed(repository, pubkey);
+    } on Exception catch (error, stackTrace) {
+      _revert(previous, RemixSettingsSaveStatus.failedRead, error, stackTrace);
+      return;
+    } catch (error, stackTrace) {
+      _revert(
+        previous,
+        RemixSettingsSaveStatus.failedRead,
+        Reportable(error, context: RemixSettingsReportableSites.readSaveSeed),
+        stackTrace,
+      );
+      return;
+    }
+    if (isClosed) return;
+
+    try {
       Log.info(
         'Saving account remix setting: allowVideoReuse=$allow',
         name: 'RemixSettingsCubit',
@@ -132,6 +149,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
         banner: seed?.banner,
         allowVideoReuse: allow,
         currentProfile: seed,
+        useLatestProfileFields: true,
+        shouldPublish: () => !isClosed,
       );
       if (isClosed) return;
       await _onProfileSaved(saved);
@@ -148,6 +167,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
         error,
         stackTrace,
       );
+    } on ProfilePublishSeedUnavailableException catch (error, stackTrace) {
+      _revert(previous, RemixSettingsSaveStatus.failedRead, error, stackTrace);
     } on ProfilePublishFailedException catch (error, stackTrace) {
       _revert(
         previous,
@@ -172,23 +193,25 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
   ///
   /// The profile [load] read may be stale by the time the switch flips: an
   /// edit made on another device since then would be published back over.
-  /// A conclusive miss falls back to the locally cached profile, so a first
-  /// kind 0 does not publish an empty display name over it.
+  /// It is the read [load] offers the switch on, so the switch cannot be
+  /// enabled for a profile this read then refuses. `null` means the account
+  /// has no kind 0 and nothing is cached for it.
   ///
-  /// Throws [ProfilePublishFailedException], before anything is published,
+  /// Throws [_RemixProfileReadFailedException], before anything is published,
   /// when the read is inconclusive or answers for another account.
   Future<UserProfile?> _readSaveSeed(
     ProfileRepository repository,
     String pubkey,
   ) async {
-    final read = await repository.readFreshProfile(
+    final read = await repository.readProfileForSettingsSave(
       pubkey: pubkey,
-      requireRawKind0: true,
+      // One retry gives a transiently busy query pool time to recover without
+      // unbounded requests. Each attempt keeps the repository/client timeout.
+      retryDelays: const [Duration(milliseconds: 250)],
     );
     final profile = read.profile;
-    if (profile != null && profile.pubkey == pubkey) return profile;
-    if (profile == null && read.conclusive) {
-      return repository.getCachedProfile(pubkey: pubkey);
+    if (read.conclusive && (profile == null || profile.pubkey == pubkey)) {
+      return profile;
     }
     Log.warning(
       'Deferring the account remix save for ${pubkeyForLogs(pubkey)}: '
@@ -196,9 +219,7 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
       name: 'RemixSettingsCubit',
       category: LogCategory.system,
     );
-    throw const ProfilePublishFailedException(
-      'Failed to publish profile. Please try again.',
-    );
+    throw const _RemixProfileReadFailedException();
   }
 
   void _revert(
@@ -208,7 +229,21 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     StackTrace stackTrace,
   ) {
     if (isClosed) return;
+    Log.warning(
+      'Could not save account remix setting: ${failure.name}',
+      name: 'RemixSettingsCubit',
+      category: LogCategory.system,
+    );
     addError(error, stackTrace);
     emit(state.copyWith(allowVideoReuse: previous, saveStatus: failure));
   }
+}
+
+/// A save was refused because its replacement profile could not be read safely.
+class _RemixProfileReadFailedException implements Exception {
+  const _RemixProfileReadFailedException();
+
+  @override
+  String toString() =>
+      'Remix setting save deferred: current kind 0 unavailable';
 }

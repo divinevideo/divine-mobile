@@ -1,5 +1,5 @@
-// ABOUTME: Tests for the HashtagExtractor rules every published video
-// ABOUTME: hashtag goes through: length, lowercase, count and separators.
+// ABOUTME: Tests for the HashtagExtractor rules: length, lowercase, the
+// ABOUTME: publish count limit and separators.
 
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:test/test.dart';
@@ -44,6 +44,51 @@ void main() {
 
       test('returns null when nothing is left', () {
         expect(HashtagExtractor.normalizeVideoHashtag('#!?'), isNull);
+      });
+    });
+
+    group('isWithinCountLimit', () {
+      final published = {for (var i = 0; i < 15; i++) 'tag$i'};
+
+      test('allows up to maxHashtagsPerVideo tags', () {
+        final tags = {for (var i = 0; i < 10; i++) 'new$i'};
+        expect(HashtagExtractor.isWithinCountLimit(tags), isTrue);
+        expect(
+          HashtagExtractor.isWithinCountLimit({...tags, 'new10'}),
+          isFalse,
+        );
+      });
+
+      test('allows more only when every tag was published', () {
+        expect(
+          HashtagExtractor.isWithinCountLimit(
+            published,
+            publishedTags: published,
+          ),
+          isTrue,
+        );
+        expect(
+          HashtagExtractor.isWithinCountLimit({
+            ...published.skip(5),
+            'new',
+          }, publishedTags: published),
+          isFalse,
+        );
+      });
+    });
+
+    group('normalizeHashtags', () {
+      test('preserves legacy overflow while normalizing and deduplicating', () {
+        final tags = [for (var i = 0; i < 15; i++) 'tag$i'];
+        expect(
+          HashtagExtractor.normalizeHashtags([
+            '#TAG0',
+            ...tags,
+            tooLong,
+            '',
+          ]),
+          tags,
+        );
       });
     });
 

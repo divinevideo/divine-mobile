@@ -6,6 +6,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Service for intercepting unauthorized media requests and handling authentication flow
@@ -120,11 +121,16 @@ class MediaAuthInterceptor {
 
   /// Handle 401 unauthorized response from Blossom media server.
   ///
+  /// While the account's status is unknown it asks for it first, since the
+  /// viewer can be neither let in nor asked to confirm 18+ without it.
+  ///
   /// Returns [ViewerAuthAuthorized] with request headers when the viewer can
   /// see adult content, [ViewerAuthSignerUnreachable] when a remote signer
   /// timed out, [ViewerAuthBlockedByPreference] when a verified viewer's
-  /// Content Filters keep adult content hidden, or [ViewerAuthUnavailable]
-  /// when the viewer declined / no headers could be created.
+  /// Content Filters keep adult content hidden,
+  /// [ViewerAuthAccountStatusUnknown] when the account's status is still
+  /// unknown after asking, or [ViewerAuthUnavailable] when the viewer is a
+  /// protected minor, declined, or no headers could be created.
   Future<ViewerAuthResult> handleUnauthorizedMedia({
     required BuildContext context,
     String? sha256Hash,
@@ -140,6 +146,27 @@ class MediaAuthInterceptor {
       );
 
       await _awaitModerationServicesReady();
+
+      if (_ageVerificationService.isAwaitingAccountStatus) {
+        await _ageVerificationService.askForAccountStatus();
+        if (_ageVerificationService.isAwaitingAccountStatus) {
+          Log.info(
+            'Account status still unknown; not asking for age verification',
+            name: 'MediaAuthInterceptor',
+            category: LogCategory.system,
+          );
+          return const ViewerAuthAccountStatusUnknown();
+        }
+      }
+
+      if (_ageVerificationService.isProtectedMinor) {
+        Log.info(
+          'Protected minor account; not asking for age verification',
+          name: 'MediaAuthInterceptor',
+          category: LogCategory.system,
+        );
+        return const ViewerAuthUnavailable();
+      }
 
       final playbackPreference = _contentFilterService.adultPlaybackPreference;
 
@@ -175,6 +202,12 @@ class MediaAuthInterceptor {
           url: url,
           serverUrl: serverUrl,
         );
+      }
+
+      // Apple Guideline 1.2: never prompt in-app to enable NSFW on Apple
+      // storefronts; adult access must be configured on divine.video.
+      if (usesWebOnlyNsfwControls) {
+        return const ViewerAuthUnavailable();
       }
 
       // Default: ask each time - show verification dialog

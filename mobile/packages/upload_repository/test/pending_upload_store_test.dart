@@ -626,6 +626,58 @@ void main() {
         expect(stats['total'], equals(1));
       });
 
+      test('uploadsForOwner opens the box and ignores the current '
+          'account', () async {
+        await _openUploadsBox();
+        final store = _newStore(
+          scopeUploadsToCurrentUser: true,
+          currentNostrPubkey: _pubkeyB,
+        );
+        addTearDown(store.disposeStore);
+        final uploads = await seedTwoAccounts(store);
+
+        final owned = await store.uploadsForOwner(_pubkeyA);
+
+        expect(owned.map((upload) => upload.id), [uploads['a']!.id]);
+      });
+
+      test('uploadsForOwner fails until the box opens and then includes '
+          'uploads still waiting to be saved', () async {
+        var storageAvailable = false;
+        final store = _newStore(
+          scopeUploadsToCurrentUser: false,
+          currentNostrPubkey: null,
+          openBox: ({bool forceReinit = false}) =>
+              storageAvailable ? _openUploadsBox() : _failingBox(),
+        );
+        addTearDown(store.disposeStore);
+        final stored = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/stored.mp4',
+          nostrPubkey: _pubkeyA,
+        );
+        await (await _openUploadsBox()).put(stored.id, stored);
+        for (final owner in [_pubkeyA, _pubkeyB]) {
+          final upload = PendingUpload.create(
+            localVideoPath: '${tempDir.path}/$owner.mp4',
+            nostrPubkey: owner,
+          );
+          await expectLater(store.save(upload), throwsA(isA<Exception>()));
+        }
+
+        await expectLater(
+          store.uploadsForOwner(_pubkeyA),
+          throwsA(isA<UploadStorageUnavailableException>()),
+        );
+
+        storageAvailable = true;
+        final owned = await store.uploadsForOwner(_pubkeyA);
+
+        expect(owned.map((upload) => upload.localVideoPath), [
+          stored.localVideoPath,
+          '${tempDir.path}/$_pubkeyA.mp4',
+        ]);
+      });
+
       test('deleteAllForOwner removes only the requested owner', () async {
         final store = await _openStore(
           scopeUploadsToCurrentUser: true,

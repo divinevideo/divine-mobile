@@ -16,7 +16,10 @@ import 'package:openvine/screens/video_metadata/video_metadata_preview_screen.da
 class VideoMetadataCaptureAppBar extends ConsumerWidget
     implements PreferredSizeWidget {
   /// Creates a custom header for video metadata screens.
-  const VideoMetadataCaptureAppBar({super.key});
+  const VideoMetadataCaptureAppBar({this.showPreview = true, super.key});
+
+  /// Whether there is still an episode to preview.
+  final bool showPreview;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -76,15 +79,17 @@ class VideoMetadataCaptureAppBar extends ConsumerWidget
               ),
             ),
 
-            DivineIconButton(
-              icon: .eye,
-              type: .ghostSecondary,
-              size: .small,
-              semanticLabel: context.l10n.videoMetadataOpenPreviewSemanticLabel,
-              onPressed: isReady
-                  ? () => _openPreview(context, state.finalRenderedClip!)
-                  : null,
-            ),
+            if (showPreview)
+              DivineIconButton(
+                icon: .eye,
+                type: .ghostSecondary,
+                size: .small,
+                semanticLabel:
+                    context.l10n.videoMetadataOpenPreviewSemanticLabel,
+                onPressed: isReady
+                    ? () => _openPreview(context, state.finalRenderedClip!)
+                    : null,
+              ),
           ],
         ),
       ),
