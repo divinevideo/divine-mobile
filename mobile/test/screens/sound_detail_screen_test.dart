@@ -1469,6 +1469,43 @@ void main() {
 
         expect(find.text('Save'), findsOneWidget);
       });
+
+      testWidgets('keeps the saved row for a sound whose reuse was declined', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final sound = originalSound(marker: 'false');
+        SharedPreferences.setMockInitialValues({});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        final service = SavedSoundsService(sharedPreferences);
+        await service.saveSound(sound);
+
+        await tester.pumpWidget(
+          SavedSoundsScope(
+            service: service,
+            mediaProbe: _NoopSavedSoundMediaProbe(),
+            child: createTestWidget(
+              child: SoundDetailScreen(sound: sound),
+              overrides: [
+                ...gridOverrides(),
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.savedSoundSaveAction), findsNothing);
+        expect(find.text(l10n.soundsSavedToLibrary), findsOneWidget);
+
+        await tester.tap(find.byType(SavedSoundStatusTile));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('saved_sound_label_field')),
+          findsOneWidget,
+        );
+      });
     });
 
     group('Preview Playback', () {
