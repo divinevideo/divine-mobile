@@ -168,6 +168,16 @@ void main() {
         ?.uri
         .toString();
 
+    /// The addresses of the open pages, bottom to top.
+    List<String> openPages() {
+      final pages = router.routerDelegate.currentConfiguration;
+      return [
+        pages.uri.toString(),
+        for (final pushed in pages.matches.whereType<ImperativeRouteMatch>())
+          pushed.matches.uri.toString(),
+      ];
+    }
+
     Object? routerError() => router.routerDelegate.currentConfiguration.error;
 
     bool onUnknownPage() => router.routerDelegate.currentConfiguration.isError;
@@ -243,29 +253,52 @@ void main() {
       },
     );
 
-    testWidgets(
-      'keeps a live signer pairing underneath when a link arrives',
-      (tester) async {
-        await buildRouter(tester, startState: AuthState.unauthenticated);
-        await mountApp(tester);
-        when(
-          () => authService.nostrConnectUrl,
-        ).thenReturn('nostrconnect://synthetic-pairing');
-        router.go(NostrConnectScreen.path);
-        await tester.pump();
-        await moveAuthTo(tester, AuthState.authenticating);
-        expect(location(), equals(NostrConnectScreen.path));
+    testWidgets('gives way to welcome when no account is restored', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.checking);
+      await mountApp(tester);
+      openLink();
+      await tester.pump();
+      expect(location(), equals(listLocation));
 
-        openLink();
-        await tester.pump();
+      await moveAuthTo(tester, AuthState.unauthenticated);
 
-        expect(location(), equals(listLocation));
-        expect(
-          router.routerDelegate.currentConfiguration.uri.toString(),
-          equals(NostrConnectScreen.path),
-        );
-      },
-    );
+      expect(onUnknownPage(), isFalse, reason: '${routerError()}');
+      expect(location(), equals(WelcomeScreen.path));
+    });
+
+    testWidgets('keeps a sign-in through a signer app underneath', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      unawaited(router.push<void>(NostrConnectScreen.path));
+      await tester.pump();
+      await moveAuthTo(tester, AuthState.authenticating);
+      expect(location(), equals(NostrConnectScreen.path));
+
+      openLink();
+      await tester.pump();
+      // Leaving the signer-app page would cancel the sign-in.
+      expect(
+        openPages(),
+        equals([WelcomeScreen.path, NostrConnectScreen.path, listLocation]),
+      );
+    });
+
+    testWidgets('keeps the open page underneath while a signed-in account '
+        'imports a key', (tester) async {
+      await buildRouter(tester, startState: AuthState.authenticated);
+      await mountApp(tester);
+      final openPage = location();
+      expect(openPage, equals(VideoFeedPage.pathForIndex(0)));
+      await moveAuthTo(tester, AuthState.authenticating);
+
+      openLink();
+      await tester.pump();
+      expect(openPages(), equals([openPage, listLocation]));
+    });
 
     testWidgets('keeps the open page underneath once startup is done', (
       tester,
@@ -278,11 +311,7 @@ void main() {
       openLink();
       await tester.pump();
 
-      expect(location(), equals(listLocation));
-      expect(
-        router.routerDelegate.currentConfiguration.uri.toString(),
-        equals(openPage),
-      );
+      expect(openPages(), equals([openPage, listLocation]));
     });
   });
 }

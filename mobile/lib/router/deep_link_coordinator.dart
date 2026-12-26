@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/hashtag_screen_router.dart';
@@ -171,18 +172,28 @@ class DeepLinkCoordinator {
     }
   }
 
+  /// Whether the current page outlasts startup, so a page pushed onto it does
+  /// too.
+  ///
+  /// The router has no page before it is mounted, and the welcome page shown
+  /// while the account is restored is replaced afterwards, taking anything
+  /// pushed onto it along. A restore through a remote signer (Keycast without
+  /// a local key, bunker, Amber) passes through authenticating. So does a
+  /// sign-in the person is in the middle of, whose page must stay: leaving the
+  /// signer-app page cancels the sign-in.
+  bool get _hasLastingPage {
+    final pages = _router.routerDelegate.currentConfiguration;
+    if (pages.isEmpty) return false;
+    return switch (_authService.authState) {
+      AuthState.checking => false,
+      AuthState.authenticating =>
+        pages.matches.length > 1 || pages.uri.path != RoutePaths.welcome,
+      _ => true,
+    };
+  }
+
   void _push(String location, {Object? extra}) {
-    // Until startup settles there is no lasting page to push onto: the router
-    // has none before it is mounted, and the one shown while the account is
-    // restored is replaced afterwards, taking the pushed page with it. A
-    // restore through a remote signer (Keycast without a local key, bunker,
-    // Amber) passes through authenticating before it is authenticated. Keep
-    // pushing while a live NIP-46 pairing is active so go() does not dispose
-    // NostrConnectScreen and cancel the pairing.
-    if (_router.routerDelegate.currentConfiguration.isEmpty ||
-        _authService.authState == AuthState.checking ||
-        (_authService.authState == AuthState.authenticating &&
-            _authService.nostrConnectUrl == null)) {
+    if (!_hasLastingPage) {
       _router.go(location, extra: extra);
       return;
     }
