@@ -104,6 +104,15 @@ class _LiveDeps {
   /// See [_KnownRevisions.revisionsOf].
   List<VideoEvent> revisionsOf(VideoEvent video) => _known.revisionsOf(video);
 
+  /// See [_KnownRevisions.rememberHiddenEdit].
+  void rememberHiddenEdit(VideoEvent edit) => _known.rememberHiddenEdit(edit);
+
+  /// See [_KnownRevisions.newestEditOf].
+  VideoEvent? newestEditOf(
+    VideoEvent video, {
+    required bool Function(VideoEvent) isDeleted,
+  }) => _known.newestEditOf(video, isDeleted: isDeleted);
+
   VideoEventService? get videoEventService =>
       _torndown ? null : _ref.read(videoEventServiceProvider);
 
@@ -144,6 +153,37 @@ class _KnownRevisions {
   /// The video each of [_events] is a revision of, and its other revisions.
   final _addresses = <String, AId>{};
   final _revisions = <AId, Set<String>>{};
+
+  /// Edits by address that only the video service told of, by id. It keeps an
+  /// edit from the pool when a setting hides it, and forgets it when signing in
+  /// replaces the service. They count for their warnings alone: the repository
+  /// already decides whether they take an older revision away.
+  final _hiddenEdits = <AId, Map<String, VideoEvent>>{};
+
+  /// Remembers [edit] for [newestEditOf].
+  void rememberHiddenEdit(VideoEvent edit) {
+    final address = ListVideoOrder.addressOf(edit);
+    if (address == null) return;
+    _hiddenEdits.putIfAbsent(address, () => {})[edit.id.toLowerCase()] = edit;
+  }
+
+  /// The newest known revision of [video] that is newer than it and not
+  /// deleted. [video] has to be remembered.
+  VideoEvent? newestEditOf(
+    VideoEvent video, {
+    required bool Function(VideoEvent) isDeleted,
+  }) {
+    VideoEvent? newest;
+    for (final edit in [
+      ...revisionsOf(video),
+      ...?_hiddenEdits[_addresses[video.id.toLowerCase()]]?.values,
+    ]) {
+      if (isNewerVideoRevision(edit, newest ?? video) && !isDeleted(edit)) {
+        newest = edit;
+      }
+    }
+    return newest;
+  }
 
   /// Remembers [video], with what is known of the event already.
   void remember(VideoEvent video) {
@@ -676,6 +716,7 @@ Stream<List<VideoEvent>> _listVideos({
     final allowed = repository
         .applyContentPreferences(
           [if (relayOnly) video.withArchiveClaim else video],
+          includeReplacementWarnings: false,
           includeFeedShape: false,
           includeReplyOnly: true,
           includeUnavailable: true,
@@ -766,18 +807,41 @@ Stream<List<VideoEvent>> _listVideos({
 
   lookAtPool();
 
+  // [shown] with the viewer's warnings for what the creator says of the video
+  // in its newest edit, or null when the viewer hides that.
+  VideoEvent? withEditWarnings(VideoEvent shown) {
+    final edit = live.newestEditOf(
+      shown,
+      isDeleted: repository.isVideoKnownDeleted,
+    );
+    if (edit == null) return shown;
+    final warnings = visible(
+      shown.copyWith(
+        contentWarningLabels: {
+          ...shown.contentWarningLabels,
+          ...edit.contentWarningLabels,
+        }.toList(),
+        hashtags: {...shown.hashtags, ...edit.hashtags}.toList(),
+      ),
+    )?.warnLabels;
+    return warnings == null ? null : shown.copyWith(warnLabels: warnings);
+  }
+
   // A copy can lack the labels that hide the video, or be older than a hidden
   // revision, so it is judged by all that is known of the video.
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null) return null;
     live.remember(copy);
-    // The service keeps an edit from the pool when a setting hides it, and
-    // forgets it when signing in replaces the service.
-    final edit = videoEventService.newerRevisionOf(copy);
-    if (edit != null && !repository.isVideoKnownDeleted(edit)) {
-      live.remember(edit);
+    if (videoEventService.newerRevisionOf(copy) case final edit?) {
+      live.rememberHiddenEdit(edit);
     }
-    final revisions = live.revisionsOf(copy);
+    bool isCopy(VideoEvent video) =>
+        video.id.toLowerCase() == copy.id.toLowerCase();
+    // An edit its creator deleted replaces nothing.
+    final revisions = [
+      for (final video in live.revisionsOf(copy))
+        if (isCopy(video) || !repository.isVideoKnownDeleted(video)) video,
+    ];
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {
       final video = _withLabels(revisions[index], labels);
@@ -798,9 +862,7 @@ Stream<List<VideoEvent>> _listVideos({
       return visible(video);
     }
 
-    final own = revisions.indexWhere(
-      (video) => video.id.toLowerCase() == copy.id.toLowerCase(),
-    );
+    final own = revisions.indexWhere(isCopy);
     if (own > 0) {
       final (newest, older) = (revisions.first, revisions[own]);
       // Funnelcake marks only the exact event it archived, so an edit that
@@ -821,12 +883,10 @@ Stream<List<VideoEvent>> _listVideos({
             ? true
             : null,
       );
-      final replacement = allowed(0);
-      if (replacement == null) return null;
-      final shown = allowed(own);
-      return shown == null ? null : withWarningsOf(shown, replacement);
+      if (allowed(0) == null) return null;
     }
-    return allowed(own);
+    final shown = allowed(own);
+    return shown == null ? null : withEditWarnings(shown);
   }
 
   // Judges the tile at [key] by all that is known of its video by now: takes it

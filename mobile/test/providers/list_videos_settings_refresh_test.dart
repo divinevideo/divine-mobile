@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
@@ -2211,6 +2212,86 @@ void main() {
           relays.complete(const []);
         });
 
+        for (final (whence, isPooled) in [
+          ('only a relay sent', false),
+          ('the pool holds', true),
+        ]) {
+          test('stays on the page of a public list and loses the warning when '
+              'the edit $whence is deleted by its id', () async {
+            const warning = ContentLabel.flashingLights;
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(warning, ContentFilterPreference.warn);
+            final warned = edit(warning: warning.value);
+            if (isPooled) {
+              container
+                  .read(videoEventServiceProvider)
+                  .addVideoEventForTesting(
+                    VideoEvent.fromNostrEvent(warned),
+                    SubscriptionType.discovery,
+                  );
+            }
+            expect((await openWith(warned))?.single.warnLabels, [
+              warning.value,
+            ]);
+
+            container
+                .read(videoEventServiceProvider)
+                .handleEventForTesting(
+                  Event(
+                    _author,
+                    EventKind.eventDeletion,
+                    [
+                      ['e', warned.id],
+                    ],
+                    '',
+                    createdAt: warned.createdAt + 1,
+                  ),
+                  SubscriptionType.profile,
+                );
+            await pumpEventQueue();
+            container.invalidate(curated);
+            await pumpEventQueue();
+
+            final shown = container.read(curated).value;
+            expect(shown?.map((video) => video.id), [vine.id]);
+            expect(shown?.single.warnLabels, isEmpty);
+          });
+        }
+
+        test('has no warning on the page of a public list once a later edit '
+            'that another list read takes it back', () async {
+          const warning = ContentLabel.flashingLights;
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(warning, ContentFilterPreference.warn);
+          storeList(ownList);
+          final service = container.read(videoEventServiceProvider)
+            ..handleEventForTesting(
+              edit(warning: warning.value),
+              SubscriptionType.profile,
+            );
+          expect((await open())?.single.warnLabels, [warning.value]);
+          final later = VideoEvent.fromNostrEvent(
+            edit(at: vine.createdAt + 2),
+          );
+          // A list read adds what it finds like this, which leaves the service
+          // with the warned edit as the newest a relay sent.
+          service.addVideoEventForTesting(later, SubscriptionType.discovery);
+          expect(service.getVideoEventById(later.id), isNotNull);
+          expect(
+            service.newerRevisionOf(VideoEvent.fromNostrEvent(vine))?.id,
+            isNot(later.id),
+          );
+
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(shown?.map((video) => video.id), [vine.id]);
+          expect(shown?.single.warnLabels, isEmpty);
+        });
+
         test('leaves the page of a public list when only camera-verified '
             'videos show and the edit has another file', () async {
           expect(await openWith(edit(file: 'other')), isEmpty);
@@ -2548,6 +2629,49 @@ void main() {
         verifyZeroInteractions(funnelcake);
         verifyNever(() => nostr.queryEvents(any()));
       });
+    });
+
+    test('a camera-verified video stays when a relay sent an edit of the same '
+        'file that no server has judged', () async {
+      Event revision(int createdAt) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'edited'],
+          ['url', 'https://media.divine.video/edited.mp4'],
+          ['m', 'video/mp4'],
+          ['title', '$createdAt'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final original = VideoEvent.fromNostrEvent(revision(1787236269)).copyWith(
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          version: 1,
+        ),
+      );
+      when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final service = container.read(videoEventServiceProvider)
+        ..addVideoEvent(original)
+        ..handleEventForTesting(
+          revision(1787236270),
+          SubscriptionType.profile,
+        );
+      expect(service.newerRevisionOf(original), isNotNull);
+      final subscription = container.listen(
+        videoEventsByIdsProvider([original.id]),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value?.map((video) => video.id), [
+        original.id,
+      ]);
     });
 
     group('with every video hidden and the relays silent', () {

@@ -341,6 +341,22 @@ void main() {
           expect(kept.warnLabels, equals(['violence']));
         });
 
+        test("leaves the newer one's warning out when the caller adds it, but "
+            'still drops it once the newer one is hidden', () {
+          List<VideoEvent> shownWith(String warning) =>
+              build(
+                newerRevisionOf: (_) => video([
+                  _urlTag,
+                  ['content-warning', warning],
+                ]).copyWith(id: 'newer'),
+              ).applyContentPreferences([
+                video(),
+              ], includeReplacementWarnings: false);
+
+          expect(shownWith('violence').single.warnLabels, isEmpty);
+          expect(shownWith('nudity'), isEmpty);
+        });
+
         test('drops it once the newer one is hidden', () {
           final newer = video([
             _urlTag,

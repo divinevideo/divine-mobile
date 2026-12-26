@@ -682,6 +682,7 @@ void main() {
       verify(
         () => videosRepository.applyContentPreferences(
           any(),
+          includeReplacementWarnings: any(named: 'includeReplacementWarnings'),
           includeFeedShape: any(named: 'includeFeedShape'),
           includeReplyOnly: any(named: 'includeReplyOnly'),
           includeUnavailable: any(named: 'includeUnavailable'),
