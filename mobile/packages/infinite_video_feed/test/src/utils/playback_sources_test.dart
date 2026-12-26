@@ -407,6 +407,46 @@ void main() {
       );
     });
 
+    test('returns generic for HTTP 416 range failures on Divine blobs', () {
+      expect(
+        classifyVideoError(
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'HTTP 416',
+          source: 'https://media.divine.video/$_hash/720p.mp4',
+        ),
+        equals(VideoErrorType.generic),
+      );
+      expect(
+        classifyVideoError(
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'Response code: 416',
+          source: 'https://media.divine.video/$_hash/720p.mp4',
+        ),
+        equals(VideoErrorType.generic),
+      );
+    });
+
+    test('does not let HTTP 416 mask an explicit HTTP 404', () {
+      expect(
+        classifyVideoError(
+          errorMessage: 'HTTP 404 Not Found (after HTTP 416)',
+          source: 'https://media.divine.video/$_hash/720p.mp4',
+        ),
+        equals(VideoErrorType.notFound),
+      );
+    });
+
+    test('does not read a 416 inside a hash as HTTP 416', () {
+      expect(
+        classifyVideoError(
+          errorMessage:
+              'HTTP 410 Gone: https://media.divine.video/a416b/720p.mp4',
+          source: 'https://media.divine.video/$_hash/720p.mp4',
+        ),
+        equals(VideoErrorType.notFound),
+      );
+    });
+
     test('returns notFound for explicit HTTP 404 on a Divine blob URL', () {
       expect(
         classifyVideoError(
@@ -560,6 +600,149 @@ void main() {
         isTrue,
       );
       expect(canFailOverBunny(errorMessage: 'HTTP 503'), isTrue);
+    });
+
+    test('does not fall back from Bunny itself on HTTP 416', () {
+      expect(
+        canFailOverBunny(
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'HTTP 416',
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('blocksCanaryFallback', () {
+    for (final denyNotFound in [false, true]) {
+      test(
+        'allows canonical failover on explicit HTTP 416 '
+        '(denyNotFound=$denyNotFound)',
+        () {
+          for (final message in ['HTTP 416', 'Response code: 416']) {
+            expect(
+              blocksCanaryFallback(
+                denyNotFound: denyNotFound,
+                errorCode: NativePlayerErrorCode.httpClientError,
+                errorMessage: message,
+              ),
+              isFalse,
+            );
+            expect(
+              blocksCanaryFallback(
+                denyNotFound: denyNotFound,
+                errorMessage: message,
+              ),
+              isFalse,
+            );
+          }
+        },
+      );
+    }
+
+    test(
+      'still blocks httpClientError whose message does not name HTTP 416',
+      () {
+        for (final message in [
+          null,
+          'Synthetic policy denial',
+          'HTTP 410 Gone',
+          'HTTP 451 Unavailable For Legal Reasons',
+        ]) {
+          expect(
+            blocksCanaryFallback(
+              denyNotFound: false,
+              errorCode: NativePlayerErrorCode.httpClientError,
+              errorMessage: message,
+            ),
+            isTrue,
+            reason: '$message',
+          );
+        }
+      },
+    );
+
+    test('still blocks a denial one separator after HTTP 416', () {
+      for (final message in ['HTTP 416 451', 'HTTP 416/403']) {
+        for (final errorCode in [
+          null,
+          NativePlayerErrorCode.httpClientError,
+        ]) {
+          expect(
+            blocksCanaryFallback(
+              denyNotFound: false,
+              errorCode: errorCode,
+              errorMessage: message,
+            ),
+            isTrue,
+            reason: '$errorCode: $message',
+          );
+        }
+      }
+    });
+
+    test('still blocks a typed policy denial whose message names HTTP 416', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorCode: NativePlayerErrorCode.forbidden,
+          errorMessage: 'HTTP 416',
+        ),
+        isTrue,
+      );
+    });
+
+    test('still blocks another 4xx that appears alongside HTTP 416', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'HTTP 410 Gone (after HTTP 416)',
+        ),
+        isTrue,
+      );
+    });
+
+    test('still blocks HTTP 404 alongside HTTP 416 on a Bunny ladder', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: true,
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'HTTP 404 Not Found (HTTP 416)',
+        ),
+        isTrue,
+      );
+    });
+
+    test('does not block a canonical HTTP 404 on a B2 ladder', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorMessage: 'HTTP 404 Not Found',
+        ),
+        isFalse,
+      );
+    });
+
+    test('does not read a 416 inside a hash as HTTP 416', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'http_client_error for /a416b/720p.mp4',
+        ),
+        isTrue,
+      );
+    });
+
+    test('ignores a 4xx-like number when the message has no HTTP context', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorMessage: 'Decoder failed at frame 451',
+        ),
+        isFalse,
+      );
     });
   });
 }

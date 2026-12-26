@@ -36,43 +36,45 @@ Generated code (Riverpod, JSON serialization, Drift, Hive, mocks) is produced by
 
 ## Getting started
 
-Requirements: Flutter `^3.47.0` and the Dart SDK `^3.13.0`. The pinned toolchain version is in `mobile/mise.toml` (Flutter 3.47.9). All Flutter commands run from `mobile/`.
+Use mise to install the app development toolchain pinned in [`mobile/mise.toml`](mobile/mise.toml), currently Flutter 3.50.3 with Dart 3.14.3. Run Flutter commands from `mobile/`.
 
 ```bash
 cd mobile
-flutter pub get
-flutter run -d <device>
+mise trust
+mise install
+mise exec -- flutter pub get
+mise exec -- flutter run -d <device>
 ```
 
 Common alternatives from `mobile/`:
 
-- `./run_dev.sh ios debug`
-- `./run_dev.sh android debug`
-- `./run_dev.sh macos debug`
+- `mise exec -- ./run_dev.sh ios debug`
+- `mise exec -- ./run_dev.sh android debug`
+- `mise exec -- ./run_dev.sh macos debug`
 - `mise run local_android` - Android emulator against the default local stack
 
 If a build fails from generated code or CocoaPods state, use the targeted scripts first (from `mobile/`):
 
-- `./build_ios.sh debug --codegen && ./run_dev.sh ios debug`
-- `./build_ios.sh debug --pod-reset && ./run_dev.sh ios debug`
-- `./build_macos.sh debug --codegen && ./run_dev.sh macos debug`
+- `mise exec -- ./build_ios.sh debug --codegen && mise exec -- ./run_dev.sh ios debug`
+- `mise exec -- ./build_ios.sh debug --pod-reset && mise exec -- ./run_dev.sh ios debug`
+- `mise exec -- ./build_macos.sh debug --codegen && mise exec -- ./run_dev.sh macos debug`
 
-For local cache resets from `mobile/`: `./clear_cache.sh` or `./clear_cache.sh --full`. See `docs/BUILD_SPEED_CHECKLIST.md` for the decision flow.
+For local cache resets from `mobile/`, use `mise exec -- ./clear_cache.sh` or `mise exec -- ./clear_cache.sh --full`. See `docs/BUILD_SPEED_CHECKLIST.md` for the decision flow.
 
 ### Daily development
 
 From `mobile/`:
 
 ```bash
-flutter pub get
-flutter analyze
-flutter test
+mise exec -- flutter pub get
+mise exec -- flutter analyze
+mise exec -- flutter test
 ```
 
 If you touch codegen-backed sources (Riverpod, JSON serialization, Drift, Hive, or mocks):
 
 ```bash
-dart run build_runner build --delete-conflicting-outputs
+mise exec -- dart run build_runner build --delete-conflicting-outputs
 ```
 
 ### Local stack
@@ -92,7 +94,7 @@ registration. See [#7051](https://github.com/divinevideo/divine-mobile/issues/70
 `video_creation_flow` only opens the registration form and does not submit
 sign-up or require the Docker stack.
 
-When running multiple targets with `flutter drive` on a physical iPhone,
+When running multiple targets with `mise exec -- flutter drive` on a physical iPhone,
 verify the test name printed in the log matches the requested target. The
 reporter of #7051 observed an earlier suite's installed binary being reused.
 If that happens, run `rm -rf build/ios/Debug-iphoneos` from `mobile/` before
@@ -123,7 +125,7 @@ Codemagic workflows and their publishing targets:
 
 Additional distribution paths:
 
-- Zapstore — the arm64 release APK, described by `zapstore.yaml` (MPL-2.0). Build store candidates with BETA, promote the tested original beta on GitHub with reviewed notes independently of store rollout, then perform manual Zapstore publication. Do not rebuild Android to trigger Zapstore. The Android workflow's automatic path requires `PUBLISH_TO_GITHUB=YES` and `RELEASE_CHANNEL=PRODUCTION`; beta builds never publish to Zapstore. See the signed command in `AGENTS.md` and [release channels and beta promotion](release-notes/README.md).
+- Zapstore — the arm64 release APK, described by `zapstore.yaml` (MPL-2.0). With `RELEASE_TRAIN_ANDROID=production`, the hourly release train automatically publishes qualifying scheduled Android candidates to GitHub and Zapstore without waiting on Google Play review, and signs qualifying GitHub Latest releases when Zapstore is behind. For manual store candidates built with `RELEASE_CHANNEL=BETA` (which have no retained scheduled APK manifest), promote the tested original beta on GitHub with reviewed notes independently of store rollout, then perform manual Zapstore publication. Do not rebuild Android to trigger Zapstore. The Android workflow's automatic path requires `PUBLISH_TO_GITHUB=YES` and `RELEASE_CHANNEL=PRODUCTION`; beta builds never publish to Zapstore. See `AGENTS.md` and [release channels and beta promotion](release-notes/README.md).
 - Web — the Flutter web build deploys to Cloudflare (`mobile/deploy-web.sh`, `.github/workflows/mobile_web_production_deploy.yml`).
 - Shorebird — over-the-air code-push patches, configured in `mobile/shorebird.yaml`.
 

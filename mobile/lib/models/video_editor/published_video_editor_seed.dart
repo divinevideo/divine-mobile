@@ -14,11 +14,18 @@ import 'package:openvine/utils/npub_hex.dart';
 VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
   // The sound credit line is the publisher's, not part of the caption;
   // the update service puts it back on save.
-  final content = stripSoundCredit(stripInspiredByAttribution(video.content));
-  final title = video.title ?? '';
+  // Measure the same text that VideoMetadataUpdateService writes on save.
+  final content = stripSoundCredit(
+    stripInspiredByAttribution(video.content),
+  ).trim();
+  final title = (video.title ?? '').trim();
   // Older events can carry mixed-case or over-long tags, and caption
   // hashtag extraction compares against normalized ones.
   final tags = HashtagExtractor.normalizeHashtags(video.hashtags).toSet();
+  final contentWarnings = video.contentWarningLabels
+      .map(ContentLabel.fromValue)
+      .whereType<ContentLabel>()
+      .toSet();
 
   return VideoEditorProviderState(
     // Getter falls back to rawTags so the toggle survives a cache round-trip.
@@ -28,15 +35,17 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
     description: content,
     tags: tags,
     publishedTags: tags,
+    publishedVideoId: video.id,
+    publishedVideoUrl: video.videoUrl,
+    publishedHadFlashingLightsWarning: contentWarnings.contains(
+      ContentLabel.flashingLights,
+    ),
     // An event does not say which tags its caption added; a tag the caption
     // names counts as one, so deleting that hashtag still removes it.
     captionTags: tags.intersection(
       captionHashtags(title: title, description: content),
     ),
-    contentWarnings: video.contentWarningLabels
-        .map(ContentLabel.fromValue)
-        .whereType<ContentLabel>()
-        .toSet(),
+    contentWarnings: contentWarnings,
     collaboratorPubkeys: video.collaboratorPubkeys.toSet(),
     inspiredByVideo: video.inspiredByVideo,
     inspiredByNpubs: _inspiredByNpubsFor(video),

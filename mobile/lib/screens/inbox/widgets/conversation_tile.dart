@@ -12,13 +12,17 @@ import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
+import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -111,12 +115,21 @@ class ConversationTile extends ConsumerWidget {
     final isDeleted = ref.watch(profileVanishedProvider(namedPubkey));
     final moderation = named.moderation;
 
+    // A note to yourself is named "Me", not with the viewer's own name.
+    final isNoteToSelf =
+        !conversation.isGroup &&
+        isDmNoteToSelf(
+          peerPubkeys: peers,
+          currentUserPubkey: currentUserPubkey,
+        );
     final peerName = dmPeerDisplayName(
       context,
       pubkeyHex: namedPubkey,
       isVanished: isDeleted,
       moderation: moderation,
-      displayNameOverride: displayNameOverride,
+      displayNameOverride:
+          displayNameOverride ??
+          (isNoteToSelf ? dmPeerLabels(context).noteToSelf : null),
       profile: profileAsync.asData?.value,
       isResolving: isResolving,
     );
@@ -124,10 +137,17 @@ class ConversationTile extends ConsumerWidget {
     // `namedPubkey` alone would hide that anyone else is in it.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: currentUserPubkey,
       isGroup: conversation.isGroup,
       peerName: peerName,
+      otherMemberNames: conversation.isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: peers,
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+            )
+          : const [],
       subject: conversation.subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves
@@ -143,9 +163,7 @@ class ConversationTile extends ConsumerWidget {
 
     // The name above and the artwork here resolve through the same pair of
     // helpers so a row cannot name a peer one way and picture it another.
-    final avatar = dmConversationAvatar(
-      context,
-      isGroup: conversation.isGroup,
+    final avatar = dmPeerAvatar(
       isVanished: isDeleted,
       moderation: moderation,
       pictureUrl: profileAsync.maybeWhen(
@@ -154,8 +172,13 @@ class ConversationTile extends ConsumerWidget {
       ),
     );
 
-    // No "Name: " on a hidden preview: it would name the person hidden.
-    final senderPrefix = previewHidden ? null : _lastSenderPrefix(context, ref);
+    // A rename has no text: the preview says who renamed the group instead.
+    final renamePreview = previewHidden ? null : _renamePreview(context, ref);
+    // No "Name: " on a hidden preview: it would name the person hidden, nor on
+    // a rename, whose sentence names them already.
+    final senderPrefix = previewHidden || renamePreview != null
+        ? null
+        : _lastSenderPrefix(context, ref);
 
     final relativeTime = conversation.lastMessageTimestamp != null
         ? LocalizedTimeFormatter.formatConversationTimestamp(
@@ -176,7 +199,7 @@ class ConversationTile extends ConsumerWidget {
           : context.l10n.inboxConversationTileLabelUnread(accessibilityName),
       // Only advertise the long-press affordance when there is one: the hint
       // is a promise to assistive tech, and rows built without a handler
-      // (the pinned support row) have no action sheet to open.
+      // (a blocked account with no chat) have no action sheet to open.
       onLongPressHint: onLongPress == null
           ? null
           : context.l10n.inboxConversationTileLongPressHint,
@@ -213,13 +236,15 @@ class ConversationTile extends ConsumerWidget {
                   excludeSemantics: true,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: UserAvatar(
-                      imageUrl: avatar.imageUrl,
-                      name: visualDisplayName,
-                      placeholderSeed: namedPubkey,
-                      size: 40,
-                      contentOverride: avatar.contentOverride,
-                    ),
+                    child: conversation.isGroup
+                        ? GroupConversationAvatar(memberPubkeys: peers)
+                        : UserAvatar(
+                            imageUrl: avatar.imageUrl,
+                            name: visualDisplayName,
+                            placeholderSeed: namedPubkey,
+                            size: 40,
+                            contentOverride: avatar.contentOverride,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 20),
@@ -284,6 +309,11 @@ class ConversationTile extends ConsumerWidget {
                                   text: context.l10n.dmHiddenMessageLabel,
                                   isDivineVideoShare: false,
                                 )
+                              : renamePreview != null
+                              ? _PreviewPayload(
+                                  text: renamePreview,
+                                  isDivineVideoShare: false,
+                                )
                               : _previewPayload(
                                   context,
                                   conversation.lastMessageContent!,
@@ -302,6 +332,34 @@ class ConversationTile extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The preview of a group whose last message renamed it, or null.
+  ///
+  /// A rename is a message with no text that carries a name (NIP-17). The
+  /// sentence names what that message named the group, which differs from
+  /// the row's title while the rename is still sending or when it landed
+  /// after a newer one.
+  String? _renamePreview(BuildContext context, WidgetRef ref) {
+    final name = conversation.lastMessageSubject?.trim();
+    final content = conversation.lastMessageContent;
+    if (!conversation.isGroup ||
+        name == null ||
+        name.isEmpty ||
+        content == null ||
+        content.trim().isNotEmpty) {
+      return null;
+    }
+    final sender = conversation.lastMessageSenderPubkey;
+    final isMine = sender != null && pubkeysEqual(sender, currentUserPubkey);
+    return dmGroupRenameText(
+      context.l10n,
+      name: name,
+      isMine: isMine,
+      senderName: isMine || sender == null || sender.isEmpty
+          ? null
+          : watchDmPeerName(context, ref, sender).name,
     );
   }
 
@@ -344,6 +402,22 @@ _PreviewPayload _previewPayload(
   if (CollaboratorInviteService.hasInvitePlaintextSuffix(rawContent)) {
     return _PreviewPayload(
       text: context.l10n.inboxConversationCollabInvitePreview,
+      isDivineVideoShare: false,
+    );
+  }
+  if (DmSticker.isShortcode(rawContent)) {
+    return _PreviewPayload(
+      text: context.l10n.dmSticker,
+      isDivineVideoShare: false,
+    );
+  }
+
+  // A file message has no words of its own: its stored preview names the
+  // kind of file, and the words are written here.
+  final filePreview = DmFilePreview.fromStoredPreview(rawContent);
+  if (filePreview != null) {
+    return _PreviewPayload(
+      text: dmFilePreviewText(context.l10n, filePreview),
       isDivineVideoShare: false,
     );
   }

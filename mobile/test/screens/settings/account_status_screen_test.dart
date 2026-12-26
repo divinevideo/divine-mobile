@@ -13,6 +13,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/repositories/account_enforcement_repository.dart';
 import 'package:openvine/screens/settings/account_status_screen.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -272,12 +273,15 @@ void main() {
         );
 
         expect(find.text(l10n.accountStatusAgeClosureHeading), findsOneWidget);
-        expect(find.text(l10n.accountStatusAgeClosureBody), findsOneWidget);
+        expect(
+          find.text(l10n.accountStatusAgeClosureAgeRuleBody),
+          findsOneWidget,
+        );
         expect(find.text(l10n.accountStatusBannedHeading), findsNothing);
       });
 
       // A kid should not be told the account "still belongs to you" or sent
-      // to move it elsewhere: the way back is Greenlight, not portability.
+      // to move it elsewhere: the way back is a family account or turning 16.
       testWidgets('drops the keys and move-account paths', (tester) async {
         await _pumpWith(
           tester,
@@ -301,20 +305,18 @@ void main() {
           category: AccountEnforcementCategory.ageReview,
         );
 
-        expect(
-          find.text(l10n.accountStatusAgeClosureMistakeHeading),
-          findsOneWidget,
-        );
+        // One heading: the closure's own dispute section, not a second,
+        // generic appeal section beside it.
+        expect(find.text(l10n.accountAppealHeading), findsOneWidget);
         expect(
           find.text(l10n.accountStatusAgeClosureMistakeBody),
           findsOneWidget,
         );
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
-        expect(find.text(l10n.accountStatusAppealHeading), findsNothing);
-        expect(find.text(l10n.accountStatusAppealBody), findsNothing);
+        expect(find.text(l10n.accountAppealBody), findsNothing);
       });
 
-      testWidgets('Greenlight opens the 13-15 section of the kids page', (
+      testWidgets('points the way back at the kids policy, not Greenlight', (
         tester,
       ) async {
         final originalPlatform = UrlLauncherPlatform.instance;
@@ -328,13 +330,13 @@ void main() {
           category: AccountEnforcementCategory.ageReview,
         );
         expect(
-          find.text(l10n.accountStatusAgeClosureRejoinBody),
+          find.text(l10n.accountStatusAgeClosureFamilyBody),
           findsOneWidget,
         );
-        await tester.tap(find.text(l10n.accountStatusAgeClosureGreenlightCta));
+        await tester.tap(find.text(l10n.minorAccountReviewKidsPolicyCta));
         await tester.pumpAndSettle();
 
-        expect(launcher.launched.single.url, AppConstants.kidsGreenlightUrl);
+        expect(launcher.launched.single.url, AppConstants.kidsPolicyUrl);
       });
 
       // A rejected like or upload opens the screen with publish evidence while
@@ -342,9 +344,7 @@ void main() {
       // ban, so the reload must not swap in the generic paths a closure drops.
       testWidgets(
         'keeps the closure while a publish-confirmed screen reloads',
-        (
-          tester,
-        ) async {
+        (tester) async {
           final reload = Completer<AccountEnforcementStatus>();
           var fetches = 0;
           final container = ProviderContainer(
@@ -352,7 +352,11 @@ void main() {
               activeEnforcementPubkeyProvider.overrideWithValue(_pubkey),
               accountEnforcementStatusProvider.overrideWith((ref) {
                 fetches++;
-                return fetches == 1 ? Future.value(_closure) : reload.future;
+                if (fetches != 1) return reload.future;
+                ref
+                    .read(accountRestrictionMemoryProvider)
+                    .record(_pubkey, _closure);
+                return Future.value(_closure);
               }),
             ],
           );
@@ -394,9 +398,7 @@ void main() {
       // screen opens with nothing cached and only the session's memory.
       testWidgets(
         'explains a closure confirmed earlier while the status loads',
-        (
-          tester,
-        ) async {
+        (tester) async {
           final load = Completer<AccountEnforcementStatus>();
           tester.view.physicalSize = const Size(1080, 2600);
           tester.view.devicePixelRatio = 1.0;
@@ -440,6 +442,23 @@ void main() {
 
       expect(find.text(l10n.supportContactSupport), findsOneWidget);
     });
+
+    // #8248: the restricted-minor review screen states the same reconsideration
+    // posture, so both screens read one shared heading and body.
+    for (final kind in [
+      AccountEnforcementKind.suspended,
+      AccountEnforcementKind.banned,
+      AccountEnforcementKind.unknownRestriction,
+    ]) {
+      testWidgets('the shared appeal copy shows when ${kind.name}', (
+        tester,
+      ) async {
+        await _pumpWith(tester, kind);
+
+        expect(find.text(l10n.accountAppealHeading), findsOneWidget);
+        expect(find.text(l10n.accountAppealBody), findsOneWidget);
+      });
+    }
 
     testWidgets('an unrestricted account is greeted, not reported to', (
       tester,
@@ -789,9 +808,13 @@ void main() {
           accountEnforcementStatusProvider.overrideWith((ref) async {
             call++;
             if (call == 1) {
-              return const AccountEnforcementStatus(
+              const status = AccountEnforcementStatus(
                 kind: AccountEnforcementKind.suspended,
               );
+              ref
+                  .read(accountRestrictionMemoryProvider)
+                  .record(_pubkey, status);
+              return status;
             }
             throw const AccountStatusUnavailable();
           }),
@@ -836,10 +859,10 @@ void main() {
           accountEnforcementStatusProvider.overrideWith((ref) async {
             call++;
             if (call == 1) {
-              return const AccountEnforcementStatus(
-                kind: AccountEnforcementKind.banned,
-                category: AccountEnforcementCategory.ageReview,
-              );
+              ref
+                  .read(accountRestrictionMemoryProvider)
+                  .record(_pubkey, _closure);
+              return _closure;
             }
             throw const AccountStatusUnavailable();
           }),
@@ -918,5 +941,40 @@ void main() {
       expect(find.text(l10n.accountStatusAllClearHeading), findsOneWidget);
       expect(find.text(l10n.accountStatusRetry), findsNothing);
     });
+
+    testWidgets(
+      'offers retry in data state when a wallet receive-endpoint retraction '
+      'is pending',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              activeEnforcementPubkeyProvider.overrideWithValue(_pubkey),
+              accountEnforcementStatusProvider.overrideWith(
+                (ref) async => const AccountEnforcementStatus(
+                  kind: AccountEnforcementKind.noRestrictionReported,
+                ),
+              ),
+              walletReceiveEndpointRetractionPendingProvider.overrideWithValue(
+                true,
+              ),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: AccountStatusScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.accountStatusAllClearHeading), findsOneWidget);
+        expect(find.text(l10n.accountStatusRetry), findsOneWidget);
+      },
+    );
   });
 }

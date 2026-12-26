@@ -124,8 +124,7 @@ Future<void> editClipMotion(BuildContext context, String clipId) async {
     // The tool audition uses unblended, full clip bodies. The main timeline
     // omits the loop transition's consumed head; return to its display axis.
     final wrap = LoopWrapDisplay.fromClips(clips);
-    final displayPosition =
-        mainBloc.state.currentPosition - wrap.consumedPerSide;
+    final displayPosition = mainBloc.state.currentPosition - wrap.headConsumed;
     mainBloc
       ..add(const VideoEditorAuditionEnded(owner: _auditionOwner))
       ..add(const VideoEditorClipMotionEditingChanged(isEditing: false))

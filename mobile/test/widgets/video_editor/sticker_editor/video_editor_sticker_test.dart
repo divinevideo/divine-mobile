@@ -1,15 +1,23 @@
 // ABOUTME: Widget tests for VideoEditorSticker: bundled raster stickers, the
 // ABOUTME: legacy SVGs older drafts still name, and network stickers.
 
+import 'dart:io';
+
 import 'package:divine_ui/divine_ui.dart' show DivineIcon;
 import 'package:flutter/rendering.dart' show RenderImage;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
+
+import '../../../helpers/animated_sticker_fixture.dart';
 
 void main() {
   group(VideoEditorSticker, () {
@@ -193,5 +201,125 @@ void main() {
         expect(find.byType(LayoutBuilder), findsNothing);
       },
     );
+
+    group('animated stickers', () {
+      tearDown(stopServingAnimatedStickers);
+
+      Matcher animationAt(String url) => isA<MediaCacheImageProvider>().having(
+        (image) => image.url,
+        'url',
+        url,
+      );
+
+      Iterable<ImageProvider> shownImages(WidgetTester tester) => tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image);
+
+      testWidgets('keeps the full-size one once it is on the canvas, and '
+          'shows the light one until then', (tester) async {
+        final directory = Directory.systemTemp.createTempSync('sticker');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final documents = serveAnimatedStickers(directory: directory);
+        final stickers = AnimatedStickersCubit();
+        addTearDown(stickers.close);
+
+        await tester.pumpWidget(
+          BlocProvider.value(
+            value: stickers,
+            child: buildTestWidget(
+              sticker: animatedTestSticker,
+              enableLimitCacheSize: false,
+            ),
+          ),
+        );
+        expect(shownImages(tester), [
+          animationAt(animatedTestStickerPreviewUrl),
+          const AssetImage('assets/divine_stickers/heart.webp'),
+        ]);
+
+        // The file is real, so it arrives outside the test's own clock.
+        for (var i = 0; i < 100 && stickers.state.keptPaths.isEmpty; i++) {
+          await tester.runAsync(pumpEventQueue);
+          await tester.pump();
+        }
+        await tester.pump();
+        expect(
+          shownImages(tester).first,
+          FileImage(File('${documents.path}/animated_sticker_heart.webp')),
+        );
+      });
+
+      testWidgets('downloads no full-size one outside the editor', (
+        tester,
+      ) async {
+        serveAnimatedStickers();
+        await tester.pumpWidget(
+          buildTestWidget(
+            sticker: animatedTestSticker,
+            enableLimitCacheSize: false,
+          ),
+        );
+
+        expect(shownImages(tester), [
+          animationAt(animatedTestStickerPreviewUrl),
+          const AssetImage('assets/divine_stickers/heart.webp'),
+        ]);
+      });
+
+      testWidgets('never downloads the full-size one for the picker', (
+        tester,
+      ) async {
+        serveAnimatedStickers();
+        await tester.pumpWidget(buildTestWidget(sticker: animatedTestSticker));
+
+        expect(shownImages(tester), [
+          animationAt(animatedTestStickerPreviewUrl),
+          isA<ResizeImage>(),
+        ]);
+      });
+
+      testWidgets("keeps the animation's proportions while it loads", (
+        tester,
+      ) async {
+        serveAnimatedStickers();
+        await tester.pumpWidget(
+          Center(
+            child: FittedBox(
+              child: Localizations(
+                locale: const Locale('en'),
+                delegates: const [DefaultWidgetsLocalizations.delegate],
+                child: const VideoEditorSticker(
+                  sticker: animatedTestSticker,
+                  enableLimitCacheSize: false,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Otherwise a layer on the canvas would change size once it loads.
+        expect(
+          tester.getSize(find.byType(VideoEditorSticker)),
+          const Size(512, 256),
+        );
+      });
+
+      testWidgets('shows only the still image in a build that does not know '
+          'where to download the moving one', (tester) async {
+        debugAnimatedStickersUrl = '';
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            sticker: animatedTestSticker,
+            enableLimitCacheSize: false,
+          ),
+        );
+
+        expect(
+          tester.widget<Image>(find.byType(Image)).image,
+          const AssetImage('assets/divine_stickers/heart.webp'),
+        );
+      });
+    });
   });
 }

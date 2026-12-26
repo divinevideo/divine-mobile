@@ -11,11 +11,16 @@ import 'package:http/http.dart' as http;
 /// from all feeds. Without this confirmation the app would eagerly delete
 /// valid videos when the player hit a one-off load error.
 class MediaAvailabilityChecker {
-  /// Creates a checker with an optional injected HTTP [client] for tests.
-  const MediaAvailabilityChecker({http.Client? client})
-    : _injectedClient = client;
+  /// Creates a checker with an optional injected HTTP [client] and request
+  /// [timeout] for tests.
+  const MediaAvailabilityChecker({
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 8),
+  }) : _injectedClient = client,
+       _timeout = timeout;
 
   final http.Client? _injectedClient;
+  final Duration _timeout;
 
   /// Positive, short-lived availability evidence. A missing response, access
   /// challenge, redirect, or error remains unknown and cannot grant playback.
@@ -25,10 +30,8 @@ class MediaAvailabilityChecker {
     try {
       final request = http.Request('HEAD', Uri.parse(videoUrl))
         ..followRedirects = false;
-      final response = await client
-          .send(request)
-          .timeout(const Duration(seconds: 8));
-      await response.stream.drain<void>().timeout(const Duration(seconds: 8));
+      final response = await client.send(request).timeout(_timeout);
+      await response.stream.drain<void>().timeout(_timeout);
       return response.statusCode >= 200 && response.statusCode < 300;
     } on Exception {
       return false;
@@ -65,7 +68,7 @@ class MediaAvailabilityChecker {
     if (videoUrl.isEmpty) return false;
     final client = _injectedClient ?? http.Client();
     try {
-      final response = await client.head(Uri.parse(videoUrl));
+      final response = await client.head(Uri.parse(videoUrl)).timeout(_timeout);
       return response.statusCode == 404;
     } on Exception {
       return false;

@@ -160,13 +160,29 @@ void main() {
   });
 
   group('resolvePinnedApiBaseUrlFromRelays', () {
-    test('resolves relay.divine.video to its HTTP base for notifications', () {
+    for (final relays in [
+      <String>[],
+      ['wss://relay.divine.video'],
+      ['wss://relay.example.invalid'],
+    ]) {
+      test('pins production notification requests to the API with $relays', () {
+        expect(
+          resolvePinnedApiBaseUrlFromRelays(
+            configuredRelays: relays,
+            fallbackBaseUrl: 'https://relay.divine.video',
+          ),
+          'https://api.divine.video',
+        );
+      });
+    }
+
+    test('routes the pinned production relay through the API', () {
       expect(
         resolvePinnedApiBaseUrlFromRelays(
           configuredRelays: const ['wss://relay.divine.video'],
-          fallbackBaseUrl: 'https://fallback.example.com',
+          fallbackBaseUrl: 'https://fallback.example.invalid',
         ),
-        'https://relay.divine.video',
+        'https://api.divine.video',
       );
     });
 

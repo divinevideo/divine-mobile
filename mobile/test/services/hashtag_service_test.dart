@@ -210,5 +210,52 @@ void main() {
         ),
       ).called(1);
     });
+    test('a refresh forces a new request for that hashtag alone', () async {
+      final source = _VideoSource();
+      Future<void> forced() => source.subscribeToVideoFeed(
+        subscriptionType: SubscriptionType.hashtag,
+        hashtags: ['hello'],
+        limit: 50,
+        replace: false,
+        force: true,
+      );
+      when(forced).thenAnswer((_) async {});
+      final service = HashtagService(source);
+      addTearDown(service.dispose);
+
+      await service.subscribeToHashtagVideos(['hello'], refresh: true);
+
+      verify(forced).called(1);
+    });
+    test('ends a hashtag request only when its last viewer leaves', () {
+      final source = _VideoSource();
+      final service = HashtagService(source);
+      addTearDown(service.dispose);
+      final first = Object();
+      final second = Object();
+      service
+        ..addViewer('cats', first)
+        ..addViewer('cats', first)
+        ..addViewer('cats', second)
+        ..addViewer('dogs', second)
+        ..removeViewer('cats', second);
+      verifyNever(() => source.unsubscribeFromHashtagVideos(any()));
+
+      service.removeViewer('cats', first);
+
+      verify(() => source.unsubscribeFromHashtagVideos('cats')).called(1);
+      verifyNever(() => source.unsubscribeFromHashtagVideos('dogs'));
+    });
+    test('ignores a viewer that never opened the hashtag', () {
+      final source = _VideoSource();
+      final service = HashtagService(source);
+      addTearDown(service.dispose);
+      service
+        ..addViewer('cats', Object())
+        ..removeViewer('cats', Object())
+        ..removeViewer('dogs', Object());
+
+      verifyNever(() => source.unsubscribeFromHashtagVideos(any()));
+    });
   });
 }

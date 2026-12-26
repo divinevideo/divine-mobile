@@ -4,9 +4,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide AspectRatio;
@@ -18,6 +16,7 @@ import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
@@ -100,8 +99,8 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
   final int loadMoreThreshold;
 
   /// Slivers rendered above the grid inside its scroll view, so they scroll
-  /// away with the content (e.g. a list detail hero header). Also rendered
-  /// above the empty state so the header survives an empty list.
+  /// away with the content (e.g. a list detail hero header). They stay mounted
+  /// while the grid is empty or waiting for the broken-video filter.
   final List<Widget> headerSlivers;
 
   /// When non-null the grid is in selection mode: every tile shows a
@@ -176,56 +175,64 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
 
   /// Pubkey of the signed-in viewer, or `null` when signed out.
   ///
-  /// `NostrClient.publicKey` is a plain cache read that starts empty and is not
-  /// re-refreshed on a miss (#6813), so it cannot be the only source: an owner
-  /// would silently lose the edit/delete affordance whenever the cache is cold.
-  /// [AuthService.currentPublicKeyHex] resolves from the identity, key
-  /// container or profile and is populated far earlier, so it leads and the
-  /// client cache is the fallback — matching `video_providers.dart` and
-  /// `ProfileVideosGrid`.
+  /// From the Nostr session, which knows the account as soon as its identity
+  /// is: `NostrClient.publicKey` is `''` until the client's key refresh and
+  /// notifies nobody when it fills (#6813, #8321), so an owner would lose the
+  /// edit/delete affordance whenever that cache is cold.
   String? _resolveViewerPubkey() {
-    final authService = ref.read(authServiceProvider);
-    // Sign-out queues the client replacement, so the outgoing client can still
-    // hand back its cached key on a rebuild. Neither identity source is
-    // trustworthy until the session itself says it is authenticated.
-    //
     // Read as a bool rather than comparing against `AuthState.authenticated`:
     // naming the enum would mean importing `services/auth_service.dart` into
     // the UI layer, which `check_ui_service_boundary.sh` forbids.
     // `AuthService.isAuthenticated` is defined as exactly that comparison.
-    if (!authService.isAuthenticated) return null;
-
-    final fromAuthService = authService.currentPublicKeyHex;
-    if (fromAuthService != null && fromAuthService.isNotEmpty) {
-      return fromAuthService;
-    }
-    final cached = ref.read(nostrServiceProvider).publicKey;
-    return cached.isEmpty ? null : cached;
+    if (!ref.read(authServiceProvider).isAuthenticated) return null;
+    return ref.read(nostrSessionProvider).signedInPubkey;
   }
 
   @override
   Widget build(BuildContext context) {
-    // Identity gating for UI, so auth state remains the rebuild trigger.
+    // Identity gating for UI: auth state and the session's account are the
+    // rebuild triggers.
     ref.watch(currentAuthStateProvider);
+    ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey));
     return VideoGridFilter(
       videos: widget.videos,
-      builder: (context, videos) =>
-          _buildGrid(context, videos, _resolveViewerPubkey()),
+      builder: (context, videos) => _buildGrid(
+        context,
+        videos,
+        _resolveViewerPubkey(),
+        emptyBuilder: widget.emptyBuilder,
+      ),
+      loadingBuilder: widget.headerSlivers.isEmpty
+          ? null
+          : (context) => _buildGrid(
+              context,
+              const [],
+              null,
+              emptyBuilder: widget.videos.isEmpty && widget.emptyBuilder != null
+                  ? widget.emptyBuilder
+                  : () => const _VideoGridFilterLoadingIndicator(),
+            ),
     );
   }
 
   Widget _buildGrid(
     BuildContext context,
     List<VideoEvent> videosToShow,
-    String? viewerPubkey,
-  ) {
-    if (videosToShow.isEmpty && widget.emptyBuilder != null) {
-      return _buildEmptyState(context);
+    String? viewerPubkey, {
+    required Widget Function()? emptyBuilder,
+  }) {
+    final placeholderBuilder = videosToShow.isEmpty ? emptyBuilder : null;
+    if (placeholderBuilder != null &&
+        widget.onRefresh == null &&
+        widget.headerSlivers.isEmpty) {
+      return _withPanelBackground(placeholderBuilder());
     }
 
     // Starts the subscribed-list cache, which fetches subscribed lists'
     // videos into VideoEventService. The grid never reads its value.
-    ref.watch(subscribedListVideoCacheProvider);
+    if (placeholderBuilder == null) {
+      ref.watch(subscribedListVideoCacheProvider);
+    }
 
     final screenSize = MediaQuery.sizeOf(context);
     final layout = context.adaptiveLayout;
@@ -242,17 +249,19 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
             ? const EdgeInsets.all(4)
             : const EdgeInsets.all(12));
 
+    // Keep one LayoutBuilder -> CustomScrollView tree across empty and
+    // non-empty states so headerSlivers (e.g. an inline editor with focus)
+    // keep their Element and State when videos arrive or clear.
     // The tiles need the column count to round the first row, so it is read
     // from the grid's width here rather than counted during layout. A box
     // builder does not run again while the grid scrolls.
     final scrollView = LayoutBuilder(
       builder: (context, constraints) {
-        // 2 columns on a phone and 3 on a tablet; with the large-screen
-        // layouts on, a column more at each breakpoint the grid crosses.
+        // 2 columns on a phone, and a column more at each breakpoint the grid
+        // crosses.
         final responsiveCrossAxisCount = layout.gridColumns(
           compact: widget.crossAxisCount,
           width: constraints.maxWidth - gridPadding.horizontal,
-          largeColumnsWithoutFlag: 3,
         );
         // Masonry fills the shortest column start to end, so the first
         // [responsiveCrossAxisCount] items are the top row in column order.
@@ -293,7 +302,7 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
         }
 
         final gridSliver = widget.useMasonryLayout
-            ? SliverMasonryGrid.count(
+            ? SafeSliverMasonryGrid.count(
                 crossAxisCount: responsiveCrossAxisCount,
                 mainAxisSpacing: 4,
                 crossAxisSpacing: 4,
@@ -317,7 +326,13 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             ...widget.headerSlivers,
-            if (widget.backgroundColor case final panelColor?) ...[
+            if (placeholderBuilder != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                fillOverscroll: widget.backgroundColor != null,
+                child: _withPanelBackground(placeholderBuilder()),
+              )
+            else if (widget.backgroundColor case final panelColor?) ...[
               DecoratedSliver(
                 decoration: _panelDecoration(panelColor),
                 sliver: SliverPadding(padding: gridPadding, sliver: gridSliver),
@@ -358,35 +373,14 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
         : BorderRadius.vertical(top: Radius.circular(widget.topOuterRadius!)),
   );
 
-  Widget _buildEmptyState(BuildContext context) {
-    final bareEmptyState = widget.emptyBuilder!();
+  Widget _withPanelBackground(Widget child) {
     final panelColor = widget.backgroundColor;
-    final emptyState = panelColor == null
-        ? bareEmptyState
+    return panelColor == null
+        ? child
         : DecoratedBox(
             decoration: _panelDecoration(panelColor),
-            child: bareEmptyState,
+            child: child,
           );
-
-    // Nothing to scroll for: no header above and no pull-to-refresh.
-    if (widget.onRefresh == null && widget.headerSlivers.isEmpty) {
-      return emptyState;
-    }
-
-    final scrollView = CustomScrollView(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        ...widget.headerSlivers,
-        SliverFillRemaining(
-          hasScrollBody: false,
-          fillOverscroll: panelColor != null,
-          child: emptyState,
-        ),
-      ],
-    );
-
-    return _wrapWithRefreshIndicator(context, scrollView);
   }
 
   Widget _wrapWithRefreshIndicator(BuildContext context, Widget child) {
@@ -752,15 +746,22 @@ class VideoGridFilter extends ConsumerWidget {
       .when(
         loading: () =>
             loadingBuilder?.call(context) ??
-            Center(
-              child: DivineCircularProgressIndicator(
-                color: context.vineColors.accentPositive,
-              ),
-            ),
+            const _VideoGridFilterLoadingIndicator(),
         error: (_, _) => builder(context, videos),
         data: (tracker) => builder(
           context,
           videos.where((video) => !tracker.isVideoBroken(video.id)).toList(),
         ),
       );
+}
+
+class _VideoGridFilterLoadingIndicator extends StatelessWidget {
+  const _VideoGridFilterLoadingIndicator();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: DivineCircularProgressIndicator(
+      color: context.vineColors.accentPositive,
+    ),
+  );
 }

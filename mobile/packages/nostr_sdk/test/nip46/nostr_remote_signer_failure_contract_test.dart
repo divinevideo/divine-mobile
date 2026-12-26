@@ -11,7 +11,6 @@ import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_request.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_signer.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_signer_info.dart';
-import 'package:nostr_sdk/relay/client_connected.dart';
 import 'package:nostr_sdk/relay/relay_base.dart';
 import 'package:nostr_sdk/relay/relay_mode.dart';
 import 'package:nostr_sdk/relay/relay_status.dart';
@@ -19,27 +18,7 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:test/test.dart';
 
-class _RecordingRelay extends RelayBase {
-  _RecordingRelay()
-    : super(
-        'wss://relay.example.com',
-        RelayStatus('wss://relay.example.com')
-          ..connected = ClientConnected.connected,
-      );
-
-  final request = Completer<Event>();
-
-  @override
-  Future<bool> send(
-    List<dynamic> message, {
-    bool queueIfFailed = true,
-    bool skipReconnect = false,
-    DateTime? deadline,
-  }) async {
-    request.complete(Event.fromJson(message[1] as Map<String, dynamic>));
-    return true;
-  }
-}
+import '../support/test_relay_server.dart';
 
 void main() {
   group('NostrRemoteSigner failure contract (#8713)', () {
@@ -100,11 +79,19 @@ void main() {
       });
 
       test('carrying only an error refuses the request', () async {
-        final relay = _RecordingRelay();
-        signer.relays.add(relay);
+        final server = await TestRelayServer.start();
+        addTearDown(() async {
+          signer.close();
+          await server.close();
+        });
+        final outbound = Completer<Event>();
+        server.onEvent = (_, event) => outbound.complete(Event.fromJson(event));
+        signer.info.relays = [server.url];
+        await signer.connect(sendConnectRequest: false);
+
         final request = signer.nip44Decrypt(clientPub, 'ciphertext');
         request.ignore();
-        final sent = await relay.request.future;
+        final sent = await outbound.future.timeout(const Duration(seconds: 3));
         final rpc = await NostrRemoteRequest.decrypt(
           sent.content,
           LocalNostrSigner(bunkerPriv),
@@ -115,9 +102,7 @@ void main() {
           'error': 'invalid payload length: 7',
         });
 
-        await signer.onMessage(relay, ['EVENT', 'sub', reply.toJson()]);
-
-        expect(signer.callbacks, isEmpty);
+        expect(server.deliverToSubscribers(reply.toJson()), 1);
         await expectLater(
           request,
           throwsA(
@@ -126,6 +111,7 @@ void main() {
                 .having((e) => e.reason, 'reason', 'invalid payload length: 7'),
           ),
         );
+        expect(signer.callbacks, isEmpty);
       });
 
       test(

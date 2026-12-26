@@ -246,6 +246,107 @@ void main() {
     });
 
     group('interactions', () {
+      group('at the end of the list', () {
+        late StreamController<ProfileCollabVideosState> states;
+
+        setUp(() {
+          states = StreamController<ProfileCollabVideosState>();
+          addTearDown(states.close);
+          whenListen(
+            mockBloc,
+            states.stream,
+            initialState: ProfileCollabVideosState(
+              status: ProfileCollabVideosStatus.success,
+              videos: _createTestVideos(count: 1),
+              isLoadingMore: true,
+              nextOffset: 36,
+            ),
+          );
+        });
+
+        testWidgets('asks for the next page once one arrived', (tester) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCollabVideosState(
+              status: ProfileCollabVideosStatus.success,
+              videos: _createTestVideos(),
+              nextOffset: 72,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for the next page once a refresh is done', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+          ProfileCollabVideosState settled({required bool isRefreshing}) =>
+              ProfileCollabVideosState(
+                status: ProfileCollabVideosStatus.success,
+                videos: _createTestVideos(count: 1),
+                isRefreshing: isRefreshing,
+                nextOffset: 36,
+              );
+
+          states.add(settled(isRefreshing: true));
+          await tester.pump();
+          verifyNever(
+            () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+          );
+          states.add(settled(isRefreshing: false));
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for nothing after a page that failed', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCollabVideosState(
+              status: ProfileCollabVideosStatus.success,
+              videos: _createTestVideos(count: 1),
+              nextOffset: 36,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+          verifyNever(
+            () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+          );
+        });
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCollabVideosState(
+            status: ProfileCollabVideosStatus.success,
+            videos: _createTestVideos(count: 1),
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        verify(
+          () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('dispatches load more when scrolled near bottom', (
         tester,
       ) async {

@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:badge_repository/src/badge_account_state_closed_exception.dart';
+import 'package:badge_repository/src/badge_account_unavailable_exception.dart';
 import 'package:badge_repository/src/badge_coordinate.dart';
+import 'package:badge_repository/src/badge_definition_draft.dart';
 import 'package:badge_repository/src/badge_dismissal_sync.dart';
 import 'package:badge_repository/src/badge_read_incomplete_exception.dart';
+import 'package:badge_repository/src/badge_write_refused_exception.dart';
 import 'package:badge_repository/src/indexed_badge_discovery.dart';
 import 'package:badge_repository/src/nip58_badge_models.dart';
 import 'package:badge_repository/src/nip58_badge_parser.dart';
+import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -31,6 +36,16 @@ typedef BadgeHiddenPubkeyReader = bool Function(String pubkey);
 const int _claimantCandidateEventLimit = 1000;
 const int _claimantProfileAuthorChunkSize = 100;
 const int _profileBadgeEventsPerAuthorLimit = 10;
+const int _detailRecipientCheckLimit = 50;
+
+/// Badges asked about in one read when filling in a profile's badges.
+const int _profileBadgeReadChunkSize = 100;
+
+/// Leaves room for definitions that match a chunk without being in it.
+const int _profileBadgeReadLimit = 500;
+
+/// Reads the events one filter matches, from the relays or from this device.
+typedef _BadgeEventReader = Future<List<Event>> Function(Filter filter);
 
 final _badgeSignaturePattern = RegExp(r'^[0-9a-fA-F]{128}$');
 
@@ -67,46 +82,13 @@ class BadgeDashboardData {
   final List<BadgeAwardViewData> hidden;
 }
 
-/// The fields of a badge definition the current user is about to publish.
-///
-/// Creating and editing use the same shape: [identifier] is the `d` tag, so
-/// reusing an existing identifier replaces that badge rather than adding one.
-class BadgeDefinitionDraft {
-  /// Creates a draft definition.
-  const BadgeDefinitionDraft({
-    required this.identifier,
-    required this.name,
-    required this.imageUrl,
-    this.description = '',
-    this.thumbnailUrl = '',
-  });
-
-  /// The `d` tag; stable across edits.
-  final String identifier;
-
-  /// Display name shown on the badge.
-  final String name;
-
-  /// Free-text description of what the badge means.
-  final String description;
-
-  /// Badge artwork URL, typically a Blossom blob. Required.
-  final String imageUrl;
-
-  /// Optional separate thumbnail URL.
-  ///
-  /// The mobile editor does not offer a separate thumbnail, but carries the
-  /// existing one through an edit so a badge created on the web keeps it.
-  final String thumbnailUrl;
-}
-
 /// A badge definition authored by the current user, with award totals.
 class CreatedBadgeViewData {
   /// Creates created-badge view data.
   const CreatedBadgeViewData({
     required this.definition,
     this.awardCount = 0,
-    this.recipientCount = 0,
+    this.recipientPubkeys = const {},
   });
 
   final Nip58BadgeDefinition definition;
@@ -114,8 +96,14 @@ class CreatedBadgeViewData {
   /// Number of award events published for this badge.
   final int awardCount;
 
+  /// Distinct pubkeys this badge was awarded to.
+  ///
+  /// Lets a surface that awards one person tell whether they already hold
+  /// it, without a second relay read.
+  final Set<String> recipientPubkeys;
+
   /// Number of distinct pubkeys awarded this badge.
-  final int recipientCount;
+  int get recipientCount => recipientPubkeys.length;
 
   String get coordinate => definition.coordinate;
 
@@ -159,8 +147,8 @@ class BadgeRecipientViewData {
   /// coordinate.
   ///
   /// Null when acceptance was not resolved for this recipient, which happens
-  /// past the recipient-check limit. Everyone awarded the badge is still
-  /// listed; only the status is unknown.
+  /// past the recipient-check limit. The recipient stays in the list; only the
+  /// status is unknown.
   final bool? isAccepted;
 }
 
@@ -180,6 +168,8 @@ class BadgeDetailData {
   /// Null when no definition event for [coordinate] could be found.
   final Nip58BadgeDefinition? definition;
 
+  /// The awarded recipients when the viewer is the issuer. Otherwise at most
+  /// the viewer's own entry, and empty for guests.
   final List<BadgeRecipientViewData> recipients;
 
   /// Whether the current user issued this badge and may award or edit it.
@@ -189,28 +179,50 @@ class BadgeDetailData {
   final BadgeAwardViewData? viewerAward;
 }
 
+/// What Funnelcake's index says about a badge, shown until its signed events
+/// arrive from the relays.
+class IndexedProfileBadge {
+  IndexedProfileBadge({
+    required this.issuerPubkey,
+    String? name,
+    String? description,
+    this.imageUrl,
+  }) : name = sanitizeUtf16OrNull(name),
+       description = sanitizeUtf16OrNull(description);
+
+  final String issuerPubkey;
+  final String? name;
+  final String? description;
+  final String? imageUrl;
+}
+
 class ProfileBadgeViewData {
   const ProfileBadgeViewData({
     required this.badge,
     this.definition,
     this.award,
+    this.indexed,
   });
 
   final Nip58ProfileBadgeRef badge;
   final Nip58BadgeDefinition? definition;
   final Nip58BadgeAward? award;
 
+  /// Fills in for a [definition] or an [award] that has not been read.
+  final IndexedProfileBadge? indexed;
+
   String get awardEventId => badge.awardEventId;
   String get definitionCoordinate => badge.definitionCoordinate;
   String get displayName =>
-      definition?.name ?? _definitionNameFromCoordinate(definitionCoordinate);
-  String? get description => definition?.description;
+      definition?.name ??
+      indexed?.name ??
+      _definitionNameFromCoordinate(definitionCoordinate);
+  String? get description => definition?.description ?? indexed?.description;
   String? get imageUrl =>
       definition?.imageUrl ??
-      (definition?.thumbnails.isNotEmpty == true
-          ? definition!.thumbnails.first
-          : null);
-  String? get issuerPubkey => award?.event.pubkey;
+      definition?.thumbnails.firstOrNull ??
+      indexed?.imageUrl;
+  String? get issuerPubkey => award?.event.pubkey ?? indexed?.issuerPubkey;
   List<String> get recipientPubkeys => award?.recipientPubkeys ?? const [];
   List<String> get uniqueRecipientPubkeys {
     final seen = <String>{};
@@ -354,22 +366,6 @@ class BadgeSigningException implements Exception {
   String toString() => 'BadgeSigningException: $message';
 }
 
-/// A profile badge edit that was refused rather than published, because the
-/// list it would replace could not be trusted to be current.
-///
-/// Thrown when the relays cannot confirm the latest list, when the signed-in
-/// account changes during the edit, or when the replacement would have to be
-/// stamped past the clock window. These are expected network and session
-/// conditions, not programming errors.
-class ProfileBadgesWriteRefusedException implements Exception {
-  const ProfileBadgesWriteRefusedException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'ProfileBadgesWriteRefusedException: $message';
-}
-
 class BadgeRepository {
   /// Creates a badge repository. [sessionChanges] ends any cached subscription
   /// absence proof, including a sign-out/sign-in to the same account.
@@ -420,18 +416,21 @@ class BadgeRepository {
   final BadgeEventSigner _signEvent;
   final BadgeDismissalSync _dismissalSync;
   Future<void>? _profileBadgeWriteTail;
-  final _profileBadgeAttemptedAt = <String, int>{};
 
-  /// How far past this device's clock a profile badge list may be stamped.
+  /// The latest `created_at` tried for each replaceable event written here:
+  /// the owner for a profile badge list, the coordinate for a definition.
+  final _attemptedAt = <String, int>{};
+
+  /// How far past this device's clock a replacement may be stamped.
   ///
   /// The same pool-wide margin as `BookmarksRepository.maxPublishFutureSkew`:
   /// Divine's relay refuses `created_at` more than 60 s ahead, a stricter
   /// relay may refuse sooner, and this device's clock is not the relay's.
   /// Unlike bookmarks, a write that would need more is refused rather than
-  /// published at the cap: a capped list would lose to the source it read, or
-  /// to an earlier attempt that may already be live, dropping the change the
-  /// user just made.
-  static const _profileBadgeFutureBudgetSeconds = 30;
+  /// published at the cap: a capped event would lose to the source it read,
+  /// or to an earlier attempt that may already be live, dropping the change
+  /// the user just made.
+  static const _futureBudgetSeconds = 30;
 
   /// Null leaves awards unfiltered, which is what an anonymous or test
   /// repository wants — there is no blocklist to consult.
@@ -465,6 +464,33 @@ class BadgeRepository {
   /// cached either, and an edit would read the previous definition straight
   /// back — the badge would keep its old name until a manual refresh.
   final Map<String, Nip58BadgeDefinition> _publishedDefinitions = {};
+
+  /// How long a definition this device keeps a copy of counts as live while
+  /// no relay serves it.
+  ///
+  /// Divine's relay can take more than a minute to serve an event it has
+  /// accepted. Past this, a badge no relay holds was deleted somewhere else.
+  static const _publishedDefinitionGrace = Duration(minutes: 5);
+
+  /// Whether [definition] is new enough to count as live while no relay
+  /// serves it.
+  static bool _mayNotBeServedYet(Event definition) =>
+      clock.now().difference(NostrTimestamp.toDateTime(definition.createdAt)) <=
+      _publishedDefinitionGrace;
+
+  /// What each definition sent from here that no relay confirmed was built
+  /// on, by its event id; null for a new badge.
+  ///
+  /// Only the confirmation may have been lost, so the next attempt can meet
+  /// the last one on a relay; see [_beforeUnconfirmed].
+  final Map<String, Event?> _unconfirmedDefinitions = {};
+
+  /// The account last seen to have created a badge, for [isKnownBadgeCreator].
+  String? _knownBadgeCreator;
+
+  /// Definitions [hasCreatedBadges] reads. More than one, so a single
+  /// unreadable definition does not hide the readable ones behind it.
+  static const _createdBadgesProbeLimit = 10;
 
   /// A just-published subscription event may take a moment to appear in relay
   /// queries. Keep it until the relay supplies the same or a newer event.
@@ -1486,6 +1512,9 @@ class BadgeRepository {
     return byTime != 0 ? byTime : a.id.compareTo(b.id);
   }
 
+  static Event _newestVersion(List<Event> versions) =>
+      versions.sorted(_compareReplaceableEvents).first;
+
   /// Add or remove one badge subscription without following its holders.
   ///
   /// Throws [BadgeReadIncompleteException] when the current subscription
@@ -1593,7 +1622,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or its badge state is
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if its badge state is
   ///   already closed when the load starts.
   /// * [BadgeAccountStateClosedException] if that state closes while the load
   ///   still reads or writes it, as sign-out with data erasure can.
@@ -1744,37 +1774,359 @@ class BadgeRepository {
     ];
   }
 
-  Future<List<ProfileBadgeViewData>> loadAcceptedBadgesForProfile(
+  /// The badges [pubkey] shows on their profile, as soon as any source has
+  /// them: the ones saved on this device, then Funnelcake's index and the
+  /// relays in whichever order they answer.
+  ///
+  /// The relays have the last word, since they hold the list its owner signed
+  /// and who else was awarded each badge. A badge already shown keeps its
+  /// place, so none moves under a finger. The viewer's own profile skips the
+  /// index, which lags a change they just made, and takes the relays' order.
+  ///
+  /// A read started again while badges are on screen, as when the relays
+  /// connect, passes them as [showing] and starts from them rather than from
+  /// the shorter saved copy.
+  Stream<List<ProfileBadgeViewData>> watchAcceptedBadgesForProfile(
+    String pubkey, {
+    List<ProfileBadgeViewData>? showing,
+  }) async* {
+    var shown = showing ?? await _savedAcceptedBadges(pubkey);
+    if (shown.isNotEmpty) yield shown;
+    // The index lags a change the viewer just published to their own list.
+    if (pubkey.isEmpty || pubkey == _currentPubkey()) {
+      final fromRelays = await loadAcceptedBadgesForProfile(pubkey);
+      // The relays also decide the order here: the owner may just have
+      // changed it.
+      yield List.unmodifiable(_keepShownDefinitions(fromRelays, shown: shown));
+      return;
+    }
+
+    List<ProfileBadgeViewData>? indexed;
+    List<ProfileBadgeViewData>? fromRelays;
+    var waitingFor = 2;
+    final answers = Stream.fromFutures([
+      _indexedAcceptedBadges(pubkey).then((badges) => indexed = badges),
+      _relayAcceptedBadges(pubkey).then((badges) => fromRelays = badges),
+    ]);
+    await for (final _ in answers) {
+      waitingFor--;
+      final known = shown.length;
+      shown = _reconcileAcceptedBadges(
+        shown: shown,
+        indexed: indexed ?? const [],
+        fromRelays: fromRelays,
+      );
+      // A source that had nothing to add is no news until the other answers.
+      if (fromRelays != null || shown.length > known || waitingFor == 0) {
+        // After the yield, which a cancelled read never returns from, so
+        // an abandoned read cannot overwrite a newer one's list.
+        yield shown;
+      }
+    }
+  }
+
+  List<ProfileBadgeViewData> _reconcileAcceptedBadges({
+    required List<ProfileBadgeViewData> shown,
+    required List<ProfileBadgeViewData> indexed,
+    required List<ProfileBadgeViewData>? fromRelays,
+  }) {
+    final places = <String, int>{};
+    for (final badge in shown) {
+      places.putIfAbsent(badge.definitionCoordinate, () => places.length);
+    }
+    if (fromRelays == null) {
+      return List.unmodifiable([
+        ...shown,
+        for (final badge in indexed)
+          if (!places.containsKey(badge.definitionCoordinate)) badge,
+      ]);
+    }
+    final index = {
+      for (final badge in indexed) badge.definitionCoordinate: badge.indexed,
+    };
+    final badges = _keepShownDefinitions(
+      fromRelays,
+      shown: shown,
+      index: index,
+    );
+    int placeOf(ProfileBadgeViewData badge) =>
+        places[badge.definitionCoordinate] ?? places.length;
+    // Stable, so badges not shown yet follow in their owner's order.
+    mergeSort(badges, compare: (a, b) => placeOf(a).compareTo(placeOf(b)));
+    return List.unmodifiable(badges);
+  }
+
+  /// [fromRelays], with the definition and Funnelcake's data already shown
+  /// for any badge the relays and this read did not describe: a definition
+  /// read can come back short, and what was shown stays.
+  List<ProfileBadgeViewData> _keepShownDefinitions(
+    List<ProfileBadgeViewData> fromRelays, {
+    required List<ProfileBadgeViewData> shown,
+    Map<String, IndexedProfileBadge?> index = const {},
+  }) {
+    final shownDefinitions = <String, Nip58BadgeDefinition>{};
+    final shownIndexed = <String, IndexedProfileBadge>{};
+    for (final badge in shown) {
+      if (badge.definition case final definition?) {
+        shownDefinitions[badge.definitionCoordinate] ??= definition;
+      }
+      if (badge.indexed case final indexed?) {
+        shownIndexed[badge.definitionCoordinate] ??= indexed;
+      }
+    }
+    return [
+      for (final badge in fromRelays)
+        ProfileBadgeViewData(
+          badge: badge.badge,
+          definition:
+              badge.definition ?? shownDefinitions[badge.definitionCoordinate],
+          award: badge.award,
+          indexed:
+              index[badge.definitionCoordinate] ??
+              shownIndexed[badge.definitionCoordinate],
+        ),
+    ];
+  }
+
+  /// Funnelcake's badges for [pubkey], or none when it cannot answer.
+  Future<List<ProfileBadgeViewData>> _indexedAcceptedBadges(
     String pubkey,
   ) async {
-    if (pubkey.isEmpty) return const [];
+    final api = _funnelcakeApiClient;
+    if (api == null) return const [];
+    try {
+      final seen = <String>{};
+      return [
+        for (final badge in await api.getUserBadges(pubkey))
+          // Anyone can sign an award for someone else's badge, and the
+          // badge's owner is the one named in its coordinate.
+          if (badge.awardedBy == badge.creatorPubkey &&
+              BadgeCoordinate.parse(badge.coordinate)?.pubkey ==
+                  badge.awardedBy &&
+              seen.add(badge.coordinate))
+            ProfileBadgeViewData(
+              badge: Nip58ProfileBadgeRef(
+                definitionCoordinate: badge.coordinate,
+                awardEventId: badge.awardEventId,
+              ),
+              indexed: IndexedProfileBadge(
+                issuerPubkey: badge.creatorPubkey,
+                name: badge.name,
+                description: badge.description,
+                imageUrl: badge.image ?? badge.thumb,
+              ),
+            ),
+      ];
+    } on FunnelcakeNotConfiguredException {
+      // Relay-only environments intentionally have no index.
+      return const [];
+    } on FunnelcakeException catch (error, stackTrace) {
+      Log.warning(
+        'Profile badge index unavailable; using relays',
+        name: 'BadgeRepository',
+        category: LogCategory.api,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const [];
+    }
+  }
 
-    final profileBadges = await _latestProfileBadges(pubkey);
-    final refs = profileBadges?.badges ?? const <Nip58ProfileBadgeRef>[];
+  /// The relays' badges for [pubkey], or null when they hold no list, did not
+  /// answer, or the read failed.
+  Future<List<ProfileBadgeViewData>?> _relayAcceptedBadges(
+    String pubkey,
+  ) async {
+    try {
+      return await _acceptedBadges(
+        pubkey,
+        (filter) => _nostrClient.queryEvents([filter], useCache: false),
+        supplement: _readSavedEvents,
+      );
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not read profile badges from the relays',
+        name: 'BadgeRepository',
+        category: LogCategory.relay,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  /// Loads the badges [pubkey] shows on their profile from the relays and
+  /// this device's cache, in their order.
+  Future<List<ProfileBadgeViewData>> loadAcceptedBadgesForProfile(
+    String pubkey,
+  ) async => await _acceptedBadges(pubkey, _queryRelays) ?? const [];
+
+  /// Leaves out a badge whose definition is not saved: it has no name or
+  /// picture to show yet. An unreadable cache has nothing saved.
+  Future<List<ProfileBadgeViewData>> _savedAcceptedBadges(
+    String pubkey,
+  ) async {
+    try {
+      final badges = await _acceptedBadges(
+        pubkey,
+        _nostrClient.readCachedEvents,
+      );
+      return List<ProfileBadgeViewData>.unmodifiable(
+        (badges ?? const []).where((badge) => badge.definition != null),
+      );
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not read saved profile badges',
+        name: 'BadgeRepository',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const [];
+    }
+  }
+
+  /// A cache failure must not discard the relays' answer.
+  Future<List<Event>> _readSavedEvents(Filter filter) async {
+    try {
+      return await _nostrClient.readCachedEvents(filter);
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not read saved badge events',
+        name: 'BadgeRepository',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const [];
+    }
+  }
+
+  Future<List<Event>> _queryRelays(Filter filter) =>
+      _nostrClient.queryEvents([filter]);
+
+  /// Null when [read] finds no profile badge list for [pubkey].
+  /// Once it does, [supplement] can supply newer lists and missing details.
+  Future<List<ProfileBadgeViewData>?> _acceptedBadges(
+    String pubkey,
+    _BadgeEventReader read, {
+    _BadgeEventReader? supplement,
+  }) async {
+    if (pubkey.isEmpty) return null;
+
+    final profileBadges = await _latestProfileBadges(
+      pubkey,
+      read: read,
+      supplement: supplement,
+    );
+    if (profileBadges == null) return null;
+    final refs = profileBadges.badges;
     if (refs.isEmpty) return const [];
 
-    final viewData = await Future.wait(
-      refs.map((ref) async {
-        final definitionFuture = _loadDefinition(ref.definitionCoordinate);
-        final awardFuture = _loadAward(ref.awardEventId);
+    Future<List<Event>> readDetails(Filter filter) async {
+      final events = await read(filter);
+      if (supplement == null) return events;
+      return [...events, ...await supplement(filter)];
+    }
 
-        return ProfileBadgeViewData(
-          badge: ref,
-          definition: await definitionFuture,
-          award: await awardFuture,
-        );
-      }),
-    );
+    // Some profiles show dozens of badges. One read per badge would queue
+    // behind the client's few query slots and drop the ones that wait too long.
+    // Future.wait preserves the original exception for the cache and relay
+    // fallbacks, rather than wrapping it in a ParallelWaitError.
+    late final Map<String, Nip58BadgeDefinition?> definitions;
+    late final Map<String, Nip58BadgeAward?> awards;
+    await Future.wait<void>([
+      _definitionsFor(
+        {for (final ref in refs) ref.definitionCoordinate},
+        readDetails,
+      ).then((result) => definitions = result),
+      _awardsById(
+        {for (final ref in refs) ref.awardEventId},
+        readDetails,
+      ).then((result) => awards = result),
+    ]);
 
     // A profile badge list is its owner's event, so it can reference an award
     // nobody but its own publisher stands behind. When the award event is
-    // available, render only awards the badge's issuer actually signed. Missing
-    // award events are kept because they may be unavailable on the queried
-    // relay while still existing elsewhere.
+    // available, require an award from that badge's issuer for this badge and
+    // profile owner. Missing award events are kept because they may be
+    // unavailable on the queried relay while still existing elsewhere.
     return List<ProfileBadgeViewData>.unmodifiable([
-      for (final badge in viewData)
-        if (badge.award == null || _isIssuedByBadgeOwner(badge.award!)) badge,
+      for (final ref in refs)
+        if (awards[ref.awardEventId] case final award
+            when !awards.containsKey(ref.awardEventId) ||
+                (award != null &&
+                    _isIssuedByBadgeOwner(award) &&
+                    award.definitionCoordinate == ref.definitionCoordinate &&
+                    award.recipientPubkeys.contains(pubkey)))
+          ProfileBadgeViewData(
+            badge: ref,
+            definition: definitions[ref.definitionCoordinate],
+            award: award,
+          ),
     ]);
+  }
+
+  /// Newest definition of each of [coordinates], in as few reads as possible.
+  Future<Map<String, Nip58BadgeDefinition?>> _definitionsFor(
+    Set<String> coordinates,
+    _BadgeEventReader read,
+  ) async {
+    final wanted = [
+      for (final coordinate in coordinates)
+        if (_parseCoordinate(coordinate) case final parts?
+            when parts.kind == EventKind.badgeDefinition)
+          parts,
+    ];
+    final answers = await Future.wait([
+      for (final chunk in wanted.slices(_profileBadgeReadChunkSize))
+        // Also matches one issuer's badge under another's identifier. Those
+        // are few, and are looked up by coordinate below.
+        read(
+          Filter(
+            authors: {for (final parts in chunk) parts.pubkey}.toList(),
+            kinds: [EventKind.badgeDefinition],
+            d: {for (final parts in chunk) parts.dTag}.toList(),
+            limit: _profileBadgeReadLimit,
+          ),
+        ),
+    ]);
+    final newest = <String, Nip58BadgeDefinition>{};
+    for (final event in answers.expand((events) => events)) {
+      final definition = Nip58BadgeParser.parseDefinition(event);
+      if (definition == null) continue;
+      final known = newest[definition.coordinate];
+      if (known == null || _compareReplaceableEvents(event, known.event) < 0) {
+        newest[definition.coordinate] = definition;
+      }
+    }
+    return {
+      for (final coordinate in coordinates)
+        coordinate: _preferPublishedDefinition(coordinate, newest[coordinate]),
+    };
+  }
+
+  // Keep a null value for a returned but malformed award. A missing key
+  // alone means we could not retrieve the event to validate the reference.
+  Future<Map<String, Nip58BadgeAward?>> _awardsById(
+    Set<String> eventIds,
+    _BadgeEventReader read,
+  ) async {
+    final wanted = eventIds.where((id) => id.isNotEmpty).toList();
+    final answers = await Future.wait([
+      for (final chunk in wanted.slices(_profileBadgeReadChunkSize))
+        read(
+          Filter(
+            ids: chunk,
+            kinds: [EventKind.badgeAward],
+            limit: chunk.length,
+          ),
+        ),
+    ]);
+    return {
+      for (final event in answers.expand((events) => events))
+        event.id: Nip58BadgeParser.parseAward(event),
+    };
   }
 
   Future<List<IssuedBadgeViewData>> loadIssuedBadges({
@@ -1828,7 +2180,7 @@ class BadgeRepository {
       _definitionsByCoordinate(memo, [
         for (final award in awards) award.definitionCoordinate,
       ]),
-      _profileBadgesByPubkey(memo, checked),
+      _profileBadgesByPubkeyChunked(memo, checked),
     ]);
     final definitions = results[0]! as Map<String, Nip58BadgeDefinition?>;
     final profileBadges = results[1]! as Map<String, Nip58ProfileBadges?>;
@@ -1866,7 +2218,7 @@ class BadgeRepository {
   /// returned, newest first. Award totals count every award the user
   /// published for each definition.
   ///
-  /// Throws [StateError] if there is no current pubkey.
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey.
   Future<List<CreatedBadgeViewData>> loadCreatedBadges({int limit = 100}) =>
       _loadCreatedBadges(_DashboardLookupMemo(), limit: limit);
 
@@ -1896,12 +2248,12 @@ class BadgeRepository {
               definition: definition,
               awardCount:
                   awardsByCoordinate[definition.coordinate]?.length ?? 0,
-              recipientCount: <String>{
+              recipientPubkeys: Set<String>.unmodifiable({
                 for (final award
                     in awardsByCoordinate[definition.coordinate] ??
                         const <Nip58BadgeAward>[])
                   ...award.recipientPubkeys,
-              }.length,
+              }),
             ),
         ]..sort(
           (left, right) => right.definition.event.createdAt.compareTo(
@@ -1911,24 +2263,28 @@ class BadgeRepository {
     return List<CreatedBadgeViewData>.unmodifiable(created);
   }
 
-  /// Loads one badge's definition, its awardees, and the viewer's relation
-  /// to it.
+  /// Loads the badge page for the current viewer.
   ///
   /// Only awards published by the badge's own issuer count, so a third party
-  /// cannot inject awardees into someone else's badge. Every awardee is
-  /// listed; when more than [recipientCheckLimit] people hold the badge,
-  /// acceptance is resolved for that many and left null for the rest, so a
-  /// long list costs a bounded number of relay lookups. The viewer's own
-  /// status is always resolved.
-  Future<BadgeDetailData> loadBadgeDetail(
-    BadgeCoordinate coordinate, {
-    int recipientCheckLimit = 50,
-  }) async {
+  /// cannot inject awardees. Guests receive only its authenticated definition,
+  /// which can be null. Signed-in visitors receive their own award and
+  /// acceptance, never the issuer roster. The issuer receives the recipients of
+  /// up to 200 awards, with at most 50 acceptance checks, plus their own status
+  /// when they awarded themselves.
+  Future<BadgeDetailData> loadViewerDetail(BadgeCoordinate coordinate) async {
     final viewerPubkey = _currentPubkey();
+    final viewerOnly = viewerPubkey != coordinate.pubkey;
     final memo = _DashboardLookupMemo();
     final results = await Future.wait<Object?>([
-      _loadDetailDefinition(coordinate),
-      _queryAwardsForCoordinate(coordinate, tempRelays: _publicReadRelays),
+      loadDetailDefinition(coordinate),
+      if (viewerOnly && viewerPubkey == null)
+        Future.value(const <Nip58BadgeAward>[])
+      else
+        _queryAwardsForCoordinate(
+          coordinate,
+          recipient: viewerOnly ? viewerPubkey : null,
+          tempRelays: _publicReadRelays,
+        ),
     ]);
     final definition = results[0] as Nip58BadgeDefinition?;
     final awards = results[1]! as List<Nip58BadgeAward>;
@@ -1938,6 +2294,7 @@ class BadgeRepository {
     final awardByRecipient = <String, Nip58BadgeAward>{};
     for (final award in awards) {
       for (final recipient in award.recipientPubkeys) {
+        if (viewerOnly && recipient != viewerPubkey) continue;
         final existing = awardByRecipient[recipient];
         if (existing == null ||
             award.event.createdAt > existing.event.createdAt) {
@@ -1947,11 +2304,11 @@ class BadgeRepository {
     }
 
     final checked = <String>{
-      ...awardByRecipient.keys.take(recipientCheckLimit),
+      ...awardByRecipient.keys.take(_detailRecipientCheckLimit),
       if (viewerPubkey != null && awardByRecipient.containsKey(viewerPubkey))
         viewerPubkey,
     };
-    final profileBadges = await _profileBadgesByPubkey(
+    final profileBadges = await _profileBadgesByPubkeyChunked(
       memo,
       checked,
       tempRelays: _publicReadRelays,
@@ -2012,6 +2369,9 @@ class BadgeRepository {
     final latestByPubkey = await _profileBadgesByPubkeyChunked(
       memo,
       candidatePubkeys,
+      // A cached list must not mark someone for blocking when relays are
+      // silent.
+      useCache: false,
     );
 
     return Set.unmodifiable({
@@ -2021,72 +2381,97 @@ class BadgeRepository {
     });
   }
 
-  /// Publishes a badge definition (`kind:30009`) authored by the current user.
+  /// Publishes a new badge definition (`kind:30009`) under [identifier].
   ///
-  /// Badge definitions are addressable, so publishing a draft whose
-  /// identifier already exists edits that badge in place instead of adding a
-  /// second one.
+  /// Definitions are addressable: one published under an identifier already
+  /// in use replaces that badge, for everyone who holds it too. So every
+  /// relay is asked for [identifier] first.
   ///
   /// Throws:
   ///
-  /// * [ArgumentError] if the draft has no identifier, no name, or no
-  ///   artwork.
-  /// * [StateError] if there is no current pubkey or the event cannot be
-  ///   signed into a valid definition.
+  /// * [ArgumentError] if the identifier, the name or the artwork is empty.
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [BadgeDefinitionRefusedException] if the user already has a badge
+  ///   under [identifier], or if a relay did not say whether they do.
+  /// * [BadgeWriteRefusedException] if the account changes meanwhile, or if
+  ///   time runs out before the relays' answers are checked.
+  /// * [BadgeSigningException] if the definition cannot be signed.
+  /// * [StateError] if signing does not yield a valid definition.
   /// * [BadgePublishException] when no relay accepts the definition.
-  Future<Nip58BadgeDefinition> saveDefinition(
-    BadgeDefinitionDraft draft,
-  ) async {
-    _requireCurrentPubkey();
+  Future<Nip58BadgeDefinition> createDefinition({
+    required String identifier,
+    required BadgeDefinitionDraft draft,
+  }) async {
+    final owner = _requireCurrentPubkey();
+    _requireText(identifier, 'identifier');
+    _requireNameAndArtwork(draft);
 
-    final identifier = draft.identifier.trim();
-    if (identifier.isEmpty) {
-      throw ArgumentError.value(
-        draft.identifier,
-        'identifier',
-        'Badge identifier must not be empty',
-      );
-    }
-    final name = draft.name.trim();
-    if (name.isEmpty) {
-      throw ArgumentError.value(
-        draft.name,
-        'name',
-        'Badge name must not be empty',
-      );
-    }
-
-    final imageUrl = draft.imageUrl.trim();
-    if (imageUrl.isEmpty) {
-      throw ArgumentError.value(
-        draft.imageUrl,
-        'imageUrl',
-        'Badge artwork must not be empty',
-      );
-    }
-
-    final description = draft.description.trim();
-    final thumbnailUrl = draft.thumbnailUrl.trim();
-    final event = await _signAndPublish(
-      kind: EventKind.badgeDefinition,
-      label: 'badge definition',
-      tags: [
-        ['d', identifier],
-        ['name', name],
-        // Omitted rather than written empty: an empty tag parses back as ''
-        // rather than null, which reads as "has a description" downstream.
-        if (description.isNotEmpty) ['description', description],
-        ['image', imageUrl],
-        if (thumbnailUrl.isNotEmpty) ['thumb', thumbnailUrl],
-      ],
+    final coordinate = BadgeCoordinate(
+      pubkey: owner,
+      identifier: identifier.trim(),
     );
-
-    final definition = Nip58BadgeParser.parseDefinition(event);
-    if (definition == null) {
-      throw StateError('Signed badge definition event is not parseable');
+    final current = await _currentDefinitionForWrite(coordinate);
+    if (current != null && _beforeUnconfirmed(current) != null) {
+      throw BadgeIdentifierTakenException(coordinate.identifier);
     }
-    _publishedDefinitions[definition.coordinate] = definition;
-    return definition;
+    return _publishDefinition(
+      coordinate,
+      tags: draft.applyTo([
+        ['d', coordinate.identifier],
+      ]),
+    );
+  }
+
+  /// Publishes the changes [draft] makes to [opened], one of the current
+  /// user's badges, for everyone who holds it too.
+  ///
+  /// [opened] is the version the form was filled from. The changes go on top
+  /// of the current version, which every relay is asked for first, so what
+  /// another app has written since and what the form does not show both stay;
+  /// see [BadgeDefinitionDraft.applyTo].
+  ///
+  /// Throws:
+  ///
+  /// * [ArgumentError] if the name or the artwork is empty.
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [BadgeDefinitionRefusedException] if no relay holds the badge any
+  ///   more, or if a relay did not say what it holds.
+  /// * [BadgeWriteRefusedException] if the account changes meanwhile, if time
+  ///   runs out before the relays' answers are checked, or if the current
+  ///   version is stamped past the clock window.
+  /// * [BadgeSigningException] if the definition cannot be signed.
+  /// * [StateError] if the badge belongs to someone else, or if signing does
+  ///   not yield a valid definition.
+  /// * [BadgePublishException] when no relay accepts the definition.
+  Future<Nip58BadgeDefinition> updateDefinition({
+    required Nip58BadgeDefinition opened,
+    required BadgeDefinitionDraft draft,
+  }) async {
+    final owner = _requireCurrentPubkey();
+    if (opened.event.pubkey != owner) {
+      throw StateError('Cannot edit a badge issued by someone else');
+    }
+    _requireNameAndArtwork(draft);
+
+    // Not trimmed: the identifier is part of the badge's address, and another
+    // app may have published one with spaces around it.
+    final coordinate = BadgeCoordinate(
+      pubkey: owner,
+      identifier: opened.dTag,
+    );
+    final current = await _currentDefinitionForWrite(coordinate);
+    if (current == null) throw const BadgeDefinitionMissingException();
+    // The form can hold a version newer than any the relays serve yet, or an
+    // attempt no relay confirmed.
+    final source = _newestVersion([
+      ?_beforeUnconfirmed(current),
+      opened.event,
+    ]);
+    return _publishDefinition(
+      coordinate,
+      tags: draft.applyTo(source.tags, opened: opened),
+      source: source,
+    );
   }
 
   /// Awards the badge at [coordinate] to [recipientPubkeys] (`kind:8`).
@@ -2096,7 +2481,8 @@ class BadgeRepository {
   /// Throws:
   ///
   /// * [ArgumentError] if no valid recipient remains.
-  /// * [StateError] if there is no current pubkey, the badge belongs to
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the badge belongs to
   ///   someone else, or the event cannot be signed into a valid award.
   /// * [BadgePublishException] when no relay accepts the award.
   Future<Nip58BadgeAward> awardBadge({
@@ -2162,10 +2548,11 @@ class BadgeRepository {
   /// Throws:
   ///
   /// * [ArgumentError] if [recipientPubkey] is not a hex pubkey.
-  /// * [StateError] if there is no current pubkey, the badge belongs to
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the badge belongs to
   ///   someone else.
   /// * [BadgeSigningException] if an event cannot be signed.
-  /// * [ProfileBadgesWriteRefusedException] when taking down the current
+  /// * [BadgeWriteRefusedException] when taking down the current
   ///   user's own pin is refused, for any reason listed on [removeAward].
   /// * [BadgePublishException] when no relay accepts one of the events.
   Future<void> revokeAward({
@@ -2246,7 +2633,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, the badge belongs to
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the badge belongs to
   ///   someone else.
   /// * [BadgeSigningException] if the request cannot be signed.
   /// * [BadgePublishException] when no relay accepts the request.
@@ -2284,22 +2672,103 @@ class BadgeRepository {
     // case a relay is most likely to refuse — vanish from the dashboard while
     // it still exists and the relay is not serving it yet.
     _publishedDefinitions.remove(coordinate.value);
+    _knownBadgeCreator = null;
   }
 
-  /// The `d` identifiers of every badge the current user has published.
+  /// The `d` identifiers in use by the current user's badges.
   ///
-  /// Badge definitions are addressable, so publishing a new one under an
-  /// identifier that is already in use replaces that badge rather than adding
-  /// a second — including for everyone already holding an award for it. The
-  /// editor uses this to refuse that by accident.
+  /// The editor uses this to warn about an identifier in use while the user
+  /// is still typing. It is a hint only: it can miss a badge a silent relay
+  /// holds or one past [limit]. [createDefinition] makes sure.
   ///
-  /// Throws [StateError] if there is no current pubkey.
+  /// Once every relay has answered, a copy kept on this device counts only
+  /// while they may not serve the badge yet. After that, a badge none of them
+  /// holds was deleted somewhere else.
+  ///
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey.
   Future<Set<String>> loadCreatedIdentifiers({int limit = 100}) async {
     final pubkey = _requireCurrentPubkey();
+    final filter = Filter(
+      authors: [pubkey],
+      kinds: [EventKind.badgeDefinition],
+      limit: limit,
+    );
+    final read = await _nostrClient.readEvents(
+      [filter],
+      useCache: false,
+      // Skipping a slow relay would keep a deleted badge's identifier taken.
+      requireAllRelaysSettled: true,
+    );
+    final kept = [
+      ...await _readSavedEvents(filter),
+      for (final published in _publishedDefinitions.values)
+        if (published.event.pubkey == pubkey) published.event,
+    ];
     return {
-      for (final definition in await _ownDefinitions(pubkey, limit: limit))
-        definition.dTag,
+      for (final event in [
+        ...read.events,
+        ..._isAnsweredInFull(read) ? kept.where(_mayNotBeServedYet) : kept,
+      ])
+        ?Nip58BadgeParser.parseDefinition(event)?.dTag,
     };
+  }
+
+  /// Whether an earlier [hasCreatedBadges] or a badge published here already
+  /// showed that the current user has a badge to award.
+  ///
+  /// Answers without a relay read. False only means "not known yet".
+  bool get isKnownBadgeCreator {
+    final pubkey = _currentPubkey();
+    return pubkey != null && pubkey.isNotEmpty && pubkey == _knownBadgeCreator;
+  }
+
+  /// Whether the current user has created at least one badge.
+  ///
+  /// A yes is remembered for the account until one of its badges is deleted.
+  /// A no is read again each time, since the first badge can be made on
+  /// another device.
+  ///
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey.
+  Future<bool> hasCreatedBadges() async {
+    final pubkey = _requireCurrentPubkey();
+    if (pubkey == _knownBadgeCreator) return true;
+    if (await _hasSavedDefinition(pubkey)) {
+      _knownBadgeCreator = pubkey;
+      return true;
+    }
+    final definitions = await _ownDefinitions(
+      pubkey,
+      limit: _createdBadgesProbeLimit,
+    );
+    if (definitions.isNotEmpty) {
+      _knownBadgeCreator = pubkey;
+      return true;
+    }
+    // A read started later, once the relays connected, may have found some
+    // while this one waited.
+    return _knownBadgeCreator == pubkey;
+  }
+
+  Future<bool> _hasSavedDefinition(String pubkey) async {
+    try {
+      final saved = await _nostrClient.readCachedEvents(
+        Filter(
+          authors: [pubkey],
+          kinds: [EventKind.badgeDefinition],
+          limit: _createdBadgesProbeLimit,
+        ),
+      );
+      return _newestDefinitionPerIdentifier(saved).isNotEmpty;
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not read saved badge definitions',
+        name: 'BadgeRepository',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
   }
 
   Future<List<Event>> _queryDefinitionsByAuthor(
@@ -2331,6 +2800,7 @@ class BadgeRepository {
   Future<List<Nip58BadgeAward>> _queryAwardsForCoordinate(
     BadgeCoordinate coordinate, {
     int limit = 200,
+    String? recipient,
     List<String>? tempRelays,
   }) async {
     final events = await _nostrClient.queryEvents([
@@ -2338,6 +2808,7 @@ class BadgeRepository {
         authors: [coordinate.pubkey],
         kinds: [EventKind.badgeAward],
         a: [coordinate.value],
+        p: recipient == null ? null : [recipient],
         limit: limit,
       ),
     ], tempRelays: tempRelays);
@@ -2409,8 +2880,10 @@ class BadgeRepository {
 
   Future<Map<String, Nip58ProfileBadges?>> _profileBadgesByPubkeyChunked(
     _DashboardLookupMemo memo,
-    Iterable<String> pubkeys,
-  ) async {
+    Iterable<String> pubkeys, {
+    List<String>? tempRelays,
+    bool useCache = true,
+  }) async {
     final unique = pubkeys.toSet().toList(growable: false);
     final result = <String, Nip58ProfileBadges?>{};
     for (
@@ -2423,7 +2896,11 @@ class BadgeRepository {
       final chunk = unique.sublist(start, end);
       final badgesByPubkey = await memo.profileBadgeChunk(
         chunk,
-        () => _latestProfileBadgesForAuthors(chunk),
+        (missing) => _latestProfileBadgesForAuthors(
+          missing,
+          tempRelays: tempRelays,
+          useCache: useCache,
+        ),
       );
       for (final pubkey in chunk) {
         result[pubkey] = badgesByPubkey[pubkey];
@@ -2480,30 +2957,15 @@ class BadgeRepository {
     return profiles;
   }
 
-  Future<Map<String, Nip58ProfileBadges?>> _profileBadgesByPubkey(
-    _DashboardLookupMemo memo,
-    Iterable<String> pubkeys, {
-    List<String>? tempRelays,
-  }) async {
-    final unique = pubkeys.toSet().toList(growable: false);
-    final loaded = await Future.wait([
-      for (final pubkey in unique)
-        memo.profileBadges(
-          pubkey,
-          () => _latestProfileBadges(pubkey, tempRelays: tempRelays),
-        ),
-    ]);
-    return {for (var i = 0; i < unique.length; i++) unique[i]: loaded[i]};
-  }
-
   /// Accepts [award] by publishing the current user's profile badge list.
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or the signer returns an
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the signer returns an
   ///   event for a different account or `created_at`.
   /// * [BadgeSigningException] if signing is declined or times out.
-  /// * [ProfileBadgesWriteRefusedException] if the relays cannot confirm the
+  /// * [BadgeWriteRefusedException] if the relays cannot confirm the
   ///   current list, the account changes during the edit, or the replacement
   ///   would be stamped past the clock window.
   /// * [BadgePublishException] when no relay confirms the published list.
@@ -2548,10 +3010,11 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or the signer returns an
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the signer returns an
   ///   event for a different account or `created_at`.
   /// * [BadgeSigningException] if signing is declined or times out.
-  /// * [ProfileBadgesWriteRefusedException] if the relays cannot confirm the
+  /// * [BadgeWriteRefusedException] if the relays cannot confirm the
   ///   current list, the account changes during the edit, or the replacement
   ///   would be stamped past the clock window.
   /// * [BadgePublishException] when no relay confirms the published list.
@@ -2595,7 +3058,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or its badge state is
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if its badge state is
   ///   already closed when the call starts.
   /// * [BadgeAccountStateClosedException] if that state closes after the call
   ///   starts and before the choice is saved.
@@ -2625,7 +3089,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or its badge state is
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if its badge state is
   ///   already closed when the call starts.
   /// * [BadgeAccountStateClosedException] if that state closes after the call
   ///   starts and before the choice is saved.
@@ -2641,6 +3106,65 @@ class BadgeRepository {
       await _dismissalSync.writeCoordinates(pubkey, dismissed);
     });
   }
+
+  /// Coordinates of the current user's badges that [recipientPubkey] was
+  /// awarded.
+  ///
+  /// Reads only this recipient's awards, so an older one still counts after
+  /// the user has published more awards than [loadCreatedBadges] reads. Only
+  /// signature-verified awards count.
+  ///
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey, and
+  /// [BadgeReadIncompleteException] when a readable relay did not finish the
+  /// read or the read may have been capped: a caller deciding whether to award again must
+  /// not mistake a missing answer for "not awarded".
+  Future<Set<String>> loadCoordinatesAwardedTo(
+    String recipientPubkey, {
+    int limit = 100,
+  }) async {
+    final pubkey = _requireCurrentPubkey();
+    final result = await _nostrClient.readEvents(
+      [
+        Filter(
+          authors: [pubkey],
+          kinds: [EventKind.badgeAward],
+          p: [recipientPubkey],
+          limit: limit,
+        ),
+      ],
+      // A cached row merged in could trim a live award out of the batch.
+      useCache: false,
+      maxCollectedEvents: limit,
+    );
+    if (!_isAnsweredInFull(result)) {
+      throw const BadgeReadIncompleteException(
+        'Awards to this recipient could not be completely loaded',
+      );
+    }
+    final coordinates = <String>{};
+    for (final event in result.events) {
+      final award = Nip58BadgeParser.parseAward(event);
+      if (award == null ||
+          event.pubkey != pubkey ||
+          !award.recipientPubkeys.contains(recipientPubkey) ||
+          !_isIssuedByBadgeOwner(award) ||
+          !await _isVerifiedBadgeEvent(event)) {
+        continue;
+      }
+      coordinates.add(award.definitionCoordinate);
+    }
+    return coordinates;
+  }
+
+  /// Whether every readable relay sent all it holds for [read].
+  ///
+  /// `isComplete` covers only the relays that took the request; one that could
+  /// not take it may hold more.
+  static bool _isAnsweredInFull(QueryResult read) =>
+      read.isComplete &&
+      !read.hasCapEvidence &&
+      read.unsentNetworkRelayCount == 0 &&
+      read.unansweredRelayCount == 0;
 
   Future<List<Nip58BadgeAward>> _queryAwardsForRecipient(String pubkey) async {
     final events = await _nostrClient.queryEvents([
@@ -2696,8 +3220,8 @@ class BadgeRepository {
 
   void _ensureCurrentPubkey(String owner) {
     if (_currentPubkey() != owner) {
-      throw const ProfileBadgesWriteRefusedException(
-        'Account changed while updating profile badges',
+      throw const BadgeWriteRefusedException(
+        'Account changed during a badge write',
       );
     }
   }
@@ -2717,7 +3241,7 @@ class BadgeRepository {
     );
     _ensureCurrentPubkey(owner);
     if (result.timedOut || result.noRelays) {
-      throw const ProfileBadgesWriteRefusedException(
+      throw const BadgeWriteRefusedException(
         'Could not confirm the latest profile badges from relays',
       );
     }
@@ -2740,36 +3264,50 @@ class BadgeRepository {
   Future<Nip58ProfileBadges?> _latestProfileBadges(
     String pubkey, {
     List<String>? tempRelays,
+    _BadgeEventReader? read,
+    _BadgeEventReader? supplement,
   }) async {
-    final results = await Future.wait([
-      _nostrClient.queryEvents([
-        Filter(authors: [pubkey], kinds: [EventKind.profileBadges], limit: 10),
-      ], tempRelays: tempRelays),
-      _nostrClient.queryEvents([
-        Filter(
-          authors: [pubkey],
-          kinds: [EventKind.badgeSet],
-          d: ['profile_badges'],
-          limit: 10,
-        ),
-      ], tempRelays: tempRelays),
-    ]);
-    // NIP-58 treats legacy 30008/d=profile_badges as equivalent to 10008,
-    // so resolve both encodings as one newest-wins profile badge list.
-    final fromRelays = _newestParsedProfileBadges([
+    final ask =
+        read ??
+        (Filter filter) =>
+            _nostrClient.queryEvents([filter], tempRelays: tempRelays);
+    final filters = [
+      Filter(authors: [pubkey], kinds: [EventKind.profileBadges], limit: 10),
+      Filter(
+        authors: [pubkey],
+        kinds: [EventKind.badgeSet],
+        d: ['profile_badges'],
+        limit: 10,
+      ),
+    ];
+    final results = await Future.wait(filters.map(ask));
+    // NIP-58 treats legacy 30008/d=profile_badges as equivalent to 10008.
+    // A reply in either format competes with both saved forms. Without a
+    // relay list the cache must not override the index.
+    var fromRelays = _newestParsedProfileBadges([
       ...results[0],
       ...results[1],
     ]);
+    if (fromRelays != null && supplement != null) {
+      final saved = await Future.wait(filters.map(supplement));
+      fromRelays = _newestParsedProfileBadges([
+        fromRelays.event,
+        ...saved[0],
+        ...saved[1],
+      ]);
+    }
 
     return _preferPublishedProfileBadges(pubkey, fromRelays);
   }
 
   Future<Map<String, Nip58ProfileBadges?>> _latestProfileBadgesForAuthors(
-    List<String> pubkeys,
-  ) async {
+    List<String> pubkeys, {
+    required bool useCache,
+    List<String>? tempRelays,
+  }) async {
     if (pubkeys.isEmpty) return const {};
     final pubkeySet = pubkeys.toSet();
-    final results = await _nostrClient.queryEvents([
+    final filters = [
       Filter(
         authors: pubkeys,
         kinds: [EventKind.profileBadges],
@@ -2781,10 +3319,15 @@ class BadgeRepository {
         d: ['profile_badges'],
         limit: pubkeys.length * _profileBadgeEventsPerAuthorLimit,
       ),
+    ];
+    // NostrClient answers only single-filter queries from its local cache.
+    final results = await Future.wait([
+      for (final query in useCache ? filters.map((f) => [f]) : [filters])
+        _nostrClient.queryEvents(query, tempRelays: tempRelays),
     ]);
 
     final byPubkey = <String, List<Event>>{};
-    for (final event in results) {
+    for (final event in results.expand((events) => events)) {
       if (!pubkeySet.contains(event.pubkey)) continue;
       byPubkey.putIfAbsent(event.pubkey, () => []).add(event);
     }
@@ -2812,9 +3355,12 @@ class BadgeRepository {
     ]);
   }
 
-  /// Detail routes carry a coordinate. Authenticate the actual event that will
-  /// supply its attribution and report target, including a pending local edit.
-  Future<Nip58BadgeDefinition?> _loadDetailDefinition(
+  /// Returns the authenticated definition for any viewer, including guests.
+  ///
+  /// The exact coordinate is verified for attribution and report targets,
+  /// including a pending local edit. Returns null when no authentic matching
+  /// definition is available; this read does not load awards or acceptance.
+  Future<Nip58BadgeDefinition?> loadDetailDefinition(
     BadgeCoordinate coordinate,
   ) async {
     final read = await _nostrClient.readEvents(
@@ -2893,6 +3439,112 @@ class BadgeRepository {
     return published;
   }
 
+  /// The current version of the user's badge at [coordinate], or null when
+  /// there is none.
+  ///
+  /// Throws [BadgeDefinitionRefusedException] when a relay did not answer in
+  /// full, and [BadgeWriteRefusedException] when the read did not finish for
+  /// another reason.
+  Future<Event?> _currentDefinitionForWrite(BadgeCoordinate coordinate) async {
+    final read = await _nostrClient.readCurrentVersion(
+      kind: EventKind.badgeDefinition,
+      pubkey: coordinate.pubkey,
+      dTag: coordinate.identifier,
+      // Divine reads badges from its own relay, whatever the user's list has.
+      extraRelays: _publicReadRelays ?? const [],
+    );
+    final published = _publishedDefinitions[coordinate.value]?.event;
+    switch (read) {
+      case CurrentVersionFound(:final event):
+        return _newestVersion([event, ?published]);
+      case CurrentVersionAbsent():
+        return published != null && _mayNotBeServedYet(published)
+            ? published
+            : null;
+      case CurrentVersionFailed(
+        :final answeredRelays,
+        :final unansweredRelays,
+        :final incompleteRelays,
+      ):
+        if (answeredRelays.isEmpty) {
+          throw const BadgeRelaysUnreachableException();
+        }
+        final incomplete = [...unansweredRelays, ...incompleteRelays];
+        if (incomplete.isEmpty) {
+          throw const BadgeWriteRefusedException(
+            'Every relay answered, but the read did not finish in time',
+          );
+        }
+        if (incomplete.any(_isPrimaryRelay)) {
+          throw const BadgePrimaryRelayUnansweredException();
+        }
+        throw BadgeRelaysUnansweredException(incomplete);
+    }
+  }
+
+  /// [version], or what it was built on when it is an attempt from here that
+  /// no relay confirmed; null when that attempt was a new badge.
+  ///
+  /// The user was told the attempt failed, so the form decides again.
+  Event? _beforeUnconfirmed(Event version) {
+    Event? base = version;
+    while (base != null && _unconfirmedDefinitions.containsKey(base.id)) {
+      base = _unconfirmedDefinitions[base.id];
+    }
+    return base;
+  }
+
+  bool _isPrimaryRelay(String url) {
+    final primary = _definitionRelayUrl;
+    return primary != null &&
+        normalizeRelayUrl(url) == normalizeRelayUrl(primary);
+  }
+
+  Future<Nip58BadgeDefinition> _publishDefinition(
+    BadgeCoordinate coordinate, {
+    required List<List<String>> tags,
+    Event? source,
+  }) async {
+    final Event event;
+    try {
+      event = await _signAndPublish(
+        kind: EventKind.badgeDefinition,
+        label: 'badge definition',
+        // The signer attributes the edit to this app, not to the last one.
+        tags: Nip89ClientTag.withoutClientTag(tags),
+        content: source?.content ?? '',
+        expectedPubkey: coordinate.pubkey,
+        createdAt: _nextTimestamp(
+          coordinate.value,
+          kind: EventKind.badgeDefinition,
+          source: source,
+        ),
+      );
+    } on BadgePublishException catch (error) {
+      _unconfirmedDefinitions[error.outcome.eventId] = source;
+      rethrow;
+    }
+
+    final definition = Nip58BadgeParser.parseDefinition(event);
+    if (definition == null) {
+      throw StateError('Signed badge definition event is not parseable');
+    }
+    _publishedDefinitions[definition.coordinate] = definition;
+    _knownBadgeCreator = definition.event.pubkey;
+    return definition;
+  }
+
+  static void _requireNameAndArtwork(BadgeDefinitionDraft draft) {
+    _requireText(draft.name, 'name');
+    _requireText(draft.imageUrl, 'imageUrl');
+  }
+
+  static void _requireText(String value, String field) {
+    if (value.trim().isEmpty) {
+      throw ArgumentError.value(value, field, 'A badge needs one');
+    }
+  }
+
   /// The current user's badge definitions, newest per identifier.
   ///
   /// Merges in anything this repository published that the relay is not
@@ -2917,37 +3569,25 @@ class BadgeRepository {
     return byCoordinate.values.toList(growable: false);
   }
 
-  Future<Nip58BadgeAward?> _loadAward(String eventId) async {
-    if (eventId.isEmpty) return null;
-
-    final events = await _nostrClient.queryEvents([
-      Filter(ids: [eventId], kinds: [EventKind.badgeAward], limit: 1),
-    ]);
-    if (events.isEmpty) return null;
-
-    final sorted = events.toList()
-      ..sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    return Nip58BadgeParser.parseAward(sorted.first);
-  }
-
-  int _nextProfileBadgeTimestamp(String owner, Nip58ProfileBadges? source) {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  /// The `created_at` for a replacement of the event at [address], strictly
+  /// later than [source] and than every earlier attempt made here.
+  int _nextTimestamp(String address, {required int kind, Event? source}) {
+    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
     // Start from the signer's usual backdate, which absorbs a device clock
     // that runs a little fast; only a newer source or an earlier attempt
     // pushes the stamp later.
-    var timestamp =
-        now - NostrTimestamp.getDriftToleranceForKind(EventKind.profileBadges);
-    final latest = source?.event.createdAt;
+    var timestamp = now - NostrTimestamp.getDriftToleranceForKind(kind);
+    final latest = source?.createdAt;
     if (latest != null && latest >= timestamp) timestamp = latest + 1;
-    final attempted = _profileBadgeAttemptedAt[owner];
+    final attempted = _attemptedAt[address];
     if (attempted != null && attempted >= timestamp) timestamp = attempted + 1;
-    if (timestamp > now + _profileBadgeFutureBudgetSeconds) {
-      throw const ProfileBadgesWriteRefusedException(
-        'Profile badge timestamp exceeds the clock window',
+    if (timestamp > now + _futureBudgetSeconds) {
+      throw const BadgeWriteRefusedException(
+        'Badge timestamp exceeds the clock window',
       );
     }
     // Reserve before signing: a send whose ACK is lost may already be live.
-    _profileBadgeAttemptedAt[owner] = timestamp;
+    _attemptedAt[address] = timestamp;
     return timestamp;
   }
 
@@ -3015,7 +3655,11 @@ class BadgeRepository {
       tags: tags,
       content: source?.event.content ?? '',
       expectedPubkey: owner,
-      createdAt: _nextProfileBadgeTimestamp(owner, source),
+      createdAt: _nextTimestamp(
+        owner,
+        kind: EventKind.profileBadges,
+        source: source?.event,
+      ),
     );
 
     final published = Nip58BadgeParser.parseProfileBadges(event);
@@ -3033,7 +3677,7 @@ class BadgeRepository {
   ///
   /// Throws [BadgeSigningException] when signing fails, [StateError] when the
   /// signed event breaks either expectation,
-  /// [ProfileBadgesWriteRefusedException] when the account changes,
+  /// [BadgeWriteRefusedException] when the account changes,
   /// [BadgeReadIncompleteException] when a subscription edit is superseded,
   /// and [BadgePublishException] when no relay confirms the publish.
   Future<Event> _signAndPublish({
@@ -3101,7 +3745,7 @@ class BadgeRepository {
   String _requireCurrentPubkey() {
     final pubkey = _currentPubkey();
     if (pubkey == null || pubkey.isEmpty) {
-      throw StateError('Cannot load badges without a current pubkey');
+      throw const BadgeAccountUnavailableException();
     }
     return pubkey;
   }
@@ -3174,8 +3818,6 @@ class BadgeRepository {
 class _DashboardLookupMemo {
   final Map<String, Future<Nip58BadgeDefinition?>> _definitions = {};
   final Map<String, Future<Nip58ProfileBadges?>> _profileBadges = {};
-  final Map<String, Future<Map<String, Nip58ProfileBadges?>>>
-  _profileBadgeChunks = {};
   final Map<String, Future<List<Nip58BadgeAward>>> _issuedAwards = {};
 
   Future<Nip58BadgeDefinition?> definition(
@@ -3190,10 +3832,23 @@ class _DashboardLookupMemo {
 
   Future<Map<String, Nip58ProfileBadges?>> profileBadgeChunk(
     List<String> pubkeys,
-    Future<Map<String, Nip58ProfileBadges?>> Function() load,
-  ) {
-    final key = pubkeys.join(',');
-    return _profileBadgeChunks.putIfAbsent(key, load);
+    Future<Map<String, Nip58ProfileBadges?>> Function(List<String>) load,
+  ) async {
+    // The awarded section may already be reading the viewer's own profile.
+    // Share that future and issue one request for the remaining authors.
+    final missing = pubkeys
+        .where((key) => !_profileBadges.containsKey(key))
+        .toList();
+    if (missing.isNotEmpty) {
+      final batch = load(missing);
+      for (final key in missing) {
+        _profileBadges[key] = batch.then((profiles) => profiles[key]);
+      }
+    }
+    final profiles = await Future.wait([
+      for (final key in pubkeys) _profileBadges[key]!,
+    ]);
+    return {for (final (index, key) in pubkeys.indexed) key: profiles[index]};
   }
 
   /// Awards authored by [pubkey]. Shared by the issued and created passes,

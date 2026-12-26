@@ -1,5 +1,5 @@
 // ABOUTME: Reusable settings tile for account-level content self-labels.
-// ABOUTME: Used by Content & Safety and legacy content preferences routes.
+// ABOUTME: Used by Create & share and the legacy content preferences screen.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +11,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_content_label_name.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 
 /// Page: provides an [AccountContentLabelsCubit] scoped to this tile.
 class AccountContentLabelsTile extends ConsumerWidget {
@@ -34,19 +36,13 @@ class _AccountContentLabelsTileView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<AccountContentLabelsCubit, AccountContentLabelsState>(
       builder: (context, state) {
-        return ListTile(
-          leading: DivineIcon(
-            icon: DivineIconName.warning,
-            color: context.vineColors.accentPositive,
-          ),
-          title: Text(
-            context.l10n.contentPreferencesAccountLabels,
-            style: VineTheme.titleMediumFont(
-              color: context.vineColors.primaryText,
+        return SettingsSearchTarget(
+          id: SettingsSearchItem.contentPreferencesAccountLabels.name,
+          child: DivineListItem(
+            title: SettingsSearchItem.contentPreferencesAccountLabels.title(
+              context.l10n,
             ),
-          ),
-          subtitle: Text(
-            state.labels.isNotEmpty
+            subtitle: state.labels.isNotEmpty
                 ? state.labels
                       .map(
                         (label) =>
@@ -54,15 +50,16 @@ class _AccountContentLabelsTileView extends StatelessWidget {
                       )
                       .join(', ')
                 : context.l10n.contentPreferencesAccountLabelsEmpty,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.mutedText,
+            leading: DivineIcon(
+              icon: DivineIconName.warning,
+              color: context.vineColors.onSurfaceVariant,
             ),
+            trailing: DivineIcon(
+              icon: DivineIconName.caretRight,
+              color: context.vineColors.accentBrand,
+            ),
+            onTap: () => _selectLabels(context, state.labels),
           ),
-          trailing: DivineIcon(
-            icon: DivineIconName.caretRight,
-            color: context.vineColors.mutedText,
-          ),
-          onTap: () => _selectLabels(context, state.labels),
         );
       },
     );

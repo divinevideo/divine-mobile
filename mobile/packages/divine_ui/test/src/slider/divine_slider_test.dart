@@ -20,6 +20,7 @@ void main() {
       Color activeColor = VineTheme.primary,
       Color inactiveColor = VineTheme.onSurfaceDisabled,
       Color thumbColor = VineTheme.onSurface,
+      SliderInteraction? allowedInteraction,
     }) {
       return MaterialApp(
         home: Scaffold(
@@ -39,6 +40,7 @@ void main() {
                 activeColor: activeColor,
                 inactiveColor: inactiveColor,
                 thumbColor: thumbColor,
+                allowedInteraction: allowedInteraction,
               ),
             ),
           ),
@@ -243,6 +245,33 @@ void main() {
 
         expect(endedValue, isNotNull);
         expect(endedValue, inInclusiveRange(0, 100));
+      });
+
+      testWidgets('leaves the value where it is on a tap, and moves it with '
+          'a slide, when only sliding is allowed', (tester) async {
+        final values = <double>[];
+        await tester.pumpWidget(
+          buildSlider(
+            onChanged: values.add,
+            allowedInteraction: SliderInteraction.slideOnly,
+          ),
+        );
+        final slider = tester.getRect(find.byType(Slider));
+
+        await tester.tapAt(
+          Offset(slider.left + slider.width * 0.9, slider.center.dy),
+        );
+        await tester.pump();
+
+        // Whatever it reports for the touch, it is the value it had.
+        expect(values, everyElement(equals(0.5)));
+        values.clear();
+
+        await tester.drag(find.byType(Slider), const Offset(60, 0));
+        await tester.pump();
+
+        expect(values, isNotEmpty);
+        expect(values.last, greaterThan(0.5));
       });
 
       testWidgets('does not call onChanged when disabled', (tester) async {
@@ -498,6 +527,244 @@ void main() {
 
         expect(size.width, equals(4));
         expect(size.height, equals(32));
+      });
+    });
+
+    group('origin', () {
+      DivineSliderTrackShape trackShapeOf(WidgetTester tester) =>
+          tester
+                  .widget<SliderTheme>(
+                    find.descendant(
+                      of: find.byType(DivineSlider),
+                      matching: find.byType(SliderTheme),
+                    ),
+                  )
+                  .data
+                  .trackShape!
+              as DivineSliderTrackShape;
+
+      Widget buildOriginSlider({double? origin, double min = -2}) {
+        return MaterialApp(
+          theme: VineTheme.theme,
+          home: Scaffold(
+            body: DivineSlider(
+              value: 0,
+              min: min,
+              max: 2,
+              origin: origin,
+              onChanged: (_) {},
+            ),
+          ),
+        );
+      }
+
+      testWidgets('fills from the start edge by default', (tester) async {
+        await tester.pumpWidget(buildOriginSlider());
+
+        expect(trackShapeOf(tester).originFraction, 0);
+      });
+
+      testWidgets('fills from where the origin lies on the range', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildOriginSlider(origin: 1));
+
+        expect(trackShapeOf(tester).originFraction, 0.75);
+      });
+
+      testWidgets('fills from the start on a range of one value', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildOriginSlider(origin: 2, min: 2));
+
+        expect(trackShapeOf(tester).originFraction, 0);
+      });
+
+      test('asserts the origin lies in the range', () {
+        expect(
+          () => DivineSlider(value: 0, onChanged: null, origin: 2),
+          throwsAssertionError,
+        );
+      });
+    });
+
+    group('division marks', () {
+      Widget buildMarkedSlider({required bool showDivisionMarks}) {
+        return MaterialApp(
+          theme: VineTheme.theme,
+          home: Scaffold(
+            body: DivineSlider(
+              value: 0.5,
+              divisions: 4,
+              showDivisionMarks: showDivisionMarks,
+              onChanged: (_) {},
+            ),
+          ),
+        );
+      }
+
+      SliderThemeData themeOf(WidgetTester tester) => tester
+          .widget<SliderTheme>(
+            find.descendant(
+              of: find.byType(DivineSlider),
+              matching: find.byType(SliderTheme),
+            ),
+          )
+          .data;
+
+      testWidgets('marks each division by default', (tester) async {
+        await tester.pumpWidget(buildMarkedSlider(showDivisionMarks: true));
+
+        expect(themeOf(tester).tickMarkShape, isNull);
+      });
+
+      testWidgets('can leave the divisions unmarked', (tester) async {
+        await tester.pumpWidget(buildMarkedSlider(showDivisionMarks: false));
+
+        expect(
+          themeOf(tester).tickMarkShape,
+          same(SliderTickMarkShape.noTickMark),
+        );
+      });
+    });
+
+    group('$DivineSliderTrackShape painting', () {
+      const sliderTheme = SliderThemeData(
+        activeTrackColor: Color(0xFF00FF00),
+        inactiveTrackColor: Color(0xFF888888),
+      );
+      const markColor = Color(0xFFFFFFFF);
+      final parentBox = _FakeRenderBox(size: const Size(300, 48));
+      const radius = Radius.circular(4);
+
+      PaintingContextCallback paintTrack(
+        DivineSliderTrackShape shape, {
+        required double thumbX,
+        TextDirection textDirection = TextDirection.ltr,
+      }) =>
+          (context, offset) => shape.paint(
+            context,
+            offset,
+            parentBox: parentBox,
+            sliderTheme: sliderTheme,
+            enableAnimation: kAlwaysCompleteAnimation,
+            thumbCenter: Offset(thumbX, 24),
+            textDirection: textDirection,
+          );
+
+      test('fills from the start edge, rounded there', () {
+        expect(
+          paintTrack(const DivineSliderTrackShape(), thumbX: 100),
+          paints
+            ..rrect(color: sliderTheme.inactiveTrackColor)
+            ..rrect(
+              rrect: RRect.fromLTRBAndCorners(
+                0,
+                20,
+                100,
+                28,
+                topLeft: radius,
+                bottomLeft: radius,
+              ),
+              color: sliderTheme.activeTrackColor,
+            ),
+        );
+      });
+
+      test('fills from the start edge on the right in RTL', () {
+        expect(
+          paintTrack(
+            const DivineSliderTrackShape(),
+            thumbX: 200,
+            textDirection: TextDirection.rtl,
+          ),
+          paints
+            ..rrect(color: sliderTheme.inactiveTrackColor)
+            ..rrect(
+              rrect: RRect.fromLTRBAndCorners(
+                200,
+                20,
+                300,
+                28,
+                topRight: radius,
+                bottomRight: radius,
+              ),
+              color: sliderTheme.activeTrackColor,
+            ),
+        );
+      });
+
+      test('fills from a middle origin to a thumb on its right, and marks '
+          'the origin', () {
+        expect(
+          paintTrack(
+            const DivineSliderTrackShape(
+              originFraction: 0.5,
+              originMarkColor: markColor,
+            ),
+            thumbX: 225,
+          ),
+          paints
+            ..rrect(color: sliderTheme.inactiveTrackColor)
+            ..rrect(
+              rrect: RRect.fromLTRBR(
+                149,
+                16,
+                151,
+                32,
+                const Radius.circular(1),
+              ),
+              color: markColor,
+            )
+            ..rrect(
+              rrect: RRect.fromLTRBAndCorners(150, 20, 225, 28),
+              color: sliderTheme.activeTrackColor,
+            ),
+        );
+      });
+
+      test('fills from a middle origin to a thumb on its left', () {
+        expect(
+          paintTrack(
+            const DivineSliderTrackShape(originFraction: 0.5),
+            thumbX: 75,
+          ),
+          paints
+            ..rrect(color: sliderTheme.inactiveTrackColor)
+            ..rrect(
+              rrect: RRect.fromLTRBAndCorners(75, 20, 150, 28),
+              color: sliderTheme.activeTrackColor,
+            ),
+        );
+      });
+
+      test('places the origin from the right in RTL', () {
+        expect(
+          paintTrack(
+            const DivineSliderTrackShape(
+              originFraction: 0.25,
+              originMarkColor: markColor,
+            ),
+            thumbX: 150,
+            textDirection: TextDirection.rtl,
+          ),
+          paints
+            ..rrect(color: sliderTheme.inactiveTrackColor)
+            ..rrect(
+              rrect: RRect.fromLTRBR(
+                224,
+                16,
+                226,
+                32,
+                const Radius.circular(1),
+              ),
+              color: markColor,
+            )
+            ..rrect(
+              rrect: RRect.fromLTRBAndCorners(150, 20, 225, 28),
+              color: sliderTheme.activeTrackColor,
+            ),
+        );
       });
     });
 

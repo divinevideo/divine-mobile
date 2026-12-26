@@ -281,6 +281,7 @@ void main() {
         final result = await oauth.getSession();
 
         expect(result, isNull);
+        expect((await oauth.getStoredSession())?.toJson(), session.toJson());
       });
 
       test('returns null when no session stored', () async {
@@ -324,6 +325,44 @@ void main() {
         expect(await storage.read('keycast_auth_handle'), isNull);
         expect(await storage.read('keycast_refresh_token'), isNull);
       });
+
+      for (final slot in ['keycast_auth_handle', 'keycast_refresh_token']) {
+        test('keeps the session, which names the owner, while $slot cannot be '
+            'deleted', () async {
+          final storage = _UndeletableStorage(slot);
+          await storage.write('keycast_session', 'session_data');
+          await storage.write('keycast_auth_handle', 'handle_data');
+          await storage.write('keycast_refresh_token', 'refresh_data');
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((_) async => http.Response('', 200)),
+            storage: storage,
+          );
+
+          await expectLater(oauth.logout(), throwsException);
+
+          expect(await storage.read('keycast_session'), 'session_data');
+        });
+      }
+
+      for (final slot in ['keycast_auth_handle', 'keycast_refresh_token']) {
+        test('keeps the owner session when deletion of $slot is acknowledged '
+            'without removing it', () async {
+          final storage = _UndeletableStorage(slot, silently: true);
+          await storage.write('keycast_session', 'session_data');
+          await storage.write('keycast_auth_handle', 'handle_data');
+          await storage.write('keycast_refresh_token', 'refresh_data');
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((_) async => http.Response('', 200)),
+            storage: storage,
+          );
+
+          await expectLater(oauth.logout(), throwsException);
+
+          expect(await storage.read('keycast_session'), 'session_data');
+        });
+      }
 
       test('makes POST request to logout endpoint', () async {
         var logoutCalled = false;
@@ -1202,7 +1241,7 @@ void main() {
           idToken: 'id.token.value',
           rawNonce: 'raw-nonce',
           mailboxProof: true,
-          mailboxCode: '0123456789abcdef',
+          mailboxCode: '482913',
           verifier: firstVerifier,
         );
 
@@ -1210,7 +1249,7 @@ void main() {
         expect(sent[0]['mailbox_proof'], isTrue);
         expect(sent[0], isNot(contains('mailbox_code')));
         expect(sent[1]['mailbox_proof'], isTrue);
-        expect(sent[1]['mailbox_code'], '0123456789abcdef');
+        expect(sent[1]['mailbox_code'], '482913');
         expect(sent[1]['code_challenge'], sent[0]['code_challenge']);
       });
 
@@ -3085,6 +3124,20 @@ void main() {
       });
     });
   });
+}
+
+/// Storage that fails to delete [slot]
+class _UndeletableStorage extends MemoryKeycastStorage {
+  _UndeletableStorage(this.slot, {this.silently = false});
+  final String slot;
+  final bool silently;
+
+  @override
+  Future<void> delete(String key) => key == slot
+      ? silently
+            ? Future.value()
+            : Future.error(Exception('delete'))
+      : super.delete(key);
 }
 
 /// Helper client that tracks when close() is called

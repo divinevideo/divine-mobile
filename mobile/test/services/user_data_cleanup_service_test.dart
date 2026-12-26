@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,13 +31,16 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/creator_sync/prefs_sync_state_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
 import 'package:openvine/services/minor_account_review_status_store.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/series_start_nudge_store.dart';
 import 'package:openvine/services/share_recents_store.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -136,6 +140,123 @@ void main() {
         ]);
       },
     );
+
+    group('account blocklist recovery state', () {
+      for (final action in [
+        'delete',
+        'sign-out-delete',
+        'switch',
+        'sign-out',
+      ]) {
+        test('$action scopes blocklist recovery state to its owner', () async {
+          final owner = testPubkeyFromSeed(401);
+          final other = testPubkeyFromSeed(402);
+          final bases = [
+            'blocked_users_list',
+            'muted_users_list',
+            'pending_blocks',
+            'pending_unblocks',
+            'blocklist_sync_state',
+            'block_list_migrated_to_mute_list',
+            'block_list_retired',
+          ];
+          for (final base in bases) {
+            await prefs.setString('$base.$owner', 'owner-state');
+            await prefs.setString('$base.$other', 'other-state');
+          }
+          if (action == 'delete') {
+            await service.deleteAccountData(
+              owner,
+              userNpub: NostrKeyUtils.encodePubKey(owner),
+              preserveActiveSession: true,
+            );
+          } else {
+            await service.clearUserSpecificData(
+              userPubkey: owner,
+              deleteUserData: action == 'sign-out-delete',
+              isIdentityChange: action == 'switch',
+            );
+          }
+          for (final base in bases) {
+            expect(
+              prefs.containsKey('$base.$owner'),
+              action == 'switch' || action == 'sign-out',
+            );
+            expect(prefs.getString('$base.$other'), 'other-state');
+          }
+        });
+      }
+    });
+
+    group('series start nudges', () {
+      test('account removal clears only its own remembered nudges', () async {
+        final removed = testPubkeyFromSeed(301);
+        final kept = testPubkeyFromSeed(302);
+        await prefs.setStringList(SeriesStartNudgeStore.storageKey(removed), [
+          'series-a',
+        ]);
+        await prefs.setStringList(SeriesStartNudgeStore.storageKey(kept), [
+          'series-b',
+        ]);
+
+        await service.deleteAccountData(
+          removed,
+          userNpub: NostrKeyUtils.encodePubKey(removed),
+          preserveActiveSession: true,
+        );
+
+        expect(
+          prefs.containsKey(SeriesStartNudgeStore.storageKey(removed)),
+          isFalse,
+        );
+        expect(prefs.getStringList(SeriesStartNudgeStore.storageKey(kept)), [
+          'series-b',
+        ]);
+      });
+
+      test(
+        'a sign-out that deletes the data clears only its own nudges',
+        () async {
+          final signedOut = testPubkeyFromSeed(304);
+          final kept = testPubkeyFromSeed(305);
+          await prefs.setStringList(
+            SeriesStartNudgeStore.storageKey(signedOut),
+            [
+              'series-a',
+            ],
+          );
+          await prefs.setStringList(SeriesStartNudgeStore.storageKey(kept), [
+            'series-b',
+          ]);
+
+          await service.clearUserSpecificData(
+            deleteUserData: true,
+            userPubkey: signedOut,
+          );
+
+          expect(
+            prefs.containsKey(SeriesStartNudgeStore.storageKey(signedOut)),
+            isFalse,
+          );
+          expect(prefs.getStringList(SeriesStartNudgeStore.storageKey(kept)), [
+            'series-b',
+          ]);
+        },
+      );
+
+      test("an account switch keeps every account's nudges", () async {
+        final owner = testPubkeyFromSeed(303);
+        await prefs.setStringList(SeriesStartNudgeStore.storageKey(owner), [
+          'series-a',
+        ]);
+
+        await service.clearUserSpecificData(isIdentityChange: true);
+
+        expect(prefs.getStringList(SeriesStartNudgeStore.storageKey(owner)), [
+          'series-a',
+        ]);
+      });
+    });
 
     group('unbound account projections', () {
       final choices = <String, Object>{
@@ -401,6 +522,26 @@ void main() {
     group('clearUserSpecificData', () {
       const verificationPubkey =
           'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+
+      test(
+        'forgets unreadable legacy policy without logging its account key',
+        () async {
+          final logs = LogCaptureService();
+          await logs.clearAllLogs();
+          final key = AccountPreferenceStore.legacyImportStorageKey(
+            verificationPubkey,
+          );
+          await prefs.setString(key, 'unreadable legacy source');
+          await service.clearUserSpecificData(
+            userPubkey: verificationPubkey,
+            forgetAccount: true,
+          );
+          expect(prefs.containsKey(key), isFalse);
+          final messages = logs.getRecentLogs().map((entry) => entry.message);
+          expect(messages, contains(startsWith('Cleared keys: ')));
+          expect(messages, isNot(contains(contains(key))));
+        },
+      );
 
       test(
         'forgets the invite record without logging its account key',
@@ -1468,15 +1609,29 @@ void main() {
               'creator_highlight_presented_$deletedPubkey',
               'creator_highlight_invite_$deletedPubkey',
               ...DmSyncState.readStateStorageKeys(deletedPubkey),
+              ContentBlocklistRepository.moderationJournalKey(deletedPubkey),
               NotificationRepository.readStateStorageKey(deletedPubkey),
+              NotificationPreferencesService.ticketsPublishedStorageKey(
+                deletedPubkey,
+              ),
+              AccountPreferenceStore.legacyImportStorageKey(deletedPubkey),
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';
+            final otherJournal =
+                ContentBlocklistRepository.moderationJournalKey(otherPubkey);
+            final otherLegacyImport =
+                AccountPreferenceStore.legacyImportStorageKey(otherPubkey);
             final savedSoundsKey = SavedSoundsService.accountStorageKey(
               deletedPubkey,
             );
             await prefs.setString(savedSoundsKey, '[]');
-            for (final key in [...deletedKeys, otherKey]) {
+            for (final key in [
+              ...deletedKeys,
+              otherKey,
+              otherJournal,
+              otherLegacyImport,
+            ]) {
               await prefs.setString(key, '{}');
             }
             await prefs.setBool(
@@ -1501,7 +1656,12 @@ void main() {
               isIdentityChange: true,
               userPubkey: deletedPubkey,
             );
-            for (final key in [...deletedKeys, otherKey]) {
+            for (final key in [
+              ...deletedKeys,
+              otherKey,
+              otherJournal,
+              otherLegacyImport,
+            ]) {
               expect(prefs.containsKey(key), isTrue);
             }
             if (forget) {
@@ -1520,6 +1680,8 @@ void main() {
               expect(prefs.containsKey(key), isFalse, reason: key);
             }
             expect(prefs.containsKey(otherKey), isTrue);
+            expect(prefs.containsKey(otherJournal), isTrue);
+            expect(prefs.containsKey(otherLegacyImport), isTrue);
             expect(prefs.containsKey(savedSoundsKey), forget);
             expect(
               prefs.containsKey(
@@ -1850,6 +2012,31 @@ void main() {
           ).blurVideoPreviews,
           isTrue,
         );
+      });
+
+      test("forgets only that account's typing indicator choice", () async {
+        final deletedPubkey = 'a' * 64;
+        final otherPubkey = testPubkeyFromSeed(206);
+        await DmTypingPreferenceService(
+          prefs,
+          account: deletedPubkey,
+        ).setSharesTyping(true);
+        await DmTypingPreferenceService(
+          prefs,
+          account: otherPubkey,
+        ).setSharesTyping(true);
+
+        await service.deleteAccountData(
+          deletedPubkey,
+          userNpub: NostrKeyUtils.encodePubKey(deletedPubkey),
+          preserveActiveSession: true,
+        );
+
+        expect(
+          DmTypingPreferenceService.isShared(prefs, deletedPubkey),
+          isFalse,
+        );
+        expect(DmTypingPreferenceService.isShared(prefs, otherPubkey), isTrue);
       });
 
       test('deletes device-wide user data when no session is active', () async {
@@ -2381,6 +2568,95 @@ void main() {
           ]);
         },
       );
+
+      test(
+        'sweeps DM push tickets with the same accounts kept, even as the only '
+        'sweep wired',
+        () async {
+          final ticketSweeps = <Set<String>>[];
+          service
+            ..onConversationSweep = null
+            ..onDmPushTicketSweep = (keep) async {
+              ticketSweeps.add(keep);
+              return 0;
+            };
+          await rememberAccounts([knownPubkey]);
+          await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+          await service.sweepRowsOfUnknownAccounts();
+
+          expect(ticketSweeps, [
+            {knownPubkey, activePubkey},
+          ]);
+        },
+      );
+
+      test('sweeps profile visits with the same accounts kept', () async {
+        final visitSweeps = <Set<String>>[];
+        service
+          ..onConversationSweep = null
+          ..onProfileVisitSweep = (keep) async {
+            visitSweeps.add(keep);
+            return 0;
+          };
+        await rememberAccounts([knownPubkey]);
+        await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+        await service.sweepRowsOfUnknownAccounts();
+
+        expect(visitSweeps, [
+          {knownPubkey, activePubkey},
+        ]);
+      });
+
+      test('removes the DM push-ticket flags of accounts the device no '
+          'longer knows, keeping known and active ones', () async {
+        const unknownPubkey =
+            'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+        String flag(String pubkey) =>
+            NotificationPreferencesService.ticketsPublishedStorageKey(pubkey);
+        // What the publisher stores now, and the bare flag an earlier build
+        // stored: the sweep removes either.
+        final stored = NotificationPreferencesService.encodeTicketDelivery((
+          at: DateTime(2026, 12, 7),
+          state: 'fingerprint',
+        ));
+        for (final owner in [knownPubkey, activePubkey, unknownPubkey]) {
+          await prefs.setString(
+            ContentBlocklistRepository.moderationJournalKey(owner),
+            '{}',
+          );
+        }
+        await prefs.setBool(flag(knownPubkey), true);
+        await prefs.setString(flag(activePubkey), stored);
+        await prefs.setString(flag(unknownPubkey), stored);
+        await rememberAccounts([knownPubkey]);
+        await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+        await service.sweepRowsOfUnknownAccounts();
+
+        expect(prefs.containsKey(flag(knownPubkey)), isTrue);
+        expect(prefs.containsKey(flag(activePubkey)), isTrue);
+        expect(prefs.containsKey(flag(unknownPubkey)), isFalse);
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(unknownPubkey),
+          ),
+          isFalse,
+        );
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(knownPubkey),
+          ),
+          isTrue,
+        );
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(activePubkey),
+          ),
+          isTrue,
+        );
+      });
 
       test('a failing conversation sweep still sweeps queued views', () async {
         final viewSweeps = <Set<String>>[];

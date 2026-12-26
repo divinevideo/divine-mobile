@@ -37,6 +37,7 @@ void main() {
   group(StorageManagementService, () {
     late _MockCache videoCache;
     late _MockCache imageCache;
+    late _MockCache stickerCache;
     late _MockClipLibrary clipLibrary;
     late AppDatabase db;
     late Directory temp;
@@ -59,6 +60,7 @@ void main() {
     }) => StorageManagementService(
       videoCache: videoCache,
       imageCache: imageCache,
+      stickerCache: stickerCache,
       clipLibrary: clipLibrary,
       clipsDao: db.clipsDao,
       draftsDao: db.draftsDao,
@@ -78,6 +80,7 @@ void main() {
     setUp(() async {
       videoCache = _MockCache();
       imageCache = _MockCache();
+      stickerCache = _MockCache();
       clipLibrary = _MockClipLibrary();
       db = AppDatabase.test(NativeDatabase.memory());
       temp = Directory.systemTemp.createTempSync('storage_temp_');
@@ -88,6 +91,7 @@ void main() {
       budgetRefreshes = 0;
       when(() => videoCache.clearCache()).thenAnswer((_) async {});
       when(() => imageCache.clearCache()).thenAnswer((_) async {});
+      when(() => stickerCache.clearCache()).thenAnswer((_) async {});
       when(() => imageCache.maxCacheSizeBytes).thenReturn(256 * 1024 * 1024);
       service = buildService();
     });
@@ -159,12 +163,13 @@ void main() {
         writeFile('${temp.path}/openvine_video_cache/a.mp4', 100);
         writeFile('${caches.path}/divine_video_cache/1/2.0.3.v3.exo', 70);
         writeFile('${temp.path}/openvine_image_cache/b.jpg', 50);
+        writeFile('${temp.path}/openvine_sticker_cache/c.webp', 25);
         writeFile('${docs.path}/transition_seams/s.mp4', 30);
         writeFile('${temp.path}/merged_2.mp4', 10);
 
         final usage = await service.cacheUsage();
 
-        expect(usage.totalBytes, 260);
+        expect(usage.totalBytes, 285);
         expect(
           usage.video,
           const CacheUsageCategory(usedBytes: 100, limitBytes: 3 * 1024),
@@ -178,11 +183,12 @@ void main() {
             limitBytes: kDefaultCacheMaxSizeBytes,
           ),
         );
+        // Images and animated stickers together.
         expect(
           usage.images,
           const CacheUsageCategory(
-            usedBytes: 50,
-            limitBytes: 256 * 1024 * 1024,
+            usedBytes: 75,
+            limitBytes: 256 * 1024 * 1024 + kStickerCacheMaxSizeBytes,
           ),
         );
         expect(
@@ -331,6 +337,7 @@ void main() {
 
         verify(() => videoCache.clearCache()).called(1);
         verify(() => imageCache.clearCache()).called(1);
+        verify(() => stickerCache.clearCache()).called(1);
         expect(watermark.existsSync(), isFalse);
         expect(merged.existsSync(), isFalse);
         expect(audio.existsSync(), isFalse);
@@ -355,10 +362,16 @@ void main() {
           50,
         );
 
+        final orphanSticker = writeFile(
+          '${temp.path}/openvine_sticker_cache/leaked.webp',
+          25,
+        );
+
         await service.clearCaches();
 
         expect(orphanVideo.existsSync(), isFalse);
         expect(orphanImage.existsSync(), isFalse);
+        expect(orphanSticker.existsSync(), isFalse);
         expect(await service.cacheSizeBytes(), 0);
       });
 
@@ -410,6 +423,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -549,6 +563,28 @@ void main() {
 
         expect(await service.documentsUsage(), DocumentsUsage.empty);
       });
+
+      test('counts recordings no row uses apart from the orphans', () async {
+        // Both names the camera writes: Android, then iOS and macOS.
+        writeFile('${docs.path}/VID_20260814_113531.mp4', 300, age: old);
+        writeFile('${docs.path}/VID_1786700133469.mp4', 200, age: old);
+        // The second camera's file of a dual-camera take.
+        writeFile('${docs.path}/VID_20260814_113531_second.mp4', 100, age: old);
+        writeFile('${docs.path}/divine_abandoned.mp4', 1000, age: old);
+        // Named after a take, but not a file the camera writes.
+        writeFile('${docs.path}/VID_1786700133469_copy.mp4', 20, age: old);
+        // Still being recorded or saved, so not judged yet.
+        writeFile('${docs.path}/VID_1786700999999.mp4', 50, age: fresh);
+
+        final usage = await service.documentsUsage();
+
+        expect(usage.unclaimedRecordingCount, 3);
+        expect(usage.unclaimedRecordingBytes, 600);
+        expect(usage.orphanedFileCount, 2);
+        expect(usage.orphanedBytes, 1020);
+        expect(usage.contentBytes, 50);
+        expect(usage.totalBytes, 1670);
+      });
     });
 
     group('removeOrphanedFiles', () {
@@ -639,6 +675,33 @@ void main() {
         },
       );
 
+      test('keeps camera recordings no row uses', () async {
+        // Original footage, mostly restorable by Clip recovery, so the
+        // routine sweep must leave it for the separate, confirmed removal.
+        final recording = writeFile(
+          '${docs.path}/VID_1786700133469.mp4',
+          300,
+          age: old,
+        );
+        final secondCamera = writeFile(
+          '${docs.path}/VID_1786700133469_second.mp4',
+          100,
+          age: old,
+        );
+        final orphan = writeFile(
+          '${docs.path}/divine_abandoned.mp4',
+          1000,
+          age: old,
+        );
+
+        expect(await service.removeOrphanedFiles(), 1000);
+
+        expect(orphan.existsSync(), isFalse);
+        expect(recording.existsSync(), isTrue);
+        expect(secondCamera.existsSync(), isTrue);
+        expect((await service.documentsUsage()).unclaimedRecordingCount, 2);
+      });
+
       test('keeps a file that gained a row since it was measured', () async {
         final file = writeFile('${docs.path}/divine_late.mp4', 10, age: old);
         expect((await service.documentsUsage()).orphanedFileCount, 1);
@@ -659,6 +722,78 @@ void main() {
         expect(await service.removeOrphanedFiles(), 0);
         expect(file.existsSync(), isTrue);
       });
+    });
+
+    group('removeUnclaimedRecordings', () {
+      const stale = StorageManagementService.orphanGraceAge;
+      final old = stale + const Duration(minutes: 1);
+      final fresh = stale - const Duration(minutes: 1);
+
+      Future<void> insertClipFor(String filePath) => db.clipsDao.upsertClip(
+        id: filePath,
+        orderIndex: 0,
+        durationMs: 1000,
+        recordedAt: DateTime(2026),
+        data: '{}',
+        filePath: filePath,
+        thumbnailPath: null,
+      );
+
+      test('deletes only the recordings no row uses', () async {
+        final unclaimed = writeFile(
+          '${docs.path}/VID_20260814_113531.mp4',
+          300,
+          age: old,
+        );
+        final referenced = writeFile(
+          '${docs.path}/VID_1786700133469.mp4',
+          200,
+          age: old,
+        );
+        await insertClipFor('VID_1786700133469.mp4');
+        final secondCamera = writeFile(
+          '${docs.path}/VID_20260814_113531_second.mp4',
+          100,
+          age: old,
+        );
+        final inFlight = writeFile(
+          '${docs.path}/VID_1786700999999.mp4',
+          50,
+          age: fresh,
+        );
+        final orphan = writeFile(
+          '${docs.path}/divine_abandoned.mp4',
+          1000,
+          age: old,
+        );
+
+        expect(await service.removeUnclaimedRecordings(), 400);
+
+        expect(unclaimed.existsSync(), isFalse);
+        expect(secondCamera.existsSync(), isFalse);
+        expect(referenced.existsSync(), isTrue);
+        expect(inFlight.existsSync(), isTrue);
+        expect(orphan.existsSync(), isTrue);
+        expect((await service.documentsUsage()).unclaimedRecordingCount, 0);
+      });
+
+      test(
+        'keeps a recording that gained a row since it was measured',
+        () async {
+          final recording = writeFile(
+            '${docs.path}/VID_1786700133469.mp4',
+            300,
+            age: old,
+          );
+          expect((await service.documentsUsage()).unclaimedRecordingCount, 1);
+
+          // Clip recovery rebuilds the row between the readout and the tap.
+          await insertClipFor('VID_1786700133469.mp4');
+
+          expect(await service.removeUnclaimedRecordings(), 0);
+          expect(recording.existsSync(), isTrue);
+        },
+      );
     });
 
     group('findBrokenClips', () {
@@ -789,6 +924,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -815,6 +951,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -856,6 +993,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -894,6 +1032,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,

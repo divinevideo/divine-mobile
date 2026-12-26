@@ -56,6 +56,11 @@ void main() {
     );
     when(() => nostrClient.hasKeys).thenReturn(true);
     when(() => nostrClient.publicKey).thenReturn(pubkey);
+    // Resolves what the cache holds, as the client does once it is filled.
+    when(() => nostrClient.resolvePublicKey()).thenAnswer((_) async {
+      final key = nostrClient.publicKey;
+      return key.isEmpty ? null : key;
+    });
     when(() => nostrClient.signer).thenReturn(signer);
     when(() => nostrClient.configuredRelays).thenReturn(const [
       'wss://relay.divine.video',
@@ -567,6 +572,44 @@ void main() {
           ),
         );
         expect(buildRepository().isDirty(pubkey), isFalse);
+      },
+    );
+
+    test(
+      'publishes a Settings edit made before the client key cache filled',
+      () async {
+        // The signer holds the key, but nothing has refreshed the client's
+        // cache from it yet. Resolving fills the cache, as the client does.
+        var cached = '';
+        when(() => nostrClient.publicKey).thenAnswer((_) => cached);
+        when(() => nostrClient.hasKeys).thenAnswer((_) => cached.isNotEmpty);
+        when(() => nostrClient.resolvePublicKey()).thenAnswer((_) async {
+          cached = pubkey;
+          return pubkey;
+        });
+
+        final result = await buildRepository().publishConfiguredRelayList(
+          addedRelay: 'wss://added.example',
+        );
+
+        expect(result.status, RelayListPublishStatus.published);
+        final event =
+            verify(
+                  () => nostrClient.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    timeout: any(named: 'timeout'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(event.pubkey, equals(pubkey));
+        expect(
+          event.tags,
+          equals([
+            ['r', EnvironmentConfig.production.relayUrl],
+            ['r', 'wss://added.example'],
+          ]),
+        );
       },
     );
 

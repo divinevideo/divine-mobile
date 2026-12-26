@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
 import 'package:openvine/widgets/video_editor/clip_editor_result_listeners.dart';
 import 'package:openvine/widgets/video_editor/clip_operation_progress_overlays.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
@@ -24,6 +26,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_li
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_download_listener.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_repair_listener.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
@@ -62,7 +65,9 @@ class VideoEditorScaffold extends StatelessWidget {
                 resizeToAvoidBottomInset: false,
                 body: LayerTrackingResultListener(
                   child: ClipEditorResultListeners(
-                    child: _ScaffoldBody(isLoading: isLoading),
+                    child: AnimatedStickerDownloadListener(
+                      child: _ScaffoldBody(isLoading: isLoading),
+                    ),
                   ),
                 ),
               ),
@@ -101,14 +106,6 @@ class _OperationProgressOverlays extends StatelessWidget {
   }
 }
 
-/// The shape the preview is sized for beside the timeline: a vertical video,
-/// what the editor makes most. Other shapes fit inside it.
-const double _sidePreviewAspectRatio = 9 / 16;
-
-/// The largest share of the width the preview takes beside the timeline, so
-/// the timeline keeps room for its controls.
-const _maxSidePreviewWidthFraction = 0.5;
-
 /// Lays out the preview and the timeline: stacked, the timeline below the
 /// preview, or in a wide landscape window (see
 /// [AdaptiveLayout.isWideLandscape]) side by side, the preview at full height
@@ -133,20 +130,22 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = Stack(
-      key: _previewKey,
-      fit: .expand,
-      clipBehavior: .none,
-      children: [
-        if (widget.isLoading)
-          const BrandedLoadingScaffold()
-        else
-          const VideoEditorCanvas(),
+    final preview = _PreviewBehindToolBarKeyboard(
+      child: Stack(
+        key: _previewKey,
+        fit: .expand,
+        clipBehavior: .none,
+        children: [
+          if (widget.isLoading)
+            const BrandedLoadingScaffold()
+          else
+            const VideoEditorCanvas(),
 
-        const VideoEditorCaptionPreviewOverlay(),
+          const VideoEditorCaptionPreviewOverlay(),
 
-        const _OverlayControls(),
-      ],
+          const _OverlayControls(),
+        ],
+      ),
     );
     if (!context.adaptiveLayout.isWideLandscape) {
       return StatusBarColumnSafeArea(
@@ -155,6 +154,7 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
             Expanded(child: preview),
             _TimelineSection(key: _timelineKey),
             const _MaskEditorPanelSpace(),
+            const _CaptionsPanelSpace(),
           ],
         ),
       );
@@ -162,10 +162,7 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
     return StatusBarColumnSafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final previewWidth = math.min(
-            constraints.maxHeight * _sidePreviewAspectRatio,
-            constraints.maxWidth * _maxSidePreviewWidthFraction,
-          );
+          final sideWidth = videoEditorSidePanelWidth(constraints.biggest);
           return Row(
             children: [
               // Takes the whole width while the timeline steps aside.
@@ -179,12 +176,41 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
               ),
               _TimelineSection(
                 key: _timelineKey,
-                width: constraints.maxWidth - previewWidth,
+                width: sideWidth,
               ),
+              _CaptionsPanelSpace(width: sideWidth),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Keeps the preview from making room for the keyboard while a tool bar or the
+/// captions editor takes the timeline's place.
+///
+/// The bar already rides over the keyboard its search field raises (see
+/// [_BottomActions]), which leaves the preview only what is above it. The
+/// filter and tune editors of pro_image_editor are routes over the preview
+/// whose scaffold would shrink them by the whole keyboard height again, so
+/// the filter's preview vanished while its search was typed in.
+class _PreviewBehindToolBarKeyboard extends StatelessWidget {
+  const _PreviewBehindToolBarKeyboard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasToolBar = context.select(
+      (VideoEditorMainBloc bloc) =>
+          _TimelineSectionState._shouldHide(bloc.state.openSubEditor) ||
+          bloc.state.isEditingCaptions,
+    );
+    return MediaQuery.removeViewInsets(
+      context: context,
+      removeBottom: hasToolBar,
+      child: child,
     );
   }
 }
@@ -243,6 +269,33 @@ class _MaskEditorPanelSpaceBox extends StatelessWidget {
   }
 }
 
+/// Keeps the captions editor's panel clear of the canvas, so the video stays
+/// in view above the panel, or beside it in a wide landscape window.
+class _CaptionsPanelSpace extends StatelessWidget {
+  const _CaptionsPanelSpace({this.width});
+
+  /// The width of the panel beside the preview, or null when it is below it.
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditingCaptions = context.select(
+      (VideoEditorMainBloc bloc) => bloc.state.isEditingCaptions,
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: isEditingCaptions ? 1 : 0),
+      duration: _switchDuration.autoReduceMotion(context),
+      curve: Curves.easeInOut,
+      builder: (context, open, _) => ColoredBox(
+        color: context.vineColors.surfaceContainerHigh,
+        child: width == null
+            ? SizedBox(height: open * captionsEditorPanelHeight(context))
+            : SizedBox(width: open * width!),
+      ),
+    );
+  }
+}
+
 class _TimelineSection extends StatefulWidget {
   const _TimelineSection({this.width, super.key});
 
@@ -260,7 +313,8 @@ class _TimelineSectionState extends State<_TimelineSection>
 
   /// Collapses the whole section — timeline and bottom actions alike — while
   /// the canvas has the full screen (a slide point being placed, the voice-over
-  /// recorder playing the preview behind its controls).
+  /// recorder playing the preview behind its controls) or the captions editor
+  /// takes its place.
   late final AnimationController _collapseController;
   late final CurvedAnimation _collapseAnimation;
 
@@ -423,12 +477,15 @@ class _OverlayControls extends StatelessWidget {
         // The voice-over recorder brings its own toolbar over the preview.
         VideoEditorMainState(openSubEditor: .voiceOver) =>
           const SizedBox.shrink(),
-        // Draw-Editor
-        VideoEditorMainState(openSubEditor: .draw) => const Padding(
-          key: ValueKey('Draw-Overlay-Controls'),
-          padding: .only(bottom: VideoEditorConstants.bottomBarHeight),
-          child: VideoEditorDrawOverlayControls(),
-        ),
+        // So does the captions editor.
+        VideoEditorMainState(openSubEditor: .captions) =>
+          const SizedBox.shrink(),
+        // Draw-Editor: reaches down to the preview's edge, where its frame
+        // controls sit above the bottom bar.
+        VideoEditorMainState(openSubEditor: .draw) =>
+          const VideoEditorDrawOverlayControls(
+            key: ValueKey('Draw-Overlay-Controls'),
+          ),
         // Filter-Editor: reaches down to the preview's edge, where its
         // settings button sits above the bottom bar, like the effects
         // editor's.
@@ -472,6 +529,16 @@ class _BottomActionsState extends State<_BottomActions> {
   /// stops the taller effects and filter bars from snapping down first.
   SubEditorType? _lastOpened;
 
+  /// Whether focus is in the bar, as in the search field of the effects or
+  /// filter picker.
+  bool _hasFocus = false;
+
+  /// Whether the effects or filter bar rides on the keyboard: from when its
+  /// search field raises the keyboard until the keyboard is all the way down
+  /// again, so the bar sinks with it rather than dropping behind it. Not for
+  /// a keyboard raised elsewhere, as by a sheet's field over the editor.
+  bool _ridesKeyboard = false;
+
   @override
   Widget build(BuildContext context) {
     final systemNavigationBarHeight = MediaQuery.viewPaddingOf(context).bottom;
@@ -479,47 +546,84 @@ class _BottomActionsState extends State<_BottomActions> {
       (VideoEditorMainBloc b) => b.state.openSubEditor,
     );
     _lastOpened = openSubEditor ?? _lastOpened;
+    final barHeight = switch (_lastOpened) {
+      SubEditorType.effects => VideoEditorEffectsBottomBar.heightOf(context),
+      SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(context),
+      // The Color and Curve sections are taller than a slider.
+      SubEditorType.tune => VideoEditorTuneBottomBar.heightOf(context),
+      SubEditorType.draw => VideoEditorDrawBottomBar.heightOf(context),
+      _ => VideoEditorConstants.bottomBarHeight,
+    };
+    final isPickerBar =
+        _lastOpened == SubEditorType.effects ||
+        _lastOpened == SubEditorType.filter;
+    var bottomInset = systemNavigationBarHeight;
+    // How far up from the bar's foot the navigation bar or the keyboard
+    // covers it.
+    var coveredBottom = systemNavigationBarHeight;
+    if (isPickerBar && (_hasFocus || _ridesKeyboard)) {
+      final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+      // Follows focus and the keyboard anew on every build.
+      _ridesKeyboard = keyboardHeight > 0;
+      coveredBottom = math.max(systemNavigationBarHeight, keyboardHeight);
+      // The picker's grid scrolls on behind the keyboard, as it does behind
+      // the navigation bar, but never so far up that the bar would not fit
+      // the window.
+      bottomInset = math.min(
+        coveredBottom,
+        math.max(
+          systemNavigationBarHeight,
+          MediaQuery.sizeOf(context).height -
+              MediaQuery.viewPaddingOf(context).top -
+              barHeight,
+        ),
+      );
+    }
 
+    final mediaQuery = MediaQuery.of(context);
     return SizedBox(
-      height:
-          systemNavigationBarHeight +
-          switch (_lastOpened) {
-            SubEditorType.effects => VideoEditorEffectsBottomBar.heightOf(
-              context,
-            ),
-            SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(
-              context,
-            ),
-            // The Color and Curve sections are taller than a slider.
-            SubEditorType.tune => VideoEditorTuneBottomBar.heightOf(context),
-            _ => VideoEditorConstants.bottomBarHeight,
-          },
-      child: switch (openSubEditor) {
-        // Draw-Bar
-        SubEditorType.draw => const VideoEditorDrawBottomBar(
-          key: ValueKey('Draw-Editor-Bottom-Bar'),
-        ),
-        // Filter-Bar: reaches under the system navigation bar, where its
-        // grid scrolls on.
-        SubEditorType.filter => const VideoEditorFilterBottomBar(
-          key: ValueKey('Filter-Editor-Bottom-Bar'),
-        ),
-        // Tune-Bar
-        SubEditorType.tune => Padding(
-          padding: .only(bottom: systemNavigationBarHeight),
-          child: const VideoEditorTuneBottomBar(
-            key: ValueKey('Tune-Editor-Bottom-Bar'),
+      height: bottomInset + barHeight,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+        // The bars read the keyboard they ride on as more of the navigation
+        // bar they reach under: all of it, also where a short window leaves
+        // the bar lifted less than the keyboard is high, so the grid's last
+        // row can still scroll clear of it.
+        child: MediaQuery(
+          data: mediaQuery.copyWith(
+            viewPadding: mediaQuery.viewPadding.copyWith(bottom: coveredBottom),
+            viewInsets: mediaQuery.viewInsets.copyWith(bottom: 0),
           ),
+          child: switch (openSubEditor) {
+            // Draw-Bar
+            SubEditorType.draw => const VideoEditorDrawBottomBar(
+              key: ValueKey('Draw-Editor-Bottom-Bar'),
+            ),
+            // Filter-Bar: reaches under the system navigation bar, where its
+            // grid scrolls on.
+            SubEditorType.filter => const VideoEditorFilterBottomBar(
+              key: ValueKey('Filter-Editor-Bottom-Bar'),
+            ),
+            // Tune-Bar
+            SubEditorType.tune => Padding(
+              padding: .only(bottom: systemNavigationBarHeight),
+              child: const VideoEditorTuneBottomBar(
+                key: ValueKey('Tune-Editor-Bottom-Bar'),
+              ),
+            ),
+            // Effects-Bar: reaches under the system navigation bar, where its
+            // grid scrolls on.
+            SubEditorType.effects => const VideoEditorEffectsBottomBar(
+              key: ValueKey('Effects-Editor-Bottom-Bar'),
+            ),
+            // Nothing open: the bar is collapsed, or collapsing after its
+            // sub-editor closed (see _lastOpened).
+            _ => const SizedBox.shrink(),
+          },
         ),
-        // Effects-Bar: reaches under the system navigation bar, where its
-        // grid scrolls on.
-        SubEditorType.effects => const VideoEditorEffectsBottomBar(
-          key: ValueKey('Effects-Editor-Bottom-Bar'),
-        ),
-        // Nothing open: the bar is collapsed, or collapsing after its
-        // sub-editor closed (see _lastOpened).
-        _ => const SizedBox.shrink(),
-      },
+      ),
     );
   }
 }

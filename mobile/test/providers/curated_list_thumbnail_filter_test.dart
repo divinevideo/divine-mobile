@@ -3,10 +3,12 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:curated_list_repository/curated_list_repository.dart'
     show kListThumbnailRelayReadTimeout;
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -15,15 +17,20 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
@@ -40,6 +47,8 @@ const _author =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _event =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+const _listEvent =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const _thumbnail = 'https://example.com/preview.jpg';
 
 class _Auth extends Mock implements AuthService {}
@@ -53,6 +62,11 @@ class _Storage extends Mock implements VideoLocalStorage {}
 class _Lists extends Mock implements CuratedListService {}
 
 class _Blocks extends Mock implements ContentBlocklistRepository {}
+
+class _CommunityLabels extends Mock
+    implements CommunityContentLabelRepository {}
+
+class _Video extends Fake implements VideoEvent {}
 
 class _AuthState extends CurrentAuthState {
   @override
@@ -74,17 +88,23 @@ class _Fixture {
   static Future<_Fixture> open({
     bool relay = false,
     bool squareOnly = false,
+    bool verifiedOnly = false,
+    bool archivedVine = false,
     String? hidden,
     String restThumbnail = _thumbnail,
     List<String>? relayLabels,
     List<String> serverLabels = const [],
+    Future<Set<String>> Function()? communityLabels,
+    DateTime Function()? communityNow,
   }) async {
     final fixture = _Fixture();
     SharedPreferences.setMockInitialValues({
       DivineHostFilterService.showDivineHostedOnlyStorageKey: hidden == 'host',
+      VideoProvenanceFilterService.showVerifiedOnlyStorageKey: verifiedOnly,
     });
     final prefs = await SharedPreferences.getInstance();
     final age = AgeVerificationService(
+      hasProtectedMinorClearance: () => true,
       preferences: prefs,
       currentPubkeyHex: () => _viewer,
       onAdultContentVerificationChanged: () {
@@ -161,10 +181,11 @@ class _Fixture {
     final relayVideo = Event.fromJson({
       'id': _event,
       'pubkey': _author,
-      'created_at': 1770000000,
+      'created_at': archivedVine ? 1451606400 : 1770000000,
       'kind': 34236,
       'tags': [
         ['d', 'video'],
+        if (archivedVine) ['platform', 'vine'],
         ['url', 'https://example.com/video.mp4'],
         ['thumb', _thumbnail],
         if (squareOnly) ['dim', '720x1280'],
@@ -216,6 +237,7 @@ class _Fixture {
     final row = CuratedList(
       id: 'dance',
       pubkey: _viewer,
+      nostrEventId: _listEvent,
       name: 'Dance',
       videoEventIds: const [_event],
       thumbnailUrls: const ['https://example.com/stale.jpg'],
@@ -231,8 +253,22 @@ class _Fixture {
     when(() => lists.myLists).thenReturn([row]);
     when(() => lists.lists).thenReturn([row]);
     when(() => lists.subscribedLists).thenReturn(const []);
+    final community = _CommunityLabels();
+    if (communityLabels != null) {
+      when(() => community.communityLabelsForVideo(any()))
+          .thenAnswer((_) => communityLabels());
+    }
     fixture.container = ProviderContainer(
       overrides: [
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+            .overrideWithValue(communityLabels != null),
+        communityContentLabelServiceProvider.overrideWith(
+          (_) => CommunityContentLabelService(
+            repository: community,
+            contentFilterService: fixture.content,
+            now: communityNow,
+          ),
+        ),
         sharedPreferencesProvider.overrideWithValue(prefs),
         authServiceProvider.overrideWithValue(auth),
         currentAuthStateProvider.overrideWith(_AuthState.new),
@@ -280,12 +316,179 @@ class _Fixture {
       container.read(myListsWithThumbnailsProvider.future);
 }
 
+extension on CuratedList {
+  List<String?> get galleryThumbnails => [
+    for (final video in thumbnailVideos) video.effectiveThumbnailUrl,
+  ];
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(Duration.zero);
+    registerFallbackValue(_Video());
   });
   group('shared curated card content policy', () {
+    test(
+      'a cold list preview never exposes a community-warned cover',
+      () async {
+        final labels = Completer<Set<String>>();
+        final fixture = await _Fixture.open(
+          communityLabels: () => labels.future,
+        );
+        final resolved = fixture.read();
+        await pumpEventQueue();
+        expect(
+          fixture.states
+              .whereType<AsyncData<List<CuratedList>>>()
+              .expand((state) => state.value)
+              .expand((list) => list.thumbnailUrls),
+          isEmpty,
+        );
+        labels.complete({'flashing-lights'});
+        await fixture.container.pump();
+        await resolved;
+        expect((await fixture.read()).single.thumbnailUrls, isEmpty);
+      },
+    );
+
+    test('an open gallery waits for its pending warning check', () {
+      fakeAsync((async) {
+        final labels = Completer<Set<String>>();
+        late _Fixture fixture;
+        unawaited(
+          _Fixture.open(communityLabels: () => labels.future).then((value) {
+            fixture = value;
+          }),
+        );
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 3));
+        expect(fixture.subscription.read().isLoading, isTrue);
+
+        labels.complete({});
+        async.flushMicrotasks();
+        expect(fixture.subscription.read().requireValue.single.thumbnailUrls, [
+          _thumbnail,
+        ]);
+      });
+    });
+
+    test('an open gallery refreshes an expired warning check', () {
+      fakeAsync((async) {
+        var hasWarning = false;
+        late _Fixture fixture;
+        unawaited(
+          _Fixture.open(
+            communityNow: clock.now,
+            communityLabels: () async => {if (hasWarning) 'flashing-lights'},
+          ).then((value) {
+            fixture = value;
+          }),
+        );
+        async.flushMicrotasks();
+        expect(fixture.subscription.read().requireValue.single.thumbnailUrls, [
+          _thumbnail,
+        ]);
+
+        final galleryPolicy = fixture.container.read(
+          curatedListThumbnailFilterProvider,
+        );
+        hasWarning = true;
+        async.elapse(const Duration(minutes: 5));
+        expect(
+          fixture.container.read(curatedListThumbnailFilterProvider),
+          same(galleryPolicy),
+        );
+        expect(
+          fixture.subscription.read().requireValue.single.thumbnailUrls,
+          isEmpty,
+        );
+      });
+    });
+
+    group('a warning learned elsewhere', () {
+      late _Fixture fixture;
+      var hasWarning = false;
+      var labelClockOffset = Duration.zero;
+
+      void openApproved(FakeAsync async) {
+        hasWarning = false;
+        labelClockOffset = Duration.zero;
+        unawaited(
+          _Fixture.open(
+            communityNow: () => clock.now().add(labelClockOffset),
+            communityLabels: () async => {if (hasWarning) 'flashing-lights'},
+          ).then((value) => fixture = value),
+        );
+        async.flushMicrotasks();
+        expect(fixture.subscription.read().requireValue.single.thumbnailUrls, [
+          _thumbnail,
+        ]);
+      }
+
+      VideoEvent videoWithId(String id) {
+        final video = fixture.stats.toVideoEvent();
+        return id == video.id ? video : video.copyWith(id: id);
+      }
+
+      test('retires an approved preview before its approval runs out', () {
+        fakeAsync((async) {
+          openApproved(async);
+          // Playback rechecks the video after its label result has lapsed,
+          // before the gallery's own expiry timer fires.
+          labelClockOffset = const Duration(minutes: 6);
+          hasWarning = true;
+          unawaited(
+            fixture.container
+                .read(communityContentLabelServiceProvider)
+                .prefetch(videoWithId(_event)),
+          );
+          async.elapse(const Duration(seconds: 1));
+
+          expect(
+            fixture.subscription.read().requireValue.single.thumbnailUrls,
+            isEmpty,
+          );
+        });
+      });
+
+      test('about another video leaves the gallery alone', () {
+        fakeAsync((async) {
+          openApproved(async);
+          final states = fixture.states.length;
+          hasWarning = true;
+          unawaited(
+            fixture.container
+                .read(communityContentLabelServiceProvider)
+                .prefetch(videoWithId('d' * 64)),
+          );
+          async.elapse(const Duration(seconds: 1));
+
+          expect(fixture.states, hasLength(states));
+        });
+      });
+    });
+
+    test('an unanswered warning check keeps the preview hidden', () async {
+      final fixture = await _Fixture.open(
+        communityLabels: () =>
+            Future.error(const CommunityLabelUnavailableException()),
+      );
+
+      expect((await fixture.read()).single.thumbnailUrls, isEmpty);
+    });
+
+    test('a failing warning check leaves the gallery loaded', () async {
+      final fixture = await _Fixture.open(
+        communityLabels: () => Future.error(StateError('label read broke')),
+      );
+
+      final lists = await fixture.read();
+
+      expect(lists.single.thumbnailUrls, isEmpty);
+      expect(fixture.states.whereType<AsyncError<Object?>>(), isEmpty);
+    });
+
     test(
       'REST server Hide cannot regain a preview from unlabelled relays',
       () async {
@@ -308,7 +511,7 @@ void main() {
         );
         for (final emission
             in await repository.searchAllLists('dance').toList()) {
-          expect(emission.single.list.thumbnailUrls, isEmpty);
+          expect(emission.single.list.galleryThumbnails, isEmpty);
         }
         expect(
           await fixture.content.ageVerificationService.setAdultContentVerified(
@@ -327,7 +530,7 @@ void main() {
           (await refreshed.searchAllLists('dance').last)
               .single
               .list
-              .thumbnailUrls,
+              .galleryThumbnails,
           [_thumbnail],
         );
       },
@@ -347,7 +550,7 @@ void main() {
           );
           for (final emission
               in await repository.searchAllLists('dance').toList()) {
-            expect(emission.single.list.thumbnailUrls, isEmpty);
+            expect(emission.single.list.galleryThumbnails, isEmpty);
           }
           if (label == ContentLabel.nudity) {
             expect(
@@ -369,7 +572,7 @@ void main() {
             (await refreshed.searchAllLists('dance').last)
                 .single
                 .list
-                .thumbnailUrls,
+                .galleryThumbnails,
             [_thumbnail],
           );
         },
@@ -399,9 +602,9 @@ void main() {
           );
           final emissions = await repository.searchAllLists('dance').toList();
           expect(emissions, hasLength(4));
-          expect(emissions.first.single.list.thumbnailUrls, isEmpty);
+          expect(emissions.first.single.list.galleryThumbnails, isEmpty);
           for (final emission in emissions.skip(1)) {
-            expect(emission.single.list.thumbnailUrls, [_thumbnail]);
+            expect(emission.single.list.galleryThumbnails, [_thumbnail]);
           }
         },
       );
@@ -420,7 +623,7 @@ void main() {
             );
             for (final emission
                 in await repository.searchAllLists('dance').toList()) {
-              expect(emission.single.list.thumbnailUrls, isEmpty);
+              expect(emission.single.list.galleryThumbnails, isEmpty);
             }
           },
         );
@@ -443,7 +646,7 @@ void main() {
           );
           for (final emission
               in await repository.searchAllLists('dance').toList()) {
-            expect(emission.single.list.thumbnailUrls, isEmpty);
+            expect(emission.single.list.galleryThumbnails, isEmpty);
           }
           await fixture.content.setPreference(
             ContentLabel.flashingLights,
@@ -458,7 +661,7 @@ void main() {
             (await refreshed.searchAllLists('dance').last)
                 .single
                 .list
-                .thumbnailUrls,
+                .galleryThumbnails,
             [_thumbnail],
           );
         },
@@ -484,11 +687,28 @@ void main() {
             expect(emissions, hasLength(4));
             for (final emission in emissions) {
               expect(emission.single.list.name, 'Dance');
-              expect(emission.single.list.thumbnailUrls, isEmpty);
+              expect(emission.single.list.galleryThumbnails, isEmpty);
             }
           },
         );
       }
+    }
+
+    for (final archivedVine in [true, false]) {
+      test(
+        'camera-verified only ${archivedVine ? 'keeps the preview of an archived Vine' : 'hides the preview of an unverified video'}',
+        () async {
+          final fixture = await _Fixture.open(
+            relay: true,
+            verifiedOnly: true,
+            archivedVine: archivedVine,
+          );
+          expect(
+            (await fixture.read()).single.thumbnailUrls,
+            archivedVine ? [_thumbnail] : isEmpty,
+          );
+        },
+      );
     }
 
     test('a completed preview retires when its video is deleted', () async {
@@ -504,7 +724,7 @@ void main() {
         (await repository.searchAllLists('dance').last)
             .single
             .list
-            .thumbnailUrls,
+            .galleryThumbnails,
         isEmpty,
       );
     });

@@ -2,10 +2,7 @@
 // ABOUTME: form on phones and give it a pane beside the form in wide landscape
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
 
@@ -13,14 +10,15 @@ const _previewKey = Key('preview');
 const _sidePreviewKey = Key('side-preview');
 const _detailsKey = Key('details');
 const _bottomBarKey = Key('bottom-bar');
+const _pinnedKey = Key('pinned-header');
 
 void main() {
   group(VideoMetadataLayout, () {
     Future<void> pumpLayout(
       WidgetTester tester, {
       required Size window,
-      bool largeScreenLayout = true,
       FakeViewPadding padding = FakeViewPadding.zero,
+      Widget? pinnedHeader,
       List<Widget> details = const [SizedBox(key: _detailsKey, height: 300)],
       Widget bottomBar = const SizedBox(
         key: _bottomBarKey,
@@ -37,24 +35,18 @@ void main() {
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(largeScreenLayout),
-          ],
-          child: MediaQuery.fromView(
-            view: tester.view,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: AdaptiveLayoutScope(
-                child: VideoMetadataLayout(
-                  preview: const SizedBox(key: _previewKey, height: 200),
-                  sidePreview: (maxSize) =>
-                      SizedBox.fromSize(key: _sidePreviewKey, size: maxSize),
-                  details: details,
-                  bottomBar: bottomBar,
-                ),
+        MediaQuery.fromView(
+          view: tester.view,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AdaptiveLayoutScope(
+              child: VideoMetadataLayout(
+                pinnedHeader: pinnedHeader,
+                preview: const SizedBox(key: _previewKey, height: 200),
+                sidePreview: (maxSize) =>
+                    SizedBox.fromSize(key: _sidePreviewKey, size: maxSize),
+                details: details,
+                bottomBar: bottomBar,
               ),
             ),
           ),
@@ -79,20 +71,6 @@ void main() {
         expect(rectOf(tester, _detailsKey).width, equals(402));
       });
 
-      testWidgets(
-        'keeps the preview above the details in landscape with the flag off',
-        (tester) async {
-          await pumpLayout(
-            tester,
-            window: const Size(951, 669),
-            largeScreenLayout: false,
-          );
-
-          expect(find.byKey(_sidePreviewKey), findsNothing);
-          expect(find.byKey(_previewKey), findsOneWidget);
-        },
-      );
-
       testWidgets('puts the preview in a pane beside the details in a wide '
           'landscape window', (tester) async {
         await pumpLayout(tester, window: const Size(1194, 834));
@@ -109,6 +87,70 @@ void main() {
         expect(
           rectOf(tester, _bottomBarKey).left,
           equals(paneWidth),
+        );
+      });
+
+      testWidgets('leads with the pinned header above the preview on a phone', (
+        tester,
+      ) async {
+        await pumpLayout(
+          tester,
+          window: const Size(402, 874),
+          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
+        );
+
+        expect(rectOf(tester, _pinnedKey).top, equals(0));
+        expect(
+          rectOf(tester, _pinnedKey).bottom,
+          lessThanOrEqualTo(rectOf(tester, _previewKey).top),
+        );
+      });
+
+      testWidgets('keeps the pinned header at the top while the preview and '
+          'details scroll under it on a phone', (tester) async {
+        await pumpLayout(
+          tester,
+          window: const Size(402, 874),
+          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
+          details: const [SizedBox(key: _detailsKey, height: 2000)],
+        );
+
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+        await tester.pump();
+
+        expect(rectOf(tester, _pinnedKey).top, equals(0));
+        expect(
+          rectOf(tester, _previewKey).bottom,
+          lessThan(rectOf(tester, _pinnedKey).top),
+        );
+        expect(
+          rectOf(tester, _detailsKey).top,
+          lessThan(rectOf(tester, _pinnedKey).bottom),
+        );
+      });
+
+      testWidgets('keeps the pinned header above the details beside the '
+          'preview pane in a wide landscape window', (tester) async {
+        await pumpLayout(
+          tester,
+          window: const Size(1194, 834),
+          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
+          details: const [SizedBox(key: _detailsKey, height: 2000)],
+        );
+        final pinned = rectOf(tester, _pinnedKey);
+        expect(pinned.left, equals(VideoMetadataLayout.maxPreviewPaneWidth));
+        expect(
+          pinned.bottom,
+          lessThanOrEqualTo(rectOf(tester, _detailsKey).top),
+        );
+
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+        await tester.pump();
+
+        expect(rectOf(tester, _pinnedKey).top, equals(0));
+        expect(
+          rectOf(tester, _detailsKey).top,
+          lessThan(rectOf(tester, _pinnedKey).bottom),
         );
       });
 

@@ -14,6 +14,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/dm/conversation_list/protected_minor_inbox_gate.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/blocs/dm/dm_hidden_members.dart';
 import 'package:openvine/blocs/dm/dm_peer_account_predicate.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
@@ -33,6 +34,7 @@ typedef _ConversationListInputs = ({
   List<DmConversation> potentialRequests,
   bool isRestoring,
   String userPubkey,
+  Set<String> dismissedIds,
 });
 
 /// The permissive default: no peer is a moderation key, so a caller with no
@@ -208,7 +210,7 @@ class ConversationListBloc
     // fetch bound. `DmUnreadCountCubit` watches only the unread rows (#7923),
     // so these queries are the list's own.
     await emit.forEach(
-      Rx.combineLatest6(
+      Rx.combineLatest7(
         _dmRepository.watchAcceptedConversations(),
         _dmRepository.watchPotentialRequests(),
         _followRepository.followingStream.startWith(const []),
@@ -226,11 +228,25 @@ class ConversationListBloc
         // conversation row changed. Pass-through (never emits) when unrestricted.
         (_protectedMinorInboxGate?.changes ?? const Stream<void>.empty())
             .startWith(null),
-        (accepted, potentialRequests, _, isRestoring, userPubkey, _) => (
+        // Stream 7: dismissed ids, the only record of a dismissed support row
+        // nobody has written in, which has no conversation row (#12038).
+        _supportRowPubkey == null
+            ? Stream.value(const <String>{})
+            : _dmRepository.watchDismissedConversationIds(),
+        (
+          accepted,
+          potentialRequests,
+          _,
+          isRestoring,
+          userPubkey,
+          _,
+          dismissedIds,
+        ) => (
           accepted: accepted,
           potentialRequests: potentialRequests,
           isRestoring: isRestoring,
           userPubkey: userPubkey,
+          dismissedIds: dismissedIds,
         ),
       ).debounceTime(_recomputeDebounce).asyncMap(_asSeenByViewer),
       onData: (data) {
@@ -323,6 +339,8 @@ class ConversationListBloc
           userPubkey: userPubkey,
           inbox: visibleInbox,
           requests: visibleRequests,
+          stored: [...inboxConversations, ...split.requests],
+          dismissedIds: data.dismissedIds,
         );
 
         // While the one-time history-recovery drain is still running
@@ -345,11 +363,15 @@ class ConversationListBloc
         // duration of the drain, and the badge counts it either way (#4976).
         // Unblocking the last account takes the Blocked chip away with it, so
         // a filter still pointing there would strand the list on an empty
-        // slice with no chip left to leave it by.
-        final filter =
-            state.filter == InboxFilter.blocked && visibleBlocked.isEmpty
-            ? InboxFilter.all
-            : state.filter;
+        // slice with no chip left to leave it by. Restoring the support row of
+        // an otherwise empty inbox takes every chip away the same way.
+        final filter = switch (state.filter) {
+          InboxFilter.blocked when visibleBlocked.isEmpty => InboxFilter.all,
+          InboxFilter.dismissed
+              when pin.inbox.isEmpty && visibleBlocked.isEmpty =>
+            InboxFilter.all,
+          final current => current,
+        };
 
         final recoveryComplete =
             _dmRepository.hasCompletedHistoryRecoveryBefore;
@@ -365,13 +387,23 @@ class ConversationListBloc
         // carries counterparties the chunked resolver has not reached yet, and
         // re-firing for those would loop on every recompute.
         if (state.searchQuery.length >= minSearchQueryLength) {
-          final known = state.conversations.map((c) => c.id).toSet();
-          final hasNewUnresolved = pin.inbox.any(
+          final known = [
+            ...state.conversations,
+            ...state.blockedConversations,
+          ].map((c) => c.id).toSet();
+          final hasNewUnresolved = [...pin.inbox, ...visibleBlocked].any(
             (c) =>
                 !known.contains(c.id) &&
-                !state.profileNames.containsKey(
-                  _namedParticipant(c, userPubkey),
-                ),
+                (!state.profileNames.containsKey(
+                      _namedParticipant(c, userPubkey),
+                    ) ||
+                    c.isGroup &&
+                        dmConversationPeerPubkeys(
+                          participantPubkeys: c.participantPubkeys,
+                          currentUserPubkey: userPubkey,
+                        ).any(
+                          (pubkey) => !state.profileNames.containsKey(pubkey),
+                        )),
           );
           if (hasNewUnresolved) {
             addIfOpen(const _ConversationListProfileResolutionRequested());
@@ -543,11 +575,19 @@ class ConversationListBloc
     // searchable by the generated "Adjective Animal N" fallback while the row
     // rendered the real kind-0 name. Searching for the name on screen found
     // nothing.
-    final unresolved = [...state.conversations, ...state.blockedConversations]
-        .map((c) => _namedParticipant(c, userPubkey))
-        .where((pk) => !profileNames.containsKey(pk))
-        .toSet()
-        .toList();
+    //
+    // A group's row lists every member, so search resolves them all, after
+    // each row's named member: those are what a row leads with.
+    final searched = [...state.conversations, ...state.blockedConversations];
+    final unresolved = [
+      ...searched.map((c) => _namedParticipant(c, userPubkey)),
+      for (final c in searched)
+        if (c.isGroup)
+          ...dmConversationPeerPubkeys(
+            participantPubkeys: c.participantPubkeys,
+            currentUserPubkey: userPubkey,
+          ),
+    ].where((pk) => !profileNames.containsKey(pk)).toSet().toList();
 
     // Resolve in bounded chunks, most-recent first (state.conversations is
     // recency-sorted), re-emitting after each so results refine progressively.
@@ -565,14 +605,22 @@ class ConversationListBloc
         // generated fallback names instead. Not Reportable.
         addError(error, stackTrace);
       }
+      // An arriving-row lookup can outlive its query or repository, so reject
+      // responses that no longer belong to the active search.
+      if (emit.isDone ||
+          state.searchQuery != query ||
+          !identical(profileRepository, _profileRepository)) {
+        return;
+      }
+      // Another handler may have resolved names while this batch was pending.
       profileNames = {
-        ...profileNames,
+        ...state.profileNames,
         for (final pubkey in chunk)
-          pubkey:
-              fetched[pubkey]?.bestDisplayName ??
-              UserProfile.defaultDisplayNameFor(pubkey),
+          if (!state.profileNames.containsKey(pubkey))
+            pubkey:
+                fetched[pubkey]?.bestDisplayName ??
+                UserProfile.defaultDisplayNameFor(pubkey),
       };
-      if (emit.isDone) return;
       emit(
         state.copyWith(
           profileNames: profileNames,
@@ -734,6 +782,7 @@ class ConversationListBloc
       potentialRequests: await asSeen(data.potentialRequests),
       isRestoring: data.isRestoring,
       userPubkey: userPubkey,
+      dismissedIds: data.dismissedIds,
     );
   }
 
@@ -749,8 +798,8 @@ class ConversationListBloc
 
   /// A synthetic pin carries no timestamp, so it needs a `createdAt` that is
   /// stable across recomputes — a clock read would make every debounce tick
-  /// produce an unequal state and re-emit forever. The value is never shown:
-  /// the pin renders no timestamp and is not sorted with the list.
+  /// produce an unequal state and re-emit forever. The value is never shown,
+  /// as the row renders no timestamp; it only sorts a dismissed row last.
   static const _pinnedSupportEpoch = 0;
 
   /// Extract the pinned Divine Moderation row, lifting the thread it adopts out
@@ -770,6 +819,13 @@ class ConversationListBloc
   /// the point of #7850. The minor gate still applies: that is a safety rule,
   /// not a user preference, and it is the one filter the pin has never been
   /// allowed to bypass (#176).
+  ///
+  /// A row the viewer dismissed, stored or synthetic, joins [inbox] instead, so
+  /// the Dismissed filter lists it like any other chat. A restricted minor
+  /// keeps it pinned (#12038).
+  ///
+  /// [stored] holds every thread before the blocklist filter, because an unread
+  /// notice has to be read first even while its sender is blocked.
   ({
     PinnedSupport? pinned,
     List<DmConversation> inbox,
@@ -779,6 +835,8 @@ class ConversationListBloc
     required String userPubkey,
     required List<DmConversation> inbox,
     required List<DmConversation> requests,
+    required List<DmConversation> stored,
+    required Set<String> dismissedIds,
   }) {
     final supportPubkey = _supportRowPubkey;
     final split = DmRepository.extractPinnedSupport(
@@ -787,15 +845,6 @@ class ConversationListBloc
       inbox: inbox,
       requests: requests,
     );
-
-    final adopted = split.pinned;
-    if (adopted != null) {
-      return (
-        pinned: PinnedSupport(conversation: adopted, isPersisted: true),
-        inbox: split.inbox,
-        requests: split.requests,
-      );
-    }
 
     // Null means no pin is possible at all — no identity to key on, or the
     // signed-in user IS the moderation account. Nothing to synthesize against.
@@ -809,6 +858,7 @@ class ConversationListBloc
       participantPubkeys: [userPubkey, supportPubkey],
       isGroup: false,
       createdAt: _pinnedSupportEpoch,
+      isDismissed: dismissedIds.contains(supportConversationId),
     );
 
     // Deliberately NOT blocklist-filtered, unlike every other row.
@@ -825,16 +875,35 @@ class ConversationListBloc
     // The minor gate below still applies: that is a safety rule, not a user
     // preference, and it is the one filter the pin has never been allowed to
     // bypass (#176).
-    final visible =
-        _protectedMinorInboxGate?.filter([
-          synthetic,
-        ], userPubkey: userPubkey) ??
-        [synthetic];
+    final gate = _protectedMinorInboxGate;
+    final row =
+        split.pinned ??
+        (gate?.filter([synthetic], userPubkey: userPubkey) ?? [synthetic])
+            .firstOrNull;
+    if (row == null) {
+      return (pinned: null, inbox: split.inbox, requests: split.requests);
+    }
 
+    final isRestricted = gate?.isRestricted ?? false;
+    if (row.isDismissed && !isRestricted) {
+      return (
+        pinned: null,
+        inbox: DmRepository.mergeAndSort(split.inbox, [row]),
+        requests: split.requests,
+      );
+    }
     return (
-      pinned: visible.isEmpty
-          ? null
-          : PinnedSupport(conversation: visible.first, isPersisted: false),
+      pinned: PinnedSupport(
+        conversation: row,
+        isPersisted: split.pinned != null,
+        canDismiss: canDismissDm(
+          isModerationChat: true,
+          isRead: !stored.any(
+            (c) => c.id == supportConversationId && !c.isRead,
+          ),
+          isDmRestricted: () => isRestricted,
+        ),
+      ),
       inbox: split.inbox,
       requests: split.requests,
     );
@@ -925,45 +994,53 @@ class ConversationListBloc
         profileNames: profileNames,
         vanishedPubkeys: vanishedPubkeys,
         peerLabels: peerLabels,
+        isNoteToSelf:
+            !c.isGroup &&
+            isDmNoteToSelf(
+              peerPubkeys: [named.pubkey],
+              currentUserPubkey: userPubkey,
+            ),
       );
       // Match what the row RENDERS, which for a titled group is its NIP-17
       // subject and not any participant's name (#8204's rule, one layer out).
       // `groupFallbackName` is the peer name on purpose: an untitled group
-      // renders "<peer> and N others", so the peer name is the only part of it
-      // worth matching — "others" is not a search term, and the count is not
-      // one the viewer typed.
+      // renders its members' names in a list, and each name is matched on its
+      // own below — the separator is not a search term.
       final name = dmConversationTitle(
         isGroup: c.isGroup,
         subject: c.subject,
         peerName: peerName,
         groupFallbackName: peerName,
       ).toLowerCase();
-      final hasSubject = c.isGroup && c.subject?.trim().isNotEmpty == true;
-      // A titled room is also found by its members' names, but never by a
-      // hidden one's: nothing on the row names them.
-      final knownMemberNames = hasSubject
-          ? c.participantPubkeys
-                .where((pubkey) => !isHidden(pubkey))
-                .map(
-                  (pubkey) => (
-                    pubkey: pubkey,
-                    name: profileNames[pubkey],
-                  ),
-                )
-                .where(
-                  (entry) =>
-                      entry.name != null &&
-                      entry.name !=
-                          UserProfile.defaultDisplayNameFor(
-                            entry.pubkey,
-                          ),
-                )
-                .map((entry) => entry.name!.toLowerCase())
-          : [peerName.toLowerCase()];
       final peers = dmConversationPeerPubkeys(
         participantPubkeys: c.participantPubkeys,
         currentUserPubkey: userPubkey,
       );
+      // Reuse displayed identities for member-name matches, waiting for
+      // lookup settlement before indexing generated names.
+      final knownMemberNames = c.isGroup
+          ? peers
+                .where(
+                  (pubkey) =>
+                      !isHidden(pubkey) &&
+                      _moderationPresentation(pubkey) !=
+                          ModerationPresentation.official &&
+                      (profileNames.containsKey(pubkey) ||
+                          vanishedPubkeys.contains(pubkey) ||
+                          _moderationPresentation(pubkey) ==
+                              ModerationPresentation.former),
+                )
+                .map(
+                  (pubkey) => _peerName(
+                    pubkey,
+                    moderation: _moderationPresentation(pubkey),
+                    profileNames: profileNames,
+                    vanishedPubkeys: vanishedPubkeys,
+                    peerLabels: peerLabels,
+                    isNoteToSelf: false,
+                  ).toLowerCase(),
+                )
+          : [peerName.toLowerCase()];
       // Any member, as the row decides it: a room that includes a retired key
       // is closed wherever that member sorts (#10151).
       final isClosed = peers.any(_retiredModerationAccount);
@@ -979,7 +1056,7 @@ class ConversationListBloc
           ? peerLabels.retiredConversationClosed.toLowerCase()
           : previewHidden
           ? ''
-          : c.lastMessageContent?.toLowerCase() ?? '';
+          : _searchablePreview(c.lastMessageContent, peerLabels);
       return name.contains(normalized) ||
           knownMemberNames.any(
             (memberName) => memberName.contains(normalized),
@@ -988,8 +1065,18 @@ class ConversationListBloc
     }).toList();
   }
 
+  /// What search matches of a stored preview: a text message's own words, or
+  /// a file message's words in the app language, once [peerLabels] has them.
+  /// The token a file message's preview is stored as is never matched.
+  static String _searchablePreview(String? stored, DmPeerLabels? peerLabels) {
+    if (stored == null) return '';
+    final file = DmFilePreview.fromStoredPreview(stored);
+    if (file == null) return stored.toLowerCase();
+    return peerLabels?.filePreviews[file]?.toLowerCase() ?? '';
+  }
+
   /// The name the row for [pubkey] renders, presented as [moderation], resolved
-  /// the same way `ConversationTile` resolves it.
+  /// the same way `ConversationTile` resolves it: "Me" for a note to self.
   ///
   /// Falls back to the profile-or-generated value while [peerLabels] is null,
   /// which is the pre-delivery window only — matching the substitutes needs the
@@ -1000,6 +1087,7 @@ class ConversationListBloc
     required Map<String, String> profileNames,
     required Set<String> vanishedPubkeys,
     required DmPeerLabels? peerLabels,
+    required bool isNoteToSelf,
   }) {
     final profileName = profileNames[pubkey];
     if (peerLabels == null) {
@@ -1011,6 +1099,7 @@ class ConversationListBloc
       moderation: moderation,
       labels: peerLabels,
       profileName: profileName,
+      displayNameOverride: isNoteToSelf ? peerLabels.noteToSelf : null,
     );
   }
 

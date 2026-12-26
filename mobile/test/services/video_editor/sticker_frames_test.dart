@@ -1,6 +1,8 @@
 // ABOUTME: Tests the REC timer export: one frame per video frame, cut at the
 // ABOUTME: layer's own start and end, painted at the capture size.
 
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -11,10 +13,14 @@ import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/rec_timer_paint.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+
+import '../../helpers/animated_sticker_fixture.dart';
 
 /// A capture of [size] logical pixels at a pixel ratio of two.
 Future<ExportedLayer> _captured(Layer layer, ui.Size size) async {
@@ -247,6 +253,216 @@ void main() {
       expect(layers.first.frames, hasLength(3));
       expect(layers.last, same(other));
     });
+
+    group('animated stickers', () {
+      late Directory directory;
+
+      setUp(() {
+        directory = Directory.systemTemp.createTempSync('animated_sticker');
+      });
+
+      tearDown(() {
+        stopServingAnimatedStickers();
+        directory.deleteSync(recursive: true);
+      });
+
+      WidgetLayer animated({
+        double rotation = 0,
+        double opacity = 1,
+        LayerMask? mask,
+      }) => WidgetLayer(
+        id: 'animated',
+        widget: const SizedBox(),
+        rotation: rotation,
+        opacity: opacity,
+        mask: mask,
+        meta: animatedTestSticker.toJson(),
+      );
+
+      Future<({int width, int height, List<int> centre, List<int> corner})>
+      read(
+        Uint8List bytes,
+      ) async {
+        final codec = await ui.instantiateImageCodec(bytes);
+        final image = (await codec.getNextFrame()).image;
+        final pixels = (await image.toByteData())!.buffer.asUint8List();
+        final centre = (image.height ~/ 2 * image.width + image.width ~/ 2) * 4;
+        final result = (
+          width: image.width,
+          height: image.height,
+          centre: pixels.sublist(centre, centre + 4).toList(),
+          corner: pixels.sublist(0, 4).toList(),
+        );
+        image.dispose();
+        codec.dispose();
+        return result;
+      }
+
+      Future<List<ExportedLayer>> export(ExportedLayer captured) =>
+          withStickerFrames([
+            captured,
+          ], _timeline(const Duration(seconds: 6)));
+
+      test('bring one round of their loop, each frame with its own '
+          'duration', () async {
+        serveAnimatedStickers(directory: directory);
+        final captured = await _captured(animated(), const ui.Size(2, 1));
+
+        final layer =
+            (await export(captured)).single as StickerLoopExportedLayer;
+
+        expect(layer.layer, same(captured.layer));
+        expect(layer.loop.map((frame) => frame.duration), const [
+          Duration(milliseconds: 100),
+          Duration(milliseconds: 300),
+        ]);
+        final red = await read(layer.loop.first.bytes);
+        final blue = await read(layer.loop.last.bytes);
+        expect(red.centre, const [255, 0, 0, 255]);
+        expect(blue.centre, const [0, 0, 255, 255]);
+      });
+
+      test('are painted no larger than their artwork', () async {
+        serveAnimatedStickers(directory: directory);
+        final captured = await _captured(animated(), const ui.Size(200, 100));
+
+        final layer =
+            (await export(captured)).single as StickerLoopExportedLayer;
+
+        final frame = await read(layer.loop.first.bytes);
+        expect((frame.width, frame.height), (4, 2));
+      });
+
+      test('are turned with their layer', () async {
+        serveAnimatedStickers(directory: directory);
+        final captured = await _captured(
+          animated(rotation: math.pi / 2),
+          const ui.Size(100, 200),
+        );
+
+        final layer =
+            (await export(captured)).single as StickerLoopExportedLayer;
+
+        final frame = await read(layer.loop.first.bytes);
+        expect(frame.height, greaterThan(frame.width));
+      });
+
+      test('fade with their layer', () async {
+        serveAnimatedStickers(directory: directory);
+        final captured = await _captured(
+          animated(opacity: 0.5),
+          const ui.Size(2, 1),
+        );
+
+        final layer =
+            (await export(captured)).single as StickerLoopExportedLayer;
+
+        final frame = await read(layer.loop.first.bytes);
+        expect(frame.centre.last, closeTo(128, 2));
+      });
+
+      test('keep the size of the capture under a mask, so its edge stays '
+          'sharp', () async {
+        serveAnimatedStickers(directory: directory);
+        final captured = await _captured(
+          animated(mask: const LayerMask(shape: LayerMaskShape.rectangle)),
+          const ui.Size(200, 100),
+        );
+
+        final layer =
+            (await export(captured)).single as StickerLoopExportedLayer;
+
+        final frame = await read(layer.loop.first.bytes);
+        expect((frame.width, frame.height), (400, 200));
+      });
+
+      test('stop the export when they cannot be downloaded', () async {
+        serveAnimatedStickers();
+        final captured = await _captured(animated(), const ui.Size(2, 1));
+
+        await expectLater(
+          export(captured),
+          throwsA(
+            isA<StickersUnavailableException>().having(
+              (error) => error.stickers,
+              'stickers',
+              [animatedTestSticker],
+            ),
+          ),
+        );
+      });
+
+      test('are named all at once when several cannot be downloaded', () async {
+        serveAnimatedStickers();
+        final alert = animatedTestSticker.copyWith(
+          assetPath: 'assets/divine_stickers/alert.webp',
+        );
+        final layers = [
+          await _captured(animated(), const ui.Size(2, 1)),
+          await _captured(animated(), const ui.Size(2, 1)),
+          await _captured(
+            WidgetLayer(widget: const SizedBox(), meta: alert.toJson()),
+            const ui.Size(2, 1),
+          ),
+        ];
+
+        await expectLater(
+          keepAnimatedStickersOf(layers),
+          throwsA(
+            isA<StickersUnavailableException>().having(
+              (error) => error.stickers,
+              'stickers',
+              unorderedEquals([animatedTestSticker, alert]),
+            ),
+          ),
+        );
+      });
+
+      test('export as their still image, whole, once the user chose '
+          'that', () async {
+        serveAnimatedStickers();
+        final captured = await _captured(animated(), const ui.Size(200, 100));
+
+        final still = await withStillStickers(
+          [captured],
+          {animatedTestSticker.assetPath!},
+        );
+        // Nothing left to download: the export goes through offline.
+        await keepAnimatedStickersOf(still);
+        final exported = (await withStickerFrames(
+          still,
+          _timeline(const Duration(seconds: 6)),
+        )).single;
+
+        expect(exported, same(still.single));
+        final image = await read(exported.bytes);
+        // As wide as the animation, with the heart in its middle.
+        expect((image.width, image.height), (400, 200));
+        expect(image.centre.last, greaterThan(200));
+        expect(image.corner.last, 0);
+      });
+
+      test('keep moving when the user chose a still for another one', () async {
+        serveAnimatedStickers();
+        final captured = await _captured(animated(), const ui.Size(2, 1));
+
+        final layers = await withStillStickers(
+          [captured],
+          {'assets/divine_stickers/alert.webp'},
+        );
+
+        expect(layers.single, same(captured));
+      });
+
+      test('export as the still the canvas shows in a build that cannot '
+          'download them', () async {
+        debugAnimatedStickersUrl = '';
+        final captured = await _captured(animated(), const ui.Size(2, 1));
+
+        expect((await export(captured)).single, same(captured));
+      });
+    });
+
     group('sound credits', () {
       test('paint a frame per video frame for a turning record', () async {
         final record = await _capturedCredit(SocialStickerSoundDesign.vinyl);

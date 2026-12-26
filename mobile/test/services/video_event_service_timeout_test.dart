@@ -20,9 +20,6 @@ class _FakeConnectionStatusService extends ConnectionStatusService {
 
   @override
   bool get isConnected => online;
-
-  @override
-  Map<String, dynamic> getConnectionInfo() => {'isConnected': online};
 }
 
 void main() {
@@ -107,14 +104,6 @@ void main() {
             reason: 'Should be subscribed initially',
           );
 
-          expect(
-            videoEventService.isLoadingForSubscription(
-              SubscriptionType.discovery,
-            ),
-            isTrue,
-            reason: 'Should be loading initially',
-          );
-
           // 2. Fast forward 30 seconds to trigger timeout
           async.elapse(const Duration(seconds: 31));
 
@@ -123,15 +112,6 @@ void main() {
             videoEventService.isSubscribed(SubscriptionType.discovery),
             isFalse,
             reason: 'Should be unsubscribed after timeout cleanup',
-          );
-
-          // Verify loading state is reset
-          expect(
-            videoEventService.isLoadingForSubscription(
-              SubscriptionType.discovery,
-            ),
-            isFalse,
-            reason: 'Loading state should be reset after timeout',
           );
 
           // Verify subscription was cancelled (Fix #1 verification)
@@ -172,12 +152,14 @@ void main() {
     late _FakeConnectionStatusService connectionService;
     late List<List<Filter>> subscribeCalls;
     late List<void Function()> eoseCallbacks;
+    late List<StreamController<Event>> relayStreams;
 
     setUp(() {
       mockNostrService = _MockNostrClient();
       connectionService = _FakeConnectionStatusService();
       subscribeCalls = [];
       eoseCallbacks = [];
+      relayStreams = [];
 
       when(() => mockNostrService.isInitialized).thenReturn(true);
       when(() => mockNostrService.connectedRelayCount).thenReturn(1);
@@ -192,6 +174,7 @@ void main() {
         // Never emits and never EOSEs: the relay that swallowed the REQ.
         final controller = StreamController<Event>(onCancel: () async {});
         addTearDown(controller.close);
+        relayStreams.add(controller);
         return controller.stream;
       });
 
@@ -206,6 +189,16 @@ void main() {
       service.dispose();
       connectionService.dispose();
     });
+
+    void openProfile({bool force = false}) => unawaited(
+      service
+          .subscribeToVideoFeed(
+            subscriptionType: SubscriptionType.profile,
+            authors: [author],
+            force: force,
+          )
+          .catchError((Object _) {}, test: (e) => e is RelayNotReadyException),
+    );
 
     test('re-issues the timed-out feed with its original filters', () {
       fakeAsync((fake) {
@@ -241,6 +234,21 @@ void main() {
               'the retry must re-establish the feed that timed out, which is '
               'only possible if the timeout kept its stored parameters',
         );
+      });
+    });
+
+    test('does not re-issue a timed-out profile feed that was closed', () {
+      fakeAsync((fake) {
+        unawaited(service.subscribeToUserVideos(author));
+        fake
+          ..flushMicrotasks()
+          ..elapse(const Duration(seconds: 31));
+        expect(service.isSubscribed(SubscriptionType.profile), isFalse);
+
+        unawaited(service.unsubscribeFromUserVideos(author));
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(subscribeCalls, hasLength(1));
       });
     });
 
@@ -311,6 +319,81 @@ void main() {
           subscribeCalls.length - servedCalls,
           4,
           reason: 'the second load plus a full three retries',
+        );
+      });
+    });
+
+    test('an answered load that breaks off gets the whole retry budget', () {
+      fakeAsync((fake) {
+        openProfile();
+        fake.elapse(const Duration(seconds: 41));
+        expect(subscribeCalls, hasLength(2));
+
+        // Nobody opens the feed again, so only the answer can restore it.
+        eoseCallbacks.last();
+        relayStreams.last.addError(Exception('connection lost'));
+        subscribeCalls.clear();
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(
+          subscribeCalls,
+          hasLength(4),
+          reason: 'the re-issued load plus a full three retries',
+        );
+      });
+    });
+
+    test('opening the feed again while its last try is loading restores the '
+        'retry budget', () {
+      fakeAsync((fake) {
+        openProfile();
+        // The fourth load, which is the last one a silent relay is allowed.
+        fake.elapse(const Duration(seconds: 121));
+        expect(subscribeCalls, hasLength(4));
+
+        openProfile();
+        fake.flushMicrotasks();
+        expect(subscribeCalls, hasLength(4), reason: 'the open load is reused');
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(subscribeCalls, hasLength(7));
+      });
+    });
+
+    test('refreshing a given-up feed without a relay restores the retry '
+        'budget', () {
+      fakeAsync((fake) {
+        final relayStatuses =
+            StreamController<Map<String, RelayConnectionStatus>>.broadcast();
+        addTearDown(relayStatuses.close);
+        when(
+          () => mockNostrService.relayStatusStream,
+        ).thenAnswer((_) => relayStatuses.stream);
+        when(
+          mockNostrService.retryDisconnectedRelays,
+        ).thenAnswer((_) async {});
+
+        openProfile();
+        fake.elapse(const Duration(minutes: 5));
+        expect(subscribeCalls, hasLength(4));
+
+        connectionService.online = false;
+        openProfile(force: true);
+        fake.flushMicrotasks();
+        expect(subscribeCalls, hasLength(4));
+
+        connectionService.online = true;
+        relayStatuses.add({
+          'wss://relay.divine.video': RelayConnectionStatus.connected(
+            'wss://relay.divine.video',
+          ),
+        });
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(
+          subscribeCalls,
+          hasLength(8),
+          reason: 'the refresh plus a full three retries',
         );
       });
     });
@@ -390,8 +473,8 @@ void main() {
           notifications,
           greaterThan(0),
           reason:
-              'every other completion path notifies; without this the loading '
-              'state flips with nothing re-reading it',
+              'every other completion path notifies; without this nothing '
+              're-reads the feed',
         );
       });
     });

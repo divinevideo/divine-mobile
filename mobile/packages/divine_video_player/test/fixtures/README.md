@@ -1,7 +1,10 @@
 # Native desktop media fixtures
 
-These one-second 128×240 files contain a synthetic green picture. The audio
-variant adds a generated 330 Hz tone. They contain no user media and are not
+The one-second 128×240 `desktop_silent_portrait.mp4` and
+`desktop_audio_portrait.mp4` contain a synthetic green picture. The audio
+variant adds a generated 330 Hz tone. `desktop_changing_portrait.mp4` and
+`desktop_legacy_landscape.mp4` serve the native playback harness; the
+package README lists how they are generated. They contain no user media and are not
 production app assets.
 
 Generated with FFmpeg:
@@ -20,7 +23,7 @@ Desktop CI explicitly runs the native smoke entrypoint on Linux with libmpv2.
 Windows plays through Media Foundation instead, so the entrypoint does not
 apply there. It is outside normal unit-test discovery because those jobs do
 not install the native runtime. From the player package on Linux, with
-Flutter 3.47.9:
+Flutter 3.50.3:
 
 ```sh
 DIVINE_LINUX_NO_VIDEO_OUTPUT=1 flutter test --no-pub \

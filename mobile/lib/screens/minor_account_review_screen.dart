@@ -1,5 +1,5 @@
 // ABOUTME: Hard-gate screen shown when an authenticated account is restricted
-// ABOUTME: pending parental consent / minor-account review.
+// ABOUTME: pending an age review, plus the public family guide.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -14,8 +14,6 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
-import 'package:openvine/router/routes/minor_account_review_routes.dart';
-import 'package:openvine/screens/minor_account_review_parent_consent_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_support_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/delete_account_action.dart';
@@ -135,37 +133,7 @@ class _WelcomeEntryView extends StatelessWidget {
               children: [
                 _HeroCard(
                   title: l10n.minorAccountReviewWelcomeTitle,
-                  body: l10n.minorAccountReviewWelcomeBody,
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  l10n.minorAccountReviewChooseAgeBandTitle,
-                  style: VineTheme.titleMediumFont(
-                    color: context.vineColors.primaryText,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DivineButton(
-                        label: l10n.minorAccountReviewUnder13Cta,
-                        onPressed: () =>
-                            const MinorAccountReviewUnder13RouteData()
-                                .push<void>(context),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DivineButton(
-                        label: l10n.minorAccountReviewTeenCta,
-                        type: DivineButtonType.secondary,
-                        onPressed: () =>
-                            const MinorAccountReviewParentConsentRouteData()
-                                .push<void>(context),
-                      ),
-                    ),
-                  ],
+                  body: l10n.minorAccountReviewFamilyGuideBody,
                 ),
                 const SizedBox(height: 24),
                 Text(
@@ -347,7 +315,11 @@ class _LoadedView extends ConsumerWidget {
         ?responseClockCard,
         _InfoCard(
           title: l10n.minorAccountReviewContentTitle,
-          body: l10n.minorAccountReviewContentBody,
+          // Only under-13 cases close at the deadline; the rest go to a
+          // moderator, so their copy must not promise a closure.
+          body: isUnder13Path
+              ? l10n.minorAccountReviewContentBody
+              : l10n.minorAccountReviewContentReviewBody,
         ),
         const SizedBox(height: 24),
         _InfoCard(title: infoCard.title, body: infoCard.body),
@@ -377,16 +349,17 @@ class _LoadedView extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
         _InfoCard(
-          title: l10n.minorAccountReviewAppealTitle,
+          title: l10n.accountAppealHeading,
           body: isUnder13Path
               ? l10n.minorAccountReviewAppealUnder13Body
-              : l10n.minorAccountReviewAppealTeenBody,
+              : l10n.accountAppealBody,
         ),
         const SizedBox(height: 12),
         if (!appealDuplicatesPrimary) ...[
-          // Keyed so a refresh that adds a primary action above it moves the
-          // button rather than rebuilding it, which would drop an open that
-          // is still in flight.
+          // Keyed so a refresh that changes what sits above it, such as a
+          // case arriving with its response-clock card, moves the button
+          // rather than rebuilding it, which would drop an open that is still
+          // in flight.
           _AppealSupportButton(
             key: const ValueKey('appealSupport'),
             path: appealPath,
@@ -496,6 +469,13 @@ class _LoadedView extends ConsumerWidget {
       );
     }
 
+    if (reviewCase.isAwaitingTeamFollowUp) {
+      return _MinorReviewInfoCardCopy(
+        title: l10n.minorAccountReviewFollowUpTitle,
+        body: l10n.minorAccountReviewFollowUpBody,
+      );
+    }
+
     if (reviewCase.isAwaitingModeratorDecision) {
       return _MinorReviewInfoCardCopy(
         title: l10n.minorAccountReviewInProgressTitle,
@@ -512,7 +492,7 @@ class _LoadedView extends ConsumerWidget {
 
     return _MinorReviewInfoCardCopy(
       title: l10n.minorAccountReviewNextStepTitle,
-      body: l10n.minorAccountReviewTeenBody,
+      body: l10n.minorAccountReviewSupportReviewBody,
     );
   }
 
@@ -525,31 +505,17 @@ class _LoadedView extends ConsumerWidget {
     }
 
     // A case with nothing left for the user to do gets the appeal and no next
-    // step. Neither the parent-contact route nor its screen checks the case
-    // state, and on the under-13 path a next step would replace the appeal.
-    if (!reviewCase.needsUserAction) {
+    // step; on the under-13 path a next step would replace the appeal.
+    if (!reviewCase.needsUserAction || !reviewCase.isUnder13Path) {
+      // Divine Greenlight has ended, so a 13-15 or 16+ case has no
+      // parent-consent step: support review, through the appeal, is its way on.
       return null;
     }
 
-    if (reviewCase.isUnder13Path) {
-      return _MinorReviewPrimaryAction(
-        label: l10n.minorAccountReviewParentSupportInstructions,
-        path: MinorAccountReviewUnder13SupportScreen.path,
-      );
-    }
-
-    // Exhaustive, so a new resolution cannot compile without being routed.
-    // Every resolution but parent consent is handled by support through the
-    // appeal button; support-email-only never reaches here, being under 13.
-    return switch (reviewCase.allowedResolution) {
-      MinorReviewResolutionType.parentVideoOrEmail => _MinorReviewPrimaryAction(
-        label: l10n.minorAccountReviewContinue,
-        path: MinorAccountReviewParentConsentScreen.path,
-      ),
-      MinorReviewResolutionType.supportEmailOnly ||
-      MinorReviewResolutionType.supportReviewOnly ||
-      MinorReviewResolutionType.unknown => null,
-    };
+    return _MinorReviewPrimaryAction(
+      label: l10n.minorAccountReviewParentSupportInstructions,
+      path: MinorAccountReviewUnder13SupportScreen.path,
+    );
   }
 }
 

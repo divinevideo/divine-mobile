@@ -1,0 +1,307 @@
+// ABOUTME: Covers the series bell cubit: it reads the series from the notify
+// ABOUTME: list, flips optimistically, and reverts when the publish fails.
+
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/blocs/notify_bell/notify_bell_cubit.dart';
+import 'package:openvine/blocs/series_notify_bell/series_notify_bell_cubit.dart';
+import 'package:openvine/observability/reportable_error.dart';
+import 'package:people_lists_repository/people_lists_repository.dart';
+
+import '../../helpers/test_pubkeys.dart';
+
+class _MockNotifySubscriptionsRepository extends Mock
+    implements NotifySubscriptionsRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+final String _viewer = testPubkeyFromSeed(1);
+final String _creator = testPubkeyFromSeed(2);
+final String _series = '30005:$_creator:road-trip';
+final String _otherSeries = '30005:$_creator:cooking';
+
+void main() {
+  group(SeriesNotifyBellCubit, () {
+    late _MockNotifySubscriptionsRepository repository;
+    late StreamController<Set<String>> subscriptions;
+
+    setUp(() {
+      repository = _MockNotifySubscriptionsRepository();
+      subscriptions = StreamController<Set<String>>.broadcast();
+      when(
+        () => repository.watchSeriesSubscriptions(ownerPubkey: _viewer),
+      ).thenAnswer((_) => subscriptions.stream);
+    });
+
+    tearDown(() async {
+      await subscriptions.close();
+    });
+
+    SeriesNotifyBellCubit build() => SeriesNotifyBellCubit(
+      repository: repository,
+      viewerPubkey: _viewer,
+      seriesCoordinate: _series,
+    );
+
+    const subscribed = NotifyBellState(
+      status: NotifyBellStatus.ready,
+      isSubscribed: true,
+    );
+    const unsubscribed = NotifyBellState(status: NotifyBellStatus.ready);
+    const savingOn = NotifyBellState(
+      status: NotifyBellStatus.saving,
+      isSubscribed: true,
+    );
+    const savingOff = NotifyBellState(status: NotifyBellStatus.saving);
+    const confirmed = NotifyBellState(
+      status: NotifyBellStatus.subscribed,
+      isSubscribed: true,
+    );
+
+    group('load', () {
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'is not interactive until the notify list is read',
+        build: build,
+        act: (cubit) => cubit.load(),
+        verify: (cubit) {
+          expect(cubit.state.isInteractive, isFalse);
+          verify(
+            () => repository.watchSeriesSubscriptions(ownerPubkey: _viewer),
+          ).called(1);
+        },
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'is subscribed when the list holds this series',
+        build: build,
+        act: (cubit) async {
+          cubit.load();
+          subscriptions.add({_otherSeries, _series});
+        },
+        expect: () => const [subscribed],
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'is not subscribed when the list holds only other series',
+        build: build,
+        act: (cubit) async {
+          cubit.load();
+          subscriptions.add({_otherSeries});
+        },
+        expect: () => const [unsubscribed],
+      );
+    });
+
+    group('toggle', () {
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'does nothing before the list is read',
+        build: build,
+        act: (cubit) => cubit.toggle(),
+        expect: () => const <NotifyBellState>[],
+        verify: (_) {
+          verifyNever(
+            () => repository.subscribeToSeries(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              seriesCoordinate: any(named: 'seriesCoordinate'),
+            ),
+          );
+        },
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'subscribes to the series, stays on and confirms it',
+        setUp: () {
+          when(
+            () => repository.subscribeToSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).thenAnswer(
+            (_) async => const PeopleListPublishResult.submitted(eventId: 'e'),
+          );
+        },
+        build: build,
+        seed: () => unsubscribed,
+        act: (cubit) => cubit.toggle(),
+        expect: () => const [savingOn, confirmed],
+        verify: (_) {
+          verify(
+            () => repository.subscribeToSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).called(1);
+        },
+      );
+
+      test('confirms nothing before the publish goes through', () async {
+        final publish = Completer<PeopleListPublishResult>();
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) => publish.future);
+        final cubit = build()..load();
+        addTearDown(cubit.close);
+        subscriptions.add(const {});
+        await pumpEventQueue();
+
+        final toggled = cubit.toggle();
+        await pumpEventQueue();
+        expect(cubit.state, savingOn);
+
+        publish.complete(const PeopleListPublishResult.submitted(eventId: 'e'));
+        await toggled;
+        expect(cubit.state, confirmed);
+      });
+
+      test('does not confirm a bell turned off before its publish goes '
+          'through', () async {
+        final publish = Completer<PeopleListPublishResult>();
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) => publish.future);
+        when(
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer(
+          (_) async => const PeopleListPublishResult.submitted(eventId: 'f'),
+        );
+        final cubit = build()..load();
+        addTearDown(cubit.close);
+        subscriptions.add(const {});
+        await pumpEventQueue();
+
+        final turnedOn = cubit.toggle();
+        await cubit.toggle();
+        publish.complete(const PeopleListPublishResult.submitted(eventId: 'e'));
+        await turnedOn;
+
+        expect(cubit.state, unsubscribed);
+        verifyInOrder([
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ]);
+      });
+
+      // The repository re-reads the list before it publishes, and that read
+      // reports the series as not subscribed yet.
+      test('stays on and confirms while the repository re-reads the '
+          'list', () async {
+        registerFallbackValue(Event(_viewer, 1, const [], ''));
+        final client = _MockNostrClient();
+        when(
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+          ),
+        ).thenAnswer((_) async => const CurrentVersionAbsent());
+        when(() => client.publishEvent(any())).thenAnswer(
+          (invocation) async => PublishSuccess(
+            event: invocation.positionalArguments.first as Event,
+          ),
+        );
+        final listRepository = NotifySubscriptionsRepositoryImpl(
+          nostrClient: client,
+        );
+        addTearDown(listRepository.dispose);
+        final cubit = SeriesNotifyBellCubit(
+          repository: listRepository,
+          viewerPubkey: _viewer,
+          seriesCoordinate: _series,
+        )..load();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        final states = <NotifyBellState>[];
+        final subscription = cubit.stream.listen(states.add);
+        addTearDown(subscription.cancel);
+
+        await cubit.toggle();
+        await pumpEventQueue();
+
+        expect(states, const [savingOn, confirmed, subscribed]);
+      });
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'unsubscribes when already subscribed',
+        setUp: () {
+          when(
+            () => repository.unsubscribeFromSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).thenAnswer(
+            (_) async => const PeopleListPublishResult.submitted(eventId: 'e'),
+          );
+        },
+        build: build,
+        seed: () => subscribed,
+        act: (cubit) => cubit.toggle(),
+        expect: () => const [savingOff, unsubscribed],
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'reverts and reports a failure when the publish fails',
+        setUp: () {
+          when(
+            () => repository.subscribeToSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).thenAnswer((_) async => const PeopleListPublishResult.failed());
+        },
+        build: build,
+        seed: () => unsubscribed,
+        act: (cubit) => cubit.toggle(),
+        expect: () => const [
+          savingOn,
+          NotifyBellState(status: NotifyBellStatus.failure),
+        ],
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'reverts and reports an invariant break when the call throws',
+        setUp: () {
+          when(
+            () => repository.subscribeToSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).thenThrow(StateError('malformed list'));
+        },
+        build: build,
+        seed: () => unsubscribed,
+        act: (cubit) => cubit.toggle(),
+        expect: () => const [
+          savingOn,
+          NotifyBellState(status: NotifyBellStatus.failure),
+        ],
+        errors: () => [
+          isA<Reportable<Object>>().having(
+            (error) => error.unwrap(),
+            'unwrap',
+            isA<StateError>(),
+          ),
+        ],
+      );
+    });
+  });
+}

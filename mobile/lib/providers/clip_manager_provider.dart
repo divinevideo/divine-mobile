@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:divine_camera/divine_camera.dart'
     show CameraLensMetadata, VideoRecordingResult;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show Offset;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -17,6 +18,7 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
@@ -59,6 +61,14 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   int _clipCounter = 0;
   Timer? _recordingDurationTimer;
   final Stopwatch _recordStopwatch = clock.stopwatch();
+
+  /// How many times slower the take being recorded plays back: it counts
+  /// in that slowed time, which is what it adds to the timeline.
+  int _recordTimeScale = 1;
+
+  /// The take's length on the timeline so far.
+  Duration get _scaledRecordingElapsed =>
+      _recordStopwatch.elapsed * _recordTimeScale;
   final List<DivineVideoClip> _clips = [];
   int _sessionGeneration = 0;
   Timer? _pendingDeletionTimer;
@@ -97,8 +107,9 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   /// Returns an unmodifiable view of all clips.
   List<DivineVideoClip> get clips => List.unmodifiable(_clips);
 
-  /// The elapsed capture time, including after stopping the timer.
-  Duration get recordingElapsed => _recordStopwatch.elapsed;
+  /// The elapsed capture time, including after stopping the timer, in the
+  /// slowed time of a slow-motion take.
+  Duration get recordingElapsed => _scaledRecordingElapsed;
 
   /// Ownership stamp for work that must not change a later capture session.
   int get sessionGeneration => _sessionGeneration;
@@ -201,6 +212,42 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   /// The recording duration limit for the current session.
   Duration get durationLimit => state.durationLimit;
 
+  /// The longest video the editor renders from this session's clips; see
+  /// [ClipManagerState.maxOutputDuration].
+  Duration get maxOutputDuration => state.maxOutputDuration;
+
+  /// Whether this session's clips post as a series of parts; see
+  /// [ClipManagerState.postsAsSeries].
+  bool get postsAsSeries => state.postsAsSeries;
+
+  /// Sets the longest video the editor renders from this session's clips,
+  /// and the recording budget with it, unless a room part sets its own.
+  ///
+  /// The recorder sets it from its mode, and a restored draft from the
+  /// length it was made for.
+  void setMaxOutputDuration(Duration maxOutputDuration) {
+    if (state.maxOutputDuration == maxOutputDuration) return;
+    state = state.copyWith(
+      maxOutputDuration: maxOutputDuration,
+      durationLimit:
+          _partDurationLimit(ref.read(collabRoomPartProvider)) ??
+          maxOutputDuration,
+    );
+  }
+
+  /// Where the user cut this session's series into parts; see
+  /// [ClipManagerState.seriesCuts].
+  List<Duration> get seriesCuts => state.seriesCuts;
+
+  /// Sets where this session's series is cut into parts, as positions in
+  /// the rendered video, and saves the draft unless [autosave] is false, as
+  /// for a draft being restored.
+  void setSeriesCuts(List<Duration> cuts, {bool autosave = true}) {
+    if (listEquals(state.seriesCuts, cuts)) return;
+    state = state.copyWith(seriesCuts: List.unmodifiable(cuts));
+    if (autosave) ref.read(videoEditorProvider.notifier).triggerAutosave();
+  }
+
   /// Calculates the remaining recording time available.
   ///
   /// Returns the difference between [ClipManagerState.durationLimit] and
@@ -246,7 +293,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     ref.listen(
       collabRoomPartProvider.select(_partDurationLimit),
       (_, limit) => state = state.copyWith(
-        durationLimit: limit ?? VideoEditorConstants.maxDuration,
+        durationLimit: limit ?? state.maxOutputDuration,
       ),
     );
     return ClipManagerState(
@@ -292,8 +339,12 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   }
 
   /// Start recording timer for active clip duration tracking.
-  void startRecording() {
+  ///
+  /// [timeScale] is how many times slower the take plays back, so a
+  /// slow-motion take counts toward the limit as long as it will play.
+  void startRecording({int timeScale = 1}) {
     _recordingDurationTimer?.cancel();
+    _recordTimeScale = timeScale;
     _recordStopwatch
       ..reset()
       ..start();
@@ -311,7 +362,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     ) {
       if (_recordStopwatch.isRunning) {
         state = state.copyWith(
-          activeRecordingDuration: _recordStopwatch.elapsed,
+          activeRecordingDuration: _scaledRecordingElapsed,
         );
       }
     });
@@ -324,7 +375,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
 
     Log.debug(
       '⏸️  Recording timer stopped at '
-      '${_recordStopwatch.elapsed.inMilliseconds}ms',
+      '${_scaledRecordingElapsed.inMilliseconds}ms',
       name: 'ClipManagerNotifier',
       category: .video,
     );
@@ -374,6 +425,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     String? thumbnailPath,
     CameraLensMetadata? lensMetadata,
     ClipChromaKey? captureChromaKey,
+    CaptureLook? captureLook,
     VideoRecordingResult? secondaryRecording,
     Offset secondaryPipCenter = SecondaryCameraTake.defaultPipCenter,
     double secondaryPipScale = 1,
@@ -387,9 +439,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       unawaited(commitPendingDeletion());
     }
 
-    final clipDuration =
-        duration ??
-        Duration(microseconds: _recordStopwatch.elapsedMicroseconds);
+    final clipDuration = duration ?? _scaledRecordingElapsed;
     final remainingDuration = this.remainingDuration;
 
     // Check if clip needs to be trimmed to fit within max duration
@@ -408,6 +458,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       processingCompleter: processingCompleter,
       lensMetadata: lensMetadata,
       captureChromaKey: captureChromaKey,
+      captureLook: captureLook,
       secondaryRecording: secondaryRecording,
       secondaryPipCenter: secondaryPipCenter,
       secondaryPipScale: secondaryPipScale,
@@ -489,6 +540,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     Completer<bool>? processingCompleter,
     CameraLensMetadata? lensMetadata,
     ClipChromaKey? captureChromaKey,
+    CaptureLook? captureLook,
     VideoRecordingResult? secondaryRecording,
     Offset secondaryPipCenter = SecondaryCameraTake.defaultPipCenter,
     double secondaryPipScale = 1,
@@ -506,6 +558,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       processingCompleter: processingCompleter,
       lensMetadata: lensMetadata,
       captureChromaKey: captureChromaKey,
+      captureLook: captureLook,
     );
     if (secondaryRecording != null) {
       clip = clip.copyWith(
@@ -621,6 +674,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     String? id,
     String? thumbnailPath,
     CameraLensMetadata? lensMetadata,
+    CaptureLook? captureLook,
   }) {
     // A new clip supersedes any pending undo from a previous tap.
     if (state.pendingDeletion != null) {
@@ -642,6 +696,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       targetAspectRatio: targetAspectRatio,
       originalAspectRatio: originalAspectRatio,
       lensMetadata: lensMetadata,
+      captureLook: captureLook,
     );
 
     _clips.add(clip);
@@ -1320,13 +1375,17 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       name: 'ClipManagerNotifier',
       category: .video,
     );
-    state = ClipManagerState(durationLimit: state.durationLimit);
+    state = ClipManagerState(
+      durationLimit: state.durationLimit,
+      maxOutputDuration: state.maxOutputDuration,
+    );
   }
 
   /// Remove all clips without resetting peer providers or deleting autosave.
   ///
   /// Used by higher-level teardown coordinators that own the rest of the
-  /// session cleanup.
+  /// session cleanup. The session ends with them, so the next one is a single
+  /// video until the recorder's mode or a restored draft says otherwise.
   Future<void> clearSessionClips() async {
     _cancelPendingDeletionTimer();
     if (state.pendingDeletion != null) {
@@ -1344,7 +1403,11 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       name: 'ClipManagerNotifier',
       category: .video,
     );
-    state = ClipManagerState(durationLimit: state.durationLimit);
+    state = ClipManagerState(
+      durationLimit:
+          _partDurationLimit(ref.read(collabRoomPartProvider)) ??
+          VideoEditorConstants.maxDuration,
+    );
   }
 
   void _resetCaptureSession() {
@@ -1690,6 +1753,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     required Duration duration,
     String? thumbnailPath,
     CameraLensMetadata? lensMetadata,
+    CaptureLook? captureLook,
   }) {
     final clip = DivineVideoClip(
       id: id,
@@ -1700,6 +1764,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       targetAspectRatio: targetAspectRatio,
       originalAspectRatio: originalAspectRatio,
       lensMetadata: lensMetadata,
+      captureLook: captureLook,
     );
     return saveClipToLibrary(clip);
   }

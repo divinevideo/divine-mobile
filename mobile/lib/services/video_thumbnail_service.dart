@@ -216,6 +216,37 @@ class VideoThumbnailService {
     );
   }
 
+  /// Extracts the frame at [position] as JPEG bytes, for an overlay that has
+  /// to show that moment of the video and no other.
+  ///
+  /// Unlike [extractThumbnailBytes] it never falls back to the middle of the
+  /// video, which would be the wrong frame to line a shot up against. It
+  /// retries [position] once, for a file that is still being closed, and then
+  /// tries 50 ms later, since some files have no decodable frame at their very
+  /// start.
+  static Future<ThumbnailResult?> extractFrameBytesAt({
+    required String videoPath,
+    required Duration position,
+    int quality = _thumbnailQuality,
+  }) {
+    return _extractWithRetry(
+      videoPath: videoPath,
+      quality: quality,
+      attempts: [
+        _ThumbnailAttempt(timestamp: position, delay: .zero),
+        _ThumbnailAttempt(
+          timestamp: position,
+          delay: const Duration(milliseconds: 100),
+        ),
+        _ThumbnailAttempt(
+          timestamp: position + const Duration(milliseconds: 50),
+          delay: const Duration(milliseconds: 200),
+          logToCrashlytics: true,
+        ),
+      ],
+    );
+  }
+
   /// Recursively attempts thumbnail extraction with the given list of attempts.
   static Future<ThumbnailResult?> _extractWithRetry({
     required String videoPath,
@@ -430,12 +461,13 @@ class VideoThumbnailService {
   /// Extract the last frame of a video.
   ///
   /// Strategy:
-  /// 1. Try the native `position: .last` API which resolves the final
-  ///    frame without a manual timestamp.
+  /// 1. Resolve a positive duration once and use it with the native
+  ///    `position: .last` API. Return null when duration is unavailable.
   /// 2. If that fails (e.g. "Cannot Open" on some iOS videos), fall back
   ///    to timestamp-based extraction at `duration − 50 ms`, which
   ///    avoids the seek-past-end issue while still returning a frame
-  ///    near the end.
+  ///    near the end. Retry once at that position, then step back another
+  ///    50 ms for a clip with an undecodable tail.
   ///
   /// [videoDuration] can be provided to skip an internal metadata
   /// lookup.
@@ -444,44 +476,48 @@ class VideoThumbnailService {
     Duration? videoDuration,
     int quality = _thumbnailQuality,
   }) async {
-    // --- Attempt 1: native position-based extraction ---
     try {
-      final bytes = await _proVideoEditor.getSingleThumbnail(
-        SingleThumbnailConfigs(
-          video: EditorVideo.file(videoPath),
-          outputSize: _thumbnailSize,
-          position: ThumbnailPosition.last,
-          videoDuration: videoDuration,
-          jpegQuality: quality,
-        ),
-      );
-
-      if (bytes != null && bytes.isNotEmpty) {
-        return await _writeGhostFrame(bytes);
+      // The native last-frame request uses the duration as its timestamp.
+      // A missing duration would silently select the first frame instead.
+      final duration = videoDuration != null && videoDuration > Duration.zero
+          ? videoDuration
+          : (await _proVideoEditor.getMetadata(EditorVideo.file(videoPath)))
+                .duration;
+      if (duration <= Duration.zero) {
+        throw StateError('No positive duration for last-frame extraction');
       }
 
-      Log.warning(
-        '⚠️ getSingleThumbnail(position: .last) returned null/empty',
-        name: 'VideoThumbnailService',
-        category: LogCategory.video,
-      );
-    } catch (e) {
-      Log.warning(
-        '⚠️ getSingleThumbnail(position: .last) failed: '
-        '${_ThumbnailFailure(e, videoPath)}',
-        name: 'VideoThumbnailService',
-        category: LogCategory.video,
-      );
-    }
+      // --- Attempt 1: native position-based extraction ---
+      try {
+        final bytes = await _proVideoEditor.getSingleThumbnail(
+          SingleThumbnailConfigs(
+            video: EditorVideo.file(videoPath),
+            outputSize: _thumbnailSize,
+            position: ThumbnailPosition.last,
+            videoDuration: duration,
+            jpegQuality: quality,
+          ),
+        );
 
-    // --- Attempt 2: timestamp-based fallback near end ---
-    try {
-      final duration =
-          videoDuration ??
-          (await _proVideoEditor.getMetadata(
-            EditorVideo.file(videoPath),
-          )).duration;
+        if (bytes != null && bytes.isNotEmpty) {
+          return await _writeGhostFrame(bytes);
+        }
 
+        Log.warning(
+          '⚠️ getSingleThumbnail(position: .last) returned null/empty',
+          name: 'VideoThumbnailService',
+          category: LogCategory.video,
+        );
+      } catch (e) {
+        Log.warning(
+          '⚠️ getSingleThumbnail(position: .last) failed: '
+          '${_ThumbnailFailure(e, videoPath)}',
+          name: 'VideoThumbnailService',
+          category: LogCategory.video,
+        );
+      }
+
+      // --- Attempt 2: timestamp-based fallback near end ---
       // Offset slightly before the end to avoid the iOS seek-past-end bug.
       const offset = Duration(milliseconds: 50);
       final fallbackTimestamp = duration > offset
@@ -495,10 +531,25 @@ class VideoThumbnailService {
         category: LogCategory.video,
       );
 
-      final result = await extractThumbnailBytes(
+      // A ghost is a framing guide. The generic thumbnail retries at
+      // 50 ms from the start and at the midpoint would show a different shot.
+      final result = await _extractWithRetry(
         videoPath: videoPath,
-        timestamp: fallbackTimestamp,
         quality: quality,
+        attempts: [
+          _ThumbnailAttempt(timestamp: fallbackTimestamp, delay: .zero),
+          _ThumbnailAttempt(
+            timestamp: fallbackTimestamp,
+            delay: const Duration(milliseconds: 100),
+          ),
+          _ThumbnailAttempt(
+            timestamp: fallbackTimestamp > offset
+                ? fallbackTimestamp - offset
+                : Duration.zero,
+            delay: const Duration(milliseconds: 200),
+            logToCrashlytics: true,
+          ),
+        ],
       );
 
       if (result != null) {
@@ -513,16 +564,14 @@ class VideoThumbnailService {
     } catch (e, stackTrace) {
       final failure = _ThumbnailFailure(e, videoPath);
       Log.error(
-        'Last-frame fallback failed: $failure',
+        'Last-frame extraction failed: $failure',
         name: 'VideoThumbnailService',
         category: LogCategory.video,
       );
       await crashReporter.recordError(
         failure,
         stackTrace,
-        reason:
-            'VideoThumbnailService: Failed to extract last frame (both '
-            'strategies failed)',
+        reason: 'VideoThumbnailService: Failed to extract last frame',
       );
     }
 

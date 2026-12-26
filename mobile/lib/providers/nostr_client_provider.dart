@@ -65,6 +65,17 @@ class NostrSessionReadiness {
   final String? pubkey;
   final NostrClient? client;
 
+  /// The signed-in account's pubkey, or `null` when signed out or tearing down.
+  ///
+  /// Known as soon as the identity is, unlike [NostrClient.publicKey], which
+  /// is `''` until the client's key refresh and rebuilds nothing when it fills
+  /// (#8321). Read this to decide "is this mine"; signing still waits for
+  /// [isReadyForActiveClient].
+  String? get signedInPubkey => switch (phase) {
+    NostrSessionPhase.identityKnown || NostrSessionPhase.nostrReady => pubkey,
+    NostrSessionPhase.signedOut || NostrSessionPhase.tearingDown => null,
+  };
+
   bool get isReadyForActiveClient {
     final readyClient = client;
     final readyPubkey = pubkey;
@@ -221,7 +232,8 @@ class NostrService extends _$NostrService {
 
   /// Identity the current client was created with, and so the one it signs
   /// with. Tracked because a same-pubkey identity can still differ in what it
-  /// can do: see [_gainsSigner].
+  /// can do: see [_gainsSigner]. It also names the client's account before
+  /// [NostrClient.publicKey] is filled by initialization.
   NostrIdentity? _clientIdentity;
   Future<void> _authStateChangeQueue = Future<void>.value();
   int _clientGeneration = 0;
@@ -569,7 +581,29 @@ class NostrService extends _$NostrService {
   }
 
   void _enqueueAuthStateChanged(AuthState newState) {
+    _withdrawOwnerOnIdentityLoss();
     _enqueueClientLifecycleMutation(() => _onAuthStateChanged(newState));
+  }
+
+  /// Stops naming the departing owner as soon as auth drops the identity.
+  ///
+  /// The queued handler may sit behind a login still dialling relays, and
+  /// readers decide "is this mine" from [NostrSessionReadiness.signedInPubkey]
+  /// in the meantime. Bumping the generation stops that login marking the
+  /// session ready, and clearing the coalescing pubkeys makes the queued
+  /// handler build a new client even if the same account signs back in.
+  void _withdrawOwnerOnIdentityLoss() {
+    if (ref.read(authServiceProvider).currentIdentity != null) return;
+    final owner = ref.read(nostrSessionProvider).signedInPubkey;
+    if (owner == null) return;
+    ref
+        .read(nostrSessionProvider.notifier)
+        .update(NostrSessionReadiness.tearingDown(pubkey: owner));
+    _invalidateClientGeneration();
+    _initializationRetryTimer?.cancel();
+    _initializationRetryTimer = null;
+    _lastPubkey = null;
+    _pendingPubkey = null;
   }
 
   void _enqueueClientLifecycleMutation(Future<void> Function() mutation) {
@@ -609,7 +643,9 @@ class NostrService extends _$NostrService {
     final newIdentity = authService.currentIdentity;
     final newPubkey = newIdentity?.pubkey;
 
-    final activeClientPubkey = state.hasKeys ? state.publicKey : null;
+    // The identity the client was built for, not its key cache, which stays
+    // '' until initialize() refreshes it from the signer (#8321).
+    final activeClientPubkey = _clientIdentity?.pubkey;
     // #5909: a client for newPubkey may already be in flight (created but not
     // yet initialized — _lastPubkey is only set on success). A same-pubkey
     // re-emission (the Divine RPC-upgrade nudge landing during startup relay

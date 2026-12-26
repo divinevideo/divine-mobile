@@ -17,7 +17,9 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
@@ -599,6 +601,7 @@ void main() {
             lensMetadata: any(named: 'lensMetadata'),
             limitClipDuration: any(named: 'limitClipDuration'),
             captureChromaKey: any(named: 'captureChromaKey'),
+            captureLook: any(named: 'captureLook'),
           ),
         ).thenAnswer(
           (invocation) => DivineVideoClip(
@@ -636,10 +639,29 @@ void main() {
                 lensMetadata: any(named: 'lensMetadata'),
                 limitClipDuration: any(named: 'limitClipDuration'),
                 captureChromaKey: captureAny(named: 'captureChromaKey'),
+                captureLook: any(named: 'captureLook'),
               ),
             ).captured.single
             as ClipChromaKey?;
       }
+
+      CaptureLook? recordedLook() {
+        verify(recorded.safeFilePath).called(1);
+        return verify(
+              () => clipManager.addClip(
+                video: any(named: 'video'),
+                originalAspectRatio: any(named: 'originalAspectRatio'),
+                targetAspectRatio: any(named: 'targetAspectRatio'),
+                lensMetadata: any(named: 'lensMetadata'),
+                limitClipDuration: any(named: 'limitClipDuration'),
+                captureChromaKey: any(named: 'captureChromaKey'),
+                captureLook: captureAny(named: 'captureLook'),
+              ),
+            ).captured.single
+            as CaptureLook?;
+      }
+
+      const look = CaptureLook(contrast: 0.1, sharpness: 0.4);
 
       final backdropKey = const ClipChromaKey(
         key: ChromaKey.blueScreen(),
@@ -698,6 +720,33 @@ void main() {
         expect(recordedIntent()?.backgroundImagePath, image.path);
         expect(image.existsSync(), isTrue);
       });
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'hands the look to the take for the editor',
+        build: () => buildBloc()
+          ..emit(
+            const VideoRecorderBlocState(
+              recordingState: VideoRecorderState.recording,
+              captureLook: look,
+            ),
+          ),
+        act: (bloc) => bloc.add(const VideoRecorderRecordingStopRequested()),
+        verify: (_) => expect(recordedLook(), look),
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'hands no look to a take no editor follows',
+        build: () => buildBloc()
+          ..emit(
+            const VideoRecorderBlocState(
+              recorderMode: VideoRecorderMode.classic,
+              recordingState: VideoRecorderState.recording,
+              captureLook: look,
+            ),
+          ),
+        act: (bloc) => bloc.add(const VideoRecorderRecordingStopRequested()),
+        verify: (_) => expect(recordedLook(), isNull),
+      );
     });
 
     group('background chroma-key bakes', () {

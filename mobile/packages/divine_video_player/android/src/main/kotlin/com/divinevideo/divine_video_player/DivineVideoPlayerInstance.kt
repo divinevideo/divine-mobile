@@ -85,6 +85,14 @@ internal class DivineVideoPlayerInstance(
 
     private var player: ExoPlayer? = null
     private var eventSink: EventChannel.EventSink? = null
+
+    /**
+     * Told whenever the player starts or stops playing, and `false` once more
+     * on [dispose]. Set by the plugin for texture players, whose frames reach
+     * the screen only through Flutter's own layer (#11765).
+     */
+    var playingListener: ((Boolean) -> Unit)? = null
+
     @Volatile private var httpHeadersByUri = emptyMap<String, Map<String, String>>()
 
     // Viewer auth headers keyed by blob hash. HLS sub-playlist / segment
@@ -1832,7 +1840,8 @@ internal class DivineVideoPlayerInstance(
 
     /**
      * Switches the frame effects to the list Dart sent, each with an `id`,
-     * `params` and a `startUs` / `endUs` window on the player's timeline.
+     * `params`, a `startUs` / `endUs` window on the player's timeline and
+     * optional `shapeMasks`, pieces of a `fromUs` and a `shapeMask`.
      *
      * The first non-empty list routes the player's frames through the effect
      * stage. Media3 only builds that pipeline at `prepare()`, so the player
@@ -1848,6 +1857,14 @@ internal class DivineVideoPlayerInstance(
                 params = (map["params"] as? Map<String, Any?>) ?: emptyMap(),
                 startUs = (map["startUs"] as? Number)?.toLong(),
                 endUs = (map["endUs"] as? Number)?.toLong(),
+                shapeMasks = (map["shapeMasks"] as? List<*>).orEmpty().mapNotNull { entry ->
+                    val piece = entry as? Map<*, *> ?: return@mapNotNull null
+                    val shapeMask = piece["shapeMask"] as? Map<String, Any?> ?: return@mapNotNull null
+                    FrameEffectsState.MaskPiece(
+                        fromUs = (piece["fromUs"] as? Number)?.toLong(),
+                        shapeMask = shapeMask,
+                    )
+                },
             )
         }
         val existing = frameEffectsState
@@ -2448,6 +2465,13 @@ internal class DivineVideoPlayerInstance(
             "pixelWidthHeightRatio" to layout.pixelWidthHeightRatio,
             "rotationDegrees" to layout.rotationDegrees,
         )
+        // The clip's own position and length, which the global ones above
+        // cannot give until the timeline knows every clip's duration.
+        val clipSpeed = clipSpeeds.getOrElse(currentIndex) { 1.0f }
+        map["clipPositionMs"] = sourceToPlaybackMs(exoPlayer.currentPosition, clipSpeed)
+        currentClipDurationMs(exoPlayer, currentIndex)?.let {
+            map["clipDurationMs"] = sourceToPlaybackMs(it, clipSpeed)
+        }
         if (didCompleteLoop) map["didCompleteLoop"] = true
         if (statusString == "paused" && pendingGlobalStartMs <= 0) {
             shownGlobalPlaybackMs(exoPlayer)?.let { map["shownPositionMs"] = it }
@@ -2635,6 +2659,14 @@ internal class DivineVideoPlayerInstance(
     private fun currentGlobalPlaybackMs(exoPlayer: ExoPlayer): Long =
         globalPlaybackMs(exoPlayer, exoPlayer.currentPosition)
 
+    /** The source duration of the clip at [index], or `null` while unknown. */
+    private fun currentClipDurationMs(exoPlayer: ExoPlayer, index: Int): Long? {
+        val timeline = exoPlayer.currentTimeline
+        if (index < 0 || index >= timeline.windowCount) return null
+        val durationMs = timeline.getWindow(index, Timeline.Window()).durationMs
+        return if (durationMs < 0) null else durationMs
+    }
+
     /**
      * Where the frame on screen sits on the global timeline.
      *
@@ -2814,6 +2846,7 @@ internal class DivineVideoPlayerInstance(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playingListener?.invoke(isPlaying)
             updatePositionPolling(isPlaying)
             pictureAdvancing = false
             mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
@@ -3189,6 +3222,10 @@ internal class DivineVideoPlayerInstance(
     }
 
     fun dispose() {
+        // The listener below is removed before the player stops, so the stop
+        // never reports itself.
+        playingListener?.invoke(false)
+        playingListener = null
         finishForegroundFrame()
         seekFrameGeneration++
         armedSeekGeneration = NO_ARMED_SEEK

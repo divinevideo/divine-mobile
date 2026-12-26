@@ -190,7 +190,7 @@ QueryExecutor openEncryptedConnection({
 /// It is intentionally **not** used as the startup guard for the large
 /// production database — that would add an unbounded whole-DB scan to every
 /// launch. The app-layer startup recovery instead uses the reactive
-/// `encryptedDatabaseOpensCleanly`, which forces Drift's `beforeOpen` cleanup
+/// `openDatabaseWithStartupProbe`, which forces Drift's `beforeOpen` cleanup
 /// (the operation that trips on the field corruption) rather than pre-scanning.
 Future<bool> encryptedDatabaseOpensWithKey({
   required String rawKeyHex,
@@ -256,7 +256,8 @@ Future<bool> encryptedDatabaseKeyDecrypts({
 
 /// Suffix for the in-progress salvage copy built by
 /// [salvageCorruptEncryptedDatabase].
-const _salvageSuffix = '.corruption_salvage';
+@visibleForTesting
+const salvageDatabaseSuffix = '.corruption_salvage';
 
 /// Tables a salvage copies: their rows have no other copy, so a row dropped
 /// here is lost.
@@ -307,6 +308,7 @@ const salvageableLocalOnlyTables = <String>[
   'clip_categories',
   'saved_caption_styles',
   'saved_title_styles',
+  'saved_effect_styles',
   'scheduled_posts',
   'pending_uploads',
   'pending_actions',
@@ -327,6 +329,13 @@ const salvageableLocalOnlyTables = <String>[
   'personal_reactions',
   'personal_reposts',
   'vanished_profiles',
+  // DM push-ticket tombstones: a revocation not yet published has no other
+  // copy, and dropping it would let the revoked ticket be registered again.
+  'dm_push_ticket_revocations',
+  // Handoff state: hashes only, never a ticket. A revocation check still
+  // waiting to be judged has no other copy, and without the rest a ticket is
+  // handed over again and the resend schedule starts over.
+  'dm_push_ticket_handoffs',
 ];
 
 /// An own retraction still waiting on a confirmed delivery or a Try again:
@@ -384,9 +393,19 @@ const tablesDroppedBySalvage = <String>[
   // row given the rows that existed then; kept without those rows, the rebuild
   // would skip them, and a message its sender deleted would be shown again.
   'processed_gift_wraps',
+  // Rebuilt from the same DM history: every ticket travels inside a 1:1
+  // rumor, the owner's own self-copies included.
+  'dm_push_tickets',
+  // DM alert retry state: credentials for one alert each, worth less than a
+  // copy of a ticket a damaged file may expose. Losing it costs an alert,
+  // never a message.
+  'dm_notify_requests',
   // Watch history. SharedPreferences holds the recent part, which is all the
   // feed looks at.
   'seen_videos',
+  // Only means something beside the watch history above. A visit is recorded
+  // again the next time the profile is opened.
+  'profile_visits',
   // Best-effort telemetry.
   'pending_view_events',
   'pending_product_events',
@@ -418,7 +437,7 @@ Future<bool> salvageCorruptEncryptedDatabase({
   final dbPath = databasePath ?? await getSharedDatabasePath();
   if (!File(dbPath).existsSync()) return false;
 
-  final salvagePath = '$dbPath$_salvageSuffix';
+  final salvagePath = '$dbPath$salvageDatabaseSuffix';
   deleteDatabaseAndSidecars(salvagePath);
 
   // Build the salvage copy, then only swap it in if it is itself sound. On any
@@ -775,7 +794,7 @@ Future<CipherMigrationOutcome> migratePlaintextToEncrypted({
   // Until an unfinished restore is completed the live files are not the ones
   // to read, and everything below reads them.
   completeUnfinishedHotJournalRestore(databasePath: dbPath);
-  final encryptedPath = '$dbPath$_migratingSuffix';
+  final encryptedPath = '$dbPath$migratingDatabaseSuffix';
 
   // Resume an interrupted swap. A force-kill between renaming the plaintext
   // original to its backup and moving the verified encrypted copy into place
@@ -837,7 +856,7 @@ Future<bool> _resumeInterruptedSalvage({
   required String dbPath,
   required String rawKeyHex,
 }) async {
-  final salvagePath = '$dbPath$_salvageSuffix';
+  final salvagePath = '$dbPath$salvageDatabaseSuffix';
   if (!File(salvagePath).existsSync()) return false;
 
   if (await encryptedDatabaseOpensWithKey(
@@ -855,7 +874,8 @@ Future<bool> _resumeInterruptedSalvage({
   return false;
 }
 
-const _migratingSuffix = '.sqlcipher_migrating';
+@visibleForTesting
+const migratingDatabaseSuffix = '.sqlcipher_migrating';
 const _sqliteNotADb = 26; // SQLITE_NOTADB
 // Primary result code for every SQLITE_CORRUPT_* extended code (e.g. 779
 // SQLITE_CORRUPT_INDEX), so this matches whichever variant SQLite reports.
@@ -1027,7 +1047,7 @@ CipherMigrationOutcome _rekeyPlaintextInPlace({
   required String rawKeyHex,
   required Duration lockWait,
 }) {
-  final encryptedPath = '$dbPath$_migratingSuffix';
+  final encryptedPath = '$dbPath$migratingDatabaseSuffix';
   // Remove any partial artifact from an interrupted previous attempt.
   deleteDatabaseAndSidecars(encryptedPath);
 
@@ -1249,15 +1269,27 @@ Future<String> getSharedDatabasePath() async {
   applyDbCacheVersionReset(newPath);
 
   final docDir = await getApplicationDocumentsDirectory();
-  final legacyPath = p.join(
-    docDir.path,
-    'openvine',
-    'database',
-    'divine_db.db',
-  );
+  final legacyPath = buildSharedDatabasePath(docDir.path);
   await migrateLegacyDatabase(legacyPath: legacyPath, newPath: newPath);
 
   return newPath;
+}
+
+/// Checks Android's current and legacy database locations without running any
+/// migration or creating a version file. An existing directory is enough to
+/// require normal startup because an interrupted recovery can leave only
+/// sidecars or a backup.
+Future<bool> hasAndroidDatabaseDirectory() async {
+  final directories = await Future.wait([
+    getApplicationSupportDirectory(),
+    getApplicationDocumentsDirectory(),
+  ]);
+  for (final base in directories) {
+    if (File(buildSharedDatabasePath(base.path)).parent.existsSync()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Bump this version when startup needs to mark that a database compatibility
@@ -1612,8 +1644,8 @@ bool _macOsDatabaseContainsData(String path) {
   // A version file or empty SQLite file can be left by an early launch.
   final database = File(path);
   return (database.existsSync() && database.lengthSync() > 0) ||
-      File('$path$_migratingSuffix').existsSync() ||
-      File('$path$_salvageSuffix').existsSync() ||
+      File('$path$migratingDatabaseSuffix').existsSync() ||
+      File('$path$salvageDatabaseSuffix').existsSync() ||
       hasUnfinishedHotJournalDatabaseRestore(path);
 }
 

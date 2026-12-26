@@ -135,6 +135,28 @@ void main() {
   });
 
   group('sanitizeForCrashReport', () {
+    test('removes the value of a DM push ticket', () {
+      final ticket = '7a' * 32;
+
+      final sanitized = sanitizeForCrashReport(
+        'rumor tags [["p","${'d' * 64}"],["dm_push_ticket","$ticket"]]',
+      );
+
+      expect(sanitized, isNot(contains(ticket)));
+      expect(sanitized, contains('d' * 64));
+    });
+
+    test('a Reportable wrapping an error that quotes a ticket omits it', () {
+      final ticket = '7b' * 32;
+
+      final report = Reportable(
+        StateError('tags [dm_push_ticket, $ticket]'),
+        context: 'persist',
+      );
+
+      expect(report.toString(), isNot(contains(ticket)));
+    });
+
     test('replaces a single npub with the redaction marker', () {
       const input =
           'No public key for npub1abcdefghijklmnopqrstuvwxyz0123456789abcdefg';

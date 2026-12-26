@@ -16,8 +16,8 @@ import 'package:path/path.dart' as p;
 /// and creator binding they read therefore always belong to the signed-in
 /// account.
 void bindNativeProofModeHooks(ProviderContainer Function() liveContainer) {
-  NativeProofModeService.creatorBindingFactory = (filePath) =>
-      liveContainer().read(c2paCreatorBindingFactoryProvider).create(filePath);
+  NativeProofModeService.creatorBindingFactory = () =>
+      liveContainer().read(c2paCreatorBindingFactoryProvider).prepare();
   NativeProofModeService.recordingHashLookup = () => liveContainer()
       .read(clipLibraryServiceProvider)
       .recordingHashesByFileName();

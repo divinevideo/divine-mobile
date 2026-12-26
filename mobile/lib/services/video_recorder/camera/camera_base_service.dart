@@ -285,6 +285,26 @@ abstract interface class DualCameraCapture {
   VideoRecordingResult? takeSecondaryRecording();
 }
 
+/// A camera service that can record slow motion.
+///
+/// Optional, like [DualCameraCapture]: a service without it records at 30
+/// fps only.
+abstract interface class SlowMotionCapture {
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  List<int> get slowMotionFrameRates;
+
+  /// The frame rate slow motion records at, or null when it is off.
+  ///
+  /// A take recorded meanwhile has no sound and is saved slowed to 30 fps,
+  /// so it plays `slowMotionFrameRate / 30` times slower.
+  int? get slowMotionFrameRate;
+
+  /// Turns slow motion on at [frameRate], or off when it is null. Returns
+  /// true when the requested state is in effect.
+  Future<bool> setSlowMotionFrameRate(int? frameRate);
+}
+
 /// A camera service that reads the device's motion sensors for the
 /// viewfinder level.
 ///

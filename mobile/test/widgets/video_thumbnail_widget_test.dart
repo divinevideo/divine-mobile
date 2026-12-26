@@ -18,7 +18,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart'
-    show AuthService, AuthState;
+    show AuthService, AuthState, AuthenticationSource;
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
@@ -883,6 +883,9 @@ void main() {
         when(() => authService.currentPublicKeyHex).thenReturn(
           '1111111111111111111111111111111111111111111111111111111111111111',
         );
+        when(
+          () => authService.authenticationSource,
+        ).thenReturn(AuthenticationSource.importedKeys);
 
         await tester.pumpWidget(
           ProviderScope(

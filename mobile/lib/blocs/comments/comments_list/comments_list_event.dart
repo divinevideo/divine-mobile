@@ -57,6 +57,12 @@ final class NewCommentsBatchReceived extends CommentsListEvent {
   final List<Comment> comments;
 }
 
+/// The view exposed nonempty rows after the initial loading/ranking gate.
+/// Keeps later backfill from reopening that gate; does not freeze Top order.
+final class CommentsRowsDisplayed extends CommentsListEvent {
+  const CommentsRowsDisplayed();
+}
+
 /// The relay backfill reached EOSE; subsequent events are live.
 ///
 /// Fires again each time the subscription is replayed, after a reconnect or
@@ -87,6 +93,14 @@ final class CommentModerationRequested extends CommentsListEvent {
 /// Clear any transient error.
 final class CommentsListErrorCleared extends CommentsListEvent {
   const CommentsListErrorCleared();
+}
+
+/// The viewer asked to see [commentId] in a thread that is already open, such
+/// as by clicking the comment shown over the video.
+final class CommentsFocusRequested extends CommentsListEvent {
+  const CommentsFocusRequested(this.commentId);
+
+  final String commentId;
 }
 
 /// The UI has handled a scroll request for [commentId].

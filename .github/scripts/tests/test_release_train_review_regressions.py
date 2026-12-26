@@ -400,7 +400,7 @@ class LargePrivateStateTest(unittest.TestCase):
 
 
 class AssignedGroupRejectionTest(unittest.TestCase):
-    def test_rejected_build_still_in_groups_holds_new_submissions_until_ack(self):
+    def test_rejected_build_still_in_groups_holds_rebuilds_of_its_source_until_ack(self):
         s = snapshot()
         s["changes"]["ios"] = False
         rejected = build() | {

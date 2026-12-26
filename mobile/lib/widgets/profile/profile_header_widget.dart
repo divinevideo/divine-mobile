@@ -10,7 +10,6 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,23 +28,19 @@ import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/features/monetization/monetization_analytics.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
 import 'package:openvine/features/people_lists/view/people_list_membership_indicator.dart';
+import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/profile_routes.dart';
-import 'package:openvine/screens/badges/badge_editor_screen.dart';
-import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
-import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/deferred_login_options_navigator.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/divine_login_banner_dismissal.dart';
@@ -53,26 +48,28 @@ import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/secure_account_prompt_dismissal.dart';
 import 'package:openvine/utils/supporter_prompt_dismissal.dart';
 import 'package:openvine/utils/user_profile_utils.dart';
+import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
-import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/pending_profile_save_banner.dart';
+import 'package:openvine/widgets/profile/profile_about_text.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
-import 'package:openvine/widgets/profile/profile_followers_stat.dart';
-import 'package:openvine/widgets/profile/profile_following_stat.dart';
+import 'package:openvine/widgets/profile/profile_badge_chip.dart';
+import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_link_scope.dart';
-import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
 import 'package:openvine/widgets/profile/profile_support_sheet.dart';
+import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
 import 'package:openvine/widgets/profile/supporter_halo_wings.dart';
 import 'package:openvine/widgets/profile/verified_accounts_row.dart';
 import 'package:openvine/widgets/profile_badge_explanation_sheet.dart';
 import 'package:openvine/widgets/special_profile_checkmark.dart';
+import 'package:openvine/widgets/supporter_benefits.dart';
 import 'package:openvine/widgets/supporter_membership.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_name.dart';
-import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -186,6 +183,17 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
   final _deferredLoginOptionsNavigator = DeferredLoginOptionsNavigator();
 
   @override
+  void didUpdateWidget(ProfileHeaderWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userIdHex != widget.userIdHex) {
+      _identitySkeletonTimer?.cancel();
+      _identitySkeletonTimer = null;
+      _identityTimeoutExpired = false;
+      _wasLoadingIdentity = null;
+    }
+  }
+
+  @override
   void dispose() {
     _identitySkeletonTimer?.cancel();
     _deferredLoginOptionsNavigator.dispose();
@@ -256,9 +264,9 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
       );
       // Skeleton on the user's own profile is appropriate only while we
       // genuinely have nothing to show. As soon as a cached profile is
-      // available, fall through to render the real identity. After
-      // MyProfileError(notFound) the generated fallback is the truthful
-      // steady state — don't skeleton it.
+      // available, fall through to render the real identity. Any
+      // MyProfileError has settled, so the generated fallback renders
+      // instead of the skeleton.
       isLoadingIdentity =
           effectiveProfile == null && selection.isInitialOrLoading;
     } else if (widget.profile != null) {
@@ -307,6 +315,7 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
     // stays authenticated, is watched through its own provider (#9943).
     ref.watch(currentAuthStateProvider);
     final isAnonymous = authService.isAnonymous;
+    final registeredKeyConflict = ref.watch(registeredKeyConflictProvider);
     final isAccountEnforced =
         widget.isOwnProfile && ref.watch(isAccountEnforcedProvider);
     final hasExpiredSession =
@@ -392,15 +401,33 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                     semanticIdentifier: SemanticIds.profileBackButton,
                     onPressed: widget.onBack,
                   ),
-                if (widget.onMore != null)
-                  DivineIconButton(
-                    icon: DivineIconName.dotsThree,
-                    type: DivineIconButtonType.ghostSecondary,
-                    size: DivineIconButtonSize.small,
-                    semanticLabel: context.l10n.profileMoreTooltip,
-                    semanticIdentifier: SemanticIds.profileMoreButton,
-                    onPressed: widget.onMore,
-                  ),
+                Row(
+                  children: [
+                    // Nothing to search until the grid below shows a video,
+                    // which a blocked or deleted account never does.
+                    if (widget.videoCount > 0)
+                      DivineIconButton(
+                        icon: DivineIconName.search,
+                        type: DivineIconButtonType.ghostSecondary,
+                        size: DivineIconButtonSize.small,
+                        semanticLabel: context.l10n.profileVideoSearchLabel,
+                        semanticIdentifier:
+                            SemanticIds.profileVideoSearchButton,
+                        onPressed: () => context.push(
+                          RoutePaths.profileVideoSearchFor(widget.userIdHex),
+                        ),
+                      ),
+                    if (widget.onMore != null)
+                      DivineIconButton(
+                        icon: DivineIconName.dotsThree,
+                        type: DivineIconButtonType.ghostSecondary,
+                        size: DivineIconButtonSize.small,
+                        semanticLabel: context.l10n.profileMoreTooltip,
+                        semanticIdentifier: SemanticIds.profileMoreButton,
+                        onPressed: widget.onMore,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -435,6 +462,7 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                       isOwnProfile: widget.isOwnProfile,
                       isAccountEnforced: isAccountEnforced,
                       isAnonymous: isAnonymous,
+                      hasRegisteredKeyConflict: registeredKeyConflict != null,
                       hasAnyProfileInfo: hasAnyProfileInfo,
                       secureAccountPromptDismissal:
                           secureAccountPromptDismissal,
@@ -459,7 +487,6 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                       about: about,
                       displayNameHint: displayNameHint,
                       isVanished: isVanished,
-                      accentColor: profileColor,
                       isOwnProfile: widget.isOwnProfile,
                       monetizationLinks: monetizationLinksForCurrentStorefront(
                         effectiveProfile?.enabledMonetizationLinks ?? const [],
@@ -480,13 +507,16 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
           // skeletonizer so it remains interactive.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: _ProfileStatsRow(
+            child: ProfileHeaderStatsRow(
               userIdHex: widget.userIdHex,
               displayName: widget.displayName,
               isOwnProfile: widget.isOwnProfile,
               profileStats: widget.profileStats,
             ),
           ),
+
+          if (widget.isOwnProfile && !isVanished && !isAccountEnforced)
+            const YearInReviewEntryTile(),
 
           ProfileActionButtons(
             userIdHex: widget.userIdHex,
@@ -499,6 +529,8 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
             onShareProfile: widget.onShareProfile,
             onBlockedTap: widget.onBlockedTap,
           ),
+          if (widget.isOwnProfile)
+            PendingProfileSaveBanner(pubkey: widget.userIdHex),
         ],
       ),
     );
@@ -618,6 +650,7 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
               ProfileActionType.accountRestricted ||
               ProfileActionType.confirmEmail ||
               ProfileActionType.addEmail ||
+              ProfileActionType.recoverAccount ||
               ProfileActionType.completeProfile => null,
             };
             if (dismissal == null) return;

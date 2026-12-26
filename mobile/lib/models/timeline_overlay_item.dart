@@ -25,10 +25,12 @@ bool isMergeableDrawLayer(Layer? layer) =>
 ///
 /// The same rule as [isMergeableDrawLayer]: a layer with its own timeline
 /// window, animations, keyframes, shape mask or blend mode cannot share one
-/// with other stickers. A sticker that is already a combination can be combined again.
+/// with other stickers, and neither can an animated sticker, which would stop
+/// moving. A sticker that is already a combination can be combined again.
 bool isMergeableStickerLayer(Layer? layer) =>
     layer is WidgetLayer &&
     isStickerLayerMeta(layer.exportConfigs.meta ?? layer.meta) &&
+    !isAnimatedStickerMeta(layer.exportConfigs.meta ?? layer.meta) &&
     _isStatic(layer);
 
 bool _isStatic(Layer layer) =>
@@ -225,9 +227,9 @@ class TimelineOverlayItem extends Equatable {
   /// range, which still shape its motion but are not shown.
   final List<Duration> keyframeTimes;
 
-  /// When the keyframes of a layer item's shape mask sit, measured from
-  /// [startTime] and in order, like [keyframeTimes]. Empty for any other item
-  /// and a layer whose mask has none.
+  /// When the keyframes of a layer or effect item's shape mask sit, measured
+  /// from [startTime] and in order, like [keyframeTimes]. Empty for any other
+  /// item and one whose mask has none.
   final List<Duration> maskKeyframeTimes;
 
   /// Whether an effect item fires on the beat of the music, which its tile

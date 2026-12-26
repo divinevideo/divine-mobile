@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +12,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class MockAgeVerificationService extends Mock
     implements AgeVerificationService {}
@@ -23,6 +25,23 @@ class MockMediaViewerAuthService extends Mock
 class MockBuildContext extends Mock implements BuildContext {}
 
 class FakeBuildContext extends Fake implements BuildContext {}
+
+/// Asserts the protected-minor branch ran, rather than the decline branch or
+/// the catch-all, both of which also return [ViewerAuthUnavailable].
+void _expectProtectedMinorLoggedNotDecline() {
+  final messages = LogCaptureService().getRecentLogs().map(
+    (entry) => entry.message,
+  );
+  expect(messages, contains(contains('Protected minor account')));
+  expect(
+    messages,
+    isNot(contains(contains('declined adult content verification'))),
+  );
+  expect(
+    messages,
+    isNot(contains(contains('Failed to handle unauthorized media'))),
+  );
+}
 
 void main() {
   late MockAgeVerificationService mockAgeVerificationService;
@@ -51,6 +70,12 @@ void main() {
       () => mockContentFilterService.adultPlaybackPreference,
     ).thenReturn(ContentFilterPreference.warn);
     when(() => mockAgeVerificationService.initialized).thenAnswer((_) async {});
+    when(
+      () => mockAgeVerificationService.isAwaitingAccountStatus,
+    ).thenReturn(false);
+    when(
+      () => mockAgeVerificationService.isProtectedMinor,
+    ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
 
@@ -88,6 +113,55 @@ void main() {
         );
       },
     );
+
+    test('never asks a protected minor for an 18+ confirmation', () async {
+      when(() => mockContext.mounted).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isProtectedMinor,
+      ).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isAdultContentVerified,
+      ).thenReturn(false);
+      when(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      ).thenAnswer((_) async => false);
+      await LogCaptureService().clearAllLogs();
+
+      final result = await interceptor.handleUnauthorizedMedia(
+        context: mockContext,
+        sha256Hash: 'abc123',
+        category: 'nudity',
+      );
+
+      expect(result, isA<ViewerAuthUnavailable>());
+      verifyNever(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      );
+      _expectProtectedMinorLoggedNotDecline();
+    });
+
+    test('never asks for an 18+ confirmation on Apple platforms', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      when(() => mockContext.mounted).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isAdultContentVerified,
+      ).thenReturn(false);
+      when(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      ).thenAnswer((_) async => true);
+
+      final result = await interceptor.handleUnauthorizedMedia(
+        context: mockContext,
+        sha256Hash: 'abc123',
+        category: 'nudity',
+      );
+
+      expect(result, isA<ViewerAuthUnavailable>());
+      verifyNever(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      );
+    });
 
     test(
       'creates auth header when user has alwaysShow preference and is verified',
@@ -318,6 +392,111 @@ void main() {
         expect(result, isA<ViewerAuthSignerUnreachable>());
       },
     );
+
+    group('while the account status is unknown', () {
+      late bool awaitingAccountStatus;
+
+      setUp(() {
+        awaitingAccountStatus = true;
+        when(() => mockContext.mounted).thenReturn(true);
+        when(
+          () => mockAgeVerificationService.isAwaitingAccountStatus,
+        ).thenAnswer((_) => awaitingAccountStatus);
+        when(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        ).thenAnswer((_) async => true);
+      });
+
+      test('reports a status that is still unknown after asking, without '
+          'asking for an 18+ confirmation', () async {
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async {});
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthAccountStatusUnknown>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+        verifyNever(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        );
+        verifyNever(
+          () => mockMediaViewerAuthService.createAuthHeaders(
+            sha256Hash: any(named: 'sha256Hash'),
+            url: any(named: 'url'),
+            serverUrl: any(named: 'serverUrl'),
+          ),
+        );
+      });
+
+      test('does not ask for an 18+ confirmation once asking finds a '
+          'protected minor', () async {
+        var protectedMinor = false;
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async {
+          awaitingAccountStatus = false;
+          protectedMinor = true;
+        });
+        when(
+          () => mockAgeVerificationService.isProtectedMinor,
+        ).thenAnswer((_) => protectedMinor);
+        when(
+          () => mockAgeVerificationService.isAdultContentVerified,
+        ).thenReturn(false);
+        await LogCaptureService().clearAllLogs();
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthUnavailable>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+        verifyNever(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        );
+        _expectProtectedMinorLoggedNotDecline();
+      });
+
+      test('lets a verified adult in once asking brings the status', () async {
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async => awaitingAccountStatus = false);
+        when(
+          () => mockAgeVerificationService.isAdultContentVerified,
+        ).thenAnswer((_) => !awaitingAccountStatus);
+        when(
+          () => mockMediaViewerAuthService.createAuthHeaders(
+            sha256Hash: any(named: 'sha256Hash'),
+            url: any(named: 'url'),
+            serverUrl: any(named: 'serverUrl'),
+          ),
+        ).thenAnswer(
+          (_) async => const ViewerAuthAuthorized({'Authorization': 'x'}),
+        );
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthAuthorized>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+      });
+    });
   });
 
   group('MediaAuthInterceptor - helper methods', () {

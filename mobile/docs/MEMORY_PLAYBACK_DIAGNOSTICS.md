@@ -1,16 +1,15 @@
 # Investigating idle memory and native playback
 
-The existing RSS sampler also requests a versioned, process-wide Apple snapshot
-from `divine_video_player`. It runs on the existing 30-second cadence, at startup,
-on Flutter lifecycle changes, and after OS memory-pressure notifications. This
-does not change playback, caching, scheduling, or resource disposal.
+The RSS sampler requests a versioned, process-wide Apple snapshot from
+`divine_video_player`. It samples every 60 seconds in the foreground, at
+foreground startup, on entry to or return from the background, and after OS
+memory-pressure notifications. Transient inactive transitions do not trigger a
+sample.
 
-Only iOS and macOS answer the request. The sampler asks on every native
-platform, but Android has no `getDiagnostics` handler, so there every sample
-writes `mem_native` with status `unavailable`, `mem_footprint_mb` and
-`mem_footprint_sampled_peak_mb` read `unavailable`, and the after-dispose
-detector below never fires. On Android, `mem_rss_mb` and `mem_peak_mb` are the
-gauges to read.
+Only iOS and macOS answer the request. Android has no `getDiagnostics` handler,
+so `mem_native`, `mem_footprint_mb` and `mem_footprint_sampled_peak_mb`
+report `unavailable` and the after-dispose detector stays idle. On Android,
+`mem_rss_mb` and `mem_peak_mb` are the gauges to read.
 
 ## Measurements
 
@@ -34,18 +33,21 @@ gauges to read.
 `Memory native:` local logs pair these with Dart RSS, controller, image-cache,
 and ingestion gauges. The old `vc_native` key is the **Dart-side** controller
 count. Compare it with independent native counts, but do not assume equality
-across multiple engines. Lifecycle breadcrumbs are immediate; a sample that
-straddles a Flutter lifecycle transition is discarded. The next tick provides
-a fresh reading. Frame deltas indicate work between observations, not proof
-that all those frames occurred in the background.
+across multiple engines. Lifecycle breadcrumbs are immediate. The sampler
+discards readings that straddle a lifecycle transition. A subsequent foreground
+tick or memory-pressure notification provides a fresh reading. Frame deltas
+indicate work between observations, which can span changes in visibility.
 
 ## Crashlytics behavior and limits
 
 Four new fixed keys limit consumption of the reporter's key budget. Aggregate scalars
 are allow-listed; account IDs, media URLs, labels, raw exceptions, and exported
 logs never enter these fields. Failed/unsupported/timed-out readings overwrite
-current gauges with `unavailable`, never zero; the sampled peak remains
-historical. Waiting times out after two seconds, but no more native reads start
+current gauges with `unavailable` and retain the historical sampled peak.
+Unchanged values skip the Crashlytics write after the backend accepts them.
+Changes to lifecycle age or sample interval alone appear in local logs, so a
+report can carry the earlier snapshot's ages. Waiting times out after two
+seconds, but no more native reads start
 until the original request settles. There are no new periodic timers or sample
 queues.
 
@@ -75,7 +77,8 @@ one was sampled, so a memory kill during an export does leave a report.
 2. Record app/build/OS versions. After a fresh launch, browse a fixed number of
    videos, then leave the window visible but unfocused, hide it, and minimize
    it as separate cases. Note transition times and wait several sampling
-   intervals. Do not foreground the app to collect a background CPU sample.
+   intervals while it is visible. Use Instruments to observe CPU and memory
+   while it is hidden.
 3. Export logs and compare footprint, RSS, native counts, pending loads, OS and
    Flutter state, foreground gate, and frame deltas. A plateau differs from
    growth after repeated identical browse/hide cycles.

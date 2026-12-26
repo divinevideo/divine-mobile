@@ -9,18 +9,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/animation_picker_components.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 
 /// A settings panel in a sub-editor's bottom bar: a row with a button back
 /// to the picker and the [title], over the [children], which scroll on under
 /// the system navigation bar.
+///
+/// Shown through a [VideoEditorSettingsTransition], the row and then each of
+/// the [children] come in one after another.
 class VideoEditorSettingsPanel extends StatelessWidget {
   const VideoEditorSettingsPanel({
     required this.title,
     required this.onBack,
     required this.children,
+    this.hasHeaderBackground = true,
     super.key,
   });
 
@@ -35,20 +41,40 @@ class VideoEditorSettingsPanel extends StatelessWidget {
   /// The cards of the panel, top to bottom.
   final List<Widget> children;
 
+  /// Whether the row with the back button and the title is set off by the
+  /// darker band the tabs of a category picker have; off for a panel that
+  /// takes the place of something without one.
+  final bool hasHeaderBackground;
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        _Header(title: title, onBack: onBack),
+        VideoEditorSettingsEntrance(
+          order: 0,
+          child: _Header(
+            title: title,
+            onBack: onBack,
+            hasBackground: hasHeaderBackground,
+          ),
+        ),
         Expanded(
           child: SingleChildScrollView(
             padding: .fromLTRB(16, 8, 16, 16 + bottomInset),
             child: Column(
               crossAxisAlignment: .stretch,
               spacing: 8,
-              children: children,
+              children: [
+                for (final (index, child) in children.indexed)
+                  VideoEditorSettingsEntrance(
+                    // The card keeps its place among the others by its key.
+                    key: child.key,
+                    order: index + 1,
+                    child: child,
+                  ),
+              ],
             ),
           ),
         ),
@@ -58,10 +84,15 @@ class VideoEditorSettingsPanel extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.onBack});
+  const _Header({
+    required this.title,
+    required this.onBack,
+    required this.hasBackground,
+  });
 
   final String title;
   final VoidCallback onBack;
+  final bool hasBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -70,15 +101,20 @@ class _Header extends StatelessWidget {
         minHeight: VideoEditorSettingsPanel.headerHeight,
       ),
       child: ColoredBox(
-        color: context.vineColors.surfaceContainerHigh,
+        color: hasBackground
+            ? context.vineColors.surfaceContainerHigh
+            : VineTheme.transparent,
         child: Padding(
-          padding: const .symmetric(horizontal: 8),
+          // Without the band, the button lines up with the cards below.
+          padding: hasBackground
+              ? const .symmetric(horizontal: 8)
+              : const .fromLTRB(16, 12, 16, 4),
           child: Row(
-            spacing: 4,
+            spacing: hasBackground ? 4 : 12,
             children: [
               DivineIconButton(
                 icon: .caretLeft,
-                type: .ghost,
+                type: hasBackground ? .ghost : .secondary,
                 size: .small,
                 semanticLabel: context.l10n.commonBack,
                 onPressed: onBack,
@@ -117,6 +153,7 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
     required this.resetLabel,
     required this.onReset,
     this.onShuffle,
+    this.onPickEmoji,
     this.onPickingFromPicture,
     super.key,
   });
@@ -134,6 +171,10 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
 
   /// Gives the setting stored under the key a new random arrangement.
   final ValueChanged<String>? onShuffle;
+
+  /// Sets the emoji setting stored under the key to the emoji; see
+  /// [EffectEmojiSetting].
+  final void Function(String key, String emoji)? onPickEmoji;
 
   /// Told `true` when the Pick color sheet of a colour the effect looks for
   /// in the picture opens, and `false` when it closes; see
@@ -175,6 +216,9 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
                 onShuffle: onShuffle == null
                     ? null
                     : () => onShuffle!(setting.key),
+                onPickEmoji: onPickEmoji == null
+                    ? null
+                    : (emoji) => onPickEmoji!(setting.key, emoji),
                 onPickingFromPicture: onPickingFromPicture,
               ),
             Padding(
@@ -229,6 +273,7 @@ String effectSettingLabel(
   EffectSettingLabel.wind => l10n.videoEditorEffectSettingWind,
   EffectSettingLabel.dotSize => l10n.videoEditorEffectSettingDotSize,
   EffectSettingLabel.outline => l10n.videoEditorEffectSettingOutline,
+  EffectSettingLabel.depth => l10n.videoEditorEffectSettingDepth,
   EffectSettingLabel.levels => l10n.videoEditorEffectSettingLevels,
   EffectSettingLabel.pixelSize => l10n.videoEditorEffectSettingPixelSize,
   EffectSettingLabel.offset => l10n.videoEditorEffectSettingOffset,
@@ -246,6 +291,12 @@ String effectSettingLabel(
   EffectSettingLabel.originalColors =>
     l10n.videoEditorEffectSettingOriginalColors,
   EffectSettingLabel.singleColor => l10n.videoEditorEffectSettingSingleColor,
+  EffectSettingLabel.circle => l10n.videoEditorShapeMaskCircle,
+  EffectSettingLabel.heart => l10n.videoEditorShapeMaskHeart,
+  EffectSettingLabel.star => l10n.videoEditorShapeMaskStar,
+  EffectSettingLabel.triangle => l10n.videoEditorShapeMaskTriangle,
+  EffectSettingLabel.diamond => l10n.videoEditorShapeMaskDiamond,
+  EffectSettingLabel.hexagon => l10n.videoEditorShapeMaskHexagon,
   EffectSettingLabel.delay => l10n.videoEditorEffectSettingDelay,
   EffectSettingLabel.down => l10n.videoEditorEffectSettingDown,
   EffectSettingLabel.up => l10n.videoEditorEffectSettingUp,
@@ -257,6 +308,7 @@ String effectSettingLabel(
   EffectSettingLabel.grainSize => l10n.videoEditorEffectSettingGrainSize,
   EffectSettingLabel.sepia => l10n.videoEditorEffectSettingSepia,
   EffectSettingLabel.flicker => l10n.videoEditorEffectSettingFlicker,
+  EffectSettingLabel.glow => l10n.videoEditorEffectSettingGlow,
   EffectSettingLabel.vignette => l10n.videoEditorEffectSettingVignette,
   EffectSettingLabel.tempo => l10n.videoEditorEffectSettingTempo,
   EffectSettingLabel.wavelength => l10n.videoEditorEffectSettingWavelength,
@@ -264,10 +316,14 @@ String effectSettingLabel(
   EffectSettingLabel.dateStamp => l10n.videoEditorEffectSettingDateStamp,
   EffectSettingLabel.date => l10n.videoEditorEffectSettingDate,
   EffectSettingLabel.dateFormat => l10n.videoEditorEffectSettingDateFormat,
+  EffectSettingLabel.time => l10n.videoEditorEffectSettingTime,
   EffectSettingLabel.lightShade => l10n.videoEditorEffectSettingLightShade,
   EffectSettingLabel.darkShade => l10n.videoEditorEffectSettingDarkShade,
   EffectSettingLabel.range => l10n.videoEditorEffectSettingRange,
   EffectSettingLabel.softness => l10n.videoEditorEffectSettingSoftness,
+  EffectSettingLabel.shape => l10n.videoEditorEffectSettingShape,
+  EffectSettingLabel.emoji => l10n.videoEditorEffectSettingEmoji,
+  EffectSettingLabel.roll => l10n.videoEditorEffectSettingRoll,
   EffectSettingLabel.brightness => l10n.videoEditorTuneBrightness,
   EffectSettingLabel.contrast => l10n.videoEditorTuneContrast,
   EffectSettingLabel.saturation => l10n.videoEditorTuneSaturation,
@@ -287,11 +343,12 @@ String effectSettingLabel(
 };
 
 /// The control of one [setting] at [value], as it is stored: a slider, a
-/// colour row, a switch, a row of options, a shuffle button, a date wheel or
-/// a row of ways to write a date.
+/// colour row, a switch, a row of options, a shuffle button, a date wheel, a
+/// row of ways to write a date or a row of emoji.
 ///
 /// [onChanged] gets the new value as it is stored; [onShuffle] runs when a
-/// shuffle button is tapped. [values] holds the other settings of the same
+/// shuffle button is tapped, and [onPickEmoji] gets the emoji picked in a row
+/// of emoji, whose picture the owner draws. [values] holds the other settings of the same
 /// effect, by key: a row of ways to write a date shows each with the date
 /// stored under [EffectSettingKeys.date]. [onPickingFromPicture] hears when
 /// the Pick color sheet of a colour the effect looks for in the picture opens
@@ -302,6 +359,7 @@ class VideoEditorSettingControl extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.onShuffle,
+    this.onPickEmoji,
     this.onPickingFromPicture,
     this.values = const {},
     super.key,
@@ -311,6 +369,7 @@ class VideoEditorSettingControl extends StatelessWidget {
   final Object value;
   final ValueChanged<Object> onChanged;
   final VoidCallback? onShuffle;
+  final ValueChanged<String>? onPickEmoji;
   final ValueChanged<bool>? onPickingFromPicture;
   final EffectSettingValues values;
 
@@ -365,7 +424,7 @@ class VideoEditorSettingControl extends StatelessWidget {
       ),
       final EffectChoiceSetting choice => Padding(
         padding: padding,
-        child: _ChoiceControl(
+        child: VideoEditorChoiceControl(
           label: label,
           choices: [
             for (final option in choice.choices)
@@ -388,9 +447,14 @@ class VideoEditorSettingControl extends StatelessWidget {
         },
         onChanged: onChanged,
       ),
+      EffectTimeSetting() => _TimeControl(
+        label: label,
+        second: value as int,
+        onChanged: onChanged,
+      ),
       EffectDateFormatSetting() => Padding(
         padding: padding,
-        child: _ChoiceControl(
+        child: VideoEditorChoiceControl(
           label: label,
           choices: [
             for (final layout in DateStampLayout.values)
@@ -414,7 +478,99 @@ class VideoEditorSettingControl extends StatelessWidget {
           ),
         ),
       ),
+      EffectEmojiSetting() => Padding(
+        padding: padding,
+        child: _EmojiControl(
+          label: label,
+          selected: EffectEmojiSetting.textOf(value),
+          onPicked: onPickEmoji,
+        ),
+      ),
     };
+  }
+}
+
+/// A labelled row of emoji to pick from, the [selected] one marked and
+/// first when it is none of [_quickPicks], and a button to the full emoji
+/// picker.
+class _EmojiControl extends StatelessWidget {
+  const _EmojiControl({
+    required this.label,
+    required this.selected,
+    required this.onPicked,
+  });
+
+  /// The emoji offered without opening the full picker.
+  static const _quickPicks = <String>[
+    EffectEmojiSetting.defaultEmoji,
+    '❤️',
+    '🎉',
+    '🔥',
+    '⭐',
+    '🍕',
+    '🌸',
+    '👻',
+  ];
+
+  final String label;
+  final String selected;
+
+  /// Gets the picked emoji; `null` disables the row.
+  final ValueChanged<String>? onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final onPicked = this.onPicked;
+    Future<void> pickMore() async {
+      final picked = await FullReactionEmojiPickerSheet.show(context: context);
+      if (picked != null && picked.isNotEmpty) onPicked?.call(picked);
+    }
+
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: VineTheme.bodyMediumFont(color: colors.onSurface),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final emoji in [
+              if (!_quickPicks.contains(selected)) selected,
+              ..._quickPicks,
+            ])
+              AnimationPickerChip(
+                selected: emoji == selected,
+                onTap: onPicked == null ? null : () => onPicked(emoji),
+                semanticLabel: '$label: $emoji',
+                child: ExcludeSemantics(
+                  child: Text(
+                    emoji,
+                    maxLines: 1,
+                    style: VineTheme.titleMediumFont(color: colors.onSurface),
+                  ),
+                ),
+              ),
+            AnimationPickerChip(
+              selected: false,
+              onTap: onPicked == null ? null : pickMore,
+              semanticLabel: context.l10n.videoEditorEffectSettingMoreEmoji,
+              child: DivineIcon(
+                icon: DivineIconName.plus,
+                color: colors.secondaryText,
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -477,12 +633,13 @@ class _ColorControl extends StatelessWidget {
 }
 
 /// A labelled row of options, the [selected] one marked.
-class _ChoiceControl extends StatelessWidget {
-  const _ChoiceControl({
+class VideoEditorChoiceControl extends StatelessWidget {
+  const VideoEditorChoiceControl({
     required this.label,
     required this.choices,
     required this.selected,
     required this.onChanged,
+    super.key,
   });
 
   final String label;
@@ -615,6 +772,93 @@ class _DateControlState extends State<_DateControl> {
                 final day = dateStampDayOf(date);
                 _turnedTo = day;
                 widget.onChanged(day);
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled wheel to pick a time of day on, in hours and minutes of a
+/// 24-hour clock, as a date stamp writes it. The seconds [second] holds stay
+/// as they are, so the clock keeps the second the video was recorded at.
+///
+/// The wheel reads its start only once, so it starts over when [second]
+/// changes from outside, as a reset does, but not while it is turned.
+class _TimeControl extends StatefulWidget {
+  const _TimeControl({
+    required this.label,
+    required this.second,
+    required this.onChanged,
+  });
+
+  final String label;
+
+  /// The time of day, as [dateStampSecondOf] gives it.
+  final int second;
+
+  final ValueChanged<Object> onChanged;
+
+  @override
+  State<_TimeControl> createState() => _TimeControlState();
+}
+
+class _TimeControlState extends State<_TimeControl> {
+  /// The time the wheel last reported.
+  int? _turnedTo;
+
+  /// Bumped to start the wheel over.
+  int _start = 0;
+
+  @override
+  void didUpdateWidget(_TimeControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.second != oldWidget.second && widget.second != _turnedTo) {
+      _start++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final second = widget.second % dateStampSecondsPerDay;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Padding(
+            padding: const .symmetric(horizontal: 16),
+            child: Text(
+              widget.label,
+              style: VineTheme.bodyMediumFont(color: colors.onSurface),
+            ),
+          ),
+        ),
+        Semantics(
+          label: widget.label,
+          container: true,
+          child: SizedBox(
+            height: 160,
+            child: CupertinoDatePicker(
+              key: ValueKey(_start),
+              mode: CupertinoDatePickerMode.time,
+              use24hFormat: true,
+              initialDateTime: DateTime(
+                2000,
+                1,
+                1,
+                second ~/ 3600,
+                second ~/ 60 % 60,
+              ),
+              backgroundColor: colors.surfaceContainer,
+              onDateTimeChanged: (time) {
+                final turned =
+                    time.hour * 3600 + time.minute * 60 + second % 60;
+                _turnedTo = turned;
+                widget.onChanged(turned);
               },
             ),
           ),

@@ -3,6 +3,12 @@
 
 part of '../auth_service.dart';
 
+/// The prefix of CacheSync entries keyed while an owner key was still `''`.
+///
+/// They belong to no account, so every sign-out drops them, with or without
+/// a leaving account (#8321).
+const _ownerlessCacheSyncKeyPrefix = ':';
+
 final _completedSignOutProofs = Expando<_CompletedSignOutProof>();
 final _runningSignOuts = Expando<_RunningSignOut>();
 
@@ -151,48 +157,60 @@ extension _AccountSignOut on AuthService {
     final prefs = await SharedPreferences.getInstance();
     final coordinator = AccountActivationCoordinator.forPreferences(prefs);
     state.coordinator = coordinator;
-    final ticket = await coordinator.begin(
-      ownerPubkey: owner,
-      previousTicket: previous,
-      isCurrent: () =>
-          !state.disposed &&
-          state.generation == generation &&
-          (state.frameIsCurrent?.call() ?? true),
-    );
-    state.ticket = ticket;
+    AccountActivationTicket? started;
+    var cleanupStarted = false;
     try {
-      await coordinator.runGuardedStorage(ticket, () async {
-        void ensureCurrent() => coordinator.ensureCurrent(ticket);
-        final credentials = await _verifiedSignOutCredentials(
-          owner,
-          ensureCurrent,
-          verifiedBunkerUrl: verifiedBunkerUrl,
-        );
-        await _signOutNative(
-          deleteKeys: deleteKeys,
-          abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
-          deleteLocalUserData: deleteLocalUserData,
-          credentials: credentials,
-          ensureCurrent: ensureCurrent,
-        );
-        await _verifySignOutCredentialAbsence(
-          ensureCurrent,
-          deletedOwner: deleteKeys ? owner : null,
-        );
-        final login = await _captureSignOutLoginSnapshot(
-          owner,
-          deleteKeys,
-          ensureCurrent,
-        );
-        if (login != null) {
-          _completedSignOutProofs[ticket] = _CompletedSignOutProof(
-            login: login,
-            deletedKeys: deleteKeys,
-            deletedLocalUserData: deleteLocalUserData,
-            recoveryAnchor: !deleteKeys ? leavingNpub : null,
+      final ticket = await coordinator.begin(
+        ownerPubkey: owner,
+        previousTicket: previous,
+        isCurrent: () =>
+            !state.disposed &&
+            state.generation == generation &&
+            (state.frameIsCurrent?.call() ?? true),
+      );
+      started = ticket;
+      state.ticket = ticket;
+      await coordinator.runGuardedStorage(
+        ticket,
+        () => _signerStore.runCredentialTransaction(() async {
+          void ensureCurrent() => coordinator.ensureCurrent(ticket);
+          await _signerStore.returnForeignLogins(
+            activeOwner: owner,
+            knownAccounts: deleteKeys ? await _knownOwners() : const [],
+            ensureCurrent: ensureCurrent,
           );
-        }
-      });
+          final credentials = await _verifiedSignOutCredentials(
+            owner,
+            ensureCurrent,
+            verifiedBunkerUrl: verifiedBunkerUrl,
+          );
+          await _signOutNative(
+            deleteKeys: deleteKeys,
+            abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
+            deleteLocalUserData: deleteLocalUserData,
+            credentials: credentials,
+            ensureCurrent: ensureCurrent,
+            onCleanupStarted: () => cleanupStarted = true,
+          );
+          await _verifySignOutCredentialAbsence(
+            ensureCurrent,
+            deletedOwner: deleteKeys ? owner : null,
+          );
+          final login = await _captureSignOutLoginSnapshot(
+            owner,
+            deleteKeys,
+            ensureCurrent,
+          );
+          if (login != null) {
+            _completedSignOutProofs[ticket] = _CompletedSignOutProof(
+              login: login,
+              deletedKeys: deleteKeys,
+              deletedLocalUserData: deleteLocalUserData,
+              recoveryAnchor: !deleteKeys ? leavingNpub : null,
+            );
+          }
+        }),
+      );
       await coordinator.runGuardedStorage(ticket, () async {
         await prefs.reload();
         coordinator.ensureCurrent(ticket);
@@ -217,13 +235,41 @@ extension _AccountSignOut on AuthService {
       _setAuthState(AuthState.unauthenticated);
       state.changes.add(null);
     } on Object {
-      coordinator.retire(ticket);
+      coordinator.retire(started);
       if (_currentIdentity == null &&
           _currentKeyContainer == null &&
           state.generation == generation) {
         _setAuthState(AuthState.unauthenticated);
       }
+      if (receipt != null &&
+          !cleanupStarted &&
+          state.generation == generation) {
+        await _reactivateAfterRefusedSignOut(prefs);
+      }
       rethrow;
+    }
+  }
+
+  /// Gives an account its activation back when its sign-out was refused or
+  /// could not confirm that its keys are gone.
+  ///
+  /// The account is still signed in then, but starting the sign-out retired its
+  /// activation, and without one it cannot switch accounts or edit lists until
+  /// the next start.
+  Future<void> _reactivateAfterRefusedSignOut(SharedPreferences prefs) async {
+    try {
+      await restoreCurrentAccountActivation(
+        prefs,
+        hostIsCurrent: () => _activation.frameIsCurrent?.call() ?? true,
+        awaitsHost: false,
+      );
+    } on Object catch (error) {
+      // The caller has to hear about the refusal, not about this.
+      Log.warning(
+        'Could not reactivate the account after a refused sign-out: $error',
+        name: 'AuthService',
+        category: LogCategory.auth,
+      );
     }
   }
 
@@ -335,9 +381,11 @@ extension _AccountSignOut on AuthService {
     }
     final credentials = await coordinator.runOwnerlessSignOutStorage(
       reservation,
-      () => _verifiedSignOutCredentials(
-        null,
-        () => coordinator.ensureOwnerlessSignOutCurrent(reservation),
+      () => _signerStore.runCredentialTransaction(
+        () => _verifiedSignOutCredentials(
+          null,
+          () => coordinator.ensureOwnerlessSignOutCurrent(reservation),
+        ),
       ),
     );
     // Do not hold the storage queue across arbitrary outgoing callbacks. A
@@ -345,14 +393,16 @@ extension _AccountSignOut on AuthService {
     await _runBeforeSessionTeardownCallbacks();
     await coordinator.runOwnerlessSignOutStorage(
       reservation,
-      () => _signOutNative(
-        deleteKeys: deleteKeys,
-        abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
-        deleteLocalUserData: deleteLocalUserData,
-        runTeardownCallbacks: false,
-        credentials: credentials,
-        ensureCurrent: () =>
-            coordinator.ensureOwnerlessSignOutCurrent(reservation),
+      () => _signerStore.runCredentialTransaction(
+        () => _signOutNative(
+          deleteKeys: deleteKeys,
+          abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
+          deleteLocalUserData: deleteLocalUserData,
+          runTeardownCallbacks: false,
+          credentials: credentials,
+          ensureCurrent: () =>
+              coordinator.ensureOwnerlessSignOutCurrent(reservation),
+        ),
       ),
     );
     await coordinator.runOwnerlessSignOutStorage(reservation, () async {
@@ -386,14 +436,20 @@ extension _AccountSignOut on AuthService {
 
   Future<void> _deleteSignOutLogin(
     String? owner,
-    void Function() ensureCurrent,
-  ) async {
+    void Function() ensureCurrent, {
+    VoidCallback? onKeysDeleted,
+  }) async {
     ensureCurrent();
     if (owner != null) {
+      // Detach our container so deleteOwnedLoginStrict does not dispose it:
+      // on the pre-flight path, teardown callbacks still sign with it
+      // afterwards. _signOutNative disposes it after teardown and cleanup.
+      _keyStorage.detachCachedContainerIfIdentical(_currentKeyContainer);
       await _keyStorage.deleteOwnedLoginStrict(
         owner,
         ensureCurrent: ensureCurrent,
       );
+      onKeysDeleted?.call();
       ensureCurrent();
       return;
     }
@@ -406,20 +462,22 @@ extension _AccountSignOut on AuthService {
     ensureCurrent();
   }
 
+  /// In the order to clear them: the entry that names a login's owner goes
+  /// last, so a clean-up that is cut short leaves nothing ownerless behind.
   static const _signOutCredentialKeys = [
-    'keycast_session',
     'keycast_refresh_token',
     'keycast_auth_handle',
+    'keycast_session',
     'bunker_info',
-    'amber_pubkey',
     'amber_package',
+    'amber_pubkey',
   ];
 
   List<String> _signOutArchiveKeys(String owner) => [
     'keycast_session_$owner',
     'bunker_info_$owner',
-    'amber_pubkey_$owner',
     'amber_package_$owner',
+    'amber_pubkey_$owner',
   ];
 
   Future<Map<String, String?>> _readSignOutCredentials(
@@ -443,19 +501,6 @@ extension _AccountSignOut on AuthService {
         return false;
       }
       return KeycastSession.fromJson(json).userPubkey == owner;
-    } on Object {
-      return false;
-    }
-  }
-
-  bool _bunkerCredentialsBelongTo(String raw, String owner) {
-    try {
-      if (!NostrRemoteSignerInfo.isBunkerUrl(raw)) {
-        return false;
-      }
-      final info = NostrRemoteSignerInfo.parseBunkerUrl(raw);
-      return RegExp(r'^[0-9a-f]{64}$').hasMatch(info.remoteSignerPubkey) &&
-          info.userPubkey == owner;
     } on Object {
       return false;
     }
@@ -517,9 +562,11 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained OAuth archive',
       );
     }
+    // The bunker login signing right now is this account's and needs no other
+    // proof.
     final archivedBunker = values['bunker_info_$owner'];
     if (archivedBunker != null &&
-        !_bunkerCredentialsBelongTo(archivedBunker, owner) &&
+        bunkerLoginOwner(archivedBunker) != owner &&
         archivedBunker != verifiedBunkerUrl) {
       throw const UserDataCleanupException(
         'Sign out cannot attribute retained bunker archive',
@@ -527,9 +574,8 @@ extension _AccountSignOut on AuthService {
     }
     final bunker = values['bunker_info'];
     if (bunker != null &&
-        bunker != verifiedBunkerUrl &&
-        (bunker != archivedBunker ||
-            !_bunkerCredentialsBelongTo(bunker, owner))) {
+        bunkerLoginOwner(bunker) != owner &&
+        bunker != verifiedBunkerUrl) {
       throw const UserDataCleanupException(
         'Sign out cannot attribute retained bunker credentials',
       );
@@ -663,6 +709,12 @@ extension _AccountSignOut on AuthService {
       if (current != null) {
         await storage.delete(key: key);
         ensureCurrent();
+        if (await storage.read(key: key) != null) {
+          throw const UserDataCleanupException(
+            'Sign out signer archive deletion could not be verified',
+          );
+        }
+        ensureCurrent();
       }
     }
   }
@@ -692,6 +744,12 @@ extension _AccountSignOut on AuthService {
       }
       await storage.delete(key: key);
       ensureCurrent();
+      if (await storage.read(key: key) != null) {
+        throw const UserDataCleanupException(
+          'Sign out credential deletion could not be verified',
+        );
+      }
+      ensureCurrent();
     }
   }
 
@@ -702,270 +760,309 @@ extension _AccountSignOut on AuthService {
     bool abortOnKeyDeletionFailure = false,
     bool deleteLocalUserData = false,
     bool runTeardownCallbacks = true,
+    VoidCallback? onCleanupStarted,
   }) async {
-    final pubkeyAtSignOutStart = _currentKeyContainer?.publicKeyHex;
+    final outgoingContainer = _currentKeyContainer;
+    final liveContainer =
+        outgoingContainer != null && !outgoingContainer.isDisposed
+        ? outgoingContainer
+        : null;
+    final pubkeyAtSignOutStart =
+        liveContainer?.publicKeyHex ?? currentPublicKeyHex;
+    final npubAtSignOutStart = liveContainer?.npub ?? currentNpub;
+    if (outgoingContainer != null && liveContainer == null) {
+      Log.warning(
+        'signOut: outgoing key container was already disposed; using session '
+        'pubkey=${pubkeyForLogs(pubkeyAtSignOutStart, whenNull: "null")}',
+        name: 'AuthService',
+        category: LogCategory.auth,
+      );
+    }
     Log.info(
       'signOut: starting — '
       'authSource=${_authSource.name}, '
       'deleteKeys=$deleteKeys, '
       'abortOnKeyDeletionFailure=$abortOnKeyDeletionFailure, '
       'deleteLocalUserData=$deleteLocalUserData, '
-      'currentPubkey=${pubkeyForLogs(_currentKeyContainer?.publicKeyHex, whenNull: "null")}',
+      'currentPubkey=${pubkeyForLogs(pubkeyAtSignOutStart, whenNull: "null")}',
       name: 'AuthService',
       category: LogCategory.auth,
     );
 
-    if (deleteKeys && abortOnKeyDeletionFailure) {
-      await _deleteSignOutLogin(pubkeyAtSignOutStart, ensureCurrent);
-    }
+    var preFlightKeysDeleted = false;
 
     Object? keyDeletionError;
     Object? userDataCleanupError;
 
-    if (runTeardownCallbacks) {
-      await _runBeforeSessionTeardownCallbacks();
-    }
-    ensureCurrent();
-
     try {
-      // Clear TOS acceptance on any logout - user must re-accept when logging
-      // back in
-      final prefs = await SharedPreferences.getInstance();
-      final currentPubkey = _currentKeyContainer?.publicKeyHex;
-
-      final leavingNpub = _currentKeyContainer?.npub;
-      if (!deleteKeys && leavingNpub != null) {
-        await prefs.setString(
-          kSessionRecoveryAnchorKey,
-          leavingNpub,
-        );
-        Log.debug(
-          'signOut: recorded session recovery anchor=${pubkeyForLogs(leavingNpub)}',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      } else {
-        // Destructive sign-out: clear any stale anchor so the remaining
-        // account's automatic restore is not blocked by the guard in
-        // _restoreDivineRpcOrFallbackUnauthenticated.
-        await prefs.remove(kSessionRecoveryAnchorKey);
-        Log.debug(
-          'signOut: cleared session recovery anchor '
-          '(deleteKeys=$deleteKeys)',
-          name: 'AuthService',
-          category: LogCategory.auth,
+      if (deleteKeys && abortOnKeyDeletionFailure) {
+        await _deleteSignOutLogin(
+          pubkeyAtSignOutStart,
+          ensureCurrent,
+          onKeysDeleted: () => preFlightKeysDeleted = true,
         );
       }
 
-      await prefs.remove(TermsAcceptanceKeys.ageVerified16Plus);
-      await prefs.remove(TermsAcceptanceKeys.termsAcceptedAt);
-
-      if (deleteKeys && !deleteLocalUserData && currentPubkey != null) {
-        await _userDataCleanupService.markOwnerScopedLegacyDataForUser(
-          currentPubkey,
-        );
+      onCleanupStarted?.call();
+      if (runTeardownCallbacks) {
+        await _runBeforeSessionTeardownCallbacks();
       }
+      ensureCurrent();
+
       try {
-        await _userDataCleanupService.clearUserSpecificData(
-          reason: 'explicit_logout',
-          userPubkey: currentPubkey,
-          deleteUserData: deleteLocalUserData,
-          forgetAccount: deleteKeys,
-        );
-      } catch (e) {
-        userDataCleanupError = e;
-        Log.error(
-          'User data cleanup failed during signOut: $e',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      }
-
-      await prefs.remove(SharedPreferencesRelayStorage.defaultKey);
-      await prefs.remove(SharedPreferencesRelayStorage.defaultRemovedRelaysKey);
-
-      await _relayDiscoveryService.clearCache(_currentKeyContainer?.npub ?? '');
-
-      // Failed ordinary cleanup can leave drafts awaiting archival. Keep their
-      // attribution so a later account sweep retries instead of orphaning them.
-      // This marker does not keep the in-memory session or credentials alive.
-      if (userDataCleanupError == null || deleteKeys || deleteLocalUserData) {
-        await prefs.remove('current_user_pubkey_hex');
-      }
-
-      if (currentPubkey != null) {
-        try {
-          await CacheSync.invalidatePrefix(currentPubkey);
-        } catch (e, stack) {
-          if (deleteLocalUserData) userDataCleanupError ??= e;
-          Log.error(
-            'CacheSync.invalidatePrefix failed during signOut: $e',
+        final prefs = await SharedPreferences.getInstance();
+        // Use the values captured at entry: a disposed _currentKeyContainer
+        // throws on publicKeyHex and npub (#10281).
+        final currentPubkey = pubkeyAtSignOutStart;
+        final leavingNpub = npubAtSignOutStart;
+        if (!deleteKeys && leavingNpub != null) {
+          await prefs.setString(
+            kSessionRecoveryAnchorKey,
+            leavingNpub,
+          );
+          Log.debug(
+            'signOut: recorded session recovery anchor=${pubkeyForLogs(leavingNpub)}',
             name: 'AuthService',
             category: LogCategory.auth,
           );
-          _reportStorageError(e, stack, 'signOut cache invalidation');
+        } else {
+          // Destructive sign-out: clear any stale anchor so the remaining
+          // account's automatic restore is not blocked by the guard in
+          // _restoreDivineRpcOrFallbackUnauthenticated.
+          await prefs.remove(kSessionRecoveryAnchorKey);
+          Log.debug(
+            'signOut: cleared session recovery anchor '
+            '(deleteKeys=$deleteKeys)',
+            name: 'AuthService',
+            category: LogCategory.auth,
+          );
         }
-      }
 
-      if (deleteKeys) {
-        if (currentPubkey != null) {
-          if (deleteLocalUserData) {
-            try {
-              await _knownAccounts.removeStrict(currentPubkey);
-            } catch (e) {
-              userDataCleanupError ??= e;
-            }
-          } else {
-            await _knownAccounts.remove(currentPubkey);
-          }
+        // Clear TOS acceptance on any logout - user must re-accept when logging
+        // back in
+        await prefs.remove(TermsAcceptanceKeys.ageVerified16Plus);
+        await prefs.remove(TermsAcceptanceKeys.termsAcceptedAt);
+
+        if (deleteKeys && !deleteLocalUserData && currentPubkey != null) {
+          await _userDataCleanupService.markOwnerScopedLegacyDataForUser(
+            currentPubkey,
+          );
+        }
+        try {
+          await _userDataCleanupService.clearUserSpecificData(
+            reason: 'explicit_logout',
+            userPubkey: currentPubkey,
+            deleteUserData: deleteLocalUserData,
+            forgetAccount: deleteKeys,
+          );
+        } catch (e) {
+          userDataCleanupError = e;
+          Log.error(
+            'User data cleanup failed during signOut: $e',
+            name: 'AuthService',
+            category: LogCategory.auth,
+          );
+        }
+
+        await prefs.remove(SharedPreferencesRelayStorage.defaultKey);
+        await prefs.remove(
+          SharedPreferencesRelayStorage.defaultRemovedRelaysKey,
+        );
+
+        await _relayDiscoveryService.clearCache(leavingNpub ?? '');
+
+        // Failed ordinary cleanup can leave drafts awaiting archival. Keep their
+        // attribution so a later account sweep retries instead of orphaning them.
+        // This marker does not keep the in-memory session or credentials alive.
+        if (userDataCleanupError == null || deleteKeys || deleteLocalUserData) {
+          await prefs.remove('current_user_pubkey_hex');
+        }
+
+        for (final prefix in [?currentPubkey, _ownerlessCacheSyncKeyPrefix]) {
           try {
-            await _clearAttributedSignerArchive(
+            await CacheSync.invalidatePrefix(prefix);
+          } catch (e, stack) {
+            if (deleteLocalUserData) userDataCleanupError ??= e;
+            Log.error(
+              'CacheSync.invalidatePrefix failed during signOut: $e',
+              name: 'AuthService',
+              category: LogCategory.auth,
+            );
+            _reportStorageError(e, stack, 'signOut cache invalidation');
+          }
+        }
+
+        if (deleteKeys) {
+          if (currentPubkey != null) {
+            if (deleteLocalUserData) {
+              try {
+                await _knownAccounts.removeStrict(currentPubkey);
+              } catch (e) {
+                userDataCleanupError ??= e;
+              }
+            } else {
+              await _knownAccounts.remove(currentPubkey);
+            }
+            try {
+              await _clearAttributedSignerArchive(
+                currentPubkey,
+                credentials,
+                ensureCurrent,
+              );
+            } catch (e) {
+              keyDeletionError ??= e;
+            }
+          }
+
+          Log.debug(
+            '📱️ Deleting local login material',
+            name: 'AuthService',
+            category: LogCategory.auth,
+          );
+          // Isolate key deletion so that a failure does not short-circuit
+          // the remaining cleanup (session, signers, auth state). The error
+          // is rethrown after cleanup completes so callers can warn the user.
+          // Skip if already handled by the pre-flight check above.
+          if (!abortOnKeyDeletionFailure) {
+            try {
+              await _deleteSignOutLogin(currentPubkey, ensureCurrent);
+            } catch (e) {
+              keyDeletionError = e;
+              Log.error(
+                'Local login deletion failed during signOut: $e',
+                name: 'AuthService',
+                category: LogCategory.auth,
+              );
+            }
+          }
+        } else {
+          if (currentPubkey != null) {
+            await _archiveAttributedSignerCredentials(
               currentPubkey,
               credentials,
               ensureCurrent,
             );
-          } catch (e) {
-            keyDeletionError ??= e;
-          }
-        }
-
-        Log.debug(
-          '📱️ Deleting local login material',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-        // Isolate key deletion so that a failure does not short-circuit
-        // the remaining cleanup (session, signers, auth state). The error
-        // is rethrown after cleanup completes so callers can warn the user.
-        // Skip if already handled by the pre-flight check above.
-        if (!abortOnKeyDeletionFailure) {
-          try {
-            await _deleteSignOutLogin(currentPubkey, ensureCurrent);
-          } catch (e) {
-            keyDeletionError = e;
-            Log.error(
-              'Local login deletion failed during signOut: $e',
-              name: 'AuthService',
-              category: LogCategory.auth,
+            await _verifySignOutArchivePreservation(
+              currentPubkey,
+              credentials,
+              ensureCurrent,
             );
           }
+          // Logout owns the outgoing session, not another account's PRIMARY
+          // or legacy key. The recovery anchor prevents implicit cross-account
+          // restoration; retiring this cache never deletes foreign login data.
+          _keyStorage.clearCache();
         }
-      } else {
-        if (currentPubkey != null) {
-          await _archiveAttributedSignerCredentials(
-            currentPubkey,
-            credentials,
-            ensureCurrent,
-          );
-          await _verifySignOutArchivePreservation(
-            currentPubkey,
-            credentials,
-            ensureCurrent,
-          );
+
+        _currentIdentity = null;
+        _currentKeyContainer?.dispose();
+        _currentKeyContainer = null;
+        _currentProfile = null;
+        clearError();
+
+        _onUserRelaysDiscovered = null;
+        _onBootstrapRelayListRequested = null;
+        _userRelays = [];
+
+        if (_bunkerSigner != null) {
+          _bunkerSigner!.close();
+          _bunkerSigner = null;
+          // Native globals are retired only by the attributed scope below.
         }
-        // Logout owns the outgoing session, not another account's PRIMARY
-        // or legacy key. The recovery anchor prevents implicit cross-account
-        // restoration; retiring this cache never deletes foreign login data.
-        _keyStorage.clearCache();
-      }
 
-      _currentIdentity = null;
-      _currentKeyContainer?.dispose();
-      _currentKeyContainer = null;
-      _currentProfile = null;
-      clearError();
+        if (_amberSigner != null) {
+          _amberSigner!.close();
+          _amberSigner = null;
+          // Native globals are retired only by the attributed scope below.
+        }
 
-      _onUserRelaysDiscovered = null;
-      _onBootstrapRelayListRequested = null;
-      _userRelays = [];
+        _setKeycastSigner(null);
+        _setRpcCapability(AuthRpcCapability.unavailable);
 
-      if (_bunkerSigner != null) {
-        _bunkerSigner!.close();
-        _bunkerSigner = null;
-        // Native globals are retired only by the attributed scope below.
-      }
+        // Detach any in-flight token refresh so post-signout logins start a
+        // fresh attempt instead of joining one issued for the outgoing session.
+        // Deliberately leaves _hasExpiredOAuthSession untouched.
+        _oauthCoordinator.detach();
 
-      if (_amberSigner != null) {
-        _amberSigner!.close();
-        _amberSigner = null;
-        // Native globals are retired only by the attributed scope below.
-      }
+        // Neither a callback nor an unbound late native write may redirect this
+        // cleanup to foreign or unreadable credentials.
+        await _clearAttributedSignerGlobals(credentials, ensureCurrent);
 
-      _setKeycastSigner(null);
-      _setRpcCapability(AuthRpcCapability.unavailable);
+        // Reset recovery prefs AFTER all signer cleanup so removed accounts
+        // cannot silently recover. Any remaining restorable accounts stay in the
+        // known-account picker instead of being auto-restored.
+        if (deleteKeys &&
+            (!deleteLocalUserData || userDataCleanupError == null)) {
+          try {
+            await _resetRecoveryAfterLocalAccountRemoval(
+              prefs,
+              strict: deleteLocalUserData,
+            );
+          } catch (e) {
+            userDataCleanupError ??= e;
+          }
+        }
 
-      // Detach any in-flight token refresh so post-signout logins start a
-      // fresh attempt instead of joining one issued for the outgoing session.
-      // Deliberately leaves _hasExpiredOAuthSession untouched.
-      _oauthCoordinator.detach();
-
-      // Neither a callback nor an unbound late native write may redirect this
-      // cleanup to foreign or unreadable credentials.
-      await _clearAttributedSignerGlobals(credentials, ensureCurrent);
-
-      // Reset recovery prefs AFTER all signer cleanup so removed accounts
-      // cannot silently recover. Any remaining restorable accounts stay in the
-      // known-account picker instead of being auto-restored.
-      if (deleteKeys &&
-          (!deleteLocalUserData || userDataCleanupError == null)) {
         try {
-          await _resetRecoveryAfterLocalAccountRemoval(
-            prefs,
-            strict: deleteLocalUserData,
+          final postSignOutHasKeys = await _keyStorage.hasKeys();
+          Log.info(
+            'signOut complete — '
+            'keyStorageHasKeys=$postSignOutHasKeys, '
+            'authSource=${_authSource.name}',
+            name: 'AuthService',
+            category: LogCategory.auth,
           );
-        } catch (e) {
-          userDataCleanupError ??= e;
+        } catch (_) {
+          Log.info(
+            'signOut complete',
+            name: 'AuthService',
+            category: LogCategory.auth,
+          );
+        }
+      } catch (e, stackTrace) {
+        Log.error(
+          'Error during sign out: $e',
+          name: 'AuthService',
+          category: LogCategory.auth,
+        );
+        _lastError = 'Sign out failed: $e';
+
+        // In the Remove Keys flow, key deletion has already succeeded before
+        // cleanup starts. Do not leave the app in an authenticated in-memory
+        // state with no keys on disk if a secondary cleanup step fails.
+        if (deleteKeys && abortOnKeyDeletionFailure) {
+          await _completeDestructiveSignOutAfterDeletedKeys(
+            removedPubkey: pubkeyAtSignOutStart,
+            failure: e,
+            ensureCurrent: ensureCurrent,
+          );
+          Error.throwWithStackTrace(e, stackTrace);
+        }
+        // A remote teardown failure may remain advisory only after the actual
+        // in-memory/native cleanup is proved. Local incomplete cleanup is never
+        // turned into a successful terminal activation.
+        if (_currentIdentity != null || _currentKeyContainer != null) {
+          Error.throwWithStackTrace(e, stackTrace);
+        }
+        try {
+          await _verifySignOutCredentialAbsence(
+            ensureCurrent,
+            deletedOwner: deleteKeys ? pubkeyAtSignOutStart : null,
+          );
+        } on Object {
+          Error.throwWithStackTrace(e, stackTrace);
         }
       }
-
-      try {
-        final postSignOutHasKeys = await _keyStorage.hasKeys();
-        Log.info(
-          'signOut complete — '
-          'keyStorageHasKeys=$postSignOutHasKeys, '
-          'authSource=${_authSource.name}',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      } catch (_) {
-        Log.info(
-          'signOut complete',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      }
-    } catch (e, stackTrace) {
-      Log.error(
-        'Error during sign out: $e',
-        name: 'AuthService',
-        category: LogCategory.auth,
-      );
-      _lastError = 'Sign out failed: $e';
-
-      // In the Remove Keys flow, key deletion has already succeeded before
-      // cleanup starts. Do not leave the app in an authenticated in-memory
-      // state with no keys on disk if a secondary cleanup step fails.
-      if (deleteKeys && abortOnKeyDeletionFailure) {
-        await _completeDestructiveSignOutAfterDeletedKeys(
-          removedPubkey: pubkeyAtSignOutStart,
-          failure: e,
-          ensureCurrent: ensureCurrent,
-        );
-        Error.throwWithStackTrace(e, stackTrace);
-      }
-      // A remote teardown failure may remain advisory only after the actual
-      // in-memory/native cleanup is proved. Local incomplete cleanup is never
-      // turned into a successful terminal activation.
-      if (_currentIdentity != null || _currentKeyContainer != null) {
-        Error.throwWithStackTrace(e, stackTrace);
-      }
-      try {
-        await _verifySignOutCredentialAbsence(
-          ensureCurrent,
-          deletedOwner: deleteKeys ? pubkeyAtSignOutStart : null,
-        );
-      } on Object {
-        Error.throwWithStackTrace(e, stackTrace);
+    } finally {
+      // Pre-flight deletion detached the outgoing container from
+      // SecureKeyStorage, so dispose it here when nothing above did, e.g.
+      // when ensureCurrent() threw after _deleteSignOutLogin returned. A throw
+      // inside deleteOwnedLoginStrict skips onKeysDeleted and leaves it
+      // undisposed. Never touches a newer account's container.
+      if (preFlightKeysDeleted &&
+          outgoingContainer != null &&
+          !outgoingContainer.isDisposed) {
+        outgoingContainer.dispose();
       }
     }
 

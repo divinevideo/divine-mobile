@@ -17,8 +17,10 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/startup/database_corruption_gate.dart';
+import 'package:openvine/startup/required_update_gate.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/back_on_escape.dart';
+import 'package:openvine/ui/desktop/desktop_frame.dart';
 import 'package:openvine/ui/macos_menu_bar.dart';
 import 'package:openvine/ui/platform_reduce_motion.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -70,6 +72,11 @@ class DivineMaterialApp extends ConsumerWidget {
         // needs them mounted somewhere, and that has to keep working while the
         // corruption gate swaps out everything below it.
         //
+        // The required-update gate wraps the corruption gate, because the update
+        // screen also stands in for an app whose database is damaged. It sits
+        // below the rasterizer host for the same reason as above: an upload
+        // already running goes on behind it.
+        //
         // The eyedropper sources sit above the navigator, so a color sheet or
         // a screen pushed over a video view still finds what to pick from.
         //
@@ -95,14 +102,21 @@ class DivineMaterialApp extends ConsumerWidget {
             ),
             child: LayerRasterizerHost(
               rasterizer: ref.read(layerRasterizerProvider),
-              child: DatabaseCorruptionGate(
-                child: AppReviewCoordinator(
-                  child: AdaptiveLayoutScope(
-                    child: EyedropperSources(
-                      child: ShareDeliveryHost(
-                        child: EmailConfirmationNotice(
-                          child: BackOnEscape(
-                            child: child ?? const SizedBox.shrink(),
+              child: RequiredUpdateGate(
+                child: DatabaseCorruptionGate(
+                  child: AppReviewCoordinator(
+                    child: AdaptiveLayoutScope(
+                      child: EyedropperSources(
+                        child: ShareDeliveryHost(
+                          child: EmailConfirmationNotice(
+                            child: BackOnEscape(
+                              // Innermost, so the desktop rail sits beside
+                              // the navigator alone and Escape still goes
+                              // back while the rail has focus.
+                              child: DesktopFrame(
+                                child: child ?? const SizedBox.shrink(),
+                              ),
+                            ),
                           ),
                         ),
                       ),

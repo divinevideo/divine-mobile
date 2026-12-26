@@ -1134,7 +1134,7 @@ void main() {
         eventType: 'view_end',
         watchDuration: const Duration(milliseconds: 2500),
         totalDuration: const Duration(seconds: 6),
-        loopCount: 1,
+        loopCount: 0.25,
         trafficSource: ViewTrafficSource.home,
         sourceDetail: 'following',
       );
@@ -1156,10 +1156,54 @@ void main() {
       );
       expect(retryable.single.watchDurationMs, 2500);
       expect(retryable.single.totalDurationMs, 6000);
-      expect(retryable.single.loopCount, 1);
+      expect(retryable.single.creditedLoops, 0.25);
       expect(retryable.single.trafficSource, 'home');
       expect(retryable.single.sourceDetail, 'following');
       expect(retryService.sweepCount, 1);
+    });
+
+    test('queues a capped segment with zero credit, not as a legacy row', () async {
+      final tempDir = Directory.systemTemp.createTempSync(
+        'analytics_pending_view_test_',
+      );
+      tempDbPath = '${tempDir.path}/test.db';
+      database = AppDatabase.test(NativeDatabase(File(tempDbPath!)));
+      analyticsService.dispose();
+      analyticsService = AnalyticsService(
+        backgroundActivityManager: BackgroundActivityManager(),
+        pendingViewEventsDao: database!.pendingViewEventsDao,
+        viewEventRetryService: _FakeViewEventRetryService(),
+      );
+      await analyticsService.initialize();
+      const viewer =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+      await analyticsService.trackDetailedVideoViewWithUser(
+        VideoEvent(
+          id: '22e73ca1faedb07dd3e24c1dca52d849aa75c6e4090eb60c532820b782c93da3',
+          pubkey:
+              'ae73ca1faedb07dd3e24c1dca52d849aa75c6e4090eb60c532820b782c93da3',
+          createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          content: 'Test video',
+          timestamp: DateTime.now(),
+          vineId: 'vine-id',
+          addressableDTag: 'the-d-tag',
+          eventKind: NIP71VideoKinds.addressableShortVideo,
+        ),
+        userId: viewer,
+        source: 'mobile',
+        eventType: 'view_end',
+        watchDuration: const Duration(seconds: 15),
+        totalDuration: const Duration(seconds: 6),
+        loopCount: 0,
+        trafficSource: ViewTrafficSource.home,
+      );
+
+      // A null credit would replay as a pre-v41 row and re-derive 2.5 loops
+      // from the watch time, past the session's cap.
+      final retryable = await database!.pendingViewEventsDao
+          .getRetryableForUser(userPubkey: viewer);
+      expect(retryable.single.creditedLoops, 0.0);
     });
 
     test(

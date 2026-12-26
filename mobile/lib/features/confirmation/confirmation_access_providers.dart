@@ -64,23 +64,40 @@ class ConfirmationAccessOverrideNotifier extends Notifier<ConfirmationAccess?> {
   }
 }
 
+/// The developer override, or null when there is none or it doesn't apply.
+///
+/// It applies in a debug build, or in any build with developer mode on, so
+/// testers can reach every state on a release build.
+final _appliedConfirmationAccessOverrideProvider =
+    Provider<ConfirmationAccess?>((ref) {
+      final override = ref.watch(confirmationAccessOverrideProvider);
+      final applies =
+          ref.watch(confirmationAccessDebugBuildProvider) ||
+          ref.watch(isDeveloperModeEnabledProvider);
+      return applies ? override : null;
+    });
+
 /// Reads whether the signed-in user holds Divine Confirmation: the
 /// developer override when it applies, otherwise the verifier's answer
 /// through `IdentityClaimsRepository.confirmationAccess`.
-///
-/// The override applies in a debug build, or in any build with developer
-/// mode on, so testers can reach every state on a release build.
 final confirmationAccessReaderProvider = Provider<ConfirmationAccessReader>((
   ref,
 ) {
-  final override = ref.watch(confirmationAccessOverrideProvider);
-  final overrideApplies =
-      ref.watch(confirmationAccessDebugBuildProvider) ||
-      ref.watch(isDeveloperModeEnabledProvider);
-  if (override != null && overrideApplies) {
-    return ({bool refresh = false}) async => override;
-  }
+  final override = ref.watch(_appliedConfirmationAccessOverrideProvider);
+  if (override != null) return ({bool refresh = false}) async => override;
   return ref.watch(identityClaimsRepositoryProvider).confirmationAccess;
+});
+
+/// Asks afresh whether the signed-in user holds Divine Confirmation, for a
+/// check they started: the signer may ask them to approve it. The developer
+/// override applies as in [confirmationAccessReaderProvider].
+final confirmationAccessCheckProvider = Provider<ConfirmationAccessCheck>((
+  ref,
+) {
+  final override = ref.watch(_appliedConfirmationAccessOverrideProvider);
+  if (override != null) return () async => override;
+  final repository = ref.watch(identityClaimsRepositoryProvider);
+  return () => repository.confirmationAccess(allowPrompt: true);
 });
 
 /// SharedPreferences key holding whether the developer setting that simulates

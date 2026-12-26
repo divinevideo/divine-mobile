@@ -2,16 +2,28 @@
 // ABOUTME: the timeline can move, trim, edit and delete it.
 
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show CustomVideoEffect, VideoEffect, VideoEffectParams, VideoEffectType;
+    show
+        CustomVideoEffect,
+        LayerShapeMask,
+        VideoEffect,
+        VideoEffectParams,
+        VideoEffectStrengthCurve,
+        VideoEffectStrengthPoint,
+        VideoEffectType;
 
 /// The id Divine's echo trail is registered under with pro_video_editor, by
 /// the native `EchoVideoEffect` on Android, iOS and macOS (#9708).
@@ -22,14 +34,41 @@ const echoVideoEffectId = 'divine.echo';
 /// iOS and macOS. Like the echo trail, each reads earlier source frames of the
 /// same clip; see [EditorEffectCategory.time].
 const timeSplitVideoEffectId = 'divine.timeSplit';
+const timeMirrorVideoEffectId = 'divine.timeMirror';
 const longExposureVideoEffectId = 'divine.longExposure';
 const motionOnlyVideoEffectId = 'divine.motionOnly';
 const stutterVideoEffectId = 'divine.stutter';
 const timeWarpVideoEffectId = 'divine.timeWarp';
+const cloneTrailVideoEffectId = 'divine.cloneTrail';
+const tapeRewindVideoEffectId = 'divine.tapeRewind';
+
+/// The id Divine's datamosh is registered under with pro_video_editor, by the
+/// native `DatamoshVideoEffect` on Android, iOS and macOS. The picker lists it
+/// with the glitches, but like the Time effects it reads earlier source frames
+/// of the same clip; see [EditorEffectType.readsEarlierFrames].
+const datamoshVideoEffectId = 'divine.datamosh';
+
+/// The id Divine's pixel sort is registered under with pro_video_editor, by
+/// the native `PixelSortVideoEffect` on Android, iOS and macOS.
+const pixelSortVideoEffectId = 'divine.pixelSort';
+
+/// The id Divine's deep fried look is registered under with pro_video_editor,
+/// by the native `DeepFriedVideoEffect` on Android, iOS and macOS.
+const deepFriedVideoEffectId = 'divine.deepFried';
+
+/// The id Divine's pixel stretch is registered under with pro_video_editor,
+/// by the native `PixelStretchVideoEffect` on Android, iOS and macOS. Its cut
+/// line drifts over its window and back; see [loopingEffectWindowUs].
+const pixelStretchVideoEffectId = 'divine.pixelStretch';
 
 /// The id Divine's fisheye is registered under with pro_video_editor, by the
 /// native `FisheyeVideoEffect` on Android, iOS and macOS.
 const fisheyeVideoEffectId = 'divine.fisheye';
+
+/// The id Divine's pinch is registered under with pro_video_editor, by the
+/// native `FisheyeVideoEffect` on Android, iOS and macOS, which draws the
+/// fisheye's bulge turned the other way round.
+const pinchVideoEffectId = 'divine.pinch';
 
 /// The id Divine's glass drops are registered under with pro_video_editor, by
 /// the native `DropsVideoEffect` on Android, iOS and macOS.
@@ -80,6 +119,98 @@ const lensFlareVideoEffectId = 'divine.lensFlare';
 /// by the native `PoliceLightsVideoEffect` on Android, iOS and macOS.
 const policeLightsVideoEffectId = 'divine.policeLights';
 
+/// The id Divine's aurora is registered under with pro_video_editor, by the
+/// native `AuroraVideoEffect` on Android, iOS and macOS.
+const auroraVideoEffectId = 'divine.aurora';
+
+/// The id Divine's firelight is registered under with pro_video_editor, by
+/// the native `FirelightVideoEffect` on Android, iOS and macOS.
+const firelightVideoEffectId = 'divine.firelight';
+
+/// The id Divine's black light is registered under with pro_video_editor, by
+/// the native `BlackLightVideoEffect` on Android, iOS and macOS.
+const blackLightVideoEffectId = 'divine.blackLight';
+
+/// The id Divine's instant photo is registered under with pro_video_editor, by
+/// the native `InstantPhotoVideoEffect` on Android, iOS and macOS.
+const instantPhotoVideoEffectId = 'divine.instantPhoto';
+
+/// The id Divine's webcam is registered under with pro_video_editor, by the
+/// native `WebcamVideoEffect` on Android, iOS and macOS.
+const webcamVideoEffectId = 'divine.webcam';
+
+/// The id Divine's broken screen is registered under with pro_video_editor, by
+/// the native `BrokenScreenVideoEffect` on Android, iOS and macOS.
+const brokenScreenVideoEffectId = 'divine.brokenScreen';
+
+/// The id Divine's digital rain is registered under with pro_video_editor, by
+/// the native `DigitalRainVideoEffect` on Android, iOS and macOS.
+const digitalRainVideoEffectId = 'divine.digitalRain';
+
+/// The id Divine's chalkboard is registered under with pro_video_editor, by
+/// the native `ChalkboardVideoEffect` on Android, iOS and macOS.
+const chalkboardVideoEffectId = 'divine.chalkboard';
+
+/// The id Divine's underwater is registered under with pro_video_editor, by
+/// the native `UnderwaterVideoEffect` on Android, iOS and macOS.
+const underwaterVideoEffectId = 'divine.underwater';
+
+/// The id Divine's black hole is registered under with pro_video_editor, by
+/// the native `BlackHoleVideoEffect` on Android, iOS and macOS.
+const blackHoleVideoEffectId = 'divine.blackHole';
+
+/// The id Divine's insect eye is registered under with pro_video_editor, by
+/// the native `InsectEyeVideoEffect` on Android, iOS and macOS.
+const insectEyeVideoEffectId = 'divine.insectEye';
+
+/// The id Divine's star glint is registered under with pro_video_editor, by
+/// the native `StarGlintVideoEffect` on Android, iOS and macOS.
+const starGlintVideoEffectId = 'divine.starGlint';
+
+/// The id Divine's 3D tilt is registered under with pro_video_editor, by the
+/// native `Tilt3dVideoEffect` on Android, iOS and macOS.
+const tilt3dVideoEffectId = 'divine.tilt3d';
+
+/// The id Divine's frozen window is registered under with pro_video_editor, by
+/// the native `FrozenWindowVideoEffect` on Android, iOS and macOS.
+const frozenWindowVideoEffectId = 'divine.frozenWindow';
+
+/// The id Divine's pixel dust is registered under with pro_video_editor, by the
+/// native `PixelDustVideoEffect` on Android, iOS and macOS.
+const pixelDustVideoEffectId = 'divine.pixelDust';
+
+/// The id Divine's robot vision is registered under with pro_video_editor, by
+/// the native `RobotVisionVideoEffect` on Android, iOS and macOS.
+const robotVisionVideoEffectId = 'divine.robotVision';
+
+/// The id Divine's knitted look is registered under with pro_video_editor, by
+/// the native `KnittedVideoEffect` on Android, iOS and macOS.
+const knittedVideoEffectId = 'divine.knitted';
+
+/// The id Divine's line relief is registered under with pro_video_editor, by
+/// the native `LineReliefVideoEffect` on Android, iOS and macOS.
+const lineReliefVideoEffectId = 'divine.lineRelief';
+
+/// The id Divine's funhouse mirror is registered under with pro_video_editor,
+/// by the native `FunhouseMirrorVideoEffect` on Android, iOS and macOS.
+const funhouseMirrorVideoEffectId = 'divine.funhouseMirror';
+
+/// The id Divine's mirror lake is registered under with pro_video_editor, by
+/// the native `MirrorLakeVideoEffect` on Android, iOS and macOS.
+const mirrorLakeVideoEffectId = 'divine.mirrorLake';
+
+/// The id Divine's frost is registered under with pro_video_editor, by the
+/// native `FrostVideoEffect` on Android, iOS and macOS.
+const frostVideoEffectId = 'divine.frost';
+
+/// The id Divine's neon frame is registered under with pro_video_editor, by the
+/// native `NeonFrameVideoEffect` on Android, iOS and macOS.
+const neonFrameVideoEffectId = 'divine.neonFrame';
+
+/// The id Divine's passing car is registered under with pro_video_editor, by
+/// the native `PassingCarVideoEffect` on Android, iOS and macOS.
+const passingCarVideoEffectId = 'divine.passingCar';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -98,6 +229,23 @@ const firefliesVideoEffectId = 'divine.fireflies';
 const embersVideoEffectId = 'divine.embers';
 const moneyVideoEffectId = 'divine.money';
 const balloonsVideoEffectId = 'divine.balloons';
+const fireworksVideoEffectId = 'divine.fireworks';
+const fogVideoEffectId = 'divine.fog';
+const butterfliesVideoEffectId = 'divine.butterflies';
+const flamesVideoEffectId = 'divine.flames';
+const shootingStarsVideoEffectId = 'divine.shootingStars';
+const paperPlanesVideoEffectId = 'divine.paperPlanes';
+const streamersVideoEffectId = 'divine.streamers';
+const dandelionsVideoEffectId = 'divine.dandelions';
+const batsVideoEffectId = 'divine.bats';
+const starFlightVideoEffectId = 'divine.starFlight';
+const colorPowderVideoEffectId = 'divine.colorPowder';
+
+/// The id Divine's emoji rain is registered under with pro_video_editor, by
+/// the native `EmojiRainVideoEffect` on Android, iOS and macOS. Unlike the
+/// other particles it reads a picture, the emoji the creator picked; see
+/// `EffectEmojiSetting`.
+const emojiRainVideoEffectId = 'divine.emojiRain';
 
 /// The id Divine's tilt-shift is registered under with pro_video_editor, by
 /// the native `TiltShiftVideoEffect` on Android, iOS and macOS.
@@ -115,11 +263,29 @@ const rippleVideoEffectId = 'divine.ripple';
 /// the native `FlutedGlassVideoEffect` on Android, iOS and macOS.
 const flutedGlassVideoEffectId = 'divine.flutedGlass';
 
+/// The id Divine's frosted glass is registered under with pro_video_editor,
+/// by the native `FrostedGlassVideoEffect` on Android, iOS and macOS.
+const frostedGlassVideoEffectId = 'divine.frostedGlass';
+
 /// The ids Divine's tunnels are registered under with pro_video_editor, the
 /// plain one and the spiral one, both drawn by the native `TunnelVideoEffect`
 /// on Android, iOS and macOS.
 const tunnelVideoEffectId = 'divine.tunnel';
 const spiralTunnelVideoEffectId = 'divine.spiralTunnel';
+
+/// The id Divine's heat haze is registered under with pro_video_editor, by
+/// the native `HeatHazeVideoEffect` on Android, iOS and macOS.
+const heatHazeVideoEffectId = 'divine.heatHaze';
+
+/// The id Divine's shattered glass is registered under with
+/// pro_video_editor, by the native `ShatteredGlassVideoEffect` on Android, iOS
+/// and macOS.
+const shatteredGlassVideoEffectId = 'divine.shatteredGlass';
+
+/// The id Divine's tiny planet is registered under with pro_video_editor, by
+/// the native `TinyPlanetVideoEffect` on Android, iOS and macOS. Its spin is
+/// timed to its window (see [loopingEffectWindowUs]); it does not flash.
+const tinyPlanetVideoEffectId = 'divine.tinyPlanet';
 
 /// The id Divine's zoom blur is registered under with pro_video_editor, by
 /// the native `ZoomBlurVideoEffect` on Android, iOS and macOS.
@@ -128,6 +294,15 @@ const zoomBlurVideoEffectId = 'divine.zoomBlur';
 /// The id Divine's spin blur is registered under with pro_video_editor, by
 /// the native `SpinBlurVideoEffect` on Android, iOS and macOS.
 const spinBlurVideoEffectId = 'divine.spinBlur';
+
+/// The id Divine's handheld sway is registered under with pro_video_editor,
+/// by the native `HandheldSwayVideoEffect` on Android, iOS and macOS, which
+/// move the picture the way the Dart `HandheldSway` does.
+const handheldSwayVideoEffectId = 'divine.handheldSway';
+
+/// The id Divine's speed lines are registered under with pro_video_editor, by
+/// the native `SpeedLinesVideoEffect` on Android, iOS and macOS.
+const speedLinesVideoEffectId = 'divine.speedLines';
 
 /// The ids Divine's bass hits are registered under with pro_video_editor, the
 /// shockwave and the subwoofer, both drawn by the native `BassHitVideoEffect`
@@ -140,6 +315,18 @@ const Set<String> bassHitVideoEffectIds = {
   shockwaveVideoEffectId,
   subwooferVideoEffectId,
 };
+
+/// The id Divine's heartbeat is registered under with pro_video_editor, by
+/// the native `HeartbeatVideoEffect` on Android, iOS and macOS, which pump the
+/// picture the way the Dart `HeartbeatPulse` does. It hits as the bass hits
+/// do; see [EditorEffectType.hitTiming].
+const heartbeatVideoEffectId = 'divine.heartbeat';
+
+/// The id Divine's slow zoom is registered under with pro_video_editor, by
+/// the native `SlowZoomVideoEffect` on Android, iOS and macOS, which zoom the
+/// picture the way the Dart `SlowZoom` does. It zooms once over its window;
+/// see [loopingEffectWindowUs].
+const slowZoomVideoEffectId = 'divine.slowZoom';
 
 /// The ids Divine's blasts are registered under with pro_video_editor, one
 /// per style, all drawn by the native `BlastVideoEffect` on Android, iOS and
@@ -172,6 +359,21 @@ const camcorderVideoEffectId = 'divine.camcorder';
 /// pro_video_editor, by the native `HandheldVideoEffect` on Android, iOS and
 /// macOS.
 const handheldVideoEffectId = 'divine.handheld';
+
+/// The id Divine's film burn is registered under with pro_video_editor, by
+/// the native `FilmBurnVideoEffect` on Android, iOS and macOS. It burns
+/// through over its window (see [loopingEffectWindowUs]) and does not flash;
+/// see [isFlashingCustomVideoEffect].
+const filmBurnVideoEffectId = 'divine.filmBurn';
+
+/// The id Divine's LED wall is registered under with pro_video_editor, by
+/// the native `LedWallVideoEffect` on Android, iOS and macOS.
+const ledWallVideoEffectId = 'divine.ledWall';
+
+/// The id Divine's security cam is registered under with pro_video_editor,
+/// by the native `CctvVideoEffect` on Android, iOS and macOS, which draws its
+/// CAM 01 and its running timestamp from [dateStampGlyphsAsset].
+const cctvVideoEffectId = 'divine.cctv';
 
 /// The id Divine's red-cyan 3D look is registered under with
 /// pro_video_editor, by the native `AnaglyphVideoEffect` on Android, iOS and
@@ -228,6 +430,18 @@ const nightVisionVideoEffectId = 'divine.nightVision';
 /// native `XRayVideoEffect` on Android, iOS and macOS.
 const xRayVideoEffectId = 'divine.xray';
 
+/// The id Divine's hologram is registered under with pro_video_editor, by the
+/// native `HologramVideoEffect` on Android, iOS and macOS.
+const hologramVideoEffectId = 'divine.hologram';
+
+/// The id Divine's emboss is registered under with pro_video_editor, by the
+/// native `EmbossVideoEffect` on Android, iOS and macOS.
+const embossVideoEffectId = 'divine.emboss';
+
+/// The id Divine's blueprint is registered under with pro_video_editor, by
+/// the native `BlueprintVideoEffect` on Android, iOS and macOS.
+const blueprintVideoEffectId = 'divine.blueprint';
+
 /// The id Divine's pop art grid is registered under with pro_video_editor, by
 /// the native `PopArtVideoEffect` on Android, iOS and macOS.
 const popArtVideoEffectId = 'divine.popArt';
@@ -246,7 +460,8 @@ const crossStitchVideoEffectId = 'divine.crossStitch';
 const bricksVideoEffectId = 'divine.bricks';
 
 /// The ids Divine's intros and outros are registered under with
-/// pro_video_editor, an intro and an outro for each look, all drawn by the
+/// pro_video_editor, an intro and an outro for each look but the countdown,
+/// which only has an intro (see [IntroOutroLook.hasOutro]), all drawn by the
 /// native `IntroOutroVideoEffect` on Android, iOS and macOS.
 ///
 /// An intro reveals the picture over its window and an outro covers it, so a
@@ -263,9 +478,33 @@ const introCurtainVideoEffectId = 'divine.introCurtain';
 const outroCurtainVideoEffectId = 'divine.outroCurtain';
 const introFocusVideoEffectId = 'divine.introFocus';
 const outroFocusVideoEffectId = 'divine.outroFocus';
+const introTvVideoEffectId = 'divine.introTv';
+const outroTvVideoEffectId = 'divine.outroTv';
+const introCountdownVideoEffectId = 'divine.introCountdown';
+const introGlitchVideoEffectId = 'divine.introGlitch';
+const outroGlitchVideoEffectId = 'divine.outroGlitch';
+const introPixelateVideoEffectId = 'divine.introPixelate';
+const outroPixelateVideoEffectId = 'divine.outroPixelate';
+const introShutterVideoEffectId = 'divine.introShutter';
+const outroShutterVideoEffectId = 'divine.outroShutter';
+const introBlindsVideoEffectId = 'divine.introBlinds';
+const outroBlindsVideoEffectId = 'divine.outroBlinds';
+const introEyesVideoEffectId = 'divine.introEyes';
+const outroEyesVideoEffectId = 'divine.outroEyes';
+const introInkVideoEffectId = 'divine.introInk';
+const outroInkVideoEffectId = 'divine.outroInk';
+const introZipperVideoEffectId = 'divine.introZipper';
+const outroZipperVideoEffectId = 'divine.outroZipper';
+const introBurnVideoEffectId = 'divine.introBurn';
+const outroBurnVideoEffectId = 'divine.outroBurn';
 
-/// How long a new intro or outro lasts; the timeline can trim it.
+/// How long a new intro or outro lasts, except a countdown (see
+/// [countdownEffectDuration]); the timeline can trim it.
 const introOutroEffectDuration = Duration(seconds: 1);
+
+/// How long a new countdown lasts: half a second for each of its three
+/// numbers. The timeline can trim it.
+const countdownEffectDuration = Duration(milliseconds: 1500);
 
 /// The ids Divine's colour-graded looks are registered under with
 /// pro_video_editor, one per look, all drawn by the native `LookVideoEffect`
@@ -280,6 +519,8 @@ const crossProcessLookId = 'divine.look.crossProcess';
 const goldenHourLookId = 'divine.look.goldenHour';
 const moonlightLookId = 'divine.look.moonlight';
 const silverLookId = 'divine.look.silver';
+const infraredLookId = 'divine.look.infrared';
+const horrorLookId = 'divine.look.horror';
 
 /// The 33x33x33 lookup table each look maps colours through, by look id.
 ///
@@ -297,6 +538,8 @@ const Map<String, String> lookTableAssets = {
   goldenHourLookId: 'assets/looks/golden_hour.png',
   moonlightLookId: 'assets/looks/moonlight.png',
   silverLookId: 'assets/looks/silver.png',
+  infraredLookId: 'assets/looks/infrared.png',
+  horrorLookId: 'assets/looks/horror.png',
 };
 
 /// The id Divine's colour splash is registered under with pro_video_editor,
@@ -307,6 +550,26 @@ const Map<String, String> lookTableAssets = {
 /// see [customVideoEffectsInRenderOrder].
 const colorSplashVideoEffectId = 'divine.colorSplash';
 
+/// The id Divine's cyberpunk look is registered under with pro_video_editor,
+/// drawn, as the vaporwave look is, by the native `StylizedLookVideoEffect`
+/// on Android, iOS and macOS: a grade with a glow, which a lookup table
+/// cannot hold. Listed with the looks, both grade the finished picture; see
+/// [customVideoEffectsInRenderOrder].
+const cyberpunkVideoEffectId = 'divine.cyberpunk';
+
+/// The id of Divine's vaporwave look, drawn by the same native class as
+/// [cyberpunkVideoEffectId].
+const vaporwaveVideoEffectId = 'divine.vaporwave';
+
+/// The id Divine's rainbow cycle is registered under with pro_video_editor,
+/// by the native `RainbowCycleVideoEffect` on Android, iOS and macOS. Its
+/// hues turn a whole number of times over its window (see
+/// [loopingEffectWindowUs]), and stand still in a window too short for a
+/// whole turn, shorter than a second and two thirds, since a turn cut short
+/// would jump back at every loop; its luminance never moves and it turns too
+/// slowly for its reds to flash, so it is not a flashing effect.
+const rainbowCycleVideoEffectId = 'divine.rainbowCycle';
+
 /// A group of effects the effects picker lists together, by what they do to
 /// the picture; see [EditorEffectType.category]. In picker order.
 enum EditorEffectCategory {
@@ -314,8 +577,9 @@ enum EditorEffectCategory {
   retro,
 
   /// The picture is redrawn in another medium (paint, pencil, print, paper,
-  /// thread, bricks, glass, neon or characters) or seen through another
-  /// camera (thermal, night vision, X-ray).
+  /// thread, bricks, glass, neon or characters), seen through another
+  /// camera (thermal, night vision, X-ray), projected as a hologram,
+  /// pressed into a metal plate or drawn up as a blueprint.
   art,
 
   /// The picture breaks up digitally.
@@ -331,15 +595,16 @@ enum EditorEffectCategory {
   motion,
 
   /// The picture is built from earlier frames as well as the current one, so
-  /// the effect only shows where something moves: trails, rainbow ghosts,
-  /// held frames, bands from different moments.
+  /// all but the time mirror only show where something moves: trails, rainbow
+  /// ghosts, held frames, bands from different moments.
   time,
 
   /// Things fall or float over the picture.
   particles,
 
-  /// The colours are graded, as by a film stock or a colourist, or all but
-  /// one turned black and white.
+  /// The colours are graded, as by a film stock or a colourist, styled with
+  /// a glow, all but one turned black and white, or cycled round the colour
+  /// wheel.
   looks,
 
   /// The picture is revealed at the start of the video: an intro.
@@ -358,11 +623,9 @@ enum EditorEffectCategory {
 /// A group of effects only one of which may play at any moment; see
 /// [EditorEffectType.exclusiveGroup] and [withoutExclusiveOverlaps].
 enum EditorEffectExclusiveGroup {
-  /// The effects that flash: two at once could pass three flashes a second.
-  flashing,
-
   /// The effects that read earlier frames, the [EditorEffectCategory.time]
-  /// ones. A second one running with the first would read the first one's
+  /// ones and the datamosh (see [EditorEffectType.readsEarlierFrames]). A
+  /// second one running with the first would read the first one's
   /// output in the Android export, but the unprocessed frames in the preview
   /// and the iOS export, so it would look different once exported; see
   /// [customVideoEffectsInRenderOrder] for how ones that follow each other
@@ -376,10 +639,12 @@ enum EditorEffectPlacement {
   /// Over the whole video.
   wholeVideo,
 
-  /// At the start of the video, for [introOutroEffectDuration]: an intro.
+  /// At the start of the video, for [IntroOutroLook.startingDuration]: an
+  /// intro.
   opening,
 
-  /// At the end of the video, for [introOutroEffectDuration]: an outro.
+  /// At the end of the video, for [IntroOutroLook.startingDuration]: an
+  /// outro.
   ending,
 }
 
@@ -394,7 +659,8 @@ enum IntroOutroLook {
   /// To and from a colour: black at 0, through grey, to white at 1.
   fade,
 
-  /// A circle around the middle, with a hard edge at 0 and a soft one at 1.
+  /// A shape around the middle, with a hard edge at 0 and a soft one at 1: a
+  /// circle unless its setting picks another (see [IrisShape]).
   circle,
 
   /// Black bars closing from the edges of bands: one band at 0, the classic
@@ -406,18 +672,105 @@ enum IntroOutroLook {
   curtain,
 
   /// A blur, slight at 0 and heavy at 1.
-  focus;
+  focus,
+
+  /// An old TV switching on or off: the picture opens out of a bright line,
+  /// which grows out of a dot, or squashes into one, which shrinks into a dot
+  /// and fades. The line glows thinly at 0 and widely at 1.
+  tv,
+
+  /// A film leader counting down 3, 2, 1 before the picture starts: an intro
+  /// only (see [hasOutro]). Clean grey film at 0, sepia with dust, scratches
+  /// and flicker at 1.
+  countdown,
+
+  /// The picture breaking into black blocks, which jump and split their
+  /// colours as they go: squares at 0, thin slices at 1.
+  glitch,
+
+  /// The picture sharpening out of coarse pixels or dissolving into them, in
+  /// steps: still 40 blocks across its shorter side at 0, only 4 at 1.
+  pixelate,
+
+  /// A camera shutter: dark blades with a thin highlight along their edges,
+  /// each overlapping the next, spin open from the middle or shut over the
+  /// picture. Five blades at 0, up to twelve at 1. Unlike the [circle], the
+  /// opening between them is a turning polygon.
+  shutter,
+
+  /// Venetian blinds: dark slats, lit from above, turn open about their
+  /// middles until they are lines and vanish, or turn shut over the picture,
+  /// the top ones a little ahead of the lower ones. Six slats at 0, up to
+  /// twenty at 1. Unlike the [cinema] bars, which slide shut from the edges
+  /// of their bands, each slat turns in the middle of its own.
+  blinds,
+
+  /// The eyelids of whoever sees the picture: they open almost halfway, fall
+  /// nearly shut again and open wide, or the other way round. The picture
+  /// stays sharp at 0 and is heavily blurred at 1 until they are wide open.
+  eyes,
+
+  /// Ink running over white paper, which shows the picture where it has run:
+  /// from one drop in the middle at 0, from seven at 1.
+  ink,
+
+  /// A zipper in denim: its slider runs down and the cloth parts behind it, or
+  /// runs up and closes the cloth over the picture. Fine teeth at 0, chunky
+  /// ones at 1.
+  zipper,
+
+  /// Paper burning up from the bottom, with a rim of embers and a charred
+  /// edge: a blank sheet over the picture at the start of a video, the picture
+  /// itself at its end. A thin glow at 0, a wide one at 1.
+  burn;
 
   /// The intensity a newly picked intro or outro of this look starts at:
-  /// black, a slightly soft circle, the classic two bars, medium folds and a
-  /// medium blur.
+  /// black, a slightly soft circle, the classic two bars, medium folds, a
+  /// medium blur, a slight glow, half-worn film, half-sliced blocks, medium
+  /// pixels, seven blades, twelve slats, a medium blur behind the lids, three
+  /// ink drops, medium teeth and a slightly wide glow.
   double get startingIntensity => switch (this) {
     fade => 0,
     circle => 0.15,
     cinema => 0,
     curtain => 0.4,
     focus => 0.5,
+    tv => 0.3,
+    countdown => 0.5,
+    glitch => 0.5,
+    pixelate => 0.5,
+    shutter => 0.3,
+    blinds => 0.4,
+    eyes => 0.5,
+    ink => 0.35,
+    zipper => 0.4,
+    burn => 0.4,
   };
+
+  /// Whether this look has an outro as well as an intro: every one but the
+  /// countdown, which counts down to the picture and has nothing to count
+  /// down to at the end of the video.
+  bool get hasOutro => this != countdown;
+
+  /// How long a new intro or outro of this look lasts: a second, and a
+  /// countdown half a second for each number.
+  Duration get startingDuration =>
+      this == countdown ? countdownEffectDuration : introOutroEffectDuration;
+}
+
+/// The shape the circle look opens and closes in, stored with the effect
+/// under [EffectSettingKeys.iris]; the index is what the shader branches on.
+/// One saved without it, before there were shapes, is a circle.
+///
+/// The mask editor's shapes (see `editorMaskShapes`) but the rectangle, the
+/// speech bubble and the linear edge.
+enum IrisShape {
+  circle,
+  heart,
+  star,
+  triangle,
+  diamond,
+  hexagon,
 }
 
 /// What an editor effect looks like: one of pro_video_editor's built-in
@@ -448,6 +801,10 @@ class EditorEffectType {
   /// moving parts get rainbow ghosts, all the time or on the beat.
   static const timeSplit = EditorEffectType.custom(timeSplitVideoEffectId);
 
+  /// Time mirror: the right half of the picture is the left half mirrored, as
+  /// it was a moment ago, so it does the same thing a little later.
+  static const timeMirror = EditorEffectType.custom(timeMirrorVideoEffectId);
+
   /// Long exposure: bright parts leave trails, so a torch or a sparkler can
   /// paint light in a dark room.
   static const longExposure = EditorEffectType.custom(
@@ -466,9 +823,44 @@ class EditorEffectType {
   /// further back, so moving people bend and stretch, as in a slit-scan.
   static const timeWarp = EditorEffectType.custom(timeWarpVideoEffectId);
 
+  /// Clone trail: solid copies of the moving parts follow them a fixed time
+  /// apart, so a person walking leaves a row of clones behind.
+  static const cloneTrail = EditorEffectType.custom(cloneTrailVideoEffectId);
+
+  /// Tape rewind: the picture runs backwards fast in sweeps, with the
+  /// tracking lines and the wobble of a tape being rewound.
+  static const tapeRewind = EditorEffectType.custom(tapeRewindVideoEffectId);
+
+  /// Datamosh: the picture goes without a refresh for a few frames and only
+  /// the motion carries it on, so what moves drags its pixels along and what
+  /// it leaves behind smears into what comes next, as in a video whose
+  /// keyframe was cut out.
+  static const datamosh = EditorEffectType.custom(datamoshVideoEffectId);
+
+  /// Pixel sort: the bright parts of the picture are sorted by brightness
+  /// along its columns or rows, into long streaks from dark to bright.
+  static const pixelSort = EditorEffectType.custom(pixelSortVideoEffectId);
+
+  /// Deep fried: the picture as a meme saved as a low-quality JPEG over and
+  /// over, with blown-out colours, a warm red-orange cast, bright halos on its
+  /// edges, posterized tones, blocky 8 × 8 compression and grain. It holds
+  /// still: nothing in it flickers.
+  static const deepFried = EditorEffectType.custom(deepFriedVideoEffectId);
+
+  /// Pixel stretch: past a cut line across the picture, one line of its
+  /// pixels smears in long streaks to the edge of the frame. The cut line
+  /// drifts slowly back and forth, smoothly, so nothing in it flickers.
+  static const pixelStretch = EditorEffectType.custom(
+    pixelStretchVideoEffectId,
+  );
+
   /// The fisheye: the middle of the picture bulges out, as through a
   /// wide-angle lens.
   static const fisheye = EditorEffectType.custom(fisheyeVideoEffectId);
+
+  /// Pinch: the middle of the picture is pulled in, the fisheye turned the
+  /// other way round.
+  static const pinch = EditorEffectType.custom(pinchVideoEffectId);
 
   /// Drops: clear glass drops drift over the picture and flow into each
   /// other; see `DropsEffectSettings` for how they can be set.
@@ -524,6 +916,110 @@ class EditorEffectType {
     policeLightsVideoEffectId,
   );
 
+  /// Aurora: soft curtains of green light, violet towards their tops, ripple
+  /// and drift slowly across the upper part of the picture, as if the night
+  /// sky above the scene were glowing.
+  static const aurora = EditorEffectType.custom(auroraVideoEffectId);
+
+  /// Firelight: the picture is lit warm by a campfire just below its bottom
+  /// edge, brightest near it and darker and cooler towards the corners, and
+  /// the glow flickers. The flicker is softly limited against both general
+  /// and saturated-red flashes.
+  static const firelight = EditorEffectType.custom(firelightVideoEffectId);
+
+  /// Black light: the picture as under a UV lamp at a party. It darkens to a
+  /// deep violet, while whites and light, vivid colours fluoresce, violet and
+  /// blue, neon green or pink where the colour leans that way, with a soft
+  /// glow around the brightest parts. It holds still.
+  static const blackLight = EditorEffectType.custom(blackLightVideoEffectId);
+
+  /// Instant photo: the picture in the white frame of an instant photo, coming
+  /// up slowly out of a pale haze as it develops.
+  static const instantPhoto = EditorEffectType.custom(
+    instantPhotoVideoEffectId,
+  );
+
+  /// Webcam: a video call from 2005, with coarse soft pixels, blocks, noise
+  /// and pale colours. The noise is too weak to flash.
+  static const webcam = EditorEffectType.custom(webcamVideoEffectId);
+
+  /// Broken screen: a leaking ink blot, cracks and stuck coloured columns, as
+  /// on a dropped display. It holds still.
+  static const brokenScreen = EditorEffectType.custom(
+    brokenScreenVideoEffectId,
+  );
+
+  /// Digital rain: the picture made of green characters that rain down a black
+  /// screen.
+  static const digitalRain = EditorEffectType.custom(digitalRainVideoEffectId);
+
+  /// Chalkboard: the picture drawn in chalk outlines and hatching on a green
+  /// school board.
+  static const chalkboard = EditorEffectType.custom(chalkboardVideoEffectId);
+
+  /// Underwater: a blue-green picture that sways gently under a dancing net of
+  /// light.
+  static const underwater = EditorEffectType.custom(underwaterVideoEffectId);
+
+  /// Black hole: the picture bends around it, and a thin glowing disc of gas
+  /// turns around it, its far half bent into view over and under the hole.
+  static const blackHole = EditorEffectType.custom(blackHoleVideoEffectId);
+
+  /// Insect eye: many small hexagonal lenses, each showing its own small view
+  /// of the picture.
+  static const insectEye = EditorEffectType.custom(insectEyeVideoEffectId);
+
+  /// Star glint: small bright points of the picture sparkle as four-pointed
+  /// stars. Wide bright areas do not, so a white wall stays as it is.
+  static const starGlint = EditorEffectType.custom(starGlintVideoEffectId);
+
+  /// 3D tilt: the picture floats as a card in front of its own blurred copy
+  /// and slowly tilts back and forth.
+  static const tilt3d = EditorEffectType.custom(tilt3dVideoEffectId);
+
+  /// Frozen window: the picture is the window of an old computer that has hung
+  /// and leaves frozen copies behind as it drifts about the desktop.
+  static const frozenWindow = EditorEffectType.custom(
+    frozenWindowVideoEffectId,
+  );
+
+  /// Pixel dust: the picture crumbles from the right into square grains that
+  /// the wind blows away.
+  static const pixelDust = EditorEffectType.custom(pixelDustVideoEffectId);
+
+  /// Robot vision: the picture in red, with a target's frame that can follow an
+  /// object and readouts running down the side.
+  static const robotVision = EditorEffectType.custom(robotVisionVideoEffectId);
+
+  /// Knitted: the picture made of stitches of wool, one colour each.
+  static const knitted = EditorEffectType.custom(knittedVideoEffectId);
+
+  /// Line relief: white lines across black that the bright parts of the picture
+  /// lift into mountains.
+  static const lineRelief = EditorEffectType.custom(lineReliefVideoEffectId);
+
+  /// Funhouse mirror: a wavy mirror makes the picture thick in one place and
+  /// thin in another.
+  static const funhouseMirror = EditorEffectType.custom(
+    funhouseMirrorVideoEffectId,
+  );
+
+  /// Mirror lake: the lower part of the picture is moving water that mirrors
+  /// the rest.
+  static const mirrorLake = EditorEffectType.custom(mirrorLakeVideoEffectId);
+
+  /// Frost: ice flowers grow over the picture from its edges towards the
+  /// middle.
+  static const frost = EditorEffectType.custom(frostVideoEffectId);
+
+  /// Neon frame: a glowing tube runs round the edge of the picture, and swells
+  /// with the music when it follows the sound.
+  static const neonFrame = EditorEffectType.custom(neonFrameVideoEffectId);
+
+  /// Passing car: a dark room that the headlights of a car driving by sweep
+  /// across, slowly enough not to flash.
+  static const passingCar = EditorEffectType.custom(passingCarVideoEffectId);
+
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
 
@@ -569,6 +1065,60 @@ class EditorEffectType {
   /// Balloons: balloons on strings swing as they rise.
   static const balloons = EditorEffectType.custom(balloonsVideoEffectId);
 
+  /// Fireworks: rockets climb and burst into sparks that spread, fall and
+  /// fade, all the time or on the beat. The bursts light only the sky around
+  /// them, so they do not flash. All the time a rocket goes up at most about
+  /// three times a second; on the beat, on every beat at least a quarter
+  /// second after the last launch (see [fireworksMinimumBeatGap]).
+  static const fireworks = EditorEffectType.custom(fireworksVideoEffectId);
+
+  /// Fog: soft fog drifts across the picture, thicker low down.
+  static const fog = EditorEffectType.custom(fogVideoEffectId);
+
+  /// Butterflies: butterflies flutter across the picture.
+  static const butterflies = EditorEffectType.custom(butterfliesVideoEffectId);
+
+  /// Flames: flickering flames lick up from the bottom edge, with a warm glow
+  /// above them and the odd spark rising off them. The flames move all over
+  /// but the glow only brightens and dims a little, slowly, so they do not
+  /// flash.
+  static const flames = EditorEffectType.custom(flamesVideoEffectId);
+
+  /// Shooting stars: now and then a meteor streaks down across the picture at
+  /// a slant, its bright head trailing a fading tail. Each is a thin streak
+  /// that lights little of the picture, so they do not flash.
+  static const shootingStars = EditorEffectType.custom(
+    shootingStarsVideoEffectId,
+  );
+
+  /// Paper planes: a few white folded paper planes glide across the picture
+  /// on gently winding ways, banking into their turns, each with a soft
+  /// shadow beneath it. Each covers little of the picture and none changes
+  /// it suddenly, so they do not flash.
+  static const paperPlanes = EditorEffectType.custom(paperPlanesVideoEffectId);
+
+  /// Streamers: curled paper streamers spin as they fall.
+  static const streamers = EditorEffectType.custom(streamersVideoEffectId);
+
+  /// Dandelions: dandelion seeds drift by under their parachutes.
+  static const dandelions = EditorEffectType.custom(dandelionsVideoEffectId);
+
+  /// Bats: a swarm of small dark bats flutters across the picture. Each covers
+  /// little of it, so they do not flash.
+  static const bats = EditorEffectType.custom(batsVideoEffectId);
+
+  /// Star flight: stars rush at the viewer out of the middle of the picture.
+  static const starFlight = EditorEffectType.custom(starFlightVideoEffectId);
+
+  /// Color powder: clouds of colourful powder burst open one after another. At
+  /// a steady strength no two flare up in the same place soon enough to flash;
+  /// see [canFollowSound].
+  static const colorPowder = EditorEffectType.custom(colorPowderVideoEffectId);
+
+  /// Emoji rain: an emoji the creator picks falls, or floats up, over the
+  /// picture.
+  static const emojiRain = EditorEffectType.custom(emojiRainVideoEffectId);
+
   /// Tilt-shift: the top and bottom of the picture blur, so the scene looks
   /// like a miniature.
   static const tiltShift = EditorEffectType.custom(tiltShiftVideoEffectId);
@@ -585,6 +1135,13 @@ class EditorEffectType {
   /// a squeezed slice of it.
   static const flutedGlass = EditorEffectType.custom(flutedGlassVideoEffectId);
 
+  /// Frosted glass: the picture is seen through sandblasted glass, its
+  /// detail scattered into a soft, grainy, milky haze. The pane holds still
+  /// while the picture moves behind it.
+  static const frostedGlass = EditorEffectType.custom(
+    frostedGlassVideoEffectId,
+  );
+
   /// Tunnel: the picture holds a smaller copy of itself in its middle, which
   /// holds another, and so on, and the picture zooms into them without end.
   static const tunnel = EditorEffectType.custom(tunnelVideoEffectId);
@@ -595,6 +1152,23 @@ class EditorEffectType {
     spiralTunnelVideoEffectId,
   );
 
+  /// Heat haze: the picture shimmers as over hot asphalt, most at the
+  /// bottom.
+  static const heatHaze = EditorEffectType.custom(heatHazeVideoEffectId);
+
+  /// Shattered glass: the picture breaks into sharp shards around a point,
+  /// each slightly shifted and tilted, with cracks between them that catch the
+  /// light, all the time or anew on each beat.
+  static const shatteredGlass = EditorEffectType.custom(
+    shatteredGlassVideoEffectId,
+  );
+
+  /// Tiny planet: the picture rolls up into a little planet, its bottom edge
+  /// the ground in the middle and its top edge the sky all around it. It can
+  /// stand still or spin whole turns over its window, and rolls up from flat
+  /// as it fades in.
+  static const tinyPlanet = EditorEffectType.custom(tinyPlanetVideoEffectId);
+
   /// Zoom blur: the picture streaks outward from its centre, all the time or
   /// on the beat.
   static const zoomBlur = EditorEffectType.custom(zoomBlurVideoEffectId);
@@ -602,6 +1176,18 @@ class EditorEffectType {
   /// Spin blur: the picture streaks around its centre, all the time or on
   /// the beat.
   static const spinBlur = EditorEffectType.custom(spinBlurVideoEffectId);
+
+  /// Handheld sway: the picture drifts and rolls slightly, as if filmed by
+  /// hand, more calmly than the shake. Over its window it ends where it
+  /// began; see [loopingEffectWindowUs].
+  static const handheldSway = EditorEffectType.custom(
+    handheldSwayVideoEffectId,
+  );
+
+  /// Speed lines: comic-style lines rush in from the edges towards a centre,
+  /// all the time or in a burst on each beat. They cover well under a quarter
+  /// of the picture, so they do not flash.
+  static const speedLines = EditorEffectType.custom(speedLinesVideoEffectId);
 
   /// Shockwave: a ring of pressure races from the centre past the corners,
   /// bending the picture like a lens and splitting its colours, while the
@@ -611,6 +1197,17 @@ class EditorEffectType {
   /// Subwoofer: the middle of the picture bulges out like a speaker cone and
   /// springs back while the picture rattles, all the time or on the beat.
   static const subwoofer = EditorEffectType.custom(subwooferVideoEffectId);
+
+  /// Heartbeat: the picture pumps in a double pulse, a strong beat and a
+  /// weaker one, while a red vignette in the corners swells with each, all
+  /// the time or on the beat.
+  static const heartbeat = EditorEffectType.custom(heartbeatVideoEffectId);
+
+  /// Slow zoom: the picture zooms slowly and smoothly in or out over the
+  /// effect's window, a Ken Burns move, drifting towards a point if one is
+  /// set. Unlike the zoom blur it stays sharp, and it never shows an edge of
+  /// the frame.
+  static const slowZoom = EditorEffectType.custom(slowZoomVideoEffectId);
 
   /// Plasma: a white-hot blast bursts in the middle of the picture and
   /// spreads as a glowing ring of liquid that bends the picture like water,
@@ -661,6 +1258,22 @@ class EditorEffectType {
   /// glowing outlines.
   static const xRay = EditorEffectType.custom(xRayVideoEffectId);
 
+  /// Hologram: a translucent cyan-blue projection with drifting scanlines, a
+  /// slight colour fringe and glowing outlines, a band rolling down through
+  /// it and an occasional flicker, too faint to flash. Over its window it
+  /// ends where it began; see [loopingEffectWindowUs].
+  static const hologram = EditorEffectType.custom(hologramVideoEffectId);
+
+  /// Emboss: the picture pressed into a grey metal plate, its shapes raised
+  /// where it is bright and sunk where it is dark, lit from the top left.
+  /// It holds still.
+  static const emboss = EditorEffectType.custom(embossVideoEffectId);
+
+  /// Blueprint: the picture's outlines drawn in thin white and pale cyan
+  /// lines on deep Prussian-blue paper, over a faint grid, like an
+  /// architectural blueprint. It holds still.
+  static const blueprint = EditorEffectType.custom(blueprintVideoEffectId);
+
   /// Pop art: four copies in a grid, each screen-printed in three flat tones
   /// of its own bold colours.
   static const popArt = EditorEffectType.custom(popArtVideoEffectId);
@@ -686,6 +1299,18 @@ class EditorEffectType {
   /// Handheld screen: the picture in four shades of green and chunky pixels,
   /// as on the screen of an early handheld console.
   static const handheld = EditorEffectType.custom(handheldVideoEffectId);
+
+  /// Film burn: glowing orange-white holes open in the picture and eat
+  /// through it, as film melting in a projector's gate.
+  static const filmBurn = EditorEffectType.custom(filmBurnVideoEffectId);
+
+  /// LED wall: the picture as round glowing lights on a dark grid, as on a
+  /// stadium screen.
+  static const ledWall = EditorEffectType.custom(ledWallVideoEffectId);
+
+  /// Security cam: the picture grey or faintly green, slightly bulged and
+  /// noisy, with CAM 01 and a running timestamp over it.
+  static const cctv = EditorEffectType.custom(cctvVideoEffectId);
 
   /// 3D glasses: a red and a cyan copy of the picture laid over each other,
   /// slightly apart, as in a 3D film for red-cyan glasses.
@@ -727,9 +1352,30 @@ class EditorEffectType {
   /// Silver: black-and-white film with deep blacks and darker skies.
   static const silver = EditorEffectType.custom(silverLookId);
 
+  /// Infrared: colour infrared film, on which green plants turn pink and blue
+  /// skies teal.
+  static const infrared = EditorEffectType.custom(infraredLookId);
+
+  /// Horror: a cold, sickly green with deep shadows and hardly any colour.
+  static const horror = EditorEffectType.custom(horrorLookId);
+
   /// Colour splash: the picture in black and white except for one colour,
   /// such as a red dress in a grey street.
   static const colorSplash = EditorEffectType.custom(colorSplashVideoEffectId);
+
+  /// Cyberpunk: a neon night. Deep blacks and raised contrast, teal shadows
+  /// and hot pink highlights, and a pink glow round the brightest parts.
+  static const cyberpunk = EditorEffectType.custom(cyberpunkVideoEffectId);
+
+  /// Vaporwave: soft 80s and 90s pastels. Lifted lavender blacks and low
+  /// contrast, pink mids and turquoise highlights under a faint haze.
+  static const vaporwave = EditorEffectType.custom(vaporwaveVideoEffectId);
+
+  /// Rainbow cycle: every hue of the picture turns slowly round the colour
+  /// wheel while its luminance stays where it was.
+  static const rainbowCycle = EditorEffectType.custom(
+    rainbowCycleVideoEffectId,
+  );
 
   /// Fade in: the picture comes up out of black.
   static const introFade = EditorEffectType.custom(introFadeVideoEffectId);
@@ -737,12 +1383,12 @@ class EditorEffectType {
   /// Fade out: the picture goes down to black.
   static const outroFade = EditorEffectType.custom(outroFadeVideoEffectId);
 
-  /// Circle open: a circle grows from the middle of a black frame until it
-  /// shows the whole picture.
+  /// Circle open: a circle, or the shape its settings pick, grows from the
+  /// middle of a black frame until it shows the whole picture.
   static const introCircle = EditorEffectType.custom(introCircleVideoEffectId);
 
-  /// Circle close: black closes in on the picture as a shrinking circle,
-  /// until only black is left.
+  /// Circle close: black closes in on the picture as a shrinking circle, or
+  /// the shape its settings pick, until only black is left.
   static const outroCircle = EditorEffectType.custom(outroCircleVideoEffectId);
 
   /// Cinema open: black bars at the top and bottom draw apart from the
@@ -770,16 +1416,108 @@ class EditorEffectType {
   /// Focus out: the picture blurs away.
   static const outroFocus = EditorEffectType.custom(outroFocusVideoEffectId);
 
+  /// TV on: a bright dot stretches into a line, which opens into the
+  /// picture, like an old TV switching on.
+  static const introTv = EditorEffectType.custom(introTvVideoEffectId);
+
+  /// TV off: the picture squashes into a bright line, which shrinks into a
+  /// dot and fades, like an old TV switching off.
+  static const outroTv = EditorEffectType.custom(outroTvVideoEffectId);
+
+  /// Countdown: a film leader counts down 3, 2, 1, then cuts to the picture.
+  /// An intro only.
+  static const introCountdown = EditorEffectType.custom(
+    introCountdownVideoEffectId,
+  );
+
+  /// Glitch in: black blocks break away from the picture.
+  static const introGlitch = EditorEffectType.custom(introGlitchVideoEffectId);
+
+  /// Glitch out: the picture breaks into black blocks.
+  static const outroGlitch = EditorEffectType.custom(outroGlitchVideoEffectId);
+
+  /// Pixelate in: the picture sharpens out of coarse pixels.
+  static const introPixelate = EditorEffectType.custom(
+    introPixelateVideoEffectId,
+  );
+
+  /// Pixelate out: the picture dissolves into coarse pixels.
+  static const outroPixelate = EditorEffectType.custom(
+    outroPixelateVideoEffectId,
+  );
+
+  /// Shutter open: the blades of a camera shutter spin open from the middle
+  /// to reveal the picture.
+  static const introShutter = EditorEffectType.custom(
+    introShutterVideoEffectId,
+  );
+
+  /// Shutter close: the blades of a camera shutter spin shut over the
+  /// picture.
+  static const outroShutter = EditorEffectType.custom(
+    outroShutterVideoEffectId,
+  );
+
+  /// Blinds open: venetian blinds turn open, top first, to reveal the
+  /// picture.
+  static const introBlinds = EditorEffectType.custom(
+    introBlindsVideoEffectId,
+  );
+
+  /// Blinds close: venetian blinds turn shut over the picture, top first.
+  static const outroBlinds = EditorEffectType.custom(
+    outroBlindsVideoEffectId,
+  );
+
+  /// Eyes open: tired eyes open on the picture, fall almost shut once more and
+  /// then open wide.
+  static const introEyes = EditorEffectType.custom(introEyesVideoEffectId);
+
+  /// Eyes close: the eyes that see the picture fall almost shut, open halfway
+  /// once more and then close.
+  static const outroEyes = EditorEffectType.custom(outroEyesVideoEffectId);
+
+  /// Ink in: ink drops spread over white paper and show the picture where they
+  /// have run.
+  static const introInk = EditorEffectType.custom(introInkVideoEffectId);
+
+  /// Ink out: white paper takes the picture back, down to a last ink blot.
+  static const outroInk = EditorEffectType.custom(outroInkVideoEffectId);
+
+  /// Zipper open: a zipper runs down denim, which parts and shows the picture.
+  static const introZipper = EditorEffectType.custom(introZipperVideoEffectId);
+
+  /// Zipper close: a zipper runs up and closes denim over the picture.
+  static const outroZipper = EditorEffectType.custom(outroZipperVideoEffectId);
+
+  /// Burn in: a sheet of paper burns away from the bottom, with a glowing edge,
+  /// and shows the picture beneath it.
+  static const introBurn = EditorEffectType.custom(introBurnVideoEffectId);
+
+  /// Burn out: the picture burns away like paper, with a glowing edge, to
+  /// black.
+  static const outroBurn = EditorEffectType.custom(outroBurnVideoEffectId);
+
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
     for (final type in VideoEffectType.values) EditorEffectType.builtIn(type),
     echo,
     timeSplit,
+    timeMirror,
     longExposure,
     motionOnly,
     stutter,
     timeWarp,
+    cloneTrail,
+    tapeRewind,
+    datamosh,
+    pixelSort,
+    deepFried,
+    pixelStretch,
+    brokenScreen,
+    pixelDust,
     fisheye,
+    pinch,
     drops,
     lightLeak,
     lightRays,
@@ -791,12 +1529,27 @@ class EditorEffectType {
     laser,
     lightning,
     lensFlare,
+    starGlint,
+    neonFrame,
+    passingCar,
     policeLights,
+    aurora,
+    firelight,
+    blackLight,
     snow,
     rain,
+    fog,
     leaves,
     blossoms,
+    dandelions,
+    butterflies,
+    bats,
+    starFlight,
+    paperPlanes,
     confetti,
+    streamers,
+    colorPowder,
+    emojiRain,
     money,
     stars,
     balloons,
@@ -804,41 +1557,73 @@ class EditorEffectType {
     bubbles,
     notes,
     sparkles,
+    fireworks,
+    shootingStars,
     bokeh,
     fireflies,
+    flames,
     embers,
     tiltShift,
     swirl,
     ripple,
     flutedGlass,
+    frostedGlass,
     tunnel,
     spiralTunnel,
+    heatHaze,
+    shatteredGlass,
+    tinyPlanet,
+    underwater,
+    blackHole,
+    insectEye,
+    funhouseMirror,
+    mirrorLake,
+    frost,
+    handheldSway,
+    tilt3d,
     zoomBlur,
     spinBlur,
+    speedLines,
     shockwave,
     subwoofer,
+    heartbeat,
+    slowZoom,
     plasma,
     energyWave,
     smokeBurst,
     eightBit,
     anaglyph,
     camcorder,
+    webcam,
+    frozenWindow,
+    robotVision,
+    instantPhoto,
     handheld,
+    filmBurn,
+    ledWall,
+    cctv,
     watercolor,
     oilPaint,
     pencilSketch,
+    chalkboard,
     comic,
     riso,
     popArt,
     paperCut,
     crossStitch,
+    knitted,
     bricks,
     stainedGlass,
     neonEdges,
     ascii,
+    digitalRain,
     thermal,
     nightVision,
     xRay,
+    hologram,
+    emboss,
+    blueprint,
+    lineRelief,
     tealOrange,
     warmFilm,
     slideFilm,
@@ -849,7 +1634,12 @@ class EditorEffectType {
     goldenHour,
     moonlight,
     silver,
+    infrared,
+    horror,
     colorSplash,
+    cyberpunk,
+    vaporwave,
+    rainbowCycle,
     introFade,
     outroFade,
     introCircle,
@@ -860,6 +1650,25 @@ class EditorEffectType {
     outroCurtain,
     introFocus,
     outroFocus,
+    introTv,
+    outroTv,
+    introCountdown,
+    introGlitch,
+    outroGlitch,
+    introPixelate,
+    outroPixelate,
+    introShutter,
+    outroShutter,
+    introBlinds,
+    outroBlinds,
+    introEyes,
+    outroEyes,
+    introInk,
+    outroInk,
+    introZipper,
+    outroZipper,
+    introBurn,
+    outroBurn,
   ]);
 
   /// The built-in effect, or `null` for a custom one.
@@ -880,39 +1689,44 @@ class EditorEffectType {
 
   /// Whether this type can fire on the beat; see [canFireOnBeat]. Of the
   /// custom effects the zoom blur, the spin blur, the shockwave, the
-  /// subwoofer, the blasts, the time split, lightning and the police lights
-  /// have a hit, the stutter holds frames for a moment after each beat, the
-  /// tunnels take one step deeper on each beat, and disco and laser change
-  /// colour and direction on each beat; the others play all through their
-  /// window.
+  /// subwoofer, the heartbeat, the blasts, the time split, lightning and the
+  /// police lights have a hit, the stutter holds frames for a moment after
+  /// each beat, the tunnels take one step deeper on each beat, disco and laser
+  /// change colour and direction on each beat, shattered glass breaks anew on
+  /// each beat, a firework bursts on each beat, and the speed lines rush in
+  /// together on each beat; the others play all through their window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
       : customId == zoomBlurVideoEffectId ||
             customId == spinBlurVideoEffectId ||
             customId == shockwaveVideoEffectId ||
             customId == subwooferVideoEffectId ||
+            customId == heartbeatVideoEffectId ||
             blastVideoEffectIds.contains(customId) ||
             customId == timeSplitVideoEffectId ||
             customId == stutterVideoEffectId ||
             customId == tunnelVideoEffectId ||
             customId == spiralTunnelVideoEffectId ||
+            customId == shatteredGlassVideoEffectId ||
             customId == discoVideoEffectId ||
             customId == laserVideoEffectId ||
             customId == lightningVideoEffectId ||
-            customId == policeLightsVideoEffectId;
+            customId == policeLightsVideoEffectId ||
+            customId == fireworksVideoEffectId ||
+            customId == speedLinesVideoEffectId;
 
   /// Whether this type reads earlier frames as well as the current one: the
-  /// [EditorEffectCategory.time] effects. See
-  /// [customVideoEffectsInRenderOrder] for why it matters where they run.
-  bool get readsEarlierFrames => category == EditorEffectCategory.time;
+  /// [EditorEffectCategory.time] effects, and the datamosh, which the picker
+  /// lists with the glitches. See [customVideoEffectsInRenderOrder] for why
+  /// it matters where they run.
+  bool get readsEarlierFrames =>
+      category == EditorEffectCategory.time ||
+      customId == datamoshVideoEffectId;
 
   /// The group of effects this type may not overlap, or `null` for one that
   /// may overlap any other; see [withoutExclusiveOverlaps].
-  EditorEffectExclusiveGroup? get exclusiveGroup => isFlashing
-      ? EditorEffectExclusiveGroup.flashing
-      : readsEarlierFrames
-      ? EditorEffectExclusiveGroup.earlierFrames
-      : null;
+  EditorEffectExclusiveGroup? get exclusiveGroup =>
+      readsEarlierFrames ? EditorEffectExclusiveGroup.earlierFrames : null;
 
   /// The category the effects picker lists this type under.
   ///
@@ -925,7 +1739,14 @@ class EditorEffectType {
       eightBitVideoEffectId ||
       anaglyphVideoEffectId ||
       camcorderVideoEffectId ||
-      handheldVideoEffectId => EditorEffectCategory.retro,
+      handheldVideoEffectId ||
+      filmBurnVideoEffectId ||
+      ledWallVideoEffectId ||
+      cctvVideoEffectId ||
+      webcamVideoEffectId ||
+      instantPhotoVideoEffectId ||
+      frozenWindowVideoEffectId ||
+      robotVisionVideoEffectId => EditorEffectCategory.retro,
       watercolorVideoEffectId ||
       oilPaintVideoEffectId ||
       pencilSketchVideoEffectId ||
@@ -940,15 +1761,33 @@ class EditorEffectType {
       asciiVideoEffectId ||
       thermalVideoEffectId ||
       nightVisionVideoEffectId ||
-      xRayVideoEffectId => EditorEffectCategory.art,
+      xRayVideoEffectId ||
+      hologramVideoEffectId ||
+      embossVideoEffectId ||
+      blueprintVideoEffectId ||
+      chalkboardVideoEffectId ||
+      digitalRainVideoEffectId ||
+      knittedVideoEffectId ||
+      lineReliefVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
+      pinchVideoEffectId ||
       dropsVideoEffectId ||
       tiltShiftVideoEffectId ||
       swirlVideoEffectId ||
       rippleVideoEffectId ||
       flutedGlassVideoEffectId ||
+      frostedGlassVideoEffectId ||
       tunnelVideoEffectId ||
-      spiralTunnelVideoEffectId => EditorEffectCategory.distort,
+      spiralTunnelVideoEffectId ||
+      heatHazeVideoEffectId ||
+      shatteredGlassVideoEffectId ||
+      tinyPlanetVideoEffectId ||
+      underwaterVideoEffectId ||
+      blackHoleVideoEffectId ||
+      insectEyeVideoEffectId ||
+      funhouseMirrorVideoEffectId ||
+      mirrorLakeVideoEffectId ||
+      frostVideoEffectId => EditorEffectCategory.distort,
       lightLeakVideoEffectId ||
       lightRaysVideoEffectId ||
       anamorphicVideoEffectId ||
@@ -959,20 +1798,40 @@ class EditorEffectType {
       laserVideoEffectId ||
       lightningVideoEffectId ||
       lensFlareVideoEffectId ||
-      policeLightsVideoEffectId => EditorEffectCategory.light,
+      policeLightsVideoEffectId ||
+      auroraVideoEffectId ||
+      firelightVideoEffectId ||
+      blackLightVideoEffectId ||
+      starGlintVideoEffectId ||
+      neonFrameVideoEffectId ||
+      passingCarVideoEffectId => EditorEffectCategory.light,
+      handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||
+      speedLinesVideoEffectId ||
       shockwaveVideoEffectId ||
       subwooferVideoEffectId ||
+      heartbeatVideoEffectId ||
+      slowZoomVideoEffectId ||
       plasmaVideoEffectId ||
       energyWaveVideoEffectId ||
-      smokeBurstVideoEffectId => EditorEffectCategory.motion,
+      smokeBurstVideoEffectId ||
+      tilt3dVideoEffectId => EditorEffectCategory.motion,
       echoVideoEffectId ||
       timeSplitVideoEffectId ||
       longExposureVideoEffectId ||
       motionOnlyVideoEffectId ||
       stutterVideoEffectId ||
-      timeWarpVideoEffectId => EditorEffectCategory.time,
+      timeWarpVideoEffectId ||
+      cloneTrailVideoEffectId ||
+      tapeRewindVideoEffectId ||
+      timeMirrorVideoEffectId => EditorEffectCategory.time,
+      datamoshVideoEffectId ||
+      pixelSortVideoEffectId ||
+      deepFriedVideoEffectId ||
+      pixelStretchVideoEffectId ||
+      brokenScreenVideoEffectId ||
+      pixelDustVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
       rainVideoEffectId ||
       leavesVideoEffectId ||
@@ -987,8 +1846,23 @@ class EditorEffectType {
       sparklesVideoEffectId ||
       bokehVideoEffectId ||
       firefliesVideoEffectId ||
-      embersVideoEffectId => EditorEffectCategory.particles,
-      colorSplashVideoEffectId => EditorEffectCategory.looks,
+      embersVideoEffectId ||
+      fireworksVideoEffectId ||
+      fogVideoEffectId ||
+      butterfliesVideoEffectId ||
+      flamesVideoEffectId ||
+      shootingStarsVideoEffectId ||
+      paperPlanesVideoEffectId ||
+      streamersVideoEffectId ||
+      dandelionsVideoEffectId ||
+      batsVideoEffectId ||
+      starFlightVideoEffectId ||
+      colorPowderVideoEffectId ||
+      emojiRainVideoEffectId => EditorEffectCategory.particles,
+      colorSplashVideoEffectId ||
+      cyberpunkVideoEffectId ||
+      vaporwaveVideoEffectId ||
+      rainbowCycleVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>
         EditorEffectCategory.looks,
       _ when placement == EditorEffectPlacement.opening =>
@@ -1006,12 +1880,31 @@ class EditorEffectType {
     introCircleVideoEffectId ||
     introCinemaVideoEffectId ||
     introCurtainVideoEffectId ||
-    introFocusVideoEffectId => EditorEffectPlacement.opening,
+    introFocusVideoEffectId ||
+    introTvVideoEffectId ||
+    introCountdownVideoEffectId ||
+    introGlitchVideoEffectId ||
+    introPixelateVideoEffectId ||
+    introShutterVideoEffectId ||
+    introBlindsVideoEffectId ||
+    introEyesVideoEffectId ||
+    introInkVideoEffectId ||
+    introZipperVideoEffectId ||
+    introBurnVideoEffectId => EditorEffectPlacement.opening,
     outroFadeVideoEffectId ||
     outroCircleVideoEffectId ||
     outroCinemaVideoEffectId ||
     outroCurtainVideoEffectId ||
-    outroFocusVideoEffectId => EditorEffectPlacement.ending,
+    outroFocusVideoEffectId ||
+    outroTvVideoEffectId ||
+    outroGlitchVideoEffectId ||
+    outroPixelateVideoEffectId ||
+    outroShutterVideoEffectId ||
+    outroBlindsVideoEffectId ||
+    outroEyesVideoEffectId ||
+    outroInkVideoEffectId ||
+    outroZipperVideoEffectId ||
+    outroBurnVideoEffectId => EditorEffectPlacement.ending,
     _ => EditorEffectPlacement.wholeVideo,
   };
 
@@ -1025,16 +1918,45 @@ class EditorEffectType {
   /// degrees. See [EditorVideoEffect.withFades].
   bool get canFade => !isIntroOutro && builtIn != VideoEffectType.splitScreen;
 
+  /// Whether an effect of this type can grow and shrink with how loud the
+  /// video's sound is (#11693): every one that can fade, as the sound scales
+  /// its strength the way a fade does, but three that change the picture on
+  /// their own already, where the sound's pulses on top could flash as often as
+  /// the flash detector flags. The rainbow cycle turns its hues, which could
+  /// swing a saturated red; see the native `RainbowCycle`. The color powder's
+  /// clouds burst and the frozen window drifts, which do it over a light
+  /// picture at their largest settings. See [EditorVideoEffect.soundBand].
+  bool get canFollowSound =>
+      canFade &&
+      customId != rainbowCycleVideoEffectId &&
+      customId != colorPowderVideoEffectId &&
+      customId != frozenWindowVideoEffectId;
+
+  /// Whether the centre of an effect of this type can follow an object
+  /// tracked in the video (#11691): every one whose centre can be moved
+  /// both ways, by the `centerX` and `centerY` settings. See
+  /// [EditorVideoEffect.centerPath].
+  bool get canFollowObject =>
+      customId != null &&
+      effectSettingOf(this, EffectSettingKeys.centerX) != null &&
+      effectSettingOf(this, EffectSettingKeys.centerY) != null;
+
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at
-  /// 120 beats a minute, as the built-in zoom pulse punches; the blasts take
-  /// 0.8 s to play out and hit again as one ends. `null` for any other type.
+  /// 120 beats a minute, as the built-in zoom pulse punches; the heartbeat
+  /// beats every 0.7 s, about 86 beats a minute, one lub-dub leading into the
+  /// next (see [HeartbeatPulse.beatSeconds]); the blasts take 0.8 s to play
+  /// out and hit again as one ends. `null` for any other type.
   HitTimingSettings? get hitTiming => switch (customId) {
     final id? when bassHitVideoEffectIds.contains(id) =>
       const HitTimingSettings(
         duration: Duration(milliseconds: 500),
         interval: Duration(milliseconds: 500),
       ),
+    heartbeatVideoEffectId => const HitTimingSettings(
+      duration: Duration(milliseconds: 700),
+      interval: Duration(milliseconds: 700),
+    ),
     final id? when blastVideoEffectIds.contains(id) => const HitTimingSettings(
       duration: Duration(milliseconds: 800),
       interval: Duration(milliseconds: 800),
@@ -1052,6 +1974,21 @@ class EditorEffectType {
     introCurtainVideoEffectId ||
     outroCurtainVideoEffectId => IntroOutroLook.curtain,
     introFocusVideoEffectId || outroFocusVideoEffectId => IntroOutroLook.focus,
+    introTvVideoEffectId || outroTvVideoEffectId => IntroOutroLook.tv,
+    introCountdownVideoEffectId => IntroOutroLook.countdown,
+    introGlitchVideoEffectId ||
+    outroGlitchVideoEffectId => IntroOutroLook.glitch,
+    introPixelateVideoEffectId ||
+    outroPixelateVideoEffectId => IntroOutroLook.pixelate,
+    introShutterVideoEffectId ||
+    outroShutterVideoEffectId => IntroOutroLook.shutter,
+    introBlindsVideoEffectId ||
+    outroBlindsVideoEffectId => IntroOutroLook.blinds,
+    introEyesVideoEffectId || outroEyesVideoEffectId => IntroOutroLook.eyes,
+    introInkVideoEffectId || outroInkVideoEffectId => IntroOutroLook.ink,
+    introZipperVideoEffectId ||
+    outroZipperVideoEffectId => IntroOutroLook.zipper,
+    introBurnVideoEffectId || outroBurnVideoEffectId => IntroOutroLook.burn,
     _ => null,
   };
 
@@ -1094,7 +2031,8 @@ class EditorVideoEffect extends Equatable {
 
   /// A new effect of [type] at [intensity], placed from [startTime] until
   /// [endTime]. [onBeat] only applies to a type that
-  /// [EditorEffectType.supportsOnBeat]. A custom effect stores [settings] next
+  /// [EditorEffectType.supportsOnBeat], and [soundBand] to one that
+  /// [EditorEffectType.canFollowSound]. A custom effect stores [settings] next
   /// to its intensity, and a built-in one those that differ from their
   /// defaults in its `VideoEffect.params` (see [effectSettingsOf]).
   factory EditorVideoEffect.of({
@@ -1104,8 +2042,10 @@ class EditorVideoEffect extends Equatable {
     Duration? startTime,
     Duration? endTime,
     bool onBeat = false,
+    EffectSoundBand? soundBand,
     Map<String, Object> settings = const {},
   }) {
+    final followed = type.canFollowSound ? soundBand : null;
     final builtIn = type.builtIn;
     if (builtIn != null) {
       return EditorVideoEffect(
@@ -1122,6 +2062,7 @@ class EditorVideoEffect extends Equatable {
               if (value is num &&
                   value != effectSettingOf(type, key)?.defaultParam)
                 key: value.toDouble(),
+            if (followed != null) soundBandParam: followed.param.toDouble(),
           },
         ),
         onBeat: onBeat,
@@ -1135,6 +2076,7 @@ class EditorVideoEffect extends Equatable {
           for (final MapEntry(:key, :value) in settings.entries)
             if (key != onBeatParam) key: value,
           if (onBeat && type.supportsOnBeat) onBeatParam: true,
+          if (followed != null) soundBandParam: followed.param,
           intensityParam: intensity,
         },
         startTime: startTime,
@@ -1198,15 +2140,20 @@ class EditorVideoEffect extends Equatable {
   /// [tunnelPeriodUs].
   static const periodParam = 'periodUs';
 
-  /// The param the camcorder reads its date stamp from, when it is rendered:
-  /// the glyphs of [dateStampGlyphsAsset] it writes, in order. See
-  /// [camcorderStampGlyphs].
+  /// The param the camcorder reads its date stamp from, when it is rendered,
+  /// and the security cam the day of its timestamp: the glyphs of
+  /// [dateStampGlyphsAsset] it writes, in order. See [camcorderStampGlyphs]
+  /// and [cctvTimestampParams].
   static const stampParam = 'stamp';
 
   /// The param an intro or outro, and an effect that fades, reads how long
   /// its window lasts from, when it is rendered, in microseconds, so it is
   /// fully revealed or covered, or faded out, right where the window ends.
-  /// See [customVideoEffectRenderParams].
+  /// The handheld sway, the speed lines and the hologram repeat over it, so
+  /// they loop without a jump, the film burn burns through over it, the
+  /// firelight blends its flicker back into its start over its last second,
+  /// and the rainbow cycle turns a whole number of times over it; see
+  /// [loopingEffectWindowUs]. See [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
   /// The param a flashing custom effect, lightning, a blast or the police
@@ -1220,6 +2167,25 @@ class EditorVideoEffect extends Equatable {
   /// [strikesParam]. See [lightningBolt].
   static const boltsParam = 'bolts';
 
+  /// The param the effect stores the [EffectSoundBand] it follows under (see
+  /// [soundBand]), as its [EffectSoundBand.param], in a custom effect's params
+  /// and a built-in one's `VideoEffect.params` alike; left out when it
+  /// follows none. Rendered, a custom effect reads how loud that band is from
+  /// [soundLevelsParam] instead, and a built-in one gets a
+  /// `VideoEffect.strengthCurve`; see [customVideoEffectRenderParams] and
+  /// [videoEffectsOnOutput].
+  static const soundBandParam = 'followSound';
+
+  /// The param a custom effect that follows the sound reads how loud it is
+  /// from, when it is rendered: the share of its strength it shows, from 0 to
+  /// 1, every [soundLevelStepParam] microseconds from the start of its window
+  /// on the time its renderer counts in. See [customVideoEffectRenderParams].
+  static const soundLevelsParam = 'soundLevels';
+
+  /// The param that says how far apart the levels of [soundLevelsParam] lie,
+  /// in microseconds.
+  static const soundLevelStepParam = 'soundLevelStepUs';
+
   /// The param the effect stores how long it fades in under, in whole
   /// microseconds of the editor timeline, in a custom effect's params and a
   /// built-in one's `VideoEffect.params` alike; left out when it does not.
@@ -1231,6 +2197,24 @@ class EditorVideoEffect extends Equatable {
   /// The param the effect stores how long it fades out under, as
   /// [fadeInParam] stores its fade in.
   static const fadeOutParam = 'fadeOutUs';
+
+  /// The param a custom effect stores the path its centre follows under (see
+  /// [centerPath]), as [EffectCenterPath.toParam] writes it; left out when
+  /// its centre stays where `centerX` and `centerY` put it. Rendered, it
+  /// reads [renderedCenterPathParam] instead; see
+  /// [customVideoEffectRenderParams].
+  static const centerPathParam = 'centerTrack';
+
+  /// The param a custom effect whose centre follows an object reads where
+  /// its centre is from, when it is rendered: its two shares of the frame,
+  /// one place after the other, every [centerPathStepParam] microseconds
+  /// from the start of its window on the time its renderer counts in. See
+  /// [customVideoEffectRenderParams].
+  static const renderedCenterPathParam = 'centerPath';
+
+  /// The param that says how far apart the places of
+  /// [renderedCenterPathParam] lie, in microseconds.
+  static const centerPathStepParam = 'centerPathStepUs';
 
   /// Identifies the effect on the timeline and across undo steps.
   final String id;
@@ -1270,10 +2254,19 @@ class EditorVideoEffect extends Equatable {
   Duration? get endTime => effect != null ? effect!.endTime : custom!.endTime;
 
   /// Returns a copy placed at [startTime] until [endTime].
+  ///
+  /// The motion of its [shapeMask] and the path its centre follows (see
+  /// [centerPath]) move along, as a moved layer's keyframes do, unless
+  /// [keepsMaskOnFrames]: then they stay on the frames they were set on, as
+  /// they do on a clip whose start is trimmed or on the second part of a
+  /// split.
   EditorVideoEffect retimed({
     required Duration startTime,
     required Duration? endTime,
+    bool keepsMaskOnFrames = false,
   }) {
+    final shift = (this.startTime ?? Duration.zero) - startTime;
+    final mask = keepsMaskOnFrames ? shapeMask?.shiftedBy(shift) : shapeMask;
     if (effect case final builtIn?) {
       return EditorVideoEffect(
         id: id,
@@ -1284,6 +2277,125 @@ class EditorVideoEffect extends Equatable {
           endTime: endTime,
           triggers: builtIn.triggers,
           params: builtIn.params,
+          shapeMask: mask,
+        ),
+        onBeat: _onBeat,
+      );
+    }
+    final custom = this.custom!;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: keepsMaskOnFrames
+            ? customVideoEffectParamsShiftedBy(custom.params, shift)
+            : custom.params,
+        startTime: startTime,
+        endTime: endTime,
+        shapeMask: mask,
+      ),
+    );
+  }
+
+  /// The path the effect's centre follows an object along (#11691), or
+  /// `null` when it stays where its `centerX` and `centerY` settings put it;
+  /// only for a type that [EditorEffectType.canFollowObject]. See
+  /// [withCenterPath].
+  ///
+  /// It is measured in the same frame as those settings, and its times count
+  /// from the effect's start on the editor timeline. Like the motion of a
+  /// [shapeMask], it moves along when the effect moves (see [retimed]).
+  EffectCenterPath? get centerPath => type.canFollowObject
+      ? EffectCenterPath.fromParam(_params[centerPathParam])
+      : null;
+
+  /// Returns a copy whose centre follows [path], or, for `null`, stays where
+  /// its `centerX` and `centerY` settings put it, in the same place. A type
+  /// that cannot follow an object (see [EditorEffectType.canFollowObject])
+  /// gets no path.
+  EditorVideoEffect withCenterPath(EffectCenterPath? path) {
+    final custom = this.custom;
+    if (custom == null) return this;
+    final kept = type.canFollowObject ? path : null;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: {
+          for (final MapEntry(:key, :value) in custom.params.entries)
+            if (key != centerPathParam) key: value,
+          if (kept != null) centerPathParam: kept.toParam(),
+        },
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
+      ),
+    );
+  }
+
+  /// Where the effect's centre is [time] after the effect starts: on its
+  /// [centerPath] when it follows an object, and otherwise where its
+  /// `centerX` and `centerY` settings put it. In shares of the frame's width
+  /// from its left edge and of its height from its top edge.
+  Offset centerAt(Duration time) {
+    if (centerPath case final path?) return path.at(time);
+    final values = effectSettingValuesOf(type, _params);
+    double share(String key) =>
+        (values[key] as num? ?? 0.5).toDouble().clamp(0.0, 1.0);
+    return Offset(
+      share(EffectSettingKeys.centerX),
+      share(EffectSettingKeys.centerY),
+    );
+  }
+
+  /// Returns a copy whose `centerX` and `centerY` settings put its centre at
+  /// [center], in the same place; one whose type cannot follow an object
+  /// (see [EditorEffectType.canFollowObject]) stays as it is.
+  EditorVideoEffect withCenter(Offset center) {
+    final custom = this.custom;
+    if (custom == null || !type.canFollowObject) return this;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: {
+          ...custom.params,
+          EffectSettingKeys.centerX: center.dx.clamp(0.0, 1.0),
+          EffectSettingKeys.centerY: center.dy.clamp(0.0, 1.0),
+        },
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
+      ),
+    );
+  }
+
+  /// The shape the effect is limited to, or `null` when it covers the whole
+  /// frame; see [withShapeMask].
+  LayerShapeMask? get shapeMask =>
+      effect != null ? effect!.shapeMask : custom!.shapeMask;
+
+  /// Returns a copy limited to [mask], or covering the whole frame when it is
+  /// `null`, in the same place.
+  ///
+  /// The mask is measured in fractions of the frame the canvas shows, the
+  /// part of the video the export keeps, as a timeline clip's mask is, and
+  /// its keyframes count from the effect's start on the editor timeline (see
+  /// `EffectShapeMask`).
+  EditorVideoEffect withShapeMask(LayerShapeMask? mask) {
+    if (effect case final builtIn?) {
+      return EditorVideoEffect(
+        id: id,
+        effect: VideoEffect(
+          type: builtIn.type,
+          intensity: builtIn.intensity,
+          startTime: builtIn.startTime,
+          endTime: builtIn.endTime,
+          triggers: builtIn.triggers,
+          params: builtIn.params,
+          fadeIn: builtIn.fadeIn,
+          fadeOut: builtIn.fadeOut,
+          shapeMask: mask,
         ),
         onBeat: _onBeat,
       );
@@ -1294,8 +2406,9 @@ class EditorVideoEffect extends Equatable {
       custom: CustomVideoEffect(
         id: custom.id,
         params: custom.params,
-        startTime: startTime,
-        endTime: endTime,
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: mask,
       ),
     );
   }
@@ -1312,6 +2425,12 @@ class EditorVideoEffect extends Equatable {
 
   /// Whether the effect fades in or out at all.
   bool get hasFade => fadeIn > Duration.zero || fadeOut > Duration.zero;
+
+  /// The part of the video's sound the effect's strength follows, or `null`
+  /// when it keeps its intensity; only for a type that
+  /// [EditorEffectType.canFollowSound].
+  EffectSoundBand? get soundBand =>
+      type.canFollowSound ? EffectSoundBand.of(_params[soundBandParam]) : null;
 
   Map<String, Object?> get _params => custom?.params ?? effect!.params;
 
@@ -1359,6 +2478,7 @@ class EditorVideoEffect extends Equatable {
         },
         startTime: custom.startTime,
         endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
       ),
     );
   }
@@ -1439,8 +2559,10 @@ EditorEffectCategory _builtInVideoEffectCategory(VideoEffectType type) =>
 /// rule did, keep their own order.
 ///
 /// A look grades the finished picture, like a colour filter, so it goes last,
-/// and so does the colour splash listed with them: it keeps its colour in
-/// whatever the other effects drew, and turns the rest black and white. See
+/// and so do the colour splash, the cyberpunk and vaporwave looks and the
+/// rainbow cycle listed with them: the splash keeps its colour in whatever the
+/// other effects drew and turns the rest black and white, and the rainbow
+/// cycle turns the hues of all of it. See
 /// `adjustVideoEffectsOf` for Adjust, which goes after the looks.
 List<CustomVideoEffect> customVideoEffectsInRenderOrder(
   Iterable<CustomVideoEffect> effects,
@@ -1475,28 +2597,22 @@ List<CustomVideoEffect> customVideoEffectsInRenderOrder(
 /// An effect on the beat fires on the [beats], on the exported video, that
 /// fall in its window, and is left out when none does; see
 /// [customVideoEffectRenderParams]. Lightning, the blasts and the police
-/// lights strike where [flashStrikesOnOutput] says, keeping clear of the
-/// flashes of the built-in [flashingEffects], on the exported video as
-/// [videoEffectsOnOutput] times them.
+/// lights strike where [flashStrikesOnOutput] says. An effect that follows
+/// the sound grows and shrinks with [soundLevels]; see
+/// [customVideoEffectRenderParams].
 List<CustomVideoEffect> customVideoEffectsOnOutput(
   List<CustomVideoEffect> effects,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
-  List<VideoEffect> flashingEffects = const [],
+  EffectSoundLevels? soundLevels,
 }) {
-  final strikes = flashStrikesOnOutput(
-    effects,
-    timelineMap,
-    beats: beats,
-    flashingEffects: flashingEffects,
-  );
   return [
     for (final effect in effects)
       if (customVideoEffectRenderParams(
             effect,
             timelineMap,
             beats,
-            strikes: strikes[effect],
+            soundLevels: soundLevels,
           )
           case final params?)
         CustomVideoEffect(
@@ -1504,6 +2620,12 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
           params: params,
           startTime: timelineMap.editorToOutputOrNull(effect.startTime),
           endTime: timelineMap.editorToOutputOrNull(effect.endTime),
+          shapeMask: effectShapeMaskOnOutput(
+            effect.shapeMask,
+            editorStart: effect.startTime,
+            outputStart: timelineMap.editorToOutputOrNull(effect.startTime),
+            toOutput: timelineMap.editorToOutput,
+          ),
         ),
   ];
 }
@@ -1514,33 +2636,56 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// An effect that plays all through its window keeps its own; a tunnel also
 /// gets how long one step takes, under [EditorVideoEffect.periodParam] (see
 /// [tunnelPeriodUs]), the camcorder the glyphs of its date stamp, under
-/// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), and an intro
-/// or outro how long its window lasts, under
-/// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]). One on the
-/// beat also gets the times it fires at, under [EditorVideoEffect.beatsParam]:
-/// the [beats] of the exported video that fall in its window, as microseconds
-/// after its start. Disco and laser skip beats closer than [minimumFlashGap]
-/// to the one before, as flashing effects do; see [_partyLightVideoEffectIds].
+/// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), the security
+/// cam those of its timestamp and when its clock starts (see
+/// [cctvTimestampParams]), and an intro or outro how long its window lasts,
+/// under [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as
+/// do the handheld sway, the speed lines and the hologram, which repeat over
+/// it, the film burn, which burns through over it, the firelight, whose
+/// flicker blends back into its start over its last second, the rainbow
+/// cycle, which turns a whole number of times over it, and the slow zoom,
+/// which zooms once over it (see [loopingEffectWindowUs]). One on the beat
+/// also gets the times it fires at, under [EditorVideoEffect.beatsParam]: the
+/// [beats] of the exported video that fall in its window, as microseconds
+/// after its start.
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
 /// timeline onto the player's, and the beats are counted on it.
 ///
 /// A flashing one, lightning, a blast or the police lights, on the beat or
-/// not, gets the times it strikes at instead, under
-/// [EditorVideoEffect.strikesParam], counted the same way, and lightning the
-/// shape of each bolt, under
-/// [EditorVideoEffect.boltsParam]. They are [strikes], on the exported video,
-/// which [flashStrikesOnOutput] times against the other flashes of the video;
-/// without them it is timed as if it were the only one. A bass hit gets the
-/// times it hits at under [EditorVideoEffect.strikesParam] too (see
-/// [_hitCandidates]), and it and a blast how long one hit lasts, under
-/// [HitTimingSettings.hitParam].
+/// not, gets the times it strikes at instead, where [flashStrikesOnOutput]
+/// says, under [EditorVideoEffect.strikesParam], counted the same way, and
+/// lightning the shape of each bolt, under [EditorVideoEffect.boltsParam]. A
+/// bass hit and the heartbeat get the times they hit at under
+/// [EditorVideoEffect.strikesParam] too (see [_hitCandidates]), and they and
+/// a blast how long one hit lasts, under [HitTimingSettings.hitParam].
 ///
 /// An effect that fades in or out also gets its fades and how long its window
 /// lasts, all on the time its renderer counts in, under
 /// [EditorVideoEffect.fadeInParam], [EditorVideoEffect.fadeOutParam] and
-/// [EditorVideoEffect.durationParam]; see [renderedEffectFades].
+/// [EditorVideoEffect.durationParam]; see [renderedEffectFades]. The window
+/// of one that moves over it (see [loopingEffectWindowUs]) ends where the
+/// export stops at the latest, as the one it moves over does, so it moves and
+/// fades in the preview as in the export.
+///
+/// An effect that follows the sound (see [EditorVideoEffect.soundBand]) also
+/// gets how loud its band is, from [soundLevels], under
+/// [EditorVideoEffect.soundLevelsParam], one level every
+/// [EditorVideoEffect.soundLevelStepParam] microseconds of the time its
+/// renderer counts in from the start of its window; its renderer scales its
+/// strength by them as by its fades. A player's time is mapped back onto the
+/// editor timeline with [fromPlayer], which a [toPlayer] needs for it;
+/// without one the levels are laid out as on the exported video. Without
+/// [soundLevels], before the sound has been read, it keeps its strength.
+///
+/// An effect whose centre follows an object (see
+/// [EditorVideoEffect.centerPath]) gets where its centre is instead of the
+/// path it stores, under [EditorVideoEffect.renderedCenterPathParam], one
+/// place every [EditorVideoEffect.centerPathStepParam] microseconds of the
+/// time its renderer counts in from the start of its window, laid out as the
+/// sound levels are; its renderer moves its centre between them in straight
+/// lines and holds the last one after them.
 ///
 /// Returns `null` for an effect on the beat without a beat in its window, or
 /// a flashing one without a strike, which is left out, as a built-in one is.
@@ -1549,19 +2694,26 @@ Map<String, Object?>? customVideoEffectRenderParams(
   TransitionTimelineMap timelineMap,
   List<Duration> beats, {
   Duration Function(Duration editorTime)? toPlayer,
-  List<Duration>? strikes,
+  Duration Function(Duration playerTime)? fromPlayer,
+  EffectSoundLevels? soundLevels,
 }) {
   final params = _customVideoEffectRenderParams(
     effect,
     timelineMap,
     beats,
     toPlayer: toPlayer,
-    strikes: strikes,
   );
   if (params == null || EditorEffectType.custom(effect.id).isIntroOutro) {
     return params;
   }
-  final (start: _, :end) = _outputWindow(effect, timelineMap);
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  final usesLoopingWindow =
+      effect.params[EditorVideoEffect.onBeatParam] != true &&
+      _loopingVideoEffectIds.contains(effect.id);
+  final end = usesLoopingWindow && start < exportEnd && windowEnd > exportEnd
+      ? exportEnd
+      : windowEnd;
   final fades = renderedEffectFades(
     fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
     fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),
@@ -1569,13 +2721,132 @@ Map<String, Object?>? customVideoEffectRenderParams(
     end: timelineMap.outputToEditor(end),
     toRendered: toPlayer ?? timelineMap.editorToOutput,
   );
-  if (fades == null) return params;
+  final band = customVideoEffectSoundBand(effect);
+  final levels = band == null || soundLevels == null
+      ? null
+      : _renderedSoundLevels(
+          effect,
+          timelineMap,
+          band,
+          soundLevels,
+          toPlayer: fromPlayer == null ? null : toPlayer,
+          fromPlayer: fromPlayer,
+        );
+  final path = _renderedCenterPath(
+    effect,
+    timelineMap,
+    toPlayer: fromPlayer == null ? null : toPlayer,
+    fromPlayer: fromPlayer,
+  );
+  if (fades == null && levels == null && path == null) return params;
+  return {
+    for (final MapEntry(:key, :value) in params.entries)
+      if (path == null || key != EditorVideoEffect.centerPathParam) key: value,
+    if (path != null) ...{
+      EditorVideoEffect.renderedCenterPathParam: path,
+      EditorVideoEffect.centerPathStepParam:
+          EffectCenterPath.step.inMicroseconds,
+    },
+    if (fades != null) ...{
+      EditorVideoEffect.fadeInParam: fades.fadeIn.inMicroseconds,
+      EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
+      EditorVideoEffect.durationParam: fades.window.inMicroseconds,
+    },
+    if (levels != null) ...{
+      EditorVideoEffect.soundLevelsParam: levels,
+      EditorVideoEffect.soundLevelStepParam:
+          EffectSoundLevels.step.inMicroseconds,
+    },
+  };
+}
+
+/// The part of the video's sound the custom [effect] follows, or `null`; see
+/// [EditorVideoEffect.soundBand].
+EffectSoundBand? customVideoEffectSoundBand(CustomVideoEffect effect) =>
+    EditorEffectType.custom(effect.id).canFollowSound
+    ? EffectSoundBand.of(effect.params[EditorVideoEffect.soundBandParam])
+    : null;
+
+/// How loud [band] of [soundLevels] is over the window of [effect], one level
+/// every [EffectSoundLevels.step] from its start up to and past its end, on
+/// the time its renderer counts in: the player's timeline when [toPlayer]
+/// maps onto it and [fromPlayer] back, and otherwise the exported video's.
+List<double> _renderedSoundLevels(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap,
+  EffectSoundBand band,
+  EffectSoundLevels soundLevels, {
+  Duration Function(Duration editorTime)? toPlayer,
+  Duration Function(Duration playerTime)? fromPlayer,
+}) {
+  final (:start, :end) = _outputWindow(effect, timelineMap);
+  const step = EffectSoundLevels.step;
+  final editorStart = effect.startTime ?? Duration.zero;
+  final renderedStart = toPlayer?.call(editorStart) ?? start;
+  final renderedEnd = toPlayer?.call(timelineMap.outputToEditor(end)) ?? end;
+  final window = math.max(0, (renderedEnd - renderedStart).inMicroseconds);
+  final count = (window + step.inMicroseconds - 1) ~/ step.inMicroseconds + 1;
+  Duration outputTimeAt(Duration rendered) => fromPlayer == null
+      ? rendered
+      : timelineMap.editorToOutput(fromPlayer(rendered));
+  return [
+    for (var index = 0; index < count; index++)
+      soundLevels.at(band, outputTimeAt(renderedStart + step * index)),
+  ];
+}
+
+/// [params] of a custom effect whose start moves [shift] earlier, with the
+/// path its centre follows (see [EditorVideoEffect.centerPath]) [shift]
+/// later, so the centre stays on the frames the object was tracked on, as
+/// the keyframes of a shape mask do; [params] as they are without a path.
+Map<String, Object?> customVideoEffectParamsShiftedBy(
+  Map<String, Object?> params,
+  Duration shift,
+) {
+  final path = EffectCenterPath.fromParam(
+    params[EditorVideoEffect.centerPathParam],
+  );
+  if (path == null || shift == Duration.zero) return params;
   return {
     ...params,
-    EditorVideoEffect.fadeInParam: fades.fadeIn.inMicroseconds,
-    EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
-    EditorVideoEffect.durationParam: fades.window.inMicroseconds,
+    EditorVideoEffect.centerPathParam: path.shiftedBy(shift).toParam(),
   };
+}
+
+/// Where the centre of [effect] is over its window, as its two shares of the
+/// frame one place after the other, every [EffectCenterPath.step] from its
+/// start up to and past its end, on the time its renderer counts in, laid out
+/// as [_renderedSoundLevels] lays out the levels; `null` when its centre
+/// follows no object.
+List<double>? _renderedCenterPath(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap, {
+  Duration Function(Duration editorTime)? toPlayer,
+  Duration Function(Duration playerTime)? fromPlayer,
+}) {
+  final type = EditorEffectType.byName(effect.id);
+  if (type == null || !type.canFollowObject) return null;
+  final path = EffectCenterPath.fromParam(
+    effect.params[EditorVideoEffect.centerPathParam],
+  );
+  if (path == null) return null;
+  final (:start, :end) = _outputWindow(effect, timelineMap);
+  const step = EffectCenterPath.step;
+  final editorStart = effect.startTime ?? Duration.zero;
+  final renderedStart = toPlayer?.call(editorStart) ?? start;
+  final renderedEnd = toPlayer?.call(timelineMap.outputToEditor(end)) ?? end;
+  final window = math.max(0, (renderedEnd - renderedStart).inMicroseconds);
+  final count = (window + step.inMicroseconds - 1) ~/ step.inMicroseconds + 1;
+  Duration editorTimeAt(Duration rendered) => fromPlayer == null
+      ? timelineMap.outputToEditor(rendered)
+      : fromPlayer(rendered);
+  final centers = [
+    for (var index = 0; index < count; index++)
+      path.at(editorTimeAt(renderedStart + step * index) - editorStart),
+  ];
+  return [
+    for (final center in centers) ...[center.dx, center.dy],
+  ];
 }
 
 /// The glyphs of [dateStampGlyphsAsset] the date stamp of a camcorder with
@@ -1588,6 +2859,43 @@ List<int> camcorderStampGlyphs(Map<String, Object?> params) {
       DateStampLayout.values[values[EffectSettingKeys.dateFormat]! as int];
   return layout.glyphs(values[EffectSettingKeys.date]! as int);
 }
+
+/// [params] of a security cam as its renderer draws them: the glyphs of
+/// [dateStampGlyphsAsset] its timestamp writes before the clock, under
+/// [EditorVideoEffect.stampParam], its day written its way or none when it
+/// has no day, and the time of day its clock starts at, under
+/// [EffectSettingKeys.time]. While its timestamp is off it gets neither, and
+/// draws only its CAM 01.
+Map<String, Object?> cctvTimestampParams(Map<String, Object?> params) {
+  final values = effectSettingValuesOf(EditorEffectType.cctv, params);
+  final shown = values[EffectSettingKeys.stamp] == true;
+  final layout =
+      DateStampLayout.values[values[EffectSettingKeys.dateFormat]! as int];
+  return {
+    for (final MapEntry(:key, :value) in params.entries)
+      if (key != EffectSettingKeys.time) key: value,
+    EditorVideoEffect.stampParam: shown
+        ? layout.glyphs(values[EffectSettingKeys.date]! as int)
+        : const <int>[],
+    if (shown) EffectSettingKeys.time: values[EffectSettingKeys.time],
+  };
+}
+
+/// How many glyphs of a security cam's timestamp the renderers can draw:
+/// five vectors of four. A day, a space and the clock take nineteen.
+const int cctvTimestampSlots = 20;
+
+/// The glyphs of [dateStampGlyphsAsset] a security cam's timestamp writes
+/// with the clock standing at [second], as its renderers draw it at the
+/// effect's start: [day], a space (-1) and the clock as `hh:mm:ss`, or the
+/// clock alone without a [day]; none without a [second].
+List<int> cctvTimestampGlyphs(List<int> day, int? second) => second == null
+    ? const []
+    : [
+        ...day,
+        if (day.isNotEmpty) -1,
+        ...dateStampTimeGlyphs(second),
+      ];
 
 /// A fade stored in an effect's params: whole microseconds (see
 /// [EditorVideoEffect.fadeInParam]), and [Duration.zero] for none or anything
@@ -1653,27 +2961,29 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   TransitionTimelineMap timelineMap,
   List<Duration> beats, {
   Duration Function(Duration editorTime)? toPlayer,
-  List<Duration>? strikes,
 }) {
   final timing = _hitTimingOf(effect);
-  if (bassHitVideoEffectIds.contains(effect.id) && timing != null) {
+  if ((bassHitVideoEffectIds.contains(effect.id) ||
+          effect.id == heartbeatVideoEffectId) &&
+      timing != null) {
     final times = _hitCandidates(effect, timelineMap, beats, timing);
     if (times.isEmpty) return null;
+    final offsets = _offsetsInWindow(
+      effect,
+      timelineMap,
+      times,
+      toPlayer: toPlayer,
+    );
     return {
       ...effect.params,
-      EditorVideoEffect.strikesParam: _offsetsInWindow(
-        effect,
-        timelineMap,
-        times,
-        toPlayer: toPlayer,
-      ),
+      EditorVideoEffect.strikesParam: effect.id == heartbeatVideoEffectId
+          ? _spacedHeartbeatStrikes(offsets)
+          : offsets,
       HitTimingSettings.hitParam: timing.duration.inMicroseconds,
     };
   }
   if (isFlashingCustomVideoEffect(effect.id)) {
-    final times =
-        strikes ??
-        flashStrikesOnOutput([effect], timelineMap, beats: beats)[effect]!;
+    final times = flashStrikesOnOutput(effect, timelineMap, beats: beats);
     if (times.isEmpty) return null;
     return {
       ...effect.params,
@@ -1709,6 +3019,19 @@ Map<String, Object?>? _customVideoEffectRenderParams(
         EditorVideoEffect.stampParam: camcorderStampGlyphs(effect.params),
       };
     }
+    if (effect.id == cctvVideoEffectId) {
+      return cctvTimestampParams(effect.params);
+    }
+    if (_loopingVideoEffectIds.contains(effect.id)) {
+      return {
+        ...effect.params,
+        EditorVideoEffect.durationParam: loopingEffectWindowUs(
+          effect,
+          timelineMap,
+          toPlayer: toPlayer,
+        ),
+      };
+    }
     if (effect.id != tunnelVideoEffectId &&
         effect.id != spiralTunnelVideoEffectId) {
       return effect.params;
@@ -1731,8 +3054,8 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   final offsets = _offsetsInWindow(
     effect,
     timelineMap,
-    _partyLightVideoEffectIds.contains(effect.id)
-        ? _spacedForFlashing(inWindow)
+    effect.id == fireworksVideoEffectId
+        ? _spacedForFireworks(inWindow)
         : inWindow,
     toPlayer: toPlayer,
   );
@@ -1740,14 +3063,67 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   return {...effect.params, EditorVideoEffect.beatsParam: offsets};
 }
 
-/// The custom effects whose lights change colour and turn round on every beat.
+/// A full double pulse in less than the shortest duration setting can make
+/// high-contrast footage flicker. Space strikes on the renderer's clock so
+/// fitting each pulse to the next strike cannot squeeze it below that floor.
+List<int> _spacedHeartbeatStrikes(List<int> offsets) {
+  final kept = <int>[];
+  final minimumGapUs = HitTimingSettings.minDuration.inMicroseconds;
+  for (final offset in offsets) {
+    if (kept.isEmpty || offset - kept.last >= minimumGapUs) {
+      kept.add(offset);
+    }
+  }
+  return kept;
+}
+
+/// The shortest time between two launches of the fireworks on the beat.
 ///
-/// They are not flashing, but on a fast song a change on every beat would
-/// light parts of the picture up and down more than three times a second, so
-/// they keep their beats [minimumFlashGap] apart, as flashing effects do.
-const Set<String> _partyLightVideoEffectIds = {
-  discoVideoEffectId,
-  laserVideoEffectId,
+/// A launch shows for 2.5 s, from its rockets rising to its sparks fading,
+/// and the shader draws twelve bursts at once (`FireworksShow.SLOTS`).
+/// Launches a quarter of a second apart keep every rocket in the air drawn
+/// until it has faded; closer ones, on beats down to the 150 ms the beat
+/// detection finds, would push the oldest sparks out before they fade.
+const fireworksMinimumBeatGap = Duration(milliseconds: 250);
+
+/// [beats], sorted, without each beat closer than [fireworksMinimumBeatGap]
+/// to the last one kept.
+List<Duration> _spacedForFireworks(List<Duration> beats) {
+  final kept = <Duration>[];
+  for (final beat in beats) {
+    if (kept.isEmpty || beat - kept.last >= fireworksMinimumBeatGap) {
+      kept.add(beat);
+    }
+  }
+  return kept;
+}
+
+/// The custom effects timed to their window when they play all through it:
+/// the handheld sway, the speed lines and the hologram, which repeat over it,
+/// and the tiny planet, which spins whole turns over it,
+/// so one over the whole video ends where it began and loops without a jump,
+/// the film burn, which burns through once over it, the firelight, whose
+/// flicker blends back into its start over the window's last second, the
+/// pixel stretch, whose cut line drifts back to where it began over the
+/// window, the rainbow cycle, whose hues turn round a whole number of
+/// times over it where that does not turn them too fast, the slow zoom,
+/// which zooms once over it, the 3D tilt, whose card goes round a whole
+/// number of times over it, and the instant photo and the frost, which have
+/// developed and grown well before a short one ends; see
+/// [loopingEffectWindowUs].
+const Set<String> _loopingVideoEffectIds = {
+  handheldSwayVideoEffectId,
+  speedLinesVideoEffectId,
+  tinyPlanetVideoEffectId,
+  hologramVideoEffectId,
+  filmBurnVideoEffectId,
+  firelightVideoEffectId,
+  pixelStretchVideoEffectId,
+  rainbowCycleVideoEffectId,
+  slowZoomVideoEffectId,
+  tilt3dVideoEffectId,
+  instantPhotoVideoEffectId,
+  frostVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -1777,9 +3153,7 @@ const lightningFirstStrike = Duration(milliseconds: 300);
 
 /// The gaps between the strikes of lightning that does not follow the beat,
 /// in turn, so it strikes at irregular intervals; they fill the longest video
-/// and start over for a longer window. Each is long enough that lightning on
-/// its own never flashes more than twice in a second, which leaves room for a
-/// flash transition; see [minimumFlashTransitionGap].
+/// and start over for a longer window.
 const lightningStrikeGaps = [
   Duration(milliseconds: 1400),
   Duration(milliseconds: 800),
@@ -1790,102 +3164,31 @@ const lightningStrikeGaps = [
 
 /// The gap between two strikes of the police lights that do not follow the
 /// beat, the left light and the right one taking turns. Each strike lights
-/// one side up and lets it fade, one flash, so on their own they flash twice
-/// a second, which leaves room for a flash transition within the three a
-/// second WCAG 2.3.1 allows; see [minimumFlashTransitionGap].
+/// one side up and lets it fade, one flash, so they flash twice a second.
 const policeLightsStrikeGap = Duration(milliseconds: 500);
 
-/// Where each flashing custom effect of [effects], lightning, a blast or the
-/// police lights, strikes on the exported video, by effect (compared by
-/// identity); other effects are left out.
+/// Where the flashing custom [effect], lightning, a blast or the police
+/// lights, strikes on the exported video, in order; nowhere for any other
+/// effect.
 ///
 /// On the beat it strikes on the [beats], on the exported video, in its
-/// window, skipping those closer than [minimumFlashGap] to the one before, as
-/// a built-in flashing effect does. Otherwise lightning first strikes
-/// [lightningFirstStrike] after its start and then after each of
-/// [lightningStrikeGaps] in turn, a blast where its [HitTimingSettings] say
-/// (see [_hitCandidates]), and the police lights at the start of their window
-/// and then every [policeLightsStrikeGap]. Its window ends where the video
-/// loops at the latest.
-///
-/// A strike that would put more than three flashes into one second of the
-/// looping video, across its loop point too, is dropped. The flash
-/// transitions on [timelineMap], the flashes of the built-in
-/// [flashingEffects], on the exported video as [videoEffectsOnOutput] times
-/// them, and the strikes of the flashing effects before it in [effects] all
-/// count toward those three, and stay: in each second with a fourth flash,
-/// the latest strike of the effect in it goes, until none has. They already
-/// keep to three a second among themselves, so dropping strikes always gets
-/// there.
-Map<CustomVideoEffect, List<Duration>> flashStrikesOnOutput(
-  List<CustomVideoEffect> effects,
+/// window. Otherwise lightning first strikes [lightningFirstStrike] after its
+/// start and then after each of [lightningStrikeGaps] in turn, a blast where
+/// its [HitTimingSettings] say (see [_hitCandidates]), and the police lights
+/// at the start of their window and then every [policeLightsStrikeGap]. Its
+/// window ends where the video loops at the latest.
+List<Duration> flashStrikesOnOutput(
+  CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
-  List<VideoEffect> flashingEffects = const [],
 }) {
-  final result = Map<CustomVideoEffect, List<Duration>>.identity();
-  if (!effects.any((effect) => isFlashingCustomVideoEffect(effect.id))) {
-    return result;
-  }
-  final loopPoint = timelineMap.loopPoint;
-  final others = [
-    for (final invertReturns in [false, true])
-      [
-        ...timelineMap.flashes,
-        ..._flashOnsets(
-          flashingEffects,
-          loopPoint,
-          invertReturns: invertReturns,
-        ),
-      ],
-  ];
-  for (final effect in effects) {
-    if (!isFlashingCustomVideoEffect(effect.id)) continue;
-    var strikes = _strikeCandidates(effect, timelineMap, beats);
-    while (true) {
-      Duration? drop;
-      for (final crowded in others.expand(
-        (onsets) => _crowdedSeconds([...onsets, ...strikes], loopPoint),
-      )) {
-        Duration? latestAt;
-        for (final strike in strikes) {
-          final at = _lastOccurrenceIn(strike, crowded, loopPoint);
-          if (at != null && (latestAt == null || at > latestAt)) {
-            latestAt = at;
-            drop = strike;
-          }
-        }
-        if (drop != null) break;
-      }
-      if (drop == null) break;
-      strikes = [
-        for (final strike in strikes)
-          if (strike != drop) strike,
-      ];
-    }
-    result[effect] = strikes;
-    if (customVideoEffectIntensity(effect) > 0) {
-      for (final onsets in others) {
-        onsets.addAll(strikes);
-      }
-    }
-  }
-  return result;
-}
-
-/// Where the flashing [effect] would strike on the exported video on its own,
-/// before [flashStrikesOnOutput] thins the strikes out.
-List<Duration> _strikeCandidates(
-  CustomVideoEffect effect,
-  TransitionTimelineMap timelineMap,
-  List<Duration> beats,
-) {
+  if (!isFlashingCustomVideoEffect(effect.id)) return const [];
   final (:start, :end) = _outputWindow(effect, timelineMap);
   if (effect.params[EditorVideoEffect.onBeatParam] == true) {
-    return _spacedForFlashing([
-      for (final beat in beats)
+    return [
+      for (final beat in [...beats]..sort())
         if (beat >= start && beat < end) beat,
-    ]);
+    ];
   }
   if (_hitTimingOf(effect) case final timing?) {
     return _hitCandidates(effect, timelineMap, beats, timing);
@@ -2000,12 +3303,13 @@ Duration tunnelStepDuration(double intensity, {double speed = 1}) {
 /// when [toPlayer] maps onto one.
 ///
 /// A whole number of steps fits into the effect's window on the exported
-/// video, which ends where the video loops at the latest, so a tunnel over
-/// the whole video ends on the picture it starts with and zooms on across the
-/// loop without a jump. The count is how many steps of [tunnelStepDuration]
-/// the window holds, rounded to the nearest whole number: rounding the count
-/// rather than the step keeps the zoom speed, in steps a second, nearest the
-/// natural one. A window shorter than half a step keeps the natural step.
+/// video, which ends where the export stops at the latest, also in a preview
+/// that plays past it, so a tunnel over the whole video ends on the picture
+/// it starts with and zooms on across the loop without a jump. The count is
+/// how many steps of [tunnelStepDuration] the window holds, rounded to the
+/// nearest whole number: rounding the count rather than the step keeps the
+/// zoom speed, in steps a second, nearest the natural one. A window shorter
+/// than half a step keeps the natural step.
 int tunnelPeriodUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
@@ -2033,14 +3337,59 @@ int tunnelPeriodUs(
   return math.max(1, rendered.inMicroseconds ~/ steps);
 }
 
+/// How many cracks shattered glass runs out from its point of impact at
+/// [size], its size setting: 14 at the default size, fewer as it grows, so the
+/// shards between them are larger, at least 7 and at most 28. The native
+/// `ShatteredGlassVideoEffect` counts them the same way.
+int shatteredGlassCells(double size) =>
+    (14 / (size.isFinite && size > 0 ? size : 1)).round().clamp(7, 28);
+
 /// How long the window of the intro or outro [effect] lasts, in
 /// microseconds, on the time its renderer counts in: the exported video, or
 /// the player's timeline when [toPlayer] maps onto one.
 ///
-/// The window ends where the video loops at the latest, so an outro over the
-/// end of the video has covered the picture by its last frame. An intro or
-/// outro reveals or covers the picture over exactly this long.
+/// The window ends where the export stops at the latest, also in a preview
+/// that plays past it, so an outro over the end of the video has covered the
+/// picture by the exported video's last frame. An intro or outro reveals or
+/// covers the picture over exactly this long.
 int introOutroDurationUs(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap, {
+  Duration Function(Duration editorTime)? toPlayer,
+}) => math.max(
+  1,
+  _renderedWindow(
+    effect,
+    timelineMap,
+    toPlayer: toPlayer,
+  ).rendered.inMicroseconds,
+);
+
+/// How long the window of the handheld sway, the speed lines, the hologram,
+/// the film burn, the firelight, the pixel stretch, the rainbow cycle or the
+/// slow zoom [effect] lasts, in microseconds, on the time its renderer counts
+/// in: the exported video, or the player's timeline when [toPlayer] maps onto
+/// one.
+///
+/// The first three repeat over exactly this long when they play all through
+/// it: the sway drifts along a closed path through its noise (see the native
+/// `HandheldSway`), the speed lines fit a whole number of rushes into it, and
+/// the hologram a whole number of passes of its band (see the native
+/// `Hologram`). The film burn spreads from its first spots at the window's
+/// start to its widest at its end. The firelight blends its flicker back into
+/// its start over the window's last second, the pixel stretch's cut line
+/// blends back over it to where it began (and drifts less far in a window
+/// shorter than 3 s; see the native `PixelStretchVideoEffect`), and the
+/// rainbow cycle fits a whole number of turns into it, at least one and no
+/// faster than its flash cap, and holds its hues still, unfaded, in a window
+/// too short for one, shorter than a second and two thirds (see the native
+/// `RainbowCycle`). The slow zoom zooms from where it starts at the window's
+/// start to where it ends at its end (see the native `SlowZoom`).
+/// The window ends where the export stops at the latest, also in a preview
+/// that plays past it, so a sway or speed lines over the whole video end
+/// where they began and loop without a jump, and each of these effects moves
+/// in the preview as in the export.
+int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,
@@ -2057,12 +3406,19 @@ int introOutroDurationUs(
 /// at the latest, as `output`, and the same stretch on the time its renderer
 /// counts in as `rendered`: the player's timeline when [toPlayer] maps onto
 /// one, and otherwise the exported video's.
+///
+/// It ends where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips], so an effect timed to its window
+/// (an intro or outro covering the picture, a sway, speed lines, a hologram
+/// or a tunnel repeating over it, a film burn burning through it or a slow
+/// zoom zooming over it) moves in the preview as in the export; one that
+/// starts past it runs to where the clips end.
 ({Duration output, Duration rendered}) _renderedWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,
 }) {
-  final (:start, :end) = _outputWindow(effect, timelineMap);
+  final (:start, :end) = _windowToExportEnd(effect, timelineMap);
   final output = end - start;
   return (
     output: output,
@@ -2070,6 +3426,22 @@ int introOutroDurationUs(
         ? output
         : toPlayer(timelineMap.outputToEditor(end)) -
               toPlayer(effect.startTime ?? Duration.zero),
+  );
+}
+
+/// The window of [effect] on the exported video, ending where the video loops
+/// at the latest and where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips]; one that starts past where the
+/// export stops runs to where the clips end.
+({Duration start, Duration end}) _windowToExportEnd(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap,
+) {
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  return (
+    start: start,
+    end: start < exportEnd && windowEnd > exportEnd ? exportEnd : windowEnd,
   );
 }
 
@@ -2111,7 +3483,9 @@ double introOutroCoverage(double progress, {required bool ending}) {
 ///
 /// The cloth drags behind while it moves, and swings back as the motion speeds
 /// up and slows down, so it trails most while the curtain speeds up and swings
-/// a little past as it stops. Mirrors the native `IntroOutroProgress.swing`.
+/// a little past as it stops. The blinds' lower slats trail behind the top one
+/// by it too, as if turned from the head rail. Mirrors the native
+/// `IntroOutroProgress.swing`.
 double introOutroSwing(double progress, {required bool ending}) {
   final p = progress.clamp(0.0, 1.0);
   final speed = 30 * p * p * (1 - p) * (1 - p) / 1.875;
@@ -2124,10 +3498,10 @@ double introOutroSwing(double progress, {required bool ending}) {
 /// ends at [timelineEnd] on it.
 ///
 /// An effect over the whole video has neither a start nor an end. An intro
-/// lasts [introOutroEffectDuration] from the start of the video, an outro as
-/// long up to its end; neither is longer than the video. An outro stays open
-/// at its end, so it reaches the end of the video; without a [timelineEnd],
-/// it is placed over the whole video.
+/// lasts its look's [IntroOutroLook.startingDuration] from the start of the
+/// video, an outro as long up to its end; neither is longer than the video.
+/// An outro stays open at its end, so it reaches the end of the video;
+/// without a [timelineEnd], it is placed over the whole video.
 ({Duration? startTime, Duration? endTime}) defaultVideoEffectWindow(
   EditorEffectType type, {
   Duration? timelineEnd,
@@ -2135,19 +3509,19 @@ double introOutroSwing(double progress, {required bool ending}) {
   final videoEnd = timelineEnd != null && timelineEnd > Duration.zero
       ? timelineEnd
       : null;
+  final duration =
+      type.introOutroLook?.startingDuration ?? introOutroEffectDuration;
   switch (type.placement) {
     case EditorEffectPlacement.wholeVideo:
       return (startTime: null, endTime: null);
     case EditorEffectPlacement.opening:
       return (
         startTime: Duration.zero,
-        endTime: videoEnd == null || videoEnd > introOutroEffectDuration
-            ? introOutroEffectDuration
-            : videoEnd,
+        endTime: videoEnd == null || videoEnd > duration ? duration : videoEnd,
       );
     case EditorEffectPlacement.ending:
       if (videoEnd == null) return (startTime: null, endTime: null);
-      final start = videoEnd - introOutroEffectDuration;
+      final start = videoEnd - duration;
       return (
         startTime: start.isNegative ? Duration.zero : start,
         endTime: null,
@@ -2159,30 +3533,25 @@ double introOutroSwing(double progress, {required bool ending}) {
 /// exported video, which an overlap transition makes shorter.
 ///
 /// A `null` start or end stays open, so a whole-video effect runs from the
-/// first output frame. A flashing effect starts on [flashingEffectStartGrid]
-/// instead, and is left out when no whole grid step fits before its end. When
-/// the video flashes from its first frame, flashing effects also end on the
-/// last grid step before the loop point.
+/// first output frame.
 ///
 /// An effect [EditorVideoEffect.onBeat] fires on the [beats], on the
 /// exported video, that fall in its window, and is left out when none does.
-/// A flashing one skips beats closer than [minimumFlashGap] to the one before,
-/// so it flashes on every other beat of a song too fast for every one, and
-/// drops the beats that would still put more than three flashes in one second
-/// of the looping video, across its loop point too. The flash transitions on
-/// [timelineMap] count toward those three.
 ///
-/// A continuous strobe with a custom tempo ends before its final dark tail,
-/// retaining every pulse and earlier dim interval. Otherwise returning from
-/// that tail can add a flash at its boundary, crowded by video frames whose
-/// pulse became visible slightly after its mathematical onset.
+/// An effect that follows the sound (see [EditorVideoEffect.soundBand]) gets
+/// a `VideoEffect.strengthCurve` through the levels of its band in
+/// [soundLevels], one point every [EffectSoundLevels.step] of its window.
+/// Without [soundLevels], before the sound has been read, it keeps its
+/// strength.
 ///
-/// The export and the live preview both time effects this way, so the preview
-/// shows what the file will.
+/// The export and the live preview both time effects this way; the preview
+/// passes [TransitionTimelineMap.throughAllClips], so its effects run on past
+/// where the export stops.
 List<VideoEffect> videoEffectsOnOutput(
   List<EditorVideoEffect> effects,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
+  EffectSoundLevels? soundLevels,
 }) {
   final loopPoint = timelineMap.loopPoint;
   final result = <VideoEffect>[];
@@ -2190,7 +3559,7 @@ List<VideoEffect> videoEffectsOnOutput(
     // Custom effects go through [customVideoEffectsOnOutput].
     final effect = entry.effect;
     if (effect == null) continue;
-    var start = timelineMap.editorToOutputOrNull(effect.startTime);
+    final start = timelineMap.editorToOutputOrNull(effect.startTime);
     // Ends where the video loops at the latest, as a custom effect does, so
     // its fade out ends there too.
     final requestedEnd = timelineMap.editorToOutputOrNull(effect.endTime);
@@ -2198,16 +3567,22 @@ List<VideoEffect> videoEffectsOnOutput(
         ? loopPoint
         : requestedEnd;
     if (start != null && end != null && start >= end) continue;
+    final strengthCurve = switch ((entry.soundBand, soundLevels)) {
+      (final band?, final levels?) => _soundStrengthCurve(
+        band,
+        levels,
+        start: start ?? Duration.zero,
+        end: end ?? loopPoint,
+      ),
+      _ => null,
+    };
     if (entry.onBeat) {
       final from = start ?? Duration.zero;
       final inWindow = [
         for (final beat in beats)
           if (beat >= from && (end == null || beat < end)) beat,
       ];
-      final triggers = isFlashingVideoEffect(effect.type)
-          ? _spacedForFlashing(inWindow)
-          : inWindow;
-      if (triggers.isEmpty) continue;
+      if (inWindow.isEmpty) continue;
       final (:fadeIn, :fadeOut) = _outputFadesOf(effect, end, timelineMap);
       result.add(
         VideoEffect(
@@ -2215,13 +3590,12 @@ List<VideoEffect> videoEffectsOnOutput(
           intensity: effect.intensity,
           startTime: start,
           endTime: end,
-          triggers: triggers,
-          // Beat-synced negative hits keep their default duration. A custom
-          // hold can crowd the presented recoveries at fractional frame
-          // rates despite unchanged onset spacing. Keep the authored params
-          // intact so continuous playback restores the user's length.
+          triggers: inWindow,
+          // Beat hits of a negative flash keep their default hold, as the
+          // settings promise by hiding Length on the beat. The authored
+          // params stay intact so continuous playback restores the length.
           params: {
-            for (final MapEntry(:key, :value) in _paramsWithoutFades(
+            for (final MapEntry(:key, :value) in _rendererParamsOf(
               effect.params,
             ).entries)
               if (effect.type != VideoEffectType.negativeFlash ||
@@ -2230,13 +3604,16 @@ List<VideoEffect> videoEffectsOnOutput(
           },
           fadeIn: fadeIn,
           fadeOut: fadeOut,
+          strengthCurve: strengthCurve,
+          shapeMask: effectShapeMaskOnOutput(
+            effect.shapeMask,
+            editorStart: effect.startTime,
+            outputStart: start,
+            toOutput: timelineMap.editorToOutput,
+          ),
         ),
       );
       continue;
-    }
-    if (start != null && isFlashingVideoEffect(effect.type)) {
-      start = _roundUp(start, flashingEffectStartGrid);
-      if (end != null && start >= end) continue;
     }
     final (:fadeIn, :fadeOut) = _outputFadesOf(effect, end, timelineMap);
     result.add(
@@ -2245,70 +3622,72 @@ List<VideoEffect> videoEffectsOnOutput(
         intensity: effect.intensity,
         startTime: start,
         endTime: end,
-        params: _paramsWithoutFades(effect.params),
+        params: _rendererParamsOf(effect.params),
         fadeIn: fadeIn,
         fadeOut: fadeOut,
+        strengthCurve: strengthCurve,
+        shapeMask: effectShapeMaskOnOutput(
+          effect.shapeMask,
+          editorStart: effect.startTime,
+          outputStart: start,
+          toOutput: timelineMap.editorToOutput,
+        ),
       ),
     );
   }
-  return _withinFlashLimit(
-    [
-      for (final effect in _endFlashingBeforeLoopPoint(
-        result,
-        loopPoint: loopPoint,
-      ))
-        _endCustomStrobeBeforeDimmingRecovery(effect, loopPoint),
-    ],
-    loopPoint: loopPoint,
-    transitionFlashes: timelineMap.flashes,
-  );
+  return result;
 }
 
-/// [effects] with every flashing effect that flashes on its own clock ended
-/// on the last [flashingEffectStartGrid] step before [loopPoint], if the
-/// video flashes from its first frame. Effects on the beat are left to
-/// [_withinFlashLimit].
+/// [mask], the shape mask of an effect starting at [editorStart] on the
+/// editor timeline, with its keyframes counted from [outputStart], where the
+/// effect starts on the exported video; `null` when there is none.
 ///
-/// The grid keeps flashes in step within one pass, but a [loopPoint] off the
-/// grid restarts them off it. A negative flash's echo a quarter second after
-/// its last onset then lands right next to the first flashes of the next
-/// pass: a 5.5 s video flashed at 5.0, 5.25, 5.5 and 5.75 s (#9873). Stopping
-/// on the grid step before the loop point keeps both passes together at three
-/// flashes a second or fewer.
-List<VideoEffect> _endFlashingBeforeLoopPoint(
-  List<VideoEffect> effects, {
-  required Duration loopPoint,
-}) {
-  final lastStep = _roundDown(loopPoint, flashingEffectStartGrid);
-  if (lastStep == loopPoint) return effects;
-  final flashesFromStart = effects.any(
-    (effect) =>
-        _flashesOnItsOwnClock(effect) &&
-        effect.intensity > 0 &&
-        (effect.startTime ?? Duration.zero) == Duration.zero,
-  );
-  if (!flashesFromStart) return effects;
-  return [
-    for (final effect in effects)
-      if (!_flashesOnItsOwnClock(effect))
-        effect
-      else if ((effect.startTime ?? Duration.zero) < lastStep)
-        effect.copyWith(
-          endTime: effect.endTime == null || effect.endTime! > lastStep
-              ? lastStep
-              : effect.endTime,
-        ),
-  ];
-}
+/// Its geometry stays in the frame the canvas shows: the live preview draws
+/// the effects over exactly that frame, and the export moves the mask into
+/// the frame it draws them on itself (see `effectMaskInFrame`).
+LayerShapeMask? effectShapeMaskOnOutput(
+  LayerShapeMask? mask, {
+  required Duration? editorStart,
+  required Duration? outputStart,
+  required Duration Function(Duration editorTime) toOutput,
+}) => mask?.retimedOnto(
+  editorStart: editorStart ?? Duration.zero,
+  renderedStart: outputStart ?? Duration.zero,
+  toRendered: toOutput,
+);
 
-/// [params] of a built-in effect without its fades, which go to the
-/// effect's own [VideoEffect.fadeIn] and [VideoEffect.fadeOut] instead.
-Map<String, double> _paramsWithoutFades(Map<String, double> params) => {
+/// [params] of a built-in effect without its fades and the part of the sound
+/// it follows, which go to the effect's own [VideoEffect.fadeIn],
+/// [VideoEffect.fadeOut] and [VideoEffect.strengthCurve] instead.
+Map<String, double> _rendererParamsOf(Map<String, double> params) => {
   for (final MapEntry(:key, :value) in params.entries)
     if (key != EditorVideoEffect.fadeInParam &&
-        key != EditorVideoEffect.fadeOutParam)
+        key != EditorVideoEffect.fadeOutParam &&
+        key != EditorVideoEffect.soundBandParam)
       key: value,
 };
+
+/// The strength of a built-in effect from [start] to [end] on the exported
+/// video that follows [band] of [soundLevels]: a point at either end and one
+/// every [EffectSoundLevels.step] between them.
+VideoEffectStrengthCurve _soundStrengthCurve(
+  EffectSoundBand band,
+  EffectSoundLevels soundLevels, {
+  required Duration start,
+  required Duration end,
+}) {
+  const step = EffectSoundLevels.step;
+  final first = start.inMicroseconds ~/ step.inMicroseconds + 1;
+  VideoEffectStrengthPoint pointAt(Duration time) => VideoEffectStrengthPoint(
+    time: time,
+    strength: soundLevels.at(band, time),
+  );
+  return VideoEffectStrengthCurve([
+    pointAt(start),
+    for (var row = first; step * row < end; row++) pointAt(step * row),
+    if (end > start) pointAt(end),
+  ]);
+}
 
 /// The fades of the built-in [effect], set on the editor timeline, on the
 /// exported video, where its window ends at [outputEnd]; see
@@ -2334,326 +3713,9 @@ Map<String, double> _paramsWithoutFades(Map<String, double> params) => {
   );
 }
 
-/// Removes only a custom-tempo strobe's final dark tail, if it has one.
-///
-/// Unlike its earlier dim intervals, this tail ends at an arbitrary window
-/// boundary rather than a white pulse. Going back to the plain picture there
-/// is a new flash. Video frame sampling can crowd it with neighbouring pulses
-/// even when their mathematical onsets are just over a second apart.
-VideoEffect _endCustomStrobeBeforeDimmingRecovery(
-  VideoEffect effect,
-  Duration loopPoint,
-) {
-  if (effect.type != VideoEffectType.strobe ||
-      effect.triggers.isNotEmpty ||
-      !effect.params.containsKey(VideoEffectParams.tempo)) {
-    return effect;
-  }
-  final start = effect.startTime ?? Duration.zero;
-  final end = effect.endTime != null && effect.endTime! < loopPoint
-      ? effect.endTime!
-      : loopPoint;
-  if (end <= start ||
-      effect.frameAt(end - const Duration(microseconds: 1)).brightness >= 0) {
-    return effect;
-  }
-
-  // The plugin's continuous animation advances on a local 24 Hz clock.
-  // Walk back from the final dark bucket to the preceding flash/fade, then
-  // end at the exact start of the tail. Ceil to the first microsecond whose
-  // integer bucket lookup is the next bucket.
-  const rate = 24;
-  Duration bucketStart(int bucket) =>
-      start +
-      Duration(
-        microseconds:
-            (bucket * Duration.microsecondsPerSecond + rate - 1) ~/ rate,
-      );
-  var bucket =
-      ((end - start).inMicroseconds - 1) *
-      rate ~/
-      Duration.microsecondsPerSecond;
-  while (bucket > 0 && effect.frameAt(bucketStart(bucket)).brightness < 0) {
-    bucket--;
-  }
-  return effect.copyWith(endTime: bucketStart(bucket + 1));
-}
-
-/// Whether [effect] flashes on its own clock rather than on the beat.
-bool _flashesOnItsOwnClock(VideoEffect effect) =>
-    isFlashingVideoEffect(effect.type) && effect.triggers.isEmpty;
-
-/// The shortest gap between two flashes of an effect on the beat: three
-/// flashes a second at most, the WCAG 2.3.1 limit.
-const minimumFlashGap = Duration(microseconds: 1000000 ~/ 3);
-
-/// [beats], sorted, without each beat closer than [minimumFlashGap] to the
-/// last one kept.
-List<Duration> _spacedForFlashing(List<Duration> beats) {
-  final kept = <Duration>[];
-  for (final beat in [...beats]..sort()) {
-    if (kept.isEmpty || beat - kept.last >= minimumFlashGap) kept.add(beat);
-  }
-  return kept;
-}
-
-/// [effects] with flashes removed where they would put more than three
-/// within one second of the video as it loops at [loopPoint].
-///
-/// Each flashing effect keeps its own beats [minimumFlashGap] apart, but a
-/// neighbouring flashing effect, a flash transition at one of
-/// [transitionFlashes], or the start of the next pass, can still flash right
-/// next to them. This looks at the flashes the renderers will show, so it
-/// holds whatever the effects' own timing: in each second that has a fourth
-/// flash, the latest beat in it goes. A strobe with a custom tempo can drift
-/// off the shared grid, and ending any continuous strobe can flash as its
-/// dimming stops. If a crowded second has no beat to drop, schedule its
-/// pulses individually, without dimming between them, so a conflicting pulse
-/// or dimming recovery can be removed. Transitions keep their timing.
-List<VideoEffect> _withinFlashLimit(
-  List<VideoEffect> effects, {
-  required Duration loopPoint,
-  List<Duration> transitionFlashes = const [],
-}) {
-  if (!effects.any(
-    (e) =>
-        isFlashingVideoEffect(e.type) &&
-        (e.triggers.isNotEmpty || e.type == VideoEffectType.strobe),
-  )) {
-    return effects;
-  }
-  var current = effects;
-  while (true) {
-    // The latest beat in a crowded second, or a strobe flash if there are no
-    // beats in it.
-    ({
-      int index,
-      List<Duration> triggers,
-      Duration onset,
-      Duration at,
-      bool automatic,
-    })?
-    latest;
-    for (final crowded in _crowdedFlashSeconds(
-      current,
-      loopPoint,
-      transitionFlashes,
-    )) {
-      for (final (i, effect) in current.indexed) {
-        if (!isFlashingVideoEffect(effect.type)) continue;
-        final automatic = effect.triggers.isEmpty;
-        final candidates = automatic && effect.type == VideoEffectType.strobe
-            ? _flashOnsets([effect], loopPoint)
-            : effect.triggers;
-        // Returning from dim footage at the window's end (or loop point)
-        // consumes a flash, but is not a pulse to recreate. Scheduling only
-        // the actual pulses removes that dimming recovery without adding a
-        // new flash at the boundary.
-        final triggers = automatic
-            ? [
-                for (final onset in candidates)
-                  if (onset >= (effect.startTime ?? Duration.zero) &&
-                      (effect.endTime == null || onset < effect.endTime!))
-                    onset,
-              ]
-            : effect.triggers;
-        for (final onset in candidates) {
-          final at = _lastOccurrenceIn(onset, crowded, loopPoint);
-          if (at == null) continue;
-          final previous = latest;
-          if (previous == null ||
-              (previous.automatic && !automatic) ||
-              (previous.automatic == automatic && at > previous.at)) {
-            latest = (
-              index: i,
-              triggers: triggers,
-              onset: onset,
-              at: at,
-              automatic: automatic,
-            );
-          }
-        }
-      }
-      if (latest != null) break;
-    }
-    final drop = latest;
-    if (drop == null) return current;
-    final thinned = [
-      for (final onset in drop.triggers)
-        if (onset != drop.onset) onset,
-    ];
-    current = [
-      for (var i = 0; i < current.length; i++)
-        if (i != drop.index)
-          current[i]
-        else if (thinned.isNotEmpty)
-          current[i].copyWith(triggers: thinned),
-    ];
-  }
-}
-
-/// Where [time], repeating every [loopPoint] as the video loops, last occurs
-/// within the second from [from], or `null` when it does not occur in it.
-///
-/// A short video may repeat several times within the second; this finds the
-/// last occurrence without expanding every repetition.
-Duration? _lastOccurrenceIn(Duration time, Duration from, Duration loopPoint) {
-  final repeat =
-      (from.inMicroseconds + 999999 - time.inMicroseconds) ~/
-      loopPoint.inMicroseconds;
-  final at = time + loopPoint * repeat;
-  return repeat >= 0 && at >= from && at < from + const Duration(seconds: 1)
-      ? at
-      : null;
-}
-
-/// Where the seconds of the looping video start that hold more than three
-/// flashes, in order.
-///
-/// A flash starts where a frame turns clearly whiter or turns negative,
-/// sampled at the rate the renderers place beats at, and at each of
-/// [transitionFlashes].
-Iterable<Duration> _crowdedFlashSeconds(
-  List<VideoEffect> effects,
-  Duration loopPoint,
-  List<Duration> transitionFlashes,
-) sync* {
-  // Negative turns dark footage light when it starts, but light footage
-  // light when it ends. Check both clocks separately: counting both edges
-  // as separate flashes would double-count every negative pulse.
-  for (final invertReturns in [false, true]) {
-    yield* _crowdedSeconds([
-      ..._flashOnsets(effects, loopPoint, invertReturns: invertReturns),
-      ...transitionFlashes,
-    ], loopPoint);
-  }
-}
-
-/// Where flashing effects brighten the video as it loops at [loopPoint].
-///
-/// [invertReturns] selects the return from negative, which brightens light
-/// footage, instead of its start, which brightens dark footage. White flashes
-/// and recovery from strobe dimming count on both clocks, conservatively,
-/// since their luminance change depends on the footage.
-List<Duration> _flashOnsets(
-  List<VideoEffect> effects,
-  Duration loopPoint, {
-  bool invertReturns = false,
-}) {
-  final flashing = [
-    for (final effect in effects)
-      if (isFlashingVideoEffect(effect.type)) effect,
-  ];
-  if (flashing.isEmpty || loopPoint <= Duration.zero) return const [];
-
-  // A flashing effect is piecewise constant on its own 1/120 s grid (a
-  // continuous one changes only every fifth tick). Include every exact
-  // boundary, rounded up to the first microsecond in the next bucket, plus
-  // window ends. An accumulated 8333 us step misses a negative echo clipped
-  // to 250–253 ms; a global grid can also miss a hit on an offset window.
-  const rate = 120;
-  final times = <Duration>{Duration.zero};
-  for (final effect in flashing) {
-    final start = effect.startTime ?? Duration.zero;
-    final end = effect.endTime != null && effect.endTime! < loopPoint
-        ? effect.endTime!
-        : loopPoint;
-    if (end <= Duration.zero || start >= end) continue;
-    if (end < loopPoint) times.add(end);
-    var tick = start.isNegative
-        ? -start.inMicroseconds * rate ~/ Duration.microsecondsPerSecond
-        : 0;
-    while (true) {
-      final at =
-          start +
-          Duration(
-            microseconds:
-                (tick * Duration.microsecondsPerSecond + rate - 1) ~/ rate,
-          );
-      if (at >= end) break;
-      if (at >= Duration.zero) times.add(at);
-      tick++;
-    }
-  }
-  ({double flash, double invert, double brightness}) sample(Duration at) {
-    final frame = VideoEffect.resolve(flashing, at);
-    return (
-      flash: frame.flash,
-      invert: frame.invert,
-      brightness: frame.brightness,
-    );
-  }
-
-  // A flash can rise while the preceding hit is still fading. Strobe peaks
-  // at 0.25 + intensity, even below half intensity. Its fade-out never rises,
-  // but returning from its dimmed state to the normal picture does.
-  final onsets = <Duration>[];
-  var before = sample(loopPoint - const Duration(microseconds: 1));
-  for (final at in times.toList()..sort()) {
-    final now = sample(at);
-    final invertEdge = invertReturns
-        ? now.invert < 0.5 && before.invert >= 0.5
-        : now.invert >= 0.5 && before.invert < 0.5;
-    if ((now.flash >= flashOnsetStrength && now.flash >= before.flash + 0.1) ||
-        invertEdge ||
-        now.brightness > before.brightness) {
-      onsets.add(at);
-    }
-    before = now;
-  }
-  return onsets;
-}
-
-/// Where the seconds of the video, which loops at [loopPoint], start that
-/// hold more than three of the flashes starting at [onsets], in order.
-Iterable<Duration> _crowdedSeconds(
-  List<Duration> onsets,
-  Duration loopPoint,
-) sync* {
-  final sorted = [...onsets]..sort();
-  for (final onset in sorted) {
-    var inSecond = 0;
-    for (final other in sorted) {
-      final distance =
-          (other - onset).inMicroseconds % loopPoint.inMicroseconds;
-      if (distance < Duration.microsecondsPerSecond) {
-        inSecond += 1 + (999999 - distance) ~/ loopPoint.inMicroseconds;
-      }
-    }
-    if (inSecond > 3) yield onset;
-  }
-}
-
-/// Where flashing effects may start in the exported video: on whole seconds.
-///
-/// An effect's animation starts with its window, and both flashing effects
-/// flash at the start of each of their cycles, which are at most a second
-/// long. A piece starting anywhere else would flash out of step with the one
-/// before it: splitting a negative flash at 1.3 s would put flashes at 1.0,
-/// 1.25, 1.3 and 1.55 s. On a shared grid, split pieces, the parts left
-/// around a replacing effect and neighbouring flashing effects stay in step,
-/// so together they flash no more than three times a second, the WCAG 2.3.1
-/// limit, whatever an overlap transition does to their windows. Where the
-/// video loops, [videoEffectsOnOutput] ends them on the grid as well.
-const flashingEffectStartGrid = Duration(seconds: 1);
-
-Duration _roundUp(Duration value, Duration step) {
-  final micros = step.inMicroseconds;
-  return Duration(
-    microseconds: (value.inMicroseconds + micros - 1) ~/ micros * micros,
-  );
-}
-
-Duration _roundDown(Duration value, Duration step) {
-  final micros = step.inMicroseconds;
-  return Duration(microseconds: value.inMicroseconds ~/ micros * micros);
-}
-
-/// Whether [type] flashes.
-///
-/// Each flashing effect stays below the three flashes a second that WCAG
-/// 2.3.1 allows, but overlapping ones add their flashes up, so only one may
-/// run at a time.
+/// Whether [type] flashes, so a video with it needs the flashing lights
+/// warning until the flash check on its render has decided; see
+/// [requiredContentLabelsForEffects].
 bool isFlashingVideoEffect(VideoEffectType type) =>
     type == VideoEffectType.strobe || type == VideoEffectType.negativeFlash;
 
@@ -2661,12 +3723,12 @@ bool isFlashingVideoEffect(VideoEffectType type) =>
 /// blasts, whose white-hot or red-hot core or burst of smoke changes much of
 /// the picture at once, and the police lights, whose saturated red and blue
 /// wash over large parts of the picture in turn, a red flash in the sense of
-/// WCAG 2.3.1 each time the red comes on.
+/// WCAG 2.3.1 each time the red comes on. See [isFlashingVideoEffect].
 ///
-/// Like a built-in flashing effect (see [isFlashingVideoEffect]), only one
-/// flashing effect may run at a time, and [flashStrikesOnOutput] keeps its
-/// strikes within three flashes a second together with the video's other
-/// flashes.
+/// The film burn does not flash: its glowing holes grow over its window and
+/// shrink only as it fades out or follows the sound, which pulses at most
+/// twice a second (see `audioLoudnessLevels`), and the glow along their rims
+/// ripples slowly and over small areas.
 bool isFlashingCustomVideoEffect(String id) =>
     id == lightningVideoEffectId ||
     id == policeLightsVideoEffectId ||
@@ -2703,8 +3765,8 @@ Set<ContentLabel> requiredContentLabelsForEffects(
 const minimumVideoEffectPiece = Duration(milliseconds: 100);
 
 /// Cuts every other effect of its [EditorEffectExclusiveGroup] out of the
-/// window of the effect with [keepId], so no two flashing effects, and no two
-/// effects that read earlier frames, overlap.
+/// window of the effect with [keepId], so no two effects that read earlier
+/// frames overlap.
 ///
 /// A cut effect keeps whatever lies before and after that window; the part
 /// after it becomes a new effect, named by [createId], whose animation starts
@@ -2750,7 +3812,7 @@ List<EditorVideoEffect>? withoutExclusiveOverlaps(
         (end == null || end - keptEnd >= minimumVideoEffectPiece)) {
       result.add(
         entry
-            .retimed(startTime: keptEnd, endTime: end)
+            .retimed(startTime: keptEnd, endTime: end, keepsMaskOnFrames: true)
             .withFades(fadeIn: Duration.zero, fadeOut: entry.fadeOut)
             .withId(createId()),
       );

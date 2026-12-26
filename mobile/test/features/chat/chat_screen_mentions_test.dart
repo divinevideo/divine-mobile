@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -293,14 +292,7 @@ void main() {
           await _pick(tester, ' @Al', _alice);
           await _pick(tester, ' @Alice @Al', _other);
           await tester.tap(
-            find.ancestor(
-              of: find.byWidgetPredicate(
-                (widget) =>
-                    widget is DivineIcon &&
-                    widget.icon == DivineIconName.arrowUp,
-              ),
-              matching: find.byType(IconButton),
-            ),
+            find.bySemanticsIdentifier('dm_message_send_button'),
           );
           await tester.pumpAndSettle();
           _verifySent(chat, '$aliceRef $otherRef');

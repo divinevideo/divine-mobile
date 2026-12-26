@@ -1,4 +1,5 @@
 import 'package:divine_ui/src/checkbox/divine_checkbox.dart';
+import 'package:divine_ui/src/list_tile/divine_list_item.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +40,25 @@ class DivineCheckboxTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final isEnabled = onChanged != null;
+    final checkbox = DivineSpriteCheckbox(
+      state: value
+          ? DivineCheckboxState.selected
+          : DivineCheckboxState.unselected,
+    );
+    if (DivineListStyle.layoutOf(context) == .spacious) {
+      return MergeSemantics(
+        child: Semantics(
+          checked: value,
+          child: DivineListItem(
+            title: title,
+            subtitle: subtitle,
+            enabled: isEnabled,
+            leading: checkbox,
+            onTap: isEnabled ? () => onChanged!(!value) : null,
+          ),
+        ),
+      );
+    }
     // Disabled is an opacity pass over stable text styles rather than a second
     // set of colours — see DivineSwitchTile for why recolouring across an
     // enabled flip breaks ListTile's subtitle layout.
@@ -53,11 +73,7 @@ class DivineCheckboxTile extends StatelessWidget {
             // on why control rows and navigation rows differ.
             contentPadding: const .symmetric(horizontal: 16),
             enabled: isEnabled,
-            leading: DivineSpriteCheckbox(
-              state: value
-                  ? DivineCheckboxState.selected
-                  : DivineCheckboxState.unselected,
-            ),
+            leading: checkbox,
             title: Text(
               title,
               style: VineTheme.bodyLargeFont(color: colors.primaryText),

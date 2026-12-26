@@ -64,6 +64,14 @@ void main() {
     });
 
     group('initialization', () {
+      test('reports stored values loaded only once initialized', () async {
+        expect(service.isLoaded, isFalse);
+
+        await service.initialize();
+
+        expect(service.isLoaded, isTrue);
+      });
+
       test('should load saved flags from preferences', () async {
         when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
 

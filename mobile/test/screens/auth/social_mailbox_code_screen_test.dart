@@ -123,11 +123,78 @@ void main() {
         await pumpCodeStep(tester);
         await tester.enterText(
           find.byType(DivineAuthTextField),
-          '0123456789abcdef',
+          '482913',
         );
+        await tester.pump();
         await tester.tap(find.text(_l10n.authSocialMailboxCodeSubmit));
 
-        verify(() => cubit.submitMailboxCode('0123456789abcdef')).called(1);
+        verify(() => cubit.submitMailboxCode('482913')).called(1);
+      });
+
+      testWidgets('keeps only the digits of a pasted code', (tester) async {
+        when(() => cubit.state).thenReturn(codeState());
+
+        await pumpCodeStep(tester);
+        await tester.enterText(
+          find.byType(DivineAuthTextField),
+          '482 913',
+        );
+        await tester.pump();
+        await tester.tap(find.text(_l10n.authSocialMailboxCodeSubmit));
+
+        verify(() => cubit.submitMailboxCode('482913')).called(1);
+      });
+
+      testWidgets('cannot submit before all six digits are in', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(codeState());
+
+        await pumpCodeStep(tester);
+        await tester.enterText(
+          find.byType(DivineAuthTextField),
+          '48291',
+        );
+        await tester.pump();
+
+        expect(
+          tester.widget<DivineButton>(find.byType(DivineButton)).onPressed,
+          isNull,
+        );
+        await tester.tap(find.text(_l10n.authSocialMailboxCodeSubmit));
+        verifyNever(() => cubit.submitMailboxCode(any()));
+      });
+
+      for (final pasted in ['4829130', '48a2913']) {
+        testWidgets('does not rewrite a mangled paste "$pasted" into a code', (
+          tester,
+        ) async {
+          when(() => cubit.state).thenReturn(codeState());
+
+          await pumpCodeStep(tester);
+          await tester.enterText(find.byType(DivineAuthTextField), pasted);
+          await tester.pump();
+
+          expect(find.text(pasted), findsOneWidget);
+          expect(
+            tester.widget<DivineButton>(find.byType(DivineButton)).onPressed,
+            isNull,
+          );
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          verifyNever(() => cubit.submitMailboxCode(any()));
+        });
+      }
+
+      testWidgets('ignores the keyboard action before all six digits are in', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(codeState());
+
+        await pumpCodeStep(tester);
+        await tester.enterText(find.byType(DivineAuthTextField), '48291');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+
+        verifyNever(() => cubit.submitMailboxCode(any()));
       });
 
       testWidgets('submits the typed code from the keyboard', (tester) async {
@@ -136,11 +203,11 @@ void main() {
         await pumpCodeStep(tester);
         await tester.enterText(
           find.byType(DivineAuthTextField),
-          '0123456789abcdef',
+          '482913',
         );
         await tester.testTextInput.receiveAction(TextInputAction.done);
 
-        verify(() => cubit.submitMailboxCode('0123456789abcdef')).called(1);
+        verify(() => cubit.submitMailboxCode('482913')).called(1);
       });
 
       testWidgets('drops the paused sign-in when the person goes back', (

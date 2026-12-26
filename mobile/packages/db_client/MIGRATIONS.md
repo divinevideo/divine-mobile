@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 40** (see `app_database.dart`).
+**Version: 45** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -614,7 +614,7 @@ it traversed the entire existing encrypted event cache before the first frame.
 Version 36 instead retires `video_metrics` and `event` with metadata-only table
 renames and creates empty replacements. It never copies their rows. Durable
 tables, including drafts, clips, personal events and pending queues, stay in
-place. Metrics retire with events so startup's orphan sweep stays small.
+place. Metrics retire with events so the foreground-idle orphan sweep stays small.
 
 The rotation precedes historical upgrade steps, and upgrades targeting v36 skip
 the v35 index build. Historical v35 targets retain their original migration.
@@ -668,3 +668,129 @@ historical target below 39. The column is in the `beforeOpen` repair probe.
 Version 40 adds nullable `conversations.last_message_id`. The exact ID travels
 with a preview when it is selected. Earlier snapshots use their sender, content
 and timestamp only when exactly one visible message matches.
+
+## Version 41: exact loop credit for queued views
+
+Version 41 adds nullable `pending_view_events.credited_loops`: the exact loop
+credit of a queued `end` row, so a replay sends the same fractional or zero
+credit a direct publish would. `start` rows and rows queued before v41 keep
+NULL, and their replay derives loops as before: from watch time, or from the
+rounded `loop_count` when no clip length was stored, with a non-positive result
+sent without a `loops` tag. The column is added
+through `_migrateVersionedColumns` and is in the `beforeOpen` repair probe.
+Because an upgrading open skips the `beforeOpen` repair, the v41 step also
+recreates `pending_view_events` and its two indexes when a v40 database is
+missing them, before the column is added.
+
+## Version 42: private DM push tickets
+
+Version 42 adds the `dm_push_tickets` table: owner-scoped push tickets, each
+`issued` to a contact or `received` from one, keyed by owner, peer, direction
+and ticket. The upgrade backfills it from stored 1:1 messages whose
+`tags_json` carries a `dm_push_ticket` tag: a peer's message gives a
+`received` ticket from its sender, the owner's own message an `issued` ticket
+to the other participant. A ticket is bound to the alert endpoint its first
+message named in a three-element tag, as live ingest binds it. Group
+conversations and tickets that are not 64 lowercase hex characters are
+skipped, and at most four tickets per peer and direction are kept. Pruning
+records issued hashes as revocations in the same transaction. The backfill
+is best-effort: when a table or column it reads is missing, or it fails, the
+upgrade goes on without it, because the tickets also come back with the DM
+history. `AppDatabase.pushTicketBackfillIssue` then names why, by kind only.
+
+Before the v42 backfill, once every other upgrade step has run, an upgrade
+checks for previously shipped schema damage and, only when it finds some, runs
+the same idempotent repair chain used by current-version opens. The check
+waits for those steps because before them a database that is only behind looks
+damaged, and the chain rebuilds `direct_messages` and `conversations` and
+rewrites stored rows. Missing DM tables are recreated during the upgrade, so
+the first upgraded session can use them. The versioned-column step skips
+tables absent from historical target schemas, or lost from a damaged
+database, which the repair then recreates. Salvage can still discard DM tables
+because they rebuild from relay history.
+
+Version 42 also adds the `dm_push_ticket_revocations` table: the hashes of the
+tickets an account revoked, keyed by owner and hash. A revoked ticket's issued
+row is deleted and its hash kept here, so a later self-copy, the backfill or a
+handoff cannot bring it back, and the account publishes the hashes as
+`dmTicketRevokedHashes`. It is created by the same upgrade step, is in the
+`beforeOpen` repair probe, and is copied by salvage: a revocation not yet
+published has no other copy.
+
+Version 42 also adds the `dm_notify_requests` table: the retry state of the
+request a sender posts so the Divine relay alerts the recipient of one outgoing
+gift wrap, keyed by owner and wrap id. Each row keeps the exact request body
+and the NIP-98 proof the wrap's ephemeral key signed, the queued DM it was built
+for, whether the delivery was finalized and the relay acknowledged the wrap, the
+attempt count, an expiry inside the relay's proof lifetime, and
+`ack_watch_until`: the time until which a watch for that acknowledgment may
+still be running, possibly in another repository instance. The rows are
+credentials, deleted on expiry by the startup cleanup and with an account's push
+tickets. The table is created by the same upgrade step, is in the `beforeOpen`
+repair probe, and is dropped by salvage: losing it costs alerts, never messages.
+
+Version 42 also adds the `dm_push_ticket_handoffs` table: where the hidden
+handoff of an account's push ticket to each contact stands, keyed by owner and
+contact. Each row keeps the hash of the ticket handed over (never the ticket),
+when the last handoff was queued, which the daily limit counts, when the first
+handoff of that ticket was queued, the earliest time it reached the contact on
+any device, how often it was sent again, when a message from the contact
+first carried a ticket, and since when a revocation check of the contact has
+waited. An unfollow, a follow that rolled back, a removed conversation or the
+unfollow sweep leaves one waiting while the block list is not known, the
+follow list is not settled, or a text message to the contact is still being
+sent. A removed conversation also records one in its own transaction, which
+stays if the check after the removal fails or never runs. It is created by the
+same upgrade step, is in
+the `beforeOpen` repair probe, is cleared with an account's push tickets, and is
+kept by salvage: it holds hashes and waiting revocation checks, never a ticket.
+
+Development builds of version 42 created some of these tables in earlier shapes
+under the same version number, so opening an existing v42 database, or
+upgrading one an older app lowered to v41, runs `_migrateDmNotifyBinding`. It
+adds `ack_watch_until` to a `dm_notify_requests` table created without it, and
+`first_queued_at` and `revocation_check_since` to a `dm_push_ticket_handoffs`
+table created without them.
+When `dm_push_tickets` has no `notify_url`, it also deletes every stored alert
+request and adds that column, in one transaction: those requests were built
+before tickets were bound to an alert endpoint.
+
+## Version 43: saved effect styles
+
+Version 43 adds `saved_effect_styles` (#11695), the third saved-style table
+beside `saved_caption_styles` and `saved_title_styles`: the combinations of
+video effects a user saves from the effects editor, each effect with its
+intensity, settings, on-beat choice and window, so a signature look can be
+applied to later videos with one tap. Same JSON-blob shape (`EffectStyle`),
+same owner scoping, legacy-row claim and destructive-sign-out delete, and the
+`from < 43` step creates the owner index by hand for the same reason v13 and
+v16 do. Salvage copies it: a saved style has no other copy.
+
+A v42 database ran the guarded `beforeOpen` recovery, including
+`_ensureDmPushTickets` for the development shapes of the push-ticket tables,
+on every open. An upgrading open skips `beforeOpen`, so the `from == 42` step
+runs that recovery itself before the table is added, and `beforeOpen` keeps
+running `_ensureDmPushTickets` on every open from v42 on.
+
+## Version 44: the own copy a queued DM still owes
+
+Version 44 adds nullable `outgoing_dms.unconfirmed_self_wrap_json` (#11524):
+the signed self-addressed gift wrap of an attempt that no relay accepted, kept
+until a relay refuses it for good. The retry sends that same event again
+instead of a new copy, as v34 does for the recipient's wrap. Existing rows keep
+NULL. The column is a `_migrateVersionedColumns` entry, so the upgrade, the
+guarded repair and the historical migration tests all add it or withhold it by
+version. The upgrade to v44 also runs the guarded repair, as every upgrade from
+v42 on now does: a v43 database ran it on every open, and an upgrade skips
+`beforeOpen`, so a v43 database that had lost a table would otherwise open its
+first v44 session without it.
+
+## Version 45: profile visits
+
+Version 45 adds `profile_visits`: when each account last visited other people's
+profiles, one row per account and person, so the profile card opened from the
+player can show what someone posted since. It is local only and never
+published. Rows expire after a year in the startup cleanup, stay across an
+account switch, and are deleted when the account leaves the device. Salvage
+drops the table beside `seen_videos`, which it is read with: the next visit
+writes the row again.

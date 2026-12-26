@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
@@ -41,7 +40,13 @@ class VideoEditorTimelineHeader extends StatelessWidget {
     // mapped onto it — so the header reflects the final video, not the
     // editing space. The timeline layout itself stays on the editor axis.
     final clips = context.select((ClipEditorBloc b) => b.state.clips);
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
 
     return Padding(
       padding: _padding,
@@ -251,16 +256,45 @@ class _TimeDisplay extends StatelessWidget {
     final total = TimeFormatter.formatCompactDuration(
       timelineMap.outputDuration,
     );
+    final text = '$total / $total';
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final last = _lastMeasure;
+    if (last != null &&
+        last.text == text &&
+        last.style == style &&
+        last.direction == direction &&
+        last.scaler == scaler) {
+      return last.width;
+    }
     final painter = TextPainter(
-      text: TextSpan(text: '$total / $total', style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
       maxLines: 1,
     )..layout();
     final width = painter.width;
     painter.dispose();
+    _lastMeasure = (
+      text: text,
+      style: style,
+      direction: direction,
+      scaler: scaler,
+      width: width,
+    );
     return width;
   }
+
+  /// The last [widthOf] result. The header rebuilds on every clip change
+  /// while a trim handle is dragged, and the text it measures rarely changes.
+  static ({
+    String text,
+    TextStyle style,
+    TextDirection direction,
+    TextScaler scaler,
+    double width,
+  })?
+  _lastMeasure;
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +307,7 @@ class _TimeDisplay extends StatelessWidget {
         final outputPosition = timelineMap.editorToOutput(position);
         final isOver =
             outputPosition.inMilliseconds >
-            VideoEditorConstants.maxDuration.inMilliseconds;
+            timelineMap.maxOutputDuration.inMilliseconds;
         final positionText = TextSpan(
           text: TimeFormatter.formatCompactDuration(outputPosition),
           style: isOver

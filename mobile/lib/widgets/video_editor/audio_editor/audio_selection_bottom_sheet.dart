@@ -20,7 +20,6 @@ import 'package:models/models.dart'
 import 'package:openvine/blocs/saved_sounds/saved_sounds_bloc.dart';
 import 'package:openvine/blocs/song_catalog/song_catalog_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/divine_sound_extensions.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
@@ -32,6 +31,7 @@ import 'package:openvine/models/sound_cover.dart';
 import 'package:openvine/observability/sound_picker_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/song_catalog_providers.dart';
@@ -69,6 +69,7 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
     this.localAudioImportService,
     this.pickAudioFile,
     this.videoSoundMatch,
+    this.enableLoopLength = false,
     @visibleForTesting this.audioService,
     @visibleForTesting this.telemetry,
     super.key,
@@ -84,14 +85,22 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
   /// The editor finds them as it opens, so they are usually there before the
   /// picker is; without a video, as in the camera, there is none.
   final VideoSoundMatchCubit? videoSoundMatch;
+
+  /// Whether the timing screen a picked song opens lets its loop be shorter
+  /// than the longest video. Only the editor does: the camera records its
+  /// takes against the whole sound.
+  final bool enableLoopLength;
   final AudioPlaybackService? audioService;
   final SoundPickerTelemetry? telemetry;
 
   /// Presents the picker as a full-height sheet, closed by dragging it down.
   /// It has no title row, so the lists get the room.
+  ///
+  /// [enableLoopLength] is passed on to the sheet.
   static Future<AudioEvent?> show(
     BuildContext context, {
     VideoSoundMatchCubit? videoSoundMatch,
+    bool enableLoopLength = false,
   }) {
     return VineBottomSheet.show<AudioEvent>(
       context: context,
@@ -111,6 +120,7 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
       buildScrollBody: (scrollController) => AudioSelectionBottomSheet(
         scrollController: scrollController,
         videoSoundMatch: videoSoundMatch,
+        enableLoopLength: enableLoopLength,
       ),
     );
   }
@@ -1000,9 +1010,10 @@ class _AudioSelectionBottomSheetState
       }
     }
 
+    // A 60s recording plays up to a minute of the sound.
+    final maxDuration = ref.read(clipManagerProvider).maxOutputDuration;
     if (sound.duration == null ||
-        sound.duration! >
-            (VideoEditorConstants.maxDuration.inMilliseconds / 1000.0)) {
+        sound.duration! > (maxDuration.inMilliseconds / 1000.0)) {
       final timingResult = await Navigator.of(context).push<AudioTimingResult>(
         PageRouteBuilder(
           settings: const RouteSettings(name: 'audio_timing'),
@@ -1013,6 +1024,8 @@ class _AudioSelectionBottomSheetState
           pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
             sound: sound,
             enableDeleteButton: false,
+            enableLoopLength: widget.enableLoopLength,
+            maxDuration: maxDuration,
           ),
         ),
       );
@@ -1481,6 +1494,11 @@ class _AudioSelectionBottomSheetState
           if (_isOfKind(sound) && !_cannotBeReused(sound, matchCovers)) sound,
       ];
       final matchedIds = {for (final sound in matched) sound.id};
+      // A match may be the library's copy of a sound For you lists as
+      // shipped, which is tied to it rather than sharing its id.
+      bool isMatched(AudioEvent sound) =>
+          matchedIds.contains(sound.id) ||
+          matchedIds.contains(sound.linkedEventId);
       return _SoundsContent(
         scrollController: listScrollController,
         selectionCardHeight: _selectionCardHeight,
@@ -1492,7 +1510,7 @@ class _AudioSelectionBottomSheetState
         sounds: [
           ...matched,
           for (final sound in _rankedForYou(followedPages, divineSounds))
-            if (!matchedIds.contains(sound.id)) sound,
+            if (!isMatched(sound)) sound,
         ],
         selectedSound: _selectedItem,
         audioService: _audioService,
@@ -2230,79 +2248,80 @@ class _SoundsContent extends ConsumerWidget {
     if (sounds.isEmpty && !loadsMore) {
       content = _LeadingAbove(leading: leading, child: emptyState);
     } else {
-      content = CustomScrollView(
-        controller: scrollController,
-        slivers: [
-          if (leading != null) SliverToBoxAdapter(child: leading),
-          SliverList.builder(
-            // While more can load, one row after the sounds asks for them. A
-            // list builds its rows only as they near the screen, so it asks
-            // once the list is scrolled to its end.
-            itemCount: sounds.length + (loadsMore ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index == sounds.length) {
-                return _LoadMoreRow(
-                  isLoading: paging!.isLoadingMore,
-                  loadedPages: paging.pages.length,
-                  onLoadMore: onLoadMore!,
+      content = _LoadsAhead(
+        paging: paging,
+        onLoadMore: loadsMore ? onLoadMore : null,
+        child: CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            if (leading != null) SliverToBoxAdapter(child: leading),
+            SliverList.builder(
+              // While more can load, one row after the sounds spins while the
+              // next page loads.
+              itemCount: sounds.length + (loadsMore ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == sounds.length) {
+                  return _LoadMoreRow(isLoading: paging!.isLoadingMore);
+                }
+                final audio = sounds[index];
+                final isUnavailable = unavailableSoundIds.contains(audio.id);
+                final isSelected =
+                    !isUnavailable && audio.id == selectedSound?.id;
+                // Use selectedSound for the selected entry so any duration
+                // backfilled after loading the preview shows up in the
+                // subtitle.
+                final displayAudio = isSelected
+                    ? selectedSound ?? audio
+                    : audio;
+                return _PrefetchedRow(
+                  sound: audio,
+                  audioService: audioService,
+                  child: isSelected
+                      ? StreamBuilder<bool>(
+                          stream: audioService.playingStream,
+                          initialData: audioService.isPlaying,
+                          builder: (context, snapshot) {
+                            return AudioListTile(
+                              audio: displayAudio,
+                              displayTitle: displayTitles[displayAudio.id],
+                              cover: _coverFor(displayAudio),
+                              kind: displayAudio.kindIn(library),
+                              isSelected: true,
+                              isPlaying: snapshot.data ?? false,
+                              videoCount: _videoCountFor(displayAudio),
+                              semanticIdentifier: SemanticIds.audioSoundTile(
+                                index,
+                              ),
+                              onTap: () => onSelect(displayAudio),
+                              onShowDetails: _hasDetailsPage(displayAudio)
+                                  ? () => onShowDetails(displayAudio)
+                                  : null,
+                            );
+                          },
+                        )
+                      : AudioListTile(
+                          audio: audio,
+                          displayTitle: displayTitles[audio.id],
+                          cover: _coverFor(audio),
+                          kind: audio.kindIn(library),
+                          isSelected: false,
+                          isUnavailable: isUnavailable,
+                          videoCount: _videoCountFor(audio),
+                          semanticIdentifier: SemanticIds.audioSoundTile(index),
+                          onTap: () => onSelect(audio),
+                          onShowDetails: _hasDetailsPage(audio)
+                              ? () => onShowDetails(audio)
+                              : null,
+                        ),
                 );
-              }
-              final audio = sounds[index];
-              final isUnavailable = unavailableSoundIds.contains(audio.id);
-              final isSelected =
-                  !isUnavailable && audio.id == selectedSound?.id;
-              // Use selectedSound for the selected entry so any duration
-              // backfilled after loading the preview shows up in the
-              // subtitle.
-              final displayAudio = isSelected ? selectedSound ?? audio : audio;
-              return _PrefetchedRow(
-                sound: audio,
-                audioService: audioService,
-                child: isSelected
-                    ? StreamBuilder<bool>(
-                        stream: audioService.playingStream,
-                        initialData: audioService.isPlaying,
-                        builder: (context, snapshot) {
-                          return AudioListTile(
-                            audio: displayAudio,
-                            displayTitle: displayTitles[displayAudio.id],
-                            cover: _coverFor(displayAudio),
-                            kind: displayAudio.kindIn(library),
-                            isSelected: true,
-                            isPlaying: snapshot.data ?? false,
-                            videoCount: _videoCountFor(displayAudio),
-                            semanticIdentifier: SemanticIds.audioSoundTile(
-                              index,
-                            ),
-                            onTap: () => onSelect(displayAudio),
-                            onShowDetails: _hasDetailsPage(displayAudio)
-                                ? () => onShowDetails(displayAudio)
-                                : null,
-                          );
-                        },
-                      )
-                    : AudioListTile(
-                        audio: audio,
-                        displayTitle: displayTitles[audio.id],
-                        cover: _coverFor(audio),
-                        kind: audio.kindIn(library),
-                        isSelected: false,
-                        isUnavailable: isUnavailable,
-                        videoCount: _videoCountFor(audio),
-                        semanticIdentifier: SemanticIds.audioSoundTile(index),
-                        onTap: () => onSelect(audio),
-                        onShowDetails: _hasDetailsPage(audio)
-                            ? () => onShowDetails(audio)
-                            : null,
-                      ),
-              );
-            },
-          ),
-          SliverToBoxAdapter(
-            child: _ListEndSpace(selectionCardHeight: selectionCardHeight),
-          ),
-          const SliverBottomSafeArea(),
-        ],
+              },
+            ),
+            SliverToBoxAdapter(
+              child: _ListEndSpace(selectionCardHeight: selectionCardHeight),
+            ),
+            const SliverBottomSafeArea(),
+          ],
+        ),
       );
     }
     return _SearchAnswerAnnouncer(
@@ -2424,50 +2443,18 @@ class _RenderHeightReporter extends RenderProxyBox {
   }
 }
 
-/// The row after a list's last sound while more can load. Built once the
-/// list nears its end, it asks for the next page, and again each time a page
-/// lands without pushing it out of reach; it spins while one loads.
-class _LoadMoreRow extends StatefulWidget {
-  const _LoadMoreRow({
-    required this.isLoading,
-    required this.loadedPages,
-    required this.onLoadMore,
-  });
+/// The row after a list's last sound while more can load, spinning while a
+/// page loads. [_LoadsAhead] asks for the pages.
+class _LoadMoreRow extends StatelessWidget {
+  const _LoadMoreRow({required this.isLoading});
 
   final bool isLoading;
-
-  /// How many pages the list has loaded.
-  final int loadedPages;
-
-  final VoidCallback onLoadMore;
-
-  @override
-  State<_LoadMoreRow> createState() => _LoadMoreRowState();
-}
-
-class _LoadMoreRowState extends State<_LoadMoreRow> {
-  @override
-  void initState() {
-    super.initState();
-    _ask();
-  }
-
-  @override
-  void didUpdateWidget(_LoadMoreRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // A page whose sounds were all left out adds no rows, so this row stays
-    // where it is, still in reach.
-    if (widget.loadedPages != oldWidget.loadedPages) _ask();
-  }
-
-  // Asked as the list builds, when a provider may not change yet.
-  void _ask() => scheduleMicrotask(widget.onLoadMore);
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 64,
-      child: widget.isLoading
+      child: isLoading
           ? Center(
               child: DivineCircularProgressIndicator(
                 color: context.vineColors.accentPositive,
@@ -2475,6 +2462,85 @@ class _LoadMoreRowState extends State<_LoadMoreRow> {
               ),
             )
           : null,
+    );
+  }
+}
+
+/// Asks for a list's next page through [onLoadMore] while less than
+/// [_screensAhead] screens of it are left below what shows, so the next
+/// sounds have landed before they are scrolled to.
+///
+/// It checks when the list first lays out, as it scrolls and grows, and after
+/// each page lands. So a first page that does not fill the screen, or leaves
+/// little to scroll, asks for the next one at once.
+class _LoadsAhead extends StatefulWidget {
+  const _LoadsAhead({
+    required this.paging,
+    required this.onLoadMore,
+    required this.child,
+  });
+
+  /// How far the list has loaded, or `null` for a list that shows all it
+  /// has.
+  final PagedSounds? paging;
+
+  /// Loads the next page, or `null` while the list has no more to load.
+  final VoidCallback? onLoadMore;
+
+  /// The list, a vertical scroll view.
+  final Widget child;
+
+  /// How far ahead of the screen the list loads, in screen heights. A fling
+  /// covers a screen in less time than a page takes to arrive.
+  static const _screensAhead = 2;
+
+  @override
+  State<_LoadsAhead> createState() => _LoadsAheadState();
+}
+
+class _LoadsAheadState extends State<_LoadsAhead> {
+  /// The list's scroll metrics as last laid out.
+  ScrollMetrics? _metrics;
+
+  @override
+  void didUpdateWidget(_LoadsAhead oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A page whose sounds were all left out leaves the list as long as it
+    // was, and so can another list taking its place, a search's answer in
+    // place of a tab's sounds: no new metrics arrive to ask for the next
+    // page. Checked after the frame's own metrics notification, which a
+    // list that changed length sends first.
+    if (widget.paging != oldWidget.paging ||
+        widget.onLoadMore != oldWidget.onLoadMore) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => scheduleMicrotask(_loadIfNearEnd),
+      );
+    }
+  }
+
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth == 0) {
+      _metrics = notification.metrics;
+      _loadIfNearEnd();
+    }
+    return false;
+  }
+
+  void _loadIfNearEnd() {
+    final metrics = _metrics;
+    final onLoadMore = widget.onLoadMore;
+    if (!mounted || metrics == null || onLoadMore == null) return;
+    if (metrics.extentAfter <
+        metrics.viewportDimension * _LoadsAhead._screensAhead) {
+      onLoadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetrics,
+      child: widget.child,
     );
   }
 }

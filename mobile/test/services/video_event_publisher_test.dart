@@ -97,6 +97,7 @@ void main() {
         authService: authService,
         videoEventService: videoEventService,
         audioReuseConsentChecker: (_) async => true,
+        appVersion: '1.0.45',
       );
 
       when(() => nostrClient.isInitialized).thenReturn(true);
@@ -135,7 +136,7 @@ void main() {
       );
     }
 
-    void stubSignAndPublish() {
+    void stubSignAndPublish({String signedAuthor = testPubkey}) {
       late Event publishedEvent;
 
       when(
@@ -147,8 +148,8 @@ void main() {
       ).thenAnswer((invocation) async {
         capturedTags = invocation.namedArguments[#tags] as List<List<String>>;
         return publishedEvent = Event(
-          testPubkey,
-          NIP71VideoKinds.getPreferredAddressableKind(),
+          signedAuthor,
+          invocation.namedArguments[#kind] as int,
           capturedTags,
           'test content',
         );
@@ -168,6 +169,85 @@ void main() {
         ),
       );
     }
+
+    test('signs a recap as a normal video with the full duration', () async {
+      stubSignAndPublish();
+      Event? published;
+      final fullLength = createUpload().copyWith(
+        hashtags: const ['yearinreview'],
+        videoDuration: const Duration(seconds: 73),
+      );
+
+      final result = await publisher.publishVideoEvent(
+        allowVideoReuse: false,
+        upload: fullLength,
+        videoKind: NIP71VideoKinds.addressableNormalVideo,
+        onPublishedEvent: (event) => published = event,
+      );
+
+      expect(result, isTrue);
+      expect(published?.kind, 34235);
+      expect(published?.tags, contains(equals(['t', 'yearinreview'])));
+      expect(published?.tags, contains(equals(['duration', '73'])));
+    });
+
+    group('normal video owner checks', () {
+      test(
+        'reports a typed failure before signing under another account',
+        () async {
+          when(() => authService.currentPublicKeyHex).thenReturn(mentionPubkey);
+
+          await expectLater(
+            publisher.publishVideoEvent(
+              allowVideoReuse: false,
+              upload: createUpload(),
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+            ),
+            throwsA(isA<VideoPublishIdentityException>()),
+          );
+        },
+      );
+
+      test(
+        'reports a typed failure when the owner signs out during preparation',
+        () async {
+          var authChecks = 0;
+          when(() => authService.isAuthenticated)
+              .thenAnswer((_) => authChecks++ == 0);
+
+          await expectLater(
+            publisher.publishVideoEvent(
+              allowVideoReuse: false,
+              upload: createUpload(),
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+            ),
+            throwsA(isA<VideoPublishIdentityException>()),
+          );
+        },
+      );
+
+      test(
+        'reports a typed failure when the signer changes the author',
+        () async {
+          stubSignAndPublish(signedAuthor: mentionPubkey);
+
+          await expectLater(
+            publisher.publishVideoEvent(
+              allowVideoReuse: false,
+              upload: createUpload(),
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+            ),
+            throwsA(isA<VideoPublishIdentityException>()),
+          );
+          verifyNever(
+            () => nostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          );
+        },
+      );
+    });
 
     test('publishVideoEvent passes generic mention p-tags through', () async {
       stubSignAndPublish();
@@ -208,6 +288,24 @@ void main() {
       final imetaText = imeta.join(' ');
       expect(imetaText, contains('https://media.divine.video/fa4a90a3.mp4'));
       expect(imetaText, isNot(contains('stream.divine.video')));
+    });
+
+    test('publishVideoEvent names the app version in a video that has no '
+        'proof', () async {
+      stubSignAndPublish();
+      final upload = createUpload();
+      expect(upload.hasProofMode, isFalse);
+
+      expect(
+        await publisher.publishVideoEvent(
+          upload: upload,
+          allowVideoReuse: true,
+        ),
+        isTrue,
+      );
+      expect(capturedTags.where((tag) => tag.first == 'version'), [
+        ['version', '1.0.45'],
+      ]);
     });
 
     test('publishVideoEvent writes an explicit false reuse marker', () async {

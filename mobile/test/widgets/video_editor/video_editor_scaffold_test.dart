@@ -9,9 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -19,15 +23,18 @@ import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubi
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/repositories/filter_favorites_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_censor_tools.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_bottom_bar.dart';
@@ -117,6 +124,7 @@ void main() {
       ClipEditorBloc? clipBlocOverride,
       ProImageEditorState? editorOverride,
       VideoEditorEffectsCubit? effectsCubit,
+      VideoEditorDrawBloc? drawBloc,
       LoopSuggestionCubit? loopSuggestionCubit,
       ValueNotifier<double>? maskPanelHeight,
       ThemeData? theme,
@@ -129,10 +137,6 @@ void main() {
       return ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          if (largeScreenLayout)
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
         ],
         child: VideoEditorScope(
           editorKey: editorKey,
@@ -155,6 +159,7 @@ void main() {
           fromLibrary: false,
           child: MultiBlocProvider(
             providers: [
+              BlocProvider(create: (_) => AnimatedStickersCubit()),
               BlocProvider<VideoEditorMainBloc>.value(
                 value: mainBlocOverride ?? mainBloc,
               ),
@@ -165,6 +170,11 @@ void main() {
                 value: clipBlocOverride ?? clipBloc,
               ),
               BlocProvider<VideoEditorFilterBloc>.value(value: filterBloc),
+              BlocProvider(
+                create: (_) => FilterFavoritesCubit(
+                  repository: FilterFavoritesRepository(prefs),
+                ),
+              ),
               BlocProvider<LayerTrackingCubit>(
                 create: (_) => LayerTrackingCubit(),
               ),
@@ -179,10 +189,18 @@ void main() {
                   create: (_) =>
                       LoopSuggestionCubit(repository: noMatchLoopRepository()),
                 ),
-              if (effectsCubit != null)
+              if (drawBloc != null)
+                BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
+              if (effectsCubit != null) ...[
                 BlocProvider<VideoEditorEffectsCubit>.value(
                   value: effectsCubit,
                 ),
+                BlocProvider(
+                  create: (_) => EffectShortcutsCubit(
+                    repository: EffectShortcutsRepository(prefs),
+                  ),
+                ),
+              ],
             ],
             child: MaterialApp(
               theme: theme,
@@ -414,20 +432,6 @@ void main() {
         expect(timeline(tester).bottom, equals(834));
       });
 
-      testWidgets('keeps the timeline below the preview with the flag off', (
-        tester,
-      ) async {
-        setWindow(tester, const Size(1194, 834));
-        await tester.pumpWidget(
-          buildWidget(isLoading: true, clipBlocOverride: clipBlocWithClip()),
-        );
-
-        expect(
-          timeline(tester).top,
-          greaterThanOrEqualTo(preview(tester).bottom),
-        );
-      });
-
       testWidgets('ends the editor at a status bar column', (tester) async {
         setWindow(tester, const Size(951, 669), right: 84);
         await tester.pumpWidget(
@@ -631,6 +635,111 @@ void main() {
       );
     });
 
+    group('draw bar', () {
+      for (final (censor, height) in [
+        (false, VideoEditorConstants.bottomBarHeight),
+        (true, VideoEditorDrawCensorTools.height),
+      ]) {
+        testWidgets(
+          'is as tall as the ${censor ? 'censor' : 'drawing'} tools',
+          (tester) async {
+            // Created inside the test, as in the voice-over test above.
+            final mainBloc = VideoEditorMainBloc();
+            addTearDown(mainBloc.close);
+            final drawBloc = VideoEditorDrawBloc();
+            addTearDown(drawBloc.close);
+            await tester.pumpWidget(
+              buildWidget(
+                isLoading: true,
+                mainBlocOverride: mainBloc,
+                drawBloc: drawBloc,
+              ),
+            );
+
+            drawBloc.add(VideoEditorDrawOpened(censor: censor));
+            mainBloc.add(const VideoEditorMainOpenSubEditor(.draw));
+            // The loading scaffold spins forever, so settle the switch by
+            // hand.
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+
+            expect(
+              tester.getSize(find.byType(VideoEditorDrawBottomBar)).height,
+              moreOrLessEquals(height),
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    });
+
+    group('captions editor', () {
+      // The loading scaffold spins forever, so settle the switch by hand.
+      Future<void> settleSwitch(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      testWidgets('keeps the preview clear of its panel and takes the '
+          'timeline away', (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // Created inside the test, as in the voice-over test above.
+        final mainBloc = VideoEditorMainBloc();
+        addTearDown(mainBloc.close);
+        await tester.pumpWidget(
+          buildWidget(
+            isLoading: true,
+            mainBlocOverride: mainBloc,
+            clipBlocOverride: clipBlocWithClip(),
+          ),
+        );
+        final preview = find.byType(BrandedLoadingScaffold);
+        final before = tester.getRect(preview);
+
+        mainBloc.add(const VideoEditorMainOpenSubEditor(.captions));
+        await settleSwitch(tester);
+
+        final panelHeight = captionsEditorPanelHeight(tester.element(preview));
+        expect(
+          tester.getRect(preview).bottom,
+          moreOrLessEquals(844 - panelHeight),
+        );
+        expect(find.text(l10n.videoActionEdit).hitTestable(), findsNothing);
+
+        mainBloc.add(const VideoEditorMainSubEditorClosed());
+        await settleSwitch(tester);
+
+        expect(tester.getRect(preview), before);
+      });
+
+      testWidgets('leaves its panel the timeline side in a wide window', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1194, 834);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final mainBloc = VideoEditorMainBloc();
+        addTearDown(mainBloc.close);
+        await tester.pumpWidget(
+          buildWidget(
+            isLoading: true,
+            mainBlocOverride: mainBloc,
+            clipBlocOverride: clipBlocWithClip(),
+            largeScreenLayout: true,
+          ),
+        );
+        final preview = find.byType(BrandedLoadingScaffold);
+        final before = tester.getRect(preview);
+
+        mainBloc.add(const VideoEditorMainOpenSubEditor(.captions));
+        await settleSwitch(tester);
+
+        expect(tester.getRect(preview), before);
+      });
+    });
+
     group('filter bar', () {
       testWidgets(
         'reaches the bottom of the screen under the navigation bar, and keeps '
@@ -679,6 +788,157 @@ void main() {
             tester.getRect(find.byType(BrandedLoadingScaffold)),
             canvas,
           );
+        },
+      );
+
+      testWidgets(
+        'keeps the preview from making room for the keyboard a second time, '
+        'which left the filter preview no height at all',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetViewInsets);
+          final mainBloc = VideoEditorMainBloc();
+          addTearDown(mainBloc.close);
+          await tester.pumpWidget(
+            buildWidget(isLoading: true, mainBlocOverride: mainBloc),
+          );
+          await tester.pump();
+          double previewKeyboardInset() => MediaQuery.viewInsetsOf(
+            tester.element(find.byType(BrandedLoadingScaffold)),
+          ).bottom;
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          await tester.pump();
+          // Without a tool bar, the keyboard is the canvas's to answer.
+          expect(previewKeyboardInset(), 300);
+
+          mainBloc.add(
+            const VideoEditorMainOpenSubEditor(SubEditorType.filter),
+          );
+          // The loading scaffold spins forever, so settle by hand.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          expect(previewKeyboardInset(), 0);
+        },
+      );
+
+      testWidgets(
+        'rides above the keyboard its search field raises and sinks with it, '
+        'but stays down for a keyboard raised elsewhere',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          tester.view.padding = const FakeViewPadding(bottom: 34);
+          tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+          addTearDown(tester.view.resetPadding);
+          addTearDown(tester.view.resetViewPadding);
+          addTearDown(tester.view.resetViewInsets);
+          final mainBloc = VideoEditorMainBloc();
+          addTearDown(mainBloc.close);
+          await tester.pumpWidget(
+            buildWidget(isLoading: true, mainBlocOverride: mainBloc),
+          );
+          await tester.pump();
+          mainBloc.add(
+            const VideoEditorMainOpenSubEditor(SubEditorType.filter),
+          );
+          // The loading scaffold spins forever, so settle by hand.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final bar = find.byType(VideoEditorFilterBottomBar);
+          final barHeight = VideoEditorFilterBottomBar.heightOf(
+            tester.element(bar),
+          );
+          final screenHeight =
+              tester.view.physicalSize.height / tester.view.devicePixelRatio;
+          Future<void> raiseKeyboard(double height) async {
+            tester.view.viewInsets = FakeViewPadding(bottom: height);
+            await tester.pump();
+          }
+
+          // A keyboard raised elsewhere, as by a sheet over the editor.
+          await raiseKeyboard(300);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 34));
+          await raiseKeyboard(0);
+
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIconButton &&
+                  widget.semanticLabel == l10n.videoEditorFilterSearchHint,
+            ),
+          );
+          await tester.pump();
+          await raiseKeyboard(300);
+
+          final field = find.byType(DivineSearchBar);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 300));
+          expect(tester.getRect(bar).bottom, screenHeight);
+          expect(
+            tester.getRect(field).bottom,
+            lessThanOrEqualTo(screenHeight - 300),
+          );
+
+          // The field lets go while the keyboard is still on its way down.
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump();
+          await raiseKeyboard(150);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 150));
+
+          await raiseKeyboard(0);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 34));
+        },
+      );
+
+      testWidgets(
+        'tells the bar the whole keyboard height when a short window cannot '
+        'lift it that far, so its grid can scroll clear of the keyboard',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetViewInsets);
+          final mainBloc = VideoEditorMainBloc();
+          addTearDown(mainBloc.close);
+          await tester.pumpWidget(
+            buildWidget(isLoading: true, mainBlocOverride: mainBloc),
+          );
+          await tester.pump();
+          mainBloc.add(
+            const VideoEditorMainOpenSubEditor(SubEditorType.filter),
+          );
+          // The loading scaffold spins forever, so settle by hand.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final bar = find.byType(VideoEditorFilterBottomBar);
+          final barHeight = VideoEditorFilterBottomBar.heightOf(
+            tester.element(bar),
+          );
+          final screenHeight =
+              tester.view.physicalSize.height / tester.view.devicePixelRatio;
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIconButton &&
+                  widget.semanticLabel == l10n.videoEditorFilterSearchHint,
+            ),
+          );
+          await tester.pump();
+          // Taller than the room left above the bar.
+          final keyboardHeight = screenHeight - barHeight + 100;
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboardHeight);
+          await tester.pump();
+
+          expect(tester.getSize(bar).height, moreOrLessEquals(screenHeight));
+          expect(
+            MediaQuery.viewPaddingOf(
+              tester.element(find.byType(DivineSearchBar)),
+            ).bottom,
+            moreOrLessEquals(keyboardHeight),
+          );
+          expect(tester.takeException(), isNull);
         },
       );
     });
@@ -840,6 +1100,8 @@ void main() {
         final clipBloc = _MockClipEditorBloc();
         final mockEditor = _MockProImageEditorState();
         final mockStateManager = _MockStateManager();
+        when(() => mockStateManager.activeFilters).thenReturn(const []);
+        when(() => mockStateManager.activeTuneAdjustments).thenReturn(const []);
         final audioEvent = AudioEvent(
           id: 'audio-1',
           pubkey: '',
@@ -863,8 +1125,27 @@ void main() {
           Stream<ClipEditorState>.fromIterable([successState]),
           initialState: const ClipEditorState(),
         );
+        // The captions editor is open and previews captions that are not in
+        // the history.
+        final title = TextLayer(id: 'title', text: 'My title');
+        var onCanvas = <Layer>[
+          title,
+          TextLayer(
+            text: 'Not confirmed',
+            meta: const {VideoEditorConstants.captionCueMetaKey: true},
+          ),
+        ];
+        List<Layer>? saved;
         when(() => mockEditor.stateManager).thenReturn(mockStateManager);
-        when(() => mockEditor.activeLayers).thenReturn(const []);
+        when(() => mockEditor.activeLayers).thenAnswer((_) => onCanvas);
+        when(() => mockStateManager.historyPointer).thenReturn(0);
+        when(() => mockStateManager.stateHistory).thenReturn([
+          EditorStateHistory(layers: [title]),
+        ]);
+        when(() => mockStateManager.activeLayers = any()).thenAnswer(
+          (invocation) =>
+              onCanvas = invocation.positionalArguments.single as List<Layer>,
+        );
         when(() => mockStateManager.activeMeta).thenReturn({
           VideoEditorConstants.timelineMarkersStateHistoryKey: [1250],
         });
@@ -880,7 +1161,7 @@ void main() {
             heroScreenshotRequired: any(named: 'heroScreenshotRequired'),
             blockCaptureScreenshot: any(named: 'blockCaptureScreenshot'),
           ),
-        ).thenAnswer((_) {});
+        ).thenAnswer((_) => saved = onCanvas);
 
         await tester.pumpWidget(
           buildWidget(
@@ -891,6 +1172,8 @@ void main() {
         );
         await tester.pump();
 
+        expect(saved, [title]);
+        expect(onCanvas, hasLength(2), reason: 'the preview is back');
         final captured =
             verify(
                   () => mockEditor.addHistory(meta: captureAny(named: 'meta')),
@@ -1062,6 +1345,8 @@ void main() {
         final clipBloc = _MockClipEditorBloc();
         final mockEditor = _MockProImageEditorState();
         final mockStateManager = _MockStateManager();
+        when(() => mockStateManager.activeFilters).thenReturn(const []);
+        when(() => mockStateManager.activeTuneAdjustments).thenReturn(const []);
         final discardedState = ClipEditorState(
           lastAudioExtraction: ClipAudioExtractionDiscarded(),
         );
@@ -1247,6 +1532,8 @@ void main() {
         final clipBloc = _MockClipEditorBloc();
         final mockEditor = _MockProImageEditorState();
         final mockStateManager = _MockStateManager();
+        when(() => mockStateManager.activeFilters).thenReturn(const []);
+        when(() => mockStateManager.activeTuneAdjustments).thenReturn(const []);
         // 4 s then 3 s; the 3 s tail is detached and its slot closed, so
         // the timeline is 4 s long afterwards.
         final head = DivineVideoClip(

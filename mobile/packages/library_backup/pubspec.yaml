@@ -1,0 +1,20 @@
+name: library_backup
+description: >
+  Encrypted, streaming archive format for backing up a clip library and its
+  drafts to one file and restoring it on another device.
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  async: ^2.13.0
+  crypto: ^3.0.7
+  cryptography: ^2.7.0
+  meta: ^1.16.0
+
+dev_dependencies:
+  test: ^1.26.3
+  very_good_analysis: ^10.2.0

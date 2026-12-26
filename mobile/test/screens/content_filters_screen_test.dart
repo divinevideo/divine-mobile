@@ -3,6 +3,7 @@
 // ABOUTME: persists the preference through ContentFilterService, and that a
 // ABOUTME: failed load or save is observed instead of escaping unhandled.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,11 +12,15 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 
+import '../helpers/go_router.dart';
 import '../helpers/scroll.dart';
 import '../helpers/test_provider_overrides.dart';
 
@@ -43,6 +48,14 @@ class _RecordingCrashReporter implements CrashReporter {
   }
 }
 
+/// The button for one choice in a category's row, found by its icon.
+Finder _choice(Finder row, DivineIconName icon) => find.descendant(
+  of: row,
+  matching: find.byWidgetPredicate(
+    (widget) => widget is DivineIcon && widget.icon == icon,
+  ),
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(ContentLabel.nudity);
@@ -65,12 +78,14 @@ void main() {
       ).thenAnswer((_) async {});
       when(ageService.initialize).thenAnswer((_) async {});
       when(() => ageService.isAdultContentVerified).thenReturn(false);
+      when(() => ageService.isMatureContentVerified).thenReturn(false);
     });
 
-    Widget buildSubject() => testMaterialApp(
+    Widget buildSubject({bool isProtectedMinor = false}) => testMaterialApp(
       additionalOverrides: [
         contentFilterServiceProvider.overrideWithValue(filterService),
         ageVerificationServiceProvider.overrideWithValue(ageService),
+        isProtectedMinorProvider.overrideWithValue(isProtectedMinor),
       ],
       home: const ContentFiltersScreen(),
     );
@@ -83,10 +98,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = l10nOf(tester);
-      expect(find.text(l10n.contentFiltersAdultContent), findsOneWidget);
-      expect(find.text(l10n.contentFiltersViolenceGore), findsNothing);
-      expect(find.text(l10n.contentFiltersSubstances), findsOneWidget);
-      expect(find.text(l10n.contentFiltersOther), findsOneWidget);
+      expect(_sectionHeader(l10n.contentFiltersAdultContent), findsOneWidget);
+      expect(_sectionHeader(l10n.contentFiltersViolenceGore), findsNothing);
+      expect(_sectionHeader(l10n.contentFiltersSubstances), findsOneWidget);
+      // The list is lazy and the last group starts below the fold.
+      await tester.scrollUntilVisible(
+        _sectionHeader(l10n.contentFiltersOther),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(_sectionHeader(l10n.contentFiltersOther), findsOneWidget);
     });
 
     testWidgets('hides categories that are always filtered out', (
@@ -122,10 +143,10 @@ void main() {
       await tester.scrollUntilVisible(find.text(l10n.contentLabelGambling), 80);
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.contentFiltersOther), findsOneWidget);
+      expect(_sectionHeader(l10n.contentFiltersOther), findsOneWidget);
       expect(find.text(l10n.contentLabelGambling), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text(l10n.contentFiltersOther)).dy,
+        tester.getTopLeft(_sectionHeader(l10n.contentFiltersOther)).dy,
         lessThan(tester.getTopLeft(find.text(l10n.contentLabelGambling)).dy),
       );
     });
@@ -135,9 +156,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text(l10nOf(tester).contentFiltersAgeGateMessage),
+        find.text(l10nOf(tester).contentFiltersAgeGateTitle),
         findsOneWidget,
       );
+    });
+
+    testWidgets('shows the filter key instead of asking a protected minor to '
+        'confirm their age', (tester) async {
+      await tester.pumpWidget(buildSubject(isProtectedMinor: true));
+      await tester.pumpAndSettle();
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.contentFiltersAgeGateTitle), findsNothing);
+      expect(find.text(l10n.contentFiltersShowDescription), findsOneWidget);
+      final row = find.byKey(
+        ValueKey('content-filter-${ContentLabel.nudity.value}'),
+      );
+      await scrollUntilTappable(tester, row, 80);
+      expect(_choice(row, DivineIconName.eye), findsNothing);
     });
 
     testWidgets(
@@ -159,22 +195,19 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        Future<void> tapShowFor(ContentLabel label) async {
+        Future<void> tapControlOf(ContentLabel label) async {
           final row = find.byKey(ValueKey('content-filter-${label.value}'));
-          final showButton = find.descendant(
-            of: row,
-            matching: find.text(l10nOf(tester).contentFiltersShow),
-          );
           await scrollUntilTappable(tester, row, 80);
-          await tester.tap(showButton);
+          expect(_choice(row, DivineIconName.eye), findsNothing);
+          await tester.tapAt(tester.getTopRight(row) + const Offset(-40, 30));
           await tester.pump();
         }
 
-        await tapShowFor(ContentLabel.alcohol);
-        await tapShowFor(ContentLabel.tobacco);
-        await tapShowFor(ContentLabel.drugs);
-        await tapShowFor(ContentLabel.profanity);
-        await tapShowFor(ContentLabel.gambling);
+        await tapControlOf(ContentLabel.alcohol);
+        await tapControlOf(ContentLabel.tobacco);
+        await tapControlOf(ContentLabel.drugs);
+        await tapControlOf(ContentLabel.profanity);
+        await tapControlOf(ContentLabel.gambling);
 
         verifyNever(() => filterService.setPreference(any(), any()));
       },
@@ -182,25 +215,84 @@ void main() {
 
     testWidgets('hides the age-gate banner when verified', (tester) async {
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
       expect(
-        find.text(l10nOf(tester).contentFiltersAgeGateMessage),
+        find.text(l10nOf(tester).contentFiltersAgeGateTitle),
         findsNothing,
       );
+    });
+
+    group('on an Apple storefront', () {
+      setUp(() => debugUsesWebOnlyNsfwControlsOverride = true);
+      tearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+
+      testWidgets('explains the age gate without promising NSFW settings', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        final l10n = l10nOf(tester);
+        expect(
+          find.text(l10n.contentFiltersAgeGateTitle),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.contentFiltersWebManagedNsfwMessage),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('lets an adult confirmed in the app change alcohol', (
+        tester,
+      ) async {
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        final l10n = l10nOf(tester);
+        expect(
+          find.text(l10n.contentFiltersAgeGateTitle),
+          findsNothing,
+        );
+        final row = find.byKey(
+          ValueKey('content-filter-${ContentLabel.alcohol.value}'),
+        );
+        await scrollUntilTappable(tester, row, 80);
+        await tester.tap(
+          _choice(row, DivineIconName.warning),
+        );
+        await tester.pump();
+
+        verify(
+          () => filterService.setPreference(
+            ContentLabel.alcohol,
+            ContentFilterPreference.warn,
+          ),
+        ).called(1);
+      });
     });
 
     testWidgets('tapping a segment persists the preference via the service', (
       tester,
     ) async {
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(l10nOf(tester).contentFiltersWarn).first);
+      await tester.tap(
+        _choice(
+          find.byKey(const ValueKey('content-filter-nudity')),
+          DivineIconName.warning,
+        ),
+      );
       await tester.pump();
 
       verify(
@@ -210,16 +302,14 @@ void main() {
 
     testWidgets('adult can choose the drug-use preference', (tester) async {
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
       final row = find.byKey(const ValueKey('content-filter-drugs'));
       await scrollUntilTappable(tester, row, 80);
       await tester.tap(
-        find.descendant(
-          of: row,
-          matching: find.text(l10nOf(tester).contentFiltersWarn),
-        ),
+        _choice(row, DivineIconName.warning),
       );
       await tester.pump();
 
@@ -231,21 +321,56 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('announces each filter segment as a selectable button', (
+    testWidgets('lets anyone choose the Sensitive Content preference', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(const ValueKey('content-filter-content-warning'));
+      await scrollUntilTappable(tester, row, 80);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(l10nOf(tester).contentLabelSensitiveContent),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        _choice(row, DivineIconName.eyeSlash),
+      );
+      await tester.pump();
+
+      verify(
+        () => filterService.setPreference(
+          ContentLabel.other,
+          ContentFilterPreference.hide,
+        ),
+      ).called(1);
+    });
+
+    testWidgets('announces each choice as a selectable button', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
       final l10n = l10nOf(tester);
+      final row = find.byKey(const ValueKey('content-filter-nudity'));
       expect(
-        tester.getSemantics(find.text(l10n.contentFiltersShow).first),
+        find.descendant(
+          of: row,
+          matching: find.bySemanticsLabel(l10n.contentLabelNudity),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(_choice(row, DivineIconName.eye)),
         isSemantics(
-          // The label rides up from the child Text rather than being repeated
-          // in `label:`, so it cannot drift from the rendered string.
           label: l10n.contentFiltersShow,
           isButton: true,
           isSelected: true,
@@ -257,19 +382,66 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('announces a locked segment as disabled', (tester) async {
+    testWidgets('announces a locked filter as disabled with its value', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
-      when(() => ageService.isAdultContentVerified).thenReturn(false);
+      when(
+        () => filterService.getPreference(ContentLabel.nudity),
+      ).thenReturn(ContentFilterPreference.hide);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
       final l10n = l10nOf(tester);
       expect(
-        tester.getSemantics(find.text(l10n.contentFiltersWarn).first),
-        isSemantics(hasEnabledState: true, isEnabled: false),
+        tester.getSemantics(find.text(l10n.contentLabelNudity)),
+        isSemantics(
+          label: '${l10n.contentLabelNudity}\n${l10n.contentFiltersFilterOut}',
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
       );
       handle.dispose();
+    });
+
+    testWidgets('unlocks the filters after the age is confirmed elsewhere', (
+      tester,
+    ) async {
+      final router = MockGoRouter();
+      when(() => router.push<Object?>(any())).thenAnswer((_) async {
+        when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
+        return null;
+      });
+      await tester.pumpWidget(
+        MockGoRouterProvider(goRouter: router, child: buildSubject()),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = l10nOf(tester);
+      await tester.tap(
+        find.text(
+          l10n.contentFiltersAgeGateOpenSettings(
+            l10n.settingsContentSafetyTitle,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verify(
+        () => router.push<Object?>(
+          SettingsSearchItem.safetySettingsAgeConfirmation.location,
+        ),
+      ).called(1);
+      expect(find.text(l10n.contentFiltersAgeGateTitle), findsNothing);
+      expect(
+        _choice(
+          find.byKey(const ValueKey('content-filter-nudity')),
+          DivineIconName.eye,
+        ),
+        findsOneWidget,
+      );
     });
 
     group('async failures', () {
@@ -312,6 +484,7 @@ void main() {
         tester,
       ) async {
         when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
         when(
           () => filterService.setPreference(any(), any()),
         ).thenAnswer((_) => Future<void>.error(StateError('save invariant')));
@@ -319,7 +492,12 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text(l10nOf(tester).contentFiltersWarn).first);
+        await tester.tap(
+          _choice(
+            find.byKey(const ValueKey('content-filter-nudity')),
+            DivineIconName.warning,
+          ),
+        );
         await tester.pump();
 
         expect(tester.takeException(), isNull);
@@ -336,3 +514,6 @@ void main() {
     });
   });
 }
+
+Finder _sectionHeader(String title) =>
+    find.widgetWithText(DivineSectionHeader, title);

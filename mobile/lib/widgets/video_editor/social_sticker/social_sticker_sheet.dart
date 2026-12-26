@@ -194,6 +194,12 @@ class _Options extends StatelessWidget {
           SocialStickerKind.playlist => [
             if (pointsToList) const SocialStickerPlaylistTitleField(),
           ],
+          // The challenge is the one the video is recorded for.
+          SocialStickerKind.challenge => [
+            StickerSheetNote(
+              text: context.l10n.videoEditorSocialStickerChallengeNote,
+            ),
+          ],
           SocialStickerKind.soundCredit => const [
             SocialStickerSoundChoice(),
             SocialStickerSoundDesignPicker(),

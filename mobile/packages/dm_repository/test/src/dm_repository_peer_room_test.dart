@@ -1159,6 +1159,7 @@ void main() {
             targetRelays: any(named: 'targetRelays'),
             timeout: any(named: 'timeout'),
             diagnosticTag: any(named: 'diagnosticTag'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((invocation) async {
           if (confirms++ == 0) await onRecipientWrap?.call();
@@ -1176,6 +1177,7 @@ void main() {
           () => nostrClient.publishEvent(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer(
           (invocation) async => PublishSuccess(
@@ -1261,6 +1263,7 @@ void main() {
               targetRelays: any(named: 'targetRelays'),
               timeout: any(named: 'timeout'),
               diagnosticTag: any(named: 'diagnosticTag'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
           expect(await conversations(), isEmpty);
@@ -1605,6 +1608,7 @@ void main() {
                 targetRelays: any(named: 'targetRelays'),
                 timeout: any(named: 'timeout'),
                 diagnosticTag: any(named: 'diagnosticTag'),
+                canPublish: any(named: 'canPublish'),
               ),
             );
             expect(await conversations(), isEmpty);
@@ -1636,6 +1640,7 @@ void main() {
               targetRelays: any(named: 'targetRelays'),
               timeout: any(named: 'timeout'),
               diagnosticTag: any(named: 'diagnosticTag'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
           expect(await conversations(), isEmpty);

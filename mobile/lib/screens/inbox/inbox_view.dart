@@ -14,9 +14,11 @@ import 'package:models/models.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation_list/conversation_list_bloc.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/unread_count/dm_unread_count_cubit.dart';
 import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -29,6 +31,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
+import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/message_requests_banner.dart';
 import 'package:openvine/screens/inbox/messages/messages_home_page.dart';
 import 'package:openvine/screens/inbox/new_message_sheet.dart';
@@ -42,12 +45,16 @@ import 'package:openvine/screens/inbox/widgets/inbox_fab.dart';
 import 'package:openvine/screens/inbox/widgets/inbox_filter_chips.dart';
 import 'package:openvine/screens/inbox/widgets/inbox_segmented_toggle.dart';
 import 'package:openvine/screens/inbox/widgets/restore_paused_banner.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Main inbox view containing the Messages/Notifications segmented toggle
 /// and the corresponding content for each tab.
+///
+/// The desktop layout shows Messages alone, with no toggle: its rail opens
+/// the notifications on a page of their own.
 class InboxView extends ConsumerStatefulWidget {
   const InboxView({
     this.initialMessages = false,
@@ -87,6 +94,9 @@ class _InboxViewState extends ConsumerState<InboxView>
   String? _activePubkey;
   bool _pubkeyObserved = false;
 
+  /// Whether Messages is the whole inbox, as on the desktop layout.
+  bool _messagesOnly = false;
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +110,14 @@ class _InboxViewState extends ConsumerState<InboxView>
       // Notifications is the default tab (value 0); Messages is value 1.
       value: widget.initialMessages ? 1 : 0,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messagesOnly = DesktopLayoutScope.isActiveOf(context);
+    // Messages stays selected when the window narrows and the toggle returns.
+    if (_messagesOnly) _showWithoutTransition(InboxTab.messages);
   }
 
   @override
@@ -133,6 +151,12 @@ class _InboxViewState extends ConsumerState<InboxView>
     }
   }
 
+  void _showWithoutTransition(InboxTab tab) {
+    _selectedTab = tab;
+    _messagesActivated = tab == InboxTab.messages;
+    _transitionController.value = _messagesActivated ? 1 : 0;
+  }
+
   /// Resets the tab state to its defaults when the signed-in identity changes,
   /// so a new account opens on Notifications and re-arms lazy Messages UI.
   void _syncToIdentity(String? currentPubkey) {
@@ -143,9 +167,9 @@ class _InboxViewState extends ConsumerState<InboxView>
     }
     if (currentPubkey == _activePubkey) return;
     _activePubkey = currentPubkey;
-    _selectedTab = InboxTab.notifications;
-    _messagesActivated = false;
-    _transitionController.value = 0;
+    _showWithoutTransition(
+      _messagesOnly ? InboxTab.messages : InboxTab.notifications,
+    );
   }
 
   @override
@@ -170,13 +194,15 @@ class _InboxViewState extends ConsumerState<InboxView>
         child: Column(
           children: [
             // Segmented toggle (Messages / Notifications)
-            InboxSegmentedToggle(
-              selected: _selectedTab,
-              onChanged: _onTabSelected,
-              notificationCount: notificationCount,
-              messageCount: messageCount,
-            ),
-            // Content area with rounded top corners. Both tabs stay mounted
+            if (!_messagesOnly)
+              InboxSegmentedToggle(
+                selected: _selectedTab,
+                onChanged: _onTabSelected,
+                notificationCount: notificationCount,
+                messageCount: messageCount,
+              ),
+            // Content area, rounded except on the desktop layout, where it
+            // reaches the window's edges. Both tabs stay mounted
             // (Notifications always, Messages once first opened) so returning
             // to a tab never reloads. The shared-axis transition slides +
             // cross-fades between them; each pane sits on an opaque surface so
@@ -184,7 +210,9 @@ class _InboxViewState extends ConsumerState<InboxView>
             // through.
             Expanded(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: _messagesOnly
+                    ? BorderRadius.zero
+                    : BorderRadius.circular(32),
                 child: ColoredBox(
                   color: context.vineColors.surfaceContainerHigh,
                   child: _InboxTabContent(
@@ -193,14 +221,16 @@ class _InboxViewState extends ConsumerState<InboxView>
                     // BLoC-driven view (video-anchored grouping + 56x56
                     // thumbnails + l10n); see
                     // lib/notifications/view/inbox_notifications_page.dart.
-                    notifications: KeyedSubtree(
-                      key: ValueKey('notifications-$currentPubkey'),
-                      child: InboxNotificationsPage(
-                        isVisible:
-                            isInboxBranchVisible &&
-                            _selectedTab == InboxTab.notifications,
-                      ),
-                    ),
+                    notifications: _messagesOnly
+                        ? const SizedBox.shrink()
+                        : KeyedSubtree(
+                            key: ValueKey('notifications-$currentPubkey'),
+                            child: InboxNotificationsPage(
+                              isVisible:
+                                  isInboxBranchVisible &&
+                                  _selectedTab == InboxTab.notifications,
+                            ),
+                          ),
                     messages: _messagesActivated
                         ? KeyedSubtree(
                             key: ValueKey('messages-$currentPubkey'),
@@ -482,9 +512,10 @@ class _MessagesContent extends ConsumerWidget {
       return;
     }
 
-    // Read before opening the sheet: the picker needs it to exclude the
-    // viewer from its own candidate list (#8351), and with no signed-in
-    // pubkey there is nobody to message anyway.
+    // Read before opening the sheet: the picker needs it to keep the viewer
+    // out of a group, and with no signed-in pubkey there is nobody to message
+    // anyway. Picking the viewer alone opens their note to self, keyed
+    // `[me, me]` as the repository keys it.
     final currentPubkey = ref.read(authServiceProvider).currentPublicKeyHex;
     if (currentPubkey == null) return;
 
@@ -574,8 +605,8 @@ class _RestorePausedBannerGate extends StatelessWidget {
   }
 }
 
-/// "Divine Moderation" support tile, always rendered as the first row of the
-/// conversation list (#6283).
+/// "Divine Moderation" support tile, the first row of the conversation list
+/// (#6283) until the viewer dismisses it (#12038).
 ///
 /// It sits *inside* the scroll view rather than above it: as fixed chrome it
 /// cost ~92px of a viewport the keyboard already halves on a small phone, and
@@ -603,7 +634,8 @@ class _PinnedSupportRow extends StatelessWidget {
   /// participant's avatar to render.
   final String currentUserPubkey;
 
-  /// Opens the conversation action sheet. Null while the pin is synthetic.
+  /// Opens the conversation action sheet. Null for a stand-in that cannot be
+  /// dismissed.
   final VoidCallback? onLongPress;
 
   @override
@@ -842,16 +874,15 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         : _PinnedSupportRow(
             pinned: pinned,
             currentUserPubkey: widget.currentUserPubkey,
-            // Only an adopted thread has something to act on. Its actions are
-            // the ones the ordinary row carried before the pin replaced it —
-            // blocking moderation hides the pin, and Safety Settings is the
-            // way back, exactly as for any other blocked account.
-            onLongPress: pinned.isPersisted
+            // An adopted thread can at least be marked as read. The stand-in
+            // has a menu only while it can be dismissed.
+            onLongPress: pinned.isPersisted || pinned.canDismiss
                 ? () => _onConversationLongPressed(
                     context,
                     ref,
                     pinned.conversation,
                     displayNameOverride: context.l10n.inboxSupportRowTitle,
+                    canDismiss: pinned.canDismiss,
                   )
                 : null,
           );
@@ -970,12 +1001,12 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
           itemBuilder: (context, index) {
             final conversation = visibleConversations[index];
             // Only the Blocked slice synthesises rows for accounts with no
-            // thread; everywhere else a missing timestamp is a real
-            // conversation whose first message has yet to land, and must stay
-            // tappable. The synthesised row states it has nothing to open and
-            // goes inert — removing a conversation acts on a database row, and
-            // one that was never written would only produce a confirmation
-            // snackbar for work that did not happen.
+            // thread; everywhere else a missing timestamp is a conversation
+            // whose first message has yet to land, the dismissed support chat
+            // included, and must stay tappable. The synthesised row states it
+            // has nothing to open and goes inert — removing a conversation acts
+            // on a database row, and one that was never written would only
+            // produce a confirmation snackbar for work that did not happen.
             final isBlockedPlaceholder =
                 showingBlocked && conversation.lastMessageTimestamp == null;
             final tile = ConversationTile(
@@ -984,6 +1015,8 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
               highlighted: conversation.id == _highlightedConversationId,
               subtitleOverride: isBlockedPlaceholder
                   ? context.l10n.inboxBlockedNoMessages
+                  : _isEmptySupportChat(conversation)
+                  ? context.l10n.inboxSupportRowSubtitle
                   : null,
               onTap: isBlockedPlaceholder
                   ? null
@@ -1007,9 +1040,10 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
                       type: DivineButtonType.secondary,
                       size: DivineButtonSize.small,
                       onPressed: () async {
-                        final success = await context
-                            .read<ConversationActionsCubit>()
-                            .setDismissed(conversation.id, dismissed: false);
+                        final success = await _toggleDismissed(
+                          context.read<ConversationActionsCubit>(),
+                          conversation,
+                        );
                         if (!success && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             DivineSnackbarContainer.snackBar(
@@ -1084,11 +1118,44 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
     if (filter == InboxFilter.unread && pinned.isRead) return false;
     if (query.isEmpty) return true;
     final needle = query.toLowerCase();
-    final preview =
-        pinned.lastMessageContent ?? context.l10n.inboxSupportRowSubtitle;
+    final stored = pinned.lastMessageContent;
+    final file = stored == null
+        ? null
+        : DmFilePreview.fromStoredPreview(stored);
+    final preview = file != null
+        ? dmFilePreviewText(context.l10n, file)
+        : stored ?? context.l10n.inboxSupportRowSubtitle;
     return context.l10n.inboxSupportRowTitle.toLowerCase().contains(needle) ||
         preview.toLowerCase().contains(needle);
   }
+
+  /// Whether [conversation] is the chat with the live moderation account.
+  bool _isSupportChat(DmConversation conversation) =>
+      !conversation.isGroup &&
+      isCurrentModerationAccount(
+        dmConversationFirstPeer(
+          participantPubkeys: conversation.participantPubkeys,
+          currentUserPubkey: widget.currentUserPubkey,
+        ),
+      );
+
+  /// Whether [conversation] is the support chat before its first message, which
+  /// is listed under Dismissed once the viewer puts the row aside.
+  bool _isEmptySupportChat(DmConversation conversation) =>
+      conversation.lastMessageTimestamp == null && _isSupportChat(conversation);
+
+  /// Dismisses [conversation], or restores it when it is dismissed already.
+  Future<bool> _toggleDismissed(
+    ConversationActionsCubit actionsCubit,
+    DmConversation conversation,
+  ) => actionsCubit.setDismissed(
+    conversation.id,
+    dismissed: !conversation.isDismissed,
+    // Every other chat has a stored row that names them.
+    participantPubkeys: _isEmptySupportChat(conversation)
+        ? conversation.participantPubkeys
+        : const [],
+  );
 
   void _openMessageRequests(BuildContext context) {
     runDetached(
@@ -1126,6 +1193,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
     WidgetRef ref,
     DmConversation conversation, {
     String? displayNameOverride,
+    bool? canDismiss,
   }) async {
     final isGroup = conversation.isGroup;
     // A group is named for the member its row is named for: the first one the
@@ -1224,15 +1292,28 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
     // room's own title.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: widget.currentUserPubkey,
       isGroup: isGroup,
       peerName: peerName,
+      otherMemberNames: isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.read,
+              peerPubkeys: dmConversationPeerPubkeys(
+                participantPubkeys: conversation.participantPubkeys,
+                currentUserPubkey: widget.currentUserPubkey,
+              ),
+              namedPubkey: otherPubkey,
+              isHidden: ref
+                  .read(contentBlocklistRepositoryProvider)
+                  .shouldFilterFromDms,
+            )
+          : const [],
       subject: conversation.subject,
     );
 
     final actionsCubit = context.read<ConversationActionsCubit>();
     final isBlocked = actionsCubit.isBlocked(otherPubkey);
+    final isProtected = actionsCubit.isRemovalProtected(conversation);
     final blockConfirmation = switch ((isBlocked, isVanished)) {
       (true, true) => context.l10n.inboxUnblockedVanishedAccount,
       (true, false) => context.l10n.inboxUnblockedUser(displayName),
@@ -1246,10 +1327,24 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         displayName: displayName,
         isVanished: isVanished,
         isBlocked: isBlocked,
-        // Covers the pinned support row AND an ordinary row, which is the
-        // same moderation thread whenever a filter or search drops the pin.
-        canRemove: !actionsCubit.isRemovalProtected(conversation),
+        isSupport: _isSupportChat(conversation),
+        canMarkRead: !_isEmptySupportChat(conversation),
+        canDismiss:
+            canDismiss ??
+            (conversation.isDismissed ||
+                canDismissDm(
+                  isModerationChat: isProtected,
+                  isRead: conversation.isRead,
+                  isDmRestricted: () => ref.read(isDmRestrictedProvider),
+                )),
+        canRemove: !isProtected,
         isGroup: isGroup,
+        isNoteToSelf:
+            !isGroup &&
+            isDmNoteToSelf(
+              peerPubkeys: [otherPubkey],
+              currentUserPubkey: widget.currentUserPubkey,
+            ),
         isDismissed: conversation.isDismissed,
       );
 
@@ -1260,10 +1355,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         case ConversationAction.dismiss:
           final success = action == ConversationAction.markRead
               ? await actionsCubit.markAsRead(conversation.id)
-              : await actionsCubit.setDismissed(
-                  conversation.id,
-                  dismissed: !conversation.isDismissed,
-                );
+              : await _toggleDismissed(actionsCubit, conversation);
           if (!success && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               DivineSnackbarContainer.snackBar(

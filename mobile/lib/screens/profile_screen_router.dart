@@ -160,7 +160,7 @@ class _ProfileScreenRouterState extends ConsumerState<ProfileScreenRouter>
       }
 
       return BlocProvider<MyProfileBloc>(
-        key: ValueKey((profileRepository, identityClaimsRepository)),
+        key: ValueKey((userIdHex, profileRepository, identityClaimsRepository)),
         create: (context) =>
             MyProfileBloc(
                 profileRepository: profileRepository,
@@ -280,6 +280,7 @@ class _ProfileScreenRouterState extends ConsumerState<ProfileScreenRouter>
       case MoreSheetResult.blockConfirmed:
       case MoreSheetResult.unblockConfirmed:
       case MoreSheetResult.addToList:
+      case MoreSheetResult.awardBadge:
         break;
     }
   }

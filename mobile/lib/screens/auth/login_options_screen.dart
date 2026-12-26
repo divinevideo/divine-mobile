@@ -18,6 +18,8 @@ import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_result.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/email_confirmation_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -41,7 +43,15 @@ class LoginOptionsScreen extends ConsumerWidget {
   /// Path segment of the reset password child route.
   static const String resetPasswordSegment = 'reset-password';
 
-  const LoginOptionsScreen({this.initialEmail, this.initialError, super.key});
+  const LoginOptionsScreen({
+    this.initialEmail,
+    this.initialError,
+    this.nostrOnly = false,
+    super.key,
+  });
+
+  /// Opens the Nostr sign-in methods from the dedicated Welcome action.
+  final bool nostrOnly;
 
   /// Optional email to prefill from create-account recovery.
   final String? initialEmail;
@@ -69,6 +79,8 @@ class LoginOptionsScreen extends ConsumerWidget {
             pendingVerificationService: pendingVerificationService,
             validationMessages: AuthValidationMessages.fromL10n(l10n),
             emailConfirmationRepository: emailConfirmationRepository,
+            // Fixed until an account switch, which remounts this screen.
+            analyticsTracker: ref.read(authAnalyticsTrackerProvider),
           )..initialize(
             isSignIn: true,
             initialEmail: initialEmail,
@@ -88,6 +100,7 @@ class LoginOptionsScreen extends ConsumerWidget {
             // with the provider buttons, so it signs back in here. Everyone
             // else reaches them on the welcome screen.
             offerProviderSignIn: authService.hasExpiredOAuthSession,
+            nostrOnly: nostrOnly && !authService.hasExpiredOAuthSession,
           ),
         ),
       ),
@@ -155,9 +168,13 @@ class _CommitAutofillOnAuthenticatedState
 
 /// Sign-in screen — View that consumes [DivineAuthCubit] state.
 class _LoginOptionsView extends StatelessWidget {
-  const _LoginOptionsView({required this.offerProviderSignIn});
+  const _LoginOptionsView({
+    required this.offerProviderSignIn,
+    required this.nostrOnly,
+  });
 
   final bool offerProviderSignIn;
+  final bool nostrOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -185,9 +202,7 @@ class _LoginOptionsView extends StatelessWidget {
         }
         if (state is DivineAuthEmailVerification) {
           EmailVerificationRouteData(
-            deviceCode: state.deviceCode,
-            verifier: state.verifier,
-            email: state.email,
+            attempt: state.attemptId,
           ).go(context);
         }
       },
@@ -200,6 +215,7 @@ class _LoginOptionsView extends StatelessWidget {
                 return _SignInContent(
                   state: state,
                   offerProviderSignIn: offerProviderSignIn,
+                  nostrOnly: nostrOnly,
                 );
               }
               return Center(
@@ -220,9 +236,11 @@ class _SignInContent extends ConsumerStatefulWidget {
   const _SignInContent({
     required this.state,
     required this.offerProviderSignIn,
+    required this.nostrOnly,
   });
 
   final DivineAuthFormState state;
+  final bool nostrOnly;
 
   /// Whether to show the Apple and Google buttons, under the age and terms
   /// notice a provider tap accepts.
@@ -270,10 +288,21 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   }
 
   Future<void> _connectWithNip07() async {
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.nostrNip07,
+      flow: AuthAnalyticsFlow.signIn,
+    );
     setState(() => _isConnectingNip07 = true);
     try {
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithNip07();
+
+      analyticsTracker.recordNostrSignInResult(
+        method: AuthAnalyticsMethod.nostrNip07,
+        success: result.success,
+        failureReason: result.failureReason,
+      );
 
       if (!mounted) return;
 
@@ -301,6 +330,11 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   }
 
   Future<void> _connectWithAmber() async {
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.nostrAmber,
+      flow: AuthAnalyticsFlow.signIn,
+    );
     // Locks the screen from the tap, so a provider sign-in cannot start while
     // the install check runs and then be retired by Amber's own sign-in.
     setState(() => _isConnectingAmber = true);
@@ -309,6 +343,12 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
       final isInstalled =
           await AndroidPlugin.existAndroidNostrSigner() ?? false;
       if (!isInstalled) {
+        analyticsTracker.recordCompleted(
+          method: AuthAnalyticsMethod.nostrAmber,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.failure,
+          failureReason: AuthAnalyticsFailureReason.amberNotInstalled,
+        );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -321,6 +361,12 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
 
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithAmber();
+
+      analyticsTracker.recordNostrSignInResult(
+        method: AuthAnalyticsMethod.nostrAmber,
+        success: result.success,
+        failureReason: result.failureReason,
+      );
 
       if (!mounted) return;
 
@@ -403,28 +449,31 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                   children: [
                     AuthBackButton(enabled: !isDisabled),
                     const Spacer(),
-                    RoundedIconButton(
-                      onPressed: isDisabled
-                          ? null
-                          : () => _showInfoSheet(
-                              context,
-                              showNip07: isNip07Available,
-                            ),
-                      semanticLabel: context.l10n.authSignInOptionsInfo,
-                      semanticIdentifier:
-                          SemanticIds.authSignInOptionsInfoButton,
-                      icon: DivineIcon(
-                        icon: DivineIconName.info,
-                        color: context.vineColors.onIconButton,
+                    if (!widget.nostrOnly)
+                      RoundedIconButton(
+                        onPressed: isDisabled
+                            ? null
+                            : () => _showInfoSheet(
+                                context,
+                                showNip07: isNip07Available,
+                              ),
+                        semanticLabel: context.l10n.authSignInOptionsInfo,
+                        semanticIdentifier:
+                            SemanticIds.authSignInOptionsInfoButton,
+                        icon: DivineIcon(
+                          icon: DivineIconName.info,
+                          color: context.vineColors.onIconButton,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 32),
 
                 // Title
                 Text(
-                  context.l10n.authSignInTitle,
+                  widget.nostrOnly
+                      ? context.l10n.authContinueWithNostr
+                      : context.l10n.authSignInTitle,
                   style: TextStyle(
                     fontFamily: VineTheme.fontFamilyBricolage,
                     fontSize: 28,
@@ -435,119 +484,123 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
 
                 const SizedBox(height: 40),
 
-                // Email + Password wrapped for password manager autofill.
-                AutofillGroup(
-                  child: Form(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 16,
-                      children: [
-                        // Email field
-                        DivineAuthTextField(
-                          controller: _emailController,
-                          focusNode: _emailFocusNode,
-                          label: context.l10n.authEmailLabel,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
-                          textInputAction: .next,
-                          errorText: widget.state.emailError,
-                          enabled: !isDisabled,
-                          autocorrect: false,
-                          onChanged: (value) => context
-                              .read<DivineAuthCubit>()
-                              .updateEmail(value),
-                          onSubmitted: (_) => _passwordFocusNode.requestFocus(),
-                        ),
+                if (!widget.nostrOnly) ...[
+                  // Email + Password wrapped for password manager autofill.
+                  AutofillGroup(
+                    child: Form(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 16,
+                        children: [
+                          // Email field
+                          DivineAuthTextField(
+                            controller: _emailController,
+                            focusNode: _emailFocusNode,
+                            label: context.l10n.authEmailLabel,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            textInputAction: .next,
+                            errorText: widget.state.emailError,
+                            enabled: !isDisabled,
+                            autocorrect: false,
+                            onChanged: (value) => context
+                                .read<DivineAuthCubit>()
+                                .updateEmail(value),
+                            onSubmitted: (_) =>
+                                _passwordFocusNode.requestFocus(),
+                          ),
 
-                        // Password field
-                        DivineAuthTextField(
-                          controller: _passwordController,
-                          focusNode: _passwordFocusNode,
-                          label: context.l10n.authPasswordLabel,
-                          obscureText: true,
-                          autofillHints: const [AutofillHints.password],
-                          textInputAction: .done,
-                          errorText: widget.state.passwordError,
-                          enabled: !isDisabled,
-                          onChanged: (value) => context
-                              .read<DivineAuthCubit>()
-                              .updatePassword(value),
-                          onSubmitted: isDisabled
-                              ? null
-                              : (_) => context.read<DivineAuthCubit>().submit(),
-                          showPasswordSemanticLabel:
-                              context.l10n.authShowPassword,
-                          hidePasswordSemanticLabel:
-                              context.l10n.authHidePassword,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Sign-in error, with a nudge toward every sign-in option.
-                if (widget.state.signInFailureReason != null) ...[
-                  const SizedBox(height: 16),
-                  AuthErrorBox(
-                    message: _signInErrorMessage(
-                      context,
-                      widget.state.signInFailureReason!,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const _SignInOptionsHint(),
-                ] else if (widget.state.generalError != null) ...[
-                  const SizedBox(height: 16),
-                  AuthErrorBox(message: widget.state.generalError!),
-                ],
-
-                const SizedBox(height: 24),
-
-                // Sign in button
-                DivineButton(
-                  expanded: true,
-                  label: context.l10n.authSignInButton,
-                  isLoading: isSubmitting,
-                  onPressed: isDisabled
-                      ? null
-                      : () => context.read<DivineAuthCubit>().submit(),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Forgot password
-                Center(
-                  child: GestureDetector(
-                    onTap: isDisabled ? null : _showForgotPasswordDialog,
-                    child: Text(
-                      context.l10n.authForgotPassword,
-                      style: TextStyle(
-                        color: context.vineColors.primaryText,
-                        fontSize: 14,
-                        decoration: TextDecoration.underline,
-                        decorationColor: context.vineColors.primaryText,
+                          // Password field
+                          DivineAuthTextField(
+                            controller: _passwordController,
+                            focusNode: _passwordFocusNode,
+                            label: context.l10n.authPasswordLabel,
+                            obscureText: true,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: .done,
+                            errorText: widget.state.passwordError,
+                            enabled: !isDisabled,
+                            onChanged: (value) => context
+                                .read<DivineAuthCubit>()
+                                .updatePassword(value),
+                            onSubmitted: isDisabled
+                                ? null
+                                : (_) =>
+                                      context.read<DivineAuthCubit>().submit(),
+                            showPasswordSemanticLabel:
+                                context.l10n.authShowPassword,
+                            hidePasswordSemanticLabel:
+                                context.l10n.authHidePassword,
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: DivineButton(
-                    type: .link,
-                    label: context.l10n.authContactSupport,
+
+                  // Sign-in error, with a nudge toward every sign-in option.
+                  if (widget.state.signInFailureReason != null) ...[
+                    const SizedBox(height: 16),
+                    AuthErrorBox(
+                      message: _signInErrorMessage(
+                        context,
+                        widget.state.signInFailureReason!,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const _SignInOptionsHint(),
+                  ] else if (widget.state.generalError != null) ...[
+                    const SizedBox(height: 16),
+                    AuthErrorBox(message: widget.state.generalError!),
+                  ],
+
+                  const SizedBox(height: 24),
+
+                  // Sign in button
+                  DivineButton(
+                    expanded: true,
+                    label: context.l10n.authSignInButton,
+                    isLoading: isSubmitting,
                     onPressed: isDisabled
                         ? null
-                        : () => context.push(SupportCenterScreen.path),
+                        : () => context.read<DivineAuthCubit>().submit(),
                   ),
-                ),
-                const SizedBox(height: 24),
 
-                // Push alternative methods to bottom
-                const Spacer(),
+                  const SizedBox(height: 16),
 
-                // Alternative login methods
-                if (widget.offerProviderSignIn)
-                  _SocialSignInSection(enabled: !isDisabled),
+                  // Forgot password
+                  Center(
+                    child: GestureDetector(
+                      onTap: isDisabled ? null : _showForgotPasswordDialog,
+                      child: Text(
+                        context.l10n.authForgotPassword,
+                        style: TextStyle(
+                          color: context.vineColors.primaryText,
+                          fontSize: 14,
+                          decoration: TextDecoration.underline,
+                          decorationColor: context.vineColors.primaryText,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: DivineButton(
+                      type: .link,
+                      label: context.l10n.authContactSupport,
+                      onPressed: isDisabled
+                          ? null
+                          : () => context.push(SupportCenterScreen.path),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Push alternative methods to bottom
+                  const Spacer(),
+
+                  // Alternative login methods
+                  if (widget.offerProviderSignIn)
+                    _SocialSignInSection(enabled: !isDisabled),
+                ],
 
                 DivineButton(
                   type: .secondary,

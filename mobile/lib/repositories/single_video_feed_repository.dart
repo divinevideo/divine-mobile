@@ -30,7 +30,7 @@ class SingleVideoFeedRepository implements FeedRepository {
 
   static const _maxPagesPerLoad = 3;
 
-  final VideoEvent _video;
+  VideoEvent _video;
   final DiscoveryPageLoader _loadPage;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
   final BehaviorSubject<List<VideoEvent>> _videos;
@@ -70,6 +70,13 @@ class SingleVideoFeedRepository implements FeedRepository {
     if (_disposed) return;
     final filtered = _filter?.call(_recommendations) ?? _recommendations;
     _videos.add(List.unmodifiable([_video, ...filtered]));
+  }
+
+  /// Takes up a newer copy of the opened video, such as one with a content
+  /// warning that arrived later, and keeps the rest of the feed.
+  void updateVideo(VideoEvent video) {
+    _video = video;
+    refreshFilters();
   }
 
   @override

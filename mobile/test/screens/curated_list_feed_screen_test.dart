@@ -5,19 +5,28 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
+import 'package:openvine/providers/series_start_nudge_provider.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
@@ -29,19 +38,28 @@ import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
+import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
+import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/divine_video_player_channel.dart';
 import '../helpers/finders.dart';
 import '../helpers/go_router.dart';
+import '../helpers/large_screen_layout.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockBrokenVideoTracker extends Mock implements BrokenVideoTracker {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockNotifySubscriptionsRepository extends Mock
+    implements NotifySubscriptionsRepository {}
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
@@ -76,6 +94,13 @@ class _DeferredCuratedListsState extends CuratedListsState {
   @override
   Future<List<CuratedList>> build() => _read;
 }
+
+/// Gives the test a phone-sized window.
+///
+/// With no AdaptiveLayoutScope above it the grid draws two columns at any
+/// width, so in the 800 px default window a tile ends below the window.
+void _usePhoneWindow(WidgetTester tester) =>
+    setTestWindowSize(tester, 402, height: 874);
 
 VideoEvent _videoEvent({String id = 'video-one'}) => VideoEvent(
   id: id,
@@ -1062,9 +1087,8 @@ void main() {
         expect(find.byType(FollowListButton), findsNothing);
         final manageButton = tester.widget<DivineButton>(manageVideosButton());
         expect(manageButton.type, DivineButtonType.secondary);
-        // A short label beside a video icon; screen readers hear the full
-        // action.
-        expect(manageButton.leadingIcon, DivineIconName.play);
+        // Check marks for picking posts; screen readers hear the full action.
+        expect(manageButton.leadingIcon, DivineIconName.listChecks);
         expect(manageButton.semanticLabel, l10n.listManageVideosAction);
       });
 
@@ -1088,6 +1112,45 @@ void main() {
             tester.view.physicalSize.width / tester.view.devicePixelRatio;
         // The header's 16pt side padding is the only space left beside it.
         expect(tester.getSize(manageVideosButton()).width, screenWidth - 32);
+      });
+
+      testWidgets('a series names its edit and delete actions as a series', (
+        tester,
+      ) async {
+        stubOwnedList();
+        when(() => mockService.getListById('owned-list')).thenReturn(
+          CuratedList(
+            id: 'owned-list',
+            name: 'Owned List',
+            pubkey: 'owned-pubkey',
+            videoEventIds: const [],
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildSubject(listId: 'owned-list', listName: 'Owned List'),
+        );
+        await tester.pump();
+        await tester.pump();
+        await openOwnerSheet(tester);
+
+        expect(find.text(l10n.seriesEditInfoAction), findsOneWidget);
+        expect(find.text(l10n.listEditInfoAction), findsNothing);
+        expect(find.text(l10n.seriesDeleteAction), findsOneWidget);
+        expect(find.text(l10n.listDeleteAction), findsNothing);
+
+        await tester.tap(find.text(l10n.seriesDeleteAction));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.seriesDeleteConfirmTitle), findsOneWidget);
+        expect(find.text(l10n.seriesDeleteConfirmBody), findsOneWidget);
+        expect(find.byType(VineBottomSheetPrompt), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
       });
 
       testWidgets('sheet offers edit and delete; manage and share sit below', (
@@ -1167,6 +1230,284 @@ void main() {
 
         // The tap is inert: no manage mode.
         expect(find.text(l10n.listRemoveVideosButton(0)), findsNothing);
+      });
+
+      group('adding episodes to an own series', () {
+        const episode = '34236:owned-pubkey:one';
+
+        void stubOwnedSeries(List<String> episodes, {bool isPublic = true}) {
+          stubOwnedList();
+          when(() => mockService.getListById('owned-list')).thenReturn(
+            CuratedList(
+              id: 'owned-list',
+              name: 'Owned List',
+              pubkey: 'owned-pubkey',
+              videoEventIds: episodes,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              isPublic: isPublic,
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            ),
+          );
+        }
+
+        Future<void> pumpManaging(
+          WidgetTester tester, {
+          List<VideoEvent> videoEvents = const [],
+          bool canPost = true,
+          bool episodeEditor = false,
+          MockGoRouter? goRouter,
+          List<Override> extraOverrides = const [],
+          bool overrideVideoEvents = true,
+        }) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(
+            buildSubject(
+              listId: 'owned-list',
+              listName: 'Owned List',
+              videoEvents: videoEvents,
+              goRouter: goRouter,
+              overrideVideoEvents: overrideVideoEvents,
+              extraOverrides: [
+                canPostIntoSeriesProvider.overrideWithValue(canPost),
+                isFeatureEnabledProvider(
+                  FeatureFlag.manageSeriesEpisodes,
+                ).overrideWithValue(episodeEditor),
+                ...extraOverrides,
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await tester.tap(manageVideosButton());
+          await tester.pumpAndSettle();
+        }
+
+        Finder addEpisodes() =>
+            find.widgetWithText(DivineButton, l10n.seriesAddEpisodesAction);
+
+        group('while the episode list is on', () {
+          Future<MockGoRouter> pumpAndManage(
+            WidgetTester tester, {
+            required bool? saved,
+            VoidCallback? onOpened,
+          }) async {
+            final goRouter = MockGoRouter();
+            when(
+              () => goRouter.push<bool>(any(), extra: any(named: 'extra')),
+            ).thenAnswer((_) async {
+              onOpened?.call();
+              return saved;
+            });
+            await pumpManaging(
+              tester,
+              videoEvents: [_videoEvent()],
+              goRouter: goRouter,
+              episodeEditor: true,
+            );
+            return goRouter;
+          }
+
+          testWidgets('Manage opens it instead of the grid, and reports a '
+              'save', (tester) async {
+            stubOwnedSeries(const [episode]);
+
+            final goRouter = await pumpAndManage(tester, saved: true);
+
+            verify(
+              () => goRouter.push<bool>(
+                RoutePaths.seriesManageEpisodesFor(
+                  pubkey: 'owned-pubkey',
+                  listId: 'owned-list',
+                ),
+                extra: any(named: 'extra'),
+              ),
+            ).called(1);
+            expect(find.text(l10n.listRemoveVideosButton(0)), findsNothing);
+            expect(
+              find.widgetWithText(
+                DivineSnackbarContainer,
+                l10n.seriesManageEpisodesSuccess,
+              ),
+              findsOneWidget,
+            );
+          });
+
+          for (final (description, isPublic, fails) in [
+            ('a private series with no available videos', false, false),
+            ('a public series when video loading fails', true, true),
+          ]) {
+            testWidgets('opens the stored episodes of $description', (
+              tester,
+            ) async {
+              stubOwnedSeries(const [episode], isPublic: isPublic);
+              final goRouter = MockGoRouter();
+              when(
+                () => goRouter.push<bool>(any(), extra: any(named: 'extra')),
+              ).thenAnswer((_) async => null);
+              await pumpManaging(
+                tester,
+                canPost: false,
+                goRouter: goRouter,
+                overrideVideoEvents: false,
+                episodeEditor: true,
+                extraOverrides: [
+                  curatedListVideoEventsProvider('owned-list').overrideWith(
+                    (ref) => fails
+                        ? Stream<List<VideoEvent>>.error(
+                            Exception('relay unavailable'),
+                          )
+                        : Stream.value(const <VideoEvent>[]),
+                  ),
+                ],
+              );
+
+              verify(
+                () => goRouter.push<bool>(
+                  RoutePaths.seriesManageEpisodesFor(
+                    pubkey: 'owned-pubkey',
+                    listId: 'owned-list',
+                  ),
+                  extra: any(named: 'extra'),
+                ),
+              ).called(1);
+            });
+          }
+
+          testWidgets('leaving it without saving reports nothing', (
+            tester,
+          ) async {
+            stubOwnedSeries(const [episode]);
+
+            await pumpAndManage(tester, saved: null);
+
+            expect(manageVideosButton(), findsOneWidget);
+            expect(find.byType(DivineSnackbarContainer), findsNothing);
+          });
+        });
+
+        testWidgets('is offered until a video is selected for removal', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          await pumpManaging(tester, videoEvents: [_videoEvent()]);
+
+          expect(addEpisodes(), findsOneWidget);
+
+          await tester.tap(find.text('A cat video'));
+          await tester.pump();
+
+          expect(addEpisodes(), findsNothing);
+          expect(find.text(l10n.listRemoveVideosButton(1)), findsOneWidget);
+        });
+
+        testWidgets('is offered on a series that has no episodes', (
+          tester,
+        ) async {
+          stubOwnedSeries(const []);
+
+          await pumpManaging(tester);
+
+          expect(addEpisodes(), findsOneWidget);
+        });
+
+        testWidgets('is not offered while series are off', (tester) async {
+          stubOwnedSeries(const [episode]);
+
+          await pumpManaging(
+            tester,
+            videoEvents: [_videoEvent()],
+            canPost: false,
+          );
+
+          expect(addEpisodes(), findsNothing);
+          expect(find.text(l10n.listRemoveVideosButton(0)), findsOneWidget);
+        });
+
+        testWidgets('is not offered on a private series', (tester) async {
+          stubOwnedSeries(const [episode], isPublic: false);
+
+          await pumpManaging(tester, videoEvents: [_videoEvent()]);
+
+          expect(addEpisodes(), findsNothing);
+        });
+
+        testWidgets('refreshes episodes after an unfinished move', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          final goRouter = MockGoRouter();
+          var returned = false;
+          when(
+            () => goRouter.push<int>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) async {
+            stubOwnedSeries(const [episode, '34236:owned-pubkey:two']);
+            returned = true;
+            return null;
+          });
+          await pumpManaging(
+            tester,
+            goRouter: goRouter,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              curatedListVideoEventsProvider('owned-list').overrideWith(
+                (ref) => Stream.value([
+                  _videoEvent(),
+                  if (returned)
+                    _videoEvent().copyWith(
+                      id: 'moved-video',
+                      title: 'Moved video',
+                    ),
+                ]),
+              ),
+            ],
+          );
+
+          await tester.tap(addEpisodes());
+          await tester.pumpAndSettle();
+
+          expect(find.text('Moved video'), findsOneWidget);
+          expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsNothing);
+        });
+
+        testWidgets('opens the picker and reports what it added', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          final goRouter = MockGoRouter();
+          when(
+            () => goRouter.push<int>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) async => 2);
+          await pumpManaging(
+            tester,
+            videoEvents: [_videoEvent()],
+            goRouter: goRouter,
+          );
+
+          await tester.tap(addEpisodes());
+          await tester.pumpAndSettle();
+
+          verify(
+            () => goRouter.push<int>(
+              RoutePaths.seriesAddEpisodesFor(
+                pubkey: 'owned-pubkey',
+                listId: 'owned-list',
+              ),
+              extra: any(named: 'extra'),
+            ),
+          ).called(1);
+          expect(
+            find.widgetWithText(
+              DivineSnackbarContainer,
+              l10n.seriesAddEpisodesSuccess(2),
+            ),
+            findsOneWidget,
+          );
+          // Back to the series, out of manage mode.
+          expect(manageVideosButton(), findsOneWidget);
+        });
       });
 
       testWidgets('disables manage posts when the videos fail to load', (
@@ -1824,6 +2165,29 @@ void main() {
 
       Finder episodeBadges() => find.textContaining(RegExp('^Ep '));
 
+      /// Signs [viewer] in with a ready signer and answers the notify list
+      /// with [followedSeries], so the series bell can be offered.
+      List<Override> bellOverrides({
+        required String viewer,
+        required NotifySubscriptionsRepository notify,
+        Set<String> followedSeries = const {},
+      }) {
+        final client = _MockNostrClient();
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(viewer);
+        when(
+          () => notify.watchSeriesSubscriptions(ownerPubkey: viewer),
+        ).thenAnswer((_) => Stream.value(followedSeries));
+        return [
+          nostrSessionProvider.overrideWith(
+            () => FixedNostrSession(
+              NostrSessionReadiness.nostrReady(pubkey: viewer, client: client),
+            ),
+          ),
+          notifySubscriptionsRepositoryProvider.overrideWithValue(notify),
+        ];
+      }
+
       List<String> gridVideoIds(WidgetTester tester) => [
         for (final video
             in tester
@@ -1832,9 +2196,329 @@ void main() {
           video.id,
       ];
 
+      testWidgets(
+        'withholds the episode strip thumbnail of an episode whose creator '
+        'warning has a reason Divine has no label for',
+        (tester) async {
+          _usePhoneWindow(tester);
+          final warned = part(
+            2,
+          ).copyWith(contentWarningLabels: const ['flashing images']);
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              videoEvents: [
+                _videoEvent(id: noteId),
+                part(1),
+                warned,
+                part(3),
+              ],
+              discoveredList: roadTrip(isSeries: true),
+              initialListIndex: 1,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.seriesPlayer,
+                ).overrideWithValue(true),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          final isWarned = tester
+              .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+              .isThumbnailWarned!;
+          expect(isWarned(part(1)), isFalse);
+          expect(isWarned(warned), isTrue);
+        },
+      );
+
+      VideoEvent compatiblePart(int number) =>
+          part(number).copyWith(dimensions: '720x1280');
+
+      Widget compatibleSeries({
+        List<VideoEvent>? videoEvents,
+        int? initialListIndex = 2,
+        bool communityWarnings = false,
+        List<Override> extraOverrides = const [],
+      }) {
+        final volume = _MockVideoVolumeCubit();
+        when(() => volume.state).thenReturn(const VideoVolumeState());
+        return BlocProvider<VideoVolumeCubit>.value(
+          value: volume,
+          child: buildSubject(
+            videoIds: references,
+            videoEvents:
+                videoEvents ??
+                [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: initialListIndex,
+            extraOverrides: [
+              for (final flag in [
+                FeatureFlag.seriesPlayer,
+                FeatureFlag.seriesContinuousPlayback,
+              ])
+                isFeatureEnabledProvider(flag).overrideWithValue(true),
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                  .overrideWithValue(communityWarnings),
+              videoEventServiceProvider.overrideWithValue(
+                VisibleTestVideoEventService(),
+              ),
+              ...extraOverrides,
+            ],
+          ),
+        );
+      }
+
+      void answerNativePlayer(WidgetTester tester) {
+        const channel = MethodChannel('divine_video_player');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method != 'create') return null;
+          final arguments = call.arguments as Map<Object?, Object?>;
+          installMockDivineVideoPlayer(playerId: arguments['id']! as int);
+          return {'textureId': 7};
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
+
+      testWidgets('uses the feed when an episode elsewhere in the series '
+          'is already known broken', (tester) async {
+        _usePhoneWindow(tester);
+        final tracker = _MockBrokenVideoTracker();
+        when(() => tracker.isVideoBroken(any())).thenReturn(false);
+        when(() => tracker.isVideoBroken(part(1).id)).thenReturn(true);
+        when(() => tracker.brokenVideoIds).thenReturn([part(1).id]);
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+
+        await tester.pumpWidget(
+          compatibleSeries(
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesContinuousPlayer), findsNothing);
+        final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+          find.byType(PooledFullscreenVideoFeedScreen),
+        );
+        expect(feed.initialVideoId, part(2).id);
+        expect(feed.autoAdvance, isTrue);
+        final feedState = tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state;
+        expect(feedState.videos.map((video) => video.id), [
+          part(2).id,
+          part(3).id,
+        ]);
+      });
+
+      testWidgets('a grid tap waits on the feed when the broken-video '
+          'tracker is hydrating again', (tester) async {
+        _usePhoneWindow(tester);
+        answerNativePlayer(tester);
+        final tracker = _MockBrokenVideoTracker();
+        when(() => tracker.isVideoBroken(any())).thenReturn(false);
+        when(() => tracker.brokenVideoIds).thenReturn([]);
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        final refresh = Completer<BrokenVideoTracker>();
+        var refreshing = false;
+        final episodes = [compatiblePart(1), compatiblePart(2)];
+        await tester.pumpWidget(
+          compatibleSeries(
+            videoEvents: episodes,
+            initialListIndex: null,
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith(
+                (_) => refreshing ? refresh.future : Future.value(tracker),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ComposableVideoGrid)),
+        );
+        refreshing = true;
+        container.invalidate(brokenVideoTrackerProvider);
+        grid.onVideoTap(episodes, 1, () => null);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesContinuousPlayer), findsNothing);
+        expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+        refresh.complete(tracker);
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('a stale series grid tap shows unavailable when every '
+          'episode has become unavailable', (tester) async {
+        _usePhoneWindow(tester);
+        answerNativePlayer(tester);
+        final tracker = _MockBrokenVideoTracker();
+        final brokenIds = <String>{};
+        when(() => tracker.isVideoBroken(any())).thenAnswer(
+          (call) => brokenIds.contains(call.positionalArguments.single),
+        );
+        when(() => tracker.brokenVideoIds)
+            .thenAnswer((_) => brokenIds.toList());
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        final episodes = [compatiblePart(1), compatiblePart(2)];
+        await tester.pumpWidget(
+          compatibleSeries(
+            videoEvents: episodes,
+            initialListIndex: null,
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        brokenIds.addAll(episodes.map((video) => video.id));
+        grid.onVideoTap(episodes, 1, () => null);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(PooledFullscreenVideoFeedScreen), findsNothing);
+        expect(find.text(l10n.curatedListVideoNotAvailable), findsOneWidget);
+      });
+
+      for (final reactionsOnAtOpen in [true, false]) {
+        testWidgets(
+          reactionsOnAtOpen
+              ? 'opens the feed when Reactions is already on'
+              : 'hands the current episode to the feed when Reactions turns on',
+          (tester) async {
+            _usePhoneWindow(tester);
+            final reactions = FeedReactionsCubit(
+              sharedPreferences: createMockSharedPreferences(),
+            );
+            addTearDown(reactions.close);
+            await reactions.setEnabled(enabled: reactionsOnAtOpen);
+            if (!reactionsOnAtOpen) answerNativePlayer(tester);
+
+            await tester.pumpWidget(
+              BlocProvider<FeedReactionsCubit>.value(
+                value: reactions,
+                child: compatibleSeries(),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            if (!reactionsOnAtOpen) {
+              final continuous = tester.widget<SeriesContinuousPlayer>(
+                find.byType(SeriesContinuousPlayer),
+              );
+              continuous.onEpisodeShown!(part(3));
+              await reactions.setEnabled(enabled: true);
+              await tester.pump();
+            }
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            );
+            expect(
+              feed.initialVideoId,
+              part(reactionsOnAtOpen ? 2 : 3).id,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
+      for (final (multipleEpisodes, hasCaptions) in [
+        (true, true),
+        (true, false),
+        (false, true),
+      ]) {
+        final usesFeed = multipleEpisodes && hasCaptions;
+        testWidgets(
+          'Windows ${usesFeed ? 'uses the feed' : 'keeps continuous playback'}'
+          ' with ${multipleEpisodes ? 'multiple episodes' : 'one episode'}'
+          ' and ${hasCaptions ? 'captions' : 'no captions'}',
+          (tester) async {
+            _usePhoneWindow(tester);
+            answerNativePlayer(tester);
+            final starting = compatiblePart(2);
+            await tester.pumpWidget(
+              compatibleSeries(
+                videoEvents: [
+                  if (multipleEpisodes) compatiblePart(1),
+                  if (hasCaptions)
+                    starting.copyWith(
+                      textTrackContent: 'WEBVTT\n\n00:01.000 --> 00:02.000\nHi',
+                    )
+                  else
+                    starting,
+                ],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            expect(
+              find.byType(SeriesContinuousPlayer),
+              usesFeed ? findsNothing : findsOneWidget,
+            );
+            if (usesFeed) {
+              final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+                find.byType(PooledFullscreenVideoFeedScreen),
+              );
+              expect(feed.autoAdvance, isTrue);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.windows),
+        );
+      }
+
+      testWidgets(
+        'uncached community warnings keep a series in the feed player',
+        (tester) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(compatibleSeries(communityWarnings: true));
+          await tester.pump();
+          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'Linux uses the feed with Auto on for a compatible series',
+        (tester) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(compatibleSeries());
+          await tester.pump();
+          final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+            find.byType(PooledFullscreenVideoFeedScreen),
+          );
+          expect(feed.autoAdvance, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.linux),
+      );
+
       testWidgets('numbers its episodes, keeping a gap for a missing one', (
         tester,
       ) async {
+        _usePhoneWindow(tester);
         await tester.pumpWidget(
           buildSubject(
             videoIds: references,
@@ -1969,6 +2653,332 @@ void main() {
         );
       });
 
+      for (final enabled in [true, false]) {
+        testWidgets(
+          '${enabled ? 'gives' : 'does not give'} the player the series '
+          'with the series player ${enabled ? 'on' : 'off'}',
+          (tester) async {
+            final series = roadTrip(isSeries: true);
+            await tester.pumpWidget(
+              buildSubject(
+                videoIds: references,
+                videoEvents: [part(1), part(2), part(3)],
+                discoveredList: series,
+                initialListIndex: 2,
+                extraOverrides: [
+                  isFeatureEnabledProvider(
+                    FeatureFlag.seriesPlayer,
+                  ).overrideWithValue(enabled),
+                ],
+              ),
+            );
+            await tester.pump();
+
+            final mode = tester.widget<ListVideoPlayerMode>(
+              find.byType(ListVideoPlayerMode),
+            );
+            expect(mode.series, enabled ? equals(series) : isNull);
+            expect(mode.lastSeenAt, enabled ? isNotNull : isNull);
+          },
+        );
+      }
+
+      for (final notified in [true, false]) {
+        testWidgets('shows whether the viewer is told about new episodes of '
+            "someone else's series: $notified", (tester) async {
+          final notify = _MockNotifySubscriptionsRepository();
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              videoEvents: [part(1), part(2), part(3)],
+              discoveredList: roadTrip(isSeries: true),
+              initialListIndex: 2,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.seriesPlayer,
+                ).overrideWithValue(true),
+                ...bellOverrides(
+                  viewer: testPubkeyFromSeed(5),
+                  notify: notify,
+                  followedSeries: {
+                    if (notified) '30005:$author:external-list',
+                  },
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          final mode = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(mode.seriesFollow, isNotNull);
+          expect(mode.seriesFollow!.isFollowing, notified);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(minutes: 1));
+        });
+      }
+
+      testWidgets('the bell asks for new episodes instead of following the '
+          'list', (tester) async {
+        final notify = _MockNotifySubscriptionsRepository();
+        when(
+          () => notify.subscribeToSeries(
+            ownerPubkey: any(named: 'ownerPubkey'),
+            seriesCoordinate: any(named: 'seriesCoordinate'),
+          ),
+        ).thenAnswer(
+          (_) async => const PeopleListPublishResult.submitted(eventId: 'e'),
+        );
+        isSubscribed = false;
+        final viewer = testPubkeyFromSeed(5);
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              ...bellOverrides(viewer: viewer, notify: notify),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        tester
+            .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+            .seriesFollow!
+            .onToggle!();
+        await tester.pump();
+        await tester.pump();
+
+        verify(
+          () => notify.subscribeToSeries(
+            ownerPubkey: viewer,
+            seriesCoordinate: '30005:$author:external-list',
+          ),
+        ).called(1);
+        verifyNever(() => mockService.subscribeToList(any(), any()));
+        expect(
+          tester
+              .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+              .seriesFollow!
+              .isFollowing,
+          isTrue,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(minutes: 1));
+      });
+
+      testWidgets('keeps playing when the series is stored while it plays', (
+        tester,
+      ) async {
+        final series = roadTrip(isSeries: true);
+        isSubscribed = false;
+        final storedVideos = StreamController<List<VideoEvent>>();
+        addTearDown(() => unawaited(storedVideos.close()));
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            discoveredList: series,
+            initialListIndex: 2,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              videoEventsByIdsProvider.overrideWith(
+                (ref, ids) => Stream.value([part(1), part(2), part(3)]),
+              ),
+              curatedListVideoEventsProvider(
+                'external-list',
+              ).overrideWith((ref) => storedVideos.stream),
+            ],
+          ),
+        );
+        await tester.pump();
+        final player = tester.state(find.byType(ListVideoPlayerMode));
+
+        // Following it from the grid's header, or on another device, stores
+        // the list, so the screen reads the stored copy from then on instead
+        // of the ids it was opened with.
+        when(() => mockService.getListById('external-list')).thenReturn(series);
+        isSubscribed = true;
+        ProviderScope.containerOf(
+          tester.element(find.byType(CuratedListFeedScreen)),
+        ).invalidate(curatedListsStateProvider);
+        await tester.pump();
+        await tester.pump();
+
+        // The stored copy has not arrived yet; the player stays up.
+        expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+        expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
+
+        // Even if the stored source emits a partial list lacking episode 2 and
+        // closes, the open player keeps playing episode 2 uninterrupted.
+        storedVideos.add([part(1), part(3)]);
+        unawaited(storedVideos.close());
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
+        expect(mode.activeIndex, greaterThanOrEqualTo(0));
+        expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
+
+        // Exiting the player switches the grid to the stored source.
+        mode.onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(gridVideoIds(tester), equals([part(1).id, part(3).id]));
+      });
+
+      testWidgets(
+        'keeps its episodes when an older copy loads while it plays',
+        (
+          tester,
+        ) async {
+          final series = roadTrip(isSeries: true);
+          isSubscribed = false;
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              discoveredList: series,
+              initialListIndex: 2,
+              overrideVideoEvents: false,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.seriesPlayer,
+                ).overrideWithValue(true),
+                videoEventsByIdsProvider.overrideWith(
+                  (ref, ids) => Stream.value([part(1), part(2), part(3)]),
+                ),
+                curatedListVideoEventsProvider(
+                  'external-list',
+                ).overrideWith((ref) => Stream.value([part(1)])),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          when(() => mockService.getListById('external-list')).thenReturn(
+            series.copyWith(
+              videoEventIds: [part(1).addressableId!],
+              updatedAt: series.updatedAt.subtract(const Duration(days: 1)),
+            ),
+          );
+          isSubscribed = true;
+          ProviderScope.containerOf(
+            tester.element(find.byType(CuratedListFeedScreen)),
+          ).invalidate(curatedListsStateProvider);
+          await tester.pump();
+          await tester.pump();
+
+          final mode = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(mode.videos, hasLength(3));
+          expect(mode.series?.seriesEpisodes, equals(series.seriesEpisodes));
+
+          mode.onExit();
+          await tester.pump();
+          await tester.pump();
+
+          expect(gridVideoIds(tester), equals([part(1).id]));
+        },
+      );
+
+      testWidgets("offers to start someone else's series from its first "
+          'episode', (tester) async {
+        final nudges = (
+          wasShown: (String _) => false,
+          markShown: (String _) async {},
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              seriesStartNudgesProvider.overrideWithValue(nudges),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(mode.startNudges, equals(nudges));
+      });
+
+      testWidgets('offers no bell on your own series', (tester) async {
+        final notify = _MockNotifySubscriptionsRepository();
+        when(
+          () => mockService.isOwnedList('$author:external-list'),
+        ).thenReturn(false);
+        when(
+          () => mockService.isSubscribedToList('$author:external-list'),
+        ).thenReturn(false);
+        // A deep link can open your own series before the owner-list sync.
+        final auth = createMockAuthService(
+          authState: AuthState.authenticated,
+          currentPublicKeyHex: author,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            authorPubkey: author,
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              authServiceProvider.overrideWithValue(auth),
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              ...bellOverrides(viewer: author, notify: notify),
+              seriesStartNudgesProvider.overrideWithValue((
+                wasShown: (_) => false,
+                markShown: (_) async {},
+              )),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(mode.series, isNotNull);
+        expect(mode.seriesFollow, isNull);
+        verifyNever(
+          () => notify.watchSeriesSubscriptions(
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        );
+        // Your earlier episodes need not be in this device's history.
+        expect(mode.startNudges, isNull);
+
+        // The signed-in player leaves timers running; let them fire.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(minutes: 1));
+      });
+
       testWidgets('stays on the grid when its list position is not an '
           'episode', (tester) async {
         await tester.pumpWidget(
@@ -2011,7 +3021,7 @@ void main() {
         expect(find.text(l10n.videoSeriesEpisodeBadge('1')), findsOneWidget);
       });
 
-      testWidgets('keeps episode numbers while managing posts', (
+      testWidgets('keeps episode numbers in the legacy management grid', (
         tester,
       ) async {
         final series = roadTrip(isSeries: true).copyWith(id: 'owned-list');
@@ -2021,6 +3031,11 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             listId: series.id,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.manageSeriesEpisodes,
+              ).overrideWithValue(false),
+            ],
             videoEvents: [part(1), part(3)],
           ),
         );
@@ -2032,7 +3047,7 @@ void main() {
         await tester.tap(manageVideosButton());
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.listRemoveVideosButton(0)), findsOneWidget);
+        expect(find.text(l10n.seriesAddEpisodesAction), findsOneWidget);
         expect(third, findsOneWidget);
 
         await tester.tap(third);
@@ -2132,6 +3147,7 @@ void main() {
 
       testWidgets('removes an addressable post the list holds by its '
           'coordinate (#7135)', (tester) async {
+        _usePhoneWindow(tester);
         final video = _videoEvent(
           id: 'a' * 64,
         ).copyWith(addressableDTag: 'clip');
@@ -2161,7 +3177,89 @@ void main() {
           () => mockService.removeVideoFromList('owned-list', video.id),
         );
         expect(find.text(l10n.listRemoveVideosSuccess(1)), findsOneWidget);
+        final snackbar = tester.widget<DivineSnackbarContainer>(
+          find.byType(DivineSnackbarContainer),
+        );
+        expect(snackbar.error, isFalse);
       });
+
+      testWidgets('reports a post that could not be removed as an error', (
+        tester,
+      ) async {
+        _usePhoneWindow(tester);
+        final video = _videoEvent(id: 'a' * 64);
+        stubOwnedList(videoEventIds: [video.id]);
+        when(
+          () => mockService.removeVideoFromList('owned-list', video.id),
+        ).thenAnswer((_) async => false);
+
+        await tester.pumpWidget(
+          buildSubject(
+            listId: 'owned-list',
+            listName: 'Owned List',
+            videoEvents: [video],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await enterManageMode(tester);
+        await tester.tap(find.text('A cat video'));
+        await tester.pump();
+        await tester.tap(find.text(l10n.listRemoveVideosButton(1)));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.listRemoveVideosFailure(1)), findsOneWidget);
+        final snackbar = tester.widget<DivineSnackbarContainer>(
+          find.byType(DivineSnackbarContainer),
+        );
+        expect(snackbar.error, isTrue);
+      });
+
+      for (final managing in [false, true]) {
+        testWidgets('the last row clears the system navigation bar '
+            '${managing ? 'while managing' : 'while browsing'}', (
+          tester,
+        ) async {
+          const barHeight = 48.0;
+          _usePhoneWindow(tester);
+          tester.view.padding = FakeViewPadding(
+            bottom: barHeight * tester.view.devicePixelRatio,
+          );
+          addTearDown(tester.view.resetPadding);
+          final videos = [
+            for (var i = 0; i < 9; i++) _videoEvent(id: '$i' * 64),
+          ];
+          stubOwnedList(videoEventIds: [for (final v in videos) v.id]);
+
+          await tester.pumpWidget(
+            buildSubject(
+              listId: 'owned-list',
+              listName: 'Owned List',
+              videoEvents: videos,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          if (managing) await enterManageMode(tester);
+          await tester.drag(
+            find.byType(CustomScrollView),
+            const Offset(0, -5000),
+          );
+          await tester.pumpAndSettle();
+
+          // Managing, the button bar already stands above the system's.
+          final visibleBottom = managing
+              ? tester.getRect(find.byType(CustomScrollView)).bottom
+              : 874 - barHeight;
+          expect(
+            visibleBottom -
+                tester
+                    .getRect(find.bySemanticsIdentifier('video_thumbnail_8'))
+                    .bottom,
+            closeTo(4, 0.5),
+          );
+        });
+      }
 
       testWidgets('entering shows the inline title and disabled remove bar', (
         tester,
@@ -2204,6 +3302,7 @@ void main() {
 
       testWidgets('removing an addressable post drops an older version the '
           'list holds by event id (#7135)', (tester) async {
+        _usePhoneWindow(tester);
         final video = _videoEvent(
           id: 'a' * 64,
         ).copyWith(addressableDTag: 'clip');
@@ -2246,6 +3345,7 @@ void main() {
       testWidgets('removal refreshes the id provider so the tile disappears', (
         tester,
       ) async {
+        _usePhoneWindow(tester);
         stubOwnedListHolding('a' * 64);
 
         final video = VideoEvent(
@@ -2310,6 +3410,7 @@ void main() {
       testWidgets(
         'removal refreshes the grid when navigated with frozen ids (feed chip)',
         (tester) async {
+          _usePhoneWindow(tester);
           stubOwnedListHolding('a' * 64);
 
           final video = _videoEvent(id: 'a' * 64);
@@ -2365,6 +3466,7 @@ void main() {
       testWidgets('back is held while a removal is in flight', (
         tester,
       ) async {
+        _usePhoneWindow(tester);
         // Completer-gated so the test holds the racer at the race instead of
         // depending on wall-clock timing.
         final removal = Completer<bool>();

@@ -79,7 +79,8 @@ class ProfileSaveRetryConfig {
 /// **Terminal state:** once [ProfileSaveRetryConfig.maxRetries] is reached, or
 /// the divine.video username claim fails permanently (taken, reserved, or
 /// invalid format), the slot is marked `failed` and left for the user to retry
-/// manually via [retryNow].
+/// from the profile, through `ProfileRepository.retryFailedPendingSave`, whose
+/// new generation wakes this service through the slot watcher.
 class ProfileSaveRetryService {
   ProfileSaveRetryService({
     required ProfileRepository profileRepository,
@@ -90,6 +91,7 @@ class ProfileSaveRetryService {
     Stream<void>? retryTriggerStream,
     ProfileSaveRetryConfig retryConfig = const ProfileSaveRetryConfig(),
     DateTime Function() now = DateTime.now,
+    Future<bool> Function()? isOffline,
   }) : _profileRepository = profileRepository,
        _dao = pendingProfileSavesDao,
        _userPubkey = userPubkey,
@@ -97,7 +99,8 @@ class ProfileSaveRetryService {
        _retryTriggerStream = retryTriggerStream,
        _retryConfig = retryConfig,
        _now = now,
-       _crashReporting = crashReporting;
+       _crashReporting = crashReporting,
+       _isOffline = isOffline;
 
   final ProfileRepository _profileRepository;
   final PendingProfileSavesDao _dao;
@@ -107,6 +110,11 @@ class ProfileSaveRetryService {
   final ProfileSaveRetryConfig _retryConfig;
   final DateTime Function() _now;
   final CrashReportingService _crashReporting;
+
+  /// Reports whether the device has no network. Offline, a sweep leaves the
+  /// queued save uncharged: every attempt would fail before reaching a relay,
+  /// and five of them marked the save failed within a minute (#8389).
+  final Future<bool> Function()? _isOffline;
 
   StreamSubscription<bool>? _foregroundSubscription;
   StreamSubscription<void>? _retryTriggerSubscription;
@@ -205,28 +213,8 @@ class ProfileSaveRetryService {
     _isInitialized = false;
   }
 
-  /// Reset a `failed` slot back to `pending` (fresh retry budget) and sweep.
-  /// Wired to the UI's manual "retry" affordance.
-  Future<void> retryNow() async {
-    final entry = await _dao.get(_userPubkey);
-    if (entry == null) return;
-    // Re-upsert resets retryCount → 0, status → pending, lastError → null and
-    // mints a fresh generation. Record it as the last woken generation so the
-    // watcher doesn't fire a redundant backstop sweep for our own re-enqueue —
-    // the explicit sweep below already drives it.
-    _lastWakeGeneration = await _dao.upsert(
-      PendingProfileSaveEntry(
-        userPubkey: entry.userPubkey,
-        payloadJson: entry.payloadJson,
-        claimConfirmed: entry.claimConfirmed,
-        queuedAt: _now(),
-      ),
-    );
-    await sweep();
-  }
-
-  /// Drive the pending-save slot to a resting point. Public so tests and the
-  /// manual-retry path can drive it directly.
+  /// Drive the pending-save slot to a resting point. Public so tests can drive
+  /// it directly.
   ///
   /// Runs [_runSweepOnce] in a loop that drains [_sweepAgain]: a trigger that
   /// arrives while a pass is in flight (an enqueue, a completed older drive that
@@ -302,6 +290,21 @@ class ProfileSaveRetryService {
         _scheduleRetry(backoff - gap);
         return;
       }
+    }
+
+    final offline = await _isOfflineSafely();
+    if (_disposed) return;
+    if (offline) {
+      // No relay can take the publish, so the attempt is not charged and no
+      // timer is armed; the connectivity trigger drives the save on reconnect.
+      _cancelRetryTimer();
+      Log.debug(
+        'device offline; keeping the queued save for '
+        '${pubkeyForLogs(_userPubkey)} without charging a retry',
+        name: 'ProfileSaveRetryService',
+        category: LogCategory.system,
+      );
+      return;
     }
 
     // Claim the attempt for this generation. If a newer save replaced the row
@@ -445,5 +448,23 @@ class ProfileSaveRetryService {
   void _cancelRetryTimer() {
     _retryTimer?.cancel();
     _retryTimer = null;
+  }
+
+  /// Probes connectivity, treating a missing or throwing probe as online so a
+  /// broken platform channel cannot stall the queue. Mirrors
+  /// `DmReactionRetryService._isOfflineSafely`.
+  Future<bool> _isOfflineSafely() async {
+    final probe = _isOffline;
+    if (probe == null) return false;
+    try {
+      return await probe();
+    } on Object catch (e) {
+      Log.warning(
+        'offline probe failed; assuming online: $e',
+        name: 'ProfileSaveRetryService',
+        category: LogCategory.system,
+      );
+      return false;
+    }
   }
 }

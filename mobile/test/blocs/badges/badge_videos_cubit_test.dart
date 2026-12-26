@@ -39,6 +39,35 @@ void main() {
     );
 
     group('load', () {
+      test('keeps eligible preview tiles while reconciling holders', () async {
+        final preview = _video('preview');
+        final removed = _video('removed').copyWith(pubkey: 'removed-holder');
+        final replacement = Completer<List<VideoEvent>>();
+        final fullPager = _MockBadgeVideoPager();
+        when(
+          () => videosRepository.createBadgeVideoPager({
+            preview.pubkey,
+            removed.pubkey,
+          }),
+        ).thenReturn(pager);
+        when(pager.loadMore).thenAnswer((_) async => [preview, removed]);
+        when(() => pager.hasMore).thenReturn(true);
+        when(() => videosRepository.createBadgeVideoPager({preview.pubkey}))
+            .thenReturn(fullPager);
+        when(fullPager.loadMore).thenAnswer((_) => replacement.future);
+        when(() => fullPager.hasMore).thenReturn(false);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.loadForHolders({preview.pubkey, removed.pubkey});
+        final refreshing = cubit.loadForHolders({preview.pubkey});
+        expect(cubit.state.status, BadgeVideosStatus.loaded);
+        expect(cubit.state.videos, [preview]);
+        expect(cubit.state.hasMore, isFalse);
+        replacement.complete([_video('current')]);
+        await refreshing;
+        expect(cubit.state.videos.single.id, 'current');
+      });
+
       test('first video page failure replaces the loading spinner with retry state', () async {
         when(pager.loadMore).thenThrow(Exception('video page unavailable'));
         final cubit = buildCubit();

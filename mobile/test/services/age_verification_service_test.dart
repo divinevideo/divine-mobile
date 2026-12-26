@@ -13,6 +13,7 @@ void main() {
     String? pubkey = pubkeyA,
     bool Function()? isProtectedMinor,
   }) => AgeVerificationService(
+    hasProtectedMinorClearance: () => true,
     preferences: preferences,
     currentPubkeyHex: () => pubkey,
     isProtectedMinor: isProtectedMinor,
@@ -119,6 +120,7 @@ void main() {
           await prefs.setBool('adult_content_verified_$pubkeyA', true);
           String? activePubkey;
           final service = AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: preferences,
             currentPubkeyHex: () => activePubkey,
           );
@@ -135,6 +137,7 @@ void main() {
       test('aborts a write if the active account changes', () async {
         var activePubkey = pubkeyA;
         final service = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => activePubkey,
         );
@@ -228,6 +231,7 @@ void main() {
       test('fires when adult verification is revoked', () async {
         var clearCount = 0;
         final service = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => pubkeyA,
           onAdultMediaAccessRevoked: () async => clearCount++,

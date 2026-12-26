@@ -158,7 +158,7 @@ void main() {
     when(
       () => videosRepository.getAuthorFeed(
         authorPubkey: any(named: 'authorPubkey'),
-        offset: any(named: 'offset'),
+        before: any(named: 'before'),
         relaySeed: any(named: 'relaySeed'),
         skipCache: any(named: 'skipCache'),
       ),
@@ -187,9 +187,6 @@ void main() {
     when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
-    ).thenReturn(false);
-    when(
-      () => videoEventService.isVideoEventLocallyDeleted(any()),
     ).thenReturn(false);
     when(
       () => videoEventService.subscribeToUserVideos(any()),
@@ -233,6 +230,10 @@ void main() {
     when(
       () => profileRepository.watchProfileStats(pubkey: any(named: 'pubkey')),
     ).thenAnswer((_) => const Stream<ProfileStats?>.empty());
+    // The own-profile header watches for a failed profile save (#8389).
+    when(
+      () => profileRepository.watchPendingSave(any()),
+    ).thenAnswer((_) => const Stream.empty());
     when(
       () => profileRepository.fetchFreshProfile(pubkey: any(named: 'pubkey')),
     ).thenAnswer(

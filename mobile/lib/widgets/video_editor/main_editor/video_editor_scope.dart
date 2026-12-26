@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:openvine/extensions/clip_keyframes.dart';
+import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
@@ -48,6 +49,7 @@ class VideoEditorScope extends InheritedWidget {
     this.liveEqualizerNotifier,
     this.liveClipMaskNotifier,
     this.liveClipKeyframesNotifier,
+    this.liveCaptionTrackNotifier,
     this.canvasToolPanelHeightNotifier,
     this.clipFrameTracker,
     this.previewReleasedNotifier,
@@ -137,10 +139,11 @@ class VideoEditorScope extends InheritedWidget {
   /// dimming it.
   final ValueNotifier<Matrix4> zoomMatrixNotifier;
 
-  /// Notifier for the fine-grained editor play time (timeline space), updated
-  /// every playhead tick — the same value that drives the burned-in layers.
-  /// Canvas overlays (e.g. the CC caption pill) listen to this so they track
-  /// playback smoothly instead of the coarse `VideoEditorMainBloc` position.
+  /// Notifier for the editor play time (timeline space), updated every
+  /// playhead step — the same value that drives the burned-in layers — and by
+  /// the timeline while the user scrubs. Canvas overlays (e.g. the CC caption
+  /// pill) listen to this so they move with the layers and follow a scrub
+  /// before its seek lands.
   final ValueNotifier<Duration> playTimeNotifier;
 
   /// Whether [playTimeNotifier] is currently being advanced by playback.
@@ -173,6 +176,10 @@ class VideoEditorScope extends InheritedWidget {
   /// while none is. The preview moves the clip by them before they are
   /// committed on confirm.
   final ValueNotifier<LiveClipKeyframes?>? liveClipKeyframesNotifier;
+
+  /// The captions being changed in the captions editor, null while none are.
+  /// The caption pill shows them before they are committed on confirm.
+  final ValueNotifier<CaptionTrack?>? liveCaptionTrackNotifier;
 
   /// How tall the panel of the open canvas tool — the mask editor or a
   /// clip's motion editor — is, above the bottom safe area. It grows and
@@ -351,6 +358,7 @@ class VideoEditorScope extends InheritedWidget {
       liveEqualizerNotifier != oldWidget.liveEqualizerNotifier ||
       liveClipMaskNotifier != oldWidget.liveClipMaskNotifier ||
       liveClipKeyframesNotifier != oldWidget.liveClipKeyframesNotifier ||
+      liveCaptionTrackNotifier != oldWidget.liveCaptionTrackNotifier ||
       canvasToolPanelHeightNotifier !=
           oldWidget.canvasToolPanelHeightNotifier ||
       clipFrameTracker != oldWidget.clipFrameTracker ||

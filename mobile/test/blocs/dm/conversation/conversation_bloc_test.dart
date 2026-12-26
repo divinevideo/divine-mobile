@@ -16,6 +16,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -677,6 +678,92 @@ void main() {
           ).called(3);
         },
       );
+
+      group('a send leaving the queue', () {
+        late StreamController<List<DmMessage>> thread;
+        late StreamController<List<OutgoingDm>> queue;
+
+        setUp(() {
+          thread = StreamController<List<DmMessage>>();
+          queue = StreamController<List<OutgoingDm>>();
+          when(
+            () => mockDmRepository.markConversationAsRead(conversationId),
+          ).thenAnswer((_) async => true);
+          when(
+            () => mockDmRepository.watchMessages(conversationId),
+          ).thenAnswer((_) => thread.stream);
+          when(
+            () => mockDmRepository.watchOutgoing(any()),
+          ).thenAnswer((_) => queue.stream);
+          addTearDown(() async {
+            await thread.close();
+            await queue.close();
+          });
+        });
+
+        Iterable<String> shownIds(ConversationBloc bloc) =>
+            bloc.state.displayedMessages.map((message) => message.id);
+
+        Future<ConversationBloc> startSending(OutgoingDm row) async {
+          final bloc = buildBloc()..add(const ConversationStarted());
+          addTearDown(bloc.close);
+          await untilCalled(
+            () => mockDmRepository.watchMessages(conversationId),
+          );
+          thread.add(const <DmMessage>[]);
+          queue.add([row]);
+          await _waitForConversationState(
+            bloc,
+            (state) => state.pendingOutgoing.isNotEmpty,
+          );
+          return bloc;
+        }
+
+        test('stays on screen until its stored copy is in', () async {
+          final bloc = await startSending(_outgoingDm(id: messageId));
+
+          // The queue answers before the stored message is in.
+          queue.add(const <OutgoingDm>[]);
+          await pumpEventQueue();
+          expect(shownIds(bloc), equals([messageId]));
+
+          thread.add(const [testMessage]);
+          await _waitForConversationState(
+            bloc,
+            (state) => state.messages.isNotEmpty,
+          );
+          expect(shownIds(bloc), equals([messageId]));
+          expect(bloc.state.pendingOutgoing, isEmpty);
+        });
+
+        test('goes once the grace passes when it was never stored', () async {
+          final bloc = await startSending(_outgoingDm(id: messageId));
+
+          queue.add(const <OutgoingDm>[]);
+          await pumpEventQueue();
+          expect(shownIds(bloc), equals([messageId]));
+
+          await _waitForConversationState(
+            bloc,
+            (state) => state.displayedMessages.isEmpty,
+          );
+          expect(bloc.state.pendingOutgoing, isEmpty);
+        });
+
+        test('goes at once when it had failed', () async {
+          final bloc = await startSending(
+            _outgoingDm(
+              id: messageId,
+              recipientWrap: OutgoingWrapStatus.failed,
+            ),
+          );
+
+          queue.add(const <OutgoingDm>[]);
+          await pumpEventQueue();
+
+          expect(shownIds(bloc), isEmpty);
+        });
+      });
     });
 
     group('ConversationMessageSent', () {
@@ -718,6 +805,86 @@ void main() {
               SendStatus.sent,
             ),
           ],
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
+          "forwards a sticker's emoji tag with the message",
+          setUp: () {
+            when(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: ':cat:',
+                additionalTags: any(named: 'additionalTags'),
+              ),
+            ).thenAnswer(
+              (_) async => NIP17SendResult.success(
+                rumorEventId: sentEventId,
+                messageEventId: sentEventId,
+                recipientPubkey: recipientPubkey,
+              ),
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey],
+              content: ':cat:',
+              additionalTags: [
+                ['emoji', 'cat', 'https://example.com/cat.webp'],
+              ],
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: ':cat:',
+                additionalTags: [
+                  ['emoji', 'cat', 'https://example.com/cat.webp'],
+                ],
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
+          'dates the message with the time it carries',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: 'after the sticker',
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer(
+              (_) async => NIP17SendResult.success(
+                rumorEventId: sentEventId,
+                messageEventId: sentEventId,
+                recipientPubkey: recipientPubkey,
+              ),
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey],
+              content: 'after the sticker',
+              createdAt: 1700000001,
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: 'after the sticker',
+                createdAt: 1700000001,
+              ),
+            ).called(1);
+          },
         );
 
         blocTest<ConversationBloc, ConversationState>(
@@ -1184,6 +1351,47 @@ void main() {
 
       group('group message', () {
         blocTest<ConversationBloc, ConversationState>(
+          'dates a group message with the time it carries',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: [recipientPubkey, recipientPubkey2],
+                content: 'after the videos',
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer(
+              (_) async => [
+                for (final pubkey in [recipientPubkey, recipientPubkey2])
+                  NIP17SendResult.success(
+                    rumorEventId: sentEventId,
+                    messageEventId: sentEventId,
+                    recipientPubkey: pubkey,
+                  ),
+              ],
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey, recipientPubkey2],
+              content: 'after the videos',
+              createdAt: 1700000002,
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: [recipientPubkey, recipientPubkey2],
+                content: 'after the videos',
+                createdAt: 1700000002,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
           'emits [sending with optimistic message, sent] '
           'when at least one sendGroupMessage succeeds',
           setUp: () {
@@ -1577,6 +1785,304 @@ void main() {
           errors: () => [isA<Exception>()],
         );
       });
+    });
+
+    group('new message reports', () {
+      const groupRecipients = [recipientPubkey, recipientPubkey2];
+      const queued = NIP17SendResult.failure(
+        'Awaiting relay confirmation',
+        retryablePending: true,
+      );
+
+      late List<String> reports;
+
+      ConversationBloc buildReportingBloc() => ConversationBloc(
+        dmRepository: mockDmRepository,
+        conversationId: conversationId,
+        videoOutbox: mockVideoOutbox,
+        onMessageSent: () => reports.add('message'),
+        onGroupChatCreated: () => reports.add('group'),
+      );
+
+      /// Stubs both send paths with [answer], which runs once the repository
+      /// has been asked to send.
+      void stubSend(Future<NIP17SendResult> Function() answer) {
+        when(
+          () => mockDmRepository.sendMessage(
+            backgroundDelivery: true,
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+          ),
+        ).thenAnswer((_) => answer());
+        when(
+          () => mockDmRepository.sendGroupMessage(
+            backgroundDelivery: true,
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            content: any(named: 'content'),
+          ),
+        ).thenAnswer((_) async {
+          final result = await answer();
+          return [result, result];
+        });
+      }
+
+      void stubHistory({bool isRestoring = false}) {
+        when(
+          () => mockDmRepository.isRecoveringHistory,
+        ).thenReturn(isRestoring);
+        when(
+          () => mockDmRepository.hasAttemptedHistoryRecovery,
+        ).thenReturn(true);
+        when(
+          () => mockDmRepository.hasCompletedHistoryRecoveryBefore,
+        ).thenReturn(!isRestoring);
+      }
+
+      setUp(() {
+        reports = [];
+        stubHistory();
+      });
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports an accepted 1:1 message once',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports a message whose self copy is still pending',
+        setUp: () => stubSend(
+          () async => NIP17SendResult.success(
+            rumorEventId: sentEventId,
+            messageEventId: sentEventId,
+            recipientPubkey: recipientPubkey,
+            selfWrapPublished: false,
+          ),
+        ),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports the group chat too for the first message in an empty group',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Hello',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message', 'group'])),
+      );
+
+      for (final recipients in [
+        const [recipientPubkey],
+        groupRecipients,
+      ]) {
+        test('still reports a send to ${recipients.length} accepted after the '
+            'bloc closed', () async {
+          final accepted = Completer<NIP17SendResult>();
+          final entered = Completer<void>();
+          stubSend(() {
+            entered.complete();
+            return accepted.future;
+          });
+          final bloc = buildReportingBloc()
+            ..emit(
+              const ConversationState(status: ConversationStatus.loaded),
+            )
+            ..add(
+              ConversationMessageSent(
+                recipientPubkeys: recipients,
+                content: 'Hello',
+              ),
+            );
+          await entered.future;
+
+          await bloc.close();
+          expect(reports, isEmpty);
+          accepted.complete(queued);
+          await pumpEventQueue();
+
+          expect(
+            reports,
+            equals(['message', if (recipients.length > 1) 'group']),
+          );
+        });
+      }
+
+      for (final status in [
+        ConversationStatus.initial,
+        ConversationStatus.loading,
+        ConversationStatus.error,
+      ]) {
+        blocTest<ConversationBloc, ConversationState>(
+          'does not report a group chat while history is ${status.name}',
+          setUp: () => stubSend(() async => queued),
+          // An existing group whose history has not been read yet looks
+          // empty; a reply sent then must not count as starting the group.
+          seed: () => ConversationState(status: status),
+          build: buildReportingBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: groupRecipients,
+              content: 'Reply',
+            ),
+          ),
+          verify: (_) => expect(reports, equals(['message'])),
+        );
+      }
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does not report a group chat for a reply in a group with messages',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(
+          status: ConversationStatus.loaded,
+          messages: [testMessage],
+        ),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Reply',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does not report a group chat when the send began during a restore '
+        'that has finished since',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Reply',
+            historyMayBeIncomplete: true,
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does not report a group chat when a restore began during the send',
+        setUp: () => stubSend(() async {
+          stubHistory(isRestoring: true);
+          return queued;
+        }),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Reply',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      for (final (name, result) in const [
+        ('blocked', NIP17SendResult.blocked('Refused')),
+        ('oversized', NIP17SendResult.tooLong('Too long')),
+        ('failed', NIP17SendResult.failure('Storage failed')),
+      ]) {
+        for (final recipients in [
+          const [recipientPubkey],
+          groupRecipients,
+        ]) {
+          blocTest<ConversationBloc, ConversationState>(
+            'reports nothing for a $name send to ${recipients.length}',
+            setUp: () => stubSend(() async => result),
+            seed: () =>
+                const ConversationState(status: ConversationStatus.loaded),
+            build: buildReportingBloc,
+            act: (bloc) => bloc.add(
+              ConversationMessageSent(
+                recipientPubkeys: recipients,
+                content: 'Hello',
+              ),
+            ),
+            verify: (bloc) {
+              verify(
+                () => recipients.length == 1
+                    ? mockDmRepository.sendMessage(
+                        backgroundDelivery: true,
+                        recipientPubkey: recipientPubkey,
+                        content: 'Hello',
+                      )
+                    : mockDmRepository.sendGroupMessage(
+                        backgroundDelivery: true,
+                        recipientPubkeys: groupRecipients,
+                        content: 'Hello',
+                      ),
+              ).called(1);
+              expect(reports, isEmpty);
+            },
+          );
+        }
+      }
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports nothing when a self-copy retry reaches a relay',
+        setUp: () =>
+            when(
+              () => mockDmRepository.recoverSelfWrap(
+                rumorId: messageId,
+                resetRetryBudget: true,
+              ),
+            ).thenAnswer(
+              (_) async => NIP17SendResult.success(
+                rumorEventId: messageId,
+                messageEventId: sentEventId,
+                recipientPubkey: senderPubkey,
+              ),
+            ),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationSelfWrapRecoveryRequested(rumorIds: [messageId]),
+        ),
+        verify: (bloc) {
+          expect(bloc.state.sendStatus, equals(SendStatus.sent));
+          expect(reports, isEmpty);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'keeps the send accepted when a report throws',
+        setUp: () => stubSend(() async => queued),
+        build: () => ConversationBloc(
+          dmRepository: mockDmRepository,
+          conversationId: conversationId,
+          videoOutbox: mockVideoOutbox,
+          onMessageSent: () => throw Exception('report failed'),
+        ),
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+          ),
+        ),
+        verify: (bloc) =>
+            expect(bloc.state.sendStatus, equals(SendStatus.sent)),
+      );
     });
 
     group('event transformers', () {
@@ -2459,6 +2965,191 @@ void main() {
       );
     });
 
+    group(ConversationComposerTyped, () {
+      setUp(() {
+        when(
+          () => mockDmRepository.sendTypingSignal(
+            peerPubkey: any(named: 'peerPubkey'),
+            canContinue: any(named: 'canContinue'),
+          ),
+        ).thenAnswer((_) async => DmTypingSendOutcome.sent);
+      });
+
+      test(
+        'closing the conversation revokes a pending typing signal',
+        () async {
+          final mayContinue = Completer<bool Function()>();
+          final signal = Completer<DmTypingSendOutcome>();
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenAnswer((call) {
+            mayContinue.complete(
+              call.namedArguments[#canContinue] as bool Function(),
+            );
+            return signal.future;
+          });
+          final bloc = buildBloc();
+          bloc.add(
+            const ConversationComposerTyped(
+              recipientPubkeys: [recipientPubkey],
+            ),
+          );
+
+          final canContinue = await mayContinue.future;
+          expect(canContinue(), isTrue);
+          final closing = bloc.close();
+          expect(canContinue(), isFalse);
+          signal.complete(DmTypingSendOutcome.dropped);
+          await closing;
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'asks the repository to signal for a 1:1 chat and emits nothing',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does nothing for a group',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey, recipientPubkey2],
+          ),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verifyNever(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does nothing when there is no other participant',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: []),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verifyNever(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'asks the repository again while an earlier request is still pending',
+        setUp: () {
+          final inFlight = Completer<DmTypingSendOutcome>();
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenAnswer((_) => inFlight.future);
+          addTearDown(() => inFlight.complete(DmTypingSendOutcome.sent));
+        },
+        build: buildBloc,
+        act: (bloc) async {
+          const event = ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          );
+          bloc.add(event);
+          await pumpEventQueue();
+          bloc
+            ..add(event)
+            ..add(event);
+          await pumpEventQueue();
+        },
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).called(3);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'signals again once the previous signal has finished',
+        build: buildBloc,
+        act: (bloc) async {
+          const event = ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          );
+          bloc.add(event);
+          await pumpEventQueue();
+          bloc.add(event);
+        },
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).called(2);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'logs only the error type when the typing repository fails',
+        setUp: () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenThrow(
+            StateError('eligibility read failed for $recipientPubkey'),
+          );
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          final logs = LogCaptureService().getRecentLogs();
+          expect(
+            logs.map((entry) => entry.message),
+            contains('Typing signal request failed (StateError)'),
+          );
+          expect(
+            logs.map((entry) => '${entry.message} ${entry.error}'),
+            everyElement(isNot(contains(recipientPubkey))),
+          );
+        },
+      );
+    });
+
     group('video sends', () {
       setUpAll(() => registerFallbackValue(File('/documents/fallback.mp4')));
 
@@ -2469,7 +3160,7 @@ void main() {
       }) => OutgoingVideoDm(
         id: id,
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: const [recipientPubkey],
         localPath: '/documents/$id.mp4',
         requestedAt: DateTime.utc(2026, 11, 13, 10),
         phase: phase,
@@ -2624,12 +3315,13 @@ void main() {
 
       blocTest<ConversationBloc, ConversationState>(
         '$ConversationVideoSendRequested calls outbox.sendVideo with this '
-        'conversationId',
+        'conversationId and the date it was given',
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationVideoSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             file: File('/documents/picked.mp4'),
+            createdAt: 1700000042,
           ),
         ),
         expect: () => const <ConversationState>[],
@@ -2637,8 +3329,9 @@ void main() {
           final captured = verify(
             () => mockVideoOutbox.sendVideo(
               conversationId: conversationId,
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: [recipientPubkey],
               file: captureAny(named: 'file'),
+              createdAt: 1700000042,
             ),
           ).captured;
           expect(captured.single, isA<File>());
@@ -2662,12 +3355,13 @@ void main() {
 
       blocTest<ConversationBloc, ConversationState>(
         '$ConversationClipsSendRequested calls outbox.sendClips with this '
-        'conversationId',
+        'conversationId and the date it was given',
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationClipsSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             clips: clips,
+            createdAt: 1700000042,
           ),
         ),
         expect: () => const <ConversationState>[],
@@ -2675,8 +3369,9 @@ void main() {
           verify(
             () => mockVideoOutbox.sendClips(
               conversationId: conversationId,
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: [recipientPubkey],
               clips: clips,
+              createdAt: 1700000042,
             ),
           ).called(1);
         },
@@ -2699,6 +3394,16 @@ void main() {
         expect: () => const <ConversationState>[],
         verify: (_) {
           verify(() => mockVideoOutbox.remove('video-1')).called(1);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        '$ConversationClipSentAnyway calls outbox.sendAnyway with the id',
+        build: buildBloc,
+        act: (bloc) => bloc.add(const ConversationClipSentAnyway('video-1')),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(() => mockVideoOutbox.sendAnyway('video-1')).called(1);
         },
       );
     });
@@ -2728,7 +3433,7 @@ void main() {
       final entry = OutgoingVideoDm(
         id: 'video-1',
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: const [recipientPubkey],
         localPath: '/documents/video-1.mp4',
         requestedAt: DateTime.utc(2026, 11, 13),
       );
@@ -3020,12 +3725,12 @@ void main() {
         final file = File('/documents/picked.mp4');
         expect(
           ConversationVideoSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             file: file,
           ),
           equals(
             ConversationVideoSendRequested(
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: const [recipientPubkey],
               file: file,
             ),
           ),
@@ -3037,6 +3742,10 @@ void main() {
         expect(
           const ConversationVideoSendRemoved('video-1'),
           equals(const ConversationVideoSendRemoved('video-1')),
+        );
+        expect(
+          const ConversationClipSentAnyway('video-1'),
+          isNot(equals(const ConversationClipSentAnyway('video-2'))),
         );
       });
     });
@@ -3104,6 +3813,26 @@ void main() {
         );
       });
 
+      test('events with different tags are not equal', () {
+        expect(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: ':cat:',
+          ),
+          isNot(
+            equals(
+              const ConversationMessageSent(
+                recipientPubkeys: [recipientPubkey],
+                content: ':cat:',
+                additionalTags: [
+                  ['emoji', 'cat', 'https://example.com/cat.webp'],
+                ],
+              ),
+            ),
+          ),
+        );
+      });
+
       test('props are correct', () {
         expect(
           const ConversationMessageSent(
@@ -3113,8 +3842,58 @@ void main() {
           equals([
             [recipientPubkey],
             'Hello',
+            <List<String>>[],
+            false,
+            null,
           ]),
         );
+      });
+
+      test('events dated apart are not equal', () {
+        expect(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+            createdAt: 1700000000,
+          ),
+          isNot(
+            equals(
+              const ConversationMessageSent(
+                recipientPubkeys: [recipientPubkey],
+                content: 'Hello',
+                createdAt: 1700000001,
+              ),
+            ),
+          ),
+        );
+      });
+    });
+
+    group(ConversationComposerTyped, () {
+      test('compares composer events by their recipients', () {
+        const event = ConversationComposerTyped(
+          recipientPubkeys: [recipientPubkey],
+        );
+        final recipients = [recipientPubkey];
+
+        expect(
+          ConversationComposerTyped(recipientPubkeys: recipients),
+          equals(event),
+        );
+        expect(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey2],
+          ),
+          isNot(equals(event)),
+        );
+      });
+
+      test('omits the recipient from diagnostic text', () {
+        const event = ConversationComposerTyped(
+          recipientPubkeys: [recipientPubkey],
+        );
+
+        expect(event.toString(), 'ConversationComposerTyped');
       });
     });
 

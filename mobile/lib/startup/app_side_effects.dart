@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/feed_playback_performance_provider.dart';
@@ -18,6 +19,7 @@ import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/router/providers/support_route_trail_provider.dart';
 
@@ -118,6 +120,12 @@ class AppRootSideEffects extends ConsumerWidget {
     ref.watch(pushNotificationSyncProvider);
     ref.watch(notificationActivitySyncProvider);
 
+    // Retract public wallet endpoints when the session becomes restricted,
+    // including empty feeds and routes outside the bottom-nav shell.
+    if (kZapWalletCompiled) {
+      ref.watch(walletReceiveEndpointRetractionProvider);
+    }
+
     return child;
   }
 }
@@ -144,9 +152,7 @@ class AppShellSideEffects extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Records relay connection events for analytics, and runs a 3s timer
-    // syncing per-relay SDK counters — recurring work, so it waits for a
-    // signed-in session.
+    // Records relay connection transitions for the signed-in session.
     // TODO(#4338): remove when relay management moves to a dedicated
     // cubit/service.
     ref.watch(relayStatisticsBridgeProvider);

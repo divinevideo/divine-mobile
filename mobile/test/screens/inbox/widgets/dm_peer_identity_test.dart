@@ -15,8 +15,12 @@ void main() {
   const pubkey =
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
-  Widget buildSubject(String Function(BuildContext context) resolve) {
+  Widget buildSubject(
+    String Function(BuildContext context) resolve, {
+    Locale? locale,
+  }) {
     return testMaterialApp(
+      locale: locale,
       home: Builder(
         builder: (context) => Text(resolve(context)),
       ),
@@ -160,22 +164,14 @@ void main() {
   });
 
   group('dmConversationDisplayTitle', () {
-    const me =
-        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-    const bob =
-        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
-    const carol =
-        'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
-
     testWidgets('a 1:1 renders the peer name it was handed', (tester) async {
       await tester.pumpWidget(
         buildSubject(
           (context) => dmConversationDisplayTitle(
             context,
-            participantPubkeys: const [me, pubkey],
-            currentUserPubkey: me,
             isGroup: false,
             peerName: 'Alice',
+            otherMemberNames: const ['Bob'],
             subject: 'Weekend trip',
           ),
         ),
@@ -189,63 +185,69 @@ void main() {
         buildSubject(
           (context) => dmConversationDisplayTitle(
             context,
-            participantPubkeys: const [me, pubkey, bob],
-            currentUserPubkey: me,
             isGroup: true,
             peerName: 'Alice',
+            otherMemberNames: const ['Bob'],
             subject: 'Weekend trip',
           ),
         ),
       );
 
       expect(find.text('Weekend trip'), findsOneWidget);
-      expect(find.text('Alice'), findsNothing);
+      expect(find.text('Alice, Bob'), findsNothing);
     });
 
-    testWidgets('an untitled 3-person group counts one other', (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('en'));
+    testWidgets("an untitled group lists its members' names, the named "
+        'member first', (tester) async {
       await tester.pumpWidget(
         buildSubject(
           (context) => dmConversationDisplayTitle(
             context,
-            participantPubkeys: const [me, pubkey, bob],
-            currentUserPubkey: me,
             isGroup: true,
             peerName: 'Alice',
+            otherMemberNames: const ['Bob', 'Carol'],
           ),
         ),
       );
 
-      expect(
-        find.text(l10n.inboxGroupConversationTitle('Alice', 1)),
-        findsOneWidget,
-      );
+      expect(find.text('Alice, Bob, Carol'), findsOneWidget);
     });
 
-    // The viewer is in `participantPubkeys`; counting them would tell the
-    // third member of a room that two OTHER people are in it with them.
-    testWidgets('never counts the viewer among the others', (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('en'));
+    testWidgets("lists the names with the language's own separator", (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSubject(
+          locale: const Locale('ja'),
+          (context) => dmConversationDisplayTitle(
+            context,
+            isGroup: true,
+            peerName: 'Alice',
+            otherMemberNames: const ['Bob'],
+          ),
+        ),
+      );
+
+      expect(find.text('Alice、Bob'), findsOneWidget);
+    });
+
+    // #8394: an untitled room is named for its members, so it skeletons
+    // until the first of them resolves.
+    testWidgets('an untitled group stays empty while its named member '
+        'resolves', (tester) async {
       await tester.pumpWidget(
         buildSubject(
           (context) => dmConversationDisplayTitle(
             context,
-            participantPubkeys: const [me, pubkey, bob, carol],
-            currentUserPubkey: me,
             isGroup: true,
-            peerName: 'Alice',
+            peerName: '',
+            otherMemberNames: const ['Bob'],
           ),
         ),
       );
 
-      expect(
-        find.text(l10n.inboxGroupConversationTitle('Alice', 2)),
-        findsOneWidget,
-      );
-      expect(
-        find.text(l10n.inboxGroupConversationTitle('Alice', 3)),
-        findsNothing,
-      );
+      expect(find.text('Bob'), findsNothing);
+      expect(find.textContaining(','), findsNothing);
     });
   });
 

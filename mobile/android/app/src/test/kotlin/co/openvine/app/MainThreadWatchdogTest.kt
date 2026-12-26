@@ -1,0 +1,63 @@
+// ABOUTME: Verifies when the main-thread watchdog samples and what it hands over.
+package co.openvine.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MainThreadWatchdogTest {
+    private var now = 0L
+    private val posted = ArrayDeque<Runnable>()
+    private var stack = arrayOf(StackTraceElement("co.openvine.app.Slow", "work", "Slow.kt", 7))
+    private val watchdog = MainThreadWatchdog(
+        postToMain = { posted.add(it) },
+        mainStack = { stack },
+        nowMs = { now },
+    )
+
+    private fun pollAt(ms: Long) {
+        now = ms
+        watchdog.poll()
+    }
+
+    @Test
+    fun `takes no samples while the main thread answers`() {
+        for (ms in 0L..2_000L step 500) {
+            pollAt(ms)
+            posted.removeFirstOrNull()?.run()
+        }
+        assertTrue(watchdog.take().isEmpty())
+    }
+
+    @Test
+    fun `samples a blocked main thread and hands each sample over once`() {
+        pollAt(0)
+        pollAt(500)
+        pollAt(1_000)
+        now = 1_200
+
+        val samples = watchdog.take()
+
+        assertEquals(listOf(700L, 200L), samples.map { it["age_ms"] })
+        assertEquals(listOf("co.openvine.app.Slow.work(Slow.kt:7)"), samples.first()["frames"])
+        assertTrue(watchdog.take().isEmpty())
+    }
+
+    @Test
+    fun `a new hang replaces samples nobody took`() {
+        pollAt(0)
+        pollAt(500)
+        posted.removeFirst().run()
+        pollAt(1_000)
+        pollAt(1_500)
+
+        assertEquals(listOf(0L), watchdog.take().map { it["age_ms"] })
+    }
+
+    @Test
+    fun `stops at the sample limit`() {
+        for (poll in 0L..100L) pollAt(poll * MainThreadWatchdog.INTERVAL_MS)
+
+        assertEquals(MainThreadWatchdog.MAXIMUM_SAMPLES, watchdog.take().size)
+    }
+}

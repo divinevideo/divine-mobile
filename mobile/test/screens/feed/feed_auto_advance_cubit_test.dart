@@ -17,6 +17,13 @@ void main() {
       expect(cubit.state.isEffectivelyActive, isFalse);
     });
 
+    test('opens with Auto on when asked to', () {
+      final cubit = FeedAutoAdvanceCubit(enabled: true);
+      addTearDown(cubit.close);
+
+      expect(cubit.state.isEffectivelyActive, isTrue);
+    });
+
     group('setEnabled', () {
       blocTest<FeedAutoAdvanceCubit, FeedAutoAdvanceState>(
         'enabling emits enabled state',

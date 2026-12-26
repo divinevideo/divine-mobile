@@ -1,5 +1,5 @@
-// ABOUTME: "by {author}" row under a list's title, with the author's avatar
-// ABOUTME: and their name as a text link that opens their profile.
+// ABOUTME: "by {author}" row under a list's or sound's title, with the
+// ABOUTME: author's avatar and their name as a text link to their profile.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +17,7 @@ const kListAuthorAvatarSize = 24.0;
 /// locale can put the name where its grammar wants it.
 const _nameMarker = '\u0000';
 
-/// The author of a list, credited under its title.
+/// The author of a list or sound, credited under its title.
 ///
 /// The whole row is one tap target, announced as a button, and [onTap]
 /// opens the author's profile.
@@ -25,6 +25,9 @@ class ListAuthorByline extends ConsumerWidget {
   const ListAuthorByline({
     required this.authorPubkey,
     required this.onTap,
+    this.name,
+    this.bylineFor,
+    this.semanticsIdentifier,
     super.key,
   });
 
@@ -32,6 +35,15 @@ class ListAuthorByline extends ConsumerWidget {
   final String authorPubkey;
 
   final VoidCallback onTap;
+
+  /// Name to credit in place of the profile's, such as the artist a sound
+  /// event names. A vanished account is still named as deleted.
+  final String? name;
+
+  /// The localized byline around a name; "by {name}" when `null`.
+  final String Function(String name)? bylineFor;
+
+  final String? semanticsIdentifier;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,6 +53,7 @@ class ListAuthorByline extends ConsumerWidget {
       context,
       isVanished: isVanished,
       fallbackName:
+          this.name ??
           profile?.betterDisplayName(null) ??
           UserProfile.defaultDisplayNameFor(authorPubkey),
     );
@@ -48,10 +61,11 @@ class ListAuthorByline extends ConsumerWidget {
       isVanished: isVanished,
       pictureUrl: profile?.picture,
     );
-    final l10n = context.l10n;
+    final bylineFor = this.bylineFor ?? context.l10n.listByAuthor;
     return Semantics(
+      identifier: semanticsIdentifier,
       button: true,
-      label: l10n.listByAuthor(name),
+      label: bylineFor(name),
       // excludeSemantics drops the GestureDetector's own tap action, so the
       // row has to carry it for a screen reader to open the author.
       excludeSemantics: true,
@@ -68,10 +82,7 @@ class ListAuthorByline extends ConsumerWidget {
               size: kListAuthorAvatarSize,
             ),
             Flexible(
-              child: _BylineText(
-                byline: l10n.listByAuthor(_nameMarker),
-                name: name,
-              ),
+              child: _BylineText(byline: bylineFor(_nameMarker), name: name),
             ),
           ],
         ),

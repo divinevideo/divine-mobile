@@ -152,77 +152,87 @@ void main() {
           rotation: exported.rotation,
           feather: exported.feather,
           cornerRadius: exported.cornerRadius,
+          points: exported.points,
           invert: exported.invert,
         ).toImage(imageSize);
       }
 
-      for (final rotation in [0.0, math.pi / 2, math.pi]) {
-        for (final (flipX, flipY) in [
-          (false, false),
-          (true, false),
-          (false, true),
-          (true, true),
-        ]) {
-          testWidgets('lands where the capture puts the mask, turned by '
-              '${rotation.toStringAsFixed(2)} with flipX $flipX and flipY '
-              '$flipY', (tester) async {
-            // A heart and a triangle are not symmetric top to bottom, so a
-            // flip that went the wrong way would show.
-            const still = LayerMask(
-              shape: LayerMaskShape.heart,
-              center: Offset(0.3, 0.4),
-              size: Size(0.35, 0.6),
-              rotation: 0.4,
-            );
-            final imageSize = turned(rotation);
+      // Neither is symmetric top to bottom or, turned, side to side, so a flip
+      // that went the wrong way would show.
+      const heart = LayerMask(
+        shape: LayerMaskShape.heart,
+        center: Offset(0.3, 0.4),
+        size: Size(0.35, 0.6),
+        rotation: 0.4,
+      );
+      final custom = heart.copyWith(
+        shape: LayerMaskShape.custom,
+        points: const [Offset.zero, Offset(1, 0.3), Offset(0.4, 1)],
+        cornerRadius: 0.3,
+      );
 
-            final mismatches = await tester.runAsync(() async {
-              final expected = await alphas(
-                await capturedMask(
-                  still,
-                  imageSize,
-                  rotation: rotation,
-                  flipX: flipX,
-                  flipY: flipY,
-                ),
-              );
-              final exported = still
-                  .withKeyframeAt(Duration.zero)
-                  .divineShapeMaskForExport(
-                    origin: Duration.zero,
-                    placement: ExportMaskPlacement(
-                      boxSize: box,
-                      imageSize: imageSize,
-                      rotation: rotation,
-                      flipX: flipX,
-                      flipY: flipY,
-                    ),
-                  );
-              final keyframe = exported.keyframes.single;
-              final actual = await alphas(
-                await placedMask(
-                  exported.copyWith(
-                    center: keyframe.center,
-                    size: keyframe.size,
-                    rotation: keyframe.rotation,
-                    feather: keyframe.feather,
+      for (final still in [heart, custom]) {
+        for (final rotation in [0.0, math.pi / 2, math.pi]) {
+          for (final (flipX, flipY) in [
+            (false, false),
+            (true, false),
+            (false, true),
+            (true, true),
+          ]) {
+            testWidgets('lands where the capture puts the '
+                '${still.shape.name} mask, turned by '
+                '${rotation.toStringAsFixed(2)} with flipX $flipX and flipY '
+                '$flipY', (tester) async {
+              final imageSize = turned(rotation);
+
+              final mismatches = await tester.runAsync(() async {
+                final expected = await alphas(
+                  await capturedMask(
+                    still,
+                    imageSize,
+                    rotation: rotation,
+                    flipX: flipX,
+                    flipY: flipY,
                   ),
-                  imageSize,
-                ),
-              );
-              var count = 0;
-              for (var i = 0; i < expected.length; i++) {
-                if ((expected[i] - actual[i]).abs() > 128) count++;
-              }
-              return count;
-            });
+                );
+                final exported = still
+                    .withKeyframeAt(Duration.zero)
+                    .divineShapeMaskForExport(
+                      origin: Duration.zero,
+                      placement: ExportMaskPlacement(
+                        boxSize: box,
+                        imageSize: imageSize,
+                        rotation: rotation,
+                        flipX: flipX,
+                        flipY: flipY,
+                      ),
+                    );
+                final keyframe = exported.keyframes.single;
+                final actual = await alphas(
+                  await placedMask(
+                    exported.copyWith(
+                      center: keyframe.center,
+                      size: keyframe.size,
+                      rotation: keyframe.rotation,
+                      feather: keyframe.feather,
+                    ),
+                    imageSize,
+                  ),
+                );
+                var count = 0;
+                for (var i = 0; i < expected.length; i++) {
+                  if ((expected[i] - actual[i]).abs() > 128) count++;
+                }
+                return count;
+              });
 
-            // Anti-aliasing along the edge may round either way.
-            expect(
-              mismatches,
-              lessThan(imageSize.width * imageSize.height * 0.01),
-            );
-          });
+              // Anti-aliasing along the edge may round either way.
+              expect(
+                mismatches,
+                lessThan(imageSize.width * imageSize.height * 0.01),
+              );
+            });
+          }
         }
       }
 

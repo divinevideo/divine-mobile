@@ -37,6 +37,7 @@ Comment _comment(
   String? replyToAuthorPubkey,
   String? videoUrl,
   String? addressableId,
+  List<List<String>> emojiTags = const [],
 }) => Comment(
   id: id,
   addressableId: addressableId,
@@ -48,6 +49,7 @@ Comment _comment(
   replyToEventId: replyToEventId,
   replyToAuthorPubkey: replyToAuthorPubkey,
   videoUrl: videoUrl,
+  emojiTags: emojiTags,
 );
 
 void main() {
@@ -74,6 +76,14 @@ void main() {
       commentsRepository = _MockCommentsRepository();
       likesRepository = _MockLikesRepository();
       moderationRepository = _MockCommentModerationRepository();
+      when(
+        () => likesRepository.getVoteCountCorrections(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer(
+        (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
+      );
       stubModeration(CommentModeration.empty);
       loops = StreamController<void>.broadcast();
     });
@@ -127,6 +137,28 @@ void main() {
     );
 
     group('load', () {
+      test('coordinate comments ignore event-only REST totals', () async {
+        const coordinate = '34236:$_alice:edited-reply';
+        stubComments([
+          _comment(_alice, addressableId: coordinate).copyWith(
+            upvotes: 0,
+            downvotes: 0,
+          ),
+          _comment(_bob, author: _bob).copyWith(upvotes: 2, downvotes: 0),
+        ]);
+        stubUpvotes({_alice: 10});
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(cubit.state.topComment?.id, _alice);
+        verify(
+          () => likesRepository.getVoteCounts(
+            [_alice],
+            addressableIds: {_alice: coordinate},
+          ),
+        ).called(1);
+      });
+
       group('creator moderation', () {
         const root = '34236:$_creator:root';
 
@@ -482,6 +514,37 @@ void main() {
         ],
       );
 
+      blocTest<FeedTopCommentCubit, FeedTopCommentState>(
+        'passes over a comment that is a single custom emoji',
+        setUp: () {
+          stubComments([
+            _comment(
+              'sticker',
+              content: ':balloon_dog:',
+              emojiTags: const [
+                [
+                  'emoji',
+                  'balloon_dog',
+                  'https://static.divine.video/stickers/v1/balloon_dog.webp',
+                ],
+              ],
+            ),
+            _comment('typed', content: ':balloon_dog:'),
+          ]);
+          stubUpvotes({'sticker': 9, 'typed': 1});
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        skip: 1,
+        expect: () => [
+          isA<FeedTopCommentState>().having(
+            (s) => s.topComment?.id,
+            'topComment',
+            'typed',
+          ),
+        ],
+      );
+
       group('a comment dated in the future', () {
         // Newest first, as the repository returns a page.
         for (final (ahead, label) in [
@@ -756,6 +819,63 @@ void main() {
       );
     });
 
+    for (final correctionFails in [true, false]) {
+      blocTest<FeedTopCommentCubit, FeedTopCommentState>(
+        'keeps the healthy count read when another fails: '
+        'corrections $correctionFails',
+        setUp: () {
+          stubComments([
+            _comment(
+              'seeded',
+              age: const Duration(minutes: 5),
+            ).copyWith(upvotes: 0, downvotes: 0),
+            _comment('missing', age: const Duration(hours: 2)),
+          ]);
+          if (correctionFails) {
+            stubUpvotes({'missing': 5});
+            when(
+              () => likesRepository.getVoteCountCorrections(
+                any(),
+                addressableIds: any(named: 'addressableIds'),
+              ),
+            ).thenThrow(const LikesRepositoryException('correction failed'));
+          } else {
+            when(
+              () => likesRepository.getVoteCounts(
+                any(),
+                addressableIds: any(named: 'addressableIds'),
+              ),
+            ).thenThrow(const LikesRepositoryException('missing read failed'));
+            when(
+              () => likesRepository.getVoteCountCorrections(
+                any(),
+                addressableIds: any(named: 'addressableIds'),
+              ),
+            ).thenAnswer(
+              (_) async => (upvotes: {'seeded': 4}, downvotes: {'seeded': 0}),
+            );
+          }
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        skip: 1,
+        errors: () => [isA<LikesRepositoryException>()],
+        expect: () => [
+          isA<FeedTopCommentState>()
+              .having(
+                (state) => state.status,
+                'status',
+                FeedTopCommentStatus.ready,
+              )
+              .having(
+                (state) => state.topComment?.id,
+                'healthy ranking',
+                correctionFails ? 'missing' : 'seeded',
+              ),
+        ],
+      );
+    }
+
     group('isOverlayVisible', () {
       setUp(() {
         stubComments([_comment('only')]);
@@ -800,5 +920,33 @@ void main() {
         await cubit.close();
       });
     });
+
+    test(
+      'ranks comments from REST vote counts without calling getVoteCounts',
+      () async {
+        final low = _comment(
+          'low',
+          age: const Duration(minutes: 5),
+        ).copyWith(upvotes: 1, downvotes: 0);
+        final high = _comment(
+          'high',
+          age: const Duration(hours: 2),
+        ).copyWith(upvotes: 6, downvotes: 1);
+        stubComments([low, high]);
+
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.status, FeedTopCommentStatus.ready);
+        expect(cubit.state.topComment?.id, equals('high'));
+        verifyNever(
+          () => likesRepository.getVoteCounts(
+            any(),
+            addressableIds: any(named: 'addressableIds'),
+          ),
+        );
+      },
+    );
   });
 }

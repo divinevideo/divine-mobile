@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
@@ -20,8 +22,11 @@ import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/video_link_preview_cubit.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -139,6 +144,10 @@ class _DmBubbleContent {
 /// than the card when a personal note wraps below it).
 const double _videoCardWidth = 248;
 
+/// The size a sticker message is drawn at, the size of a cell in the sticker
+/// sheet it was picked from.
+const double _stickerSize = 140;
+
 /// Height of the video share card thumbnail.
 const double _videoCardHeight = 350;
 
@@ -147,15 +156,23 @@ const double _videoCardHeight = 350;
 /// `part/video thumbnail` component's radius/16.
 const double _videoCardRadius = 16;
 
-/// Text on a sent bubble's fixed [VineTheme.primaryAccessible] fill: 5.95:1 in
-/// both appearances, where white measures 3.17:1.
-const Color _sentBubbleInk = VineTheme.onPrimary;
+/// Text on a sent bubble's fixed [VineTheme.primaryBubble] fill, as Figma
+/// draws it: 4.54:1 in both appearances. Anything laid over that fill darkens
+/// it rather than lightens it, so the text keeps the 4.5:1 bar there too.
+const Color _sentBubbleInk = VineTheme.whiteText;
+
+/// The time on a sent bubble: Figma's `fg/on-surface-muted`, white at 55%.
+final Color _sentBubbleTimeInk = _sentBubbleInk.withValues(alpha: 0x8C / 0xFF);
+
+/// A wash over the sent fill for a chip or quote, darker so white text on it
+/// stays readable.
+final Color _sentFillWash = VineTheme.onPrimary.withValues(alpha: 0.25);
 
 /// A single chat message bubble.
 ///
-/// Text bubbles — sent (right-aligned): primaryAccessible background;
-/// received (left-aligned): surfaceContainer background. Shared-video
-/// bubbles use a neutral themed frame (mediaCard) in both directions so the
+/// Sent bubbles (right-aligned), media included: primaryBubble background.
+/// Received text bubbles (left-aligned): surfaceContainer background.
+/// Received media bubbles use a neutral themed frame (mediaCard) so the
 /// thumbnail reads as a media card, matching the Figma
 /// `part/video thumbnail` share bubble.
 ///
@@ -179,6 +196,9 @@ class MessageBubble extends StatefulWidget {
     this.onDoubleTap,
     this.onTap,
     this.onOpenEncryptedVideo,
+    this.voicePlayback,
+    this.onToggleVoiceMessage,
+    this.onSeekVoiceMessage,
     this.deliveryStatus = DmDeliveryStatus.delivered,
     this.retractionStatus = DmRetractionStatus.none,
     this.dmReplyContext,
@@ -186,7 +206,7 @@ class MessageBubble extends StatefulWidget {
     this.quotedVideoRef,
     this.fileMetadata,
     this.draftAttachment,
-    this.isClip = false,
+    this.sticker,
     this.encryptedVideoFramePath,
     this.encryptedVideoHold,
     this.encryptedVideoFrameBlurhash,
@@ -231,13 +251,27 @@ class MessageBubble extends StatefulWidget {
   /// keeps the outer resend affordance and ignores this.
   final VoidCallback? onOpenEncryptedVideo;
 
+  /// Playback of this bubble's voice message: null, like an idle state,
+  /// unless it is the one loaded. Read only when [fileMetadata] is audio.
+  final DmVoicePlaybackState? voicePlayback;
+
+  /// Called when the user plays, pauses or resumes this bubble's voice
+  /// message. Null when no player is wired; a failed own send keeps the
+  /// outer resend affordance and ignores this.
+  final VoidCallback? onToggleVoiceMessage;
+
+  /// Called when the user moves playback of this bubble's voice message.
+  final ValueChanged<Duration>? onSeekVoiceMessage;
+
   /// Per-bubble delivery state. Only rendered for sent messages; received
   /// bubbles ignore it. Defaults to [DmDeliveryStatus.delivered] so test
   /// fixtures and call sites that don't track outgoing-queue state work
   /// without churn.
   final DmDeliveryStatus deliveryStatus;
 
-  /// State of this own message's delete-for-everyone delivery.
+  /// State of this own message's delete-for-everyone delivery. Only a failed
+  /// one shows: the conversation collapses the message while its deletion is
+  /// pending.
   final DmRetractionStatus retractionStatus;
 
   /// Context for the in-player reply/reaction bar, used when this bubble's
@@ -257,15 +291,17 @@ class MessageBubble extends StatefulWidget {
 
   /// File metadata for a received kind 15 message. When
   /// [DmFileMetadata.isVideo] is true the bubble renders an
-  /// [EncryptedVideoCard] instead of text. Null for text messages.
+  /// [EncryptedVideoCard] instead of text, and when
+  /// [DmFileMetadata.isAudio] is true a [VoiceMessageCard]. Null for text
+  /// messages.
   final DmFileMetadata? fileMetadata;
 
   /// The card for an encrypted editing project.
   final Widget? draftAttachment;
 
-  /// Whether the encrypted video is a clip the sender shared from their
-  /// library. Labels the [EncryptedVideoCard].
-  final bool isClip;
+  /// The Divine sticker this message is, drawn large without a bubble; null
+  /// for any other message.
+  final DmStickerContent? sticker;
 
   /// Path of the frame this device read from the encrypted video it keeps,
   /// shown on the [EncryptedVideoCard]. Null until there is one.
@@ -382,15 +418,22 @@ class _MessageBubbleState extends State<MessageBubble> {
     // content on the wire is the ciphertext URL, so it must never fall through
     // to the text renderer.
     final hasEncryptedVideo = fileMetadata?.isVideo == true;
+    // A voice message's content on the wire is its ciphertext URL too. Its
+    // card sits in the text bubble's own frame rather than the media one.
+    final hasVoiceMessage = fileMetadata?.isAudio == true;
     // Both media cards share the neutral frame, the card-width cap, and the
     // standalone grouping.
     final hasMediaCard =
         hasVideo || hasEncryptedVideo || widget.draftAttachment != null;
-    // A sent media card sits on the neutral frame, so being sent does not say
-    // what is behind the text.
-    final isOnSentFill = isSent && !hasMediaCard;
-    final effectiveIsFirstInGroup = hasMediaCard || isFirstInGroup;
-    final effectiveIsLastInGroup = hasMediaCard || isLastInGroup;
+    // A sticker stands on its own, on the page rather than in a bubble.
+    final sticker = hasMediaCard ? null : widget.sticker;
+    final hasSticker = sticker != null;
+    // Every message of your own sits on the sent fill, media included; only a
+    // received media card keeps the neutral frame.
+    final isOnSentFill = isSent && !hasSticker;
+    final effectiveIsFirstInGroup =
+        hasMediaCard || hasSticker || isFirstInGroup;
+    final effectiveIsLastInGroup = hasMediaCard || hasSticker || isLastInGroup;
     // Shared by the bubble itself and the failed/blocked status line below
     // it, so both stay capped to the same width instead of the status line
     // duplicating this expression and drifting from it.
@@ -405,10 +448,11 @@ class _MessageBubbleState extends State<MessageBubble> {
     final hasQuotedVideo = quotedVideoRef != null && !hasMediaCard;
     final quotedReplyText = _content.quotedReplyText;
     // The ciphertext URL is not user-visible copy, so an encrypted video card
-    // suppresses the text expansion controls that a long body would otherwise
-    // grow.
+    // or a voice message suppresses the text expansion controls that a long
+    // body would otherwise grow.
     final hasExpansionControls =
         !hasEncryptedVideo &&
+        !hasVoiceMessage &&
         (_displaySlice.hasMore ||
             _visibleCodeUnitLimit > dmInitialDisplayCodeUnits);
 
@@ -423,8 +467,9 @@ class _MessageBubbleState extends State<MessageBubble> {
         isSent && deliveryStatus == DmDeliveryStatus.blocked;
     final isNotSentToEveryone =
         isSent && deliveryStatus == DmDeliveryStatus.notSentToEveryone;
-    final hasUnconfirmedRetraction =
-        isSent && retractionStatus != DmRetractionStatus.none;
+    final isNotSent = isSent && deliveryStatus == DmDeliveryStatus.notSent;
+    final hasFailedRetraction =
+        isSent && retractionStatus == DmRetractionStatus.failed;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -445,14 +490,13 @@ class _MessageBubbleState extends State<MessageBubble> {
               : context.l10n.dmMessageBubbleReceivedHint,
           // The tap affordance is otherwise invisible to assistive tech, so
           // key the button semantics off it. Two different sheets hang off
-          // this one callback: any unconfirmed retraction — pending or
-          // failed — opens the retraction sheet, whose action is Try again,
-          // while every other wired case opens resend/delete. The hint has
-          // to say which.
+          // this one callback: a failed retraction opens the retraction
+          // sheet, whose action is Try again, while every other wired case
+          // opens resend/delete. The hint has to say which.
           button: onTap != null,
           onTapHint: onTap == null
               ? null
-              : retractionStatus != DmRetractionStatus.none
+              : retractionStatus == DmRetractionStatus.failed
               ? context.l10n.authTryAgain
               : context.l10n.dmMessageBubbleFailedTapHint,
           onLongPressHint: onLongPress != null
@@ -468,9 +512,14 @@ class _MessageBubbleState extends State<MessageBubble> {
             // ~kDoubleTapTimeout after the first tap, so the inner onTap only
             // fires once that window elapses (~300 ms delay to tap-to-open).
             // A truncated bubble gives it up for the same reason: its Show
-            // more / Show less links must open on the first tap. Plain text
-            // bubbles keep double-tap-to-like.
-            onDoubleTap: hasMediaCard || hasQuotedVideo || hasExpansionControls
+            // more / Show less links must open on the first tap, and so does
+            // a voice message, whose play button must not wait either. Plain
+            // text bubbles keep double-tap-to-like.
+            onDoubleTap:
+                hasMediaCard ||
+                    hasVoiceMessage ||
+                    hasQuotedVideo ||
+                    hasExpansionControls
                 ? null
                 : onDoubleTap,
             child: Row(
@@ -478,13 +527,13 @@ class _MessageBubbleState extends State<MessageBubble> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Flexible(
-                  // Deliberately NOT dimmed for an unconfirmed retraction.
+                  // Deliberately NOT dimmed for a failed retraction.
                   // `Opacity` here composites the text and its own fill toward
                   // the page together, so the ratio between them collapses:
-                  // the sent ink on primaryAccessible measures 5.95:1 at full
-                  // opacity and 2.27:1 at 0.55 over the light message list.
+                  // the sent ink on its fill reads at full opacity and fails
+                  // far below the bar at 0.55 over the light message list.
                   // Dimming that far fails the bar, so the state is carried by
-                  // [_RetractionIndicator] and its semantics instead of by
+                  // [_RetractionWarning] and its semantics instead of by
                   // contrast.
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -512,25 +561,33 @@ class _MessageBubbleState extends State<MessageBubble> {
                         // 12 px vertical padding (Figma spacing/16 +
                         // spacing/12) so the thumbnail and text sit in the
                         // same frame rhythm.
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          // Shared-video bubbles sit on a neutral frame in
-                          // both directions so the thumbnail reads as a media
-                          // card rather than a bright accent pill — matching
-                          // the Figma `part/video thumbnail` share bubble.
-                          // Text bubbles keep the sent/received accent split.
-                          color: hasMediaCard
-                              ? context.vineColors.mediaCard
-                              : isSent
-                              ? VineTheme.primaryAccessible
-                              : context.vineColors.surfaceContainer,
-                          borderRadius: _borderRadiusFor(
-                            effectiveIsLastInGroup,
-                          ),
-                        ),
+                        // A sent media card leaves 16 below the card, as much
+                        // as there is below the buttons of one still sending.
+                        padding: hasSticker
+                            ? EdgeInsets.zero
+                            : EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                hasMediaCard && isSent ? 16 : 12,
+                              ),
+                        decoration: hasSticker
+                            ? null
+                            : BoxDecoration(
+                                // A received media card sits on a neutral frame
+                                // so the thumbnail reads as a media card rather
+                                // than a bright accent pill, matching the Figma
+                                // `part/video thumbnail` share bubble. Your own
+                                // messages are all on the sent fill.
+                                color: isSent
+                                    ? VineTheme.primaryBubble
+                                    : hasMediaCard
+                                    ? context.vineColors.mediaCard
+                                    : context.vineColors.surfaceContainer,
+                                borderRadius: _borderRadiusFor(
+                                  effectiveIsLastInGroup,
+                                ),
+                              ),
                         child: Column(
                           crossAxisAlignment: isSent
                               ? CrossAxisAlignment.end
@@ -547,10 +604,10 @@ class _MessageBubbleState extends State<MessageBubble> {
                                 child: Text(
                                   timestamp,
                                   style: VineTheme.labelSmallFont(
-                                    color: hasMediaCard
+                                    color: isOnSentFill
+                                        ? _sentBubbleTimeInk
+                                        : hasMediaCard || hasSticker
                                         ? context.vineColors.secondaryText
-                                        : isSent
-                                        ? _sentBubbleInk
                                         : context.vineColors.onSurfaceMuted,
                                   ),
                                 ),
@@ -564,7 +621,6 @@ class _MessageBubbleState extends State<MessageBubble> {
                               EncryptedVideoCard(
                                 fileMetadata: fileMetadata!,
                                 isSent: isSent,
-                                isClip: widget.isClip,
                                 framePath: widget.encryptedVideoFramePath,
                                 hold: widget.encryptedVideoHold,
                                 frameBlurhash:
@@ -573,7 +629,43 @@ class _MessageBubbleState extends State<MessageBubble> {
                                     ? null
                                     : onOpenEncryptedVideo,
                               ),
-                            ] else if (videoTarget != null) ...[
+                            ] else if (hasVoiceMessage) ...[
+                              // A failed own send keeps the outer resend
+                              // affordance as the only tap target.
+                              VoiceMessageCard(
+                                playback:
+                                    widget.voicePlayback ??
+                                    const DmVoicePlaybackState(),
+                                isOnSentFill: isOnSentFill,
+                                onToggle: isFailedOwnSend
+                                    ? null
+                                    : widget.onToggleVoiceMessage,
+                                onSeek: widget.onSeekVoiceMessage,
+                              ),
+                            ] else if (sticker != null)
+                              Semantics(
+                                image: true,
+                                label: context.l10n.dmSticker,
+                                child: ExcludeSemantics(
+                                  // Your own sticker is where the one sent
+                                  // from the field lands.
+                                  child: isSent
+                                      ? DmSendFlightTarget(
+                                          flightKey: DmSendFlightKeys.sticker(
+                                            sticker.name.fileName,
+                                          ),
+                                          child: DmStickerImage(
+                                            sticker: sticker,
+                                            size: _stickerSize,
+                                          ),
+                                        )
+                                      : DmStickerImage(
+                                          sticker: sticker,
+                                          size: _stickerSize,
+                                        ),
+                                ),
+                              )
+                            else if (videoTarget != null) ...[
                               _VideoLinkPreview(
                                 target: videoTarget,
                                 isSent: isSent,
@@ -680,16 +772,24 @@ class _MessageBubbleState extends State<MessageBubble> {
                             maxWidth: bubbleMaxWidth,
                           ),
                         ),
+                      // A 1:1 message to someone the sender then blocked or
+                      // muted: it never reaches them, and there is nothing to
+                      // retry (#8353).
+                      if (isNotSent)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: _DeliveryStatusLine(
+                            label: context.l10n.dmStatusNotSent,
+                            maxWidth: bubbleMaxWidth,
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (hasUnconfirmedRetraction)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 6,
-                      bottom: 8,
-                    ),
-                    child: _RetractionIndicator(status: retractionStatus),
+                if (hasFailedRetraction)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 6, bottom: 8),
+                    child: _RetractionWarning(),
                   ),
               ],
             ),
@@ -770,8 +870,8 @@ class _MessageExpansionControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The sent bubble keeps the fixed primaryAccessible green, where the
-    // accent green measures 1.4:1 — invisible. Mirror [_MessageText]'s link
+    // The sent bubble keeps the fixed primaryBubble green, where the accent
+    // green is all but invisible. Mirror [_MessageText]'s link
     // rule: the fixed ink on sent bubbles, the palette accent elsewhere.
     final actionStyle = VineTheme.bodySmallFont(
       color: isOnSentFill ? _sentBubbleInk : context.vineColors.accentPositive,
@@ -846,34 +946,20 @@ class _MessageExpansionAction extends StatelessWidget {
   }
 }
 
-/// Compact status beside an own bubble whose retraction is not confirmed.
-class _RetractionIndicator extends StatelessWidget {
-  const _RetractionIndicator({required this.status});
-
-  final DmRetractionStatus status;
+/// Warning beside an own bubble whose retraction did not reach everyone.
+class _RetractionWarning extends StatelessWidget {
+  const _RetractionWarning();
 
   @override
   Widget build(BuildContext context) {
-    return switch (status) {
-      DmRetractionStatus.none => const SizedBox.shrink(),
-      // The spinner is the only visual signal that a retraction is in flight,
-      // so without a label the state is conveyed to sighted users alone.
-      DmRetractionStatus.pending => SizedBox.square(
-        dimension: 16,
-        child: DivineCircularProgressIndicator(
-          strokeWidth: 2,
-          semanticsLabel: context.l10n.dmDeletePendingLabel,
-        ),
+    return Semantics(
+      label: context.l10n.dmDeleteRefusedMessage,
+      child: const DivineIcon(
+        icon: DivineIconName.warningCircle,
+        size: 18,
+        color: VineTheme.error,
       ),
-      DmRetractionStatus.failed => Semantics(
-        label: context.l10n.dmDeleteRefusedMessage,
-        child: const DivineIcon(
-          icon: DivineIconName.warningCircle,
-          size: 18,
-          color: VineTheme.error,
-        ),
-      ),
-    };
+    );
   }
 }
 
@@ -905,7 +991,7 @@ class _MessageTextState extends ConsumerState<_MessageText> {
 
   @override
   Widget build(BuildContext context) {
-    // Sent bubbles keep the fixed primaryAccessible green in both appearance
+    // Sent bubbles keep the fixed primaryBubble green in both appearance
     // modes, so their text takes the fixed ink; received bubbles and media
     // cards sit on themed fills and follow the palette.
     final defaultStyle = VineTheme.bodyMediumFont(
@@ -923,11 +1009,11 @@ class _MessageTextState extends ConsumerState<_MessageText> {
       decoration: TextDecoration.underline,
       decorationColor: linkColor,
     );
-    // The sent bubble keeps the fixed green, so a translucent white wash
-    // reads there; themed fills follow the palette and take an
-    // on-surface wash so the code chip stays visible in both modes.
+    // The sent bubble keeps the fixed green, so a dark wash marks the chip
+    // there; themed fills follow the palette and take an on-surface wash so
+    // the code chip stays visible in both modes.
     final codeBackground = widget.isOnSentFill
-        ? VineTheme.whiteText.withValues(alpha: 0.18)
+        ? _sentFillWash
         : context.vineColors.onSurface.withValues(alpha: 0.10);
     final codeStyle = VineTheme.codeFont(color: defaultStyle.color);
 
@@ -1318,7 +1404,7 @@ class _QuotedVideoFrame extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: isSent
-              ? VineTheme.whiteText.withValues(alpha: 0.14)
+              ? _sentFillWash
               : context.vineColors.onSurface.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(8),
           border: Border(left: BorderSide(color: accent, width: 3)),

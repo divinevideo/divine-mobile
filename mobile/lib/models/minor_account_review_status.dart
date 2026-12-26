@@ -284,31 +284,21 @@ class MinorReviewCase {
       suspectedAgeBand == SuspectedAgeBand.under13 ||
       allowedResolution == MinorReviewResolutionType.supportEmailOnly;
 
-  bool get allowsParentVideoOrEmail =>
-      allowedResolution == MinorReviewResolutionType.parentVideoOrEmail &&
-      !isUnder13Path;
-
-  /// The status endpoint returns openReported only for voluntary applications.
-  /// Follow-up cases must be advanced by a moderator before another upload.
-  bool get canSubmitParentConsent =>
-      allowsParentVideoOrEmail &&
-      switch (state) {
-        MinorReviewCaseState.openReported ||
-        MinorReviewCaseState.restrictedPendingUserResponse ||
-        MinorReviewCaseState.restrictedPendingParentalConsent ||
-        MinorReviewCaseState.restrictedPendingSupportEmail => true,
-        _ => false,
-      };
-
   bool get isAwaitingModeratorDecision =>
       state == MinorReviewCaseState.underModeratorReview ||
       state == MinorReviewCaseState.submittedForReview;
 
+  /// The case is waiting for Divine's team to follow up, not for the user.
+  ///
+  /// Expired 13-15 and claimed-16+ cases land here instead of closing, so the
+  /// account stays restricted with no deadline while a moderator decides.
+  bool get isAwaitingTeamFollowUp =>
+      state == MinorReviewCaseState.needsFollowUp;
+
   bool get needsUserAction =>
       state == MinorReviewCaseState.restrictedPendingUserResponse ||
       state == MinorReviewCaseState.restrictedPendingParentalConsent ||
-      state == MinorReviewCaseState.restrictedPendingSupportEmail ||
-      state == MinorReviewCaseState.needsFollowUp;
+      state == MinorReviewCaseState.restrictedPendingSupportEmail;
 
   MinorReviewCase copyWith({
     String? id,

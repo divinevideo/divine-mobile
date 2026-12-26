@@ -66,6 +66,30 @@ void main() {
         );
       });
 
+      test('reads the tracks of a draft saved by backing out', () {
+        // Backing out stores the history alone: the parameters are written
+        // on Next.
+        final draft = _draft(const {}).copyWith(
+          editorStateHistory: {
+            'position': 0,
+            'history': [
+              {
+                'meta': {
+                  VideoEditorConstants.audioStateHistoryKey: [
+                    _shipped.toJson(),
+                  ],
+                },
+              },
+            ],
+          },
+        );
+
+        expect(
+          draft.editorAudioTracks.map((track) => track.id),
+          equals(['bundled_freesound_yay']),
+        );
+      });
+
       test('is empty for a draft that was never edited', () {
         expect(_draft(const {}).editorAudioTracks, isEmpty);
       });

@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/models/video_editor/adjust_color_controls.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle;
 
 /// A text font with its style getter.
 typedef TextFont = TextStyle Function({double? fontSize, Color? color});
@@ -74,8 +74,16 @@ class VideoEditorConstants {
   static const String placedSecondaryCameraTakesStateHistoryKey =
       'placedSecondaryCameraTakes';
 
+  /// Unique history key for the ids of the clips whose recorded look the
+  /// session placed as a filter and an Adjust set.
+  static const String placedCaptureLooksStateHistoryKey = 'placedCaptureLooks';
+
   /// Unique history key for timeline marker positions.
   static const String timelineMarkersStateHistoryKey = 'timelineMarkers';
+
+  /// Unique history key for where a 60s recording is cut into its parts,
+  /// in milliseconds of the rendered video.
+  static const String seriesCutsStateHistoryKey = 'seriesCuts';
 
   /// Unique history key for the caption track (burn-in flag, preset,
   /// language, custom style, cues).
@@ -117,8 +125,9 @@ class VideoEditorConstants {
   /// after the matrix is given a unique per-instance id.
   static const String tuneKindMetaKey = 'tuneKind';
 
-  /// Maximum number of characters allowed in a description.
-  static const int descriptionLimit = 1_000;
+  /// Maximum combined UTF-8 byte size allowed for video metadata
+  /// (title, description, and tags).
+  static const int maxMetadataBytes = maxVideoMetadataBytes;
 
   /// Maximum number of collaborators allowed per video.
   static const int maxCollaborators = 5;
@@ -133,7 +142,25 @@ class VideoEditorConstants {
   static const bool enableTagLimit = false;
 
   /// Maximum recording duration for videos.
+  ///
+  /// Also the longest a single post plays: a longer 60s recording goes out
+  /// as a series of parts no longer than this, see [seriesMaxDuration].
   static const maxDuration = Duration(seconds: 6, milliseconds: 300);
+
+  /// The longest recording the 60s mode takes. It is posted as a series
+  /// whose episodes are parts of at most [maxDuration], cut where the user
+  /// placed the cuts or every [seriesPartDuration] by default.
+  static const seriesMaxDuration = Duration(seconds: 60);
+
+  /// How often a 60s recording is cut by default: a full minute makes ten
+  /// parts of the same length, where cutting at [maxDuration] would leave a
+  /// short tenth part. The last part takes the rest, up to [maxDuration].
+  static const seriesPartDuration = Duration(seconds: 6);
+
+  /// The shortest part a series posts: a cut closer than this to another is
+  /// dropped, and a last part this short shares the time of the part before
+  /// it instead, so no episode plays as a glitch.
+  static const seriesMinPartDuration = Duration(milliseconds: 500);
 
   /// The most a stabilized clip zooms in to hide the borders that steadying
   /// exposes (#9847). Design asked for 10–15 %; where a clip would need more,
@@ -294,29 +321,15 @@ class VideoEditorConstants {
   /// Compositions shorter than this are too short a loop for the native
   /// player's position reports to describe.
   ///
-  /// The player reports its position about five times a second. On a loop of
-  /// a few frames those reports land at arbitrary points of the loop: a
-  /// timeline gliding from one to the next twitches in place instead of
-  /// sweeping, and the time label sticks wherever the reports happen to fall.
-  /// Below this length the canvas feeds the timeline from its display-rate
-  /// playhead interpolator instead, wrapping at the loop end, and the
-  /// timeline jumps to each position rather than gliding — a glide lasts
-  /// longer than such a loop does. See `isShortLoop`.
+  /// The player reports its position about five times a second, and the
+  /// canvas's playhead clock, reaching the loop end between reports, parks
+  /// there until the next one arrives. On a loop of a few frames that park is
+  /// most of the loop, so below this length the clock wraps at the loop end
+  /// instead. The timeline also jumps rather than glides to a position it is
+  /// given while paused. See `isShortLoop`.
   ///
-  /// Half a second gives a loop at least two reports per pass, the least a
-  /// glide between reports needs to read as motion.
+  /// Half a second gives a loop at least two reports per pass.
   static const shortLoopThreshold = Duration(milliseconds: 500);
-
-  /// Minimum spacing between playback-position updates a display-rate
-  /// playhead ticker pushes into the editor timeline.
-  ///
-  /// The frames-only stop-motion clock and, on a loop shorter than
-  /// [shortLoopThreshold], the composition player's interpolator both tick at
-  /// the display refresh rate, but the timeline only needs a coarse position
-  /// stream to chase (it animates between updates). Throttling to this
-  /// interval keeps scrolling smooth without flooding the bloc with ~60
-  /// position events per second.
-  static const playheadEmitInterval = Duration(milliseconds: 40);
 
   /// Default time offset for extracting video thumbnails.
   static const defaultThumbnailExtractTime = Duration(milliseconds: 200);
@@ -387,15 +400,18 @@ class VideoEditorConstants {
   /// The color the draw editor starts in; it can pick any of [colors].
   static const Color drawDefaultColor = VineTheme.vineGreen;
 
-  /// How many frequency bands an audio visualizer of [style] shows: enough
-  /// for the shape to read as the sound, few enough that the bars stay wide
-  /// on a phone.
-  static int audioVisualizerBandCount(AudioVisualizerStyle style) =>
+  /// How many frequency bands, or moments of a [AudioVisualizerLook.voice],
+  /// an audio visualizer of [style] shows: enough for the shape to read as the
+  /// sound, few enough that the bars stay wide on a phone.
+  static int audioVisualizerBandCount(AudioVisualizerLook style) =>
       switch (style) {
-        AudioVisualizerStyle.bars => 24,
-        AudioVisualizerStyle.mirroredBars => 32,
-        AudioVisualizerStyle.wave => 16,
-        AudioVisualizerStyle.circle => 24,
+        AudioVisualizerLook.bars => 24,
+        AudioVisualizerLook.mirroredBars => 32,
+        AudioVisualizerLook.wave => 16,
+        AudioVisualizerLook.circle => 24,
+        AudioVisualizerLook.voice => 32,
+        AudioVisualizerLook.blocks => 16,
+        AudioVisualizerLook.blob => 12,
       };
 
   /// The fewest bands the band slider of an audio visualizer picks; the most
@@ -404,9 +420,14 @@ class VideoEditorConstants {
 
   /// How much of its share a bar of an audio visualizer of [style] fills
   /// unless the creator picks another width: the `LayerAudioVisualizer`
-  /// defaults of pro_video_editor.
-  static double audioVisualizerDefaultBarFill(AudioVisualizerStyle style) =>
-      style == AudioVisualizerStyle.circle ? 0.6 : 0.7;
+  /// defaults of pro_video_editor, and thinner for a
+  /// [AudioVisualizerLook.voice], which tells it from the mirrored bars.
+  static double audioVisualizerDefaultBarFill(AudioVisualizerLook style) =>
+      switch (style) {
+        AudioVisualizerLook.circle => 0.6,
+        AudioVisualizerLook.voice => 0.5,
+        _ => 0.7,
+      };
 
   /// The thinnest and the widest bar the bar width slider picks.
   static const double audioVisualizerMinBarFill = 0.3;
@@ -417,12 +438,12 @@ class VideoEditorConstants {
   static const double audioVisualizerDefaultReaction = 0.5;
 
   /// The width of an audio visualizer of [style] against its height.
-  static double audioVisualizerAspectRatio(AudioVisualizerStyle style) =>
-      style == AudioVisualizerStyle.circle ? 1 : 3;
+  static double audioVisualizerAspectRatio(AudioVisualizerLook style) =>
+      style.isRound ? 1 : 3;
 
   /// How much of the canvas's width a new audio visualizer of [style] covers.
-  static double audioVisualizerWidthFactor(AudioVisualizerStyle style) =>
-      style == AudioVisualizerStyle.circle ? 0.5 : 0.8;
+  static double audioVisualizerWidthFactor(AudioVisualizerLook style) =>
+      style.isRound ? 0.5 : 0.8;
 
   /// How far below the middle of the canvas a new row of bars or wave sits,
   /// against the canvas's height: in its lower part, clear of a face.
@@ -829,6 +850,14 @@ class VideoEditorConstants {
     milliseconds: 250,
   );
 
+  /// How many frames before the current one can show faintly while an
+  /// animation is drawn frame by frame; 0 shows none.
+  static const List<int> drawOnionSkinFrameOptions = [0, 1, 2, 3];
+
+  /// How many frames before the current one show faintly until the creator
+  /// picks another number.
+  static const int drawDefaultOnionSkinFrames = 1;
+
   /// Standard deviation of the blur that hides an area, in logical pixels of
   /// the editor canvas. The preview blurs with it, and the export scales it
   /// to the video's pixels like the area itself.
@@ -838,13 +867,17 @@ class VideoEditorConstants {
   /// of the editor canvas; see [censorBlurSigma].
   static const double censorPixelBlockSize = 12.0;
 
-  /// Intensity a censor tool starts at, on its 0 to 1 slider: the strength of
-  /// [censorBlurSigma] and [censorPixelBlockSize].
+  /// Intensity the censor tools start at, on the 0 to 1 slider they share: the
+  /// strength of [censorBlurSigma] and [censorPixelBlockSize].
   static const double censorDefaultIntensity = 0.5;
 
   /// How many times stronger the strongest censor intensity is than the
   /// default, and weaker the weakest.
   static const double censorIntensityRange = 4.0;
+
+  /// How long the hint of the censor tool takes to fade out once an area is
+  /// hidden, and back in once there is none.
+  static const Duration censorHintFadeDuration = Duration(milliseconds: 200);
 
   /// Border radius applied to the video editor canvas.
   static const double canvasRadius = 8.0;
@@ -926,6 +959,13 @@ class VideoEditorConstants {
   /// finish the export at this reduced tier instead of losing the edit.
   static const DivineVideoQuality encoderFallbackQuality =
       DivineVideoQuality.hd;
+
+  /// The loudest a published video may be, in LUFS integrated (ITU-R
+  /// BS.1770): the level most streaming platforms play at.
+  ///
+  /// The final export turns a louder mix down to it and keeps a quieter one
+  /// as it is (#10252). Evening out quiet videos is playback's job (#3789).
+  static const double maxExportLoudness = -14;
 
   /// Settle delay between export encoder attempts after a
   /// `RenderEncoderException`.

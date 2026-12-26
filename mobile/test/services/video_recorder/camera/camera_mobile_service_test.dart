@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:divine_camera/divine_camera.dart';
 import 'package:divine_camera/divine_camera_platform_interface.dart';
 import 'package:flutter/foundation.dart' show ValueChanged;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/services/video_recorder/camera/camera_mobile_service.dart';
@@ -17,6 +18,9 @@ class _FakeCameraPlatform extends DivineCameraPlatform
 
   @override
   void Function(Object error)? onCameraError;
+
+  /// What [initializeCamera] throws while [shouldFail] is set.
+  Object failure = StateError('camera unavailable');
 
   /// When false, the opened camera reports a single usable lens.
   bool hasBothCameras = false;
@@ -37,6 +41,18 @@ class _FakeCameraPlatform extends DivineCameraPlatform
 
   /// When set, [setDualCameraEnabled] throws.
   bool failDualCamera = false;
+
+  /// The slow-motion frame rates the opened camera reports.
+  List<int> slowMotionFrameRates = const [];
+
+  /// When set, [setSlowMotionFrameRate] throws.
+  bool failSlowMotion = false;
+
+  /// Whether the opened camera can meter at a point.
+  bool metersPoints = false;
+
+  /// What [setFocusPoint] and [setExposurePoint] return.
+  bool acceptsMeteringPoint = true;
 
   /// What [stopRecording] returns.
   VideoRecordingResult? stopResult;
@@ -63,7 +79,8 @@ class _FakeCameraPlatform extends DivineCameraPlatform
   }) async {
     lastStabilizationMode = videoStabilizationMode;
     lastMirrorFrontCameraOutput = mirrorFrontCameraOutput;
-    if (shouldFail) throw StateError('camera unavailable');
+    // ignore: only_throw_errors, a test sets the error a platform raises
+    if (shouldFail) throw failure;
     if (errorDuringInitialize) {
       onCameraError?.call(StateError('Synthetic device loss during open'));
     }
@@ -72,7 +89,26 @@ class _FakeCameraPlatform extends DivineCameraPlatform
       textureId: 1,
       hasFrontCamera: hasBothCameras,
       hasBackCamera: hasBothCameras,
+      isExposurePointSupported: metersPoints,
       isDualCameraSupported: dualCameraSupported,
+      slowMotionFrameRates: slowMotionFrameRates,
+    );
+  }
+
+  @override
+  Future<bool> setFocusPoint(Offset offset) async => acceptsMeteringPoint;
+
+  @override
+  Future<bool> setExposurePoint(Offset offset) async => acceptsMeteringPoint;
+
+  @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    if (failSlowMotion) throw StateError('session rebuild failed');
+    return CameraState(
+      isInitialized: true,
+      textureId: 1,
+      slowMotionFrameRates: slowMotionFrameRates,
+      slowMotionFrameRate: frameRate,
     );
   }
 
@@ -211,6 +247,30 @@ void main() {
       expect(DivineCamera.instance.state.isInitialized, isFalse);
       expect(service.isInitialized, isFalse);
       expect(service.initializationError, CameraInitializationError.failed);
+    });
+
+    test('tells a Mac without an allowed camera from a failed one', () async {
+      platform.failure = PlatformException(
+        code: DivineCameraErrorCode.noAllowedCamera,
+      );
+      await expectLater(
+        service.initialize(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(
+        service.initializationError,
+        CameraInitializationError.noAllowedCamera,
+      );
+
+      platform.failure = PlatformException(code: 'INIT_ERROR');
+      await expectLater(
+        service.initialize(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(
+        service.initializationError,
+        CameraInitializationError.failed,
+      );
     });
 
     test('clears a previous failure when initialization is retried', () async {
@@ -478,6 +538,41 @@ void main() {
       });
     });
 
+    // The recorder shows the focus ring on success, so a tap the camera did
+    // not take must not report one.
+    group('metering point', () {
+      const point = Offset(0.2, 0.4);
+
+      setUp(() {
+        platform
+          ..shouldFail = false
+          ..metersPoints = true;
+      });
+
+      test('reports a point the camera meters at', () async {
+        await service.initialize();
+
+        expect(await service.setFocusPoint(point), isTrue);
+        expect(await service.setExposurePoint(point), isTrue);
+      });
+
+      test('reports a point the camera refused', () async {
+        await service.initialize();
+        platform.acceptsMeteringPoint = false;
+
+        expect(await service.setFocusPoint(point), isFalse);
+        expect(await service.setExposurePoint(point), isFalse);
+      });
+
+      test('reports a camera that cannot meter at a point', () async {
+        platform.metersPoints = false;
+        await service.initialize();
+
+        expect(await service.setFocusPoint(point), isFalse);
+        expect(await service.setExposurePoint(point), isFalse);
+      });
+    });
+
     group('dual camera', () {
       setUp(() {
         platform
@@ -513,6 +608,44 @@ void main() {
         rebuildRequests.clear();
 
         expect(await service.setDualCameraEnabled(enabled: true), isFalse);
+        expect(rebuildRequests, [isTrue]);
+      });
+    });
+
+    group('slow motion', () {
+      setUp(() {
+        platform
+          ..shouldFail = false
+          ..slowMotionFrameRates = const [60, 120];
+      });
+
+      test('reports no slow motion before initialize', () {
+        expect(service.slowMotionFrameRates, isEmpty);
+        expect(service.slowMotionFrameRate, isNull);
+      });
+
+      test('slows the camera and rebuilds the preview', () async {
+        await service.initialize();
+        rebuildRequests.clear();
+
+        expect(await service.setSlowMotionFrameRate(120), isTrue);
+
+        expect(service.slowMotionFrameRates, [60, 120]);
+        expect(service.slowMotionFrameRate, 120);
+        expect(rebuildRequests, [isTrue]);
+      });
+
+      test('refuses before initialize', () async {
+        expect(await service.setSlowMotionFrameRate(60), isFalse);
+      });
+
+      test('reports a failed rebuild as not applied', () async {
+        await service.initialize();
+        platform.failSlowMotion = true;
+        rebuildRequests.clear();
+
+        expect(await service.setSlowMotionFrameRate(60), isFalse);
+        expect(service.slowMotionFrameRate, isNull);
         expect(rebuildRequests, [isTrue]);
       });
     });

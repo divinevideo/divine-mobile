@@ -113,6 +113,9 @@ _MockContentBlocklistRepository _createMockContentBlocklistRepository({
   final mock = _MockContentBlocklistRepository();
   when(() => mock.hasMutedUs(any())).thenReturn(hasMutedUs);
   when(() => mock.isBlocked(any())).thenReturn(false);
+  // The picker builds the DM repository, whose push-ticket store listens for
+  // block-list changes.
+  when(() => mock.stateStream).thenAnswer((_) => const Stream.empty());
   return mock;
 }
 

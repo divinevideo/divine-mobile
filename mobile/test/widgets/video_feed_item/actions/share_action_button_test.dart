@@ -38,10 +38,13 @@ import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
+import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
+import 'package:openvine/providers/watermark_download_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/share_delivery_host.dart';
@@ -49,19 +52,26 @@ import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/instagram_story_share_service.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
 import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/services/video_sharing_service.dart';
+import 'package:openvine/services/watermark_download_service.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
 import 'package:openvine/widgets/find_people_sheet.dart';
+import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/actions/share_action_button.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../helpers/go_router.dart';
+import '../../../helpers/late_signer_quests.dart';
 import '../../../helpers/recording_consumption_analytics.dart';
 import '../../../helpers/retired_key_custody.dart';
 import '../../../helpers/scroll.dart';
@@ -115,6 +125,12 @@ class _FakeCuratedListsState extends CuratedListsState {
 }
 
 class _FakeVideoEvent extends Fake implements VideoEvent {}
+
+class _MockInstagramStoryShareService extends Mock
+    implements InstagramStoryShareService {}
+
+class _MockWatermarkDownloadService extends Mock
+    implements WatermarkDownloadService {}
 
 class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
   _RecordingAnalyticsSink({this.pending});
@@ -636,6 +652,454 @@ void main() {
         expect(find.text(l10n.shareSheetSaveVideo), findsOneWidget);
         expect(find.text(l10n.shareSheetCopy), findsOneWidget);
         expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+      });
+
+      group('Share via and 30 Days of Divine', () {
+        const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+        late String shareOutcome;
+        late List<QuestAppAction> questActions;
+        // Holds the sheet open until completed, like a person choosing an app.
+        Completer<String>? openSheet;
+
+        setUp(() {
+          shareOutcome = 'com.apple.UIKit.activity.Message';
+          questActions = [];
+          openSheet = null;
+          when(() => mockVideoSharingService.generateShareData(any()))
+              .thenReturn(
+                (
+                  shareUrl: 'https://divine.video/video/synthetic',
+                  title: 'Test Video',
+                  thumbnailUrl: null,
+                ),
+              );
+          when(
+            () => mockVideoSharingService.cachedShortUrl(any()),
+          ).thenReturn(null);
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(shareChannel, (call) async {
+                if (call.method != 'share') return null;
+                return openSheet?.future ?? shareOutcome;
+              });
+        });
+
+        tearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(shareChannel, null);
+        });
+
+        Future<void> shareVia(
+          WidgetTester tester, {
+          List<Override>? questOverrides,
+          MockAuthService? authService,
+        }) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  mockRankingSignalsLoader,
+                ),
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                ...questOverrides ??
+                    [
+                      reportQuestActionProvider.overrideWithValue(
+                        questActions.add,
+                      ),
+                    ],
+              ],
+              mockAuthService: authService ?? createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.shareSheetShareVia));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('reports a confirmed share outside the app', (
+          tester,
+        ) async {
+          await shareVia(tester);
+
+          expect(questActions, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('credits a signer that became ready while sharing', (
+          tester,
+        ) async {
+          openSheet = Completer();
+          final quests = LateSignerQuests();
+          await shareVia(tester, questOverrides: quests.overrides);
+
+          quests.signerReady(tester.element(find.byType(Scaffold).first));
+          openSheet!.complete('com.apple.UIKit.activity.Message');
+          await tester.pumpAndSettle();
+
+          expect(quests.reported, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('reports nothing when the account changed while sharing', (
+          tester,
+        ) async {
+          openSheet = Completer();
+          final auth = createMockAuthService();
+          when(
+            () => auth.currentPublicKeyHex,
+          ).thenReturn(testPubkeyFromSeed(1));
+          await shareVia(tester, authService: auth);
+
+          when(
+            () => auth.currentPublicKeyHex,
+          ).thenReturn(testPubkeyFromSeed(2));
+          openSheet!.complete('com.apple.UIKit.activity.Message');
+          await tester.pumpAndSettle();
+
+          expect(questActions, isEmpty);
+        });
+
+        testWidgets('reports nothing when the platform sheet is dismissed', (
+          tester,
+        ) async {
+          shareOutcome = '';
+
+          await shareVia(tester);
+
+          expect(questActions, isEmpty);
+        });
+      });
+
+      group('Instagram Stories', () {
+        late _MockInstagramStoryShareService instagramStoryShareService;
+        late _MockWatermarkDownloadService watermarkDownloadService;
+
+        setUp(() {
+          instagramStoryShareService = _MockInstagramStoryShareService();
+          watermarkDownloadService = _MockWatermarkDownloadService();
+        });
+
+        Future<void> pumpSheet(
+          WidgetTester tester, {
+          required bool instagramAvailable,
+        }) async {
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => instagramAvailable);
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  mockRankingSignalsLoader,
+                ),
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                instagramStoryShareServiceProvider.overrideWithValue(
+                  instagramStoryShareService,
+                ),
+                watermarkDownloadServiceProvider.overrideWithValue(
+                  watermarkDownloadService,
+                ),
+              ],
+              mockAuthService: createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('offers the action when Instagram can take a story', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
+        testWidgets('leaves the action out when Instagram cannot take a '
+            'story', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpSheet(tester, instagramAvailable: false);
+
+          // The row itself rendered, so the absence is the availability's.
+          expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+        });
+
+        testWidgets('asks again each time the share sheet opens', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await pumpSheet(tester, instagramAvailable: false);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+
+          Navigator.of(tester.element(find.text(l10n.shareSheetShareVia)))
+              .pop();
+          await tester.pumpAndSettle();
+          // Instagram installed while the share sheet was closed.
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => true);
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
+        testWidgets('tapping it closes the share sheet and prepares the '
+            'video for Instagram', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          // The share sheet is up, so its absence below is the tap's doing.
+          expect(find.text(l10n.shareSheetMoreActions), findsOneWidget);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          // The progress sheet spins until the render ends, so it never
+          // settles: pump the dismissal and the new sheet's entrance.
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+          expect(find.text(l10n.shareSheetMoreActions), findsNothing);
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+          verifyNever(() => instagramStoryShareService.shareVideo(any()));
+
+          // End the pending render so no work outlives the test.
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pump();
+        });
+
+        testWidgets('hands the prepared video to Instagram, then closes the '
+            'progress sheet', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => render.future);
+          when(
+            () => instagramStoryShareService.shareVideo(any()),
+          ).thenAnswer((_) async {});
+
+          await pumpSheet(tester, instagramAvailable: true);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+
+          render.complete(
+            const WatermarkDownloadSuccess('/tmp/watermarked.mp4'),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          verify(
+            () => instagramStoryShareService.shareVideo(
+              '/tmp/watermarked.mp4',
+            ),
+          ).called(1);
+          expect(find.byType(InstagramStoryShareView), findsNothing);
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
+        testWidgets('starts no share when the share sheet is closed during '
+            'the profile lookup', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          Navigator.of(tester.element(action)).pop();
+          // Still mounted while it slides away, so `mounted` alone would let
+          // the share through.
+          await tester.pump();
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsNothing,
+          );
+          verifyNever(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          );
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
+        testWidgets('two taps during profile lookup start one share', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          await tester.tap(action);
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsOneWidget,
+          );
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pumpAndSettle();
+        });
+
+        testWidgets("watermarks the creator's NIP-05 from the cached "
+            'profile', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer(
+            (_) async => UserProfile(
+              pubkey: testVideo.pubkey,
+              createdAt: DateTime.utc(2026),
+              eventId: 'e' * 64,
+              rawData: const {},
+              name: 'Carol',
+              nip05: '_@carol.divine.video',
+            ),
+          );
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@carol.divine.video',
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+        });
+
+        testWidgets('uses the video author when the profile cache read fails', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) async => throw StateError('Profile cache closed'));
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@Fixture Creator',
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
+        });
       });
 
       testWidgets('copy action responds when tapping the icon-label gap', (
@@ -2788,6 +3252,212 @@ void main() {
           );
         },
       );
+    });
+
+    group('in the desktop layout', () {
+      const link = 'https://divine.video/video/synthetic';
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final friends = [
+        for (var i = 1; i <= 8; i++)
+          ShareableUser(
+            pubkey: testPubkeyFromSeed(i),
+            displayName: 'Friend $i',
+          ),
+      ];
+
+      setUp(() {
+        when(
+          () => mockVideoSharingService.generateShareUrl(any()),
+        ).thenReturn(link);
+        when(
+          () => mockVideoSharingService.cachedShortUrl(any()),
+        ).thenReturn(null);
+        when(
+          () => mockVideoSharingService.recentlySharedWith,
+        ).thenReturn(friends);
+      });
+
+      Future<void> openDialog(
+        WidgetTester tester, {
+        VideoEvent? video,
+      }) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: DesktopLayoutScope(
+              isActive: true,
+              child: Scaffold(
+                body: ShareActionButton(video: video ?? testVideo),
+              ),
+            ),
+            additionalOverrides: [
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                mockRankingSignalsLoader,
+              ),
+              videoSharingServiceProvider.overrideWith(
+                (ref) => mockVideoSharingService,
+              ),
+            ],
+            mockAuthService: createMockAuthService(),
+            mockProfileRepository: mockProfileRepository,
+          ),
+        );
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('opens a dialog with the video, its link and the ways to '
+          'share', (tester) async {
+        await openDialog(tester);
+
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+        expect(find.text('Test Video'), findsOneWidget);
+        expect(find.text('divine.video/video/synthetic'), findsOneWidget);
+        for (final label in [
+          l10n.desktopCopyLink,
+          l10n.shareSheetAddToList,
+          l10n.shareSheetShareVia,
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        // Saving a video for later is in its own menu, not here.
+        expect(find.text(l10n.shareSheetSave), findsNothing);
+      });
+
+      testWidgets('shares the link without loading a separate poster', (
+        tester,
+      ) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(
+            thumbnailUrl: 'https://example.com/poster.jpg',
+          ),
+        );
+
+        expect(find.text('Test Video'), findsOneWidget);
+        expect(find.text(l10n.desktopCopyLink), findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets('offers Save to Library, under that name', (tester) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(pubkey: testPubkeyFromSeed(71)),
+        );
+
+        expect(find.text(l10n.desktopShareSaveToLibrary), findsOneWidget);
+        expect(find.text(l10n.shareSheetAddToClips), findsNothing);
+      });
+
+      testWidgets('offers no Save to Library where the creator declined '
+          'remixes', (tester) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(
+            pubkey: testPubkeyFromSeed(71),
+            rawTags: const {'allow_video_reuse': 'false'},
+          ),
+        );
+
+        expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+        expect(find.text(l10n.desktopShareSaveToLibrary), findsNothing);
+      });
+
+      testWidgets(
+        'keeps contacts and Search reachable after a narrow desktop resize',
+        (tester) async {
+          await openDialog(tester);
+          tester.view.physicalSize = const Size(500, 900);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Friend 6').hitTestable(), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel(l10n.shareFindPeople));
+          await tester.pumpAndSettle();
+          expect(find.byType(FindPeopleSheet), findsOneWidget);
+        },
+      );
+
+      testWidgets('shows six people and a search for the rest', (
+        tester,
+      ) async {
+        await openDialog(tester);
+
+        expect(find.text('Friend 6'), findsOneWidget);
+        expect(find.text('Friend 7'), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel(l10n.shareFindPeople));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FindPeopleSheet), findsOneWidget);
+      });
+
+      testWidgets('picking someone swaps the actions for a message', (
+        tester,
+      ) async {
+        await openDialog(tester);
+
+        await tester.longPress(find.text('Friend 1'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.text(l10n.desktopCopyLink), findsNothing);
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+      });
+
+      testWidgets('Copy copies the link, closes and says so', (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied.add((call.arguments as Map)['text'] as String);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await openDialog(tester);
+
+        await tester.tap(find.text(l10n.shareSheetCopy));
+        await tester.pumpAndSettle();
+
+        expect(copied, equals([link]));
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+        expect(find.text(l10n.shareCopiedPostLink), findsOneWidget);
+      });
+
+      testWidgets('shows the short link once there is one', (tester) async {
+        when(
+          () => mockVideoSharingService.cachedShortUrl(link),
+        ).thenReturn('https://divine.video/l/Abc12345');
+
+        await openDialog(tester);
+
+        expect(find.text('divine.video/l/Abc12345'), findsOneWidget);
+      });
+
+      testWidgets('Esc and the close button close it', (tester) async {
+        await openDialog(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+      });
     });
   });
 }

@@ -1,20 +1,20 @@
-// ABOUTME: Writes the glyph atlas the video editor's camcorder effect draws
-// ABOUTME: its date stamp and REC from, into assets/effects/date_stamp_glyphs.png.
+// ABOUTME: Writes the glyph atlas the video editor's camcorder and security
+// ABOUTME: cam effects draw their text from, into assets/effects/date_stamp_glyphs.png.
 //
 // Run from mobile/:
 //
 //   dart tools/generate_date_stamp_glyphs.dart
 //
-// The PNG is 192x16: sixteen cells of 12x16 side by side, one per character
-// of `dateStampGlyphCharacters` (`0123456789./-REC`), in that order. Each
+// The PNG is 228x16: nineteen cells of 12x16 side by side, one per character
+// of `dateStampGlyphCharacters` (`0123456789./-RECAM:`), in that order. Each
 // cell holds a 5x7 character in the blocky dot-matrix font of a camcorder's
 // on-screen display, drawn two texels to a dot, with a one-texel border
 // around it. Red holds the character and green the character grown by one
 // texel in every direction, half a dot, which the renderers
-// (`CamcorderVideoEffect` on Android, iOS and macOS, and
-// `shaders/camcorder.frag` for the picker tile) darken behind it as its
-// outline, so the stamp reads on any picture while the gaps inside a
-// character stay open. The renderers read it at texel centres, so its dots
+// (`CamcorderVideoEffect` and `CctvVideoEffect` on Android, iOS and macOS,
+// and `shaders/camcorder.frag` and `shaders/cctv.frag` for the picker tiles)
+// darken behind it as its outline, so the stamp reads on any picture while
+// the gaps inside a character stay open. The renderers read it at texel centres, so its dots
 // stay square at any size. The glyphs are drawn here rather than taken from a
 // font, so they look the same on every platform.
 
@@ -35,7 +35,8 @@ const int cellWidth = glyphWidth * dotTexels + 2;
 const int cellHeight = glyphHeight * dotTexels + 2;
 
 /// The characters, in atlas order, each seven rows of five from the top: `#`
-/// inked, `.` not.
+/// inked, `.` not. New ones only ever go at the end, so the glyphs the
+/// renderers already draw keep their cell.
 const Map<String, List<String>> glyphs = {
   '0': ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
   '1': ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
@@ -53,6 +54,9 @@ const Map<String, List<String>> glyphs = {
   'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
   'E': ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
   'C': ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  'A': ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  'M': ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+  ':': ['.....', '.##..', '.##..', '.....', '.##..', '.##..', '.....'],
 };
 
 void main() {

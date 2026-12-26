@@ -571,7 +571,8 @@ void main() {
               ..sig = signed.sig;
             return _accepted(event: outgoing);
           });
-          final repository = buildRepository(nostrClient: client);
+          final cache = LocalPeopleListsCache(openBox: makeOpener());
+          final repository = buildRepository(nostrClient: client, cache: cache);
 
           expect(
             (await repository.addPubkey(
@@ -581,26 +582,25 @@ void main() {
             )).submitted,
             isTrue,
           );
-          expect(
-            (await repository.addPubkey(
-              ownerPubkey: _ownerPubkey,
-              listId: 'shared-list',
-              pubkey: _memberC,
-            )).submitted,
-            isTrue,
-          );
 
-          final published = verify(
-            () => client.publishEventAwaitOk(captureAny()),
-          ).captured.cast<Event>();
-          // The second edit is built from the source cached by the first. If
-          // that source were the pre-publish payload, the tag the relay holds
-          // would be missing here and the cached nostrEventId would belong to
-          // an event the cached tags cannot reproduce.
+          final published =
+              verify(
+                    () => client.publishEventAwaitOk(captureAny()),
+                  ).captured.single
+                  as Event;
+          final record = await cache.readRecord(
+            ownerPubkey: _ownerPubkey,
+            listId: 'shared-list',
+          );
+          // If the cached source were the pre-publish payload, the tag the
+          // relay holds would be missing and the cached nostrEventId would
+          // belong to an event the cached tags cannot reproduce.
+          expect(record!.sourceTags, equals(published.tags));
           expect(
-            published.last.tags,
+            record.sourceTags,
             contains(equals(const ['client', 'Divine'])),
           );
+          expect(record.list.nostrEventId, equals(published.id));
         },
       );
 
@@ -2570,7 +2570,7 @@ void main() {
             nostrClient: client,
             additionalExcludedPublicDTags: {tag},
           );
-          expect(await repository.discoverPublicLists(), isEmpty);
+          expect((await repository.discoverPublicLists()).lists, isEmpty);
           expect(await repository.searchPublicLists('crew').toList(), isEmpty);
           final direct = await repository.fetchPublicList(
             ownerPubkey: _ownerPubkey,
@@ -2589,7 +2589,10 @@ void main() {
         'unconfigured d-tag remains ordinary owner-authored curation',
         () async {
           final repository = buildRepository(nostrClient: client);
-          expect((await repository.discoverPublicLists()).single.list.id, tag);
+          expect(
+            (await repository.discoverPublicLists()).lists.single.list.id,
+            tag,
+          );
           expect(
             (await repository.searchPublicLists('crew').first).single.list.id,
             tag,
@@ -2606,7 +2609,7 @@ void main() {
             additionalExcludedPublicDTags: exclusions,
           );
           exclusions.clear();
-          expect(await repository.discoverPublicLists(), isEmpty);
+          expect((await repository.discoverPublicLists()).lists, isEmpty);
           expect(await repository.searchPublicLists('crew').toList(), isEmpty);
         },
       );
@@ -2645,6 +2648,7 @@ void main() {
           () => api.discoverLists(
             kind: any(named: 'kind'),
             limit: any(named: 'limit'),
+            client: any(named: 'client'),
           ),
         ).thenThrow(
           const FunnelcakeApiException(message: 'down', statusCode: 503),
@@ -2671,6 +2675,41 @@ void main() {
         ).called(1);
       });
 
+      test('scans past own lists using the larger relay window', () async {
+        final client = _MockNostrClient();
+        final events = [
+          for (var i = 0; i < 30; i++)
+            peopleEvent(
+              pubkey: _ownerPubkey,
+              dTag: 'mine-$i',
+              title: 'Mine',
+              pubkeys: const [_memberA],
+            ),
+          peopleEvent(
+            pubkey: secondOwner,
+            dTag: 'crew',
+            title: 'Crew',
+            pubkeys: const [_memberA],
+          ),
+        ];
+        when(
+          () => client.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((invocation) async {
+          final filters = invocation.positionalArguments.single as List<Filter>;
+          return events.take(filters.single.limit!).toList();
+        });
+        final repository = buildRepository(nostrClient: client);
+
+        final page = await repository.discoverPublicLists(
+          limit: 30,
+          relayLimit: 500,
+          excludeAuthor: _ownerPubkey,
+        );
+
+        expect(page.lists.single.list.id, 'crew');
+        expect(page.hasMore, isFalse);
+      });
+
       test('reads the whole pool when no discovery relay is set', () async {
         final client = _MockNostrClient();
         final repository = buildRepository(nostrClient: client);
@@ -2682,6 +2721,136 @@ void main() {
         verify(
           () => client.queryEvents(any(), timeout: any(named: 'timeout')),
         ).called(1);
+      });
+
+      group('onlyMadeInDivine', () {
+        Event clientEvent(
+          String dTag, {
+          String? client,
+          int createdAt = 1718400000,
+        }) => Event(
+          _ownerPubkey,
+          _peopleListKind,
+          [
+            ['d', dTag],
+            ['title', dTag],
+            ['p', _memberA],
+            if (client != null) ['client', client],
+          ],
+          '',
+          createdAt: createdAt,
+        );
+
+        late _MockNostrClient client;
+
+        setUp(() {
+          client = _MockNostrClient();
+          when(
+            () => client.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer(
+            (_) async => [
+              clientEvent('app', client: 'Divine', createdAt: 1718400500),
+              clientEvent('web', client: 'divine.video'),
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              // Newest first here and oldest first below, so neither the
+              // first nor the last revision received can stand in for the
+              // newest.
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('came-back', client: 'amethyst'),
+              clientEvent(
+                'came-back',
+                client: 'Divine',
+                createdAt: 1718400100,
+              ),
+            ],
+          );
+        });
+
+        test(
+          'keeps the relay lists whose newest revision names Divine',
+          () async {
+            final repository = buildRepository(nostrClient: client);
+
+            final page = await repository.discoverPublicLists(
+              onlyMadeInDivine: true,
+            );
+
+            expect(page.lists.map((result) => result.list.id), [
+              'app',
+              'came-back',
+              'web',
+            ]);
+            expect(page.hasMore, isFalse);
+          },
+        );
+
+        test(
+          'still leaves out authors who never posted when the index fails',
+          () async {
+            final api = _MockFunnelcakeApiClient();
+            when(() => api.isAvailable).thenReturn(true);
+            failIndex(api);
+            when(() => api.getBulkProfiles(any())).thenAnswer(
+              (_) async => const BulkProfilesResponse(profiles: {}),
+            );
+            final repository = buildRepository(
+              nostrClient: client,
+              funnelcakeApiClient: api,
+            );
+
+            final page = await repository.discoverPublicLists(
+              onlyMadeInDivine: true,
+            );
+
+            expect(page.lists, isEmpty);
+            verify(() => api.getBulkProfiles([_ownerPubkey])).called(1);
+          },
+        );
+
+        test(
+          'fails rather than answer none when the relays hold no list made '
+          'in Divine',
+          () async {
+            final otherApps = _MockNostrClient();
+            when(
+              () =>
+                  otherApps.queryEvents(any(), timeout: any(named: 'timeout')),
+            ).thenAnswer(
+              (_) async => [
+                clientEvent('other-app', client: 'amethyst'),
+                clientEvent('untagged'),
+                clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+                clientEvent('left', client: 'Divine'),
+              ],
+            );
+            final repository = buildRepository(nostrClient: otherApps);
+
+            await expectLater(
+              repository.discoverPublicLists(onlyMadeInDivine: true),
+              throwsA(isA<PublicPeopleListReadUnavailableException>()),
+            );
+          },
+        );
+
+        test("keeps every app's relay lists without the filter", () async {
+          final repository = buildRepository(nostrClient: client);
+
+          final page = await repository.discoverPublicLists();
+
+          expect(
+            page.lists.map((result) => result.list.id),
+            unorderedEquals([
+              'app',
+              'web',
+              'other-app',
+              'untagged',
+              'left',
+              'came-back',
+            ]),
+          );
+        });
       });
 
       test('keeps the lists whose author has posted on Divine', () async {
@@ -2733,7 +2902,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results.map((result) => result.list.id), equals(['crew']));
         verify(
@@ -2783,7 +2952,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results, hasLength(150));
         final pages = verify(
@@ -2831,7 +3000,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(
           results.map((result) => result.list.id),
@@ -2864,7 +3033,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results.map((result) => result.list.id), equals(['crew']));
         verifyNever(() => api.getBulkProfiles(any()));
@@ -2921,7 +3090,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results.map((r) => r.list.id), equals(['crew']));
       });
@@ -2955,7 +3124,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results, hasLength(2));
         expect(results.first.list.name, equals('Newer crew'));
@@ -2989,9 +3158,9 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists(
+        final results = (await repository.discoverPublicLists(
           excludeAuthor: _ownerPubkey,
-        );
+        )).lists;
 
         expect(results, hasLength(1));
         expect(results.single.ownerPubkey, equals(secondOwner));
@@ -3026,7 +3195,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results, hasLength(1));
         expect(results.single.list.name, equals('Fresh name'));
@@ -3044,7 +3213,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        expect(await repository.discoverPublicLists(), isEmpty);
+        expect((await repository.discoverPublicLists()).lists, isEmpty);
       });
     });
 
@@ -3075,7 +3244,7 @@ void main() {
           (_) async => newestFirst ? [newer, older] : [older, newer],
         );
         final repository = buildRepository(nostrClient: client);
-        expect(await repository.discoverPublicLists(), isEmpty);
+        expect((await repository.discoverPublicLists()).lists, isEmpty);
       });
 
       test('search does not revive a matching old name after rename '
@@ -4108,7 +4277,7 @@ void main() {
             funnelcakeApiClient: api,
           );
 
-          final results = await repository.discoverPublicLists();
+          final results = (await repository.discoverPublicLists()).lists;
 
           expect(results.map((r) => r.list.id), ['crew', 'pals']);
           expect(results.first.memberCount, 32);
@@ -4132,9 +4301,9 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists(
+        final results = (await repository.discoverPublicLists(
           excludeAuthor: secondOwner,
-        );
+        )).lists;
 
         expect(results.map((r) => r.list.id), ['crew']);
       });
@@ -4154,6 +4323,155 @@ void main() {
             limit: FunnelcakeApiClient.maxListSearchLimit,
           ),
         ).called(1);
+      });
+
+      test("passes on the index's cursor of the next page", () async {
+        when(
+          () => api.discoverLists(
+            kind: any(named: 'kind'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              ListSearchResponse(cards: [card('crew')], nextCursor: 'next'),
+        );
+        final repository = buildRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+        );
+
+        final page = await repository.discoverPublicLists();
+
+        expect(page.nextCursor, 'next');
+        expect(page.hasMore, isTrue);
+      });
+
+      test('reads a later page from the index at its cursor', () async {
+        when(
+          () => api.discoverLists(
+            kind: any(named: 'kind'),
+            limit: any(named: 'limit'),
+            cursor: 'next',
+          ),
+        ).thenAnswer(
+          (_) async => ListSearchResponse(
+            cards: [
+              card('mine', pubkey: secondOwner),
+              card('pals'),
+            ],
+          ),
+        );
+        final repository = buildRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+        );
+
+        final page = await repository.discoverPublicLists(
+          limit: 30,
+          cursor: 'next',
+          excludeAuthor: secondOwner,
+        );
+
+        expect(page.lists.map((r) => r.list.id), ['pals']);
+        expect(page.hasMore, isFalse);
+        verify(
+          () => api.discoverLists(
+            kind: PublicListKind.people,
+            limit: 30,
+            cursor: 'next',
+          ),
+        ).called(1);
+      });
+
+      test(
+        'throws for a later page instead of reading the relays when the '
+        'index fails',
+        () async {
+          when(
+            () => api.discoverLists(
+              kind: any(named: 'kind'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenThrow(
+            const FunnelcakeApiException(message: 'down', statusCode: 503),
+          );
+          final repository = buildRepository(
+            nostrClient: client,
+            funnelcakeApiClient: api,
+          );
+
+          await expectLater(
+            repository.discoverPublicLists(cursor: 'next'),
+            throwsA(isA<FunnelcakeApiException>()),
+          );
+          verifyNoMoreInteractions(client);
+        },
+      );
+
+      test(
+        'asks the index for lists made in Divine, page after page',
+        () async {
+          when(
+            () => api.discoverLists(
+              kind: any(named: 'kind'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              client: any(named: 'client'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                ListSearchResponse(cards: [card('crew')], nextCursor: 'o:30'),
+          );
+          final repository = buildRepository(
+            nostrClient: client,
+            funnelcakeApiClient: api,
+          );
+
+          final first = await repository.discoverPublicLists(
+            limit: 30,
+            onlyMadeInDivine: true,
+          );
+          final second = await repository.discoverPublicLists(
+            limit: 30,
+            cursor: 'o:30',
+            onlyMadeInDivine: true,
+          );
+
+          expect(first.lists.single.list.id, 'crew');
+          expect(first.nextCursor, 'o:30');
+          expect(second.lists.single.list.id, 'crew');
+          verify(
+            () => api.discoverLists(
+              kind: PublicListKind.people,
+              limit: 30,
+              client: PublicListClientFilter.divine,
+            ),
+          ).called(1);
+          verify(
+            () => api.discoverLists(
+              kind: PublicListKind.people,
+              limit: 30,
+              cursor: 'o:30',
+              client: PublicListClientFilter.divine,
+            ),
+          ).called(1);
+          verifyNoMoreInteractions(client);
+        },
+      );
+
+      test('throws for a later page when the index is unavailable', () async {
+        when(() => api.isAvailable).thenReturn(false);
+        final repository = buildRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+        );
+
+        await expectLater(
+          repository.discoverPublicLists(cursor: 'next'),
+          throwsA(isA<PublicPeopleListReadUnavailableException>()),
+        );
+        verifyNoMoreInteractions(client);
       });
     });
 
@@ -5122,6 +5440,316 @@ void main() {
           );
           expect(await cache.readFollowedCopies(viewerPubkey: viewer), isEmpty);
         });
+      });
+    });
+
+    group('source lifecycle tags (#8832, #8831)', () {
+      /// Long past: NIP-40 says relays stop serving the event after this.
+      const expiredAt = '1000000000';
+
+      /// Far future: the owner's own expiry, still pending.
+      const pendingExpiry = '4102444800';
+
+      _MockNostrClient lifecycleClient() {
+        final client = _MockNostrClient();
+        when(() => client.publicKey).thenReturn(_ownerPubkey);
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((
+          invocation,
+        ) async {
+          final event = invocation.positionalArguments.first as Event;
+          return _accepted(event: event);
+        });
+        return client;
+      }
+
+      Future<LocalPeopleListsCache> seedCachedSource(
+        List<List<String>> tags,
+      ) async {
+        final cache = LocalPeopleListsCache(openBox: makeOpener());
+        final event = signedEvent(
+          kind: _peopleListKind,
+          tags: tags,
+          createdAt: 1700000000,
+        );
+        await cache.putList(
+          ownerPubkey: _ownerPubkey,
+          list: Nip51PeopleListCodec.decode(event)!,
+          receivedAt: DateTime.now().toUtc(),
+          sourceTags: event.tags,
+          sourceContent: event.content,
+        );
+        return cache;
+      }
+
+      test('refuses a membership edit over a source whose expiration has '
+          'passed', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'expired-list'],
+          ['title', 'Expired'],
+          ['p', _memberA],
+          ['expiration', expiredAt],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.addPubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'expired-list',
+          pubkey: _memberB,
+        );
+
+        expect(result.status, PeopleListPublishStatus.failed);
+        verifyNever(() => client.publishEventAwaitOk(any()));
+      });
+
+      test('keeps a pending expiration through a membership edit', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'temporary-list'],
+          ['title', 'Temporary'],
+          ['p', _memberA],
+          ['expiration', pendingExpiry],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.addPubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'temporary-list',
+          pubkey: _memberB,
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags, contains(equals(['expiration', pendingExpiry])));
+      });
+
+      test('readLists leaves out a list whose expiration has passed', () async {
+        final cache = await seedCachedSource(const [
+          ['d', 'expired-list'],
+          ['title', 'Expired'],
+          ['p', _memberA],
+          ['expiration', expiredAt],
+        ]);
+        final repository = buildRepository(
+          nostrClient: lifecycleClient(),
+          cache: cache,
+        );
+
+        expect(await repository.readLists(ownerPubkey: _ownerPubkey), isEmpty);
+      });
+
+      test('readLists keeps a list whose expiration is pending', () async {
+        final cache = await seedCachedSource(const [
+          ['d', 'temporary-list'],
+          ['title', 'Temporary'],
+          ['p', _memberA],
+          ['expiration', pendingExpiry],
+        ]);
+        final repository = buildRepository(
+          nostrClient: lifecycleClient(),
+          cache: cache,
+        );
+
+        final lists = await repository.readLists(ownerPubkey: _ownerPubkey);
+
+        expect(lists.map((list) => list.id), equals(['temporary-list']));
+      });
+
+      test('a membership edit drops the source client tag, so attribution '
+          'follows the current setting', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'shared-list'],
+          ['title', 'Shared'],
+          ['p', _memberA],
+          ['client', 'Another App', '31990:abc:app', 'wss://relay.example'],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.addPubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'shared-list',
+          pubkey: _memberB,
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+      });
+
+      test(
+        'a membership edit with no source client tag publishes none',
+        () async {
+          final client = lifecycleClient();
+          final cache = await seedCachedSource(const [
+            ['d', 'plain-list'],
+            ['title', 'Plain'],
+            ['p', _memberA],
+          ]);
+          final repository = buildRepository(nostrClient: client, cache: cache);
+
+          await repository.addPubkey(
+            ownerPubkey: _ownerPubkey,
+            listId: 'plain-list',
+            pubkey: _memberB,
+          );
+
+          final published =
+              verify(
+                    () => client.publishEventAwaitOk(captureAny()),
+                  ).captured.single
+                  as Event;
+          expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+        },
+      );
+
+      test(
+        'watchLists leaves out a list whose expiration has passed',
+        () async {
+          final cache = await seedCachedSource(const [
+            ['d', 'expired-list'],
+            ['title', 'Expired'],
+            ['p', _memberA],
+            ['expiration', expiredAt],
+          ]);
+          final repository = buildRepository(
+            nostrClient: lifecycleClient(),
+            cache: cache,
+          );
+
+          expect(
+            await repository.watchLists(ownerPubkey: _ownerPubkey).first,
+            isEmpty,
+          );
+        },
+      );
+
+      test('refuses a member removal over a source whose expiration has '
+          'passed', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'expired-list'],
+          ['title', 'Expired'],
+          ['p', _memberA],
+          ['expiration', expiredAt],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.removePubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'expired-list',
+          pubkey: _memberA,
+        );
+
+        expect(result.status, PeopleListPublishStatus.failed);
+        verifyNever(() => client.publishEventAwaitOk(any()));
+      });
+
+      test(
+        'refuses a title edit over a source whose expiration has passed',
+        () async {
+          final client = lifecycleClient();
+          final cache = await seedCachedSource(const [
+            ['d', 'expired-list'],
+            ['title', 'Expired'],
+            ['p', _memberA],
+            ['expiration', expiredAt],
+          ]);
+          final repository = buildRepository(nostrClient: client, cache: cache);
+
+          final result = await repository.updateListInfo(
+            ownerPubkey: _ownerPubkey,
+            listId: 'expired-list',
+            name: 'Renamed',
+          );
+
+          expect(result.status, PeopleListPublishStatus.failed);
+          verifyNever(() => client.publishEventAwaitOk(any()));
+        },
+      );
+
+      test(
+        'refuses updateList over a source whose expiration has passed',
+        () async {
+          final client = lifecycleClient();
+          final cache = await seedCachedSource(const [
+            ['d', 'expired-list'],
+            ['title', 'Expired'],
+            ['p', _memberA],
+            ['expiration', expiredAt],
+          ]);
+          final repository = buildRepository(nostrClient: client, cache: cache);
+
+          final result = await repository.updateList(
+            ownerPubkey: _ownerPubkey,
+            listId: 'expired-list',
+            name: 'Renamed',
+            description: '',
+          );
+
+          expect(result.status, PeopleListPublishStatus.failed);
+          verifyNever(() => client.publishEventAwaitOk(any()));
+        },
+      );
+
+      test('a title edit drops the source client tag', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'shared-list'],
+          ['title', 'Shared'],
+          ['p', _memberA],
+          ['client', 'Another App'],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.updateListInfo(
+          ownerPubkey: _ownerPubkey,
+          listId: 'shared-list',
+          name: 'Renamed',
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+        expect(published.tags, contains(equals(const ['title', 'Renamed'])));
+      });
+
+      test('updateList drops the source client tag', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'shared-list'],
+          ['title', 'Shared'],
+          ['p', _memberA],
+          ['client', 'Another App'],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.updateList(
+          ownerPubkey: _ownerPubkey,
+          listId: 'shared-list',
+          name: 'Renamed',
+          description: '',
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
       });
     });
   });

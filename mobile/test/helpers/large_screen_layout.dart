@@ -1,11 +1,9 @@
 // ABOUTME: Test setup for the large-screen layouts: a test window of a given
-// ABOUTME: width and an app with the Large Screen Layout flag on or off
+// ABOUTME: width and an app under the AdaptiveLayoutScope the app mounts
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:riverpod/misc.dart' show Override;
@@ -23,22 +21,14 @@ void setTestWindowSize(
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-/// A localized app showing [home] under an [AdaptiveLayoutScope] with the
-/// large-screen layouts [enabled] or not, as the app mounts it.
-///
-/// [overrides] are added to the flag's own override.
+/// A localized app showing [home] under an [AdaptiveLayoutScope], as the app
+/// mounts it.
 Widget largeScreenLayoutApp({
-  required bool enabled,
   required Widget home,
   List<Override> overrides = const [],
   ThemeData? theme,
 }) => ProviderScope(
-  overrides: [
-    isFeatureEnabledProvider(
-      FeatureFlag.largeScreenLayout,
-    ).overrideWithValue(enabled),
-    ...overrides,
-  ],
+  overrides: overrides,
   child: MaterialApp(
     localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,

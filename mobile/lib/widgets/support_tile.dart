@@ -33,6 +33,24 @@ class SupportTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final destructiveColor = destructive ? colors.onErrorContainer : null;
+    if (DivineListStyle.layoutOf(context) == .spacious) {
+      return DivineListItem(
+        leading: DivineIcon(
+          icon: icon,
+          color: destructiveColor ?? colors.onSurfaceVariant,
+        ),
+        title: title,
+        titleColor: destructiveColor,
+        subtitle: subtitle,
+        trailing:
+            trailing ??
+            DivineIcon(
+              icon: DivineIconName.caretRight,
+              color: destructiveColor ?? colors.accentBrand,
+            ),
+        onTap: onTap,
+      );
+    }
     return ListTile(
       leading: DivineIcon(
         icon: icon,

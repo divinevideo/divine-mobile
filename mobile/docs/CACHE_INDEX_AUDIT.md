@@ -91,6 +91,10 @@ failure, never operation values or exception contents. `databaseRuntime` loads
 the cipher runtime, `databaseKey` resolves the key, `databaseMigration` classifies
 and migrates the file's encryption format, and `databaseProbe` includes the
 reactive Drift open (schema migrations and startup cleanup). `databaseOpen`
-measures the separate device-lifetime connection's first lazy open, once even
-when queries arrive together. `accountRestore`, `accountCleanup` and
-`legacyRowClaim` separate authentication restoration from its storage gates.
+measures a connection's first open, once even when queries arrive together. On
+iOS the probe's open is logged as `databaseOpen` inside `databaseProbe`; when
+the probe passes, the app keeps that connection and logs no later open.
+Otherwise (other platforms, an iOS launch that skips the probe, or a failed
+probe) `databaseOpen` is the device-lifetime connection's separate, later open.
+`accountRestore`, `accountCleanup` and `legacyRowClaim` separate authentication
+restoration from its storage gates.

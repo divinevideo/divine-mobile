@@ -6,8 +6,20 @@ import 'dart:io';
 // The package barrel exports this native-only helper conditionally, and the
 // analyzer resolves that export to the stub, which does not declare it.
 import 'package:db_client/src/database/connection/connection_native.dart'
-    show buildSharedDatabasePath;
+    show
+        buildSharedDatabasePath,
+        dbVersionFileName,
+        migratingDatabaseSuffix,
+        salvageDatabaseSuffix;
+import 'package:db_client/src/database/connection/database_sidecars.dart'
+    show databaseSidecarSuffixes;
+import 'package:db_client/src/database/connection/hot_journal_recovery.dart'
+    show
+        hotJournalRestoreDirectorySuffix,
+        hotJournalSnapshotDatabaseName,
+        hotJournalSnapshotJournalName;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
@@ -36,20 +48,56 @@ typedef _RuleTarget = ({String domain, String path});
 /// flutter_secure_storage keeps its values in `FlutterSecureStorage.xml`
 /// (the plugin's default file name) and, outside EncryptedSharedPreferences
 /// mode, its wrapped AES key in `FlutterSecureKeyStorage.xml`. The database
-/// directory is resolved from db_client, so moving the database fails here
-/// until the rules follow it. `getApplicationSupportDirectory()` is the
-/// `file` domain on Android.
+/// directory and its fixed-name files are resolved from db_client, so moving
+/// the database fails here until the rules follow it.
+/// `getApplicationSupportDirectory()` is the `file` domain on Android.
+///
+/// Explicit file exclusions alongside the directory exclusion are load-bearing:
+/// during a fresh-install restore of a backup created by an older build
+/// (before #11167 added these rules), AOSP's
+/// `BackupUtils.isFileSpecifiedInPathList` checks
+/// `new File(canonicalPath).isDirectory()` against the target disk.
+/// Because `files/openvine/database` does not exist yet on a fresh install,
+/// `isDirectory()` is `false` and the directory-only rule falls back to exact
+/// path equality — letting `openvine/database/divine_db.db` restore without its
+/// key. Listing the fixed-name database files explicitly matches them by exact
+/// path equality even before the directory exists.
+///
+/// The Cashu wallet keeps its encrypted recovery file under `wallet`, with its
+/// key in flutter_secure_storage.
 Set<_RuleTarget> _keystoreBoundTargets() {
   const base = '/files';
-  final databaseDirectory = p
-      .split(
-        p.relative(p.dirname(buildSharedDatabasePath(base)), from: base),
-      )
+  final databaseFile = p
+      .split(p.relative(buildSharedDatabasePath(base), from: base))
       .join('/');
+  final databaseDirectory = p.posix.dirname(databaseFile);
+  final hotJournalRestoreDirectory =
+      '$databaseFile$hotJournalRestoreDirectorySuffix';
   return {
     (domain: 'sharedpref', path: 'FlutterSecureStorage.xml'),
     (domain: 'sharedpref', path: 'FlutterSecureKeyStorage.xml'),
     (domain: 'file', path: databaseDirectory),
+    (domain: 'file', path: databaseFile),
+    for (final suffix in databaseSidecarSuffixes)
+      (domain: 'file', path: '$databaseFile$suffix'),
+    (domain: 'file', path: p.posix.join(databaseDirectory, dbVersionFileName)),
+    (domain: 'file', path: '$databaseFile$migratingDatabaseSuffix'),
+    (domain: 'file', path: '$databaseFile$salvageDatabaseSuffix'),
+    (
+      domain: 'file',
+      path: p.posix.join(
+        hotJournalRestoreDirectory,
+        hotJournalSnapshotDatabaseName,
+      ),
+    ),
+    (
+      domain: 'file',
+      path: p.posix.join(
+        hotJournalRestoreDirectory,
+        hotJournalSnapshotJournalName,
+      ),
+    ),
+    (domain: 'file', path: SecureWalletLocalStore.directoryName),
   };
 }
 
@@ -177,6 +225,108 @@ void main() {
       expect(problems, contains(contains('openvine/database')));
       expect(problems, contains(contains('FlutterSecureKeyStorage.xml')));
       expect(problems, isNot(contains(contains('FlutterSecureStorage.xml'))));
+    });
+
+    test('reject directory-only database exclusion that AOSP skips on '
+        'fresh-install restore', () {
+      // What #11167 shipped: excludes openvine/database as a directory, which
+      // blocks new backups once the directory exists on disk, but fails to
+      // match child files during a fresh-install restore from an older backup
+      // when openvine/database does not exist yet on disk.
+      const directoryOnlyRules = '''
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+    <exclude domain="file" path="openvine/database" />
+    <exclude domain="file" path="wallet" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+    <exclude domain="file" path="openvine/database" />
+    <exclude domain="file" path="wallet" />
+  </device-transfer>
+</data-extraction-rules>
+''';
+
+      final problems = _dataExtractionRuleProblems(
+        directoryOnlyRules,
+        required,
+      );
+
+      expect(problems, contains(contains('openvine/database/divine_db.db')));
+      expect(
+        problems,
+        contains(contains('openvine/database/divine_db.db-wal')),
+      );
+      expect(
+        problems,
+        contains(contains('openvine/database/divine_db.db-shm')),
+      );
+      expect(
+        problems,
+        contains(contains('openvine/database/divine_db.db-journal')),
+      );
+      expect(
+        problems,
+        contains(contains('openvine/database/divine_db.version')),
+      );
+      expect(
+        problems,
+        contains(
+          contains('openvine/database/divine_db.db.sqlcipher_migrating'),
+        ),
+      );
+      expect(
+        problems,
+        contains(
+          contains('openvine/database/divine_db.db.corruption_salvage'),
+        ),
+      );
+      expect(
+        problems,
+        contains(
+          contains(
+            'openvine/database/divine_db.db.hot_journal_restore/database',
+          ),
+        ),
+      );
+      expect(
+        problems,
+        contains(
+          contains(
+            'openvine/database/divine_db.db.hot_journal_restore/journal',
+          ),
+        ),
+      );
+
+      const directoryOnlyFullBackupRules = '''
+<full-backup-content>
+  <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+  <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+  <exclude domain="file" path="openvine/database" />
+  <exclude domain="file" path="wallet" />
+</full-backup-content>
+''';
+
+      final fullBackupProblems = _fullBackupContentProblems(
+        directoryOnlyFullBackupRules,
+        required,
+      );
+
+      expect(
+        fullBackupProblems,
+        contains(contains('openvine/database/divine_db.db')),
+      );
+      expect(
+        fullBackupProblems,
+        contains(contains('openvine/database/divine_db.db-wal')),
+      );
+      expect(
+        fullBackupProblems,
+        contains(contains('openvine/database/divine_db.version')),
+      );
     });
 
     test('reject rules with no device-transfer section', () {

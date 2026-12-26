@@ -46,7 +46,7 @@ class CamcorderVideoEffectTest {
         val none = slots()
 
         assertArrayEquals(none, CamcorderVideoEffect.stampOf(emptyMap()), 0f)
-        assertArrayEquals(none, CamcorderVideoEffect.stampOf(mapOf("stamp" to listOf(1, 16))), 0f)
+        assertArrayEquals(none, CamcorderVideoEffect.stampOf(mapOf("stamp" to listOf(1, 19))), 0f)
         assertArrayEquals(none, CamcorderVideoEffect.stampOf(mapOf("stamp" to listOf(1, -1))), 0f)
         assertArrayEquals(none, CamcorderVideoEffect.stampOf(mapOf("stamp" to List(13) { 1 })), 0f)
         assertArrayEquals(none, CamcorderVideoEffect.stampOf(mapOf("stamp" to "02.12.2026")), 0f)

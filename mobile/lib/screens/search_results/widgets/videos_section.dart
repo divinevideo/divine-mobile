@@ -2,7 +2,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
@@ -17,6 +16,7 @@ import 'package:openvine/screens/search_results/widgets/search_section_error_sta
 import 'package:openvine/screens/search_results/widgets/section_header.dart';
 import 'package:openvine/ui/adaptive_grid.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/user_name.dart';
@@ -126,7 +126,6 @@ class _VideosContentState extends ConsumerState<_VideosContent> {
           tileOrigin: captureOrigin(),
           contextTitle: 'Search Results',
           trafficSource: ViewTrafficSource.search,
-          sourceDetail: bloc.state.query,
         ),
       ).push<void>(context),
       'open search video result',
@@ -175,11 +174,10 @@ class _VideosGrid extends StatelessWidget {
 
     return SliverPadding(
       padding: const EdgeInsets.all(_gridSpacing),
-      sliver: SliverMasonryGrid(
+      sliver: SafeSliverMasonryGrid(
         gridDelegate: AdaptiveMasonryColumns(
           layout: context.adaptiveLayout,
           compactColumns: _compactColumns,
-          largeColumnsWithoutFlag: 3,
         ),
         mainAxisSpacing: _gridSpacing,
         crossAxisSpacing: _gridSpacing,
@@ -197,12 +195,14 @@ class _VideosGrid extends StatelessWidget {
 
 /// A video thumbnail tile for search results with author name overlay.
 ///
-/// Used by [VideosSection] to render each result in the videos grid.
+/// Used by [VideosSection] and the search of one profile's videos to render
+/// each result.
 class SearchVideoTile extends StatelessWidget {
   const SearchVideoTile({
     required this.video,
     required this.index,
     required this.onTap,
+    this.caption,
     super.key,
   });
 
@@ -212,6 +212,10 @@ class SearchVideoTile extends StatelessWidget {
   /// Called on tap with a reader for this tile's origin; see
   /// [VideoGridTapCallback] for when to call it.
   final ValueChanged<ValueGetter<VideoTileOrigin?>> onTap;
+
+  /// Shown over the bottom of the thumbnail in place of the author's name,
+  /// for results that are all by one author.
+  final Widget? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -248,23 +252,25 @@ class SearchVideoTile extends StatelessWidget {
                         colors: [VineTheme.transparent, VineTheme.scrim80],
                       ),
                     ),
-                    child: UserName.fromPubKey(
-                      video.pubkey,
-                      embeddedName: video.authorName,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: VineTheme.primaryText,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        shadows: [
-                          Shadow(
-                            offset: Offset(0, 1),
-                            blurRadius: 3,
-                            color: VineTheme.scrim50,
+                    child:
+                        caption ??
+                        UserName.fromPubKey(
+                          video.pubkey,
+                          embeddedName: video.authorName,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: VineTheme.primaryText,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            shadows: [
+                              Shadow(
+                                offset: Offset(0, 1),
+                                blurRadius: 3,
+                                color: VineTheme.scrim50,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
                   ),
                 ),
               ),

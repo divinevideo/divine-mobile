@@ -29,6 +29,11 @@ final class SeriesCreationRejected extends SeriesCreationResult {
   const SeriesCreationRejected();
 }
 
+/// The draft must save a replacement address before trying to publish again.
+final class SeriesCreationAddressDeleted extends SeriesCreationResult {
+  const SeriesCreationAddressDeleted();
+}
+
 /// The cache was unavailable, the account changed, or a relay accepted the
 /// series but this device could not save it. Relay sync can recover an
 /// accepted series.
@@ -37,25 +42,121 @@ final class SeriesCreationFailed extends SeriesCreationResult {
 }
 
 extension _CuratedListCreation on CuratedListService {
-  /// A series is an empty, public, manually ordered list carrying the series
-  /// marker. Its random coordinate can be published without reading relays
-  /// first or replacing a list created on another device at the same time.
-  Future<SeriesCreationResult> _createSeries(String name) async {
-    final owner = _relayGateway.currentAuthenticatedPubkey();
-    if (owner == null) return const SeriesCreationFailed();
-    final listId = const Uuid().v4();
+  /// Queues [CuratedListService.createSeries] behind other list creations.
+  Future<SeriesCreationResult> _queueSeriesCreation(
+    String name,
+    String? description,
+    List<String> tags,
+    SeriesCreationAddress? address, {
+    required bool freshAddress,
+  }) async {
+    if (!_authService.isAuthenticated ||
+        _authService.currentPublicKeyHex?.isNotEmpty != true) {
+      return const SeriesCreationUnauthenticated();
+    }
     return _serializeListOperation(
-      // The new series' authorScopedId, which its later operations queue on.
-      '$owner:$listId',
-      () => _createAndPublishSeries(name, owner: owner, listId: listId),
+      CuratedListService._createListOperationId,
+      () => _createSeries(
+        name,
+        description,
+        tags,
+        address,
+        freshAddress: freshAddress,
+      ),
       cancelled: const SeriesCreationFailed(),
     );
   }
 
+  /// A series is an empty, public, manually ordered list carrying the series
+  /// marker. Its random coordinate can be published without reading relays
+  /// first or replacing a list created on another device at the same time.
+  ///
+  /// Reconcile a retry at its saved [address] before applying any edits.
+  /// If the relays have no copy, resend the original request at that address.
+  Future<SeriesCreationResult> _createSeries(
+    String name,
+    String? description,
+    List<String> tags,
+    SeriesCreationAddress? address, {
+    required bool freshAddress,
+  }) async {
+    final owner = _relayGateway.currentAuthenticatedPubkey();
+    if (owner == null) return const SeriesCreationFailed();
+    // Never rotate a deleted address here. Only the caller can persist a
+    // replacement before a relay accepts it and the local list write fails.
+    if (address != null && _cacheStore.wasListDeleted(owner, address.listId)) {
+      return const SeriesCreationAddressDeleted();
+    }
+    final listId = address?.listId ?? const Uuid().v4();
+    // The new series' authorScopedId, which its later operations queue on.
+    final authorScopedId = '$owner:$listId';
+    return _serializeListOperation(
+      authorScopedId,
+      () async {
+        // An earlier try reached a relay, and this device has the series now.
+        final accepted = getListById(authorScopedId);
+        return accepted != null
+            ? _reuseSeries(
+                accepted,
+                name,
+                description: description,
+                tags: tags,
+                owner: owner,
+              )
+            : _createAndPublishSeries(
+                name,
+                description: description,
+                tags: tags,
+                owner: owner,
+                listId: listId,
+                createdAt: address?.createdAt,
+              );
+      },
+      // A relay may have accepted the first send before the local save
+      // failed. A renamed retry must not replace its episodes with an empty list.
+      readUncachedOwnedList: address != null && !freshAddress,
+      allowOfflineDraft: true,
+      cancelled: const SeriesCreationFailed(),
+    );
+  }
+
+  /// Keeps [accepted], which an earlier try created, under the name,
+  /// description and tags the creator asks for now.
+  Future<SeriesCreationResult> _reuseSeries(
+    CuratedList accepted,
+    String name, {
+    required String? description,
+    required List<String> tags,
+    required String owner,
+  }) async {
+    if (!_isSeriesOwnedBy(owner, accepted)) return const SeriesCreationFailed();
+    final isUnchanged =
+        accepted.name == name &&
+        (accepted.description ?? '') == (description ?? '') &&
+        const ListEquality<String>().equals(accepted.tags, tags);
+    if (!isUnchanged) {
+      // A change no relay takes now stays saved here for the next sync.
+      await _commitListMutation(
+        accepted.copyWith(
+          name: name,
+          description: description,
+          clearDescription: description == null,
+          tags: tags,
+          updatedAt: clock.now(),
+        ),
+        confirmed: true,
+      );
+    }
+    return _saveCreatedSeries(accepted.authorScopedId, owner);
+  }
+
   Future<SeriesCreationResult> _createAndPublishSeries(
     String name, {
+    required String? description,
+    required List<String> tags,
     required String owner,
     required String listId,
+    required int? createdAt,
   }) async {
     if (!isReadyForMutations || !_isCurrent(owner)) {
       return const SeriesCreationFailed();
@@ -64,6 +165,8 @@ extension _CuratedListCreation on CuratedListService {
     final series = CuratedList(
       id: listId,
       name: name,
+      description: description,
+      tags: tags,
       videoEventIds: const [],
       pubkey: owner,
       createdAt: now,
@@ -75,18 +178,24 @@ extension _CuratedListCreation on CuratedListService {
 
     final Event? event;
     try {
-      final createdAt = _publishClock.next(ownerPubkey: owner, listId: listId);
+      final sentAt =
+          createdAt ?? _publishClock.next(ownerPubkey: owner, listId: listId);
+      _publishClock.observeRevision(
+        ownerPubkey: owner,
+        listId: listId,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(sentAt * 1000),
+      );
       event = await _relayGateway.signList(
         series,
         ownerPubkey: owner,
-        createdAt: () => createdAt,
+        createdAt: () => sentAt,
       );
       if (!isReadyForMutations ||
           !_isCurrent(owner) ||
           !_relayEvidence.allows(series)) {
         return const SeriesCreationFailed();
       }
-      if (event == null || !_matchesSeriesEvent(event, series, createdAt)) {
+      if (event == null || !_matchesSeriesEvent(event, series, sentAt)) {
         return const SeriesCreationRejected();
       }
       final outcome = await _nostrService.publishEventAwaitOk(event);
@@ -117,10 +226,17 @@ extension _CuratedListCreation on CuratedListService {
         ),
       );
     }
+    return _saveCreatedSeries(series.authorScopedId, owner);
+  }
+
+  Future<SeriesCreationResult> _saveCreatedSeries(
+    String authorScopedId,
+    String owner,
+  ) async {
     if (!await _saveLists() || !_isCurrent(owner)) {
       return const SeriesCreationFailed();
     }
-    final saved = getListById(series.authorScopedId);
+    final saved = getListById(authorScopedId);
     if (saved == null || !saved.isSeries || saved.nostrEventId == null) {
       return const SeriesCreationFailed();
     }
@@ -133,7 +249,8 @@ extension _CuratedListCreation on CuratedListService {
     const equality = DeepCollectionEquality();
     return event.kind == 30005 &&
         event.createdAt == createdAt &&
-        event.content == 'Curated video list: ${series.name}' &&
+        // The content signList writes for a public list.
+        event.content == (series.description ?? '') &&
         (equality.equals(event.tags, tags) ||
             equality.equals(event.tags, [...tags, Nip89ClientTag.tag])) &&
         event.isValid &&

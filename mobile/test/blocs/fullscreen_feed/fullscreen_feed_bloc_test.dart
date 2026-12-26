@@ -256,7 +256,7 @@ void main() {
         expect(state.props, [
           FullscreenFeedStatus.ready,
           [
-            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.rawTags['views'] ?? ''}',
+            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.rawTags['views'] ?? ''}|${video.isVerifiedArchive}',
           ],
           2,
           true,
@@ -515,6 +515,27 @@ void main() {
           isNot(updatedState.videoUpdateSignature),
         );
         expect(baseState, isNot(updatedState));
+        expect(
+          baseState
+              .copyWith(videos: [baseVideo.copyWith(liveLoops: 42)])
+              .videoUpdateSignature,
+          isNot(baseState.videoUpdateSignature),
+        );
+      });
+
+      test('videoUpdateSignature changes when a content warning '
+          'arrives', () {
+        final video = createTestVideo('video1');
+        final state = FullscreenFeedState(videos: [video]);
+
+        expect(
+          FullscreenFeedState(
+            videos: [
+              video.copyWith(warnLabels: const ['nudity']),
+            ],
+          ),
+          isNot(state),
+        );
       });
 
       test('videoUpdateSignature is memoized and immutable', () {
@@ -662,6 +683,23 @@ void main() {
             2,
           ),
         ],
+      );
+
+      blocTest<FullscreenFeedBloc, FullscreenFeedState>(
+        'takes over a copy that the server marked as an archived Vine',
+        build: createBloc,
+        act: (bloc) async {
+          final video = createTestVideo('video1');
+
+          bloc.add(const FullscreenFeedStarted());
+          await pumpEventQueue();
+          videosController.add([video]);
+          await pumpEventQueue();
+          videosController.add([video.copyWith(isVerifiedArchive: true)]);
+          await pumpEventQueue();
+        },
+        verify: (bloc) =>
+            expect(bloc.state.currentVideo?.isVerifiedArchive, isTrue),
       );
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
@@ -2187,6 +2225,218 @@ void main() {
                 equals(1),
               ),
         ],
+      );
+
+      blocTest<FullscreenFeedBloc, FullscreenFeedState>(
+        'silently removes a preloaded upcoming video without skipping active video',
+        build: () => createBloc(
+          onRemoveVideo: (_) {},
+          confirmVideoUnavailable: confirmerReturning(true),
+        ),
+        seed: () => FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: [
+            createTestVideo('video1'),
+            createTestVideo('video2'),
+            createTestVideo('video3'),
+          ],
+        ),
+        act: (bloc) => bloc.add(const FullscreenFeedVideoUnavailable('video2')),
+        wait: const Duration(milliseconds: 100),
+        expect: () => [
+          isA<FullscreenFeedState>()
+              .having(
+                (s) => s.videos.map((v) => v.id).toList(),
+                'video ids',
+                ['video1', 'video3'],
+              )
+              .having((s) => s.currentIndex, 'currentIndex', equals(0))
+              .having(
+                (s) => s.pendingSkipTarget,
+                'pendingSkipTarget',
+                isNull,
+              ),
+        ],
+      );
+
+      blocTest<FullscreenFeedBloc, FullscreenFeedState>(
+        'shifts currentIndex down without skipping when an earlier video is removed',
+        build: () => createBloc(
+          onRemoveVideo: (_) {},
+          confirmVideoUnavailable: confirmerReturning(true),
+        ),
+        seed: () => FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: [
+            createTestVideo('video1'),
+            createTestVideo('video2'),
+            createTestVideo('video3'),
+          ],
+          currentIndex: 2,
+        ),
+        act: (bloc) => bloc.add(const FullscreenFeedVideoUnavailable('video1')),
+        wait: const Duration(milliseconds: 100),
+        expect: () => [
+          isA<FullscreenFeedState>()
+              .having(
+                (s) => s.videos.map((v) => v.id).toList(),
+                'video ids',
+                ['video2', 'video3'],
+              )
+              .having((s) => s.currentIndex, 'currentIndex', equals(1))
+              .having(
+                (s) => s.pendingSkipTarget,
+                'pendingSkipTarget',
+                isNull,
+              ),
+        ],
+      );
+
+      test(
+        'settles active unavailable confirmation while a preloaded check is '
+        'pending and deduplicates same-video checks',
+        () async {
+          final stalledPreload = Completer<FeedUnavailability>();
+          var video2Calls = 0;
+          final bloc =
+              createBloc(
+                onRemoveVideo: (_) {},
+                confirmVideoUnavailable:
+                    ({
+                      required videoId,
+                      required videoUrl,
+                      explicitSha256,
+                    }) async {
+                      if (videoId == 'video2') {
+                        video2Calls++;
+                        return stalledPreload.future;
+                      }
+                      return FeedUnavailability.persistent;
+                    },
+              )..emit(
+                FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: [
+                    createTestVideo('video1'),
+                    createTestVideo('video2'),
+                    createTestVideo('video3'),
+                  ],
+                ),
+              );
+          addTearDown(bloc.close);
+
+          // Start a stalled preload confirmation (dispatched twice to verify
+          // same-video deduplication), then report the active video failed.
+          bloc
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video1'));
+
+          await pumpEventQueue();
+
+          expect(video2Calls, equals(1));
+          expect(
+            bloc.state.videos.map((v) => v.id).toList(),
+            equals(['video2', 'video3']),
+          );
+          expect(bloc.state.pendingSkipTarget, equals(0));
+
+          // Resolve the stalled preload confirmation cleanly.
+          stalledPreload.complete(FeedUnavailability.none);
+          await pumpEventQueue();
+        },
+      );
+
+      test(
+        'replays a report that arrived during an in-flight confirmation once '
+        'that confirmation keeps the video',
+        () async {
+          final firstCheck = Completer<FeedUnavailability>();
+          var calls = 0;
+          final bloc =
+              createBloc(
+                onRemoveVideo: (_) {},
+                confirmVideoUnavailable:
+                    ({
+                      required videoId,
+                      required videoUrl,
+                      explicitSha256,
+                    }) async {
+                      calls++;
+                      return calls == 1
+                          ? firstCheck.future
+                          : FeedUnavailability.persistent;
+                    },
+              )..emit(
+                FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: [
+                    createTestVideo('video1'),
+                    createTestVideo('video2'),
+                  ],
+                ),
+              );
+          addTearDown(bloc.close);
+
+          // A new failure streak is reported while the first check runs.
+          bloc
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video2'));
+          await pumpEventQueue();
+          expect(calls, equals(1));
+
+          firstCheck.complete(FeedUnavailability.none);
+          await pumpEventQueue();
+
+          expect(calls, equals(2));
+          expect(
+            bloc.state.videos.map((v) => v.id).toList(),
+            equals(['video1']),
+          );
+          expect(bloc.state.removedVideoIds, equals({'video2'}));
+        },
+      );
+
+      test(
+        'does not replay a report once the in-flight confirmation removes '
+        'the video',
+        () async {
+          final firstCheck = Completer<FeedUnavailability>();
+          var calls = 0;
+          final bloc =
+              createBloc(
+                onRemoveVideo: (_) {},
+                confirmVideoUnavailable:
+                    ({
+                      required videoId,
+                      required videoUrl,
+                      explicitSha256,
+                    }) async {
+                      calls++;
+                      return firstCheck.future;
+                    },
+              )..emit(
+                FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: [
+                    createTestVideo('video1'),
+                    createTestVideo('video2'),
+                  ],
+                ),
+              );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video2'));
+          await pumpEventQueue();
+
+          firstCheck.complete(FeedUnavailability.persistent);
+          await pumpEventQueue();
+
+          expect(calls, equals(1));
+          expect(bloc.state.removedVideoIds, equals({'video2'}));
+        },
       );
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(

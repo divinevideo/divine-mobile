@@ -87,20 +87,25 @@ print_baseline_header() {
 # A key in none of those categories — delete it from app_en.arb and every
 # app_*.arb locale. Issue: #3630.
 #
-# The minorAccountReview* block is one decision, not eleven: sections of the
+# The minorAccountReview* block is one decision, not nine: sections of the
 # under-16 flow (#3531) that were authored alongside the screens and never
-# placed. 90 of that flow's 101 keys render across lib/screens/
+# placed. The flow's other keys render across lib/screens/
 # minor_account_review*.dart. This is reviewed, legally-sensitive copy already
 # translated into 21 locales, so it is staged rather than deleted — build the
 # sections or have product retire them; do not drop them silently.
 #
 # Three alternatives from that flow WERE deleted, each superseded by a live
 # sibling that already renders in a built section: minorAccountReviewWelcomeCta
-# (-> authUnder16Prefix + authUnder16ChoicesCta),
+# (-> authUnder16Prefix + authUnder16FamilyCta),
 # minorAccountReviewFamilyResourcesTitle (-> minorAccountReviewLearnMoreTitle)
 # and minorAccountReviewUnder13LegalTitle (-> minorAccountReviewUnder13WhyTitle).
 # They are distinct authored, translated wordings: recoverable from history if
 # product ever prefers one, but no longer live keys.
+#
+# Retiring Divine Greenlight deleted two more staged keys,
+# minorAccountReviewParentConsentLegalBody and
+# minorAccountReviewParentConsentPauseNote: consent copy for a flow Divine no
+# longer offers.
 EOF
 }
 

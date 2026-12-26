@@ -10,7 +10,9 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/widgets/library/pinch_zoom_grid.dart';
+import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:openvine/widgets/video_clip/video_clip_thumbnail_card.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -176,6 +178,40 @@ void main() {
           ),
           findsNothing,
         );
+      });
+
+      testWidgets('thumbnail through the look the take was recorded with', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            clip: createClip().copyWith(
+              thumbnailPath: '/thumbs/clip-1.jpg',
+              captureLook: const CaptureLook(filter: 'Clarendon'),
+            ),
+          ),
+        );
+
+        expect(
+          find.ancestor(
+            of: find.byType(ClipThumbnailImage),
+            matching: find.byType(ColorFiltered),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('thumbnail as it is for a take without a look', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            clip: createClip().copyWith(thumbnailPath: '/thumbs/clip-1.jpg'),
+          ),
+        );
+
+        expect(find.byType(ClipThumbnailImage), findsOneWidget);
+        expect(find.byType(ColorFiltered), findsNothing);
       });
 
       testWidgets('placeholder fills the tile without a thumbnail', (

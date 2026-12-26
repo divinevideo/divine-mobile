@@ -42,6 +42,31 @@ void main() {
       );
     }
 
+    test('background stops periodic sampling until foreground returns', () {
+      fakeAsync((async) {
+        final service = build(readRssBytes: () => 100);
+        service.setForeground(true);
+        async.elapse(const Duration(seconds: 30));
+        expect(emitted, hasLength(2));
+        expect(async.periodicTimerCount, 1);
+
+        service.setForeground(false);
+        service.setForeground(false);
+        expect(emitted, hasLength(3));
+        expect(async.periodicTimerCount, isZero);
+        async.elapse(const Duration(minutes: 10));
+        expect(emitted, hasLength(3));
+        service.sampleOnce(trigger: 'memory_pressure');
+        expect(emitted, hasLength(4));
+
+        service.setForeground(true);
+        async.elapse(const Duration(seconds: 30));
+        expect(emitted, hasLength(6));
+        service.stop();
+        expect(async.periodicTimerCount, isZero);
+      });
+    });
+
     test('peakRssBytes holds the max across rising then falling rss', () {
       final readings = [100, 300, 200];
       var index = 0;

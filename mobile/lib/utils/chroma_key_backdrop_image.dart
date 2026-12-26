@@ -5,9 +5,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:image_picker/image_picker.dart';
+import 'package:openvine/services/native_proofmode_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/image_orientation.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
+import 'package:unified_logger/unified_logger.dart';
 
 /// Shoots a photo for a chroma-key backdrop and returns the path of the copy
 /// written for it, or `null` when the user backed out of the camera.
@@ -27,10 +30,15 @@ import 'package:path/path.dart' as p;
 /// The caller owns the returned file and deletes it if nothing ends up using
 /// it — no clip, draft or library row points at it yet.
 ///
+/// The copy is proven as a photo the camera took through [recordProof],
+/// without waiting, so it can be signed as a capture before it is sent.
+///
 /// Throws whatever the picker, the decode or the write throws.
 Future<String?> captureChromaKeyBackdropImage({
   required String ownerId,
   ImagePicker? picker,
+  Future<void> Function(String path) recordProof =
+      NativeProofModeService.recordCapturedPhoto,
 }) async {
   final picked = await (picker ?? ImagePicker()).pickImage(
     source: ImageSource.camera,
@@ -47,6 +55,12 @@ Future<String?> captureChromaKeyBackdropImage({
     await File(picked.path).readAsBytes(),
   );
   await File(target).writeAsBytes(normalized, flush: true);
+  runDetached(
+    recordProof(target),
+    'record the proof of a backdrop photo',
+    logName: 'ChromaKeyBackdropImage',
+    category: LogCategory.video,
+  );
   // The picker's full-size original is no longer needed once the copy exists.
   try {
     await File(picked.path).delete();

@@ -2,10 +2,10 @@
 // ABOUTME: mixing vertical 2:3 and square 1:1 tiles like the Explore feeds.
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/ui/adaptive_grid.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 
 /// Shape of a vertical profile tile.
 const double profileVerticalTileAspectRatio = 2 / 3;
@@ -96,7 +96,7 @@ class ProfileMasonryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverMasonryGrid(
+    return SafeSliverMasonryGrid(
       // Counted from the grid's own width, which leaves out a status bar
       // column.
       gridDelegate: AdaptiveMasonryColumns(

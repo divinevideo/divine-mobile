@@ -170,10 +170,11 @@ void main() {
             : DmSendPolicyDecision.allowed,
       );
       queue.afterCommit = repo.stopListening;
-      final result = await share([peers.first, peers.last, owner]);
+      const invalid = 'not-a-pubkey';
+      final result = await share([peers.first, peers.last, invalid]);
       expect(result[peers.first], isA<ShareEnqueueQueued>());
       expect(result[peers.last], isA<ShareEnqueueBlocked>());
-      expect(result[owner], isA<ShareEnqueueRefused>());
+      expect(result[invalid], isA<ShareEnqueueRefused>());
       expect(
         (await queue.getAllForOwner(owner)).single.recipientPubkey,
         peers.first,

@@ -8,6 +8,9 @@ import 'dart:math' as math;
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cache_sync/cache_sync.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:db_client/db_client.dart'
+    show PendingProfileSaveEntry, PendingProfileSaveStatus;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +52,8 @@ import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/og_viner_cache_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -63,8 +68,10 @@ import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
+import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
+import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
 import 'package:openvine/widgets/profile/supporter_halo_wings.dart';
 import 'package:openvine/widgets/profile/verified_accounts_row.dart';
@@ -127,6 +134,17 @@ class _MidSentenceNameDelegate extends LocalizationsDelegate<AppLocalizations> {
 }
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
+
+/// Hides [hidden] the way a mute or someone blocking us does: through the
+/// feed-hide policy, with no block of ours behind it.
+class _FeedHiddenBlocklistRepository extends ContentBlocklistRepository {
+  _FeedHiddenBlocklistRepository(this.hidden);
+
+  final Set<String> hidden;
+
+  @override
+  bool shouldFilterFromFeeds(String pubkey) => hidden.contains(pubkey);
+}
 
 // Mock classes
 class MockFollowRepository extends Mock implements FollowRepository {
@@ -215,6 +233,10 @@ class _FakeCacheDao implements CacheDao {
 }
 
 class MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+
   MockAuthService({
     this.isAnonymousValue = false,
     bool hasExpiredOAuthSessionValue = false,
@@ -287,18 +309,20 @@ class _FakeDraft extends Fake implements DivineVideoDraft {
   String get id => 'fake-draft-id';
 }
 
-/// The accepted "Diviner of the Day" badge, awarded to the signed-in
-/// [testUserHex] and to [recipientUserHex].
-ProfileBadgeViewData _dailyDivinerBadgeView() => ProfileBadgeViewData(
+/// The accepted "Diviner of the Day" badge, awarded to [recipients]: by
+/// default the signed-in [testUserHex] and [recipientUserHex].
+ProfileBadgeViewData _dailyDivinerBadgeView({
+  List<String> recipients = const [testUserHex, recipientUserHex],
+}) => ProfileBadgeViewData(
   badge: const Nip58ProfileBadgeRef(
     definitionCoordinate: '30009:$issuerUserHex:daily-diviner',
     awardEventId:
         '00000000000000000000000000000000000000000000000000000000000000aa',
   ),
   award: Nip58BadgeAward(
-    event: _badgeAwardEvent(),
+    event: _badgeAwardEvent(recipients: recipients),
     definitionCoordinate: '30009:$issuerUserHex:daily-diviner',
-    recipientPubkeys: const [testUserHex, recipientUserHex],
+    recipientPubkeys: recipients,
   ),
   definition: Nip58BadgeDefinition(
     event: _badgeDefinitionEvent(),
@@ -325,7 +349,9 @@ Event _badgeDefinitionEvent() {
   });
 }
 
-Event _badgeAwardEvent() {
+Event _badgeAwardEvent({
+  List<String> recipients = const [testUserHex, recipientUserHex],
+}) {
   return Event.fromJson({
     'id': '00000000000000000000000000000000000000000000000000000000000000aa',
     'pubkey': issuerUserHex,
@@ -333,8 +359,7 @@ Event _badgeAwardEvent() {
     'kind': EventKind.badgeAward,
     'tags': [
       ['a', '30009:$issuerUserHex:daily-diviner'],
-      ['p', testUserHex],
-      ['p', recipientUserHex],
+      for (final recipient in recipients) ['p', recipient],
     ],
     'content': '',
     'sig': '',
@@ -440,6 +465,8 @@ void main() {
       required bool isOwnProfile,
       int videoCount = 10,
       ProfileRepository? profileRepository,
+      // Backs the own-profile failed-save banner (#8389).
+      ProfileRepository? pendingSaveRepository,
       UserProfile? profile,
       UserProfile? suppliedProfile,
       ProfileStats? profileStats,
@@ -456,11 +483,13 @@ void main() {
       String? displayNameHint,
       String? avatarUrlHint,
       MyProfileState? myProfileState,
+      MyProfileBloc? myProfileBloc,
       bool provideMyProfileBloc = true,
       PeopleListsState? peopleListsState,
       BackgroundPublishState? backgroundPublishState,
       Stream<BackgroundPublishState>? backgroundPublishStream,
       List<ProfileBadgeViewData> acceptedProfileBadges = const [],
+      ContentBlocklistRepository? blocklistRepository,
       MockGoRouter? goRouter,
       ThemeData? theme,
       bool disableAnimations = false,
@@ -481,6 +510,7 @@ void main() {
           Nip05VerificationStatus.verified,
       SupporterApiClient? supporterClient,
       SupporterRepository? supporterRepository,
+      RegisteredKeyConflict? registeredKeyConflict,
     }) {
       // Pass authService when the test needs the same instance across pumps —
       // e.g. to read tryRefreshCallCount after the header has been unmounted.
@@ -504,8 +534,11 @@ void main() {
       );
       final badgeRepository = _MockBadgeRepository();
       when(
-        () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-      ).thenAnswer((_) async => acceptedProfileBadges);
+        () => badgeRepository.watchAcceptedBadgesForProfile(
+          any(),
+          showing: any(named: 'showing'),
+        ),
+      ).thenAnswer((_) => Stream.value(acceptedProfileBadges));
 
       // renderHeader: false keeps the surrounding tree (and any route already
       // pushed on the navigator) intact while the header itself unmounts.
@@ -523,15 +556,21 @@ void main() {
 
       if (isOwnProfile) {
         if (provideMyProfileBloc) {
-          final mockMyProfileBloc = _MockMyProfileBloc();
-          final state =
-              myProfileState ??
-              (profile != null
-                  ? MyProfileUpdated(profile: profile)
-                  : const MyProfileInitial());
-          when(() => mockMyProfileBloc.state).thenReturn(state);
+          final MyProfileBloc effectiveMyProfileBloc;
+          if (myProfileBloc != null) {
+            effectiveMyProfileBloc = myProfileBloc;
+          } else {
+            final mockMyProfileBloc = _MockMyProfileBloc();
+            final state =
+                myProfileState ??
+                (profile != null
+                    ? MyProfileUpdated(profile: profile)
+                    : const MyProfileInitial());
+            when(() => mockMyProfileBloc.state).thenReturn(state);
+            effectiveMyProfileBloc = mockMyProfileBloc;
+          }
           header = BlocProvider<MyProfileBloc>.value(
-            value: mockMyProfileBloc,
+            value: effectiveMyProfileBloc,
             child: header,
           );
         }
@@ -594,6 +633,8 @@ void main() {
           ),
           if (profileRepository != null)
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
+          if (pendingSaveRepository != null)
+            profileRepositoryProvider.overrideWithValue(pendingSaveRepository),
           if (supporterRepository != null) ...[
             supporterRepositoryProvider.overrideWithValue(supporterRepository),
             supporterStoreBillingAvailableProvider.overrideWithValue(false),
@@ -626,7 +667,14 @@ void main() {
             return isAccountEnforced;
           }),
           badgeRepositoryProvider.overrideWithValue(badgeRepository),
+          if (blocklistRepository != null)
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              blocklistRepository,
+            ),
           currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          registeredKeyConflictProvider.overrideWithValue(
+            registeredKeyConflict,
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: [
@@ -793,6 +841,46 @@ void main() {
         },
       );
     }
+
+    group('failed profile save banner (#8389)', () {
+      for (final ownProfile in [true, false]) {
+        testWidgets(
+          '${ownProfile ? 'shows' : 'does not show'} a failed save on '
+          '${ownProfile ? 'your own' : "someone else's"} profile',
+          (tester) async {
+            final repository = createMockProfileRepository();
+            when(() => repository.watchPendingSave(testUserHex)).thenAnswer(
+              (_) => Stream.value(
+                PendingProfileSaveEntry(
+                  userPubkey: testUserHex,
+                  payloadJson: const PendingProfileSave(
+                    pubkey: testUserHex,
+                    displayName: 'After',
+                  ).encode(),
+                  claimConfirmed: true,
+                  status: PendingProfileSaveStatus.failed,
+                  queuedAt: DateTime.utc(2026, 12, 19),
+                ),
+              ),
+            );
+
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: ownProfile,
+                pendingSaveRepository: repository,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(enL10n.profileSaveFailedTitle),
+              ownProfile ? findsOneWidget : findsNothing,
+            );
+          },
+        );
+      }
+    });
 
     group('supporter status', () {
       const supporterPicture = 'https://example.com/supporter.jpg';
@@ -1066,6 +1154,14 @@ void main() {
           // complete it; the supporter invitation must not queue behind it.
           await tester.tap(find.text(l10n.profileCompleteYourProfile));
           await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<ProfileActionsSheetContent>(
+                  find.byType(ProfileActionsSheetContent),
+                )
+                .actions,
+            [ProfileActionType.completeProfile],
+          );
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 
@@ -1134,6 +1230,58 @@ void main() {
 
           expect(find.text(l10n.supporterJoinLabel), findsNothing);
         });
+
+        testWidgets(
+          'does not chain after dismissing Complete your profile on a new '
+          'account',
+          (tester) async {
+            final prefs = await SharedPreferences.getInstance();
+            final repository = await membership(tester, isSupporter: false);
+            addTearDown(
+              () => prefs.remove(
+                SupporterPromptDismissalStore.keyFor(testUserHex),
+              ),
+            );
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: true,
+                sharedPreferences: prefs,
+                suppliedProfile: createTestProfile(),
+                supporterClient: supporterClient(isPublicSupporter: false),
+                supporterRepository: repository,
+                disableAnimations: true,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            await tester.tap(find.text(l10n.profileCompleteYourProfile));
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<ProfileActionsSheetContent>(
+                    find.byType(ProfileActionsSheetContent),
+                  )
+                  .actions,
+              [
+                ProfileActionType.completeProfile,
+                ProfileActionType.becomeSupporter,
+              ],
+            );
+            await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+            await tester.pumpAndSettle();
+
+            expect(find.byType(ProfileActionsSheetContent), findsNothing);
+            expect(find.byType(SupporterContent), findsNothing);
+            expect(
+              SupporterPromptDismissalStore(
+                prefs: prefs,
+                userIdHex: testUserHex,
+              ).isDismissed(),
+              isFalse,
+            );
+          },
+        );
       });
 
       group('renders', () {
@@ -1672,6 +1820,8 @@ void main() {
     testWidgets('opens accepted NIP-58 badge details from profile header', (
       tester,
     ) async {
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetDevicePixelRatio);
       final testProfile = createTestProfile(displayName: 'Badged User');
       final mockGoRouter = MockGoRouter();
       when(() => mockGoRouter.push(any())).thenAnswer((_) async => null);
@@ -1714,12 +1864,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Diviner of the Day'), findsOneWidget);
+      final picture = tester.widget<VineCachedImage>(
+        find.byType(VineCachedImage).first,
+      );
       expect(
-        tester
-            .widget<VineCachedImage>(find.byType(VineCachedImage).first)
-            .imageUrl,
+        picture.imageUrl,
         'https://example.com/daily-diviner-thumb.png',
       );
+      // Decoded for its 20 pt circle, not at the size it was uploaded: twice
+      // as wide as shown at 3x, so a wide picture still fills the circle.
+      expect(picture.memCacheWidth, 120);
 
       await tester.tap(find.text('Diviner of the Day'));
       await tester.pumpAndSettle();
@@ -1742,6 +1896,160 @@ void main() {
           ),
         ),
       ).called(1);
+    });
+
+    testWidgets('hides and restores the issuer while the badge sheet is open', (
+      tester,
+    ) async {
+      late ProviderContainer container;
+      final blocklist = ContentBlocklistRepository(
+        onChanged: () =>
+            container.read(blocklistVersionProvider.notifier).increment(),
+      );
+      addTearDown(blocklist.dispose);
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Badged User'),
+          accessibleNavigation: true,
+          acceptedProfileBadges: [
+            _dailyDivinerBadgeView(
+              recipients: const [testUserHex, recipientUserHex, issuerUserHex],
+            ),
+          ],
+          blocklistRepository: blocklist,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final header = tester.element(find.byType(ProfileHeaderWidget));
+      container = ProviderScope.containerOf(header);
+
+      await tester.tap(find.text('Diviner of the Day'));
+      await tester.pumpAndSettle();
+      final awardedBy = find.text(enL10n.profileBadgeAwardedBy);
+      final issuer = find.byWidgetPredicate(
+        (widget) => widget is UserProfileTile && widget.pubkey == issuerUserHex,
+      );
+      expect(awardedBy, findsOneWidget);
+      expect(issuer, findsNWidgets(2));
+
+      await blocklist.blockUser(issuerUserHex);
+      expect(blocklist.shouldFilterFromFeeds(issuerUserHex), isTrue);
+      await tester.pumpAndSettle();
+
+      expect(awardedBy, findsNothing);
+      expect(issuer, findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is UserProfileTile && widget.pubkey == recipientUserHex,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('A daily badge for people who keep the network weird.'),
+        findsOneWidget,
+      );
+
+      await blocklist.unblockUser(issuerUserHex);
+      expect(blocklist.shouldFilterFromFeeds(issuerUserHex), isFalse);
+      await tester.pumpAndSettle();
+
+      expect(awardedBy, findsOneWidget);
+      expect(issuer, findsNWidgets(2));
+    });
+
+    testWidgets('hides muted accounts on the badge sheet, not only blocked', (
+      tester,
+    ) async {
+      final blocklist = _FeedHiddenBlocklistRepository({
+        issuerUserHex,
+        recipientUserHex,
+      });
+      addTearDown(blocklist.dispose);
+      expect(blocklist.isBlocked(issuerUserHex), isFalse);
+      expect(blocklist.isBlocked(recipientUserHex), isFalse);
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Badged User'),
+          accessibleNavigation: true,
+          acceptedProfileBadges: [_dailyDivinerBadgeView()],
+          blocklistRepository: blocklist,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Diviner of the Day'));
+      await tester.pumpAndSettle();
+
+      Finder tileFor(String pubkey) => find.byWidgetPredicate(
+        (widget) => widget is UserProfileTile && widget.pubkey == pubkey,
+      );
+      expect(find.text(enL10n.profileBadgeAwardedBy), findsNothing);
+      expect(tileFor(issuerUserHex), findsNothing);
+      expect(tileFor(recipientUserHex), findsNothing);
+      expect(tileFor(testUserHex), findsOneWidget);
+    });
+
+    testWidgets('shows one row per recipient key and none for a blocked one', (
+      tester,
+    ) async {
+      final blocklist = ContentBlocklistRepository();
+      addTearDown(blocklist.dispose);
+      await blocklist.blockUser(recipientUserHex);
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Badged User'),
+          accessibleNavigation: true,
+          acceptedProfileBadges: [
+            _dailyDivinerBadgeView(
+              recipients: [
+                testUserHex,
+                testUserHex.toUpperCase(),
+                recipientUserHex.toUpperCase(),
+                ' $recipientUserHex',
+                recipientUserHex.replaceRange(32, 32, ' '),
+                NostrKeyUtils.encodePubKey(recipientUserHex),
+                'not-a-pubkey',
+              ],
+            ),
+          ],
+          blocklistRepository: blocklist,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Diviner of the Day'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is UserProfileTile &&
+              widget.pubkey != testUserHex &&
+              widget.pubkey != issuerUserHex,
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is UserProfileTile && widget.pubkey == testUserHex,
+        ),
+        findsOneWidget,
+      );
+      // A count of the rows left out would hint that hidden ones exist.
+      final [before, after] = enL10n.profileBadgeMoreRecipients(99).split('99');
+      expect(
+        find.textContaining(
+          RegExp('${RegExp.escape(before)}\\d+${RegExp.escape(after)}'),
+        ),
+        findsNothing,
+      );
     });
 
     // Pushing your own viewer route from above the tab shell stacks a second
@@ -2971,6 +3279,53 @@ void main() {
       expect(tester.widget<DivineButton>(supportButton).leadingIcon, isNull);
     });
 
+    for (final isOwnProfile in [true, false]) {
+      testWidgets("opens the search over the profile's videos "
+          '(own profile: $isOwnProfile)', (tester) async {
+        final goRouter = MockGoRouter();
+        when(() => goRouter.push<Object?>(any())).thenAnswer((_) async => null);
+        await tester.pumpWidget(
+          buildTestWidget(
+            userIdHex: testUserHex,
+            isOwnProfile: isOwnProfile,
+            suppliedProfile: createTestProfile(displayName: 'Searched User'),
+            videoCount: 3,
+            goRouter: goRouter,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.profileVideoSearchButton),
+        );
+
+        verify(
+          () => goRouter.push<Object?>(
+            RoutePaths.profileVideoSearchFor(testUserHex),
+          ),
+        ).called(1);
+      });
+    }
+
+    testWidgets('offers no video search while the grid shows no video', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Empty User'),
+          videoCount: 0,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier(SemanticIds.profileVideoSearchButton),
+        findsNothing,
+      );
+    });
+
     testWidgets('displays stats from ProfileStats when provided', (
       tester,
     ) async {
@@ -3387,6 +3742,51 @@ void main() {
     );
 
     group('Stats row skeleton timeout', () {
+      testWidgets(
+        'starts a fresh stats loading window when the profile changes',
+        (
+          tester,
+        ) async {
+          final activeProfile = ValueNotifier(testUserHex);
+          addTearDown(activeProfile.dispose);
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(
+                body: ValueListenableBuilder<String>(
+                  valueListenable: activeProfile,
+                  builder: (_, pubkey, _) => ProfileHeaderStatsRow(
+                    userIdHex: pubkey,
+                    displayName: null,
+                    isOwnProfile: false,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+
+          activeProfile.value = syntheticOtherTestPubkey;
+          await tester.pump();
+          // The first account's expired timer must not suppress the new shimmer.
+          final skeleton = tester.widget<Skeletonizer>(
+            find.descendant(
+              of: find.byType(ProfileHeaderStatsRow),
+              matching: find.bySubtype<Skeletonizer>(),
+            ),
+          );
+          expect(skeleton.enabled, isTrue);
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+        },
+      );
+
       testWidgets(
         'shows placeholder columns as skeleton while profileStats is null before timeout',
         (tester) async {
@@ -3829,6 +4229,60 @@ void main() {
         expect(find.text(enL10n.profileSecureYourAccount), findsOneWidget);
         // 1 action — badge shows "1"
         expect(find.text('1'), findsOneWidget);
+      });
+
+      testWidgets('replaces Secure action with registered-key recovery', (
+        tester,
+      ) async {
+        final mockGoRouter = MockGoRouter();
+        when(() => mockGoRouter.push<void>(any())).thenAnswer((_) async {});
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            userIdHex: testUserHex,
+            isOwnProfile: true,
+            profile: createTestProfile(displayName: 'Test User'),
+            isAnonymous: true,
+            registeredKeyConflict: const RegisteredKeyConflict(
+              pubkeyHex: testUserHex,
+            ),
+            goRouter: mockGoRouter,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(enL10n.profileSecureYourAccount), findsNothing);
+        expect(find.text(enL10n.authSignInButton), findsOneWidget);
+
+        await tester.tap(find.text(enL10n.authSignInButton));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(ProfileActionsSheetContent),
+            matching: find.text(enL10n.authSignInTitle),
+          ),
+          findsNWidgets(2),
+        );
+        expect(
+          find.text(enL10n.authRegisteredKeyRecoveryDescription),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ProfileActionsSheetContent),
+            matching: find.widgetWithText(
+              DivineButton,
+              enL10n.authSignInButton,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockGoRouter.push<void>(
+            '/welcome/login-options?recovery=true',
+          ),
+        ).called(1);
       });
 
       testWidgets(
@@ -4429,8 +4883,11 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-          ).thenAnswer((_) async => const []);
+            () => badgeRepository.watchAcceptedBadgesForProfile(
+              any(),
+              showing: any(named: 'showing'),
+            ),
+          ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
             MockGoRouterProvider(
@@ -4545,8 +5002,11 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-          ).thenAnswer((_) async => const []);
+            () => badgeRepository.watchAcceptedBadgesForProfile(
+              any(),
+              showing: any(named: 'showing'),
+            ),
+          ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
             MockGoRouterProvider(
@@ -4869,7 +5329,7 @@ void main() {
       //
       // The header subtree always contains 2 Skeletonizers at runtime: the
       // identity one (over avatar + name/bio) and the stats one (inside
-      // _ProfileStatsRow, gated on profileStats == null). The identity
+      // ProfileHeaderStatsRow, gated on profileStats == null). The identity
       // Skeletonizer is the first one encountered in widget order.
 
       Skeletonizer findIdentitySkeletonizer(WidgetTester tester) {
@@ -5013,6 +5473,67 @@ void main() {
       });
 
       testWidgets(
+        'new profile settles out of identity skeleton immediately when '
+        'fetchFreshProfile returns null without waiting for the 7s timeout',
+        (tester) async {
+          final profileReader = createMockProfileRepository();
+          final fetchCompleter = Completer<UserProfile?>();
+          final watchController = StreamController<UserProfile?>.broadcast();
+
+          when(
+            () => profileReader.getCachedProfile(pubkey: testUserHex),
+          ).thenAnswer((_) async => null);
+          when(
+            () => profileReader.watchProfile(pubkey: testUserHex),
+          ).thenAnswer((_) => watchController.stream);
+          when(
+            () => profileReader.fetchFreshProfile(pubkey: testUserHex),
+          ).thenAnswer((_) => fetchCompleter.future);
+          when(
+            () => profileReader.isConfirmedMissing(testUserHex),
+          ).thenReturn(true);
+
+          final bloc =
+              MyProfileBloc(
+                  profileRepository: profileReader,
+                  pubkey: testUserHex,
+                )
+                ..add(const MyProfileSubscriptionRequested())
+                ..add(const MyProfileFetchRequested());
+
+          try {
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: true,
+                myProfileBloc: bloc,
+              ),
+            );
+            await tester.pump();
+            watchController.add(null);
+            await tester.pump();
+
+            // While the remote fetch is still in flight, the skeleton stays on.
+            expect(findIdentitySkeletonizer(tester).enabled, isTrue);
+
+            // As soon as fetchFreshProfile resolves to null, the skeleton drops
+            // without advancing the 7-second fallback timer.
+            fetchCompleter.complete(null);
+            await tester.pump();
+            await tester.pump();
+
+            expect(findIdentitySkeletonizer(tester).enabled, isFalse);
+          } finally {
+            if (!fetchCompleter.isCompleted) fetchCompleter.complete(null);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await watchController.close();
+            await tester.pump();
+            await tester.runAsync(bloc.close);
+          }
+        },
+      );
+
+      testWidgets(
         'skeleton dissolves to fallback after the 7s timeout — even when '
         'the parent still says loading',
         (tester) async {
@@ -5029,7 +5550,7 @@ void main() {
           expect(findIdentitySkeletonizer(tester).enabled, isTrue);
 
           // Advance past the 7-second skeleton timeout (mirrors the
-          // pattern used by _ProfileStatsRow's existing test).
+          // pattern used by ProfileHeaderStatsRow's existing test).
           await tester.pump(const Duration(seconds: 8));
           await tester.pumpAndSettle();
 
@@ -5076,9 +5597,8 @@ void main() {
               'during the loading window (#4183 review).',
         );
 
-        // _ProfileStatsRow is private; the stat columns it renders are
-        // the proxy. Their location relative to the identity skeleton
-        // is what matters.
+        // The stat columns ProfileHeaderStatsRow renders stand in for it:
+        // their location relative to the identity skeleton is what matters.
         expect(
           find.descendant(
             of: identitySkeletonizer,

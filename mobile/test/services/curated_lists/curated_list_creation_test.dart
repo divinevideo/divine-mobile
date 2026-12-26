@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -12,6 +13,11 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +31,16 @@ import '../../helpers/test_pubkeys.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _ListsState extends CuratedListsState {
+  _ListsState(this.service);
+
+  @override
+  final CuratedListService service;
+
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
 
 /// Can fail or hold the next write of the list cache.
 class _Storage extends InMemorySharedPreferencesStore {
@@ -198,8 +214,47 @@ void main() {
         expect(event.pubkey, equals(_owner));
         final published = CuratedListConverter.fromEvent(event)!;
         expect(published.isSeries, isTrue);
+        expect(event.tags, isNot(contains(['playback', 'continuous'])));
         expect(published.name, equals('Road trip'));
         expect(published.id, equals((result as SeriesCreated).series.id));
+      });
+
+      test('publishes and keeps the description it is given', () async {
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries(
+          'Road trip',
+          description: 'Six seconds a day across the country.',
+        );
+
+        final series = (result as SeriesCreated).series;
+        expect(
+          series.description,
+          equals('Six seconds a day across the country.'),
+        );
+        final published = CuratedListConverter.fromEvent(sent.single)!;
+        expect(
+          published.description,
+          equals('Six seconds a day across the country.'),
+        );
+        expect(published.isSeries, isTrue);
+      });
+
+      test('publishes and keeps the tags new episodes start with', () async {
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries(
+          'Kitchen diaries',
+          tags: const ['cooking', 'recipes'],
+        );
+
+        final series = (result as SeriesCreated).series;
+        expect(series.tags, equals(['cooking', 'recipes']));
+        final published = CuratedListConverter.fromEvent(sent.single)!;
+        expect(published.tags, equals(['cooking', 'recipes']));
+        expect(published.isSeries, isTrue);
       });
 
       test('keeps no series when every relay rejects the send', () async {
@@ -325,6 +380,236 @@ void main() {
         expect(recovered.nostrEventId, equals(sent.single.id));
         expect(recovered.pendingRepublish, isFalse);
         expect(await savedLists(), contains(recovered));
+      });
+
+      group('repeated at the address of a try a relay took but this device '
+          'did not save', () {
+        // The first send is signed at this time, well before the retry.
+        final address = (
+          listId: 'road-trip-d-tag',
+          createdAt: DateTime.utc(2026, 12, 24).millisecondsSinceEpoch ~/ 1000,
+        );
+
+        Future<CuratedListService> loseFirstTry() async {
+          answerPublishes((event) {
+            if (sent.length == 1) storage.rejectNextListWrite = true;
+            return acceptedOutcome(event);
+          });
+          answerListSyncWith(const []);
+          // A restarted service settles this account from storage.
+          await prefs.setString('current_user_pubkey_hex', _owner);
+          final service = await buildService();
+          failCurrentVersionReads();
+          final first = await service.createSeries(
+            'Road trip',
+            address: address,
+            freshAddress: true,
+          );
+          stubAuthoritativeListRead(client);
+          expect(first, isA<SeriesCreationFailed>());
+          expect(sent.single.createdAt, equals(address.createdAt));
+          expect(await savedLists(), isEmpty);
+          return service;
+        }
+
+        Future<CuratedListService> restart(CuratedListService service) async {
+          service.dispose();
+          SharedPreferences.resetStatic();
+          prefs = await SharedPreferences.getInstance();
+          when(() => auth.committedAccountActivationReceipt).thenReturn(null);
+          return buildService();
+        }
+
+        test('keeps that series when tried again right away', () async {
+          final service = await loseFirstTry();
+
+          final result = await service.createSeries(
+            'Road trip',
+            address: address,
+          );
+
+          final series = (result as SeriesCreated).series;
+          expect(series.id, equals(address.listId));
+          expect(sent.map((event) => event.id).toSet(), hasLength(1));
+          expect((await savedLists()).single.id, equals(address.listId));
+        });
+
+        test('sends the relays the same event after a restart', () async {
+          final service = await restart(await loseFirstTry());
+
+          final result = await service.createSeries(
+            'Road trip',
+            address: address,
+          );
+
+          final series = (result as SeriesCreated).series;
+          expect(series.id, equals(address.listId));
+          expect(sent, hasLength(2));
+          expect(sent.last.id, equals(sent.first.id));
+          expect((await savedLists()).single, equals(series));
+        });
+
+        test('recovers the relay copy before background sync without '
+            'requiring a second acceptance', () async {
+          final service = await restart(await loseFirstTry());
+          final first = sent.single;
+          stubAuthoritativeListRead(client, events: () => [first]);
+          answerPublishes(rejectedOutcome);
+
+          final result = await service.createSeries(
+            'Road trip',
+            address: address,
+          );
+
+          expect((result as SeriesCreated).series.nostrEventId, first.id);
+          expect((await savedLists()).single.nostrEventId, first.id);
+          expect(sent, hasLength(1));
+        });
+
+        test('a renamed retry keeps episodes added on another device '
+            'before background sync', () async {
+          final service = await restart(await loseFirstTry());
+          final first = sent.single;
+          final episode = '34236:$_owner:first-episode';
+          final newer = await auth.createAndSignEvent(
+            kind: first.kind,
+            tags: [
+              for (final tag in first.tags)
+                if (tag.first != 'client') tag.cast<String>(),
+              ['a', episode],
+            ],
+            content: first.content,
+            createdAt: first.createdAt + 1,
+          );
+          stubAuthoritativeListRead(client, events: () => [newer!]);
+
+          final result = await service.createSeries(
+            'Coast road',
+            address: (listId: address.listId, createdAt: first.createdAt + 2),
+          );
+
+          expect((result as SeriesCreated).series.videoEventIds, [episode]);
+          expect((await savedLists()).single.videoEventIds, [episode]);
+          final renamed = CuratedListConverter.fromEvent(sent.last)!;
+          expect(renamed.id, address.listId);
+          expect(renamed.name, 'Coast road');
+          expect(renamed.videoEventIds, [episode]);
+        });
+
+        test('an inconclusive read cannot replace an uncached series '
+            'with an empty one', () async {
+          final service = await restart(await loseFirstTry());
+          failCurrentVersionReads();
+
+          final result = await service.createSeries(
+            'Coast road',
+            address: (listId: address.listId, createdAt: address.createdAt + 2),
+          );
+
+          expect(result, isA<SeriesCreationFailed>());
+          expect(sent, hasLength(1));
+          expect(await savedLists(), isEmpty);
+        });
+
+        test('sends nothing once a relay sync brought it back', () async {
+          final service = await restart(await loseFirstTry());
+          answerListSyncWith(sent.toList());
+          await service.fetchUserListsFromRelays(force: true);
+          // A relay that cannot be read must not hold the post back.
+          failCurrentVersionReads();
+
+          final result = await service.createSeries(
+            'Road trip',
+            address: address,
+          );
+
+          expect((result as SeriesCreated).series.id, equals(address.listId));
+          expect(sent, hasLength(1));
+        });
+
+        test('renames the series a relay sync brought back', () async {
+          final service = await restart(await loseFirstTry());
+          answerListSyncWith(sent.toList());
+          await service.fetchUserListsFromRelays(force: true);
+
+          final result = await service.createSeries(
+            'Coast road',
+            address: address,
+          );
+
+          final series = (result as SeriesCreated).series;
+          expect(series.id, equals(address.listId));
+          expect(series.name, equals('Coast road'));
+          final renamed = CuratedListConverter.fromEvent(sent.last)!;
+          expect(renamed.id, equals(address.listId));
+          expect(renamed.name, equals('Coast road'));
+          expect(renamed.isSeries, isTrue);
+          expect(sent.last.createdAt, greaterThan(address.createdAt));
+        });
+
+        ProviderContainer session(CuratedListService service) {
+          final container = ProviderContainer(
+            overrides: [
+              curatedListsStateProvider.overrideWith(
+                () => _ListsState(service),
+              ),
+              canPostIntoSeriesProvider.overrideWithValue(true),
+              isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+                  .overrideWithValue(true),
+            ],
+          );
+          addTearDown(container.dispose);
+          return container;
+        }
+
+        test('saves a replacement address before sending and recovers it '
+            'after a second local failure', () async {
+          final service = await restart(await loseFirstTry());
+          answerListSyncWith(sent.toList());
+          await service.fetchUserListsFromRelays(force: true);
+          await service.deleteOwnedList('$_owner:${address.listId}');
+          expect(service.getListById(address.listId), isNull);
+          answerListSyncWith(const []);
+          final afterDeletion = sent.length;
+
+          var saved = NewVideoSeries(name: 'Road trip', address: address);
+          Future<ExistingVideoSeries?> post(
+            CuratedListService lists, {
+            bool refuseReplacement = false,
+          }) => createSeriesAtSavedAddress(
+            request: const NewVideoSeries(name: 'Road trip'),
+            previous: saved,
+            save: (attempt) async {
+              if (refuseReplacement && attempt.address != address) return false;
+              saved = attempt;
+              return true;
+            },
+            createSeries: session(lists).read(createSeriesForPublishProvider)!,
+          );
+
+          expect(await post(service, refuseReplacement: true), isNull);
+          expect(sent, hasLength(afterDeletion));
+          expect(saved.address, address);
+
+          answerPublishes((event) {
+            storage.rejectNextListWrite = true;
+            return acceptedOutcome(event);
+          });
+          expect(await post(service), isNull);
+          final accepted = sent.last;
+          expect(sent, hasLength(afterDeletion + 1));
+          expect(accepted.dTagValue, isNot(address.listId));
+          expect(saved.address?.listId, accepted.dTagValue);
+
+          final restored = await restart(service);
+          saved =
+              VideoSeriesSelection.fromJson(saved.toJson())! as NewVideoSeries;
+          stubAuthoritativeListRead(client, events: () => [accepted]);
+          final series = await post(restored);
+          expect(series?.coordinate, '30005:$_owner:${accepted.dTagValue}');
+          expect((await savedLists()).single.nostrEventId, accepted.id);
+          expect(sent, hasLength(afterDeletion + 1));
+        });
       });
 
       test('publishes the series once when a relay sync runs while it is '

@@ -21,7 +21,6 @@ import 'package:openvine/features/people_lists/view/people_list_member_tile.dart
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
-import 'package:openvine/providers/video_events_providers.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
@@ -39,25 +38,10 @@ import '../test_data/video_test_data.dart';
 class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
     implements PeopleListsBloc {}
 
-class _MockVideosRepository extends Mock implements VideosRepository {
-  _MockVideosRepository() {
-    when(
-      () => applyContentPreferences(any()),
-    ).thenAnswer((call) => call.positionalArguments.single as List<VideoEvent>);
-  }
-}
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockPeopleListsRepository extends Mock
     implements PeopleListsRepository {}
-
-/// An empty feed pool, so the members feed has nothing to paint before its
-/// fetch answers.
-class _EmptyVideoEventsPool extends VideoEvents {
-  @override
-  Stream<List<VideoEvent>> build() async* {
-    yield const [];
-  }
-}
 
 const _ownerPubkey =
     'f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0';
@@ -365,10 +349,6 @@ void main() {
         ),
       );
       final repository = _MockVideosRepository();
-      when(() => repository.applyContentPreferences(any())).thenAnswer(
-        (invocation) =>
-            invocation.positionalArguments.single as List<VideoEvent>,
-      );
       const error = RelayReadUnavailableException('the read timed out');
       when(
         () => repository.watchVideosByAuthors(authorPubkeys: list.pubkeys),
@@ -378,7 +358,6 @@ void main() {
         testProviderScope(
           additionalOverrides: [
             videosRepositoryProvider.overrideWithValue(repository),
-            videoEventsProvider.overrideWith(_EmptyVideoEventsPool.new),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -578,10 +557,6 @@ void main() {
         final videosRepository = _MockVideosRepository();
         var attempts = 0;
         final retryResult = Completer<List<VideoEvent>>();
-        when(() => videosRepository.applyContentPreferences(any())).thenAnswer(
-          (invocation) =>
-              invocation.positionalArguments.single as List<VideoEvent>,
-        );
         when(
           () => videosRepository.watchVideosByAuthors(
             authorPubkeys: any(named: 'authorPubkeys'),
@@ -600,7 +575,6 @@ void main() {
           testProviderScope(
             additionalOverrides: [
               videosRepositoryProvider.overrideWithValue(videosRepository),
-              videoEventsProvider.overrideWith(_EmptyVideoEventsPool.new),
             ],
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -771,7 +745,6 @@ void main() {
               ),
               peopleListsRepositoryProvider.overrideWithValue(repository),
               videosRepositoryProvider.overrideWithValue(videosRepository),
-              videoEventsProvider.overrideWith(_EmptyVideoEventsPool.new),
             ],
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -1209,7 +1182,7 @@ void main() {
         expect(previewPubkeys(tester), equals([blocked, kept]));
 
         await blocklist.blockUser(blocked);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(previewPubkeys(tester), equals([kept]));
       });

@@ -1,5 +1,5 @@
 # ABOUTME: CI workflow for the divine_video_player package.
-# ABOUTME: Runs tests, formatting, and analysis only when divine_video_player files change.
+# ABOUTME: Checks player and Android library compatibility on package, Gradle, workflow or lockfile changes.
 
 name: Divine Video Player CI
 
@@ -8,11 +8,19 @@ on:
     branches: [main]
     paths:
       - "mobile/packages/divine_video_player/**"
+      - "mobile/android/build.gradle.kts"
+      - "mobile/android/settings.gradle.kts"
+      - "mobile/pubspec.lock"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/divine_video_player.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/divine_video_player/**"
+      - "mobile/android/build.gradle.kts"
+      - "mobile/android/settings.gradle.kts"
+      - "mobile/pubspec.lock"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/divine_video_player.yaml"
 
 concurrency:
@@ -27,7 +35,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - run: flutter precache --ios --macos
@@ -38,11 +46,14 @@ jobs:
     with:
       run_bloc_lint: true
       working_directory: "mobile/packages/divine_video_player"
-      flutter_version: "3.47.9"
+      flutter_version: "3.50.3"
 
   android-unit-tests:
     name: Android Unit Tests
     runs-on: ubuntu-24.04
+    # A normal run takes under 15 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile/
@@ -56,16 +67,35 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.14.3"
           cache-provider: basic
       - name: Install dependencies
         run: flutter pub get
+      # Player unit tests skip library AAR checks run by bundleRelease.
+      - name: Check Android library compatibility in both build variants
+        working-directory: mobile/android
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
+        run: >-
+          ./gradlew
+          --init-script gradle/maven_central_mirror.init.gradle.kts
+          checkDebugAarMetadata checkReleaseAarMetadata
+      # Release builds run lint on every plugin, and Codemagic runs them on
+      # Java 17. Lint from AGP 9.3.1 crashed there, and no pull request showed it.
+      - name: Run the release lint of every Android library
+        working-directory: mobile/android
+        run: >-
+          ./gradlew
+          --init-script gradle/maven_central_mirror.init.gradle.kts
+          lintVitalAnalyzeRelease -x :app:lintVitalAnalyzeRelease
       - name: Run divine_video_player Android unit tests
         working-directory: mobile/android
-        run: gradle :divine_video_player:testDebugUnitTest
+        run: >-
+          ./gradlew
+          --init-script gradle/maven_central_mirror.init.gradle.kts
+          :divine_video_player:testDebugUnitTest

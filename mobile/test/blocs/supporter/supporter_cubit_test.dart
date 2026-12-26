@@ -36,6 +36,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Completer<SupporterEntitlement>? purchaseCompleter;
   Completer<SupporterAccountSnapshot>? refreshCompleter;
   int purchaseCalls = 0;
+  SupporterTier? lastQuotedTier;
 
   @override
   Future<SupporterAccountSnapshot> refreshFromServer() async {
@@ -69,8 +70,12 @@ class _FakeRepository extends Fake implements SupporterRepository {
   }
 
   @override
-  Future<SupporterEntitlement> purchase(String productId) async {
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) async {
     purchaseCalls++;
+    lastQuotedTier = quotedTier;
     if (purchaseError != null) throw purchaseError!;
     return purchaseCompleter?.future ?? validator.purchase(productId);
   }
@@ -105,6 +110,7 @@ class _FakeValidator extends Fake implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async {
@@ -337,6 +343,144 @@ void main() {
             ),
       ],
     );
+
+    test('hands the plan on screen to checkout', () async {
+      const annual = SupporterTier(
+        productId: 'divine.supporter.annual',
+        title: 'Supporter',
+        price: r'$49.99',
+      );
+      final repo = _FakeRepository(controller);
+      final cubit = SupporterCubit(repository: repo);
+      addTearDown(cubit.close);
+
+      await cubit.subscribe(annual.productId, quotedTier: annual);
+
+      expect(repo.lastQuotedTier, same(annual));
+    });
+
+    group('when the store did not open checkout', () {
+      const quoted = SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Supporter',
+        price: r'$4.99',
+      );
+
+      /// Buys [quoted], which the store refuses with [refusal], and returns the
+      /// resulting cubit with its analytics events. The plans then reload as
+      /// [reloaded], or fail with [reloadError].
+      Future<(SupporterCubit, List<String>)> buy({
+        required Object refusal,
+        List<SupporterTier> reloaded = const [],
+        Object? reloadError,
+      }) async {
+        final repo = _FakeRepository(controller)..purchaseError = refusal;
+        repo.validator.products = [quoted];
+        final events = <String>[];
+        final cubit = SupporterCubit(repository: repo, trackEvent: events.add);
+        addTearDown(cubit.close);
+        await cubit.loadTiers();
+        repo.validator
+          ..products = reloaded
+          ..fetchError = reloadError;
+
+        await cubit.subscribe(quoted.productId, quotedTier: quoted);
+
+        expect(cubit.state.isBusy, isFalse);
+        expect(cubit.state.awaitingPurchaseConfirmation, isFalse);
+        return (cubit, events);
+      }
+
+      test('a missing plan that reloads unchanged is a failure', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreProductNotFoundException(),
+          reloaded: [quoted],
+        );
+
+        expect(cubit.state.selectedTier, quoted);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_failed',
+        ]);
+      });
+
+      test('a missing plan with nothing to reload is a failure', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreProductNotFoundException(),
+        );
+
+        expect(cubit.state.hasTiers, isFalse);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_failed',
+        ]);
+      });
+
+      test('a missing plan whose reload fails is a failure', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreProductNotFoundException(),
+          reloadError: const StoreUnavailableException(),
+        );
+
+        expect(cubit.state.hasTiers, isFalse);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_failed',
+        ]);
+      });
+
+      test('a changed plan is not announced without plans to check', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreOfferChangedException(),
+        );
+
+        expect(cubit.state.hasTiers, isFalse);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_offer_changed',
+        ]);
+      });
+    });
+
+    test('refreshes changed prices without retrying checkout', () async {
+      const previous = SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Supporter',
+        price: r'$4.99',
+      );
+      const updated = SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Supporter',
+        price: r'$5.99',
+      );
+      final repo = _FakeRepository(controller)
+        ..purchaseError = const StoreOfferChangedException();
+      repo.validator.products = [previous];
+      final events = <String>[];
+      final cubit = SupporterCubit(
+        repository: repo,
+        trackEvent: events.add,
+      );
+      addTearDown(cubit.close);
+      await cubit.loadTiers();
+      expect(cubit.state.selectedTier, previous);
+      repo.validator.products = [updated];
+
+      await cubit.subscribe(previous.productId, quotedTier: previous);
+
+      expect(cubit.state.selectedTier, updated);
+      expect(cubit.state.awaitingPurchaseConfirmation, isFalse);
+      expect(cubit.state.failure, SupporterFailure.offerChanged);
+      expect(repo.purchaseCalls, 1);
+      expect(events, [
+        'supporter_subscribe_tapped',
+        'supporter_subscribe_offer_changed',
+      ]);
+    });
   });
 
   group('restore', () {
@@ -676,6 +820,46 @@ void main() {
       await pumpEventQueue();
 
       expect(cubit.state.isBusy, isFalse);
+      expect(events, [
+        'supporter_subscribe_tapped',
+        'supporter_subscribe_failed',
+      ]);
+    });
+
+    test('records cancelled purchase separately from failure', () async {
+      final events = <String>[];
+      final repo = _FakeRepository(controller)
+        ..validator.purchaseError = const PurchaseFailedException(
+          'cancelled',
+          'Purchase was cancelled.',
+        );
+      final cubit = SupporterCubit(repository: repo, trackEvent: events.add);
+      addTearDown(cubit.close);
+
+      await cubit.subscribe('divine.supporter.monthly');
+      await pumpEventQueue();
+
+      expect(cubit.state.status, SupporterStatus.idle);
+      expect(events, [
+        'supporter_subscribe_tapped',
+        'supporter_subscribe_cancelled',
+      ]);
+    });
+
+    test('records non-cancelled store error as subscribe failure', () async {
+      final events = <String>[];
+      final repo = _FakeRepository(controller)
+        ..validator.purchaseError = const PurchaseFailedException(
+          'billing_error',
+          'Store checkout failed.',
+        );
+      final cubit = SupporterCubit(repository: repo, trackEvent: events.add);
+      addTearDown(cubit.close);
+
+      await cubit.subscribe('divine.supporter.monthly');
+      await pumpEventQueue();
+
+      expect(cubit.state.status, SupporterStatus.idle);
       expect(events, [
         'supporter_subscribe_tapped',
         'supporter_subscribe_failed',

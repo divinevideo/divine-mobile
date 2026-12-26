@@ -308,17 +308,13 @@ final class RelayStatisticsStreamProvider
 }
 
 String _$relayStatisticsStreamHash() =>
-    r'671b85b349174cd570325b16619e0d0e472b263e';
+    r'727f5559897264eb8ed48e39b4a7b89e689e0243';
 
 /// Bridge provider that connects NostrClient relay status updates to
 /// RelayStatisticsService.
 ///
-/// Tracks connection/disconnection events via the relay status stream and
-/// periodically syncs per-relay SDK counters (events received, queries sent,
-/// errors) so each relay displays its own real statistics.
-///
-/// Activated by `AppShellSideEffects` — the 3s counter timer is recurring
-/// work a signed-out user should not pay for.
+/// Records changes from the relay status stream for session statistics.
+/// The diagnostics stream owns periodic reads of per-relay SDK counters.
 
 @ProviderFor(relayStatisticsBridge)
 final relayStatisticsBridgeProvider = RelayStatisticsBridgeProvider._();
@@ -326,12 +322,8 @@ final relayStatisticsBridgeProvider = RelayStatisticsBridgeProvider._();
 /// Bridge provider that connects NostrClient relay status updates to
 /// RelayStatisticsService.
 ///
-/// Tracks connection/disconnection events via the relay status stream and
-/// periodically syncs per-relay SDK counters (events received, queries sent,
-/// errors) so each relay displays its own real statistics.
-///
-/// Activated by `AppShellSideEffects` — the 3s counter timer is recurring
-/// work a signed-out user should not pay for.
+/// Records changes from the relay status stream for session statistics.
+/// The diagnostics stream owns periodic reads of per-relay SDK counters.
 
 final class RelayStatisticsBridgeProvider
     extends $FunctionalProvider<void, void, void>
@@ -339,12 +331,8 @@ final class RelayStatisticsBridgeProvider
   /// Bridge provider that connects NostrClient relay status updates to
   /// RelayStatisticsService.
   ///
-  /// Tracks connection/disconnection events via the relay status stream and
-  /// periodically syncs per-relay SDK counters (events received, queries sent,
-  /// errors) so each relay displays its own real statistics.
-  ///
-  /// Activated by `AppShellSideEffects` — the 3s counter timer is recurring
-  /// work a signed-out user should not pay for.
+  /// Records changes from the relay status stream for session statistics.
+  /// The diagnostics stream owns periodic reads of per-relay SDK counters.
   RelayStatisticsBridgeProvider._()
     : super(
         from: null,
@@ -379,7 +367,7 @@ final class RelayStatisticsBridgeProvider
 }
 
 String _$relayStatisticsBridgeHash() =>
-    r'4c54f742c7d5dcc916ef7a3c0e36a1d1b5d26e5a';
+    r'a5a96fe8e43ae686712bae027ed42305f504b38c';
 
 /// Bridge provider that detects when the configured relay set changes
 /// (relays added or removed) and triggers a full feed reset+resubscribe.

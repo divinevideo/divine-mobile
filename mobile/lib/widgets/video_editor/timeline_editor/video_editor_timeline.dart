@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +91,18 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   final _playheadPosition = ValueNotifier<Duration>(Duration.zero);
   final _volumePreviewNotifier = ValueNotifier<double?>(null);
 
+  /// Built once: the timeline rebuilds on every zoom step and on every clip
+  /// change of a trim drag, and the header follows its own state.
+  late final Widget _header = VideoEditorTimelineHeader(
+    playheadPosition: _playheadPosition,
+    volumePreviewNotifier: _volumePreviewNotifier,
+  );
+
+  TimelineControlsBar? _controlsBar;
+
+  /// Whether a canvas tool was open when [_controlsBar] was built.
+  bool? _controlsBarCanvasToolOpen;
+
   /// Scope notifier for the fine editor play time, cached in
   /// [didChangeDependencies]. Driven from the scroll offset while the user
   /// scrubs so canvas overlays (the CC caption pill) follow the scrub live.
@@ -107,13 +120,17 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   bool get _isPinching => _pointerPositions.length >= 2;
 
+  /// Whether a zoom step waits for the next frame. Both fingers report
+  /// several moves per frame; the zoom follows the latest of them once.
+  bool _isPinchZoomScheduled = false;
+
   /// Throttle timestamp — limits BLoC event frequency during scrubbing.
   /// The native seek backpressure is handled by the canvas.
   int _lastSeekMs = 0;
   static const _seekThrottleMs = 16;
 
-  /// How long the timeline glides to a playback position it did not scroll
-  /// to itself.
+  /// How long the timeline glides, while paused, to a position it did not
+  /// scroll to itself.
   static const _positionChaseDuration = Duration(milliseconds: 200);
 
   /// Whether a trim handle drag is in progress — disables scroll physics.
@@ -160,6 +177,36 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   double _contentWidth(Duration totalDuration) =>
       totalDuration.inMilliseconds / 1000.0 * _pixelsPerSecond;
+
+  /// The controls bar for these inputs, reused while they stay the same so
+  /// the controls do not rebuild on every frame of a zoom or a trim drag.
+  ///
+  /// A canvas tool opening or closing builds a new bar. Some overlay
+  /// controls read the editor's history in build, such as whether an effect
+  /// has a shape mask, and a tool like the mask editor changes that history
+  /// without changing the selected item the bar selects.
+  TimelineControlsBar _controlsBarFor({
+    required bool isEditing,
+    required bool isMarkerMode,
+    required bool showEditingTools,
+    required bool isCanvasToolOpen,
+  }) {
+    final bar = _controlsBar;
+    if (bar != null &&
+        bar.isEditing == isEditing &&
+        bar.isMarkerMode == isMarkerMode &&
+        bar.showEditingTools == showEditingTools &&
+        _controlsBarCanvasToolOpen == isCanvasToolOpen) {
+      return bar;
+    }
+    _controlsBarCanvasToolOpen = isCanvasToolOpen;
+    return _controlsBar = TimelineControlsBar(
+      isEditing: isEditing,
+      isMarkerMode: isMarkerMode,
+      showEditingTools: showEditingTools,
+      playheadPosition: _playheadPosition,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -241,6 +288,9 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       (VideoEditorMainBloc b) =>
           b.state.isSubEditorOpen || b.state.isCanvasFullscreen,
     );
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
     // Anything added during a loop suggestion would be saved with the
     // previewed trim.
     final showEditingTools =
@@ -269,6 +319,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             return VideoEditorTimelineInteractiveBody(
               playheadPosition: _playheadPosition,
               totalDuration: displayDuration,
+              maxOutputDuration: maxOutputDuration,
               formatPosition: (pos) {
                 final totalSeconds = pos.inMilliseconds / 1000.0;
                 final minutes = totalSeconds ~/ 60;
@@ -366,8 +417,9 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               !_isUserScrolling && prev.currentPosition != curr.currentPosition,
           listener: (context, state) => _syncScrollToPosition(
             state.currentPosition,
+            isPlaying: state.isPlaying,
             isShortLoop: state.isShortLoop,
-            isHidden: state.isEditingClipMotion,
+            isHidden: state.isTimelineCovered,
           ),
         ),
         BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
@@ -465,10 +517,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               child: Column(
                 crossAxisAlignment: .stretch,
                 children: [
-                  VideoEditorTimelineHeader(
-                    playheadPosition: _playheadPosition,
-                    volumePreviewNotifier: _volumePreviewNotifier,
-                  ),
+                  _header,
                   Padding(
                     padding: const .only(top: 12),
                     child: Divider(
@@ -492,11 +541,11 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               ),
             ),
 
-            TimelineControlsBar(
+            _controlsBarFor(
               isEditing: isEditing,
               isMarkerMode: isMarkerMode,
               showEditingTools: showEditingTools,
-              playheadPosition: _playheadPosition,
+              isCanvasToolOpen: isCanvasToolOpen,
             ),
           ],
         ),
@@ -536,8 +585,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
-    // A drag that grabs the timeline during playback can start without a
-    // ScrollStartNotification: when a playback-sync animateTo restarts
+    // A drag that grabs the timeline can start without a
+    // ScrollStartNotification: when a position-sync animateTo restarts
     // between touch-down and drag-start, the framework sees a
     // scrolling→scrolling activity transition and skips didStartScroll.
     // Drag-driven updates always carry dragDetails, so they detect the
@@ -661,6 +710,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
         previousClips: _clipTrimStartClips ?? clipEditorBloc.state.clips,
         clips: clipEditorBloc.state.clips,
         timelineMarkers: rebasedMarkers,
+        maxOutputDuration: clipEditorBloc.state.maxOutputDuration,
       );
       _clipTrimStartClips = null;
       _clipTrimStartMarkers = null;
@@ -999,6 +1049,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
           id: item.id,
           startTime: startTime,
           endTime: endTime,
+          trimmedStart: isStart,
           skipUpdateHistory: true,
         );
         _syncEffectsPreview(editor);
@@ -1151,9 +1202,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     }
   }
 
-  /// Once a gesture ends, lets a flashing effect replace any other flashing
-  /// effect it now overlaps, and an effect that reads earlier frames any other
-  /// such effect, and says why.
+  /// Once a gesture ends, lets an effect that reads earlier frames replace any
+  /// other such effect it now overlaps, and says why.
   void _separateExclusiveEffects(ProImageEditorState editor, String id) {
     if (editor.separateExclusiveVideoEffects(id) case final group?) {
       showExclusiveEffectReplacedSnackBar(context, group);
@@ -1193,8 +1243,18 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     if (!_pointerPositions.containsKey(event.pointer)) return;
     _pointerPositions[event.pointer] = event.position;
     if (_pointerPositions.length >= 2 && _pinchBaseDistance > 0) {
-      _updatePinchZoom();
+      _schedulePinchZoom();
     }
+  }
+
+  void _schedulePinchZoom() {
+    if (_isPinchZoomScheduled) return;
+    _isPinchZoomScheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _isPinchZoomScheduled = false;
+      if (!mounted || !_isPinching || _pinchBaseDistance <= 0) return;
+      _updatePinchZoom();
+    });
   }
 
   void _onPointerUp(PointerUpEvent event) {
@@ -1278,7 +1338,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     // paused/seeking player can stall). During playback the canvas playhead
     // ticker owns this notifier, so leave it untouched.
     final mainState = context.read<VideoEditorMainBloc>().state;
-    if (!mainState.isPlaying && !mainState.isEditingClipMotion) {
+    if (!mainState.isPlaying && !mainState.isTimelineCovered) {
       _scopePlayTimeNotifier?.value = position;
     }
   }
@@ -1311,6 +1371,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   void _syncScrollToPosition(
     Duration position, {
+    required bool isPlaying,
     required bool isShortLoop,
     required bool isHidden,
   }) {
@@ -1318,16 +1379,21 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
     final target = _positionToScrollOffset(position);
     final maxExtent = _scrollController.position.maxScrollExtent;
+    // While playing, the canvas gives the timeline the start of every video
+    // frame as the picture reaches it, so jumping there moves the timeline
+    // with the picture. A glide would ask for a frame on every display
+    // refresh: on a 120 Hz phone that redrew the editor 88 times a second for
+    // a 30 fps preview (#11766).
+    //
     // A short loop is over before the glide is: the next position arrives
     // while the glide is still heading for the last one, and the playhead
     // hovers mid-strip instead of sweeping. Jumping keeps it on the position
-    // the preview is showing. The canvas decides by the same predicate to
-    // feed these positions from its display-rate playhead ticker.
+    // the preview is showing.
     //
     // A hidden timeline has nothing to glide for, and while paused its
     // scroll drives the play time: gliding there from where a scrub that
     // did not move it started would run the play time back through it.
-    if (isShortLoop || isHidden) {
+    if (isPlaying || isShortLoop || isHidden) {
       _scrollController.jumpTo(target.clamp(0, maxExtent));
       return;
     }

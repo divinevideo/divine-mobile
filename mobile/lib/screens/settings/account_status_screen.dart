@@ -11,10 +11,12 @@ import 'package:openvine/l10n/account_enforcement_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/support_contact_action.dart';
 
 /// Account status surface for s-t-s#200.
@@ -72,16 +74,30 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
       // fetch is left alone, since invalidating would discard and repeat it.
       final current = ref.read(accountEnforcementStatusProvider);
       if (!current.isLoading) {
-        ref.invalidate(accountEnforcementStatusProvider);
+        refreshAccountEnforcementOnVisit(
+          ProviderScope.containerOf(context, listen: false),
+        );
       }
     });
   }
+
+  void _retryStatus() => retryAccountEnforcementStatus(
+    ProviderScope.containerOf(context, listen: false),
+  );
+
+  void _retryPendingWalletRetraction() =>
+      retryWalletReceiveEndpointRetractionInteractively(
+        ProviderScope.containerOf(context, listen: false),
+      );
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final async = ref.watch(accountEnforcementStatusProvider);
     final lastConfirmed = ref.watch(lastConfirmedRestrictionProvider);
+    final hasPendingWalletRetraction = ref.watch(
+      walletReceiveEndpointRetractionPendingProvider,
+    );
     final publishRestriction = widget.publishRestrictionConfirmed
         ? const AccountEnforcementStatus(
             kind: AccountEnforcementKind.unknownRestriction,
@@ -103,59 +119,61 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
         // deep link with nothing beneath it to pop back to.
         onBackPressed: () => context.safePop(fallback: SettingsScreen.path),
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: async.when(
-            // Show the spinner while refreshing rather than Riverpod's default
-            // of holding the previous value on screen. A status cached before
-            // the user was suspended must not remain visible while the refetch
-            // is in flight; not knowing yet is the honest state. Publish
-            // evidence is the exception: a restriction is then known, so the
-            // loading branch shows it instead of the spinner.
-            skipLoadingOnRefresh: false,
-            loading: () {
-              if (publishRestriction == null) {
-                return const Center(child: DivineCircularProgressIndicator());
-              }
-              // The publish result cannot tell a closure from any other ban,
-              // so a closure this session already confirmed keeps its own
-              // explanation instead of the generic paths it leaves out.
-              return _ExplainedStatus(
-                status: switch (lastConfirmed) {
-                  final known? when known.isAgeReviewClosure => known,
-                  _ => publishRestriction,
-                },
-                openSupportMessages: widget.openSupportMessages,
-                composeEmail: widget.composeEmail,
-              );
-            },
-            // Keep a confirmed restriction through a failed read so its appeal
-            // and exit paths survive a bad connection. Without a confirmed
-            // result, report that the lookup is indeterminate rather than
-            // presenting an all-clear that Funnelcake never returned.
-            error: (_, _) {
-              final retained = lastConfirmed ?? publishRestriction;
-              if (retained == null) {
-                return _UnavailableBody(
-                  onRetry: () =>
-                      ref.invalidate(accountEnforcementStatusProvider),
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: async.when(
+              // Show the spinner while refreshing rather than Riverpod's default
+              // of holding the previous value on screen. A status cached before
+              // the user was suspended must not remain visible while the refetch
+              // is in flight; not knowing yet is the honest state. Publish
+              // evidence is the exception: a restriction is then known, so the
+              // loading branch shows it instead of the spinner.
+              skipLoadingOnRefresh: false,
+              loading: () {
+                if (publishRestriction == null) {
+                  return const Center(child: DivineCircularProgressIndicator());
+                }
+                // The publish result cannot tell a closure from any other ban,
+                // so a closure this session already confirmed keeps its own
+                // explanation instead of the generic paths it leaves out.
+                return _ExplainedStatus(
+                  status: switch (lastConfirmed) {
+                    final known? when known.isAgeReviewClosure => known,
+                    _ => publishRestriction,
+                  },
+                  openSupportMessages: widget.openSupportMessages,
+                  composeEmail: widget.composeEmail,
                 );
-              }
-              return _ExplainedStatus(
-                status: retained,
-                isLastKnown: true,
-                onRetry: () => ref.invalidate(accountEnforcementStatusProvider),
+              },
+              // Keep a confirmed restriction through a failed read so its appeal
+              // and exit paths survive a bad connection. Without a confirmed
+              // result, report that the lookup is indeterminate rather than
+              // presenting an all-clear that Funnelcake never returned.
+              error: (_, _) {
+                final retained = lastConfirmed ?? publishRestriction;
+                if (retained == null) {
+                  return _UnavailableBody(onRetry: _retryStatus);
+                }
+                return _ExplainedStatus(
+                  status: retained,
+                  isLastKnown: true,
+                  onRetry: _retryStatus,
+                  openSupportMessages: widget.openSupportMessages,
+                  composeEmail: widget.composeEmail,
+                );
+              },
+              data: (status) => _ExplainedStatus(
+                status: effective(status),
+                onRetry: hasPendingWalletRetraction
+                    ? _retryPendingWalletRetraction
+                    : null,
                 openSupportMessages: widget.openSupportMessages,
                 composeEmail: widget.composeEmail,
-              );
-            },
-            data: (status) => _ExplainedStatus(
-              status: effective(status),
-              openSupportMessages: widget.openSupportMessages,
-              composeEmail: widget.composeEmail,
+              ),
             ),
           ),
         ),
@@ -285,7 +303,7 @@ class _StatusBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!_hasEnforcementToReport) return const _AllClearBody();
+    if (!_hasEnforcementToReport) return _AllClearBody(onRetry: onRetry);
 
     final l10n = context.l10n;
     final kind = status.kind;
@@ -296,7 +314,7 @@ class _StatusBody extends StatelessWidget {
         ? l10n.accountStatusAgeClosureHeading
         : l10n.accountEnforcementHeading(kind);
     final body = isAgeReviewClosure
-        ? l10n.accountStatusAgeClosureBody
+        ? l10n.accountStatusAgeClosureAgeRuleBody
         : l10n.accountEnforcementBody(kind);
 
     return ListView(
@@ -347,12 +365,12 @@ class _StatusBody extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           Text(
-            l10n.accountStatusAppealHeading,
+            l10n.accountAppealHeading,
             style: VineTheme.titleMediumFont(color: colors.primaryText),
           ),
           const SizedBox(height: 8),
           Text(
-            l10n.accountStatusAppealBody,
+            l10n.accountAppealBody,
             style: VineTheme.bodyMediumFont(color: colors.primaryText),
           ),
           const SizedBox(height: 16),
@@ -386,9 +404,9 @@ class _StatusBody extends StatelessWidget {
 /// The way back and the dispute path for an account closed by age review.
 ///
 /// Leaves out the keys and move-account sections on purpose: most readers are
-/// kids, and the honest way back for them is Divine Greenlight, not taking the
-/// account to another app. The dispute path speaks to a parent, or to an account
-/// holder of 16 or older closed by mistake.
+/// kids, and the honest way back for them is a parent's account or their own at
+/// 16, not taking the account to another app. The dispute path speaks to a
+/// parent, or to an account holder of 16 or older closed by mistake.
 class _AgeReviewClosurePaths extends StatelessWidget {
   const _AgeReviewClosurePaths({this.openSupportMessages, this.composeEmail});
 
@@ -404,19 +422,19 @@ class _AgeReviewClosurePaths extends StatelessWidget {
       children: [
         const SizedBox(height: 16),
         Text(
-          l10n.accountStatusAgeClosureRejoinBody,
+          l10n.accountStatusAgeClosureFamilyBody,
           style: VineTheme.bodyMediumFont(color: colors.primaryText),
         ),
         const SizedBox(height: 16),
         DivineButton(
-          label: l10n.accountStatusAgeClosureGreenlightCta,
+          label: l10n.minorAccountReviewKidsPolicyCta,
           expanded: true,
           onPressed: () =>
-              openExternalLink(context, AppConstants.kidsGreenlightUrl),
+              openExternalLink(context, AppConstants.kidsPolicyUrl),
         ),
         const SizedBox(height: 32),
         Text(
-          l10n.accountStatusAgeClosureMistakeHeading,
+          l10n.accountAppealHeading,
           style: VineTheme.titleMediumFont(color: colors.primaryText),
         ),
         const SizedBox(height: 8),
@@ -446,7 +464,9 @@ class _AgeReviewClosurePaths extends StatelessWidget {
 /// Sticker and heading only. A second line here could only describe how
 /// Divine checks an account, and the screen exists to stay out of that.
 class _AllClearBody extends StatelessWidget {
-  const _AllClearBody();
+  const _AllClearBody({this.onRetry});
+
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -458,9 +478,7 @@ class _AllClearBody extends StatelessWidget {
         children: [
           // Decorative: the heading below carries the whole message.
           const ExcludeSemantics(
-            child: DivineSticker(
-              sticker: DivineStickerName.hangLoose,
-            ),
+            child: DivineSticker(sticker: DivineStickerName.hangLoose),
           ),
           Text(
             context.l10n.accountStatusAllClearHeading,
@@ -469,6 +487,13 @@ class _AllClearBody extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (onRetry != null)
+            DivineButton(
+              label: context.l10n.accountStatusRetry,
+              type: DivineButtonType.secondary,
+              expanded: true,
+              onPressed: onRetry,
+            ),
         ],
       ),
     );

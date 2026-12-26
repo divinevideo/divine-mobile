@@ -3,7 +3,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -12,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
-import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_app_bridge_repository/nostr_app_bridge_repository.dart';
@@ -20,6 +18,8 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_bridge.dart';
+import 'package:openvine/screens/apps/sandbox_file_panel.dart';
+import 'package:openvine/screens/apps/sandbox_image_selection.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/apps/nostr_app_permission_prompt_sheet.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -32,7 +32,6 @@ typedef SandboxViewBuilder = Widget Function(
   void Function(Uri uri) onNavigationAttempt,
 );
 typedef SandboxJavaScriptRunner = Future<void> Function(String script);
-typedef SandboxImageMetadataStripper = Future<File> Function(File imageFile);
 
 const _bridgePayloadObjectMessage = 'Bridge payload must be a JSON object';
 const _bridgeMethodRequiredMessage = 'Bridge method is required';
@@ -98,6 +97,9 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
   http.Client? _ownedBootstrapHttpClient;
   late final String _bridgeNonce;
   bool _isNativeAttestationActive = false;
+  SandboxFilePanel? _filePanel;
+  final _imageSelection = SandboxImageSelection(ImagePicker());
+  bool _filePanelUnavailable = false;
   StreamSubscription<dynamic>? _attestedMessageSubscription;
 
   String? get _currentUserPubkey =>
@@ -145,6 +147,21 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
         );
       }
     }
+    final filePanel = _filePanel;
+    if (filePanel != null) {
+      runDetached(
+        filePanel.detach(),
+        'detach sandbox file panel',
+        logName: 'NostrAppSandboxScreen',
+        category: LogCategory.ui,
+      );
+    }
+    runDetached(
+      _imageSelection.close(),
+      'remove sandbox upload copies',
+      logName: 'NostrAppSandboxScreen',
+      category: LogCategory.storage,
+    );
     _ownedBootstrapHttpClient?.close();
     super.dispose();
   }
@@ -291,9 +308,8 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
     // Android, so image uploads inside sandboxed apps (e.g. badges) do nothing.
     final platformController = controller.platform;
     if (platformController is AndroidWebViewController) {
-      final imagePicker = ImagePicker();
       await platformController.setOnShowFileSelector(
-        (params) => sandboxAndroidFileSelector(params, imagePicker),
+        (params) => sandboxAndroidFileSelector(params, _imageSelection),
       );
       // The picker hands back a file:// URI; the WebView can only read it with
       // file access enabled, which defaults to false on Android 11+. Without
@@ -306,6 +322,23 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
       await platformController.setAllowFileAccess(true);
     }
 
+    // WebKit's own file panel hands the page the original photo, GPS and
+    // device EXIF included (#9074). Route it through the same stripping
+    // picker as Android. Where that hook is missing (iOS before 18.4, or a
+    // failed setup) the page does not load at all.
+    if (!mounted) return;
+    if (platformController is WebKitWebViewController) {
+      final mode = await _attachFilePanel(platformController.webViewIdentifier);
+      if (!mounted) return;
+      if (mode != SandboxFilePanelMode.picker) {
+        setState(() {
+          _filePanelUnavailable = true;
+          _webViewController = null;
+        });
+        return;
+      }
+    }
+
     // Replace the pigeon message channel with the native frame-attesting one
     // (iOS: WKScriptMessageHandler reading frameInfo; Android: WebMessageListener
     // reporting isMainFrame). Must run before the page loads so the native
@@ -315,7 +348,25 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
       await _activateNativeAttestation(controller);
     }
 
-    await _loadSandboxPage(launchUri);
+    if (mounted) await _loadSandboxPage(launchUri);
+  }
+
+  Future<SandboxFilePanelMode> _attachFilePanel(int webViewId) async {
+    final filePanel = SandboxFilePanel(
+      webViewId: webViewId,
+      selectFiles: (request) =>
+          sandboxAppleFileSelector(request, _imageSelection),
+    );
+    _filePanel = filePanel;
+    final mode = await filePanel.attach();
+    if (mode == SandboxFilePanelMode.unsupported) {
+      Log.info(
+        'Sandbox unavailable: this iOS version has no open-panel hook',
+        name: 'NostrAppSandboxScreen',
+        category: LogCategory.ui,
+      );
+    }
+    return mode;
   }
 
   bool _shouldBootstrapNavigation(NavigationRequest request, Uri uri) {
@@ -667,7 +718,13 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
       body: Stack(
         children: [
           Positioned.fill(child: _buildSandboxBody()),
-          if (_blockedUri != null)
+          if (_filePanelUnavailable)
+            Positioned.fill(
+              child: _SandboxStatusCard(
+                title: context.l10n.appsSandboxUnavailableTitle,
+              ),
+            )
+          else if (_blockedUri != null)
             Positioned.fill(
               child: _SandboxStatusCard(
                 title: context.l10n.appsSandboxBlockedTitle,
@@ -706,12 +763,12 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
 class _SandboxStatusCard extends StatelessWidget {
   const _SandboxStatusCard({
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.showSpinner = false,
   });
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool showSpinner;
 
   @override
@@ -753,14 +810,16 @@ class _SandboxStatusCard extends StatelessWidget {
                     color: context.vineColors.onSurface,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: VineTheme.bodyLargeFont(
-                    color: context.vineColors.onSurfaceVariant,
+                if (subtitle case final subtitle?) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: VineTheme.bodyLargeFont(
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -782,16 +841,15 @@ class _BootstrappedSandboxPage {
 ///
 /// This intentionally narrows Android sandbox uploads to images for now:
 /// camera when the input requests capture, gallery otherwise. Picked files are
-/// stripped of metadata before being exposed to the sandbox so third-party apps
-/// do not receive GPS or device EXIF. Returns an empty list when the input wants
-/// a non-image type, save mode, or the user cancels, which the WebView treats as
-/// "no file selected".
+/// stripped of metadata by [SandboxImageSelection.pick] before being exposed to
+/// the sandbox. Returns an empty list when the input wants a non-image type,
+/// save mode, or the user cancels, which the WebView treats as "no file
+/// selected".
 @visibleForTesting
 Future<List<String>> sandboxAndroidFileSelector(
   FileSelectorParams params,
-  ImagePicker picker, {
-  SandboxImageMetadataStripper? metadataStripper,
-}) async {
+  SandboxImageSelection selection,
+) async {
   if (!_acceptsImages(params.acceptTypes)) {
     return const <String>[];
   }
@@ -800,55 +858,11 @@ Future<List<String>> sandboxAndroidFileSelector(
     return const <String>[];
   }
 
-  final stripMetadata =
-      metadataStripper ?? ImageMetadataStripper.stripMetadataInPlace;
-
-  try {
-    if (params.mode == FileSelectorMode.openMultiple) {
-      if (params.isCaptureEnabled) {
-        final file = await picker.pickImage(source: ImageSource.camera);
-        if (file == null) {
-          return const <String>[];
-        }
-        return await _strippedFileUris([file], stripMetadata);
-      }
-      final files = await picker.pickMultiImage();
-      return await _strippedFileUris(files, stripMetadata);
-    }
-
-    final source = params.isCaptureEnabled
-        ? ImageSource.camera
-        : ImageSource.gallery;
-    final file = await picker.pickImage(source: source);
-    if (file == null) {
-      return const <String>[];
-    }
-    return await _strippedFileUris([file], stripMetadata);
-  } catch (error, stackTrace) {
-    // Expected, user-driven paths land here too (e.g. denying the camera
-    // permission throws PlatformException), so log at warning, not error.
-    Log.log(
-      'Sandbox WebView file selection failed: $error',
-      name: 'NostrAppSandboxScreen',
-      category: LogCategory.ui,
-      level: LogLevel.warning,
-      error: error,
-      stackTrace: stackTrace,
-    );
-    return const <String>[];
-  }
-}
-
-Future<List<String>> _strippedFileUris(
-  List<XFile> files,
-  SandboxImageMetadataStripper stripMetadata,
-) async {
-  final strippedFiles = <String>[];
-  for (final file in files) {
-    final strippedFile = await stripMetadata(File(file.path));
-    strippedFiles.add(Uri.file(strippedFile.path).toString());
-  }
-  return strippedFiles;
+  final paths = await selection.pick(
+    multiple: params.mode == FileSelectorMode.openMultiple,
+    fromCamera: params.isCaptureEnabled,
+  );
+  return [for (final path in paths) Uri.file(path).toString()];
 }
 
 /// Whether the `<input accept="…">` tokens permit an image.

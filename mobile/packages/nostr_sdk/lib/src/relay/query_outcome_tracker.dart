@@ -82,8 +82,6 @@ class QueryOutcomeTracker {
   /// The NIP-01 prefix a relay's own `CLOSED` names a NIP-42 refusal with.
   static const _authRequiredReason = 'auth-required';
 
-  static const _authHint = 'auth';
-
   /// The query's subscription id.
   final String subscriptionId;
 
@@ -201,15 +199,16 @@ class QueryOutcomeTracker {
       for (final tally in _tallies.values)
         if (tally.tookPart) tally: _judge(tally, pendingStateOf),
     };
+    final answeredRelays = [
+      for (final MapEntry(key: tally, value: judgement) in judgements.entries)
+        if (judgement.standing == _Standing.answered &&
+            tally.relay.relayStatus.relayType != RelayType.cache)
+          tally.relay.url,
+    ];
     final outcome = QueryOutcome(
       endedBy: _endedBy(judgements, atDeadline: atDeadline),
-      answeredNetworkRelayCount: judgements.entries
-          .where(
-            (entry) =>
-                entry.value.standing == _Standing.answered &&
-                entry.key.relay.relayStatus.relayType != RelayType.cache,
-          )
-          .length,
+      answeredNetworkRelayCount: answeredRelays.length,
+      answeredRelays: answeredRelays,
       unsentNetworkRelayCount: _tallies.values
           .where(
             (tally) =>
@@ -252,11 +251,27 @@ class QueryOutcomeTracker {
               url: tally.relay.url,
               oldestCreatedAt: oldest,
               capped: _isCapped(tally),
+              authRestricted: tally.hints.contains('auth'),
+              boundaryComplete:
+                  tally.terminalFrame == _TerminalFrame.eose &&
+                  tally.hasExhaustiveFinish,
             ),
       ],
       // No event means no summary above, so nothing else would report that
       // this relay may be holding matching events back. `_isCapped` leaves
       // out cache relays, as the summaries do.
+      authRestrictedRelays: [
+        for (final tally in _tallies.values)
+          if (tally.relay.relayStatus.relayType != RelayType.cache &&
+              tally.hints.contains('auth'))
+            tally.relay.url,
+      ],
+      moreRelays: [
+        for (final tally in _tallies.values)
+          if (tally.relay.relayStatus.relayType != RelayType.cache &&
+              tally.hints.contains(RelayAnswerTally.moreHint))
+            tally.relay.url,
+      ],
       cappedWithoutEvents: [
         for (final tally in _tallies.values)
           if (tally.oldestCreatedAt == null && _isCapped(tally))
@@ -360,14 +375,7 @@ class QueryOutcomeTracker {
         if (judgement.standing == _Standing.answered) tally,
     ];
     return answered.isNotEmpty &&
-        answered.every(
-          (tally) =>
-              tally.hints.contains(RelayAnswerTally.finishHint) &&
-              !tally.hints.contains(RelayAnswerTally.moreHint) &&
-              !tally.hints.contains(_authHint) &&
-              tally.outsideFilter == 0 &&
-              tally.rejected == 0,
-        );
+        answered.every((tally) => tally.hasExhaustiveFinish);
   }
 
   static RelayDiagnosticLevel _levelFor(QueryEnd endedBy) => switch (endedBy) {

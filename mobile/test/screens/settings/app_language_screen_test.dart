@@ -36,18 +36,18 @@ void main() {
       );
     }
 
-    Future<ListTile> findLocaleTile(
+    Future<DivineListItem> findLocaleTile(
       WidgetTester tester,
       String nativeName,
     ) async {
-      final tileFinder = find.widgetWithText(ListTile, nativeName);
+      final tileFinder = find.widgetWithText(DivineListItem, nativeName);
       await scrollUntilTappable(
         tester,
         tileFinder,
         160,
         scrollable: find.byType(Scrollable),
       );
-      return tester.widget<ListTile>(tileFinder);
+      return tester.widget<DivineListItem>(tileFinder);
     }
 
     testWidgets('renders Device default tile', (tester) async {
@@ -66,7 +66,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await findLocaleTile(tester, 'Español');
-      await tester.tap(find.widgetWithText(ListTile, 'Español'));
+      await tester.tap(find.widgetWithText(DivineListItem, 'Español'));
       await tester.pumpAndSettle();
 
       verify(() => localeCubit.setLocale('es')).called(1);
@@ -99,8 +99,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final frenchTile = await findLocaleTile(tester, 'Français');
-      expect(frenchTile.selected, isTrue);
       expect((frenchTile.trailing! as DivineIcon).icon, DivineIconName.check);
+      expect(
+        tester.getSemantics(find.widgetWithText(DivineListItem, 'Français')),
+        isSemantics(hasSelectedState: true, isSelected: true),
+      );
     });
 
     testWidgets('leaves a non-current locale unmarked', (tester) async {
@@ -113,11 +116,14 @@ void main() {
 
       // Use Deutsch instead of English — English appears twice (device
       // default subtitle + locale list tile), making the finder ambiguous.
-      final deutschTile = tester.widget<ListTile>(
-        find.widgetWithText(ListTile, 'Deutsch'),
+      final deutschTile = tester.widget<DivineListItem>(
+        find.widgetWithText(DivineListItem, 'Deutsch'),
       );
-      expect(deutschTile.selected, isFalse);
       expect(deutschTile.trailing, isNull);
+      expect(
+        tester.getSemantics(find.widgetWithText(DivineListItem, 'Deutsch')),
+        isSemantics(hasSelectedState: true, isSelected: false),
+      );
     });
 
     testWidgets('renders visible locale tiles from supportedLocales', (

@@ -42,6 +42,7 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
 
   const EmailVerificationScreen({
     super.key,
+    this.attemptId,
     this.token,
     this.deviceCode,
     this.verifier,
@@ -51,6 +52,9 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
 
   /// Token from deep link (token mode)
   final String? token;
+
+  /// Non-secret immutable identity selected before this screen was opened.
+  final String? attemptId;
 
   /// Device code from registration (polling mode)
   final String? deviceCode;
@@ -95,6 +99,7 @@ class _EmailVerificationScreenState
   bool _isTokenMode = false;
   StreamSubscription<AuthState>? _authSubscription;
   late final EmailVerificationCubit _cubit;
+  late final Future<PendingVerification?> _pendingAtEntry;
 
   /// True once this screen has committed to leaving verification.
   ///
@@ -121,6 +126,32 @@ class _EmailVerificationScreenState
   void initState() {
     super.initState();
     _cubit = context.read<EmailVerificationCubit>();
+    // Keep the attempt this screen opened with. Reloading on completion or
+    // cancellation can adopt and erase a newer tab's registration.
+    final pendingService = ref.read(pendingVerificationServiceProvider);
+    final attemptId = widget.attemptId;
+    if (attemptId != null) {
+      _pendingAtEntry = pendingService.loadAttempt(attemptId);
+    } else if (widget.restored ||
+        (!widget.isPollingMode && !widget.isTokenMode)) {
+      // An old restored URL has no immutable identity, even if it names an
+      // email. It cannot authorize adopting whichever attempt is current.
+      _pendingAtEntry = Future.value();
+    } else {
+      // A token-only external intent explicitly selects the device's latest
+      // pending attempt once. Legacy polling URLs must match both credentials;
+      // they may never fall back to a different registration.
+      final polling = widget.isPollingMode;
+      final deviceCode = widget.deviceCode;
+      final verifier = widget.verifier;
+      _pendingAtEntry = pendingService.load().then((pending) {
+        if (!polling) return pending;
+        return pending?.deviceCode == deviceCode &&
+                pending?.verifier == verifier
+            ? pending
+            : null;
+      });
+    }
 
     // Clear any stale state from a previous verification (e.g., User A
     // verified successfully, now User B's deep link opens this screen).
@@ -177,7 +208,7 @@ class _EmailVerificationScreenState
     final enrolled = ClassicsWarmup.isEnrolled(prefs, viewer);
     final pendingService = ref.read(pendingVerificationServiceProvider);
     final pending = enrolled && !widget.isPollingMode
-        ? await pendingService.load()
+        ? await _pendingAtEntry
         : null;
     if (!mounted) return;
     final newRegistration =
@@ -188,7 +219,10 @@ class _EmailVerificationScreenState
           ? RoutePaths.videoFeedForIndex(0)
           : ExploreScreen.pathForTab('popular'),
     );
-    await pendingService.clear();
+    final completedAttempt = pending ?? await _pendingAtEntry;
+    if (completedAttempt != null) {
+      await pendingService.clearAttempt(completedAttempt);
+    }
   }
 
   void _initializeVerification() {
@@ -200,7 +234,8 @@ class _EmailVerificationScreenState
         logName: 'EmailVerificationScreen',
         category: LogCategory.auth,
       );
-    } else if (widget.restored) {
+    } else if (!widget.isTokenMode &&
+        (widget.restored || widget.attemptId != null)) {
       // Cold-start restore: the URL deliberately carries no deviceCode /
       // verifier (they are secrets), so rehydrate the full context from the
       // persisted record.
@@ -246,7 +281,7 @@ class _EmailVerificationScreenState
     final deviceCode = widget.deviceCode;
     final verifier = widget.verifier;
     final hasToken = widget.isTokenMode;
-    final pending = await ref.read(pendingVerificationServiceProvider).load();
+    final pending = await _pendingAtEntry;
     if (!mounted || _hasLeftVerification) return;
     if (pending != null &&
         pending.deviceCode == deviceCode &&
@@ -278,6 +313,7 @@ class _EmailVerificationScreenState
   }
 
   void _startPollingSaved(PendingVerification pending) {
+    if (!mounted || _hasLeftVerification) return;
     Log.info(
       'Starting polling mode verification (cubit=${_cubit.hashCode})',
       name: 'EmailVerificationScreen',
@@ -296,7 +332,7 @@ class _EmailVerificationScreenState
   /// secrets (deviceCode / verifier). If no record survives, there is nothing
   /// to restore — leave the screen so the user can use the escape hatch.
   Future<void> _restoreFromPersistedRecord() async {
-    final pending = await ref.read(pendingVerificationServiceProvider).load();
+    final pending = await _pendingAtEntry;
     if (!mounted) return;
     if (pending == null) {
       Log.warning(
@@ -304,6 +340,7 @@ class _EmailVerificationScreenState
         name: 'EmailVerificationScreen',
         category: LogCategory.auth,
       );
+      _cubit.emitFailure(EmailVerificationError.verificationLinkExpired);
       return;
     }
     final authService = ref.read(authServiceProvider);
@@ -329,8 +366,7 @@ class _EmailVerificationScreenState
   /// we can verify the email and then complete the OAuth flow automatically
   /// instead of requiring the user to log in manually.
   Future<void> _initTokenModeWithPersistenceCheck() async {
-    final pendingService = ref.read(pendingVerificationServiceProvider);
-    final pending = await pendingService.load();
+    final pending = await _pendingAtEntry;
     if (!mounted) {
       return;
     }
@@ -416,9 +452,12 @@ class _EmailVerificationScreenState
       return;
     }
 
+    final pending = await _pendingAtEntry;
+    if (!mounted || _hasLeftVerification) return;
+
     final result = await _verifyEmailToken(
       token,
-      pendingEmail: widget.email ?? _cubit.state.pendingEmail,
+      pendingEmail: pending?.email ?? widget.email ?? _cubit.state.pendingEmail,
       keepPollingOnTransient: true,
     );
     if (!mounted || !result.isSuccess) {
@@ -609,12 +648,13 @@ class _EmailVerificationScreenState
     await _clearPendingVerification();
   }
 
-  /// [PendingVerificationService.clear] is itself best-effort and never
-  /// rethrows; a failure here only ever means the `ref` lookup broke, which
-  /// surfaces through this call's own [runDetached] wrapper like everything
-  /// else in this screen.
-  Future<void> _clearPendingVerification() =>
-      ref.read(pendingVerificationServiceProvider).clear();
+  /// Clearing this screen's attempt is best-effort and never changes the
+  /// shared pointer, which may already name another tab's registration.
+  Future<void> _clearPendingVerification() async {
+    final service = ref.read(pendingVerificationServiceProvider);
+    final pending = await _pendingAtEntry;
+    if (pending != null) await service.clearAttempt(pending);
+  }
 
   @override
   Widget build(BuildContext context) {

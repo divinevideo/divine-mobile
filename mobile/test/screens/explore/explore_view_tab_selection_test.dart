@@ -16,9 +16,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tabs_cubit.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/routing/notification_tap_target.dart';
 import 'package:openvine/observability/screen_frame_trace.dart';
@@ -26,6 +29,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/featured_tabs_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
@@ -41,6 +45,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
+import '../../helpers/people_lists_scope.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {
@@ -54,8 +59,21 @@ class _FakeAppForeground extends AppForeground {
 }
 
 class _FakeFunnelcakeAvailable extends FunnelcakeAvailable {
+  _FakeFunnelcakeAvailable(this.available);
+
+  final bool available;
+
   @override
-  Future<bool> build() async => false;
+  Future<bool> build() async => available;
+}
+
+class _FakeCurrentEnvironment extends CurrentEnvironmentNotifier {
+  _FakeCurrentEnvironment(this.environment);
+
+  final AppEnvironment environment;
+
+  @override
+  EnvironmentConfig build() => EnvironmentConfig(environment: environment);
 }
 
 class _MockCuratedListService extends Mock implements CuratedListService {}
@@ -85,6 +103,7 @@ CuratedListService _stubbedListService() {
   final service = _MockCuratedListService();
   when(() => service.isCurrentSession).thenReturn(true);
   when(() => service.isInitialized).thenReturn(true);
+  when(() => service.recoveryNeedsRepair).thenReturn(false);
   when(() => service.initializationError).thenReturn(null);
   when(() => service.hasLoadedSubscriptionIds).thenReturn(true);
   when(() => service.subscribedLists).thenReturn(const []);
@@ -98,10 +117,15 @@ CuratedListRepository _stubbedCuratedListRepository() {
   final repository = _MockCuratedListRepository();
   when(
     () => repository.discoverLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
+      excludeSeries: any(named: 'excludeSeries'),
     ),
-  ).thenAnswer((_) => Stream.value(const []));
+  ).thenAnswer(
+    (_) => Stream.value(const CuratedListDiscoveryPage(lists: [])),
+  );
   return repository;
 }
 
@@ -109,10 +133,12 @@ PeopleListsRepository _stubbedPeopleRepository() {
   final repository = _MockPeopleListsRepository();
   when(
     () => repository.discoverPublicLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
     ),
-  ).thenAnswer((_) async => const []);
+  ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
   return repository;
 }
 
@@ -231,7 +257,6 @@ void main() {
       (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
     );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
-    when(() => videoEventService.popularNowVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate rendering.
     // ignore: invalid_use_of_protected_member
@@ -246,6 +271,9 @@ void main() {
     String? requiredFeaturedFeedId,
     GoRouter? router,
     bool classicsAvailable = false,
+    bool funnelcakeAvailable = false,
+    AppEnvironment environment = AppEnvironment.production,
+    BuildConfiguration? buildConfiguration,
     bool settle = true,
     FeaturedTabAudience audience = FeaturedTabAudience.unverified,
     bool findPeopleEnabled = false,
@@ -259,7 +287,6 @@ void main() {
           routerLocationStreamProvider.overrideWith(
             (ref) => Stream.value(ExploreScreen.path),
           ),
-          exploreTabVideosProvider.overrideWith((ref) => null),
           classicVinesAvailableProvider.overrideWith(
             (ref) async => classicsAvailable,
           ),
@@ -274,7 +301,7 @@ void main() {
             (ref) => _stubbedPeopleRepository(),
           ),
           funnelcakeAvailableProvider.overrideWith(
-            _FakeFunnelcakeAvailable.new,
+            () => _FakeFunnelcakeAvailable(funnelcakeAvailable),
           ),
           isFeatureEnabledProvider(
             FeatureFlag.integratedApps,
@@ -286,6 +313,11 @@ void main() {
           featuredTabAgeGateProvider.overrideWith(
             (ref) => ref.watch(_testFeaturedTabAgeGateProvider),
           ),
+          currentEnvironmentProvider.overrideWith(
+            () => _FakeCurrentEnvironment(environment),
+          ),
+          if (buildConfiguration != null)
+            buildConfigurationProvider.overrideWithValue(buildConfiguration),
         ],
         child: router == null
             ? MaterialApp(
@@ -298,10 +330,12 @@ void main() {
                   child: child!,
                 ),
                 home: Scaffold(
-                  body: ExploreScreen(
-                    initialTabName: initialTabName,
-                    initialTabSlug: initialTabSlug,
-                    requiredFeaturedFeedId: requiredFeaturedFeedId,
+                  body: PeopleListsScope(
+                    child: ExploreScreen(
+                      initialTabName: initialTabName,
+                      initialTabSlug: initialTabSlug,
+                      requiredFeaturedFeedId: requiredFeaturedFeedId,
+                    ),
                   ),
                 ),
               )
@@ -703,6 +737,82 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(selectedTabName(tester), equals(chosen));
+    });
+  });
+
+  group('Explore New Diviners rollout', () {
+    testWidgets('shows New Diviners after Latest on production by default', (
+      tester,
+    ) async {
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        funnelcakeAvailable: true,
+        classicsAvailable: true,
+      );
+
+      final cubit = tester
+          .element(find.byType(TabBar))
+          .read<ExploreTabsCubit>();
+      final latestIndex = cubit.state.indexForName(exploreLatestTabName);
+      expect(selectedTabName(tester), exploreLatestTabName);
+      expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
+      await tester.tap(find.text(_l10n.exploreTabNewDiviners));
+      await tester.pumpAndSettle();
+      expect(selectedTabName(tester), exploreNewTabName);
+    });
+
+    testWidgets('opens Latest from a New Diviners link on an unverified API', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpExplore(
+          tester,
+          repository: _StagedFeaturedTabsRepository(),
+          funnelcakeAvailable: true,
+          environment: AppEnvironment.local,
+          initialTabName: exploreNewTabName,
+          initialTabSlug: exploreNewTabName,
+        );
+
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.exploreLatestTab),
+          findsOneWidget,
+        );
+        expect(find.text(_l10n.exploreTabNewDiviners), findsNothing);
+        expect(selectedTabName(tester), exploreLatestTabName);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('opens New Diviners from its link on a verified build', (
+      tester,
+    ) async {
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        funnelcakeAvailable: true,
+        environment: AppEnvironment.local,
+        buildConfiguration: const BuildConfiguration(
+          newDivinersBackendVerified: true,
+        ),
+        initialTabName: exploreNewTabName,
+        initialTabSlug: exploreNewTabName,
+      );
+
+      expect(find.text(_l10n.exploreTabNewDiviners), findsOneWidget);
+      expect(selectedTabName(tester), exploreNewTabName);
+    });
+
+    testWidgets('keeps New Diviners hidden when Funnelcake is unavailable', (
+      tester,
+    ) async {
+      await pumpExplore(tester, repository: _StagedFeaturedTabsRepository());
+
+      expect(find.text(_l10n.exploreTabNewDiviners), findsNothing);
+      expect(selectedTabName(tester), exploreLatestTabName);
     });
   });
 

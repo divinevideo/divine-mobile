@@ -755,11 +755,11 @@ void main() {
 
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
         expect(scaffold.backgroundColor, VineTheme.darkColors.nav);
-        final surface = tester.widget<ColoredBox>(
+        final surface = tester.widget<Material>(
           find
               .ancestor(
                 of: find.byType(ListView),
-                matching: find.byType(ColoredBox),
+                matching: find.byType(Material),
               )
               .first,
         );
@@ -860,7 +860,7 @@ void main() {
         expect(rosterOrder(tester), equals([_busiest, _busy, _quiet]));
 
         await blocklist.blockUser(_busy);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(rosterOrder(tester), equals([_busiest, _quiet]));
       });

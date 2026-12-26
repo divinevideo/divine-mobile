@@ -330,7 +330,7 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
     if (recoveryStatus != null) {
       emit(state.copyWith(status: recoveryStatus, clearSigningIn: true));
     }
-    await _authService.acceptTerms();
+    if (!await _acceptTermsOrShowError(emit)) return;
     emit(
       state.copyWith(
         status: WelcomeStatus.navigatingToLoginOptions,
@@ -450,7 +450,7 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       name: 'WelcomeBloc',
       category: LogCategory.auth,
     );
-    await _authService.acceptTerms();
+    if (!await _acceptTermsOrShowError(emit)) return;
     emit(state.copyWith(status: WelcomeStatus.navigatingToCreateAccount));
     emit(state.copyWith(status: WelcomeStatus.loaded));
   }
@@ -465,9 +465,34 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       name: 'WelcomeBloc',
       category: LogCategory.auth,
     );
-    await _authService.acceptTerms();
-    emit(state.copyWith(status: WelcomeStatus.navigatingToLoginOptions));
+    if (!await _acceptTermsOrShowError(emit)) return;
+    emit(
+      state.copyWith(
+        status: event.nostrOnly
+            ? WelcomeStatus.navigatingToNostrLogin
+            : WelcomeStatus.navigatingToLoginOptions,
+      ),
+    );
     emit(state.copyWith(status: WelcomeStatus.loaded));
+  }
+
+  Future<bool> _acceptTermsOrShowError(Emitter<WelcomeState> emit) async {
+    try {
+      await _authService.acceptTerms();
+      return true;
+    } on Exception catch (error, stackTrace) {
+      // Consent must survive storage readback before any navigation. Keep the
+      // welcome actions available for an explicit retry after storage fails.
+      addError(error, stackTrace);
+      final recoveryStatus = state.status == WelcomeStatus.initial
+          ? WelcomeStatus.initial
+          : WelcomeStatus.loaded;
+      emit(state.copyWith(status: WelcomeStatus.error, clearSigningIn: true));
+      // Restore eligible actions without declaring pending account discovery
+      // complete: guest entry requires a confirmed empty account registry.
+      emit(state.copyWith(status: recoveryStatus));
+      return false;
+    }
   }
 
   void _onProfilesHydrated(

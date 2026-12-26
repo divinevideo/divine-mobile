@@ -26,6 +26,7 @@ import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/scroll.dart';
@@ -33,6 +34,7 @@ import '../helpers/scroll.dart';
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {
   final Set<String> _runtimeBlocklist = {};
+  bool publishUnblockConfirmed = true;
 
   @override
   Set<String> get runtimeBlockedUsers => Set.unmodifiable(_runtimeBlocklist);
@@ -53,7 +55,7 @@ class _MockContentBlocklistRepository extends Mock
   @override
   Future<bool> unblockUser(String pubkey) async {
     _runtimeBlocklist.remove(pubkey);
-    return true;
+    return publishUnblockConfirmed;
   }
 
   @override
@@ -86,8 +88,17 @@ class _MockFollowRepository extends Mock implements FollowRepository {}
 
 class _MockAgeVerificationService extends Mock
     implements AgeVerificationService {
+  bool adultVerified = false;
+  bool matureVerified = false;
+
   @override
-  bool get isAdultContentVerified => false;
+  bool get isAdultContentVerified => adultVerified;
+
+  @override
+  bool get isMatureContentVerified => matureVerified;
+
+  @override
+  bool get isAwaitingAccountStatus => false;
 
   @override
   Future<void> initialize() async {}
@@ -251,11 +262,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text(l10n.safetySettingsBlockedUsers),
+        _sectionHeader(l10n.safetySettingsBlockedUsers),
         200,
       );
 
-      expect(find.text(l10n.safetySettingsBlockedUsers), findsOneWidget);
+      expect(_sectionHeader(l10n.safetySettingsBlockedUsers), findsOneWidget);
     });
 
     testWidgets('blocked users without profiles keep a full npub identifier', (
@@ -274,6 +285,47 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(npub), findsOneWidget);
+    });
+
+    testWidgets('confirms an unblock once the mute list is sent', (
+      tester,
+    ) async {
+      await mockBlocklistRepository.blockUser(blockedPubkey);
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      final unblock = find.text(l10n.safetySettingsUnblock);
+      await scrollUntilTappable(tester, unblock, 200);
+      await tester.tap(unblock);
+      await tester.pumpAndSettle();
+
+      expect(unblock, findsNothing);
+      expect(find.text(l10n.safetySettingsUserUnblocked), findsOneWidget);
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsNothing,
+      );
+    });
+
+    testWidgets('shows a pending notice when an unblock only saves locally', (
+      tester,
+    ) async {
+      await mockBlocklistRepository.blockUser(blockedPubkey);
+      mockBlocklistRepository.publishUnblockConfirmed = false;
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      final unblock = find.text(l10n.safetySettingsUnblock);
+      await scrollUntilTappable(tester, unblock, 200);
+      await tester.tap(unblock);
+      await tester.pumpAndSettle();
+
+      expect(unblock, findsNothing);
+      expect(find.text(l10n.safetySettingsUserUnblocked), findsNothing);
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsOneWidget,
+      );
     });
 
     testWidgets('blocked users show their real name and nip05', (
@@ -332,11 +384,13 @@ void main() {
       },
     );
 
-    testWidgets('should use dark background color', (tester) async {
+    testWidgets('should use the nav color behind the content panel', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, equals(Colors.black));
+      expect(scaffold.backgroundColor, equals(VineTheme.darkColors.nav));
     });
 
     testWidgets('should use VineTheme.vineGreen for app bar background', (
@@ -413,7 +467,7 @@ void main() {
       (tester) async {
         // Arrange - stub the methods the screen will call
         when(
-          () => mockAgeVerificationService.setAdultContentVerified(true),
+          () => mockAgeVerificationService.setMatureContentVerified(true),
         ).thenAnswer((_) async => true);
         when(
           mockContentFilterService.unlockAdultCategories,
@@ -430,10 +484,32 @@ void main() {
 
         // Assert - wiring: age flag set and unlock delegated to service
         verify(
-          () => mockAgeVerificationService.setAdultContentVerified(true),
+          () => mockAgeVerificationService.setMatureContentVerified(true),
         ).called(1);
         verify(mockContentFilterService.unlockAdultCategories).called(1);
         verifyNever(() => mockContentFilterService.lockAdultCategories());
+      },
+    );
+
+    testWidgets(
+      'offers the 18+ confirmation on an Apple storefront and says NSFW is '
+      'on the website',
+      (tester) async {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        addTearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final tile = tester.widget<DivineCheckboxTile>(
+          find.byType(DivineCheckboxTile),
+        );
+        expect(tile.onChanged, isNotNull);
+        expect(
+          find.text(l10n.safetySettingsAgeRequiredWebNsfw),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.safetySettingsAgeRequired), findsNothing);
       },
     );
 
@@ -523,6 +599,27 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'locks the 18+ checkbox checked when confirmed on divine.video on an '
+      'Apple storefront',
+      (tester) async {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        addTearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+        mockAgeVerificationService
+          ..adultVerified = true
+          ..matureVerified = true;
+
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final tile = tester.widget<DivineCheckboxTile>(
+          find.byType(DivineCheckboxTile),
+        );
+        expect(tile.value, isTrue);
+        expect(tile.onChanged, isNull);
+      },
+    );
   });
 
   group('SafetySettingsScreen Blocked Users Section - Unit Tests', () {
@@ -564,3 +661,6 @@ void main() {
     });
   });
 }
+
+Finder _sectionHeader(String title) =>
+    find.widgetWithText(DivineSectionHeader, title);

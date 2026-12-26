@@ -105,6 +105,11 @@ class MockDivineCameraPlatform
   }
 
   @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<void> disposeCamera() async {
     _state = const CameraState();
   }

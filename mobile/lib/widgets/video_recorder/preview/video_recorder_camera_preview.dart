@@ -20,6 +20,7 @@ import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_backdrop.dar
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_tap_to_pick.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_dual_camera_window.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_focus_peaking.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_level.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_placeholder.dart';
@@ -34,6 +35,7 @@ class VideoRecorderCameraPreview extends StatelessWidget {
   /// Creates a camera preview widget.
   const VideoRecorderCameraPreview({
     this.enableTapToFocus = true,
+    this.enableFilterSwipe = false,
     this.borderRadius = .zero,
     this.onColorPatchPicked,
     super.key,
@@ -41,6 +43,10 @@ class VideoRecorderCameraPreview extends StatelessWidget {
 
   final BorderRadius borderRadius;
   final bool enableTapToFocus;
+
+  /// Whether a sideways swipe across the picture switches the look's filter,
+  /// in the modes that offer one.
+  final bool enableFilterSwipe;
 
   /// When set, a tap on the picture reads the patch of raw camera pixels
   /// under the finger — below the color mask, so the wall's own color — and
@@ -88,6 +94,7 @@ class VideoRecorderCameraPreview extends StatelessWidget {
                   child: _CameraSwitchBlur(
                     child: _StackItems(
                       enableTapToFocus: enableTapToFocus,
+                      enableFilterSwipe: enableFilterSwipe,
                       onColorPatchPicked: onColorPatchPicked,
                     ),
                   ),
@@ -104,10 +111,12 @@ class VideoRecorderCameraPreview extends StatelessWidget {
 class _StackItems extends StatelessWidget {
   const _StackItems({
     required this.enableTapToFocus,
+    required this.enableFilterSwipe,
     required this.onColorPatchPicked,
   });
 
   final bool enableTapToFocus;
+  final bool enableFilterSwipe;
   final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
@@ -129,6 +138,7 @@ class _StackItems extends StatelessWidget {
         if (state.isCameraInitialized || ScreenshotMode.enabled)
           _CameraPreview(
             enableTapToFocus: enableTapToFocus,
+            enableFilterSwipe: enableFilterSwipe,
             onColorPatchPicked: onColorPatchPicked,
           )
         else
@@ -181,10 +191,12 @@ class _CropGuide extends StatelessWidget {
 class _CameraPreview extends StatelessWidget {
   const _CameraPreview({
     required this.enableTapToFocus,
+    required this.enableFilterSwipe,
     required this.onColorPatchPicked,
   });
 
   final bool enableTapToFocus;
+  final bool enableFilterSwipe;
   final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
@@ -222,13 +234,19 @@ class _CameraPreview extends StatelessWidget {
               // preview to pick up its frames. Neither this remount nor the
               // camera-rebuild remount of the enclosing Stack resets the switch
               // blur — it lives above [_StackItems], so its ramp-out plays over
-              // the new frame.
-              _ChromaKeyViewfinder(
-                child: _TapToPickWhenAsked(
-                  onPatchPicked: onColorPatchPicked,
-                  child: VideoRecorderMobilePreview(
-                    key: ValueKey(textureId),
-                    enableTapToFocus: enableTapToFocus,
+              // the new frame. Focus peaking wraps the graded picture, so the
+              // look's colors never tint the highlight.
+              VideoRecorderFocusPeaking(
+                child: _CaptureLookViewfinder(
+                  child: _ChromaKeyViewfinder(
+                    child: _TapToPickWhenAsked(
+                      onPatchPicked: onColorPatchPicked,
+                      child: VideoRecorderMobilePreview(
+                        key: ValueKey(textureId),
+                        enableTapToFocus: enableTapToFocus,
+                        enableFilterSwipe: enableFilterSwipe,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -252,6 +270,40 @@ class _TapToPickWhenAsked extends StatelessWidget {
     final onPatchPicked = this.onPatchPicked;
     if (onPatchPicked == null) return child;
     return ChromaKeyTapToPick(onPatchPicked: onPatchPicked, child: child);
+  }
+}
+
+/// Previews the filter, contrast and saturation of the recorder's look over
+/// the picture, and passes it through untouched while there is none.
+///
+/// Preview only, like the color mask: the recorder writes the raw camera
+/// frames, and the editor applies the look as a filter and an Adjust set.
+/// Wraps the keyed picture because the editor grades the keyed take, backdrop
+/// included. The second camera's window is left out, as the editor's filters
+/// and Adjust leave out the layer it becomes.
+class _CaptureLookViewfinder extends StatefulWidget {
+  const _CaptureLookViewfinder({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CaptureLookViewfinder> createState() => _CaptureLookViewfinderState();
+}
+
+class _CaptureLookViewfinderState extends State<_CaptureLookViewfinder> {
+  /// Keeps the picture's state, such as a video backdrop's playback, when
+  /// the filter goes on or off around it.
+  final GlobalKey _childKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.select(
+      (VideoRecorderBloc b) => b.state.activeCaptureLook,
+    );
+    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    final matrix = look?.previewMatrix;
+    if (matrix == null) return child;
+    return ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: child);
   }
 }
 

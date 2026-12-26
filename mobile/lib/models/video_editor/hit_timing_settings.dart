@@ -1,5 +1,5 @@
 // ABOUTME: When and for how long the effects that hit (the shockwave, the
-// ABOUTME: subwoofer and the blasts) fire, when they do not follow the beat.
+// ABOUTME: subwoofer, the heartbeat and the blasts) fire, off the beat.
 
 import 'package:equatable/equatable.dart';
 
@@ -48,9 +48,8 @@ class HitTimingSettings extends Equatable {
   static const minDuration = Duration(milliseconds: 200);
   static const maxDuration = Duration(seconds: 3);
 
-  /// The shortest and the longest time between two hits. Two hits are never
-  /// closer than [minInterval], which also keeps the blasts, which flash,
-  /// within three flashes a second on their own.
+  /// The shortest and the longest time between two hits that do not follow
+  /// the beat. On the beat, they hit on every beat instead.
   static const minInterval = Duration(milliseconds: 400);
   static const maxInterval = Duration(seconds: 4);
 

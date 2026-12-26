@@ -101,10 +101,37 @@ void main() {
     now: () => now,
   );
 
+  /// Answers each relay read with what [events] gives for its filters.
+  void relaysAnswer(
+    FutureOr<List<Event>> Function(List<Filter> filters) events,
+  ) =>
+      when(
+        () => nostrClient.queryEventsHedged(
+          any(),
+          isAnswer: any(named: 'isAnswer'),
+        ),
+      ).thenAnswer(
+        (invocation) async => (
+          events: await events(
+            invocation.positionalArguments.first as List<Filter>,
+          ),
+          timedOut: false,
+          noRelays: false,
+        ),
+      );
+
+  /// The filters of each relay read, in order.
+  List<List<Filter>> reads() => verify(
+    () => nostrClient.queryEventsHedged(
+      captureAny(),
+      isAnswer: any(named: 'isAnswer'),
+    ),
+  ).captured.cast<List<Filter>>();
+
   group(PollRepository, () {
     group('fetchPoll', () {
       test('reads the poll and its votes in one request', () async {
-        when(() => nostrClient.queryEvents(any())).thenAnswer(
+        relaysAnswer(
           (_) async => [
             _pollEvent(),
             _vote(_hex(3), '0'),
@@ -120,9 +147,7 @@ void main() {
         expect(snapshot?.poll.id, equals(_pollId));
         expect(snapshot?.results.counts, equals({'0': 1, '1': 1}));
         expect(snapshot?.results.ownVoteId, equals('1'));
-        final filters =
-            verify(() => nostrClient.queryEvents(captureAny())).captured.single
-                as List<Filter>;
+        final filters = reads().single;
         expect(filters, hasLength(3));
         expect(filters.first.ids, equals([_pollId]));
         expect(filters[1].kinds, equals([Poll.voteKind]));
@@ -134,10 +159,7 @@ void main() {
 
       test("finds the viewer's own vote among more votes than one read "
           'takes', () async {
-        when(() => nostrClient.queryEvents(any())).thenAnswer((
-          invocation,
-        ) async {
-          final filters = invocation.positionalArguments.first as List<Filter>;
+        relaysAnswer((filters) async {
           // The capped read misses the viewer's old vote; their own read
           // does not.
           return [
@@ -157,26 +179,20 @@ void main() {
       });
 
       test('reads no own vote for a viewer who is not signed in', () async {
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(), _vote(_hex(3), '0')]);
+        relaysAnswer((_) async => [_pollEvent(), _vote(_hex(3), '0')]);
 
         final snapshot = await repository(
           viewer: null,
         ).fetchPoll(_pollId, authorPubkey: _author);
 
         expect(snapshot?.results.ownVoteId, isNull);
-        final filters =
-            verify(() => nostrClient.queryEvents(captureAny())).captured.single
-                as List<Filter>;
+        final filters = reads().single;
         expect(filters, hasLength(2));
       });
 
       test('finds no poll published by someone else than the video '
           'creator', () async {
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(pubkey: _hex(9))]);
+        relaysAnswer((_) async => [_pollEvent(pubkey: _hex(9))]);
 
         expect(
           await repository().fetchPoll(_pollId, authorPubkey: _author),
@@ -190,9 +206,7 @@ void main() {
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
         // The relays took the vote, and still answer without it.
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(), _vote(_hex(3), '0')]);
+        relaysAnswer((_) async => [_pollEvent(), _vote(_hex(3), '0')]);
         final subject = repository();
         await subject.vote(Poll.fromEvent(_pollEvent())!, '1');
 
@@ -211,7 +225,7 @@ void main() {
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
         // Changed on another device after the vote cast here, stamped 2000.
-        when(() => nostrClient.queryEvents(any())).thenAnswer(
+        relaysAnswer(
           (_) async => [_pollEvent(), _vote(_viewer, '0', createdAt: 3000)],
         );
         final subject = repository();
@@ -230,9 +244,7 @@ void main() {
         when(
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: false));
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent()]);
+        relaysAnswer((_) async => [_pollEvent()]);
         final subject = repository();
         await expectLater(
           subject.vote(Poll.fromEvent(_pollEvent())!, '1'),
@@ -253,9 +265,7 @@ void main() {
         when(
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent()]);
+        relaysAnswer((_) async => [_pollEvent()]);
         final subject = repository();
         // Stamped 2000.
         await subject.vote(Poll.fromEvent(_pollEvent())!, '1');
@@ -277,9 +287,7 @@ void main() {
         when(
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent()]);
+        relaysAnswer((_) async => [_pollEvent()]);
         var current = _viewer;
         final subject = repository(currentPubkey: () => current);
         await subject.vote(Poll.fromEvent(_pollEvent())!, '1');
@@ -304,18 +312,37 @@ void main() {
         when(() => funnelcake.isAvailable).thenReturn(true);
       });
 
-      List<List<Filter>> queried() => verify(
-        () => nostrClient.queryEvents(captureAny()),
-      ).captured.cast<List<Filter>>();
+      test('takes a relay read as answered once it holds the poll', () async {
+        when(() => funnelcake.getPollResults(_pollId)).thenAnswer(
+          (_) async => const PollVoteTally(votes: {'0': 1}, voters: 1),
+        );
+        relaysAnswer((_) => [_pollEvent()]);
+
+        await repository(
+          funnelcakeApiClient: funnelcake,
+        ).fetchPoll(_pollId, authorPubkey: _author);
+
+        // Profiles open with a burst of feed reads on the shared connection,
+        // which a read waiting for every relay could sit behind.
+        final isAnswer =
+            verify(
+                  () => nostrClient.queryEventsHedged(
+                    any(),
+                    isAnswer: captureAny(named: 'isAnswer'),
+                  ),
+                ).captured.single
+                as bool Function(Event);
+        expect(isAnswer(_pollEvent()), isTrue);
+        expect(isAnswer(_vote(_viewer, '1')), isFalse);
+        expect(isAnswer(_pollEvent(pubkey: _hex(9))), isFalse);
+      });
 
       test("takes the count from Funnelcake and only the viewer's own vote "
           'from the relays', () async {
         when(() => funnelcake.getPollResults(_pollId)).thenAnswer(
           (_) async => const PollVoteTally(votes: {'0': 4, '1': 0}, voters: 4),
         );
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(), _vote(_viewer, '0')]);
+        relaysAnswer((_) async => [_pollEvent(), _vote(_viewer, '0')]);
 
         final snapshot = await repository(
           funnelcakeApiClient: funnelcake,
@@ -323,7 +350,7 @@ void main() {
 
         expect(snapshot?.results.counts, equals({'0': 4}));
         expect(snapshot?.results.ownVoteId, equals('0'));
-        final filters = queried().single;
+        final filters = reads().single;
         expect(filters.first.ids, equals([_pollId]));
         expect(filters.last.authors, equals([_viewer]));
         expect(filters.last.e, equals([_pollId]));
@@ -335,9 +362,7 @@ void main() {
         when(() => funnelcake.getPollResults(_pollId)).thenAnswer(
           (_) async => const PollVoteTally(votes: {'0': 4}, voters: 4),
         );
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(), _vote(_viewer, '1')]);
+        relaysAnswer((_) async => [_pollEvent(), _vote(_viewer, '1')]);
 
         final snapshot = await repository(
           funnelcakeApiClient: funnelcake,
@@ -355,9 +380,7 @@ void main() {
         when(
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent()]);
+        relaysAnswer((_) async => [_pollEvent()]);
         final subject = repository(funnelcakeApiClient: funnelcake);
         await subject.vote(Poll.fromEvent(_pollEvent())!, '1');
 
@@ -378,9 +401,7 @@ void main() {
         when(
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent()]);
+        relaysAnswer((_) async => [_pollEvent()]);
         final subject = repository(funnelcakeApiClient: funnelcake);
         await subject.vote(Poll.fromEvent(_pollEvent())!, '1');
 
@@ -403,7 +424,7 @@ void main() {
         ).thenAnswer((_) async => _outcome(accepted: true));
         // The first vote, counted by Funnelcake; the change, stamped 2000,
         // is not returned yet.
-        when(() => nostrClient.queryEvents(any())).thenAnswer(
+        relaysAnswer(
           (_) async => [_pollEvent(), _vote(_viewer, '0', createdAt: 1900)],
         );
         final subject = repository(funnelcakeApiClient: funnelcake);
@@ -428,7 +449,7 @@ void main() {
         ).thenAnswer((_) async => _outcome(accepted: true));
         // The relays return the change, stamped 2000, as well as the vote it
         // replaced; Funnelcake has counted neither change yet.
-        when(() => nostrClient.queryEvents(any())).thenAnswer(
+        relaysAnswer(
           (_) async => [
             _pollEvent(),
             _vote(_viewer, '0', createdAt: 1900),
@@ -452,7 +473,7 @@ void main() {
         when(() => funnelcake.getPollResults(_pollId)).thenAnswer(
           (_) async => const PollVoteTally(votes: {'0': 4}, voters: 4),
         );
-        when(() => nostrClient.queryEvents(any())).thenAnswer(
+        relaysAnswer(
           (_) async => [
             _pollEvent(),
             _vote(_viewer, '0', createdAt: 1900),
@@ -472,9 +493,7 @@ void main() {
         when(() => funnelcake.getPollResults(_pollId)).thenAnswer(
           (_) async => const PollVoteTally(votes: {'1': 2}, voters: 2),
         );
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent()]);
+        relaysAnswer((_) async => [_pollEvent()]);
 
         final snapshot = await repository(
           funnelcakeApiClient: funnelcake,
@@ -483,17 +502,14 @@ void main() {
 
         expect(snapshot?.results.counts, equals({'1': 2}));
         expect(snapshot?.results.ownVoteId, isNull);
-        expect(queried().single, hasLength(1));
+        expect(reads().single, hasLength(1));
       });
 
       test('counts on the device when Funnelcake does not answer', () async {
         when(
           () => funnelcake.getPollResults(_pollId),
         ).thenThrow(const FunnelcakeTimeoutException());
-        when(() => nostrClient.queryEvents(any())).thenAnswer((
-          invocation,
-        ) async {
-          final filters = invocation.positionalArguments.first as List<Filter>;
+        relaysAnswer((filters) async {
           return filters.any(
                 (filter) => filter.limit == PollRepository.maxVotesRead,
               )
@@ -507,7 +523,7 @@ void main() {
 
         expect(snapshot?.results.counts, equals({'0': 1, '1': 1}));
         expect(snapshot?.results.ownVoteId, equals('0'));
-        expect(queried(), hasLength(2));
+        expect(reads(), hasLength(2));
       });
 
       test("keeps the poll and the viewer's vote when the count read comes "
@@ -515,10 +531,7 @@ void main() {
         when(
           () => funnelcake.getPollResults(_pollId),
         ).thenThrow(const FunnelcakeTimeoutException());
-        when(() => nostrClient.queryEvents(any())).thenAnswer((
-          invocation,
-        ) async {
-          final filters = invocation.positionalArguments.first as List<Filter>;
+        relaysAnswer((filters) async {
           return filters.any(
                 (filter) => filter.limit == PollRepository.maxVotesRead,
               )
@@ -540,9 +553,7 @@ void main() {
           when(
             () => funnelcake.getPollResults(_pollId),
           ).thenAnswer((_) => Completer<PollVoteTally>().future);
-          when(
-            () => nostrClient.queryEvents(any()),
-          ).thenAnswer((_) async => [_pollEvent(), _vote(_hex(3), '1')]);
+          relaysAnswer((_) async => [_pollEvent(), _vote(_hex(3), '1')]);
 
           PollSnapshot? snapshot;
           unawaited(
@@ -563,9 +574,7 @@ void main() {
 
       test('counts on the device when Funnelcake is not configured', () async {
         when(() => funnelcake.isAvailable).thenReturn(false);
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(), _vote(_hex(3), '1')]);
+        relaysAnswer((_) async => [_pollEvent(), _vote(_hex(3), '1')]);
 
         final snapshot = await repository(
           funnelcakeApiClient: funnelcake,
@@ -580,9 +589,7 @@ void main() {
         when(() => funnelcake.getPollResults(_pollId)).thenAnswer(
           (_) async => const PollVoteTally(votes: {'0': 1}, voters: 1),
         );
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [_pollEvent(pubkey: _hex(9))]);
+        relaysAnswer((_) async => [_pollEvent(pubkey: _hex(9))]);
 
         expect(
           await repository(
@@ -633,9 +640,7 @@ void main() {
           when(
             () => nostrClient.publishEventAwaitOk(any()),
           ).thenAnswer((_) async => _outcome(accepted: true));
-          when(
-            () => nostrClient.queryEvents(any()),
-          ).thenAnswer((_) async => [_pollEvent(), _vote(_viewer, '1')]);
+          relaysAnswer((_) async => [_pollEvent(), _vote(_viewer, '1')]);
           final subject = repository();
           final poll = (await subject.fetchPoll(
             _pollId,
@@ -654,7 +659,7 @@ void main() {
         when(
           () => nostrClient.publishEventAwaitOk(any()),
         ).thenAnswer((_) async => _outcome(accepted: true));
-        when(() => nostrClient.queryEvents(any())).thenAnswer(
+        relaysAnswer(
           (_) async => [
             _pollEvent(),
             _vote(_viewer, '1'),

@@ -363,18 +363,19 @@ void main() {
         );
       });
 
-      testWidgets('/explore/:index opens the default tab', (tester) async {
+      testWidgets('/explore/:index redirects to the Explore grid', (
+        tester,
+      ) async {
         await captureContext(tester);
 
+        final redirect = routeAt('/explore/:index').redirect;
+        expect(redirect, isNotNull);
         expect(
-          screenAt(
-            '/explore/:index',
-            '/explore/2',
-            pathParameters: {'index': '2'},
+          await redirect!(
+            context,
+            _FakeGoRouterState('/explore/2', pathParameters: {'index': '2'}),
           ),
-          isA<ExploreScreen>()
-              .having((s) => s.initialTabName, 'initialTabName', isNull)
-              .having((s) => s.initialTabSlug, 'initialTabSlug', isNull),
+          equals(ExploreScreen.path),
         );
       });
 

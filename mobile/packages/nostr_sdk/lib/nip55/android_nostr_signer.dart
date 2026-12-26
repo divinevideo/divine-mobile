@@ -56,13 +56,19 @@ class AndroidNostrSigner implements NostrSigner {
     return key;
   }
 
-  AndroidNostrSigner({String? pubkey, String? package}) {
+  AndroidNostrSigner({
+    String? pubkey,
+    String? package,
+    List<int> extraSignEventKinds = const <int>[],
+  }) : _extraSignEventKinds = List<int>.unmodifiable(extraSignEventKinds) {
     _pubkey = pubkey;
     _package = package;
     if (pubkey != null) {
       _npub = Nip19.encodePubKey(pubkey);
     }
   }
+
+  final List<int> _extraSignEventKinds;
 
   final _lock = Lock(reentrant: true);
 
@@ -198,6 +204,9 @@ class AndroidNostrSigner implements NostrSigner {
     List<Map<String, dynamic>> permissions = [];
     permissions.add({'type': 'sign_event', 'kind': 22242});
     permissions.add({'type': 'sign_event', 'kind': 27235});
+    for (final kind in _extraSignEventKinds) {
+      permissions.add({'type': 'sign_event', 'kind': kind});
+    }
     permissions.add({'type': 'nip04_encrypt'});
     permissions.add({'type': 'nip44_encrypt'});
     permissions.add({'type': 'nip04_decrypt'});

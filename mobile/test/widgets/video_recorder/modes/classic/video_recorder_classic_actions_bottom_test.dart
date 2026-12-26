@@ -11,6 +11,7 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_actions_bottom.dart';
@@ -23,10 +24,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group(VideoRecorderClassicActionsBottom, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
     late _MockVideoRecorderBloc recorderBloc;
 
     setUp(() {
       recorderBloc = _MockVideoRecorderBloc();
+      when(() => recorderBloc.isClosed).thenReturn(false);
       when(() => recorderBloc.state).thenReturn(
         const VideoRecorderBlocState(
           isCameraInitialized: true,
@@ -39,7 +42,7 @@ void main() {
       VideoRecorderState recordingState = VideoRecorderState.idle,
       bool isStartingRecording = false,
       bool isStoppingRecording = false,
-      bool showLastClipOverlay = false,
+      GhostFrameMode ghostFrameMode = GhostFrameMode.off,
       bool showGridLines = false,
       bool isFrontCamera = false,
       bool canSwitchCamera = true,
@@ -53,7 +56,7 @@ void main() {
           isStoppingRecording: isStoppingRecording,
           isCameraInitialized: true,
           canRecord: true,
-          showLastClipOverlay: showLastClipOverlay,
+          ghostFrameMode: ghostFrameMode,
           showGridLines: showGridLines,
           isFrontCamera: isFrontCamera,
           canSwitchCamera: canSwitchCamera,
@@ -135,8 +138,6 @@ void main() {
     });
 
     group('semantics', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
       testWidgets('announces which camera is active', (tester) async {
         final handle = tester.ensureSemantics();
         await tester.pumpWidget(buildWidget(isFrontCamera: true));
@@ -179,7 +180,10 @@ void main() {
         tester,
       ) async {
         await tester.pumpWidget(
-          buildWidget(showGridLines: true, showLastClipOverlay: true),
+          buildWidget(
+            showGridLines: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -225,9 +229,10 @@ void main() {
         await tester.pumpAndSettle();
 
         final node = tester.getSemantics(
-          find.bySemanticsLabel(l10n.videoRecorderToggleGhostFrameLabel),
+          find.bySemanticsLabel(l10n.videoRecorderRailGhostFrameLabel),
         );
         expect(node.flagsCollection.isToggled, Tristate.isFalse);
+        expect(node.value, l10n.videoRecorderGhostFrameOff);
 
         handle.dispose();
       });
@@ -297,11 +302,7 @@ void main() {
         verifyNever(
           () => recorderBloc.add(const VideoRecorderGridLinesToggled()),
         );
-        verifyNever(
-          () => recorderBloc.add(
-            const VideoRecorderShowLastClipOverlayToggled(),
-          ),
-        );
+        expect(find.text(l10n.videoRecorderGhostFrameLoopStart), findsNothing);
         expect(find.byType(SnackBar), findsNothing);
       });
 
@@ -352,8 +353,9 @@ void main() {
         );
       });
 
-      // The slash on the icon shows the new state, so no snackbar repeats it.
-      testWidgets('toggles the ghost frame without a snackbar', (tester) async {
+      testWidgets('opens the ghost menu and sets the frame picked', (
+        tester,
+      ) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
@@ -362,11 +364,14 @@ void main() {
             (w) => w is DivineIconButton && w.icon == DivineIconName.ghost,
           ),
         );
-        await tester.pump();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoRecorderGhostFrameLastTake));
+        await tester.pumpAndSettle();
 
         verify(
           () => recorderBloc.add(
-            const VideoRecorderShowLastClipOverlayToggled(),
+            const VideoRecorderGhostFrameModeSet(GhostFrameMode.lastTake),
           ),
         ).called(1);
         expect(find.byType(SnackBar), findsNothing);

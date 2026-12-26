@@ -48,8 +48,8 @@ class NewMessageSheet extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The signed-in user, excluded from the candidate list — Divine does not
-  /// support a self-addressed conversation (#8351).
+  /// The signed-in user, who can be picked for a note to self but is never
+  /// added to a group.
   final String currentUserPubkey;
 
   /// Whether the sheet offers the "New group" row, and with it the mode that
@@ -835,10 +835,14 @@ class _CandidateRow extends StatelessWidget {
       ),
     );
 
+    final isViewer = context.read<NewMessageSearchBloc>().isViewer(
+      profile.pubkey,
+    );
     if (!isGroupMode) {
       return _UserTile(
         profile: profile,
         signals: signals,
+        isViewer: isViewer,
         onTap: () {
           if (context.mounted &&
               !context.read<NewMessageSearchBloc>().isClosed) {
@@ -851,9 +855,11 @@ class _CandidateRow extends StatelessWidget {
     return _UserTile(
       profile: profile,
       signals: signals,
+      isViewer: isViewer,
       isSelected: isSelected,
       // A full group takes nobody new, but whoever is in it can still leave.
-      onTap: isGroupFull && !isSelected
+      // The viewer is in every group they start, so they are never added.
+      onTap: isViewer || (isGroupFull && !isSelected)
           ? null
           : () {
               if (!context.mounted) return;
@@ -877,12 +883,17 @@ class _UserTile extends ConsumerWidget {
   const _UserTile({
     required this.profile,
     required this.onTap,
+    required this.isViewer,
     this.isSelected,
     this.signals,
   });
 
   final UserProfile profile;
   final UserRankingSignals? signals;
+
+  /// Whether this row is the viewer, picked for a note to self. It is named
+  /// "Me", as that conversation is.
+  final bool isViewer;
 
   /// What a tap does. Null makes the row inert and dims it.
   final VoidCallback? onTap;
@@ -903,6 +914,7 @@ class _UserTile extends ConsumerWidget {
       isVanished: isVanished,
       moderation: moderation,
       profile: profile,
+      displayNameOverride: isViewer ? dmPeerLabels(context).noteToSelf : null,
     );
     final avatar = dmPeerAvatar(
       isVanished: isVanished,

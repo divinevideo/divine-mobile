@@ -1,6 +1,5 @@
 import 'package:challenge_protocol/challenge_protocol.dart' as protocol;
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/features/challenges/challenge_deadline.dart';
 import 'package:openvine/features/challenges/challenge_participation_cubit.dart';
@@ -9,6 +8,7 @@ import 'package:openvine/features/challenges/challenge_view.dart'
     show challengeLifecycleText;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 
 /// Lists-style presentation of verified known-coordinate challenge state.
@@ -372,7 +372,7 @@ class _ChallengeDetailViewState extends State<ChallengeDetailView> {
                       ),
                     );
                   }
-                  return SliverMasonryGrid.count(
+                  return SafeSliverMasonryGrid.count(
                     crossAxisCount: columns,
                     mainAxisSpacing: 4,
                     crossAxisSpacing: 4,

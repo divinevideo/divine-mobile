@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,7 +53,6 @@ void main() {
       (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
     );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
-    when(() => videoEventService.popularNowVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate rendering.
     // ignore: invalid_use_of_protected_member
@@ -71,7 +71,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.path),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               classicVinesAvailableProvider.overrideWith((ref) async => false),
               forYouAvailableProvider.overrideWithValue(false),
               curatedListsStateProvider.overrideWith(
@@ -106,7 +105,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.path),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               classicVinesAvailableProvider.overrideWith((ref) async => false),
               forYouAvailableProvider.overrideWithValue(false),
               curatedListsStateProvider.overrideWith(
@@ -143,7 +141,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.path),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
             exploreTabNameProvider.overrideWith((ref) => explorePopularTabName),
             classicVinesAvailableProvider.overrideWith((ref) async => false),
             forYouAvailableProvider.overrideWithValue(false),
@@ -162,8 +159,13 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-      expect(tabBar.controller?.index, 1);
+      final tabBarFinder = find.byType(TabBar);
+      final selectedIndex = tester
+          .widget<TabBar>(tabBarFinder)
+          .controller!
+          .index;
+      final tabs = tester.element(tabBarFinder).read<ExploreTabsCubit>().state;
+      expect(tabs.nameForIndex(selectedIndex), explorePopularTabName);
     });
   });
 

@@ -85,6 +85,36 @@ void main() {
       });
     });
 
+    group('legacyPublicDescriptionSource', () {
+      const body = 'Curated video list: My videos';
+      const empty = ['description', ''];
+      const missingValue = ['description'];
+      const tagged = ['description', 'Owner text', 'extra'];
+      for (final (tags, source, description) in [
+        ([missingValue], body, null),
+        ([tagged, empty, missingValue], '', null),
+        ([empty, tagged, missingValue], 'Owner text', 'Owner text'),
+      ]) {
+        test('uses the last description value in $tags', () {
+          final event = _makeEvent(
+            tags: [
+              ['d', 'my-list'],
+              ...tags,
+            ],
+            content: body,
+          );
+          expect(
+            CuratedListConverter.legacyPublicDescriptionSource(event),
+            source,
+          );
+          expect(
+            CuratedListConverter.fromEvent(event)!.description,
+            description,
+          );
+        });
+      }
+    });
+
     group('fromEvent', () {
       test('returns null when d-tag is missing', () {
         final event = _makeEvent(
@@ -183,6 +213,109 @@ void main() {
 
         expect(list.description, equals('Fallback description'));
       });
+
+      test('reads no description from empty content', () {
+        final event = _makeEvent(
+          tags: [
+            ['d', 'my-list'],
+            ['title', 'Test'],
+          ],
+        );
+
+        final list = CuratedListConverter.fromEvent(event)!;
+
+        expect(list.description, isNull);
+      });
+
+      test('reads no description from an empty description tag', () {
+        final event = _makeEvent(
+          tags: [
+            ['d', 'my-list'],
+            ['title', 'Test'],
+            ['description', ''],
+          ],
+          content: 'Fallback description',
+        );
+
+        final list = CuratedListConverter.fromEvent(event)!;
+
+        expect(list.description, isNull);
+      });
+
+      test('reads no description from the filler older versions wrote', () {
+        final event = _makeEvent(
+          tags: [
+            ['d', 'my-list'],
+            ['title', 'Test'],
+          ],
+          content: 'Curated video list: Test',
+        );
+
+        final list = CuratedListConverter.fromEvent(event)!;
+
+        expect(list.description, isNull);
+      });
+
+      test(
+        'preserves an explicit description tag even with a different body',
+        () {
+          final event = _makeEvent(
+            tags: [
+              ['d', 'my-list'],
+              ['title', 'New name'],
+              ['description', 'Curated video list: Old name'],
+            ],
+            content: 'Fallback description',
+          );
+
+          final list = CuratedListConverter.fromEvent(event)!;
+
+          expect(list.name, equals('New name'));
+          expect(list.description, 'Curated video list: Old name');
+        },
+      );
+
+      test('preserves a public description tag with empty content', () {
+        const tag = ['description', 'Curated video list: short films'];
+        final list = CuratedListConverter.fromEvent(
+          _makeEvent(
+            tags: [
+              ['d', 'films'],
+              tag,
+            ],
+          ),
+        )!;
+        expect(CuratedListConverter.toEventTags(list), contains(equals(tag)));
+      });
+
+      for (final isPublic in [false, true]) {
+        test('keeps an explicit description through signing metadata and '
+            'reload (public: $isPublic)', () {
+          const text = 'Curated video list: short films from our trip';
+          final now = DateTime.utc(2026);
+          final list = CuratedList(
+            id: 'trip',
+            name: 'Trip',
+            isPublic: isPublic,
+            description: text,
+            videoEventIds: const [],
+            createdAt: now,
+            updatedAt: now,
+          );
+          final cached = CuratedList.fromJson(list.toJson());
+          final tags = isPublic
+              ? CuratedListConverter.toEventTags(cached)
+              : CuratedListConverter.toPrivateMetadataTags(cached);
+          expect(tags, contains(equals(['description', text])));
+          final event = _makeEvent(
+            tags: tags,
+            content: isPublic ? cached.description! : _sealedPayload,
+          );
+          final restored = CuratedListConverter.fromEvent(event)!;
+          expect(restored.isPublic, isPublic);
+          expect(restored.description, text);
+        });
+      }
 
       test('does not expose sealed content as name or description', () {
         final event = _makeEvent(
@@ -656,6 +789,45 @@ void main() {
 
         expect(tags, contains(equals(['d', 'my-list'])));
         expect(tags.any((tag) => tag.first == 'thumbnail'), isFalse);
+      });
+
+      test("metadata tags omit a chosen cover's image but keep an ordinary "
+          "list's", () {
+        const image = 'https://media.example/cover.jpg';
+        final owner = 'a' * 64;
+        final ordinary = listWith(
+          const ['abc123'],
+        ).copyWith(pubkey: owner, imageUrl: image);
+        final episode = '34236:$owner:clip';
+        final series = ordinary.copyWith(
+          videoEventIds: [episode],
+          thumbnailEventId: episode,
+          preservedPrivateTags: const [
+            ['series', 'true'],
+          ],
+        );
+
+        expect(series.hasChosenCover, isTrue);
+        expect(
+          CuratedListConverter.toPrivateMetadataTags(series),
+          isNot(contains(equals(['image', image]))),
+        );
+        expect(
+          CuratedListConverter.toPublicMetadataTags(series),
+          isNot(contains(equals(['image', image]))),
+        );
+        expect(
+          CuratedListConverter.toPublicMetadataTags(series),
+          contains(equals(['thumbnail', episode])),
+        );
+        expect(
+          CuratedListConverter.toPublicMetadataTags(ordinary),
+          contains(equals(['image', image])),
+        );
+        expect(
+          CuratedListConverter.toPrivateMetadataTags(ordinary),
+          contains(equals(['image', image])),
+        );
       });
 
       test('only exact NIP-44 envelopes are classified as sealed', () {

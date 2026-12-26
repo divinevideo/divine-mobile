@@ -1,5 +1,5 @@
-// ABOUTME: Draws a social sticker: a mention, crew, hashtag, link or list pill,
-// ABOUTME: a moving sound credit, a countdown, a reply, a poll or a question.
+// ABOUTME: Draws a social sticker: a mention, crew, hashtag, link, list or
+// ABOUTME: challenge pill, a sound credit, a countdown, a reply, a poll and more.
 
 import 'dart:async';
 
@@ -82,6 +82,7 @@ class SocialStickerView extends StatelessWidget {
     SocialStickerKind.hashtag => '#${data.hashtag ?? ''}',
     SocialStickerKind.link => data.linkTitle ?? data.linkDomain ?? '',
     SocialStickerKind.playlist => data.playlistTitle ?? '',
+    SocialStickerKind.challenge => data.challengeTitle ?? '',
     SocialStickerKind.soundCredit => [
       data.soundTitle,
       data.soundArtist,
@@ -159,16 +160,20 @@ class SocialStickerView extends StatelessWidget {
               data: data,
               overFrames: overFrames,
             ),
-            SocialStickerKind.link || SocialStickerKind.playlist => StickerPill(
+            SocialStickerKind.link ||
+            SocialStickerKind.playlist ||
+            SocialStickerKind.challenge => StickerPill(
               palette: palette,
               child: Row(
                 mainAxisSize: .min,
                 spacing: 14,
                 children: [
                   SocialStickerMarkView(
-                    mark: data.kind == SocialStickerKind.link
-                        ? SocialStickerMark.link
-                        : SocialStickerMark.playlist,
+                    mark: switch (data.kind) {
+                      SocialStickerKind.link => SocialStickerMark.link,
+                      SocialStickerKind.playlist => SocialStickerMark.playlist,
+                      _ => SocialStickerMark.challenge,
+                    },
                     size: _markSize,
                     ink: palette.ink,
                     shadows: palette.shadows,
@@ -293,8 +298,8 @@ class _PillPainter extends CustomPainter {
 /// The widest a sticker's line of text gets before it ends in an ellipsis.
 const double _maxTextWidth = 720;
 
-/// The side of the mark beside a link's or a list's text, the height of its
-/// letters.
+/// The side of the mark beside a link's, a list's or a challenge's text, the
+/// height of its letters.
 const double _markSize = 48;
 
 /// How wide a countdown's date or time left is laid out, whatever it says,
@@ -771,7 +776,12 @@ class _SoundCreditState extends State<_SoundCredit> {
       _timelineMap = timelineMap;
       if (!identical(energies, _levelsFrom)) {
         _levelsFrom = energies;
-        _levels = energies == null ? null : soundCreditLevels(energies);
+        _levels = energies == null
+            ? null
+            : soundCreditLevels(
+                energies,
+                loudestWithin: state?.loudestWithin,
+              );
       }
     });
   }

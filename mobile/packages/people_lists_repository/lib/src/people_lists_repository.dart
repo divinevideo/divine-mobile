@@ -18,13 +18,15 @@ abstract interface class PeopleListsRepository {
   /// Emits the current people lists owned by [ownerPubkey], then re-emits on
   /// every subsequent cache mutation for that owner.
   ///
-  /// Excludes reserved and application-managed machinery lists.
+  /// Excludes reserved and application-managed machinery lists, and lists
+  /// whose NIP-40 expiration has passed.
   Stream<List<UserList>> watchLists({required String ownerPubkey});
 
   /// Reads the current people lists owned by [ownerPubkey] from the cache.
   ///
-  /// Excludes reserved and application-managed machinery lists. Ordinary
-  /// mutations of those protected identifiers return a failed publish result.
+  /// Excludes reserved and application-managed machinery lists, and lists
+  /// whose NIP-40 expiration has passed. Ordinary mutations of any of them
+  /// return a failed publish result.
   Future<List<UserList>> readLists({required String ownerPubkey});
 
   /// Queries relays for kind `30000` events authored by [ownerPubkey] and
@@ -50,7 +52,9 @@ abstract interface class PeopleListsRepository {
   });
 
   /// Updates the public title and description, preserving membership and all
-  /// other source tags/content. An empty [description] removes that tag.
+  /// other source tags/content except a `client` tag, which the signing path
+  /// re-adds per the attribution setting. An empty [description] removes that
+  /// tag.
   Future<PeopleListPublishResult> updateList({
     required String ownerPubkey,
     required String listId,
@@ -59,7 +63,7 @@ abstract interface class PeopleListsRepository {
   });
 
   /// Updates the list's name and optional description while preserving all
-  /// other source tags, their positions, and opaque content.
+  /// other source tags except `client`, their positions, and opaque content.
   ///
   /// An absent or blank [description] removes that tag. Writes share the
   /// owner's acknowledged mutation queue with [updateList] and membership
@@ -148,24 +152,45 @@ abstract interface class PeopleListsRepository {
     String? viewerPubkey,
   });
 
-  /// Discovers public kind `30000` people lists, FunnelCake's list index
-  /// first, at most [limit] of them from the index.
+  /// Discovers one page of public kind `30000` people lists, FunnelCake's
+  /// list index first, at most [limit] of them from the index. [cursor] is the
+  /// [PeopleListDiscoveryPage.nextCursor] of the page before; without it, the
+  /// first page.
   ///
-  /// The index's lists come in its order, most recently updated first, each
-  /// holding a preview of at most five members, with
+  /// The index's lists come in its order, most recently updated first today,
+  /// each holding a preview of at most five members, with
   /// [PeopleListSearchResult.memberCount] counting them all; the index keeps
-  /// only lists whose owner has posted a video. When it is unconfigured,
-  /// fails or does not answer in time, the discovery relays stand in, with
-  /// the same relay query, decoding, filtering, author check, and
-  /// addressable-coordinate dedup as [searchPublicLists], without the text
-  /// match, newest first by `updatedAt`.
+  /// only lists whose owner has posted a video. For the first page only, when
+  /// it is unconfigured, fails or does not answer in time, the discovery
+  /// relays stand in, with the same relay query, decoding, filtering, author
+  /// check, and addressable-coordinate dedup as [searchPublicLists], without
+  /// the text match, newest first by `updatedAt`, and with no next page.
+  /// [relayLimit] sets the relay event window independently of the index page
+  /// size and defaults to [limit].
   ///
   /// Lists authored by [excludeAuthor] are dropped, so a discovery surface
-  /// can keep the viewer's own lists on their profile instead. Returns an
-  /// empty list when no list survives the filters.
-  Future<List<PeopleListSearchResult>> discoverPublicLists({
+  /// can keep the viewer's own lists on their profile instead. A page can
+  /// therefore hold fewer than [limit] lists, or none, and still have a next
+  /// page.
+  ///
+  /// With [onlyMadeInDivine], only lists whose latest revision names Divine
+  /// in its `client` tag (NIP-89) are kept: the index is asked for them, on
+  /// every page, and the relays' lists are checked with the same rule
+  /// (`Nip89ClientTag.namesDivine`). When the relays stand in and hold no
+  /// list made in Divine, before the author check, throws
+  /// `PublicPeopleListReadUnavailableException` rather than answer "none":
+  /// Divine's relay may just have missed the deadline. Without it, lists from
+  /// every app come back.
+  ///
+  /// For a page after the first, throws
+  /// `PublicPeopleListReadUnavailableException` when the index is not
+  /// configured, and rethrows the index's read failure.
+  Future<PeopleListDiscoveryPage> discoverPublicLists({
     int limit = 50,
+    int? relayLimit,
+    String? cursor,
     String? excludeAuthor,
+    bool onlyMadeInDivine = false,
   });
 
   /// Fetches one public kind `30000` list addressed by author + `d` tag.

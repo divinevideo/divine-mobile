@@ -214,6 +214,44 @@ void main() {
       });
     });
 
+    group('Nostr sign-in', () {
+      testWidgets(
+        'opens the Nostr presentation on the existing sign-in route',
+        (
+          tester,
+        ) async {
+          await captureContext(tester);
+          final location = const LoginOptionsRouteData.nostr().location;
+          expect(location, '${RoutePaths.welcomeLoginOptions}?method=nostr');
+          final screen = build('login-options', location) as LoginOptionsScreen;
+          expect(screen.nostrOnly, isTrue);
+          expect(
+            authenticatedRedirectsFromAuthEntry(
+              location,
+              hasExpiredOAuthSession: false,
+              isAnonymous: true,
+            ),
+            isTrue,
+          );
+        },
+      );
+
+      testWidgets('keeps the full form for account recovery', (tester) async {
+        await captureContext(tester);
+        for (final query in [
+          'recovery=true',
+          'email=person%40example.com',
+          'error=Recover%20your%20account',
+        ]) {
+          final screen = build(
+            'login-options',
+            '${RoutePaths.welcomeLoginOptions}?method=nostr&$query',
+          ) as LoginOptionsScreen;
+          expect(screen.nostrOnly, isFalse, reason: query);
+        }
+      });
+    });
+
     group('locations', () {
       test('every route keeps its literal path', () {
         expect(const WelcomeRouteData().location, equals('/welcome'));
@@ -302,6 +340,12 @@ void main() {
             ),
           ),
         );
+      });
+
+      test('recovery location carries intent without an email', () {
+        final location = const LoginOptionsRouteData(recovery: 'true').location;
+        expect(location, '/welcome/login-options?recovery=true');
+        expect(Uri.parse(location).queryParameters, isNot(contains('email')));
       });
 
       test('an empty sign-in email still passes the anonymous gate', () {
@@ -395,11 +439,18 @@ void main() {
         );
       });
 
-      test('verify email matches the restore location for an email', () {
-        for (final email in ['u@x.com', 'a+b@x.com', 'a b@x.com']) {
+      test('verify email carries the same immutable identity as the restore helper', () {
+        for (final email in [
+          'record-one',
+          'record_two',
+          'record+with spaces',
+        ]) {
           expect(
-            EmailVerificationRouteData(email: email, restored: 'true').location,
-            equals(pendingEmailVerificationLocation(email: email)),
+            EmailVerificationRouteData(
+              attempt: email,
+              restored: 'true',
+            ).location,
+            equals(pendingEmailVerificationLocation(attemptId: email)),
             reason: email,
           );
         }
@@ -492,6 +543,36 @@ void main() {
                 'person@example.com',
               )
               .having((s) => s.initialError, 'initialError', 'Nope'),
+        );
+      });
+
+      testWidgets('recovery marker does not reconstruct an email prefill', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        final screen = build(
+          'login-options',
+          '/welcome/login-options?recovery=true',
+        );
+        expect(
+          screen,
+          isA<LoginOptionsScreen>()
+              .having((s) => s.initialEmail, 'initialEmail', isNull)
+              .having((s) => s.initialError, 'initialError', isNull),
+        );
+      });
+
+      testWidgets('sign in tolerates an unrecognized recovery marker', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        expect(
+          build('login-options', '/welcome/login-options?recovery=1'),
+          isA<LoginOptionsScreen>().having(
+            (s) => s.initialEmail,
+            'initialEmail',
+            isNull,
+          ),
         );
       });
 

@@ -1,7 +1,8 @@
 // ABOUTME: Regression coverage for #8271 — a NIP-17 rumor the signed-in user
 // ABOUTME: authored is stored in the room its pubkey + p tags name, even on an
 // ABOUTME: install that holds no conversation row for that room yet, and a
-// ABOUTME: reaction that arrived before it follows it there.
+// ABOUTME: reaction that arrived before it follows it there. A rumor naming
+// ABOUTME: nobody but its author is kept as a note to self.
 
 import 'dart:async';
 import 'dart:convert';
@@ -295,25 +296,63 @@ void main() {
         await expectOnlyTheRoomHolding([own.id, fromAlice.id]);
       });
 
-      test('is discarded when its p tag only respells its sender', () async {
-        // Upper-case hex is the same key, so this is a room of one: a
-        // self-addressed conversation, which Divine does not keep (#8351).
-        final rumor = roomMessage(
-          author: _owner,
-          pTags: [_owner.toUpperCase()],
-        );
+      group('as a note to self', () {
+        // Keyed the way the sending device keys it, so the copy another
+        // device receives joins the same thread.
+        final noteToSelfId = DmRepository.computeConversationId([
+          _owner,
+          _owner,
+        ]);
 
-        final wrap = await deliver(rumor, authorSecret: _ownerSecret);
+        Future<void> expectNoteToSelfHolding(String messageId) async {
+          final stored = await conversations();
+          expect(
+            stored.map((conversation) => conversation.id),
+            equals([noteToSelfId]),
+          );
+          expect(stored.single.isGroup, isFalse);
+          expect(
+            jsonDecode(stored.single.participantPubkeys),
+            equals([_owner, _owner]),
+          );
+          expect(await messageIdsIn(noteToSelfId), equals([messageId]));
+        }
 
-        expect(await conversations(), isEmpty);
-        expect(
-          await processedDao.hasGiftWrapForOwner(
-            giftWrapId: wrap.id,
-            ownerPubkey: _owner,
-          ),
-          isTrue,
-        );
+        test('is stored when its only p tag is its sender', () async {
+          final rumor = roomMessage(author: _owner, pTags: [_owner]);
+
+          await deliver(rumor, authorSecret: _ownerSecret);
+
+          await expectNoteToSelfHolding(rumor.id);
+        });
+
+        test('is stored when its p tag only respells its sender', () async {
+          // Upper-case hex is the same key, not a second participant.
+          final rumor = roomMessage(
+            author: _owner,
+            pTags: [_owner.toUpperCase()],
+          );
+
+          await deliver(rumor, authorSecret: _ownerSecret);
+
+          await expectNoteToSelfHolding(rumor.id);
+        });
       });
+    });
+
+    test('a rumor from a peer naming only themselves is discarded', () async {
+      final rumor = roomMessage(author: _alice, pTags: [_alice]);
+
+      final wrap = await deliver(rumor, authorSecret: _aliceSecret);
+
+      expect(await conversations(), isEmpty);
+      expect(
+        await processedDao.hasGiftWrapForOwner(
+          giftWrapId: wrap.id,
+          ownerPubkey: _owner,
+        ),
+        isTrue,
+      );
     });
 
     group('authored by the signed-in user, after a reaction to it', () {

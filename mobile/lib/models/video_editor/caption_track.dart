@@ -4,6 +4,7 @@
 
 import 'package:caption_generator/caption_generator.dart';
 import 'package:equatable/equatable.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/services/subtitle_service.dart';
 
@@ -88,6 +89,17 @@ class CaptionCue extends Equatable {
   /// How long the cue is visible.
   Duration get duration => end - start;
 
+  /// Whether the cue is on screen at [time].
+  bool isShownAt(Duration time) => time >= start && time < end;
+
+  /// A moment at which the cue can be seen: just after its start, past the
+  /// animation it comes in with.
+  Duration get previewTime {
+    const leadIn = Duration(milliseconds: 300);
+    final half = duration ~/ 2;
+    return start + (half < leadIn ? half : leadIn);
+  }
+
   /// The words of [text] with their timings: [words] while they match the
   /// text, otherwise the text spread over the cue by word length.
   List<CaptionSegment> get wordTimings {
@@ -160,6 +172,73 @@ class CaptionCue extends Equatable {
           : words,
     );
   }
+
+  static const Duration _minDuration =
+      VideoEditorConstants.minCaptionCueDuration;
+
+  /// Whether [splitBefore] can cut this cue: it has a word for each half and
+  /// lasts long enough for two cues.
+  bool get canSplit =>
+      splitCaptionWords(text).length > 1 && duration >= _minDuration * 2;
+
+  /// This cue cut in two where word number [wordIndex] is spoken: this cue up
+  /// to that word, and a cue with the id [secondId] from it on. Each half
+  /// keeps the recognized timings of its words.
+  ///
+  /// [wordIndex] must leave a word in both halves, and the cue must
+  /// [canSplit].
+  (CaptionCue, CaptionCue) splitBefore(
+    int wordIndex, {
+    required String secondId,
+  }) {
+    final spans = _wordPattern.allMatches(text).toList();
+    assert(canSplit, 'A cue needs two words and time for two cues.');
+    assert(
+      wordIndex > 0 && wordIndex < spans.length,
+      'The split must leave a word in both halves.',
+    );
+    final timings = wordTimings;
+    final hasTimings = identical(timings, words);
+    var cut = timings[wordIndex].start;
+    if (cut < start + _minDuration) cut = start + _minDuration;
+    if (cut > end - _minDuration) cut = end - _minDuration;
+    final offset = spans[wordIndex].start;
+    return (
+      copyWith(
+        text: text.substring(0, offset).trimRight(),
+        end: cut,
+        words: hasTimings ? timings.sublist(0, wordIndex) : const [],
+      ),
+      CaptionCue(
+        id: secondId,
+        text: text.substring(offset),
+        start: cut,
+        end: end,
+        words: hasTimings ? timings.sublist(wordIndex) : const [],
+      ),
+    );
+  }
+
+  /// This cue and [next] as one, shown from where the first of them starts to
+  /// where the last of them ends. The text reads in the order they are shown,
+  /// which a caption moved past its neighbour changes. Recognized word timings
+  /// of either survive.
+  CaptionCue mergedWith(CaptionCue next) {
+    final (first, second) = next.start < start ? (next, this) : (this, next);
+    return copyWith(
+      text: [
+        for (final part in [first.text.trim(), second.text.trim()])
+          if (part.isNotEmpty) part,
+      ].join(' '),
+      start: first.start,
+      end: next.end > end ? next.end : end,
+      words: words.isEmpty && next.words.isEmpty
+          ? const []
+          : [...first.wordTimings, ...second.wordTimings],
+    );
+  }
+
+  static final _wordPattern = RegExp(r'\S+');
 
   /// This cue as a [SubtitleCue] for the VTT pipeline.
   SubtitleCue toSubtitleCue() => SubtitleCue(
@@ -261,6 +340,27 @@ class CaptionTrack extends Equatable {
     if (customStyle != null) 'customStyle': customStyle!.toJson(),
     'cues': [for (final cue in cues) cue.toJson()],
   };
+
+  /// Clips cues to [start]–[end] and puts them on that window's local clock.
+  ///
+  /// As with [CaptionCue.withTiming], text stays intact across a cut. Word
+  /// timings keep their speech positions, including words before the window.
+  CaptionTrack inWindow(Duration start, Duration end) => copyWith(
+    cues: [
+      for (final cue in cues)
+        if (cue.end > start && cue.start < end)
+          cue
+              .withTiming(
+                start: cue.start < start ? start : cue.start,
+                end: cue.end > end ? end : cue.end,
+              )
+              .withTiming(
+                start: (cue.start < start ? start : cue.start) - start,
+                end: (cue.end > end ? end : cue.end) - start,
+                moved: true,
+              ),
+    ],
+  );
 
   /// Copy with the given fields replaced. Pass [clearCustomStyle] to drop a
   /// custom style (selecting a built-in preset again).

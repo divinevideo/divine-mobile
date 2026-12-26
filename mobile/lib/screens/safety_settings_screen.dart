@@ -14,10 +14,14 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/dead_image_hosts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Page: bridges the moderation services and repositories into
@@ -85,8 +89,27 @@ class SafetySettingsScreen extends ConsumerWidget {
         );
         return cubit;
       },
-      child: const SafetySettingsView(),
+      child: const _AgeVerificationRefresher(child: SafetySettingsView()),
     );
+  }
+}
+
+/// Keeps the age-verification toggle current while the screen is open.
+///
+/// Sits above the list, so the toggle stays current while scrolled away.
+class _AgeVerificationRefresher extends ConsumerWidget {
+  const _AgeVerificationRefresher({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void refresh(Object? _, Object? _) =>
+        context.read<SafetySettingsCubit>().refreshAgeVerification();
+    ref
+      ..listen(protectedMinorClearanceProvider, refresh)
+      ..listen(adultContentVerificationVersionProvider, refresh);
+    return child;
   }
 }
 
@@ -103,35 +126,42 @@ class SafetySettingsView extends StatelessWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: BlocBuilder<SafetySettingsCubit, SafetySettingsState>(
-            builder: (context, state) {
-              if (state.status == SafetySettingsStatus.loading) {
-                return const Center(child: BrandedLoadingIndicator(size: 60));
-              }
-              return ListView(
-                children: [
-                  DivineSectionHeader(
-                    context.l10n.safetySettingsAgeVerification,
-                  ),
-                  const _AgeVerificationTile(),
-                  const SizedBox(height: 8),
-                  const _DivineHostedOnlyTile(),
-                  const _VerifiedOnlyTile(),
-                  DivineSectionHeader(context.l10n.safetySettingsModeration),
-                  const _DivineProviderTile(),
-                  const _PeopleIFollowProviderTile(),
-                  const _CustomLabelersSection(),
-                  const _BlurDmVideoPreviewsTile(),
-                  DivineSectionHeader(context.l10n.safetySettingsBlockedUsers),
-                  const _BlockedUsersSection(),
-                ],
-              );
-            },
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: BlocBuilder<SafetySettingsCubit, SafetySettingsState>(
+              builder: (context, state) {
+                if (state.status == SafetySettingsStatus.loading) {
+                  return const Center(child: BrandedLoadingIndicator(size: 60));
+                }
+                return SettingsSearchList(
+                  children: [
+                    DivineSectionHeader(
+                      context.l10n.safetySettingsAgeVerification,
+                    ),
+                    const _AgeVerificationTile(),
+                    const SizedBox(height: 8),
+                    const _DivineHostedOnlyTile(),
+                    const _VerifiedOnlyTile(),
+                    DivineSectionHeader(context.l10n.safetySettingsModeration),
+                    const _DivineProviderTile(),
+                    const _PeopleIFollowProviderTile(),
+                    const _CustomLabelersSection(),
+                    const _BlurDmVideoPreviewsTile(),
+                    SettingsSearchTarget(
+                      id: SettingsSearchItem.safetySettingsBlockedUsers.name,
+                      child: DivineSectionHeader(
+                        context.l10n.safetySettingsBlockedUsers,
+                      ),
+                    ),
+                    const _BlockedUsersSection(),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -150,16 +180,95 @@ class _AgeVerificationTile extends StatelessWidget {
     final isLocked = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isAdultContentLocked,
     );
-    return DivineCheckboxTile(
-      title: context.l10n.safetySettingsAgeConfirmation,
-      subtitle: isLocked
-          ? context.l10n.safetySettingsAgeLockedForMinor
-          : context.l10n.safetySettingsAgeRequired,
-      value: !isLocked && isAgeVerified,
-      onChanged: isLocked
-          ? null
-          : (value) =>
-                context.read<SafetySettingsCubit>().setAgeVerified(value),
+    final isAwaitingAccountStatus = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAwaitingAccountStatus,
+    );
+    final isManagedOnWeb = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAgeVerificationManagedOnWeb,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSearchTarget(
+          id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
+          // One node, announced when the account's status arrives, since Try
+          // again, which had focus, goes away then. Merged here because the
+          // tile's own merge sits below the live-region flag.
+          child: MergeSemantics(
+            child: Semantics(
+              liveRegion: true,
+              child: DivineCheckboxTile(
+                title: SettingsSearchItem.safetySettingsAgeConfirmation.title(
+                  context.l10n,
+                ),
+                // While the status is unknown the box reads unticked even for
+                // someone who ticked it, so say why rather than "required".
+                subtitle: isLocked
+                    ? context.l10n.safetySettingsAgeLockedForMinor
+                    : isAwaitingAccountStatus
+                    ? context.l10n.safetySettingsAgeAccountNotConfirmed
+                    : usesWebOnlyNsfwControls
+                    ? context.l10n.safetySettingsAgeRequiredWebNsfw
+                    : context.l10n.safetySettingsAgeRequired,
+                value: !isLocked && isAgeVerified,
+                onChanged: isLocked || isAwaitingAccountStatus || isManagedOnWeb
+                    ? null
+                    : (value) => context
+                          .read<SafetySettingsCubit>()
+                          .setAgeVerified(value),
+              ),
+            ),
+          ),
+        ),
+        // Never shown to a protected minor: the service reports a known
+        // minor as not awaiting.
+        if (isAwaitingAccountStatus) const _AccountStatusTryAgain(),
+      ],
+    );
+  }
+}
+
+/// Asks Keycast again for the account's status, under the 18+ row while that
+/// status is unknown. The scheduled checks stop after a few minutes, until the
+/// app next comes back to the foreground.
+class _AccountStatusTryAgain extends StatelessWidget {
+  const _AccountStatusTryAgain();
+
+  Future<void> _tryAgain(BuildContext context) async {
+    final cubit = context.read<SafetySettingsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final noAnswer = context.l10n.safetySettingsAgeCheckFailed;
+    final stillUnknown = await cubit.checkAccountStatus();
+    if (!stillUnknown || !messenger.mounted) return;
+    messenger.showSnackBar(DivineSnackbarContainer.snackBar(noAnswer));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCheckingAccountStatus = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isCheckingAccountStatus,
+    );
+    // The label changes while it runs, so a screen reader hears what is
+    // happening rather than only that the button is dimmed.
+    final label = isCheckingAccountStatus
+        ? context.l10n.safetySettingsAgeCheckInProgress
+        : context.l10n.safetySettingsAgeCheckTryAgain;
+    return Padding(
+      // Lines the button text up with the row text: the link button pads its
+      // label by its own 4 px halo plus 16 px.
+      padding: const EdgeInsetsDirectional.only(start: 40),
+      child: DivineButton(
+        label: label,
+        // Repeats the visible label because a DivineButton, at any size, only
+        // reports a button role and an enabled state when it is given one.
+        // Here, without it, the label and tap also merge into the list item
+        // around the 18+ row.
+        semanticLabel: label,
+        type: DivineButtonType.link,
+        size: DivineButtonSize.small,
+        isLoading: isCheckingAccountStatus,
+        onPressed: () => _tryAgain(context),
+      ),
     );
   }
 }
@@ -172,13 +281,18 @@ class _DivineHostedOnlyTile extends StatelessWidget {
     final showDivineHostedOnly = context.select(
       (SafetySettingsCubit cubit) => cubit.state.showDivineHostedOnly,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.sealCheck,
-      title: context.l10n.safetySettingsShowDivineHostedOnly,
-      subtitle: context.l10n.safetySettingsShowDivineHostedOnlySubtitle,
-      value: showDivineHostedOnly,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setShowDivineHostedOnly(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsShowDivineHostedOnly.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.sealCheck,
+        title: SettingsSearchItem.safetySettingsShowDivineHostedOnly.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsShowDivineHostedOnlySubtitle,
+        value: showDivineHostedOnly,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setShowDivineHostedOnly(value),
+      ),
     );
   }
 }
@@ -191,13 +305,18 @@ class _VerifiedOnlyTile extends StatelessWidget {
     final showVerifiedOnly = context.select(
       (SafetySettingsCubit cubit) => cubit.state.showVerifiedOnly,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.sealCheck,
-      title: context.l10n.safetySettingsShowVerifiedOnly,
-      subtitle: context.l10n.safetySettingsShowVerifiedOnlySubtitle,
-      value: showVerifiedOnly,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setShowVerifiedOnly(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsShowVerifiedOnly.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.sealCheck,
+        title: SettingsSearchItem.safetySettingsShowVerifiedOnly.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsShowVerifiedOnlySubtitle,
+        value: showVerifiedOnly,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setShowVerifiedOnly(value),
+      ),
     );
   }
 }
@@ -226,13 +345,18 @@ class _PeopleIFollowProviderTile extends StatelessWidget {
     final isEnabled = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isPeopleIFollowEnabled,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.users,
-      title: context.l10n.safetySettingsPeopleIFollow,
-      subtitle: context.l10n.safetySettingsPeopleIFollowSubtitle,
-      value: isEnabled,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setPeopleIFollowEnabled(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsPeopleIFollow.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.users,
+        title: SettingsSearchItem.safetySettingsPeopleIFollow.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsPeopleIFollowSubtitle,
+        value: isEnabled,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setPeopleIFollowEnabled(value),
+      ),
     );
   }
 }
@@ -245,13 +369,18 @@ class _BlurDmVideoPreviewsTile extends StatelessWidget {
     final blurDmVideoPreviews = context.select(
       (SafetySettingsCubit cubit) => cubit.state.blurDmVideoPreviews,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.eyeSlash,
-      title: context.l10n.safetySettingsBlurDmVideoPreviews,
-      subtitle: context.l10n.safetySettingsBlurDmVideoPreviewsSubtitle,
-      value: blurDmVideoPreviews,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setBlurDmVideoPreviews(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsBlurDmVideoPreviews.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.eyeSlash,
+        title: SettingsSearchItem.safetySettingsBlurDmVideoPreviews.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsBlurDmVideoPreviewsSubtitle,
+        value: blurDmVideoPreviews,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setBlurDmVideoPreviews(value),
+      ),
     );
   }
 }
@@ -267,24 +396,20 @@ class _CustomLabelersSection extends StatelessWidget {
     return Column(
       children: [
         ...customLabelers.map((pubkey) => _CustomLabelerTile(pubkey: pubkey)),
-        ListTile(
-          leading: DivineIcon(
-            icon: DivineIconName.plus,
-            color: context.vineColors.disabled,
-          ),
-          title: Text(
-            context.l10n.safetySettingsAddCustomLabelerListTitle,
-            style: VineTheme.bodyLargeFont(
-              color: context.vineColors.primaryText,
+        SettingsSearchTarget(
+          id: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.name,
+          child: DivineListItem(
+            title: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle
+                .title(
+                  context.l10n,
+                ),
+            subtitle: context.l10n.safetySettingsAddCustomLabelerListSubtitle,
+            leading: DivineIcon(
+              icon: DivineIconName.plus,
+              color: context.vineColors.disabled,
             ),
+            onTap: () => _showAddLabelerDialog(context),
           ),
-          subtitle: Text(
-            context.l10n.safetySettingsAddCustomLabelerListSubtitle,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.secondaryText,
-            ),
-          ),
-          onTap: () => _showAddLabelerDialog(context),
         ),
       ],
     );
@@ -451,11 +576,14 @@ class _BlockedUsersSection extends ConsumerWidget {
     final cubit = context.read<SafetySettingsCubit>();
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    await cubit.unblockUser(pubkey);
+    final confirmed = await cubit.unblockUser(pubkey);
+    if (!messenger.mounted) return;
     messenger.showSnackBar(
       DivineSnackbarContainer.snackBar(
-        l10n.safetySettingsUserUnblocked,
-        duration: const Duration(seconds: 2),
+        confirmed
+            ? l10n.safetySettingsUserUnblocked
+            : l10n.relaySettingsSavedLocallyPublishPending,
+        duration: Duration(seconds: confirmed ? 2 : 5),
       ),
     );
   }

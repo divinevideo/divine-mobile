@@ -1,10 +1,39 @@
-// ABOUTME: Pins the displayed follower count to the authoritative REST value
-// ABOUTME: minus locally hidden rows, with no relay-list-length floor (#8197).
+// ABOUTME: Pins follower visibility: an unblocked follower shows again, and the
+// ABOUTME: count is the REST value minus hidden rows, with no list floor (#8197).
 
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/blocs/followers/follower_visibility.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 void main() {
+  group('filterMyFollowerPubkeys', () {
+    test('shows a follower again once they are unblocked', () async {
+      final follower = testPubkeyFromSeed(1);
+      final other = testPubkeyFromSeed(2);
+      final blocklist = ContentBlocklistRepository();
+
+      await blocklist.blockUser(follower);
+      expect(
+        filterMyFollowerPubkeys(
+          pubkeys: [follower, other],
+          blocklistRepository: blocklist,
+        ),
+        equals([other]),
+      );
+
+      await blocklist.unblockUser(follower);
+      expect(
+        filterMyFollowerPubkeys(
+          pubkeys: [follower, other],
+          blocklistRepository: blocklist,
+        ),
+        equals([follower, other]),
+      );
+    });
+  });
+
   group('visibleFollowerCount', () {
     test('shows the authoritative count when nothing is hidden', () {
       expect(
@@ -72,6 +101,46 @@ void main() {
           authoritativeFollowerCount: 2,
         ),
         equals(0),
+      );
+    });
+  });
+
+  group('followersYouFollow', () {
+    final viewer = testPubkeyFromSeed(1);
+    final ana = testPubkeyFromSeed(2);
+    final theo = testPubkeyFromSeed(3);
+    final stranger = testPubkeyFromSeed(4);
+
+    test("keeps the people in both lists, in the viewer's order", () {
+      expect(
+        followersYouFollow(
+          followers: [stranger, ana, theo],
+          followingPubkeys: [theo, ana],
+          currentUserPubkey: viewer,
+        ),
+        equals([theo, ana]),
+      );
+    });
+
+    test('never names the viewer', () {
+      expect(
+        followersYouFollow(
+          followers: [viewer, ana],
+          followingPubkeys: [viewer, ana],
+          currentUserPubkey: viewer,
+        ),
+        equals([ana]),
+      );
+    });
+
+    test('is empty when nobody they follow follows the creator', () {
+      expect(
+        followersYouFollow(
+          followers: [stranger],
+          followingPubkeys: [ana],
+          currentUserPubkey: null,
+        ),
+        isEmpty,
       );
     });
   });

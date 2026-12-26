@@ -122,20 +122,104 @@ enum FeatureFlag {
         'sheet. Off until the purchase exists (#8278).',
     audience: FeatureFlagAudience.internal,
   ),
-  // User-facing: families can start the existing Greenlight consent flow from
-  // Experimental Features, or opt in while already in account review.
-  minorConsentInAppRecording(
-    'In-App Parent Consent Recording',
-    'Let a parent record and submit a consent video in the app for a '
-        'Divine Greenlight account review.',
+  yearInReview(
+    'Year in Review',
+    'Preview and share the 2026 recap after yearly analytics are available.',
+    audience: FeatureFlagAudience.internal,
   ),
-  largeScreenLayout(
-    'Large Screen Layout',
-    'Layouts for tablets and foldables like the iPhone Duo: whole videos '
-        'instead of cropped ones, more grid columns, rotation on large '
-        'screens, and side navigation with comments beside the video in '
-        'landscape. Turning it off cannot lock an iPad running windowed apps '
-        'to portrait, so it shows the phone layout in landscape there.',
+  seriesPlayer(
+    'Series Player',
+    'Play a series with a strip of its episodes under the video: each '
+        "episode's number and how much of it you watched, and a tap to jump "
+        "to it. Also adds Explore's Series tab, which lists every creator's "
+        'series (#11402).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  seriesCover(
+    'Series Cover',
+    'Choose which episode covers one of your series, in the sheet that edits '
+        'its name and description (#11408).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  seriesEpisodeTags(
+    'Series Episode Tags',
+    'Choose the tags that new episodes of a series start with (#12196).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  seriesContinuousPlayback(
+    'Series as One Video',
+    'Play a series as one video, its episodes running into each other with '
+        'no gap. Off, they play page by page. Needs the series flags on too '
+        '(#8105).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  dmPushNotify(
+    'DM Alerts For Contacts',
+    'After a Divine relay stores a message to someone who gave you a push '
+        'ticket, ask that relay to alert them. Off until the relay endpoint '
+        'is live.',
+    audience: FeatureFlagAudience.internal,
+  ),
+  dmPushTicketIssuance(
+    'DM Alert Tickets',
+    'Give the people you message or follow a private ticket that lets them '
+        'alert you, and register those tickets with the alert service. Off '
+        'switches both off: no ticket is issued, attached or registered.',
+    audience: FeatureFlagAudience.internal,
+  ),
+  dmPushTicketHandoff(
+    'DM Alert Ticket Handoffs',
+    'Hand your private DM alert ticket to people you message or follow in '
+        'a hidden message, so they can alert you when they write first. Off '
+        'until other messaging apps are checked to ignore it.',
+    audience: FeatureFlagAudience.internal,
+  ),
+  dmTypingSend(
+    'DM Typing Signals Sent',
+    'Tell the person you are writing to that you are typing, when you share '
+        'typing and their last message does. A signal goes only to the '
+        'Divine relay, and only if they list that relay as their DM inbox. '
+        'Off until the relay serves typing signals to their recipient alone '
+        '(#11819, divinevideo/divine-funnelcake#1810).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  videoSeries(
+    'Video Series',
+    'Post a video as the next episode of one of your series, or start a new '
+        'series while posting. Needs Series Player on too (#11402).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  sixtySecondSeries(
+    '60s Series',
+    'Record up to a minute in the recorder and post it as a series of '
+        'episodes. Needs Video Series on too (#8105).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  manageSeriesEpisodes(
+    'Manage Series Episodes',
+    "Manage opens a list of your series' episodes to drag into order, take "
+        'out or add to, instead of the grid where you pick videos to remove '
+        '(#11408).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  seriesTabSelector(
+    'Series Tab Selector',
+    "Put a New / Popular switch and a create button on top of Explore's "
+        'Series tab, as on the Lists tab (#11402).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  thirtyDaysOfDivine(
+    '30 Days of Divine',
+    'Read 30 Days of Divine progress and report app-confirmed quests. Off '
+        'until the quest service is deployed (#11627).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  desktopLayout(
+    'Desktop Layout',
+    'On a computer or in a wide browser window, show Divine with a side '
+        'rail, the loop on a stage and a panel beside it for its details and '
+        'comments. Off until every screen has its desktop layout.',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(

@@ -19,11 +19,14 @@ import 'package:openvine/blocs/profile_reposted_videos/profile_reposted_videos_b
 import 'package:openvine/blocs/profile_saved_videos/profile_saved_videos_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/profile_lists_kind_provider.dart';
 import 'package:openvine/providers/profile_tab_index_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -38,8 +41,10 @@ import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_outer_scroll_physics.dart';
 import 'package:openvine/widgets/profile/profile_reposts_grid.dart';
 import 'package:openvine/widgets/profile/profile_saved_grid.dart';
+import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_bar.dart';
 import 'package:openvine/widgets/profile/profile_tab_bloc_lifetime.dart';
+import 'package:openvine/widgets/profile/profile_tab_ground.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_state.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
@@ -258,6 +263,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   GlobalKey<NestedScrollViewState> _nestedScrollKey = GlobalKey();
   final Map<ProfileTabKind, GlobalKey> _tabContentKeys = {};
 
+  /// Notifies the series shelf to read the series again on a refresh.
+  final _seriesShelfReloads = ValueNotifier<int>(0);
+
   /// Cached in [build] so the scroll physics can read them mid-layout.
   double _safeAreaTop = 0;
   double _safeAreaBottom = 0;
@@ -340,6 +348,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     if (!tabController.indexIsChanging) {
       _scrollMeasurements = null;
       _scheduleScrollMeasurement();
+      if (_tabKinds[tabController.index] == ProfileTabKind.lists) {
+        _showStartOfLists();
+      }
     }
   }
 
@@ -371,6 +382,24 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
       if (!mounted) return;
       _scrollMeasurements = _measureScrollInputs();
       _settleOuterScrollToLimit();
+    });
+  }
+
+  /// Brings the header down for the kind of list that comes on screen, when it
+  /// is short, or when its switch and first cards would be behind the pinned
+  /// tab bar.
+  void _showStartOfLists() {
+    // Every mounted profile hears the chosen kind, but only one showing its
+    // Lists tab may move its header for it.
+    if (_tabKinds[tabController.index] != ProfileTabKind.lists) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollMeasurements = _measureScrollInputs();
+      final inner = _nestedScrollKey.currentState?.innerController.positions;
+      final startsAtTop = inner?.every((list) => list.pixels <= 0) ?? false;
+      _settleOuterScrollToLimit(
+        furthest: startsAtTop ? _scrollMeasurements?.header : null,
+      );
     });
   }
 
@@ -457,29 +486,44 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     }
   }
 
+  /// Identifies the running animation of [_settleOuterScrollToLimit].
+  Object? _settling;
+
   /// Brings the header back down when the active tab became shorter than
   /// the offset the header is scrolled to: after a switch from a longer tab,
   /// or when a tab's content shrinks. A tab that is still loading is left
   /// alone until its content arrives.
-  void _settleOuterScrollToLimit() {
+  ///
+  /// With [furthest], the header also comes down to that offset.
+  void _settleOuterScrollToLimit({double? furthest}) {
     final controller = widget.scrollController;
     if (controller == null || !controller.hasClients) return;
     final position = controller.position;
     // A profile built beneath an opaque route is not laid out, so its
     // position has no viewport yet. The tabs' first layout reports metrics
     // to _onTabScrollNotification, which schedules this again.
-    if (!position.hasViewportDimension || position.isScrollingNotifier.value) {
-      return;
-    }
-    final limit = _outerScrollLimit(position.viewportDimension);
+    if (!position.hasViewportDimension) return;
+    // A scroll in progress is left alone, unless it is this method's own
+    // settle and [furthest] asks for more.
+    final canRedirect = furthest != null && _settling != null;
+    if (position.isScrollingNotifier.value && !canRedirect) return;
+    final tabLimit = _outerScrollLimit(position.viewportDimension);
+    final limit = furthest == null
+        ? tabLimit
+        : math.min(furthest, tabLimit ?? furthest);
     if (limit == null || position.pixels <= limit) return;
     if (_activeTabIsLoading()) return;
     final duration = kThemeAnimationDuration.autoReduceMotion(context);
     if (duration == Duration.zero) {
       controller.jumpTo(limit);
     } else {
+      final settling = _settling = Object();
       _runDetached(
-        controller.animateTo(limit, duration: duration, curve: Curves.easeOut),
+        controller
+            .animateTo(limit, duration: duration, curve: Curves.easeOut)
+            .whenComplete(() {
+              if (_settling == settling) _settling = null;
+            }),
         'settle profile header to tab height',
       );
     }
@@ -540,6 +584,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// mid-handler. Holding the indicator until the completers fire also keeps
   /// the next pull from landing on a bloc that is still working.
   Future<void> _refreshSyncedTabs() async {
+    // The shelf shows on the Videos tab and decides what the Lists tab leaves
+    // out, so it reads again whichever tab is showing.
+    _seriesShelfReloads.value++;
     // Re-dispatch sync only for tabs that have been viewed (lazy load still
     // applies).
     final refreshes = <Future<void>>[];
@@ -621,6 +668,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   @override
   void dispose() {
     _avatarLightbox.dispose();
+    _seriesShelfReloads.dispose();
     widget.refreshNotifier?.removeListener(_onRefreshRequested);
     _observeCancellation(
       _likedRefreshSub?.cancel(),
@@ -683,6 +731,11 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// The grid widget for a given tab [kind].
   Widget _gridForKind(ProfileTabKind kind) {
     switch (kind) {
+      case ProfileTabKind.liked when _likedVideosBloc == null:
+      case ProfileTabKind.reposts when _repostedVideosBloc == null:
+      case ProfileTabKind.bookmarks when _savedVideosBloc == null:
+        // Nobody is signed in, so there is no viewer whose list to show.
+        return const SizedBox.shrink();
       case ProfileTabKind.videos:
         return ProfileVideosGrid(
           videos: widget.videos,
@@ -763,6 +816,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(profileListsKindProvider, (_, _) => _showStartOfLists());
     _safeAreaTop = MediaQuery.paddingOf(context).top;
     _safeAreaBottom = MediaQuery.viewPaddingOf(context).bottom;
     _adaptiveLayout = context.adaptiveLayout;
@@ -777,11 +831,19 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     final bookmarksRepository = widget.isOwnProfile
         ? ref.watch(bookmarksRepositoryProvider)
         : null;
-    final nostrService = ref.watch(nostrServiceProvider);
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );
-    final currentUserPubkey = nostrService.publicKey;
+    final viewerPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    // The own profile's Liked, Reposts and Bookmarks are the viewer's own
+    // lists, cached under the viewer's key, so with nobody signed in their
+    // blocs are not built at all.
+    final buildsViewerTabs = !widget.isOwnProfile || viewerPubkey != null;
+    // Empty only while nobody is signed in: the tab blocs take a non-null
+    // viewer.
+    final currentUserPubkey = viewerPubkey ?? '';
 
     // The Videos tab's BLoC is provided by the ancestor `ProfileFeedScope`, so
     // its revalidation flag is read here (rather than via a stored stream
@@ -818,18 +880,20 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
       // Create BLoCs but DON'T sync yet - lazy load when tab is viewed
       // VideosRepository handles cache-first lookups via SQLite localStorage
-      _likedVideosBloc = _ownBloc(
-        ProfileLikedVideosBloc(
-          likesRepository: likesRepository,
-          videosRepository: videosRepository,
-          contentBlocklistRepository: contentBlocklistRepository,
-          currentUserPubkey: currentUserPubkey,
-          targetUserPubkey: widget.userIdHex,
-          removedVideoIds: videosRepository.removedVideoIds,
-          deletedVideoFilter: videosRepository.isVideoKnownDeleted,
-        )..add(const ProfileLikedVideosSubscriptionRequested()),
-        'liked videos',
-      );
+      _likedVideosBloc = buildsViewerTabs
+          ? _ownBloc(
+              ProfileLikedVideosBloc(
+                likesRepository: likesRepository,
+                videosRepository: videosRepository,
+                contentBlocklistRepository: contentBlocklistRepository,
+                currentUserPubkey: currentUserPubkey,
+                targetUserPubkey: widget.userIdHex,
+                removedVideoIds: videosRepository.removedVideoIds,
+                deletedVideoFilter: videosRepository.isVideoKnownDeleted,
+              )..add(const ProfileLikedVideosSubscriptionRequested()),
+              'liked videos',
+            )
+          : null;
       // Sync deferred until user views Liked tab
 
       // Mirror the Liked bloc's refreshing flag so the pinned tab bar can
@@ -839,23 +903,25 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         'cancel stale liked videos refresh subscription',
       );
       _likedRefreshing = false;
-      _likedRefreshSub = _likedVideosBloc!.stream.listen((likedState) {
+      _likedRefreshSub = _likedVideosBloc?.stream.listen((likedState) {
         if (likedState.isRefreshing != _likedRefreshing && mounted) {
           setState(() => _likedRefreshing = likedState.isRefreshing);
         }
       });
 
-      _repostedVideosBloc = _ownBloc(
-        ProfileRepostedVideosBloc(
-          repostsRepository: repostsRepository,
-          videosRepository: videosRepository,
-          currentUserPubkey: currentUserPubkey,
-          targetUserPubkey: widget.userIdHex,
-          removedVideoIds: videosRepository.removedVideoIds,
-          deletedVideoFilter: videosRepository.isVideoKnownDeleted,
-        )..add(const ProfileRepostedVideosSubscriptionRequested()),
-        'reposted videos',
-      );
+      _repostedVideosBloc = buildsViewerTabs
+          ? _ownBloc(
+              ProfileRepostedVideosBloc(
+                repostsRepository: repostsRepository,
+                videosRepository: videosRepository,
+                currentUserPubkey: currentUserPubkey,
+                targetUserPubkey: widget.userIdHex,
+                removedVideoIds: videosRepository.removedVideoIds,
+                deletedVideoFilter: videosRepository.isVideoKnownDeleted,
+              )..add(const ProfileRepostedVideosSubscriptionRequested()),
+              'reposted videos',
+            )
+          : null;
       // Sync deferred until user views Reposts tab
 
       _observeCancellation(
@@ -863,7 +929,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         'cancel stale reposts refresh subscription',
       );
       _repostsRefreshing = false;
-      _repostsRefreshSub = _repostedVideosBloc!.stream.listen((repostsState) {
+      _repostsRefreshSub = _repostedVideosBloc?.stream.listen((repostsState) {
         if (repostsState.isRefreshing != _repostsRefreshing && mounted) {
           setState(() => _repostsRefreshing = repostsState.isRefreshing);
         }
@@ -907,13 +973,13 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         'cancel stale saved videos refresh subscription',
       );
       _savedRefreshing = false;
-      _savedVideosBloc = bookmarksRepository == null
+      _savedVideosBloc = bookmarksRepository == null || viewerPubkey == null
           ? null
           : _ownBloc(
               ProfileSavedVideosBloc(
                 bookmarksRepository: bookmarksRepository,
                 videosRepository: videosRepository,
-                currentUserPubkey: currentUserPubkey,
+                currentUserPubkey: viewerPubkey,
                 removedVideoIds: videosRepository.removedVideoIds,
                 deletedVideoFilter: videosRepository.isVideoKnownDeleted,
               ),
@@ -945,30 +1011,34 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     // [_tabKinds].
     final tabContent = MultiBlocProvider(
       providers: [
-        BlocProvider<ProfileLikedVideosBloc>.value(value: _likedVideosBloc!),
-        BlocProvider<ProfileRepostedVideosBloc>.value(
-          value: _repostedVideosBloc!,
-        ),
+        if (_likedVideosBloc case final likedVideosBloc?)
+          BlocProvider<ProfileLikedVideosBloc>.value(value: likedVideosBloc),
+        if (_repostedVideosBloc case final repostedVideosBloc?)
+          BlocProvider<ProfileRepostedVideosBloc>.value(
+            value: repostedVideosBloc,
+          ),
         BlocProvider<ProfileCollabVideosBloc>.value(value: _collabVideosBloc!),
         BlocProvider<ProfileCommentsBloc>.value(value: _commentsBloc!),
         if (_savedVideosBloc case final savedVideosBloc?)
           BlocProvider<ProfileSavedVideosBloc>.value(value: savedVideosBloc),
       ],
       child: ColoredBox(
-        color: context.vineColors.isLight
-            ? context.vineColors.surface
-            : context.vineColors.surfaceContainerHigh,
+        color: profileTabGround(context.vineColors),
         child: NotificationListener<Notification>(
           onNotification: _onTabScrollNotification,
-          child: ActiveTabBarView(
-            controller: tabController,
-            children: [
-              for (final kind in _tabKinds)
-                KeyedSubtree(
-                  key: _tabContentKeys.putIfAbsent(kind, GlobalKey.new),
-                  child: _gridForKind(kind),
-                ),
-            ],
+          child: _SeriesShelfAbove(
+            creatorPubkey: widget.userIdHex,
+            reloads: _seriesShelfReloads,
+            child: ActiveTabBarView(
+              controller: tabController,
+              children: [
+                for (final kind in _tabKinds)
+                  KeyedSubtree(
+                    key: _tabContentKeys.putIfAbsent(kind, GlobalKey.new),
+                    child: _gridForKind(kind),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1083,3 +1153,32 @@ typedef _ProfileScrollMeasurements = ({
   double content,
   double minimumContent,
 });
+
+/// The [SeriesShelfScope] above the profile's tabs while series play in the
+/// series player, so the shelf on the Videos tab and the Lists tab read the
+/// same series.
+class _SeriesShelfAbove extends ConsumerWidget {
+  const _SeriesShelfAbove({
+    required this.creatorPubkey,
+    required this.reloads,
+    required this.child,
+  });
+
+  final String creatorPubkey;
+
+  final Listenable reloads;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))) {
+      return child;
+    }
+    return SeriesShelfScope(
+      creatorPubkey: creatorPubkey,
+      reloads: reloads,
+      child: child,
+    );
+  }
+}

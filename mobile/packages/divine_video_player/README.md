@@ -198,11 +198,12 @@ into a temporary `divine-loop-*.mp4`, so the looping audio can be decoded
 without fetching the clip a second time; a larger file, or one with no
 length, is fetched range by range instead. Because the loader sends the
 headers itself, this includes a viewer-authenticated clip. The file is
-deleted when the player moves to other clips, stops or is disposed; nothing
-removes one left behind by an app that was killed. And an equalized overlay
-track plays from `divine_eq_*` files in the temporary directory: a download
-of a remote track (up to 50 MB) and the rendered copy. Those left by an
-earlier run are deleted when the next run creates its first player.
+deleted when the player moves to other clips, stops or is disposed; one left
+behind by an app that was killed is deleted when the plugin registers in the
+next run. And an equalized overlay track plays from `divine_eq_*` files in the
+temporary directory: a download of a remote track (up to 50 MB) and the
+rendered copy. Those left by an earlier run are deleted when the next run
+creates its first player.
 
 ### Controller options
 
@@ -227,7 +228,12 @@ DivineVideoPlayerController(
   timeline without a separate seek. `setClipVolumes` changes each clip's
   volume cheaply enough to follow a slider (Android, iOS, macOS and Windows),
   and `setFrameEffects` draws effects the app registered natively over a
-  window of the timeline (Android, iOS and macOS).
+  window of the timeline (Android, iOS and macOS). On iOS and macOS a texture
+  player can draw the final Metal effect at the size `DivineVideoPlayer`
+  shows it at, zoom included, when every effect supports it and that size
+  is smaller than the video. Intermediate effects keep the video's size
+  so later spatial effects can sample their detail; the export keeps the
+  video's size throughout.
 - On Android, iOS, macOS and Windows, errors arrive in
   `DivineVideoPlayerState.errorCode` as a `NativePlayerErrorCode`, with
   `shouldFailover` and `isTransient` to decide whether to try another
@@ -351,7 +357,7 @@ app goes to the background.
 
 ### Native desktop playback verification
 
-With Flutter 3.47.9 and the platform's native build dependencies installed,
+With Flutter 3.50.3 and the platform's native build dependencies installed,
 run on Linux:
 
 ```sh
@@ -369,7 +375,11 @@ The harness builds a separate Release consumer with the application's locked
 dependencies and launches it (under Xvfb on Linux). It checks actual Flutter
 pixels for a
 green local clip, a paused red HTTP replacement at position zero, and blue after
-explicit playback advances. A synthetic invalid source must still report an
+explicit playback advances. A 1280×720 clip in a square box with
+`stretchToBox` must reach all four corners of the box: it is green with a red
+band on its left edge and a blue band on its right, so a letterboxed picture
+fails on the black bars above and below it, and a covering one on the cropped
+bands. A synthetic invalid source must still report an
 error and must never report a rendered frame. The HTTP server is loopback-only;
 the probe uses no account or remote media. Desktop CI runs the same checks.
 
@@ -381,6 +391,17 @@ ffmpeg -f lavfi -i color=c=red:s=128x240:r=12:d=2 \
   -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[v]' -map '[v]' \
   -c:v libx264 -pix_fmt yuv420p -movflags +faststart -map_metadata -1 \
   test/fixtures/desktop_changing_portrait.mp4
+```
+
+The landscape fixture for the `stretchToBox` check, with the frame size of a
+legacy classic rendition, is generated with:
+
+```sh
+ffmpeg -f lavfi -i 'color=c=green:s=1280x720:r=12:d=1' \
+  -vf 'drawbox=x=0:y=0:w=192:h=720:color=red:t=fill,drawbox=x=1088:y=0:w=192:h=720:color=blue:t=fill' \
+  -an -c:v libx264 -threads 1 -preset veryslow -crf 30 -pix_fmt yuv420p \
+  -map_metadata -1 -movflags +faststart \
+  test/fixtures/desktop_legacy_landscape.mp4
 ```
 
 ## Web Backend Notes

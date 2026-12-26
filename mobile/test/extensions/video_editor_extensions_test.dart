@@ -6,13 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
+import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/capture_look_filters.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:pro_image_editor/features/main_editor/services/sizes_manager.dart'
     show SizesManager;
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -52,6 +57,12 @@ void main() {
     // No burned-in caption layers by default; setCaptionCueTimeline looks
     // here to keep a matching layer's timing in sync.
     when(() => editor.activeLayers).thenReturn(<Layer>[]);
+    // Clip edits move the filters and Adjust sets made from recorded looks
+    // along.
+    when(() => stateManager.activeFilters).thenReturn(<FilterState>[]);
+    when(
+      () => stateManager.activeTuneAdjustments,
+    ).thenReturn(<TuneAdjustmentMatrix>[]);
     when(
       () => editor.addHistory(
         layers: any(named: 'layers'),
@@ -123,6 +134,32 @@ void main() {
       expect(
         meta[VideoEditorConstants.clipsStateHistoryKey],
         isA<List<dynamic>>().having((clips) => clips.length, 'length', 1),
+      );
+    });
+
+    test('setSeriesCuts writes the cuts and keeps the rest of the entry', () {
+      when(() => stateManager.activeMeta).thenReturn({
+        VideoEditorConstants.timelineMarkersStateHistoryKey: [1500],
+      });
+
+      editor.setSeriesCuts(const [
+        Duration(milliseconds: 2628),
+        Duration(milliseconds: 5588),
+      ]);
+
+      final meta =
+          verify(
+                () => editor.addHistory(meta: captureAny(named: 'meta')),
+              ).captured.single
+              as Map<String, dynamic>;
+
+      expect(
+        meta[VideoEditorConstants.seriesCutsStateHistoryKey],
+        equals([2628, 5588]),
+      );
+      expect(
+        meta[VideoEditorConstants.timelineMarkersStateHistoryKey],
+        equals([1500]),
       );
     });
 
@@ -558,6 +595,169 @@ void main() {
       });
     });
 
+    group('with a filter made from a recorded look', () {
+      late FilterState look;
+
+      setUp(() {
+        look = captureLookFilters(
+          clips: [
+            _clip('clip-1').copyWith(
+              captureLook: const CaptureLook(filter: 'Clarendon'),
+            ),
+            _clip('clip-2'),
+          ],
+        ).single.filter;
+        when(() => stateManager.activeFilters).thenReturn([look]);
+        when(() => stateManager.activeMeta).thenReturn({});
+      });
+
+      List<FilterState>? writtenFilters() =>
+          verify(
+                () => editor.addHistory(
+                  layers: any(named: 'layers'),
+                  filters: captureAny(named: 'filters'),
+                  tuneAdjustments: any(named: 'tuneAdjustments'),
+                  meta: any(named: 'meta'),
+                ),
+              ).captured.single
+              as List<FilterState>?;
+
+      test('setClipState moves the filter along with its take', () {
+        editor.setClipState([_clip('clip-2'), _clip('clip-1')]);
+
+        final filter = writtenFilters()!.single;
+        expect(filter.id, look.id);
+        expect(filter.startTime, const Duration(seconds: 3));
+        expect(filter.endTime, const Duration(seconds: 6));
+      });
+
+      test('setClipState removes the filter with its last take', () {
+        editor.setClipState([_clip('clip-2')], removedClipIds: {'clip-1'});
+
+        expect(writtenFilters(), isEmpty);
+      });
+
+      test('setClipState leaves the filters alone when nothing moved', () {
+        editor.setClipState([_clip('clip-1'), _clip('clip-2')]);
+
+        expect(writtenFilters(), isNull);
+      });
+    });
+
+    group('with an Adjust set made from a recorded look', () {
+      late List<TuneAdjustmentMatrix> look;
+
+      setUp(() {
+        look = captureLookTuneSets(
+          clips: [
+            _clip('clip-1').copyWith(
+              captureLook: const CaptureLook(contrast: 0.2),
+            ),
+            _clip('clip-2'),
+          ],
+          newSetId: () => 'look',
+        ).single.members;
+        when(() => stateManager.activeTuneAdjustments).thenReturn(look);
+        when(() => stateManager.activeMeta).thenReturn({});
+      });
+
+      List<TuneAdjustmentMatrix>? writtenTunes() =>
+          verify(
+                () => editor.addHistory(
+                  layers: any(named: 'layers'),
+                  tuneAdjustments: captureAny(named: 'tuneAdjustments'),
+                  meta: any(named: 'meta'),
+                ),
+              ).captured.single
+              as List<TuneAdjustmentMatrix>?;
+
+      test('setClipState moves the set along with its take', () {
+        editor.setClipState([_clip('clip-2'), _clip('clip-1')]);
+
+        final tune = writtenTunes()!.single;
+        expect(tune.startTime, const Duration(seconds: 3));
+        expect(tune.endTime, const Duration(seconds: 6));
+      });
+
+      test('setClipState removes the set with its last take', () {
+        editor.setClipState([_clip('clip-2')], removedClipIds: {'clip-1'});
+
+        expect(writtenTunes(), isEmpty);
+      });
+
+      test('setClipState leaves the Adjust sets alone when nothing moved', () {
+        editor.setClipState([_clip('clip-1'), _clip('clip-2')]);
+
+        expect(writtenTunes(), isNull);
+      });
+
+      group('setLengthenedClipState covers a copy of its take', () {
+        void duplicate() => editor.setLengthenedClipState(
+          previousClips: [_clip('clip-1'), _clip('clip-2')],
+          clips: [_clip('clip-1'), _clip('copy'), _clip('clip-2')],
+          copiedClipIds: {'copy': 'clip-1'},
+        );
+
+        test('beside a sound that grows with the copy', () {
+          when(() => stateManager.activeMeta).thenReturn({
+            VideoEditorConstants.audioStateHistoryKey: [
+              AudioEvent(
+                id: 'sound-1',
+                pubkey: 'bundled',
+                createdAt: 0,
+                url: 'asset://sounds/loop.mp3',
+                duration: 30,
+                endTime: const Duration(seconds: 6),
+              ).toJson(),
+            ],
+          });
+
+          duplicate();
+
+          expect(writtenTunes()!.single.endTime, const Duration(seconds: 6));
+        });
+
+        test('beside a layer that grows with the copy', () {
+          when(() => editor.activeLayers).thenReturn([
+            TextLayer(
+              id: 'sticker',
+              text: '#tag',
+              endTime: const Duration(seconds: 6),
+            ),
+          ]);
+
+          duplicate();
+
+          expect(writtenTunes()!.single.endTime, const Duration(seconds: 6));
+        });
+      });
+
+      test('a removed take leaves the record of placed looks', () {
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.placedCaptureLooksStateHistoryKey: [
+            'clip-1',
+            'clip-2',
+          ],
+        });
+
+        editor.setClipState([_clip('clip-2')], removedClipIds: {'clip-1'});
+
+        // So its look is placed again if the take is put back.
+        final meta =
+            verify(
+                  () => editor.addHistory(
+                    layers: any(named: 'layers'),
+                    tuneAdjustments: any(named: 'tuneAdjustments'),
+                    meta: captureAny(named: 'meta'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(meta[VideoEditorConstants.placedCaptureLooksStateHistoryKey], [
+          'clip-2',
+        ]);
+      });
+    });
+
     test('setClipState updates current markers when skipping history', () {
       final activeMeta = <String, dynamic>{
         VideoEditorConstants.timelineMarkersStateHistoryKey: [900],
@@ -575,6 +775,37 @@ void main() {
         isA<List<dynamic>>().having((clips) => clips.length, 'length', 1),
       );
       verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+    });
+  });
+
+  group('appendedSoundEndTime', () {
+    AudioEvent sound({Duration? endTime}) => AudioEvent(
+      id: 'song',
+      pubkey: 'p',
+      createdAt: 1,
+      endTime: endTime,
+    );
+
+    test('ends where a loop the timing screen made shorter ends', () {
+      expect(
+        appendedSoundEndTime(
+          sound: sound(endTime: const Duration(seconds: 3)),
+          audioDuration: const Duration(seconds: 30),
+          clipDuration: const Duration(seconds: 6),
+        ),
+        const Duration(seconds: 3),
+      );
+    });
+
+    test('ends with the clips when the sound and its loop last longer', () {
+      expect(
+        appendedSoundEndTime(
+          sound: sound(endTime: const Duration(seconds: 5)),
+          audioDuration: const Duration(seconds: 30),
+          clipDuration: const Duration(seconds: 4),
+        ),
+        const Duration(seconds: 4),
+      );
     });
   });
 
@@ -733,8 +964,50 @@ void main() {
       );
     });
 
-    test('separateExclusiveVideoEffects cuts the other flashing effect in '
+    test('separateExclusiveVideoEffects cuts the other Time effect in '
         'place and reports its group', () {
+      final echo = EditorVideoEffect.of(
+        id: 'echo',
+        type: EditorEffectType.echo,
+        intensity: 0.5,
+        startTime: Duration.zero,
+        endTime: const Duration(seconds: 4),
+      );
+      final timeWarp = EditorVideoEffect.of(
+        id: 'timeWarp',
+        type: EditorEffectType.timeWarp,
+        intensity: 0.5,
+        startTime: const Duration(seconds: 3),
+        endTime: const Duration(seconds: 6),
+      );
+      final activeMeta = <String, dynamic>{
+        VideoEditorConstants.effectsStateHistoryKey: [
+          echo.toMap(),
+          timeWarp.toMap(),
+        ],
+      };
+      when(() => stateManager.activeMeta).thenReturn(activeMeta);
+
+      expect(
+        editor.separateExclusiveVideoEffects('timeWarp'),
+        EditorEffectExclusiveGroup.earlierFrames,
+      );
+
+      verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+      expect(
+        stateManager.videoEffectEntries.map(
+          (e) => (e.id, e.startTime, e.endTime),
+        ),
+        [
+          ('echo', Duration.zero, const Duration(seconds: 3)),
+          ('timeWarp', const Duration(seconds: 3), const Duration(seconds: 6)),
+        ],
+      );
+      expect(editor.separateExclusiveVideoEffects('timeWarp'), isNull);
+    });
+
+    test('separateExclusiveVideoEffects leaves overlapping flashing effects '
+        'alone', () {
       const strobe = EditorVideoEffect(
         id: 'strobe',
         effect: VideoEffect.strobe(
@@ -749,30 +1022,23 @@ void main() {
           endTime: Duration(seconds: 6),
         ),
       );
-      final activeMeta = <String, dynamic>{
+      when(() => stateManager.activeMeta).thenReturn({
         VideoEditorConstants.effectsStateHistoryKey: [
           strobe.toMap(),
           negative.toMap(),
         ],
-      };
-      when(() => stateManager.activeMeta).thenReturn(activeMeta);
+      });
 
-      expect(
-        editor.separateExclusiveVideoEffects('negative'),
-        EditorEffectExclusiveGroup.flashing,
-      );
-
-      verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+      expect(editor.separateExclusiveVideoEffects('negative'), isNull);
       expect(
         stateManager.videoEffectEntries.map(
           (e) => (e.id, e.startTime, e.endTime),
         ),
         [
-          ('strobe', Duration.zero, const Duration(seconds: 3)),
+          ('strobe', Duration.zero, const Duration(seconds: 4)),
           ('negative', const Duration(seconds: 3), const Duration(seconds: 6)),
         ],
       );
-      expect(editor.separateExclusiveVideoEffects('negative'), isNull);
     });
 
     test('videoEffectEntries skips an entry this build cannot read and '
@@ -1167,6 +1433,122 @@ void main() {
       );
       // The previous history entry keeps its own highlights for undo.
       expect(captionLayer.highlights, captionWordHighlights(spoken));
+    });
+
+    group('setCaptionCueTimeline refits', () {
+      const spoken = CaptionCue(
+        id: 'cue-1',
+        text: 'Hello there',
+        start: Duration(milliseconds: 500),
+        end: Duration(milliseconds: 2500),
+        words: [
+          CaptionSegment(
+            text: 'Hello',
+            start: Duration(milliseconds: 600),
+            end: Duration(milliseconds: 900),
+          ),
+          CaptionSegment(
+            text: 'there',
+            start: Duration(milliseconds: 1200),
+            end: Duration(milliseconds: 1600),
+          ),
+        ],
+      );
+
+      /// Trims the end of [spoken] to [end], burned in with [presetId], and
+      /// returns its layer: a new history entry, or the current one while the
+      /// handle is still [dragging].
+      TextLayer trim(
+        String presetId, {
+        required Duration end,
+        required bool dragging,
+      }) {
+        final preset = CaptionStylePreset.byId(presetId);
+        expect(preset.id, presetId);
+        final captionLayer = TextLayer(
+          text: spoken.text,
+          meta: {
+            VideoEditorConstants.captionCueMetaKey: true,
+            VideoEditorConstants.captionCueIdMetaKey: spoken.id,
+          },
+          startTime: spoken.start,
+          endTime: spoken.end,
+          animations: [...preset.enter, ...preset.leave].toLayerAnimations(),
+        );
+        when(() => editor.activeLayers).thenReturn([captionLayer]);
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.captionsStateHistoryKey: track
+              .copyWith(presetId: presetId, cues: [spoken])
+              .toJson(),
+        });
+        editor.setCaptionCueTimeline(
+          cueId: spoken.id,
+          endTime: end,
+          skipUpdateHistory: dragging,
+        );
+        if (dragging) return captionLayer;
+        final layers =
+            verify(
+                  () => editor.addHistory(
+                    layers: captureAny(named: 'layers'),
+                    meta: any(named: 'meta'),
+                  ),
+                ).captured.single
+                as List<Layer>;
+        return layers.single as TextLayer;
+      }
+
+      for (final dragging in [false, true]) {
+        test('the words that stay lit (dragging: $dragging)', () {
+          final layer = trim(
+            'singAlong',
+            end: const Duration(milliseconds: 2000),
+            dragging: dragging,
+          );
+
+          expect(layer.highlights.map((h) => (h.start, h.end)), [
+            (0, 5),
+            (0, 11),
+          ]);
+        });
+
+        for (final presetId in ['wordByWord', 'oneWord']) {
+          test('the words of $presetId in a cue that ends before the first one '
+              'is spoken (dragging: $dragging)', () {
+            final end =
+                spoken.words.first.start - const Duration(milliseconds: 10);
+            final layer = trim(presetId, end: end, dragging: dragging);
+
+            // Without a lit word the canvas and the export show the whole text.
+            expect(layer.highlights, hasLength(spoken.words.length));
+            for (
+              var time = spoken.start;
+              time < end;
+              time += const Duration(milliseconds: 1)
+            ) {
+              expect(layer.highlightIndexAt(time), isNotNull, reason: '$time');
+            }
+          });
+        }
+
+        test('the typing to a shorter cue (dragging: $dragging)', () {
+          final layer = trim(
+            'typing',
+            end: const Duration(milliseconds: 900),
+            dragging: dragging,
+          );
+
+          final typing = layer.animations.firstWhere(
+            (a) => a.isTextReveal,
+          );
+          expect(typing.duration, const Duration(milliseconds: 280));
+          // The fade out is left as it is.
+          expect(
+            layer.animations.last.duration,
+            CaptionStylePreset.byId('typing').leave.single.duration,
+          );
+        });
+      }
     });
 
     test('setCaptionCueTimeline lights the words again after a drag left '

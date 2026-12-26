@@ -54,6 +54,31 @@ void main() {
       expect(result.tags.where((t) => t[0] == 'expiration'), hasLength(1));
     });
 
+    test('drops the PGP proof an earlier app version signed', () {
+      final source = Event(
+        pubkey,
+        34236,
+        const [
+          ['d', 'video-id'],
+          ['published_at', '1800000000'],
+          ['proofmode', '{"videoHash":"abc123","pgpSignature":"signature"}'],
+          ['pgp_fingerprint', 'fingerprint'],
+          ['client', 'Divine'],
+        ],
+        'A plant video',
+        createdAt: 1800000000,
+      );
+
+      final result = restampScheduledEvent(source, createdAt: 1800000000);
+
+      expect(result.tags, [
+        ['d', 'video-id'],
+        ['published_at', '1800000000'],
+        ['proofmode', '{"videoHash":"abc123"}'],
+        ['client', 'Divine'],
+      ]);
+    });
+
     test('rebuilds the same event for the time it already has', () {
       // A reschedule to an unchanged time must sign the same id, which is
       // how the coordinator tells it apart from a real move.

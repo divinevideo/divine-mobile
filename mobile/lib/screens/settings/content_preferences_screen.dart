@@ -18,8 +18,11 @@ import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/screens/settings/account_content_labels_tile.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class ContentPreferencesScreen extends ConsumerWidget {
@@ -36,23 +39,25 @@ class ContentPreferencesScreen extends ConsumerWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            children: [
-              const ContentLanguageSetting(),
-              const SubtitleTranslationSetting(),
-              const _ContentFiltersTile(),
-              const AccountContentLabelsTile(),
-              const _AudioSharingToggle(),
-              if (!kIsWeb &&
-                  (defaultTargetPlatform == TargetPlatform.iOS ||
-                      defaultTargetPlatform == TargetPlatform.android))
-                const MusicModeSetting(),
-            ],
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              children: [
+                const ContentLanguageSetting(),
+                const SubtitleTranslationSetting(),
+                const _ContentFiltersTile(),
+                const AccountContentLabelsTile(),
+                const _AudioSharingToggle(),
+                if (!kIsWeb &&
+                    (defaultTargetPlatform == TargetPlatform.iOS ||
+                        defaultTargetPlatform == TargetPlatform.android))
+                  const MusicModeSetting(),
+              ],
+            ),
           ),
         ),
       ),
@@ -65,22 +70,18 @@ class _ContentFiltersTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return DivineListItem(
+      title: SettingsSearchItem.contentPreferencesContentFilters.title(
+        context.l10n,
+      ),
+      subtitle: context.l10n.contentPreferencesContentFiltersSubtitle,
       leading: DivineIcon(
         icon: DivineIconName.funnelSimple,
-        color: context.vineColors.accentPositive,
-      ),
-      title: Text(
-        context.l10n.contentPreferencesContentFilters,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        context.l10n.contentPreferencesContentFiltersSubtitle,
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
+        color: context.vineColors.onSurfaceVariant,
       ),
       trailing: DivineIcon(
         icon: DivineIconName.caretRight,
-        color: context.vineColors.mutedText,
+        color: context.vineColors.accentBrand,
       ),
       onTap: () => context.push(ContentFiltersScreen.path),
     );
@@ -125,24 +126,23 @@ class _ContentLanguageSettingTile extends StatelessWidget {
             displayName,
           );
 
-    return ListTile(
-      leading: DivineIcon(
-        icon: DivineIconName.globe,
-        color: context.vineColors.accentPositive,
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.contentPreferencesContentLanguage.name,
+      child: DivineListItem(
+        title: SettingsSearchItem.contentPreferencesContentLanguage.title(
+          context.l10n,
+        ),
+        subtitle: subtitle,
+        leading: DivineIcon(
+          icon: DivineIconName.globe,
+          color: context.vineColors.onSurfaceVariant,
+        ),
+        trailing: DivineIcon(
+          icon: DivineIconName.caretRight,
+          color: context.vineColors.accentBrand,
+        ),
+        onTap: () => _showLanguagePicker(context),
       ),
-      title: Text(
-        context.l10n.contentPreferencesContentLanguage,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
-      ),
-      trailing: DivineIcon(
-        icon: DivineIconName.caretRight,
-        color: context.vineColors.mutedText,
-      ),
-      onTap: () => _showLanguagePicker(context),
     );
   }
 
@@ -281,7 +281,9 @@ class _AudioSharingToggleTile extends StatelessWidget {
     );
     return DivineSwitchTile(
       leadingIcon: DivineIconName.musicNote,
-      title: context.l10n.contentPreferencesAudioSharing,
+      title: SettingsSearchItem.contentPreferencesAudioSharing.title(
+        context.l10n,
+      ),
       subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
       value: isEnabled,
       onChanged: (value) => context.read<AudioSharingCubit>().setEnabled(value),
@@ -315,12 +317,17 @@ class _MusicModeSettingTile extends StatelessWidget {
     final isEnabled = context.select(
       (MusicModeCubit cubit) => cubit.state.isEnabled,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.waveform,
-      title: context.l10n.contentPreferencesMusicMode,
-      subtitle: context.l10n.contentPreferencesMusicModeSubtitle,
-      value: isEnabled,
-      onChanged: (value) => context.read<MusicModeCubit>().setEnabled(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.contentPreferencesMusicMode.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.waveform,
+        title: SettingsSearchItem.contentPreferencesMusicMode.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.contentPreferencesMusicModeSubtitle,
+        value: isEnabled,
+        onChanged: (value) => context.read<MusicModeCubit>().setEnabled(value),
+      ),
     );
   }
 }
@@ -362,24 +369,18 @@ class _SubtitleTargetLanguageTile extends StatelessWidget {
     final state = context.watch<SubtitleLanguageSettingCubit>().state;
     final target = state.targetLanguage;
 
-    return ListTile(
+    return DivineListItem(
+      title: context.l10n.contentPreferencesSubtitleLanguage,
+      subtitle: target == null
+          ? context.l10n.contentPreferencesSubtitleLanguageFollowApp
+          : LanguagePreferenceService.displayNameFor(target),
       leading: DivineIcon(
         icon: DivineIconName.closedCaptioning,
-        color: context.vineColors.accentPositive,
-      ),
-      title: Text(
-        context.l10n.contentPreferencesSubtitleLanguage,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        target == null
-            ? context.l10n.contentPreferencesSubtitleLanguageFollowApp
-            : LanguagePreferenceService.displayNameFor(target),
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
+        color: context.vineColors.onSurfaceVariant,
       ),
       trailing: DivineIcon(
         icon: DivineIconName.caretRight,
-        color: context.vineColors.mutedText,
+        color: context.vineColors.accentBrand,
       ),
       enabled: state.status == SubtitleLanguageSettingStatus.ready,
       onTap: () => _showPicker(context),
@@ -414,24 +415,18 @@ class _SubtitleKeepOriginalTile extends StatelessWidget {
     final state = context.watch<SubtitleLanguageSettingCubit>().state;
     final kept = state.keepOriginalLanguages;
 
-    return ListTile(
+    return DivineListItem(
+      title: context.l10n.contentPreferencesSubtitleKeepOriginal,
+      subtitle: kept.isEmpty
+          ? context.l10n.contentPreferencesSubtitleKeepOriginalNone
+          : kept.map(LanguagePreferenceService.displayNameFor).join(', '),
       leading: DivineIcon(
         icon: DivineIconName.globe,
-        color: context.vineColors.accentPositive,
-      ),
-      title: Text(
-        context.l10n.contentPreferencesSubtitleKeepOriginal,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        kept.isEmpty
-            ? context.l10n.contentPreferencesSubtitleKeepOriginalNone
-            : kept.map(LanguagePreferenceService.displayNameFor).join(', '),
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
+        color: context.vineColors.onSurfaceVariant,
       ),
       trailing: DivineIcon(
         icon: DivineIconName.caretRight,
-        color: context.vineColors.mutedText,
+        color: context.vineColors.accentBrand,
       ),
       enabled: state.status == SubtitleLanguageSettingStatus.ready,
       onTap: () => _showPicker(context),

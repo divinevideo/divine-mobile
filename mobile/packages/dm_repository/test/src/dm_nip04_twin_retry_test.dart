@@ -240,6 +240,7 @@ void main() {
       );
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -250,6 +251,7 @@ void main() {
           selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
           publishRefusal: any(named: 'publishRefusal'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((invocation) async {
         final publishRefusal =
@@ -661,6 +663,7 @@ void main() {
             // recovery finds no queue row and stores nothing.
             when(
               () => messageService.sendRumor(
+                sessionRefusal: any(named: 'sessionRefusal'),
                 rumorEvent: any(named: 'rumorEvent'),
                 recipientPubkey: any(named: 'recipientPubkey'),
                 targetRelays: any(named: 'targetRelays'),
@@ -674,6 +677,7 @@ void main() {
                 ),
                 selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).thenAnswer((_) async {
               await OutgoingDmsDao(db).deleteById(rumorId);

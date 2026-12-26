@@ -96,7 +96,7 @@ class VideoEditorMainState extends Equatable {
   /// Used by BlocListener to trigger video player seekTo.
   final int seekCounter;
 
-  /// Current playback position reported by the video player.
+  /// Current playhead position on the editor timeline.
   final Duration currentPosition;
 
   /// Total duration of all clips reported by the video player.
@@ -186,16 +186,30 @@ class VideoEditorMainState extends Equatable {
   /// otherwise play out of the speaker and straight back into the microphone.
   bool get isVoiceOverPreview => openSubEditor == SubEditorType.voiceOver;
 
+  /// Whether the captions editor is open over the editor.
+  ///
+  /// The timeline and the editor's own actions step aside for its panel, and
+  /// the preview above it shows the captions as they are edited.
+  bool get isEditingCaptions => openSubEditor == SubEditorType.captions;
+
+  /// Whether an editor with a timeline of its own covers the main one.
+  ///
+  /// That editor then moves the play time, so the timeline beneath has to
+  /// follow without a glide and without writing the play time back.
+  bool get isTimelineCovered => isEditingClipMotion || isEditingCaptions;
+
   /// Whether the timeline and the editor's own actions step aside so the video
   /// fills the screen: while a slide point is being placed, a shape mask
   /// shaped, a clip's motion set or a tracked object framed, and while the
-  /// voice-over recorder shows the preview behind its own controls.
+  /// voice-over recorder or the captions editor shows the preview with its own
+  /// controls.
   bool get isCanvasFullscreen =>
       isPlacingSlidePoint ||
       isEditingMask ||
       isEditingClipMotion ||
       isMarkingTrackRegion ||
-      isVoiceOverPreview;
+      isVoiceOverPreview ||
+      isEditingCaptions;
 
   /// Creates a copy with the given fields replaced.
   ///

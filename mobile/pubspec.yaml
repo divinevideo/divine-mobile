@@ -36,6 +36,7 @@ workspace:
   - packages/bookmarks_repository
   - packages/cache_sync
   - packages/caption_generator
+  - packages/cashu_client
   - packages/categories_repository
   - packages/collaborator_repository
   - packages/comments_repository
@@ -53,7 +54,9 @@ workspace:
   - packages/divine_desktop_video_editor
   - packages/divine_device_attestation
   - packages/divine_quick_actions
+  - packages/divine_secure_storage_android
   - packages/divine_status_client
+  - packages/divine_text_looks
   - packages/dm_repository
   - packages/challenge_protocol
   - packages/challenges_repository
@@ -63,10 +66,12 @@ workspace:
   - packages/feed_repository
   - packages/feed_tuning_repository
   - packages/infinite_video_feed
+  - packages/flash_detector
   - packages/follow_repository
   - packages/funnelcake_api_client
   - packages/hashtag_repository
   - packages/image_metadata_stripper
+  - packages/library_backup
   - packages/iap_repository
   - packages/keycast_flutter
   - packages/likes_repository
@@ -84,6 +89,8 @@ workspace:
   - packages/poll_repository
   - packages/publishing_suggestions
   - packages/profile_repository
+  - packages/quest_api_client
+  - packages/quest_repository
   - packages/reposts_repository
   - packages/rsvp_repository
   - packages/sound_service
@@ -99,6 +106,7 @@ workspace:
   - packages/video_responses_repository
   - packages/videos_repository
   - packages/voice_effects
+  - packages/wallet_repository
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -111,12 +119,14 @@ dependencies:
     path: packages/account_state_repository
   publishing_suggestions:
     path: packages/publishing_suggestions
+  wallet_repository:
+    path: packages/wallet_repository
   flutter:
     sdk: flutter
 
   # Material and Cupertino left the Flutter framework and now ship as pub
   # packages maintained in flutter/packages. `package:flutter/material.dart`
-  # still exists in 3.47.9 but is the legacy path (#8916).
+  # still exists in 3.50.3 but is the legacy path (#8916).
   material_ui: ^1.2.0
   cupertino_ui: ^1.0.2
 
@@ -162,6 +172,7 @@ dependencies:
   web_socket_channel: ^3.0.3
   connectivity_plus: ^7.3.0
   device_info_plus: ^10.1.2
+  unorm_dart: 0.3.2
   url_launcher: ^6.3.2
   # OAuth: Uses ASWebAuthenticationSession on iOS (Apple's recommended auth flow)
   # https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession
@@ -196,6 +207,8 @@ dependencies:
     path: packages/divine_device_attestation
   divine_quick_actions:
     path: packages/divine_quick_actions
+  divine_secure_storage_android:
+    path: packages/divine_secure_storage_android
   divine_video_player:
     path: packages/divine_video_player
   infinite_video_feed:
@@ -221,12 +234,17 @@ dependencies:
   hive_ce: ^2.6.0
   hive_ce_flutter: ^2.1.0
 
+  # Bounds community warning reads before they enter the shared relay pool.
+  pool: ^1.5.2
+
   # Storage
   path: ^1.9.1
   shared_preferences: ^2.2.3
   sqflite: ^2.3.3+1
   path_provider: ^2.1.4
+  # Android runs divine_secure_storage_android, a copy of 9.2.4's code (#11990).
   flutter_secure_storage: ^9.0.0
+  flutter_secure_storage_platform_interface: ^1.1.2
   local_auth: ^3.0.2
 
   # Crypto (needed for Nostr)
@@ -273,14 +291,14 @@ dependencies:
   # Creator Sync - cross-device sync for saved sounds, clips, and drafts
   creator_sync:
 
+  # Library Backup - encrypted archive to back up and restore the clip library
+  library_backup:
+
   # Curated List Repository - NIP-51 kind 30005 curated video lists
   curated_list_repository:
 
   # Account-scoped, device-local hashtag subscriptions
   hashtag_subscription_repository:
-
-  # Curation Repository - NIP-51 video curation sets and content discovery
-  curation_repository:
 
   # Video Event Cache - Abstract interface for video event caching
   video_event_cache:
@@ -346,7 +364,11 @@ dependencies:
     path: packages/loop_alignment_repository
   likes_repository:
   media_cache:
+  quest_repository:
   reposts_repository:
+
+  # Flash Detector - WCAG 2.3.1 flashing check of exported videos
+  flash_detector:
 
   # Text Sanitizer - display-safe user text (zalgo caps, UTF-16 well-formed)
   text_sanitizer:
@@ -356,6 +378,9 @@ dependencies:
 
   # TV static noise effect
   tv_static_effect:
+
+  # Text looks Divine draws on the editor's text layers
+  divine_text_looks:
 
   # Content Policy — parse-gate ingress filter
   content_policy:
@@ -434,9 +459,9 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  # 2.56.0: built-in effects fade in and out.
-  pro_video_editor: ^2.56.0
-  pro_image_editor: ^14.30.0
+  pro_video_editor: ^2.67.0
+  # 14.38.1: layers keep their size when saved while the keyboard closes.
+  pro_image_editor: ^14.38.1
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0
@@ -485,8 +510,8 @@ dev_dependencies:
   # AST to tell Cubit.emit (throws after close) from an event handler's
   # Emitter.call (cancelled, so a no-op). Already in the tree transitively via
   # build_runner; named here so the guard does not depend on that staying true.
-  # Held below 14 by test 1.31.1, the only test release matching the test_api
-  # that Flutter 3.47.9's flutter_test pins.
+  # Held below 14 while build_runner / source_gen remain on analyzer ^13.3.0
+  # under Flutter 3.50.3 (test 1.32.0).
   analyzer: ^13.3.0
 
   # Testing
@@ -498,6 +523,7 @@ dev_dependencies:
   connectivity_plus_platform_interface: ^2.1.0
   package_info_plus_platform_interface: ^3.2.1
   path_provider_platform_interface: ^2.1.2
+  flutter_secure_storage_windows: ^3.1.2
   plugin_platform_interface: ^2.1.8
   shared_preferences_platform_interface: ^2.4.1
   test: ^1.31.0
@@ -545,6 +571,7 @@ flutter:
     - assets/videos/
     - assets/sounds/
     - assets/sounds/sound-bot/
+    - assets/recap/the-way-it-is.mp3
     - assets/categories/
     - assets/top_1000_hashtags.json
     - assets/fonts/
@@ -572,6 +599,7 @@ flutter:
       flavors: [DivineUITests]
     - assets/seed_media/classic_viner_avatars/brittany-furlan.png
     - assets/seed_media/classic_viner_avatars/jerome-jarre.png
+    - assets/animated_stickers/
     - assets/divine_stickers/
     - assets/stickers/
     - assets/stickers/i18n/
@@ -579,7 +607,8 @@ flutter:
     - shorebird.yaml
 
   # Fragment shaders. `chroma_key.frag` powers the video editor's live
-  # green-screen preview (see shaders/chroma_key.frag);
+  # green-screen preview (see shaders/chroma_key.frag); `focus_peaking.frag`
+  # highlights sharp edges in the recorder's viewfinder during manual focus;
   # `light_leak_transition.frag` draws the light leak's tile in the transition
   # picker; the others draw the tiles of Divine's own effects in the effects
   # picker.
@@ -587,50 +616,98 @@ flutter:
     - shaders/anaglyph.frag
     - shaders/anamorphic.frag
     - shaders/ascii.frag
+    - shaders/aurora.frag
     - shaders/bass_hit.frag
+    - shaders/black_hole.frag
+    - shaders/black_light.frag
     - shaders/blast.frag
+    - shaders/blueprint.frag
     - shaders/bricks.frag
+    - shaders/broken_screen.frag
     - shaders/camcorder.frag
+    - shaders/cctv.frag
+    - shaders/chalkboard.frag
     - shaders/chroma_key.frag
+    - shaders/clone_trail.frag
     - shaders/color_splash.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
+    - shaders/datamosh.frag
+    - shaders/deep_fried.frag
+    - shaders/digital_rain.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
+    - shaders/emboss.frag
+    - shaders/emoji_rain.frag
+    - shaders/film_burn.frag
+    - shaders/firelight.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
+    - shaders/focus_peaking.frag
+    - shaders/frost.frag
+    - shaders/frosted_glass.frag
+    - shaders/frozen_window.frag
+    - shaders/funhouse_mirror.frag
     - shaders/handheld.frag
+    - shaders/handheld_sway.frag
+    - shaders/heartbeat.frag
+    - shaders/heat_haze.frag
+    - shaders/hologram.frag
+    - shaders/insect_eye.frag
+    - shaders/instant_photo.frag
     - shaders/intro_outro.frag
+    - shaders/knitted.frag
     - shaders/laser.frag
+    - shaders/led_wall.frag
     - shaders/lens_flare.frag
     - shaders/light_leak.frag
     - shaders/light_leak_transition.frag
     - shaders/light_rays.frag
     - shaders/lightning.frag
+    - shaders/line_relief.frag
     - shaders/long_exposure.frag
     - shaders/look.frag
+    - shaders/mirror_lake.frag
     - shaders/motion_only.frag
     - shaders/neon_edges.frag
+    - shaders/neon_frame.frag
     - shaders/night_vision.frag
     - shaders/paint.frag
     - shaders/paper_cut.frag
     - shaders/particles.frag
+    - shaders/passing_car.frag
     - shaders/pencil_sketch.frag
+    - shaders/pixel_dust.frag
+    - shaders/pixel_sort.frag
+    - shaders/pixel_stretch.frag
     - shaders/police_lights.frag
     - shaders/pop_art.frag
     - shaders/prism.frag
+    - shaders/rainbow_cycle.frag
     - shaders/ripple.frag
     - shaders/riso.frag
+    - shaders/robot_vision.frag
+    - shaders/shattered_glass.frag
+    - shaders/slow_zoom.frag
+    - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
+    - shaders/star_glint.frag
+    - shaders/stylized_look.frag
     - shaders/swirl.frag
+    - shaders/tape_rewind.frag
     - shaders/thermal.frag
+    - shaders/tilt_3d.frag
     - shaders/tilt_shift.frag
+    - shaders/time_mirror.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
+    - shaders/tiny_planet.frag
     - shaders/tunnel.frag
+    - shaders/underwater.frag
+    - shaders/webcam.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag
     - shaders/zoom_blur.frag

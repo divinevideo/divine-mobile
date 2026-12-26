@@ -5,16 +5,21 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:models/models.dart'
-    show NostrHexUtils, divineVideoAuthorQueryParameter;
+    show NIP71VideoKinds, NostrHexUtils, divineVideoAuthorQueryParameter;
+import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/features/challenges/challenge_link.dart';
 import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/relay_url_utils.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:openvine/utils/short_link_url.dart';
+import 'package:people_lists_repository/people_lists_repository.dart'
+    show Nip51PeopleListCodec;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Types of deep links supported by the app
@@ -23,10 +28,12 @@ enum DeepLinkType {
   shortLink,
   video,
   profile,
+  profileUsername,
   hashtag,
   search,
   list,
   peopleList,
+  series,
   savedVideos,
   signerCallback,
   unknown,
@@ -53,6 +60,7 @@ class DeepLink {
     this.challengeNaddr,
     this.shortCode,
     this.npub,
+    this.username,
     this.hashtag,
     this.searchTerm,
     this.listPubkey,
@@ -78,11 +86,15 @@ class DeepLink {
   /// under the same `d` tag (#10929). Null when absent or not a hex pubkey.
   final String? videoAuthor;
   final String? npub;
+
+  /// Canonical Divine username from `/u/{username}` or `{username}.divine.video`.
+  final String? username;
   final String? hashtag;
   final String? searchTerm;
 
-  /// Author pubkey of a `/list/:pubkey/:listId` link, normalized to
-  /// lowercase hex (NIP-51 kind 30005 lists are addressed by author + d-tag).
+  /// Author pubkey of a `/list/:pubkey/:listId` link, or the creator of a
+  /// `/series/:pubkey` link, normalized to lowercase hex (NIP-51 kind 30005
+  /// lists are addressed by author + d-tag).
   final String? listPubkey;
 
   /// The d-tag identifier of an authored video-list or people-list link.
@@ -91,7 +103,7 @@ class DeepLink {
   /// Query-qualified internal-shaped links may address the roster or picker.
   final PeopleListLinkView peopleListView;
   final String? signerCallbackRelay;
-  final int? index; // Optional video index for feed view
+  final int? index; // Optional starting video index for playback.
 
   /// When true the video detail screen should open the comments section
   /// automatically (e.g. navigating from a reply notification).
@@ -114,6 +126,8 @@ class DeepLink {
             '$authorStr$commentsStr)';
       case DeepLinkType.profile:
         return 'DeepLink(type: profile, npub: ${pubkeyForLogs(npub)}$indexStr)';
+      case DeepLinkType.profileUsername:
+        return 'DeepLink(type: profileUsername, username: ${_forLogs(username)})';
       case DeepLinkType.hashtag:
         return 'DeepLink(type: hashtag, hashtag: ${_forLogs(hashtag)}$indexStr)';
       case DeepLinkType.search:
@@ -122,11 +136,14 @@ class DeepLink {
       case DeepLinkType.list:
         return 'DeepLink(type: list, '
             'listPubkey: ${pubkeyForLogs(listPubkey)}, '
-            'listId: ${_forLogs(listId)})';
+            'listId: ${_forLogs(listId)}$indexStr)';
       case DeepLinkType.peopleList:
         return 'DeepLink(type: peopleList, '
             'listPubkey: ${pubkeyForLogs(listPubkey)}, '
             'listId: ${_forLogs(listId)})';
+      case DeepLinkType.series:
+        return 'DeepLink(type: series, '
+            'listPubkey: ${pubkeyForLogs(listPubkey)})';
       case DeepLinkType.savedVideos:
         return 'DeepLink(type: savedVideos)';
       case DeepLinkType.signerCallback:
@@ -290,9 +307,12 @@ class DeepLinkService {
         return DeepLink(type: DeepLinkType.shortLink, shortCode: shortCode);
       }
 
-      // Handle /video/{videoRef}. The path segment is preserved verbatim;
-      // downstream resolution accepts raw IDs, stable IDs, and NIP-19 refs.
-      if (pathSegments.length == 2 && pathSegments[0] == 'video') {
+      // Handle /video/{videoRef} and legacy Vine /v/{legacyVineId}. The path
+      // segment is preserved verbatim; downstream resolution accepts raw IDs,
+      // stable IDs / d-tags, and NIP-19 refs.
+      if (pathSegments.length == 2 &&
+          (pathSegments[0] == 'video' || pathSegments[0] == 'v') &&
+          pathSegments[1].isNotEmpty) {
         final videoRef = pathSegments[1];
         final author = uri.queryParameters[divineVideoAuthorQueryParameter];
         final videoAuthor = NostrHexUtils.isValidPubkey(author)
@@ -308,6 +328,45 @@ class DeepLinkService {
           type: DeepLinkType.video,
           videoRef: videoRef,
           videoAuthor: videoAuthor,
+        );
+      }
+
+      // Handle /u/{userId} or /u/{userId}/play (with optional trailing slash):
+      // - Public Nostr identifiers (npub, nprofile, 64-char hex) resolve
+      //   synchronously to DeepLinkType.profile.
+      // - Validated Divine usernames resolve asynchronously via
+      //   DeepLinkType.profileUsername (/u/:username).
+      final nonEmptySegments = pathSegments.where((s) => s.isNotEmpty).toList();
+      if ((nonEmptySegments.length == 2 ||
+              (nonEmptySegments.length == 3 &&
+                  nonEmptySegments[2] == 'play')) &&
+          nonEmptySegments[0] == 'u') {
+        final normalized = normalizePublicIdentifier(
+          nonEmptySegments[1].toLowerCase(),
+        );
+        if (normalized != null) {
+          final npub = NostrKeyUtils.encodePubKey(normalized.hexPubkey);
+          Log.info(
+            '📱 Parsed /u/ profile deep link: ${pubkeyForLogs(npub)}',
+            name: 'DeepLinkService',
+            category: LogCategory.ui,
+          );
+          return DeepLink(type: DeepLinkType.profile, npub: npub);
+        }
+      }
+
+      // Handle creator username profile URLs (`https://<username>.divine.video`
+      // and `https://divine.video/u/<username>`, plus optional `/play`).
+      final profileUsername = divineProfileUsernameForUri(uri);
+      if (profileUsername != null) {
+        Log.info(
+          '📱 Parsed username profile deep link: $profileUsername',
+          name: 'DeepLinkService',
+          category: LogCategory.ui,
+        );
+        return DeepLink(
+          type: DeepLinkType.profileUsername,
+          username: profileUsername,
         );
       }
 
@@ -381,11 +440,13 @@ class DeepLinkService {
         return DeepLink(type: DeepLinkType.list, listId: listId);
       }
 
-      // Handle /list/{pubkey}/{listId} — NIP-51 kind 30005 curated video
-      // lists, addressed by author + d-tag. The author segment accepts hex,
-      // npub, or nprofile and is normalized to lowercase hex for relay
-      // filters.
-      if (pathSegments.length == 3 && pathSegments[0] == 'list') {
+      // Handle /list/{pubkey}/{listId} (and web compilation /list/{pubkey}/{listId}/play)
+      // — NIP-51 kind 30005 curated video lists, addressed by author + d-tag.
+      // The author segment accepts hex, npub, or nprofile and is normalized to
+      // lowercase hex for relay filters.
+      if ((pathSegments.length == 3 ||
+              (pathSegments.length == 4 && pathSegments[3] == 'play')) &&
+          pathSegments[0] == 'list') {
         final listPubkey = normalizePublicIdentifier(
           pathSegments[1],
         )?.hexPubkey.toLowerCase();
@@ -408,7 +469,32 @@ class DeepLinkService {
           type: DeepLinkType.list,
           listPubkey: listPubkey,
           listId: listId,
+          index: pathSegments.length == 4 ? _webListPlaybackIndex(uri) : null,
         );
+      }
+
+      // Handle /series/{pubkey} — every series a creator made. The creator
+      // segment accepts hex, npub, or nprofile and is normalized to lowercase
+      // hex for relay filters.
+      if (pathSegments.length == 2 && pathSegments[0] == 'series') {
+        final creator = normalizePublicIdentifier(
+          pathSegments[1],
+        )?.hexPubkey.toLowerCase();
+        if (creator == null) {
+          Log.warning(
+            'Ignoring series deep link with an invalid creator: '
+            '${_describeUriForLogs(uri)}',
+            name: 'DeepLinkService',
+            category: LogCategory.ui,
+          );
+          return const DeepLink(type: DeepLinkType.unknown);
+        }
+        Log.info(
+          '📱 Parsed series deep link: ${pubkeyForLogs(creator)}',
+          name: 'DeepLinkService',
+          category: LogCategory.ui,
+        );
+        return DeepLink(type: DeepLinkType.series, listPubkey: creator);
       }
 
       // Handle /people-lists/{listId}?owner={pubkey} — NIP-51 kind 30000
@@ -483,6 +569,16 @@ class DeepLinkService {
         );
       }
 
+      // Handle web root /{nip19} links with a supported native destination
+      // on apex and www hosts.
+      if (pathSegments.length == 1 &&
+          (host == 'divine.video' || host == 'www.divine.video')) {
+        final nip19DeepLink = _parseRootNip19Segment(pathSegments.single);
+        if (nip19DeepLink != null) {
+          return nip19DeepLink;
+        }
+      }
+
       // Redacted: a legacy /invite/<code> link no longer matches a branch
       // above, so it lands here. The raw path would carry the code into
       // diagnostics for as long as iOS keeps claiming those links.
@@ -550,14 +646,97 @@ class DeepLinkService {
   /// files, so the custom scheme reaches exactly what a web page can already
   /// reach over https. Challenge links are an explicit test-build exception;
   /// their hosting/browser fallback and OS delivery are not yet shipped.
+  /// `series` lands here ahead of divine-web claiming `/series/*`: it opens
+  /// a read-only grid of a creator's public series, which exposes nothing a
+  /// profile link does not.
   static const customSchemeRoutablePrefixes = <String>{
     if (challengesTestEnabled) 'challenges',
+    'l',
+    'u',
     'video',
     'profile',
     'hashtag',
     'search',
     'list',
+    'people-lists',
+    'series',
   };
+
+  static const _reservedPeopleListDTags = <String>{
+    ...Nip51PeopleListCodec.reservedDTags,
+    ...Nip51PeopleListCodec.machineryDTags,
+    'allow',
+    'pinned',
+    'bookmarks',
+  };
+
+  static int _webListPlaybackIndex(Uri uri) {
+    // Web compilation links use a one-based fragment (e.g. #1 is the first
+    // video); the legacy start query and the mobile route are zero-based.
+    final fragment = uri.fragment;
+    if (RegExp(r'^[1-9][0-9]*$').hasMatch(fragment)) {
+      final position = int.tryParse(fragment);
+      if (position != null) return position - 1;
+    }
+    final start = int.tryParse(uri.queryParameters['start'] ?? '');
+    return start != null && start >= 0 ? start : 0;
+  }
+
+  static DeepLink? _parseRootNip19Segment(String segment) {
+    final lower = segment.toLowerCase();
+    if (lower.startsWith('npub1') || lower.startsWith('nprofile1')) {
+      final normalized = normalizePublicIdentifier(lower);
+      if (normalized == null) return null;
+      final npub = NostrKeyUtils.encodePubKey(normalized.hexPubkey);
+      Log.info(
+        '📱 Parsed root NIP-19 profile deep link: ${pubkeyForLogs(npub)}',
+        name: 'DeepLinkService',
+        category: LogCategory.ui,
+      );
+      return DeepLink(type: DeepLinkType.profile, npub: npub);
+    }
+
+    // At the root, note1 and kindless nevent1 may point to any Nostr event.
+    // Leave them to the web resolver, which can inspect the event's kind.
+    if (lower.startsWith('nevent1')) {
+      final decoded = NIP19Tlv.decodeNevent(lower);
+      if (decoded == null || decoded.id.length != 64) return null;
+      final kind = decoded.kind;
+      if (kind == null || !NIP71VideoKinds.isAcceptableVideoKind(kind)) {
+        return null;
+      }
+      return DeepLink(type: DeepLinkType.video, videoRef: lower);
+    }
+
+    if (lower.startsWith('naddr1')) {
+      final decoded = NIP19Tlv.decodeNaddr(lower);
+      if (decoded == null || decoded.id.isEmpty) return null;
+      final author = normalizePublicIdentifier(
+        decoded.author,
+      )?.hexPubkey.toLowerCase();
+      if (author == null) return null;
+      if (NIP71VideoKinds.isAddressableVideoKind(decoded.kind)) {
+        return DeepLink(type: DeepLinkType.video, videoRef: lower);
+      }
+      if (decoded.kind == 30005) {
+        return DeepLink(
+          type: DeepLinkType.list,
+          listPubkey: author,
+          listId: decoded.id,
+        );
+      }
+      if (decoded.kind == Nip51PeopleListCodec.kind &&
+          !_reservedPeopleListDTags.contains(decoded.id.toLowerCase())) {
+        return DeepLink(
+          type: DeepLinkType.peopleList,
+          listPubkey: author,
+          listId: decoded.id,
+        );
+      }
+    }
+
+    return null;
+  }
 
   static DeepLink _parseCustomSchemeAppRoute(Uri uri) {
     final segments = uri.pathSegments;
@@ -583,9 +762,9 @@ class DeepLinkService {
           scheme: 'https',
           host: 'divine.video',
           pathSegments: routeSegments,
-          queryParameters: uri.queryParameters.isEmpty
+          queryParameters: uri.queryParametersAll.isEmpty
               ? null
-              : uri.queryParameters,
+              : uri.queryParametersAll,
         ).toString(),
       );
     }

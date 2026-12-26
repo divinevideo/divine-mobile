@@ -570,17 +570,20 @@ void main() {
       });
 
       test(
-        'destructive signOut without a current pubkey skips cache invalidation',
+        'destructive signOut without a current pubkey drops only the '
+        'entries no account owns',
         () async {
           await useOwnerlessFixture();
-          // AuthService.signOut now invalidates by pubkey prefix only. When
-          // no current pubkey is set (the fresh fixture has no identity) the
-          // invalidation block is skipped entirely; with a current pubkey,
-          // only that pubkey's entries are deleted (see the authenticated
-          // group below).
+          // With no current pubkey (the fresh fixture has no identity) there
+          // is no account prefix to invalidate, but `:<operation>` entries
+          // belong to no account and go on every sign-out (#8321).
           await cacheDao.write(
             key: 'aa11:my_followers',
             payload: '{"pubkeys":["a"],"count":1}',
+          );
+          await cacheDao.write(
+            key: ':my_followers',
+            payload: '{"pubkeys":["e"],"count":1}',
           );
 
           when(() => mockKeyStorage.deleteKeys()).thenAnswer((_) async {
@@ -609,25 +612,31 @@ void main() {
 
           await authService.signOut(deleteKeys: true);
 
-          expect(cacheDao.deletePrefixCalls, isEmpty);
-          // Unauthenticated → no current pubkey to scope by → cache survives.
-          expect(cacheDao.store, isNotEmpty);
+          expect(cacheDao.deletePrefixCalls, equals([':']));
+          expect(cacheDao.store.containsKey(':my_followers'), isFalse);
+          // No current pubkey to scope by, so another account's entry stays.
+          expect(cacheDao.store['aa11:my_followers'], isNotNull);
         },
       );
 
-      test('non-destructive signOut without a current pubkey skips cache '
-          'invalidation', () async {
+      test('non-destructive signOut without a current pubkey drops only the '
+          'entries no account owns', () async {
         await useOwnerlessFixture();
         await cacheDao.write(
           key: 'aa11:my_followers',
           payload: '{"pubkeys":["a"],"count":1}',
         );
+        await cacheDao.write(
+          key: ':my_followers',
+          payload: '{"pubkeys":["e"],"count":1}',
+        );
         when(() => mockKeyStorage.clearCache()).thenReturn(null);
 
         await authService.signOut();
 
-        expect(cacheDao.deletePrefixCalls, isEmpty);
-        expect(cacheDao.store, isNotEmpty);
+        expect(cacheDao.deletePrefixCalls, equals([':']));
+        expect(cacheDao.store.containsKey(':my_followers'), isFalse);
+        expect(cacheDao.store['aa11:my_followers'], isNotNull);
       });
 
       test('signOut should set auth state to unauthenticated', () async {
@@ -669,7 +678,7 @@ void main() {
         () async {
           await authService.signOut();
 
-          expect(cacheDao.deletePrefixCalls, equals([pubkeyA]));
+          expect(cacheDao.deletePrefixCalls, equals([pubkeyA, ':']));
           expect(cacheDao.store.containsKey('$pubkeyA:my_followers'), isFalse);
           expect(cacheDao.store.containsKey('$pubkeyA:my_following'), isFalse);
           // The headline multi-account assertion: B's cache survives.
@@ -706,11 +715,23 @@ void main() {
 
           await authService.signOut(deleteKeys: true);
 
-          expect(cacheDao.deletePrefixCalls, equals([pubkeyA]));
+          expect(cacheDao.deletePrefixCalls, equals([pubkeyA, ':']));
           expect(cacheDao.store.containsKey('$pubkeyA:my_followers'), isFalse);
           expect(cacheDao.store['$pubkeyB:my_followers'], isNotNull);
         },
       );
+
+      test('signOut also drops the entries cached under an empty owner key, '
+          "keeping another account's", () async {
+        // A reader that keyed its entry while the client's key cache was
+        // still '' wrote `:<operation>`, an entry no account owns (#8321).
+        cacheDao.store[':my_followers'] = '{"pubkeys":["e"],"count":1}';
+
+        await authService.signOut();
+
+        expect(cacheDao.store.containsKey(':my_followers'), isFalse);
+        expect(cacheDao.store['$pubkeyB:my_followers'], isNotNull);
+      });
 
       test('signOut completes despite a throwing invalidatePrefix', () async {
         // The cache-layer failure must NOT abort the rest of signOut.
@@ -723,8 +744,9 @@ void main() {
 
         await authService.signOut();
 
-        // The invalidation was attempted with the right prefix...
-        expect(cacheDao.deletePrefixCalls, equals([pubkeyA]));
+        // The account's invalidation was attempted, and its failure did not
+        // skip the ownerless one...
+        expect(cacheDao.deletePrefixCalls, equals([pubkeyA, ':']));
         // ...the throw was swallowed and signOut still completed...
         expect(authService.authState, equals(AuthState.unauthenticated));
         // ...and because the fake throws before any rows are removed,

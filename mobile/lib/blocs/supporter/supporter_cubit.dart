@@ -15,6 +15,22 @@ import 'package:unified_logger/unified_logger.dart';
 
 typedef SupporterAnalyticsSink = FutureOr<void> Function(String event);
 
+enum _SupporterPurchaseOutcome {
+  succeeded('supporter_subscribe_succeeded'),
+  cancelled('supporter_subscribe_cancelled'),
+  offerChanged('supporter_subscribe_offer_changed'),
+  failed('supporter_subscribe_failed');
+
+  const _SupporterPurchaseOutcome(this.eventName);
+
+  final String eventName;
+
+  static _SupporterPurchaseOutcome fromError(Object error) =>
+      error is PurchaseFailedException && error.responseCode == 'cancelled'
+      ? cancelled
+      : failed;
+}
+
 class SupporterCubit extends Cubit<SupporterState> {
   /// Creates a [SupporterCubit].
   ///
@@ -47,7 +63,9 @@ class SupporterCubit extends Cubit<SupporterState> {
   void start({bool loadStore = true}) {
     _entitlementSub ??= _repository.changes.listen(
       (entitlement) {
-        if (entitlement.isSupporter) _finishPurchaseAnalytics(succeeded: true);
+        if (entitlement.isSupporter) {
+          _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
+        }
         _emit(
           state.copyWith(
             awaitingPurchaseConfirmation:
@@ -121,14 +139,31 @@ class SupporterCubit extends Cubit<SupporterState> {
   }
 
   /// Fetch the available supporter tiers from the store.
-  Future<void> loadTiers() async {
-    _emit(state.copyWith(status: SupporterStatus.loading, clearFailure: true));
+  Future<void> loadTiers() => _loadTiers();
+
+  /// Fetches the plans. After a checkout the store did not start, pass its
+  /// [checkoutFailure]: the stale plans are dropped first, and the failure is
+  /// reported once fresh ones arrive. With no plans to show, it only reports
+  /// that the purchase did not happen.
+  Future<void> _loadTiers({SupporterFailure? checkoutFailure}) async {
+    final afterCheckout = checkoutFailure != null;
+    _emit(
+      state.copyWith(
+        status: SupporterStatus.loading,
+        tiers: afterCheckout ? const [] : null,
+        awaitingPurchaseConfirmation: afterCheckout ? false : null,
+        clearFailure: true,
+      ),
+    );
     try {
       final tiers = await _repository.validator.fetchProducts();
       if (isClosed) return;
       _emit(
         state.copyWith(
           tiers: tiers,
+          failure: afterCheckout && tiers.isEmpty
+              ? SupporterFailure.purchaseFailed
+              : checkoutFailure,
           status: state.status == SupporterStatus.loading
               ? SupporterStatus.idle
               : state.status,
@@ -138,7 +173,9 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           status: SupporterStatus.error,
-          failure: SupporterFailure.fromMessage(e.message),
+          failure: afterCheckout
+              ? SupporterFailure.purchaseFailed
+              : SupporterFailure.fromMessage(e.message),
         ),
       );
     } on Object catch (error, stackTrace) {
@@ -149,14 +186,24 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           status: SupporterStatus.error,
-          failure: SupporterFailure.unknown,
+          failure: afterCheckout
+              ? SupporterFailure.purchaseFailed
+              : SupporterFailure.unknown,
         ),
       );
     }
   }
 
+  /// Picks the plan the purchase button buys.
+  void selectTier(String productId) =>
+      _emit(state.copyWith(selectedProductId: productId));
+
   /// Begin a purchase for [productId].
-  Future<void> subscribe(String productId) async {
+  ///
+  /// Pass [quotedTier], the plan on screen, so checkout buys it at that price
+  /// and offer. If either changed in the store since it was shown, or the
+  /// store does not return the plan, the plans reload and no purchase starts.
+  Future<void> subscribe(String productId, {SupporterTier? quotedTier}) async {
     if (state.isBusy) return;
     _foregroundOperationRevision++;
     _emit(
@@ -168,9 +215,14 @@ class SupporterCubit extends Cubit<SupporterState> {
     );
     _recordEvent('supporter_subscribe_tapped');
     try {
-      final entitlement = await _repository.purchase(productId);
+      final entitlement = await _repository.purchase(
+        productId,
+        quotedTier: quotedTier,
+      );
       if (isClosed) return;
-      if (entitlement.isSupporter) _finishPurchaseAnalytics(succeeded: true);
+      if (entitlement.isSupporter) {
+        _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
+      }
       // Canonical updates may arrive before the store future completes.
       if (!entitlement.isSupporter && !state.awaitingPurchaseConfirmation) {
         return;
@@ -185,8 +237,18 @@ class SupporterCubit extends Cubit<SupporterState> {
           clearFailure: true,
         ),
       );
+    } on StoreOfferChangedException {
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.offerChanged);
+      if (!isClosed) {
+        await _loadTiers(checkoutFailure: SupporterFailure.offerChanged);
+      }
+    } on StoreProductNotFoundException {
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
+      if (!isClosed) {
+        await _loadTiers(checkoutFailure: SupporterFailure.purchaseFailed);
+      }
     } on EntitlementException catch (e) {
-      _finishPurchaseAnalytics(succeeded: false);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(
         state.copyWith(
           awaitingPurchaseConfirmation: false,
@@ -195,12 +257,12 @@ class SupporterCubit extends Cubit<SupporterState> {
         ),
       );
     } on SupporterApiException catch (error) {
-      _finishPurchaseAnalytics(succeeded: false);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
       _emitApiFailure(error);
     } on Object catch (error, stackTrace) {
       // A failure outside the typed contract must still end checkout, or the
       // plan buttons stay disabled behind the progress indicator.
-      _finishPurchaseAnalytics(succeeded: false);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
       addError(
         Reportable(error, context: SupporterReportableSites.subscribe),
         stackTrace,
@@ -253,13 +315,9 @@ class SupporterCubit extends Cubit<SupporterState> {
     }
   }
 
-  void _finishPurchaseAnalytics({required bool succeeded}) {
+  void _finishPurchaseAnalytics(_SupporterPurchaseOutcome outcome) {
     if (!state.awaitingPurchaseConfirmation) return;
-    _recordEvent(
-      succeeded
-          ? 'supporter_subscribe_succeeded'
-          : 'supporter_subscribe_failed',
-    );
+    _recordEvent(outcome.eventName);
   }
 
   void _recordEvent(String event) => unawaited(_sendEvent(event));
@@ -296,7 +354,7 @@ class SupporterCubit extends Cubit<SupporterState> {
   void _handleSettledPurchase(SupporterEntitlement entitlement) {
     if (isClosed || !state.awaitingPurchaseConfirmation) return;
     if (entitlement.isSupporter) {
-      _finishPurchaseAnalytics(succeeded: true);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
       _emit(
         state.copyWith(
           awaitingPurchaseConfirmation: false,
@@ -308,7 +366,7 @@ class SupporterCubit extends Cubit<SupporterState> {
       );
       return;
     }
-    _finishPurchaseAnalytics(succeeded: false);
+    _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
     // The store already completed this purchase: report that Divine could not
     // confirm it, not a generic failure that invites buying again.
     _emit(
@@ -324,7 +382,7 @@ class SupporterCubit extends Cubit<SupporterState> {
 
   void _handleEntitlementError(Object error, StackTrace stackTrace) {
     if (isClosed) return;
-    _finishPurchaseAnalytics(succeeded: false);
+    _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(error));
     if (error is SupporterApiException) {
       _emitApiFailure(error);
     } else if (error is EntitlementException) {

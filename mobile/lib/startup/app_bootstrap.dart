@@ -4,6 +4,9 @@
 import 'dart:async';
 
 import 'package:app_update_repository/app_update_repository.dart';
+import 'package:db_client/db_client.dart'
+    show AppDatabase, hasAndroidDatabaseDirectory;
+import 'package:divine_text_looks/divine_text_looks.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController, kDefaultCacheMaxSizeBytes;
@@ -21,10 +24,12 @@ import 'package:openvine/app/divine_app.dart';
 import 'package:openvine/bootstrap/editor_font_licenses.dart';
 import 'package:openvine/bootstrap/fluent_emoji_licenses.dart';
 import 'package:openvine/bootstrap/font_licenses.dart';
+import 'package:openvine/bootstrap/js_levenshtein_licenses.dart';
 import 'package:openvine/bootstrap/shorebird_licenses.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/features/app/startup/startup_phase.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
+import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
@@ -41,7 +46,6 @@ import 'package:openvine/repositories/shorebird_patch_repository.dart';
 import 'package:openvine/services/app_engagement_store.dart';
 import 'package:openvine/services/build_provenance_service.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
-import 'package:openvine/services/consent_file_store.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/database_corruption_service.dart';
 import 'package:openvine/services/database_encryption_bootstrap.dart';
@@ -50,6 +54,7 @@ import 'package:openvine/services/device_memory_service.dart';
 import 'package:openvine/services/device_storage_service.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
 import 'package:openvine/services/install_source_service.dart';
+import 'package:openvine/services/library_backup_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/media_cache_budget.dart';
 import 'package:openvine/services/pro_video_editor_log_forwarder.dart';
@@ -60,12 +65,14 @@ import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/services/windows_secure_storage.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/startup/database_bootstrap_failure_app.dart';
 import 'package:openvine/startup/image_cache_budget.dart';
 import 'package:openvine/startup/startup_coordinator_factory.dart';
+import 'package:openvine/startup/startup_phases.dart';
 import 'package:openvine/startup/window_size_constants.dart';
-import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_window.dart';
 import 'package:openvine/utils/app_uptime.dart';
 import 'package:openvine/utils/cache_manager_flutter_error.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -181,15 +188,15 @@ Future<void> startOpenVineApp({
 
   // Ensure bindings are initialized first (required for everything)
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
-  unawaited(
-    ConsentFileStore.instance.initialize().catchError((Object error) {
-      Log.warning(
-        'Could not recover private consent files; recording remains unavailable',
-        name: 'AppBootstrap',
-      );
-    }),
-  );
-
+  await WindowsSecureStorage.initialize();
+  if (!kIsWeb) {
+    runDetached(
+      sweepRetiredGreenlightFiles(),
+      'remove retired Greenlight temporary files',
+      logName: 'AppBootstrap',
+      category: LogCategory.storage,
+    );
+  }
   // Fail the launch on a malformed C2PA signing endpoint rather than letting it
   // surface mid-capture as an opaque "Signature: internal error", which reads
   // as a server outage and sends users to debug their own connection.
@@ -211,6 +218,14 @@ Future<void> startOpenVineApp({
   // The info stickers' emoji images are app assets, outside the generated
   // NOTICES too.
   registerFluentEmojiLicenses();
+
+  // The editor's local search ports js-levenshtein, source the generated
+  // NOTICES do not cover either.
+  registerJsLevenshteinLicenses();
+
+  // Drafts and exports draw the text looks Divine adds to the editor
+  // package's own, so they are registered before anything is drawn.
+  DivineTextLooks.register();
 
   // Keep the native splash visible until startup auth reaches a terminal
   // state. The release watcher is installed after the ProviderContainer exists
@@ -348,6 +363,9 @@ Future<void> startOpenVineApp({
         // If window_manager fails, continue without it - app will still work
         Log.error('Window manager initialization failed: $e', name: 'main');
         startupPerformance.completePhase('window_manager');
+      } finally {
+        // The desktop layout may now resize the window.
+        markInitialWindowSetupDone();
       }
     });
   }
@@ -539,11 +557,12 @@ Future<void> startOpenVineApp({
     updaterFactory: () => startupShorebirdUpdater ??= ShorebirdUpdater(),
   );
 
-  // Resolve the at-rest database cipher key before the container so the
-  // database provider opens an encrypted SQLite3MultipleCiphers connection on
-  // first use. This also verifies package:sqlite3 loaded the sqlite3mc hook
-  // build and runs the one-time plaintext→encrypted migration, both of which
-  // must happen before any Drift database open. (#570, finding C2)
+  // Verify the SQLite3MultipleCiphers runtime, resolve the at-rest key and run
+  // any plaintext migration before the first Drift database open. Returning
+  // installs also need this before building the app, so auth can restore data.
+  final deferDatabaseBootstrap = await shouldDeferAndroidDatabaseBootstrap(
+    sharedPreferences,
+  );
   final dbCipherSecureStorage = FlutterSecureStorage(
     aOptions: const AndroidOptions(encryptedSharedPreferences: true),
     // Readable while the device is locked once it has been unlocked since
@@ -631,55 +650,82 @@ Future<void> startOpenVineApp({
         persistRecoveryOutcome: databaseRecoveryStore.record,
       );
 
-  // The fail-closed screen below renders before the app's own MaterialApp
-  // exists, so it cannot inherit a locale — pass the user's language override
-  // through. Null falls back to the device locales, same as the running app.
+  // The fail-closed screen has its own MaterialApp. Pass the saved UI locale
+  // through so it can use the same override or fall back to device locales.
   final savedUiLocale = LocalePreferenceService(
     sharedPreferences: sharedPreferences,
   ).getLocale();
 
-  final dbCipherKeyResult = await resolveDatabaseBootstrapForAppStart(
+  AppDatabase? probedDatabase;
+  final databaseBootstrap = resolveDatabaseBootstrapForAppStart(
+    firstFrameRasterized: deferDatabaseBootstrap
+        ? widgetsBinding.waitUntilFirstFrameRasterized
+        : null,
     locale: savedUiLocale == null ? null : Locale(savedUiLocale),
     resolveCipherKey: () => resolveStartupDatabaseCipherKey(
       // resetOnError MUST stay false here: the cipher key is the one secret
       // whose loss makes the encrypted DB unrecoverable. A transient keystore
       // read error must throw rather than silently deleting the key and
       // triggering the §6 key-loss recovery. (#570 C2)
-      resolveCipherKey: () => DatabaseEncryptionBootstrap(
-        secureStorage: dbCipherSecureStorage,
-        // On the key-loss recreate the Drift DB is wiped but SharedPreferences
-        // survives; clear the DM sync state so the next inbox open runs a full
-        // re-drain instead of skipping it as "already complete" (which had
-        // left recovered chats stranded under "Message requests"). See #5304.
-        onDatabaseReset: clearSyncStateAfterDatabaseReset,
-        // Recovery succeeds silently (returns a key, never throws), so record
-        // it as a non-fatal to surface the corruption rate and any
-        // recover-every-launch loop in Crashlytics.
-        recordRecovery: (error, stack) => crashReporting.recordError(
-          error,
-          stack,
-          reason: 'DB startup recovery',
-        ),
-        persistRecoveryOutcome: databaseRecoveryStore.record,
-        // A previous session's runtime corruption report forces the salvage.
-        // The probe below is reactive and already missed this corruption once,
-        // so re-running it would just clear the DB for another broken session.
-        hasPendingCorruptionRecovery: () async =>
-            databaseCorruptionService.hasPendingRecovery,
-        clearPendingCorruptionRecovery:
-            databaseCorruptionService.clearPendingRecovery,
-        hasCompletedAccessibilityUpgrade: () async =>
-            sharedPreferences.getBool(
-              DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
-            ) ??
-            false,
-        markAccessibilityUpgradeCompleted: () async {
-          await sharedPreferences.setBool(
-            DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
-            true,
-          );
-        },
-      ).resolveCipherKey(),
+      resolveCipherKey: () =>
+          DatabaseEncryptionBootstrap(
+            secureStorage: dbCipherSecureStorage,
+            // The iOS device scope can take over the connection that already ran
+            // migrations and cleanup. The probe closes failed opens before recovery.
+            canOpenEncryptedDatabase:
+                defaultTargetPlatform == TargetPlatform.iOS
+                ? (key) async {
+                    probedDatabase = await openProbedAppDatabase(
+                      cipherKey: key,
+                      corruptionService: databaseCorruptionService,
+                    );
+                    return probedDatabase != null;
+                  }
+                : null,
+            // On the key-loss recreate the Drift DB is wiped but SharedPreferences
+            // survives; clear the DM sync state so the next inbox open runs a full
+            // re-drain instead of skipping it as "already complete" (which had
+            // left recovered chats stranded under "Message requests"). See #5304.
+            onDatabaseReset: clearSyncStateAfterDatabaseReset,
+            // Recovery succeeds silently (returns a key, never throws), so record
+            // it as a non-fatal to surface the corruption rate and any
+            // recover-every-launch loop in Crashlytics.
+            recordRecovery: (error, stack) => crashReporting.recordError(
+              error,
+              stack,
+              reason: 'DB startup recovery',
+            ),
+            persistRecoveryOutcome: databaseRecoveryStore.record,
+            // A previous session's runtime corruption report forces the salvage.
+            // The probe below is reactive and already missed this corruption once,
+            // so re-running it would just clear the DB for another broken session.
+            hasPendingCorruptionRecovery: () async =>
+                databaseCorruptionService.hasPendingRecovery,
+            clearPendingCorruptionRecovery:
+                databaseCorruptionService.clearPendingRecovery,
+            hasCompletedAccessibilityUpgrade: () async =>
+                sharedPreferences.getBool(
+                  DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
+                ) ??
+                false,
+            markAccessibilityUpgradeCompleted: () async {
+              await sharedPreferences.setBool(
+                DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
+                true,
+              );
+            },
+          ).resolveCipherKey().onError<Object>((error, stack) async {
+            // Bootstrap can still fail after the probe, e.g. clearing the pending
+            // recovery marker. Release the handle before any retry or reset.
+            final database = probedDatabase;
+            probedDatabase = null;
+            try {
+              await database?.close();
+            } on Object {
+              // Preserve the bootstrap error if closing the handle also failed.
+            }
+            Error.throwWithStackTrace(error, stack);
+          }),
       // SQLite3MultipleCiphers build misconfiguration or secure-storage
       // failures must fail closed after reporting. Continuing with a null key
       // would open an existing encrypted DB as plaintext and spam SQLITE_NOTADB.
@@ -733,19 +779,24 @@ Future<void> startOpenVineApp({
     runApp: runApp,
     removeNativeSplash: FlutterNativeSplash.remove,
   );
-  if (dbCipherKeyResult.didRenderFailureApp) return;
-  final dbCipherKey = dbCipherKeyResult.cipherKey;
+  final databaseBootstrapResult = deferDatabaseBootstrap
+      ? null
+      : await databaseBootstrap;
+  if (databaseBootstrapResult?.didRenderFailureApp ?? false) return;
 
   // Build the device-scoped dependencies ONCE, before any container. The
   // database in particular holds the single open SQLite connection that must
   // survive account switches — every container (initial and swapped-in) shares
   // it via DeviceScope so a switch never opens a second connection.
-  final deviceDatabase = createAppDatabase(
-    cipherKey: dbCipherKey,
-    // Same instance the bootstrap above consulted, so the interceptor the
-    // database installs writes the flag the next launch reads.
-    corruptionService: databaseCorruptionService,
-  );
+  final deviceDatabase =
+      probedDatabase ??
+      createAppDatabase(
+        cipherKey: databaseBootstrapResult?.cipherKey,
+        resolveCipherKey: deferDatabaseBootstrap
+            ? () async => (await databaseBootstrap).cipherKey
+            : null,
+        corruptionService: databaseCorruptionService,
+      );
   final accountSwitchController = AccountSwitchController();
 
   // Resolve how this install was distributed (Play Store / App Store /
@@ -755,16 +806,17 @@ Future<void> startOpenVineApp({
   // defaults on web/desktop/unsupported native shells (#6296).
   final installSource = await const InstallSourceService().resolve();
 
-  // Asked before the first frame, so a tablet that ignores the portrait lock
-  // (Android 16) starts in the large-screen layout instead of switching to it
-  // (#11471).
-  final ignoresOrientationLockOnLargeScreens =
-      await resolveIgnoresOrientationLockOnLargeScreens();
-
   // Resolved once here so synchronous readers can rebase persisted absolute
   // paths without awaiting: iOS rewrites the container path on every app
   // update, and the plugin lookup behind it is a Future.
   final documentsPath = await getDocumentsPath();
+  // A killed restore cannot clean its staging. Finish that cleanup before any
+  // account container or UI can start another restore, including when signed out.
+  if (!kIsWeb) {
+    await LibraryBackupService.deleteInterruptedStaging(
+      documentsPath: documentsPath,
+    );
+  }
   await AppEngagementStore(
     sharedPreferences: sharedPreferences,
   ).recordSession();
@@ -782,7 +834,6 @@ Future<void> startOpenVineApp({
     startupPerformance: startupPerformance,
     crashReporting: crashReporting,
     logMessageBatcher: logMessageBatcher,
-    dbCipherKey: dbCipherKey,
     databaseCorruptionService: databaseCorruptionService,
     installSource: installSource,
     // The updater the recovery-critical patch check constructed above; its
@@ -790,7 +841,6 @@ Future<void> startOpenVineApp({
     // local release build for performance collection (#7302).
     shorebirdAvailable:
         (startupShorebirdUpdater ??= ShorebirdUpdater()).isAvailable,
-    ignoresOrientationLockOnLargeScreens: ignoresOrientationLockOnLargeScreens,
     playerCacheBudgetBytes: playerCacheBudgetBytes,
     accountOverrides: [
       // Screenshot mode: lead the 01_classics OG-Viner row with returning
@@ -860,6 +910,27 @@ Future<void> startOpenVineApp({
       ),
     ),
   );
+}
+
+/// Only a fresh, signed-out Android install can render before local database
+/// bootstrap. Restored installs and older builds may lack the launch stamp.
+@visibleForTesting
+Future<bool> shouldDeferAndroidDatabaseBootstrap(
+  SharedPreferences preferences,
+) async {
+  if (kIsWeb ||
+      defaultTargetPlatform != TargetPlatform.android ||
+      preferences.containsKey(AppEngagementStore.firstLaunchAtKey) ||
+      preferences.containsKey(kAuthenticationSourceKey)) {
+    return false;
+  }
+
+  try {
+    return !await hasAndroidDatabaseDirectory();
+  } on Exception {
+    // An inconclusive filesystem check uses the standard fail-closed path.
+    return false;
+  }
 }
 
 Future<void> _recordBuildProvenance({

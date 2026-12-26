@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
+import io
 import json
+import logging
+import lzma
 import re
 import subprocess
 import tempfile
@@ -12,9 +16,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
+import zlib
 from pathlib import Path
 
-from release_train.coordinator import unresolved_review_is_acknowledged, version_ack_key
+from release_train.coordinator import (
+    resolve_store_submission_target,
+    version_ack_key,
+)
 
 APP_ID = "6747959501"
 PACKAGE = "co.openvine.app"
@@ -32,8 +41,16 @@ class BeforeStoreMutationError(ProviderError):
     """Preparation failed before any submission or publication write was attempted."""
 
 
+class InvalidAndroidBundleError(BeforeStoreMutationError):
+    """A bundle failed its Flutter library check."""
+
+
 class DeferredReview(ProviderError):
     pass
+
+
+class ConsoleReviewRequired(ProviderError):
+    """Google Play requires manual review submission from Play Console."""
 
 
 class NotFound(ProviderError):
@@ -45,11 +62,38 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def validate_artifact_url(url, *, authenticated=False):
+    error = (
+        "Unexpected authenticated artifact origin" if authenticated
+        else "Unexpected signed artifact origin"
+    )
+    if not isinstance(url, str):
+        raise ProviderError(error)
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        raise ProviderError(error) from None
+    host = parsed.hostname or ""
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in {None, 443}
+    ):
+        raise ProviderError(error)
+    if authenticated:
+        if host not in {"api.codemagic.io", "codemagic.io"} or not parsed.path.startswith("/artifacts/"):
+            raise ProviderError(error)
+    elif host not in {"codemagic.io", "storage.googleapis.com"} and not host.endswith(
+        (".codemagic.io", ".storage.googleapis.com")
+    ):
+        raise ProviderError(error)
+
+
 class ArtifactRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        parsed = urllib.parse.urlsplit(newurl)
-        if parsed.scheme != "https" or parsed.username or parsed.password:
-            raise ProviderError("Refusing insecure retained artifact redirect")
+        validate_artifact_url(newurl)
         # A signed storage URL may be returned by the authenticated provider.
         # No provider credentials accompany that redirect, including same-origin.
         return urllib.request.Request(newurl, method="GET")
@@ -75,23 +119,56 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as error:
         status = error.code
-        raw = error.read(100000)
+        try:
+            raw = error.read(100000)
+        except (OSError, http.client.HTTPException):
+            # A cut-off error body still has a status; diagnose without it.
+            raw = b""
         error.close()
         diagnostic = None
         try:
-            detail = json.loads(raw).get("error", {})
-            reasons = [
-                d.get("reason")
-                for d in detail.get("details", []) + detail.get("errors", [])
-                if isinstance(d, dict)
-            ]
-            # Retain only error fields; no headers, request bodies or metadata.
-            diagnostic = {
-                "code": status,
-                "status": str(detail.get("status", ""))[:100],
-                "message": str(detail.get("message", ""))[:2000],
-                "reasons": [r[:100] for r in reasons if isinstance(r, str)][:20],
-            }
+            payload = json.loads(raw)
+            if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
+                detail = payload["error"]
+                reasons = [
+                    d.get("reason")
+                    for d in detail.get("details", []) + detail.get("errors", [])
+                    if isinstance(d, dict)
+                ]
+                # Retain only error fields; no headers, request bodies or metadata.
+                diagnostic = {
+                    "code": status,
+                    "status": str(detail.get("status", ""))[:100],
+                    "message": str(detail.get("message", ""))[:2000],
+                    "reasons": [r[:100] for r in reasons if isinstance(r, str)][:20],
+                }
+            elif isinstance(payload, dict) and isinstance(payload.get("errors"), list):
+                # Apple App Store Connect error envelope: {"errors": [{"status", "code", "title", "detail"}]}
+                apple_errors = [e for e in payload["errors"] if isinstance(e, dict)]
+                codes = [
+                    str(e.get("code", ""))[:100]
+                    for e in apple_errors
+                    if isinstance(e.get("code"), str) and e.get("code")
+                ]
+                titles = [
+                    str(e.get("title", ""))[:200]
+                    for e in apple_errors
+                    if isinstance(e.get("title"), str) and e.get("title")
+                ]
+                details = [
+                    str(e.get("detail", ""))[:500]
+                    for e in apple_errors
+                    if isinstance(e.get("detail"), str) and e.get("detail")
+                ]
+                reasons = codes
+                diagnostic = {
+                    "code": status,
+                    "status": str(apple_errors[0].get("status", status))[:100] if apple_errors else str(status),
+                    "message": "; ".join(details or titles)[:2000],
+                    "reasons": codes[:20],
+                }
+            else:
+                reasons = []
         except (ValueError, TypeError, AttributeError):
             reasons = []
         if (
@@ -101,7 +178,7 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             and "Changes cannot be sent for review automatically." in diagnostic["message"]
             and "changesNotSentForReview" in diagnostic["message"]
         ):
-            raise ProviderError(
+            raise ConsoleReviewRequired(
                 "Google Play requires review submission from Play Console; "
                 "inspect pending or rejected changes before retrying. "
                 "Its required commit parameter is changesNotSentForReview=true.",
@@ -109,13 +186,16 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             ) from None
         if "CHANGES_ALREADY_IN_REVIEW" in reasons:
             raise DeferredReview("CHANGES_ALREADY_IN_REVIEW", diagnostic=diagnostic) from None
+        if status == 410 and diagnostic is None:
+            # Expired artifacts can return an empty or non-JSON error body.
+            diagnostic = {"code": status}
         if status == 404:
             raise NotFound("Provider resource not found (HTTP 404)", diagnostic=diagnostic) from None
         raise ProviderError(
             f"Provider request failed (HTTP {status}); inspect credentials, agreements, metadata or rate limits",
             diagnostic=diagnostic,
         ) from None
-    except (OSError, ValueError, urllib.error.URLError) as error:
+    except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException) as error:
         timed_out = isinstance(error, TimeoutError) or isinstance(
             getattr(error, "reason", None), TimeoutError
         )
@@ -210,20 +290,54 @@ def play_token(credentials, request=request_json):
     return result["access_token"]
 
 
+def verify_flutter_libraries(source):
+    """Check a signed AAB on disk or the exact payload prepared for retry."""
+    # ELF class and e_machine. A directory can exist solely for a native plugin.
+    targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
+    # zipfile can turn a failed disk read or seek into BadZipFile. Read
+    # first so only errors in the bytes permanently disqualify a build.
+    contents = io.BytesIO(source if isinstance(source, bytes) else Path(source).read_bytes())
+    try:
+        with zipfile.ZipFile(contents) as bundle:
+            for abi, (elf_class, machine) in targets.items():
+                for library in ("libflutter.so", "libapp.so"):
+                    name = f"base/lib/{abi}/{library}"
+                    try:
+                        with bundle.open(name) as stream:
+                            header = stream.read(64)
+                    except KeyError:
+                        raise InvalidAndroidBundleError(f"Missing Android library: {name}") from None
+                    except (RuntimeError, EOFError, OSError, zlib.error, lzma.LZMAError):
+                        # These reads are from memory. A bzip2 decoder can
+                        # report bad compressed data as OSError.
+                        raise InvalidAndroidBundleError(f"Unreadable Android library: {name}") from None
+                    if (
+                        len(header) < (52 if elf_class == 1 else 64)
+                        or header[:6] != b"\x7fELF" + bytes([elf_class, 1])
+                        or int.from_bytes(header[16:18], "little") != 3  # ET_DYN
+                        or int.from_bytes(header[18:20], "little") != machine
+                    ):
+                        raise InvalidAndroidBundleError(f"Invalid Android library for {abi}: {name}")
+    except (zipfile.BadZipFile, NotImplementedError, ValueError, OverflowError):
+        # The central directory itself can require an unsupported extractor
+        # version or contain a malformed filename or ZIP64 offset.
+        raise InvalidAndroidBundleError("Unreadable Android app bundle") from None
+
+
 def verify_bundle(path, digest):
     if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
         raise ProviderError("Missing build-recorded AAB digest")
     try:
-        with open(path, "rb") as stream:
-            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        raw = path if isinstance(path, bytes) else Path(path).read_bytes()
     except OSError:
         raise ProviderError(
             "Retained signed AAB is missing or expired; queue stopped"
         ) from None
-    if actual != digest:
+    if hashlib.sha256(raw).hexdigest() != digest:
         raise ProviderError(
             "Retained signed AAB digest differs from build-recorded identity; queue stopped"
         )
+    return raw
 
 
 class Play:
@@ -250,7 +364,12 @@ class Play:
                 "bundle inventory" if path.endswith("/bundles") else
                 "track inventory" if path.endswith("/tracks") else "edit"
             )
-            raise ProviderError(
+            error_cls = (
+                ConsoleReviewRequired
+                if isinstance(error, ConsoleReviewRequired)
+                else ProviderError
+            )
+            raise error_cls(
                 f"Google Play {operation} failed: {error}", diagnostic=error.diagnostic
             ) from None
 
@@ -348,10 +467,11 @@ class Play:
     def edit(self):
         return self.call("POST", "/edits", {})["id"]
 
-    def commit(self, edit):
-        return self.call(
-            "POST", f"/edits/{edit}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"
-        )
+    def commit(self, edit, *, changes_not_sent_for_review=False):
+        query = "changesInReviewBehavior=ERROR_IF_IN_REVIEW"
+        if changes_not_sent_for_review:
+            query += "&changesNotSentForReview=true"
+        return self.call("POST", f"/edits/{edit}:commit?{query}")
 
     def tracks(self):
         edit = self.edit()
@@ -401,19 +521,17 @@ class Play:
             ) from None
         return self.commit(edit)
 
-    def upload(self, path, number, digest, *, notes):
+    def upload(self, path, number, digest, *, notes, allow_console_review=False):
         from release_train.release_notes import PLAY_LOCALES, validate_localizations
 
         notes = validate_localizations(notes, limit=500, required=PLAY_LOCALES)
-        verify_bundle(path, digest)
+        raw = verify_bundle(path, digest)
         edit = self.edit()
         url = (
             "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
             + PACKAGE
             + f"/edits/{edit}/bundles?uploadType=media"
         )
-        with open(path, "rb") as stream:
-            raw = stream.read()
         try:
             # Large AAB uploads need more time than small metadata requests.
             # Google recommends at least two minutes for edits.bundles.upload.
@@ -431,7 +549,22 @@ class Play:
                 "Uploaded AAB versionCode differs from authenticated release identity"
             )
         self.track(edit, "internal", number, notes=notes)
-        return self.commit(edit)
+        try:
+            return self.commit(edit)
+        except ConsoleReviewRequired:
+            if not allow_console_review:
+                raise
+            # When Google Play requires review submission from Play Console
+            # (for example after a prior rejection), committing an internal
+            # bundle upload with changesNotSentForReview=true still places the
+            # signed AAB in the App Bundle Library and internal track without
+            # sending anything for review automatically.
+            result = self.commit(edit, changes_not_sent_for_review=True)
+            logging.getLogger(__name__).warning(
+                "Google Play internal edit committed without sending for review; "
+                "submit it for review in Play Console when ready."
+            )
+            return result
 
 
 class Apple:
@@ -443,7 +576,38 @@ class Apple:
         self.groups = [group]
 
     def call(self, method, path, body=None):
-        return self.request(method, self.base + path, self.headers, body)
+        try:
+            return self.request(method, self.base + path, self.headers, body)
+        except (NotFound, BeforeStoreMutationError, DeferredReview):
+            raise
+        except ProviderError as error:
+            # Fixed operation labels + validated Apple error codes locate failures
+            # without exposing resource IDs or free-form provider prose.
+            operation = (
+                "beta localization" if "/betaBuildLocalizations" in path else
+                "beta build detail" if "/buildBetaDetail" in path else
+                "beta review submission" if "/betaAppReviewSubmissions" in path else
+                "beta group attachment" if "/relationships/builds" in path else
+                "beta group lookup" if "/betaGroups" in path else
+                "version build attachment" if "/appStoreVersions/" in path and "/relationships/build" in path else
+                "phased release" if "PhasedRelease" in path else
+                "version localization" if "/appStoreVersionLocalizations" in path else
+                "app store version" if "/appStoreVersions" in path else
+                "review submission item" if "/reviewSubmissionItems" in path else
+                "review submission" if "/reviewSubmissions" in path else
+                "app info" if "/appInfos" in path else
+                "build inventory" if path.startswith("/builds") else "request"
+            )
+            safe_codes = [
+                code
+                for code in (error.diagnostic or {}).get("reasons", [])
+                if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_.-]{1,100}", code)
+            ]
+            suffix = f" [{', '.join(safe_codes[:3])}]" if safe_codes else ""
+            raise ProviderError(
+                f"App Store Connect {operation} failed: {error}{suffix}",
+                diagnostic=error.diagnostic,
+            ) from None
 
     def pages(self, path):
         return self.pages_including(path)[0]
@@ -580,75 +744,14 @@ class Apple:
             ):
                 raise ProviderError("iOS 1.0.30+916 is prohibited from App Store submission")
             notes = validate_localizations(notes, limit=4000)
-            editable = [
-                v
-                for v in versions
-                if v["state"] == "PREPARE_FOR_SUBMISSION"
-                or (
-                    v["state"] == "READY_FOR_REVIEW"
-                    and v.get("build_id") == build["id"]
-                    and v["version"] == build["version"]
+            editable_version, existing_review, ownership_error = (
+                resolve_store_submission_target(
+                    build, versions, reviews, acknowledged, logical_platform
                 )
-                or (
-                    v["state"]
-                    in {
-                        "REJECTED",
-                        "METADATA_REJECTED",
-                        "INVALID_BINARY",
-                        "DEVELOPER_REJECTED",
-                    }
-                    and version_ack_key(v, logical_platform) in acknowledged
-                )
-            ]
-            if len(editable) > 1:
-                raise ProviderError(
-                    "Multiple editable App Store versions; reconcile in console"
-                )
-            reviews = reviews or []
-            unresolved = [
-                r for r in reviews if r["attributes"]["state"] == "UNRESOLVED_ISSUES"
-            ]
-            if len(unresolved) > 1 or any(
-                not unresolved_review_is_acknowledged(
-                    r, versions, acknowledged, logical_platform
-                )
-                for r in unresolved
-            ):
-                raise ProviderError(
-                    "Resolve unrelated or unacknowledged review items in App Store Connect before resubmitting"
-                )
-            existing_review = unresolved[0] if unresolved else None
-            if existing_review and (
-                not editable
-                or existing_review["items"][0].get("version_id") != editable[0]["id"]
-            ):
-                raise ProviderError(
-                    "Rejected review ownership does not match the editable App Store version"
-                )
-            drafts = [r for r in reviews if r["attributes"]["state"] == "READY_FOR_REVIEW"]
-            if len(drafts) + len(unresolved) > 1:
-                raise ProviderError(
-                    "Multiple unfinished App Store submissions; reconcile their ownership in console"
-                )
-            if drafts:
-                draft = drafts[0]
-                items = draft.get("items")
-                if (
-                    items is None
-                    or len(items) > 1
-                    or (
-                        items
-                        and (
-                            not editable
-                            or items[0].get("version_id") != editable[0]["id"]
-                            or items[0].get("state") != "READY_FOR_REVIEW"
-                        )
-                    )
-                ):
-                    raise ProviderError(
-                        "Unrelated draft review items require App Store Connect reconciliation"
-                    )
-                existing_review = draft
+            )
+            if ownership_error:
+                raise ProviderError(ownership_error)
+            editable = [editable_version] if editable_version is not None else []
             # Read every existing locale before any version, build or rollout mutation.
             if editable:
                 localizations = self.pages(

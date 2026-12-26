@@ -78,6 +78,31 @@ void main() {
     });
   });
 
+  group('profileTabContentExtent', () {
+    testWidgets('measures the viewport on top of two stacked ones', (
+      tester,
+    ) async {
+      final tab = GlobalKey();
+      Widget list(double extent) => CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: extent)),
+        ],
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            key: tab,
+            // The one not chosen goes first, under the chosen one.
+            children: [list(300), list(700)],
+          ),
+        ),
+      );
+
+      expect(profileTabContentExtent(tab.currentContext), 700);
+    });
+  });
+
   group(ProfileOuterScrollPhysics, () {
     const physics = ProfileOuterScrollPhysics(
       scrollLimit: _limitAt200,

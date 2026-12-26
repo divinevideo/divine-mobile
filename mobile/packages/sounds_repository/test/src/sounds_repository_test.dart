@@ -1037,7 +1037,10 @@ void main() {
           await searching.searchSounds('  Horses #Hooves horses ');
 
           verify(
-            () => funnelcake.searchSounds(query: 'horses hooves'),
+            () => funnelcake.searchSounds(
+              query: 'horses hooves',
+              limit: SoundsRepository.searchPageSize,
+            ),
           ).called(1);
         });
 
@@ -1050,6 +1053,7 @@ void main() {
             () => funnelcake.searchSounds(
               query: 'rain',
               kind: SoundKind.effect,
+              limit: SoundsRepository.searchPageSize,
             ),
           ).called(1);
         });
@@ -1068,12 +1072,14 @@ void main() {
             () => funnelcake.searchSounds(
               query: 'rain',
               sort: SoundListSort.trending,
+              limit: SoundsRepository.searchPageSize,
             ),
           ).called(1);
           verify(
             () => funnelcake.searchSounds(
               query: 'rain',
               sort: SoundListSort.recent,
+              limit: SoundsRepository.searchPageSize,
               cursor: '50',
             ),
           ).called(1);
@@ -1086,8 +1092,31 @@ void main() {
 
           expect(results.source, SoundSearchSource.funnelcake);
           verify(
-            () => funnelcake.searchSounds(query: 'wind', cursor: '50'),
+            () => funnelcake.searchSounds(
+              query: 'wind',
+              limit: SoundsRepository.searchPageSize,
+              cursor: '50',
+            ),
           ).called(1);
+        });
+
+        test('asks Funnelcake for pages of the search page size', () async {
+          answerSearch(const []);
+
+          await searching.searchSounds('wind');
+          await searching.searchSounds('wind', cursor: '20');
+
+          final limits = verify(
+            () => funnelcake.searchSounds(
+              query: 'wind',
+              limit: captureAny(named: 'limit'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).captured;
+          expect(limits, [
+            SoundsRepository.searchPageSize,
+            SoundsRepository.searchPageSize,
+          ]);
         });
 
         for (final (name, failure, reason) in <(String, Exception, String)>[
@@ -2814,6 +2843,156 @@ void main() {
 
         expect(sounds, hasLength(1));
         expect(sounds.first.pubkey, testPubkey1);
+      });
+    });
+
+    group('fetchSoundByIdConfirmed', () {
+      late _MockFunnelcakeApiClient api;
+      late SoundsRepository sounds;
+
+      setUp(() {
+        api = _MockFunnelcakeApiClient();
+        sounds = SoundsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        addTearDown(sounds.dispose);
+      });
+
+      void answer(Event? event, {List<String> revisions = const []}) {
+        when(
+          () => api.getEvent(testEventId1),
+        ).thenAnswer((_) async => event);
+        when(
+          () => api.getVideoRevisions(testEventId1),
+        ).thenAnswer((_) async => revisions);
+      }
+
+      Event videoEvent(String id) => Event.fromJson({
+        'id': id,
+        'pubkey': testPubkey1,
+        'kind': 34236,
+        'created_at': 2000,
+        'content': '',
+        'tags': [
+          ['d', 'puppet-show'],
+        ],
+        'sig': '',
+      });
+
+      test('returns the sound the server has without asking relays', () async {
+        answer(
+          createAudioEvent(
+            id: testEventId1,
+            pubkey: testPubkey1,
+            title: 'Found Sound',
+          ),
+        );
+
+        final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
+
+        expect(sound?.id, testEventId1);
+        expect(sound?.title, 'Found Sound');
+        verifyNever(() => mockNostrClient.fetchEventById(any()));
+      });
+
+      test("returns a video's original sound", () async {
+        answer(videoEvent(testEventId1));
+
+        final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
+
+        expect(sound?.isOriginalSound, isTrue);
+        expect(sound?.attributionEventId, testEventId1);
+        expect(sound?.pubkey, testPubkey1);
+      });
+
+      test('returns the original sound of a video edited since', () async {
+        answer(null, revisions: [testEventId1, testEventId2]);
+        when(
+          () => api.getEvent(testEventId2),
+        ).thenAnswer((_) async => videoEvent(testEventId2));
+
+        final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
+
+        expect(sound?.isOriginalSound, isTrue);
+        expect(sound?.sourceVideoReference, '34236:$testPubkey1:puppet-show');
+      });
+
+      test('returns null when the newest version is hidden', () async {
+        answer(null, revisions: [testEventId1, testEventId2]);
+        when(() => api.getEvent(testEventId2)).thenAnswer((_) async => null);
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
+        verify(() => api.getEvent(testEventId2)).called(1);
+      });
+
+      test('asks once for a hidden video that was never replaced', () async {
+        answer(null, revisions: [testEventId1]);
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
+        verify(() => api.getEvent(testEventId1)).called(1);
+      });
+
+      test('throws when the server cannot list the versions', () async {
+        answer(null);
+        when(
+          () => api.getVideoRevisions(testEventId1),
+        ).thenThrow(const FunnelcakeTimeoutException());
+
+        await expectLater(
+          sounds.fetchSoundByIdConfirmed(testEventId1),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+      });
+
+      test('returns null for a sound the server lacks or hides, even when '
+          'it is cached', () async {
+        when(() => mockNostrClient.fetchEventById(testEventId1)).thenAnswer(
+          (_) async => createAudioEvent(
+            id: testEventId1,
+            pubkey: testPubkey1,
+            title: 'Hidden Sound',
+          ),
+        );
+        expect(await sounds.fetchSoundById(testEventId1), isNotNull);
+        answer(null);
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
+      });
+
+      test('returns null for an event that is not a sound', () async {
+        answer(
+          Event.fromJson({
+            'id': testEventId1,
+            'pubkey': testPubkey1,
+            'kind': 1,
+            'created_at': 2000,
+            'content': 'Not audio',
+            'tags': <List<dynamic>>[],
+            'sig': '',
+          }),
+        );
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
+      });
+
+      test('throws when the server does not answer', () async {
+        when(
+          () => api.getEvent(testEventId1),
+        ).thenThrow(const FunnelcakeTimeoutException());
+
+        await expectLater(
+          sounds.fetchSoundByIdConfirmed(testEventId1),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+        verifyNever(() => mockNostrClient.fetchEventById(any()));
+      });
+
+      test('throws without a server to ask', () async {
+        await expectLater(
+          repository.fetchSoundByIdConfirmed(testEventId1),
+          throwsA(isA<FunnelcakeNotConfiguredException>()),
+        );
       });
     });
 

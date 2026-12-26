@@ -335,6 +335,33 @@ void main() {
       expect(registration?.optional, isTrue);
     });
 
+    test('retries the files of deleted accounts as optional deferred startup '
+        'work', () {
+      final container = _containerWithStartupPerformance();
+      addTearDown(container.dispose);
+
+      final coordinator = app.createStartupCoordinatorForTesting(container);
+      final registration = coordinator.serviceRegistrationForTesting(
+        'UndeletedAccountFiles',
+      );
+
+      expect(registration?.phase, StartupPhase.deferred);
+      expect(registration?.optional, isTrue);
+    });
+
+    test('configures Zendesk credentials in the critical phase', () {
+      final container = _containerWithStartupPerformance();
+      addTearDown(container.dispose);
+
+      final coordinator = app.createStartupCoordinatorForTesting(container);
+      final registration = coordinator.serviceRegistrationForTesting(
+        'ZendeskSupport',
+      );
+
+      expect(registration?.phase, StartupPhase.critical);
+      expect(registration?.optional, isTrue);
+    });
+
     testWidgets(
       'VideoCacheManifest refreshes the live account container when an '
       'account switch finishes before the detached sweep',

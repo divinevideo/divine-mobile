@@ -183,7 +183,7 @@ void main() {
     });
 
     group('referencedDraftFilenames', () {
-      test('resolves indexed columns and the manifest in one call', () async {
+      test('resolves indexed and manifest paths in a large batch', () async {
         await dao.saveDraftWithClips(
           id: 'draft_a',
           title: 'A',
@@ -222,6 +222,7 @@ void main() {
           'layer_a.mp4',
           'layer_b.jpg',
           'orphan.mp4',
+          for (var i = 0; i < 20000; i++) 'frame_$i.jpg',
         });
 
         expect(referenced, {
@@ -251,6 +252,204 @@ void main() {
         );
 
         expect(await dao.referencedDraftFilenames({'x.mp4'}), isEmpty);
+      });
+
+      test(
+        "still reads other drafts' manifests next to a corrupt draft",
+        () async {
+          await dao.upsertDraft(
+            id: 'draft_corrupt',
+            title: 'Corrupt',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data:
+                '{"backgroundVideo": "backdrop.mp4", '
+                '"$draftOwnedFileBasenamesKey": ["kept.mp4"',
+          );
+          await dao.upsertDraft(
+            id: 'draft_valid',
+            title: 'Valid',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: jsonEncode({
+              draftOwnedFileBasenamesKey: ['kept.mp4'],
+            }),
+          );
+
+          expect(await dao.referencedDraftFilenames({'kept.mp4'}), {
+            'kept.mp4',
+          });
+        },
+      );
+
+      test('ignores a manifest that is not a list and a background video '
+          'that is not a name', () async {
+        final manifests = <Object>[
+          'as_string.mp4',
+          {'as_object': 'as_object.mp4'},
+        ];
+        for (final (index, manifest) in manifests.indexed) {
+          await dao.upsertDraft(
+            id: 'draft_$index',
+            title: 'Draft $index',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: jsonEncode({
+              draftOwnedFileBasenamesKey: manifest,
+              'backgroundVideo': null,
+            }),
+          );
+        }
+        await dao.upsertDraft(
+          id: 'draft_array',
+          title: 'Top-level array',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: jsonEncode(['as_array.mp4']),
+        );
+
+        expect(
+          await dao.referencedDraftFilenames({
+            'as_string.mp4',
+            'as_object.mp4',
+            'as_array.mp4',
+          }),
+          isEmpty,
+        );
+      });
+
+      // Drafts saved so far do not list this video in their manifest.
+      test('finds the video behind a green screen on a layer, in every step '
+          'of the history', () async {
+        Map<String, Object> layer(String backgroundVideo) => {
+          'meta': {
+            'chromaKey': {'backgroundVideo': backgroundVideo},
+          },
+        };
+        await dao.upsertDraft(
+          id: 'draft_green_screen',
+          title: 'Green screen',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: jsonEncode({
+            'title': 'only_a_title.mp4',
+            'editorStateHistory': {
+              'history': [
+                {
+                  'layers': [layer('undone.mp4')],
+                },
+                {
+                  'layers': [layer('/an/old/folder/shown.mp4')],
+                },
+              ],
+            },
+          }),
+        );
+
+        expect(
+          await dao.referencedDraftFilenames({
+            'undone.mp4',
+            'shown.mp4',
+            'only_a_title.mp4',
+          }),
+          {'undone.mp4', 'shown.mp4'},
+        );
+      });
+
+      group('exceptOwnerPubkey', () {
+        const departing =
+            'aaaa1111aaaa1111aaaa1111aaaa1111'
+            'aaaa1111aaaa1111aaaa1111aaaa1111';
+        const staying =
+            'bbbb2222bbbb2222bbbb2222bbbb2222'
+            'bbbb2222bbbb2222bbbb2222bbbb2222';
+
+        Future<void> insertDraft(String name, {String? ownerPubkey}) =>
+            dao.upsertDraft(
+              id: 'draft_$name',
+              title: name,
+              description: '',
+              publishStatus: 'draft',
+              createdAt: DateTime(2026),
+              lastModified: DateTime(2026),
+              renderedFilePath: '$name.mp4',
+              renderedThumbnailPath: '$name.jpg',
+              customThumbnailPath: '${name}_cover.jpg',
+              data: jsonEncode({
+                draftOwnedFileBasenamesKey: ['${name}_layer.mp4'],
+                'backgroundVideo': '${name}_backdrop.mp4',
+              }),
+              ownerPubkey: ownerPubkey,
+            );
+
+        const everyFile = {
+          'departing.mp4',
+          'departing.jpg',
+          'departing_cover.jpg',
+          'departing_layer.mp4',
+          'departing_backdrop.mp4',
+          'staying.mp4',
+          'staying.jpg',
+          'staying_cover.jpg',
+          'staying_layer.mp4',
+          'staying_backdrop.mp4',
+          'ownerless.mp4',
+          'ownerless.jpg',
+          'ownerless_cover.jpg',
+          'ownerless_layer.mp4',
+          'ownerless_backdrop.mp4',
+        };
+
+        setUp(() async {
+          await insertDraft('departing', ownerPubkey: departing);
+          await insertDraft('staying', ownerPubkey: staying);
+          await insertDraft('ownerless');
+        });
+
+        test("ignores that account's drafts and no one else's", () async {
+          expect(
+            await dao.referencedDraftFilenames(
+              everyFile,
+              exceptOwnerPubkey: departing,
+            ),
+            {
+              'staying.mp4',
+              'staying.jpg',
+              'staying_cover.jpg',
+              'staying_layer.mp4',
+              'staying_backdrop.mp4',
+              'ownerless.mp4',
+              'ownerless.jpg',
+              'ownerless_cover.jpg',
+              'ownerless_layer.mp4',
+              'ownerless_backdrop.mp4',
+            },
+          );
+        });
+
+        test('counts every draft when no account is left out', () async {
+          expect(await dao.referencedDraftFilenames(everyFile), everyFile);
+        });
       });
     });
 
@@ -461,19 +660,23 @@ void main() {
       });
     });
 
-    group('deleteDraft / clearAll remove draft clip rows', () {
-      Future<void> saveDraftWithOneClip(String draftId) {
+    group('draft clip ownership', () {
+      Future<void> saveDraftWithOneClip(
+        String draftId, {
+        String data = '{}',
+        String publishStatus = 'draft',
+      }) {
         return dao.saveDraftWithClips(
           id: draftId,
           title: 'D',
           description: '',
-          publishStatus: 'draft',
+          publishStatus: publishStatus,
           createdAt: DateTime(2026),
           lastModified: DateTime(2026),
           renderedFilePath: null,
           renderedThumbnailPath: null,
           customThumbnailPath: null,
-          data: '{}',
+          data: data,
           clipDataList: [
             DraftClipData(
               id: 'c0',
@@ -485,6 +688,202 @@ void main() {
             ),
           ],
         );
+      }
+
+      const owner =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+      test('addToSeries claims a legacy draft and retains its clip', () async {
+        await saveDraftWithOneClip('legacy');
+        expect((await dao.getDraftSummaries()).single.canAddToSeries, isTrue);
+        expect(
+          await dao.addToSeries(
+            ids: {'legacy'},
+            ownerPubkey: owner,
+            series: {'newName': 'Hiking'},
+          ),
+          isTrue,
+        );
+        final row = (await dao.getDraftById('legacy'))!;
+        expect(row.ownerPubkey, owner);
+        expect((await dao.getDraftSummaries()).single.seriesName, 'Hiking');
+        expect(
+          await database.clipsDao.getClipsByDraftId('legacy'),
+          hasLength(1),
+        );
+      });
+
+      test('addToSeries keeps the post time of a draft that has one', () async {
+        const postTime = '2027-01-01T09:00:00.000Z';
+        await saveDraftWithOneClip(
+          'timed',
+          data: jsonEncode({'scheduledAt': postTime}),
+        );
+        await saveDraftWithOneClip('untimed');
+        final summaries = {
+          for (final row in await dao.getDraftSummaries()) row.id: row,
+        };
+        expect(summaries['timed']!.canAddToSeries, isTrue);
+        expect(summaries['timed']!.hasPostTime, isTrue);
+        expect(summaries['untimed']!.hasPostTime, isFalse);
+
+        expect(
+          await dao.addToSeries(
+            ids: {'timed'},
+            ownerPubkey: owner,
+            series: {'newName': 'Hiking'},
+          ),
+          isTrue,
+        );
+
+        final row = (await dao.getDraftById('timed'))!;
+        final data = jsonDecode(row.data) as Map<String, dynamic>;
+        expect(data['scheduledAt'], postTime);
+        expect(data['series'], {'newName': 'Hiking'});
+      });
+
+      test(
+        'addToSeries sets the hashtags given for a draft and keeps the rest',
+        () async {
+          await saveDraftWithOneClip(
+            'tagged',
+            data: jsonEncode({
+              'hashtags': ['dinner'],
+            }),
+          );
+          await saveDraftWithOneClip(
+            'kept',
+            data: jsonEncode({
+              'hashtags': ['lunch'],
+            }),
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'tagged', 'kept'},
+              ownerPubkey: owner,
+              series: {'newName': 'Kitchen'},
+              edits: {
+                'tagged': (
+                  source: (await dao.getDraftById('tagged'))!.data,
+                  tags: ['dinner', 'cooking'],
+                ),
+              },
+            ),
+            isTrue,
+          );
+          Future<Object?> hashtagsOf(String id) async =>
+              (jsonDecode((await dao.getDraftById(id))!.data)
+                  as Map<String, dynamic>)['hashtags'];
+          expect(await hashtagsOf('tagged'), ['dinner', 'cooking']);
+          expect(await hashtagsOf('kept'), ['lunch']);
+          expect(
+            (await dao.getDraftSummaries()).map((row) => row.seriesName),
+            everyElement('Kitchen'),
+          );
+        },
+      );
+
+      test(
+        'addToSeries refuses both drafts after an intervening edit',
+        () async {
+          const original = '{"hashtags":["travel"]}';
+          const edit = '{"hashtags":["revised"]}';
+          await saveDraftWithOneClip('first', data: original);
+          await saveDraftWithOneClip('second', data: original);
+          final before = (await dao.getDraftById('first'))!;
+          expect(before.data, original);
+          // Same timestamp and eligibility, different payload.
+          await saveDraftWithOneClip('first', data: edit);
+
+          expect(
+            await dao.addToSeries(
+              ids: {'first', 'second'},
+              ownerPubkey: owner,
+              series: {'coordinate': '30005:$owner:trip'},
+              edits: {
+                'first': (source: before.data, tags: ['travel', 'vanlife']),
+                'second': (source: original, tags: ['travel', 'vanlife']),
+              },
+            ),
+            isFalse,
+          );
+          expect((await dao.getDraftById('first'))!.data, edit);
+          expect((await dao.getDraftById('second'))!.data, original);
+        },
+      );
+
+      test(
+        'addToSeries changes no draft when one in the batch is stale',
+        () async {
+          await saveDraftWithOneClip('fresh');
+          await saveDraftWithOneClip(
+            'taken',
+            data: jsonEncode({
+              'series': {'newName': 'Home'},
+            }),
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'fresh', 'taken'},
+              ownerPubkey: owner,
+              series: {'newName': 'Hiking'},
+            ),
+            isFalse,
+          );
+          final fresh = (await dao.getDraftSummaries()).singleWhere(
+            (row) => row.id == 'fresh',
+          );
+          expect(fresh.seriesName, isNull);
+          expect(fresh.canAddToSeries, isTrue);
+        },
+      );
+
+      // A publish copy outlives a failed upload, and a retry publishes the
+      // copy and then deletes the source, so a choice saved on the source
+      // would be lost without a word.
+      for (final status in ['publishing', 'scheduled', 'failed']) {
+        test(
+          'addToSeries leaves a source alone while its copy is $status',
+          () async {
+            await saveDraftWithOneClip('src');
+            await saveDraftWithOneClip(
+              'copy',
+              publishStatus: status,
+              data: jsonEncode({'sourceDraftId': 'src'}),
+            );
+            final summaries = await dao.getDraftSummaries();
+            expect(
+              summaries.singleWhere((row) => row.id == 'src').canAddToSeries,
+              isFalse,
+            );
+            expect(
+              await dao.addToSeries(
+                ids: {'src'},
+                ownerPubkey: owner,
+                series: {'newName': 'Hiking'},
+              ),
+              isFalse,
+            );
+          },
+        );
+      }
+
+      for (final key in ['videoReplyContext', 'collabRoomId']) {
+        test('addToSeries leaves a draft with $key alone', () async {
+          await saveDraftWithOneClip('reply', data: jsonEncode({key: 'value'}));
+          expect(
+            (await dao.getDraftSummaries()).single.canAddToSeries,
+            isFalse,
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'reply'},
+              ownerPubkey: owner,
+              series: {'newName': 'Hiking'},
+            ),
+            isFalse,
+          );
+        });
       }
 
       test('deleteDraft also deletes the draft clip rows', () async {

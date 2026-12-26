@@ -7,8 +7,11 @@ import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 
 CompleteParameters _makeParams({
   double blur = 0,
@@ -528,6 +531,49 @@ void main() {
         ).captionTrackFromMeta,
         isNull,
       );
+    });
+  });
+
+  group('effectsFollowSoundFromMeta', () {
+    Map<String, dynamic> effect(EditorEffectType type, EffectSoundBand? band) =>
+        EditorVideoEffect.of(
+          id: type.name,
+          type: type,
+          intensity: 0.5,
+          soundBand: band,
+        ).toMap();
+
+    test('says whether a built-in or custom effect follows the sound', () {
+      const vignette = EditorEffectType.builtIn(VideoEffectType.vignette);
+
+      expect(
+        _makeParams(
+          meta: {
+            'effects': [effect(vignette, EffectSoundBand.bass)],
+          },
+        ).effectsFollowSoundFromMeta,
+        isTrue,
+      );
+      expect(
+        _makeParams(
+          meta: {
+            'effects': [effect(EditorEffectType.swirl, EffectSoundBand.highs)],
+          },
+        ).effectsFollowSoundFromMeta,
+        isTrue,
+      );
+      expect(
+        _makeParams(
+          meta: {
+            'effects': [
+              effect(vignette, null),
+              effect(EditorEffectType.swirl, null),
+            ],
+          },
+        ).effectsFollowSoundFromMeta,
+        isFalse,
+      );
+      expect(_makeParams().effectsFollowSoundFromMeta, isFalse);
     });
   });
 }

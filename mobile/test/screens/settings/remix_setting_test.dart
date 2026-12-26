@@ -12,6 +12,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/settings/remix_setting.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -44,6 +46,12 @@ void main() {
     setUp(() {
       repository = _MockProfileRepository();
       when(
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          retryDelays: any(named: 'retryDelays'),
+        ),
+      ).thenAnswer((_) async => (profile: _profile(), conclusive: true));
+      when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
           requireRawKind0: true,
@@ -68,7 +76,14 @@ void main() {
       ).thenAnswer((_) => answer());
     }
 
+    /// Answers the load's read and each save's seed read from [answer].
     void stubRead(Future<FreshProfileRead> Function() answer) {
+      when(
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          retryDelays: any(named: 'retryDelays'),
+        ),
+      ).thenAnswer((_) => answer());
       when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
@@ -116,11 +131,7 @@ void main() {
 
       testWidgets('reflects a blocked account', (tester) async {
         when(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).thenAnswer(
           (_) async =>
               (profile: _profile(allowVideoReuse: false), conclusive: true),
@@ -136,11 +147,7 @@ void main() {
         tester,
       ) async {
         when(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).thenAnswer((_) async => (profile: null, conclusive: true));
 
         await pumpSetting(tester);
@@ -190,9 +197,8 @@ void main() {
         expect(find.byType(DivineCircularProgressIndicator), findsNothing);
         expect(find.byType(DivineSwitch), findsNothing);
         verifyNever(
-          () => repository.readFreshProfile(
+          () => repository.readProfileForSettingsSave(
             pubkey: any(named: 'pubkey'),
-            requireRawKind0: any(named: 'requireRawKind0'),
           ),
         );
       });
@@ -213,6 +219,29 @@ void main() {
       });
     });
 
+    group('search', () {
+      testWidgets('is one search target from loading to loaded', (
+        tester,
+      ) async {
+        final read = Completer<FreshProfileRead>();
+        stubRead(() => read.future);
+        final target = find.byWidgetPredicate(
+          (widget) =>
+              widget is SettingsSearchTarget &&
+              widget.id == SettingsSearchItem.remixSettingAllowTitle.name,
+        );
+
+        await pumpSetting(tester, settle: false);
+        expect(target, findsOneWidget);
+        final loading = tester.state(target);
+
+        read.complete((profile: _profile(), conclusive: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSwitch), findsOneWidget);
+        expect(tester.state(target), same(loading));
+      });
+    });
+
     group('interactions', () {
       testWidgets('retry reads the profile again and shows the switch', (
         tester,
@@ -229,11 +258,7 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).called(2);
         expect(remixSwitch(tester).value, isFalse);
         expect(find.text(l10n.commonSomethingWentWrong), findsNothing);

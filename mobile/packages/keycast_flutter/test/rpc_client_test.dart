@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -16,6 +17,7 @@ import 'package:keycast_flutter/src/oauth/oauth_config.dart';
 import 'package:keycast_flutter/src/rpc/keycast_rpc.dart';
 import 'package:keycast_flutter/src/rpc/policy_refusal.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 void main() {
   group('KeycastRpc', () {
@@ -285,74 +287,58 @@ void main() {
         expect(retryClientCalls, equals(1));
       });
 
-      test('shares one single-op deadline across a socket retry', () async {
-        var firstClientCalls = 0;
-        var retryClientCalls = 0;
-        final firstClient = MockClient((request) async {
-          firstClientCalls++;
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-          throw http.ClientException('Connection reset', request.url);
-        });
-        final retryClient = MockClient((request) {
-          retryClientCalls++;
-          return Completer<http.Response>().future;
-        });
-        final rpc = KeycastRpc(
-          nostrApi: 'https://login.divine.video/api/nostr',
-          accessToken: 'test_token',
-          httpClient: firstClient,
-          httpClientFactory: () => retryClient,
-          requestTimeout: const Duration(milliseconds: 300),
-        );
-        final stopwatch = Stopwatch()..start();
-
-        await expectLater(
-          rpc.getPublicKey(),
-          throwsA(isA<RpcTimeoutException>()),
-        );
-
-        expect(firstClientCalls, equals(1));
-        expect(retryClientCalls, equals(1));
-        // Shared deadline: ~300ms. A doubled (per-attempt) deadline would take
-        // ~500ms, so this bound fails for the regression it guards while
-        // leaving slack for loaded CI runners.
-        expect(stopwatch.elapsed, lessThan(const Duration(milliseconds: 400)));
-      });
-
-      test(
-        'shares one single-op deadline across a 401 refresh retry',
-        () async {
-          var callCount = 0;
-          mockClient = MockClient((request) async {
-            callCount++;
-            if (callCount == 1) {
-              await Future<void>.delayed(const Duration(milliseconds: 200));
-              return http.Response('Unauthorized', 401);
-            }
-            return Completer<http.Response>().future;
+      for (final retry in ['socket', '401 refresh']) {
+        test('shares one single-op deadline across a $retry retry', () {
+          fakeAsync((time) {
+            var calls = 0;
+            var retryCalls = 0;
+            final firstClient = MockClient((request) async {
+              calls++;
+              if (calls == 1) {
+                await Future<void>.delayed(const Duration(milliseconds: 200));
+                if (retry == 'socket') {
+                  throw http.ClientException('Connection reset', request.url);
+                }
+                return http.Response('Unauthorized', 401);
+              }
+              retryCalls++;
+              return Completer<http.Response>().future;
+            });
+            final retryClient = MockClient((request) {
+              retryCalls++;
+              return Completer<http.Response>().future;
+            });
+            final rpc = KeycastRpc(
+              nostrApi: 'https://login.divine.video/api/nostr',
+              accessToken: 'test_token',
+              httpClient: firstClient,
+              httpClientFactory: () => retryClient,
+              onTokenRefresh: () async => 'fresh_token',
+              requestTimeout: const Duration(milliseconds: 300),
+            );
+            Object? error;
+            unawaited(
+              rpc.getPublicKey().then<void>(
+                (_) => fail('A pending retry must time out'),
+                onError: (Object caught) {
+                  error = caught;
+                },
+              ),
+            );
+            time.flushMicrotasks();
+            expect(calls, 1);
+            time.elapse(const Duration(milliseconds: 200));
+            expect(retryCalls, 1);
+            expect(calls, retry == 'socket' ? 1 : 2);
+            time.elapse(const Duration(milliseconds: 99));
+            expect(error, isNull);
+            // Resetting the timeout for the retry would leave this pending.
+            time.elapse(const Duration(milliseconds: 1));
+            expect(error, isA<RpcTimeoutException>());
+            rpc.close();
           });
-          final rpc = KeycastRpc(
-            nostrApi: 'https://login.divine.video/api/nostr',
-            accessToken: 'expired_token',
-            httpClient: mockClient,
-            onTokenRefresh: () async => 'fresh_token',
-            requestTimeout: const Duration(milliseconds: 300),
-          );
-          final stopwatch = Stopwatch()..start();
-
-          await expectLater(
-            rpc.getPublicKey(),
-            throwsA(isA<RpcTimeoutException>()),
-          );
-
-          expect(callCount, equals(2));
-          // Shared deadline: ~300ms; a doubled deadline would take ~500ms.
-          expect(
-            stopwatch.elapsed,
-            lessThan(const Duration(milliseconds: 400)),
-          );
-        },
-      );
+        });
+      }
     });
 
     group('signEvent', () {
@@ -1469,6 +1455,81 @@ void main() {
                 batchTimeout ?? KeycastRpc.defaultBatchRequestTimeout,
           );
 
+      for (final failure in ['http', 'malformed', 'rpc']) {
+        test(
+          'wrap diagnostics omit echoed bearer in $failure failures',
+          () async {
+            final ticket = '6' * 64;
+            final echoed = '{"ticket":"$ticket"}';
+            final rpc = rpcWith(
+              MockClient(
+                (_) async => switch (failure) {
+                  'http' => http.Response(echoed, 500),
+                  'malformed' => http.Response('$echoed trailing', 200),
+                  _ => http.Response(jsonEncode({'error': echoed}), 200),
+                },
+              ),
+            );
+            addTearDown(rpc.close);
+            Object? error;
+            try {
+              await rpc.nip17WrapBatch(rumor, recipients);
+            } on Object catch (caught) {
+              error = caught;
+            }
+            expect(error, isNotNull);
+            expect(error.toString(), isNot(contains('6666666666666666')));
+          },
+        );
+      }
+
+      test('wrap slots expose classifications without echoed bearer', () async {
+        final ticket = '6' * 64;
+        final rpc = rpcWith(
+          MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'result': [
+                  {'error': '{"ticket":"$ticket"}'},
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
+        addTearDown(rpc.close);
+
+        final slots = await rpc.nip17WrapBatch(rumor, [recipients.first]);
+
+        expect(slots, hasLength(1));
+        expect(slots!.single.error, 'wrap_failed');
+      });
+
+      test('wrap transport diagnostics omit echoed bearer', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        final ticket = '6' * 64;
+        http.Client transport() => MockClient((_) async {
+          throw http.ClientException('{"ticket":"$ticket"}');
+        });
+        final rpc = KeycastRpc(
+          nostrApi: 'https://login.divine.video/api/nostr',
+          accessToken: 'test_token',
+          httpClient: transport(),
+          httpClientFactory: transport,
+        );
+        addTearDown(rpc.close);
+
+        await expectLater(
+          rpc.nip17WrapBatch(rumor, recipients),
+          throwsA(isA<RpcException>()),
+        );
+
+        final logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
+        expect(logs, contains('Socket retry failed'));
+        expect(logs, isNot(contains(ticket)));
+      });
+
       test('posts the rumor and recipient list as two positional params '
           'and parses ordered slots', () async {
         mockClient = MockClient((request) async {
@@ -1624,9 +1685,8 @@ void main() {
         );
       });
 
-      test(
-        'shares one batch deadline across a 401 refresh and retry',
-        () async {
+      test('shares one batch deadline across a 401 refresh and retry', () {
+        fakeAsync((time) {
           var callCount = 0;
           mockClient = MockClient((request) async {
             callCount++;
@@ -1643,20 +1703,28 @@ void main() {
             onTokenRefresh: () async => 'fresh_token',
             batchRequestTimeout: const Duration(milliseconds: 250),
           );
-          final stopwatch = Stopwatch()..start();
-
-          await expectLater(
-            rpc.nip17WrapBatch(rumor, recipients),
-            throwsA(isA<RpcTimeoutException>()),
+          Object? error;
+          unawaited(
+            rpc
+                .nip17WrapBatch(rumor, recipients)
+                .then<void>(
+                  (_) => fail('A pending batch retry must time out'),
+                  onError: (Object caught) {
+                    error = caught;
+                  },
+                ),
           );
-
+          time.flushMicrotasks();
+          expect(callCount, 1);
+          time.elapse(const Duration(milliseconds: 100));
           expect(callCount, 2);
-          expect(
-            stopwatch.elapsed,
-            lessThan(const Duration(milliseconds: 330)),
-          );
-        },
-      );
+          time.elapse(const Duration(milliseconds: 149));
+          expect(error, isNull);
+          time.elapse(const Duration(milliseconds: 1));
+          expect(error, isA<RpcTimeoutException>());
+          rpc.close();
+        });
+      });
 
       test(
         'classifies a refresh timeout as a transient batch timeout',
@@ -1703,6 +1771,239 @@ void main() {
         final slots = await rpc.nip17WrapBatch(rumor, recipients);
         expect(slots, hasLength(1));
         expect(slots![0].isSuccess, isTrue);
+      });
+
+      group('alert targets', () {
+        const url = 'https://relay.divine.video/api/dm/notify';
+        const ticket =
+            'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
+        final peer = 'e' * 64;
+        final self = 'd' * 64;
+        final proof = {
+          'id': '9' * 64,
+          'pubkey': '3' * 64,
+          'created_at': 1700000000,
+          'kind': 27235,
+          'tags': [
+            ['u', url],
+            ['method', 'POST'],
+            ['payload', '8' * 64],
+          ],
+          'content': '',
+          'sig': 'a' * 128,
+        };
+        const target = GiftWrapNotifyTarget(url: url, ticket: ticket);
+        final objectEntry = {
+          'pubkey': peer,
+          'notify': {'url': url, 'ticket': ticket},
+        };
+
+        test('sends an object entry for a recipient with a target and a '
+            'plain pubkey for the rest, and returns the proof', () async {
+          final params = <Object?>[];
+          mockClient = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            params.add(body['params']);
+            return http.Response(
+              jsonEncode({
+                'result': [
+                  {'gift_wrap': wrap('11'), 'notifyProof': proof},
+                  {'gift_wrap': wrap('22')},
+                ],
+              }),
+              200,
+            );
+          });
+
+          final slots = await rpcWith(mockClient).nip17WrapBatch(
+            rumor,
+            [peer, self],
+            notify: {peer: target},
+          );
+
+          expect(params, [
+            [
+              rumor,
+              [objectEntry, self],
+            ],
+          ]);
+          expect(slots![0].notifyProof, equals(proof));
+          expect(slots[1].notifyProof, isNull);
+        });
+
+        test(
+          'ignores a proof that is not an object, keeping the wrap',
+          () async {
+            mockClient = MockClient(
+              (request) async => http.Response(
+                jsonEncode({
+                  'result': [
+                    {'gift_wrap': wrap('11'), 'notifyProof': 'not-an-event'},
+                  ],
+                }),
+                200,
+              ),
+            );
+
+            final slots = await rpcWith(mockClient).nip17WrapBatch(
+              rumor,
+              [peer],
+              notify: {peer: target},
+            );
+
+            expect(slots!.single.isSuccess, isTrue);
+            expect(slots.single.giftWrap, equals(wrap('11')));
+            expect(slots.single.notifyProof, isNull);
+          },
+        );
+
+        test('a backend that rejects object entries gets those recipients '
+            'again as plain pubkeys, and none after that', () async {
+          final params = <Object?>[];
+          mockClient = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            final sent = (body['params'] as List)[1] as List;
+            params.add(sent);
+            // The deployed parser reads every entry with as_str(): an
+            // object is an invalid_recipient slot and no wrap is built.
+            return http.Response(
+              jsonEncode({
+                'result': [
+                  for (final (i, entry) in sent.indexed)
+                    if (entry is String)
+                      {'gift_wrap': wrap('${i + 1}${i + 1}')}
+                    else
+                      {'error': 'invalid_recipient'},
+                ],
+              }),
+              200,
+            );
+          });
+          final rpc = rpcWith(mockClient);
+
+          final slots = await rpc.nip17WrapBatch(
+            rumor,
+            [peer, self],
+            notify: {peer: target},
+          );
+
+          expect(params, [
+            [objectEntry, self],
+            [peer],
+          ]);
+          expect(slots, hasLength(2));
+          expect(slots![0].isSuccess, isTrue);
+          expect(slots[0].giftWrap, equals(wrap('11')));
+          expect(slots[0].notifyProof, isNull);
+          expect(slots[1].giftWrap, equals(wrap('22')));
+
+          params.clear();
+          final later = await rpc.nip17WrapBatch(
+            rumor,
+            [peer, self],
+            notify: {peer: target},
+          );
+
+          expect(params, [
+            [peer, self],
+          ], reason: 'the session stops sending objects');
+          expect(later!.every((slot) => slot.isSuccess), isTrue);
+        });
+
+        test(
+          'a recipient the backend rejects as a plain pubkey too keeps '
+          'its error and does not stop the session sending objects',
+          () async {
+            final params = <Object?>[];
+            mockClient = MockClient((request) async {
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              final sent = (body['params'] as List)[1] as List;
+              params.add(sent);
+              return http.Response(
+                jsonEncode({
+                  'result': [
+                    for (final _ in sent) {'error': 'invalid_recipient'},
+                  ],
+                }),
+                200,
+              );
+            });
+            final rpc = rpcWith(mockClient);
+
+            final slots = await rpc.nip17WrapBatch(
+              rumor,
+              [peer],
+              notify: {peer: target},
+            );
+
+            expect(slots!.single.error, equals('invalid_recipient'));
+            expect(params, [
+              [objectEntry],
+              [peer],
+            ]);
+
+            params.clear();
+            await rpc.nip17WrapBatch(
+              rumor,
+              [peer],
+              notify: {peer: target},
+            );
+
+            expect(params.first, [objectEntry]);
+          },
+        );
+
+        test(
+          'a plain recipient rejected as invalid is not sent again',
+          () async {
+            var calls = 0;
+            mockClient = MockClient((request) async {
+              calls++;
+              return http.Response(
+                jsonEncode({
+                  'result': [
+                    {'error': 'invalid_recipient'},
+                  ],
+                }),
+                200,
+              );
+            });
+
+            final slots = await rpcWith(
+              mockClient,
+            ).nip17WrapBatch(rumor, [peer]);
+
+            expect(calls, equals(1));
+            expect(slots!.single.error, equals('invalid_recipient'));
+          },
+        );
+
+        test('a retry answered with the wrong slot count keeps the first '
+            'answer', () async {
+          var calls = 0;
+          mockClient = MockClient((request) async {
+            calls++;
+            return http.Response(
+              jsonEncode({
+                'result': calls == 1
+                    ? [
+                        {'error': 'invalid_recipient'},
+                      ]
+                    : <Object>[],
+              }),
+              200,
+            );
+          });
+
+          final slots = await rpcWith(mockClient).nip17WrapBatch(
+            rumor,
+            [peer],
+            notify: {peer: target},
+          );
+
+          expect(calls, equals(2));
+          expect(slots!.single.error, equals('invalid_recipient'));
+        });
       });
     });
   });

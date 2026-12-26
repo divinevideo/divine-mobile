@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/codec_heavy_surface/codec_heavy_surface_cubit.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_state.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
@@ -48,8 +49,11 @@ import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/scroll_driven_opacity.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_item_reporter.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
@@ -57,9 +61,12 @@ import 'package:openvine/widgets/video_feed_item/double_tap_heart_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/double_tap_like_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_progress_bar.dart';
 import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
 import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/player_tap_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
@@ -117,10 +124,13 @@ class FeedSurfaceVisibility extends InheritedWidget {
 
 /// Tracks unattended playback for one feed surface, including reloads.
 class FeedPlaybackBudget {
+  /// Starts with a playback hold when the viewer paused a previous player.
+  FeedPlaybackBudget({bool startPaused = false}) : _isPaused = startPaused;
+
   static const _unattendedPlayLimit = 10;
 
   int _playsSinceInteraction = 0;
-  bool _isPaused = false;
+  bool _isPaused;
 
   bool get isPaused => _isPaused;
 
@@ -167,8 +177,17 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.isAddYoursSeries = false,
     this.feedSessionRevision = 0,
     this.playbackBudget,
+    this.confirmUnavailableMedia = true,
+    this.stageStyle,
+    this.replaceInPlaceOnAdvance = false,
+    this.maxPlaybackDuration = AppConstants.maxFeedPlaybackDuration,
     super.key,
   });
+
+  /// Draws the videos on the desktop stage: inset, rounded and shadowed over
+  /// a blurred backdrop, with each video's actions beside it. Null draws the
+  /// feed as everywhere else.
+  final FeedStageStyle? stageStyle;
 
   final List<VideoEvent> videos;
   final VoidCallback onNearEnd;
@@ -247,6 +266,30 @@ class FeedVideos extends ConsumerStatefulWidget {
   /// Other feeds keep a budget for the lifetime of their mounted widget.
   final FeedPlaybackBudget? playbackBudget;
 
+  /// Whether per-item overlays run [deadMediaFeedGuardProvider] confirmation
+  /// for broken videos.
+  ///
+  /// Defaults to `true` for surfaces without a screen-level unavailability
+  /// handler (such as `VideoFeedPage`). Surfaces whose BLoC already owns
+  /// unavailability confirmation, pruning, and skip navigation (such as
+  /// `PooledFullscreenVideoFeedScreen`) pass `false` so a single playback
+  /// failure never issues duplicate HEAD / moderation-status traffic.
+  final bool confirmUnavailableMedia;
+
+  /// Whether moves the feed makes for the viewer, as opposed to their own
+  /// swipes, cut straight to the target instead of animating a page swipe:
+  /// Auto and its wrap to the start, bottom-bar and tuning jumps, keyboard
+  /// next/previous, and skipping an unavailable video. A move next to the
+  /// interstitial still animates, so a host that sets this shows none.
+  ///
+  /// Also offers Auto under reduced motion, in the paused controls and when
+  /// skipping a broken video, and on platforms that keep neighbouring players
+  /// alive, keeps the first video warm while the last one plays.
+  final bool replaceInPlaceOnAdvance;
+
+  /// Native clip end for each video; null plays the whole file.
+  final Duration? maxPlaybackDuration;
+
   @override
   ConsumerState<FeedVideos> createState() => FeedVideosState();
 }
@@ -284,6 +327,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// internally, but skipping the callback entirely avoids the per-frame
   /// scheduler churn.
   final Map<String, VideoErrorType> _lastReportedError = {};
+
+  // The status cubit's LRU can evict a failure before the series loops back.
+  // Keep failures across laps until a retry, navigation, or session change.
+  final _failedSeriesEpisodeIds = <String>{};
 
   /// Video ids whose content warning the user dismissed via "View Anyway".
   ///
@@ -370,7 +417,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     setState(() {
       _revealedContentWarningVideoIds.add(videoId);
     });
-    _feedKey.currentState?.resumeCurrentPlayback();
+    _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
   }
 
   /// Animates the underlying feed to [index].
@@ -379,9 +426,17 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// programmatically skip to a specific video (e.g. after a 404 removal).
   Future<void> animateToPage(int index) => _animateToPage(index);
 
+  /// Jumps the underlying feed directly to [index] without a swipe animation.
+  void jumpToPage(int index) => _jumpToPage(index);
+
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
+    _failedSeriesEpisodeIds.clear();
     recordPlaybackInteraction();
+    if (widget.replaceInPlaceOnAdvance) {
+      _feedKey.currentState?.jumpToPage(index);
+      return;
+    }
     await _feedKey.currentState?.animateToPage(index);
   }
 
@@ -398,6 +453,19 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
   }
 
+  void _jumpToPage(int index) {
+    final feedState = _feedKey.currentState;
+    if (feedState == null) return;
+    _programmaticActivationIndex = index;
+    try {
+      feedState.jumpToPage(index);
+    } finally {
+      if (_programmaticActivationIndex == index) {
+        _programmaticActivationIndex = null;
+      }
+    }
+  }
+
   Future<void> _autoAdvanceToPage(int currentIndex, int targetIndex) async {
     final feedState = _feedKey.currentState;
     if (feedState == null) return;
@@ -406,7 +474,48 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       await feedState.nextPage();
       return;
     }
+    if (widget.replaceInPlaceOnAdvance) {
+      _jumpToPage(targetIndex);
+      return;
+    }
     await _animateToPage(targetIndex);
+  }
+
+  void _skipAfterPlaybackFailure(int index, String videoId) {
+    if (!widget.replaceInPlaceOnAdvance) {
+      unawaited(_animateToPage(index + 1));
+      return;
+    }
+
+    if (_feedKey.currentState?.currentIndex != index ||
+        widget.videos.elementAtOrNull(index)?.id != videoId ||
+        !_autoAdvanceCubit.state.isEffectivelyActive ||
+        _playbackBudget.isPaused ||
+        _holdsViewerOnVideo) {
+      return;
+    }
+
+    _failedSeriesEpisodeIds.add(videoId);
+    _jumpToNextSeriesEpisode(index);
+  }
+
+  void _jumpToNextSeriesEpisode(int index) {
+    final statuses = context.read<VideoPlaybackStatusCubit>().state;
+    final length = widget.videos.length;
+    for (var offset = 1; offset < length; offset++) {
+      final nextIndex = (index + offset) % length;
+      final nextId = widget.videos[nextIndex].id;
+      if (_failedSeriesEpisodeIds.contains(nextId)) continue;
+      // These are the failures the ordinary error listener advances past.
+      // Keep warning and access overlays on their existing paths.
+      if (statuses.statusFor(nextId)
+          case PlaybackStatus.generic || PlaybackStatus.notFound) {
+        _failedSeriesEpisodeIds.add(nextId);
+        continue;
+      }
+      _jumpToPage(nextIndex);
+      return;
+    }
   }
 
   Future<PooledRetryOutcome> _retryPooledVideoAt(
@@ -425,6 +534,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
         widget.feedSessionRevision != oldWidget.feedSessionRevision ||
         widget.trafficSource != oldWidget.trafficSource ||
         widget.sourceDetail != oldWidget.sourceDetail;
+    if (sessionChanged || !widget.replaceInPlaceOnAdvance) {
+      _failedSeriesEpisodeIds.clear();
+    } else if (widget.videos != oldWidget.videos &&
+        _failedSeriesEpisodeIds.isNotEmpty) {
+      _failedSeriesEpisodeIds.retainAll(widget.videos.map((video) => video.id));
+    }
     if (sessionChanged || widget.videos != oldWidget.videos) {
       // Seed from the child's reconciled visible index: unchanged items keep
       // their page even when the parent's initial index is stale.
@@ -437,10 +552,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
     // When pagination settles (hasMore / isLoadingMore changed), flush any
     // pending auto-advance that was waiting on more content, or drop it while
-    // reactions mode holds the viewer on the video.
+    // something holds the viewer on the video.
     if (widget.hasMore != oldWidget.hasMore ||
         widget.isLoadingMore != oldWidget.isLoadingMore) {
-      if (context.read<FeedReactionsCubit?>()?.state ?? false) {
+      if (_holdsViewerOnVideo) {
         _autoAdvanceCubit.clearPendingPaginationAdvance();
         return;
       }
@@ -487,16 +602,40 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     setState(() => _routeAllowsPlayback = true);
   }
 
+  /// Shows the video before the current one, as the Up arrow key does.
+  void showPreviousVideo() => _showPreviousVideo();
+
+  /// Shows the video after the current one, as the Down arrow key does.
+  void showNextVideo() => _showNextVideo();
+
   void _showPreviousVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
-    if (feed != null) unawaited(feed.previousPage());
+    if (feed == null) return;
+    if (widget.replaceInPlaceOnAdvance && !feed.isShowingInterstitial) {
+      final previous = feed.currentIndex - 1;
+      if (previous >= 0) feed.jumpToPage(previous);
+      return;
+    }
+    unawaited(feed.previousPage());
   }
 
   void _showNextVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
-    if (feed != null) unawaited(feed.nextPage());
+    if (feed == null) return;
+    if (widget.replaceInPlaceOnAdvance &&
+        !feed.isShowingInterstitial &&
+        !feed.hasInterstitialBefore(feed.currentIndex + 1)) {
+      final next = feed.currentIndex + 1;
+      if (next < widget.videos.length) {
+        feed.jumpToPage(next);
+      } else {
+        widget.onForwardBoundary?.call();
+      }
+      return;
+    }
+    unawaited(feed.nextPage());
   }
 
   void _togglePlayback() {
@@ -530,18 +669,23 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  /// The feed resumes an inactivity pause so its stopped playback monitors
-  /// restart with the current controller. Ordinary play taps use their
-  /// existing path.
-  bool _resumeFromPlaybackTap() {
-    final wasPausedForInactivity = _playbackBudget.isPaused;
+  /// Hands a play tap to the feed after an inactivity pause, so its stopped
+  /// playback monitors restart, and on an [explicitPlayHost], where the feed
+  /// starts its watchdog and resumes the player after a failover only once
+  /// the viewer asked. Returns whether the feed took the tap; other play
+  /// taps use their existing path.
+  bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
+    final wasPaused = _playbackBudget.isPaused;
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
-    if (wasPausedForInactivity) {
-      _feedKey.currentState?.resumeCurrentPlayback();
-    }
-    return wasPausedForInactivity;
+    if (!wasPaused && !explicitPlayHost) return false;
+    _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
+    return true;
   }
+
+  /// Pauses through the feed on an explicit-Play host, so it forgets the
+  /// viewer's Play and nothing restarts the video without a new one.
+  void _pauseFromPlaybackTap() => _feedKey.currentState?.pauseCurrentPlayback();
 
   bool _onEndSwipe(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
@@ -567,8 +711,25 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     return false;
   }
 
+  /// Whether something holds the viewer on the current video, so Auto does
+  /// not advance: Reactions mode, on every video, and the comments beside
+  /// the desktop stage, which the next video would replace with its own,
+  /// dropping a comment being written. Reduced motion also holds sliding
+  /// feeds in place. In-place series transitions can continue.
+  bool get _holdsViewerOnVideo =>
+      (!widget.replaceInPlaceOnAdvance &&
+          MediaQuery.disableAnimationsOf(context)) ||
+      (context.read<FeedReactionsCubit?>()?.state ?? false) ||
+      context.read<DesktopStageCubit?>()?.state.tab ==
+          DesktopStageTab.comments ||
+      (SuspendedDesktopStage.maybeOf(context, listen: false)?.holdsViewer ??
+          false);
+
   void _handleVideoLoopCompleted(int currentIndex) {
     if (_playbackBudget.isPaused) return;
+    _failedSeriesEpisodeIds.remove(
+      widget.videos.elementAtOrNull(currentIndex)?.id,
+    );
     _loopCompletions.add(currentIndex);
     // Count before Auto can advance. The same budget spans automatic page
     // changes and looping on one clip, so neither can play indefinitely.
@@ -579,10 +740,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       return;
     }
 
-    // Reactions mode holds the viewer on every video, so Auto never advances.
-    final reactionsEnabled =
-        context.read<FeedReactionsCubit?>()?.state ?? false;
-    if (reactionsEnabled) return;
+    if (_holdsViewerOnVideo) return;
+    if (widget.replaceInPlaceOnAdvance && !widget.hasMore) {
+      if (_autoAdvanceCubit.state.isEffectivelyActive) {
+        _jumpToNextSeriesEpisode(currentIndex);
+      }
+      return;
+    }
     handleFeedAutoAdvanceCompleted(
       cubit: _autoAdvanceCubit,
       snapshot: FeedAutoAdvanceSnapshot(
@@ -608,13 +772,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     final serverBunnyEnabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.bunnyPlayback),
     );
-    final bunnySelector = serverBunnyEnabled
-        ? ref.watch(bunnyPlaybackSelectorProvider)
-        : null;
     final nativeBunny =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
+    final bunnySelector = serverBunnyEnabled && nativeBunny && !preferB2Original
+        ? ref.watch(bunnyPlaybackSelectorProvider).select
+        : null;
     final playbackEligible = ref.watch(playbackEligibleProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     // A grid tile's picture flying over the page uncovers the video when it
@@ -656,12 +820,19 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(context),
       window: MediaQuery.sizeOf(context),
     );
+    final stageStyle = widget.stageStyle;
+    final letterboxAlignment =
+        stageStyle?.letterboxAlignment ?? feedLetterboxAlignment;
     final feed = MultiBlocListener(
       listeners: [
-        if (context.read<FeedReactionsCubit?>() case final reactionsCubit?)
-          BlocListener<FeedReactionsCubit, bool>(
-            bloc: reactionsCubit,
-            listenWhen: (previous, current) => !previous && current,
+        // The comments beside the desktop stage hold the viewer on the video,
+        // so an advance queued before they opened is dropped.
+        if (context.read<DesktopStageCubit?>() case final stageCubit?)
+          BlocListener<DesktopStageCubit, DesktopStageState>(
+            bloc: stageCubit,
+            listenWhen: (previous, current) =>
+                previous.tab != DesktopStageTab.comments &&
+                current.tab == DesktopStageTab.comments,
             listener: (_, _) =>
                 _autoAdvanceCubit.clearPendingPaginationAdvance(),
           ),
@@ -690,12 +861,15 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               !previous.enabled && current.enabled,
           listener: (_, _) {
             _allowPlaybackAfterInteraction();
-            _feedKey.currentState?.resumeCurrentPlayback();
+            _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
           },
         ),
       ],
       child: FeedKeyboardShortcuts(
         isActive: isFeedActive,
+        commandsEnabled: !context.select(
+          (FeedAutoAdvanceCubit cubit) => cubit.state.settingsMenuOpen,
+        ),
         onPreviousVideo: _showPreviousVideo,
         onNextVideo: _showNextVideo,
         onTogglePlayback: _togglePlayback,
@@ -704,6 +878,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           key: _feedKey,
           videos: widget.videos,
           isActive: isFeedActive,
+          isHostForeground: playbackEligible,
           isSurfaceVisible: FeedSurfaceVisibility.of(context),
           // On web, each live HtmlElementView <video> splits the CanvasKit
           // layer tree into an extra WebGL overlay surface and triggers shader
@@ -711,6 +886,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           // player, not its neighbours'.
           keepPreviousAlive: !kIsWeb,
           keepNextAlive: !kIsWeb,
+          preloadWrapToStart: widget.replaceInPlaceOnAdvance,
           releaseNeighboursWhenInactive:
               widget.releaseNeighboursWhenInactive && !focusOnlyPause,
           releaseCurrentWhenInactive: codecHeavySurfaceActive,
@@ -721,9 +897,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           cache: ref.read(mediaCacheProvider),
           urlResolver: (video) => video.getOptimalVideoUrlForPlatform(),
           preferB2Original: preferB2Original,
-          bunnyPlaybackSelector: nativeBunny && !preferB2Original
-              ? bunnySelector?.select
-              : null,
+          bunnyPlaybackSelector: bunnySelector,
           bunnyPlaybackPaths: preferBunny && nativeBunny
               ? _bunnyPlaybackPaths
               : const {},
@@ -765,6 +939,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               _programmaticActivationIndex = null;
             }
             _activeIndex = index;
+            if (!isProgrammaticActivation) _failedSeriesEpisodeIds.clear();
             if (_playbackBudget.isPaused &&
                 !isProgrammaticActivation &&
                 _programmaticActivationIndex == null) {
@@ -788,13 +963,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
             }
             widget.onActiveVideoChanged?.call(video, index);
           },
-          // Nothing in the feed plays longer than a Vine, not even a 60s file a
-          // foreign Nostr client points at. The cap is a native clip end, so the
-          // loop point stays in the platform player and the join stays seamless
-          // (#5544, #6421).
-          maxPlaybackDuration: AppConstants.maxFeedPlaybackDuration,
+          // A Vine-length cap applied as a native clip end keeps the loop seam
+          // in the platform player (#5544, #6421).
+          maxPlaybackDuration: widget.maxPlaybackDuration,
           onVideoLoopCompleted: _handleVideoLoopCompleted,
           shouldPortraitExpand: fillsViewport,
+          letterboxAlignment: letterboxAlignment,
           canAutoPlay: _canAutoPlayVideo,
           videoBuilder: (context, child, index, controller) {
             if (index < 0 || index >= widget.videos.length) {
@@ -817,11 +991,28 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _LetterboxBackdrop(
-                    video: video,
-                    shouldPortraitExpand: fillsViewport,
-                  ),
-                  child,
+                  // The loading layer owns the backdrop until the first
+                  // frame, including when a source failure gates its poster.
+                  if (stageStyle != null) ...[
+                    if (controller?.state.isFirstFrameRendered ?? false)
+                      FeedStageBackdrop(video: video),
+                  ] else
+                    _LetterboxBackdrop(
+                      video: video,
+                      shouldPortraitExpand: fillsViewport,
+                    ),
+                  if (stageStyle != null)
+                    FeedStageVideoFrame(
+                      style: stageStyle,
+                      aspectRatio: aspectRatio,
+                      showScrim: true,
+                      progressBar: controller == null
+                          ? null
+                          : FeedStageProgressBar(controller: controller),
+                      child: child,
+                    )
+                  else
+                    child,
                 ],
               ),
             );
@@ -850,13 +1041,15 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                     shouldPortraitExpand: fillsViewport,
                   ),
                   child: _FeedLoadingOrRestrictedOverlay(
+                    stageStyle: stageStyle,
                     video: video,
                     index: index,
                     feedMode: widget.contextTitle,
-                    // The feed only knows a video is square once its player has
-                    // read the stream. Until then the dimension tags already say
-                    // so, and the poster must sit where the video will, rather
-                    // than fill the screen and jump into its band on first frame.
+                    // The feed only knows a video is square once its player
+                    // has read the stream. Until then the dimension tags
+                    // already say so, and the poster must sit where the
+                    // video will, rather than fill the screen and jump into
+                    // its band on first frame.
                     isSquare: isSquare || aspectRatio == 1,
                     shouldPortraitExpand: fillsViewport,
                     hasSourceFailure: hasSourceFailure,
@@ -897,10 +1090,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
             final height = video.height;
             final isSquare = width != null && height != null && width == height;
             return VerifyingAwareVideoErrorOverlay(
+              stageStyle: stageStyle,
               video: video,
               index: index,
               resolveSha256: VideoModerationStatusService.resolveSha256,
               onRetry: () {
+                _failedSeriesEpisodeIds.clear();
                 _lastReportedError.remove(video.id);
                 cubit.report(video.id, PlaybackStatus.ready);
                 onRetry();
@@ -956,12 +1151,16 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                         onSuppressAutoAdvance:
                             _suppressAutoAdvanceForInteraction,
                         onResumePlayback: _resumeFromPlaybackTap,
+                        onPauseExplicitPlayback: _pauseFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
                         onAutomaticSkipToNextVideo: () =>
-                            unawaited(_animateToPage(index + 1)),
+                            _skipAfterPlaybackFailure(index, video.id),
+                        replaceInPlaceOnAdvance: widget.replaceInPlaceOnAdvance,
                         shouldPortraitExpand: fillsViewport,
                         showTopScrim: widget.showTopScrim,
+                        confirmUnavailableMedia: widget.confirmUnavailableMedia,
                         playbackToggles: _playbackToggles,
+                        stageStyle: stageStyle,
                       ),
                     ),
                   ),
@@ -980,7 +1179,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       },
       child: NotificationListener<ScrollNotification>(
         onNotification: _onEndSwipe,
-        child: feed,
+        // The posters and sticker buttons below sit where the player does.
+        child: FeedLetterboxAlignment(
+          alignment: letterboxAlignment,
+          child: feed,
+        ),
       ),
     );
   }
@@ -1000,17 +1203,27 @@ class _Overlay extends ConsumerStatefulWidget {
     required this.onAutomaticSkipToNextVideo,
     required this.shouldPortraitExpand,
     required this.showTopScrim,
+    required this.confirmUnavailableMedia,
     required this.loopCompletions,
     required this.playbackToggles,
     required this.onResumePlayback,
+    required this.onPauseExplicitPlayback,
     this.onSuppressAutoAdvance,
     this.isAddYoursSeries = false,
+    this.stageStyle,
+    this.replaceInPlaceOnAdvance = false,
   });
+
+  /// See [FeedVideos.stageStyle].
+  final FeedStageStyle? stageStyle;
 
   final String? contextTitle;
 
   /// See [VideoStickerTapAreas.isAddYoursSeries].
   final bool isAddYoursSeries;
+
+  /// See [FeedVideos.replaceInPlaceOnAdvance].
+  final bool replaceInPlaceOnAdvance;
   final DivineVideoPlayerController? controller;
 
   /// Whether the feed fills the item with a video that is not square, which
@@ -1019,6 +1232,9 @@ class _Overlay extends ConsumerStatefulWidget {
 
   /// See [FeedVideos.showTopScrim].
   final bool showTopScrim;
+
+  /// See [FeedVideos.confirmUnavailableMedia].
+  final bool confirmUnavailableMedia;
   final VideoEvent video;
   final int index;
 
@@ -1047,8 +1263,12 @@ class _Overlay extends ConsumerStatefulWidget {
   final VoidCallback? onSuppressAutoAdvance;
 
   /// Lifts Auto suppression and returns whether the feed has already resumed
-  /// the player for this explicit play request.
-  final bool Function() onResumePlayback;
+  /// the player for this explicit play request. Pass `explicitPlayHost` when
+  /// the player waits for the viewer's Play, so the feed starts it.
+  final bool Function({required bool explicitPlayHost}) onResumePlayback;
+
+  /// Pauses through the feed when the player waits for the viewer's Play.
+  final VoidCallback onPauseExplicitPlayback;
 
   /// Where this item offers its play/pause to the Space key while it shows a
   /// player that a tap would play or pause.
@@ -1133,6 +1353,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// hold undoes this pause itself, so a play button over it, or a pause
   /// flash as it ends, would contradict the gesture.
   final _pausedForHold = ValueNotifier<DivineVideoPlayerController?>(null);
+  int? _holdPlaybackEpoch;
 
   /// Pointers currently down over this item, with each one's latest local
   /// position. The peek ends only when the last one lifts, so an incidental
@@ -1158,15 +1379,54 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// scroll settling, small enough to feel deliberate.
   static const double _pinchToggleDistance = 64;
 
+  StreamSubscription<bool>? _controllerReadySubscription;
+
+  static bool _isControllerInteractiveReady(
+    DivineVideoPlayerController? controller, [
+    DivineVideoPlayerState? state,
+  ]) {
+    if (controller == null) return false;
+    final current = state ?? controller.state;
+    if (current.hasError) return false;
+    if (current.isFirstFrameRendered) return true;
+    return controller.requiresExplicitPlayback &&
+        controller.isInitialized &&
+        (current.status.isReady ||
+            current.status.isPaused ||
+            current.status.isCompleted);
+  }
+
+  void _syncControllerReadySubscription() {
+    unawaited(_controllerReadySubscription?.cancel());
+    _controllerReadySubscription = null;
+    final controller = widget.controller;
+    if (controller == null || !controller.requiresExplicitPlayback) return;
+    var lastReady = _isControllerInteractiveReady(controller);
+    _controllerReadySubscription = controller.stateStream
+        .map((state) => _isControllerInteractiveReady(controller, state))
+        .distinct()
+        .listen((ready) {
+          if (!mounted || ready == lastReady) return;
+          lastReady = ready;
+          setState(() {});
+        });
+  }
+
   @override
   void initState() {
     super.initState();
     _prefetchCommunityLabels();
+    _syncControllerReadySubscription();
   }
 
   @override
   void didUpdateWidget(covariant _Overlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller) ||
+        (_controllerReadySubscription != null) !=
+            (widget.controller?.requiresExplicitPlayback ?? false)) {
+      _syncControllerReadySubscription();
+    }
     if (oldWidget.video.id != widget.video.id) {
       _prefetchCommunityLabels();
       // A hold's pause belongs to this video; the pin belongs to the feed.
@@ -1203,6 +1463,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
 
   @override
   void dispose() {
+    unawaited(_controllerReadySubscription?.cancel());
+    _controllerReadySubscription = null;
     // An item can be torn down mid-hold (feed rebuild, route replacement).
     // Release its hold while preserving the feed-owned pin.
     _pausedForHold.value = null;
@@ -1237,6 +1499,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
         PlayerTapAction.pause) {
       return;
     }
+    // A focus loss and return can both land before the next build.
+    _holdPlaybackEpoch = controller.requiresExplicitPlayback
+        ? ref.read(playbackRequestEpochProvider)
+        : null;
     _pausedForHold.value = controller;
     runDetached(
       controller.pause(),
@@ -1253,7 +1519,17 @@ class __OverlayState extends ConsumerState<_Overlay> {
     _pausedForHold.value = null;
     if (controller == null || !mounted) return;
     if (controller != widget.controller) return;
-    if (!widget.isActive || !widget.isFeedActive) return;
+    if (_holdPlaybackEpoch != null &&
+        _holdPlaybackEpoch != ref.read(playbackRequestEpochProvider)) {
+      return;
+    }
+    if (!widget.isActive ||
+        !widget.isFeedActive ||
+        !ref.read(playbackEligibleProvider)) {
+      return;
+    }
+    // A warning that arrived during the hold keeps the video paused.
+    if (_isContentWarningBlocking) return;
     runDetached(
       controller.play(),
       'resume video after hold',
@@ -1378,6 +1654,16 @@ class __OverlayState extends ConsumerState<_Overlay> {
     }.toList();
   }
 
+  /// Whether a warning the viewer has not tapped past covers the video.
+  bool get _isContentWarningBlocking =>
+      shouldShowContentWarningOverlay(
+        contentWarningLabels: widget.video.contentWarningLabels,
+        warnLabels: _effectiveWarnLabels(
+          ref.read(communityContentLabelServiceProvider),
+        ),
+      ) &&
+      !widget.contentWarningRevealed;
+
   void _handleDoubleTapLike(
     BuildContext context,
     TapDownDetails details, {
@@ -1386,19 +1672,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
     // Fires while the previous touch's flag is still set, so a tap that lands
     // within the double-tap window of a pinch cannot read as a double tap.
     if (_touchWasMultiTouch) return;
-    final contentWarningBlocking =
-        shouldShowContentWarningOverlay(
-          contentWarningLabels: widget.video.contentWarningLabels,
-          warnLabels: _effectiveWarnLabels(
-            ref.read(communityContentLabelServiceProvider),
-          ),
-        ) &&
-        !widget.contentWarningRevealed;
-
     final bloc = context.read<VideoInteractionsBloc>();
     final action = resolveDoubleTapLikeAction(
       isOwnVideo: isOwnVideo,
-      contentWarningBlocking: contentWarningBlocking,
+      contentWarningBlocking: _isContentWarningBlocking,
       alreadyLiked: bloc.state.isLiked,
     );
 
@@ -1437,14 +1714,23 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// Plays or pauses this item's video, for a tap on it or the Space key.
   void _togglePlayback() {
     final controller = widget.controller;
-    if (controller == null) return;
+    if (controller == null ||
+        !widget.isActive ||
+        !widget.isFeedActive ||
+        !ref.read(playbackEligibleProvider)) {
+      return;
+    }
     switch (resolvePlayerTapAction(controller.state.status)) {
       // Pausing suppresses Auto so it cannot advance out from under a paused
       // frame; resuming lifts that suppression, because a tap to play is a
       // request to keep watching. Suppressing on both taps latched Auto off
       // after a pause and nothing lifted it until the next swipe.
       case PlayerTapAction.play:
-        if (widget.onResumePlayback()) return;
+        if (widget.onResumePlayback(
+          explicitPlayHost: controller.requiresExplicitPlayback,
+        )) {
+          return;
+        }
         runDetached(
           controller.play(),
           'resume video playback',
@@ -1453,6 +1739,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
         );
       case PlayerTapAction.pause:
         widget.onSuppressAutoAdvance?.call();
+        if (controller.requiresExplicitPlayback) {
+          widget.onPauseExplicitPlayback();
+          return;
+        }
         runDetached(
           controller.pause(),
           'pause video playback',
@@ -1528,11 +1818,22 @@ class __OverlayState extends ConsumerState<_Overlay> {
       (cubit) => cubit?.state ?? false,
     );
 
-    // Gate the runtime on the user's reduced-motion preference and on
-    // reactions mode, which holds the viewer on each video. When Auto is
-    // unavailable, force it "off" at the view layer regardless of cubit state.
+    // Whether Auto may skip past this item when its video breaks: not in
+    // reactions mode, which holds the viewer on each video, and not under
+    // reduced motion when the skip would swipe between pages.
     final autoAdvanceAvailable =
-        !MediaQuery.disableAnimationsOf(context) && !reactionsEnabled;
+        (widget.replaceInPlaceOnAdvance ||
+            !MediaQuery.disableAnimationsOf(context)) &&
+        !reactionsEnabled;
+
+    // The comments beside the desktop stage hold the viewer on this video:
+    // the next one would replace them with its own and drop a comment being
+    // written. The compact feed can have the same panel hidden offstage.
+    final commentsHoldViewer =
+        context.select<DesktopStageCubit?, bool>(
+          (cubit) => cubit?.state.tab == DesktopStageTab.comments,
+        ) ||
+        (SuspendedDesktopStage.maybeOf(context)?.holdsViewer ?? false);
 
     // Watch the kill-switch so the blur re-evaluates on a flip, and start
     // prefetching if it flips on for an already-mounted overlay (initState's
@@ -1568,9 +1869,12 @@ class __OverlayState extends ConsumerState<_Overlay> {
 
     // Guard that HEAD-confirms a 404 and requires a terminal moderation verdict
     // before marking the item broken so the home feed can skip past + prune
-    // dead imported-Vine media. Null until its one-time tracker init resolves.
-    // See #5953 / #6251.
-    final deadMediaGuard = ref.watch(deadMediaFeedGuardProvider).asData?.value;
+    // dead imported-Vine media. Null until its one-time tracker init resolves,
+    // or disabled when the enclosing surface (e.g. fullscreen) owns
+    // confirmation directly. See #5953 / #6251.
+    final deadMediaGuard = widget.confirmUnavailableMedia
+        ? ref.watch(deadMediaFeedGuardProvider).asData?.value
+        : null;
 
     final playbackStatus = context.select(
       (VideoPlaybackStatusCubit cubit) =>
@@ -1579,10 +1883,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
     final isVerifyingAge = context.select(
       (VideoPlaybackStatusCubit cubit) => cubit.state.isVerifying(video.id),
     );
-    final isReady =
-        widget.controller != null &&
-        widget.controller?.state.isFirstFrameRendered == true &&
-        widget.controller?.state.hasError == false;
+    final isReady = _isControllerInteractiveReady(widget.controller);
     final mode = _resolveOverlayMode(
       playbackStatus: playbackStatus,
       overlayLabels: overlayLabels,
@@ -1590,13 +1891,23 @@ class __OverlayState extends ConsumerState<_Overlay> {
       isReady: isReady,
     );
 
-    // A pin carried from another video must not hide its warning badge or
+    final effectiveBadgeLabels = ref.watch(
+      effectiveVideoBadgeLabelsProvider(video),
+    );
+    final isServerAgeRestricted = context.select(
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.hasViewerAuthAuthorized(video.id),
+    );
+
+    // A pin carried from another video must not hide its warning/NSFW badge or
     // leave Report hidden after revealing a warning. Off-screen prefetched
     // items must not change the current video's chrome preference.
     final safetySurface =
         widget.isActive &&
             (video.hasContentWarning ||
                 effectiveWarnLabels.isNotEmpty ||
+                hasNsfwLabels(effectiveBadgeLabels) ||
+                isServerAgeRestricted ||
                 mode is! _OverlayInteractiveMode)
         ? (video.id, mode is! _OverlayInteractiveMode)
         : null;
@@ -1620,13 +1931,22 @@ class __OverlayState extends ConsumerState<_Overlay> {
           child: ModeratedContentOverlay(
             status: playbackStatus,
             onSkip: _skipToNextVideo,
-            onVerifyAge: mode is _OverlayAgeRestrictedMode
+            onVerifyAge:
+                mode is _OverlayAgeRestrictedMode && !usesWebOnlyNsfwControls
                 ? _verifyAgeForVideo
                 : null,
+            allowWebOnlyAgeGate: usesWebOnlyNsfwControls,
             isVerifying: isVerifyingAge,
           ),
         );
       case _OverlayContentWarningMode(:final labels):
+        final hideableLabels = contentWarningOverlayLabels(
+          contentWarningLabels: video.contentWarningLabels,
+          warnLabels: video.warnLabels,
+        );
+        final canHideSimilar =
+            !usesWebOnlyNsfwControls ||
+            hideableLabels.any((label) => !isNsfwContentLabel(label));
         return VideoTileTransitionTarget.safetyOverlay(
           videoId: video.id,
           isActive: widget.isActive,
@@ -1637,28 +1957,36 @@ class __OverlayState extends ConsumerState<_Overlay> {
             // must never become a persisted global hide (#4771 warn-only v1).
             labels: labels,
             onReveal: widget.onContentWarningRevealed,
-            onHideSimilar: () {
-              runDetached(
-                hideContentWarningsLikeThese(
-                  context: context,
-                  ref: ref,
-                  labels: contentWarningOverlayLabels(
-                    contentWarningLabels: video.contentWarningLabels,
-                    warnLabels: video.warnLabels,
-                  ),
-                ),
-                'hide similar content warnings',
-                logName: 'FeedVideos',
-                category: LogCategory.ui,
-              );
-            },
+            onHideSimilar: canHideSimilar
+                ? () {
+                    runDetached(
+                      hideContentWarningsLikeThese(
+                        context: context,
+                        ref: ref,
+                        labels: hideableLabels,
+                      ),
+                      'hide similar content warnings',
+                      logName: 'FeedVideos',
+                      category: LogCategory.ui,
+                    );
+                  }
+                : null,
           ),
         );
       case _OverlayInteractiveMode(isReady: final interactiveReady):
+        final requiresExplicitPlayback =
+            widget.controller?.requiresExplicitPlayback ?? false;
         return FeedAutoAdvancePastErrorListener(
           videoId: video.id,
           isActive: widget.isActive,
           isAutoAdvanceActive: effectiveAutoActive,
+          holdsViewer:
+              commentsHoldViewer ||
+              (widget.replaceInPlaceOnAdvance &&
+                  context.select(
+                    (FeedAutoAdvanceCubit cubit) =>
+                        cubit.state.settingsMenuOpen,
+                  )),
           onSkipBrokenVideo: widget.onAutomaticSkipToNextVideo,
           confirmAndMarkMissing: deadMediaGuard == null
               ? null
@@ -1709,154 +2037,198 @@ class __OverlayState extends ConsumerState<_Overlay> {
                   // The player's label and hint live on the gesture surface
                   // below, not on a wrapper here: a node with no tap action
                   // cannot name the one a screen reader activates.
-                  return FeedTopCommentHost(
-                    enabled: reactionsEnabled && widget.isActive,
+                  // On the desktop stage the layers that follow the video
+                  // keep to its inset frame; elsewhere they fill the page.
+                  final stageStyle = widget.stageStyle;
+                  final stageInsets =
+                      stageStyle?.videoInsets ?? EdgeInsets.zero;
+                  // Tells the desktop stage, when there is one above, which
+                  // video shows, so the panel beside it follows.
+                  return DesktopStageItemReporter(
                     video: video,
-                    loopCompletions: widget.loopCompletions,
-                    child: Stack(
-                      children: [
-                        // The raw [Listener] owns immersive mode's release: it
-                        // counts the pointers over the item and exits once the
-                        // last lifts. `onLongPressEnd` alone would not do —
-                        // it does not fire for a pointer cancelled after the
-                        // press was accepted (`onLongPressCancel` does), and
-                        // neither callback can tell an incidental second finger
-                        // lifting from the hold finger lifting. A Listener also
-                        // sits outside the gesture arena, so it can't steal the
-                        // press.
-                        Positioned.fill(
-                          child: Listener(
-                            // Must match the translucent child below: with
-                            // `deferToChild` a press on empty video area never
-                            // adds this Listener to the hit-test path (the
-                            // translucent GestureDetector adds itself but
-                            // still reports a miss), so the pointer events
-                            // would never arrive.
-                            behavior: HitTestBehavior.translucent,
-                            // The raw pointer stream also owns the pinch that
-                            // toggles the persistent pin. A
-                            // ScaleGestureRecognizer would join the gesture
-                            // arena and compete with the PageView's vertical
-                            // drag, breaking feed swiping; measuring the raw
-                            // pointers never enters the arena.
-                            onPointerDown: _handleImmersivePointerDown,
-                            onPointerMove: _handleImmersivePointerMove,
-                            onPointerUp: (event) =>
-                                _handleImmersivePointerEnd(event.pointer),
-                            onPointerCancel: (event) =>
-                                _handleImmersivePointerEnd(event.pointer),
-                            child: _SpaceTogglesPlayback(
-                              playbackToggles: widget.playbackToggles,
-                              index: widget.index,
-                              // Space plays or pauses only while a tap on the
-                              // video would. Unlike a tap, it does so also
-                              // while the chrome is pinned: a keyboard user
-                              // has no tap to restore the chrome first.
-                              enabled: interactiveReady,
-                              onToggle: _togglePlayback,
-                              child: _PinAwareGestureSurface(
-                                interactiveReady: interactiveReady,
-                                isOwnVideo: isOwnVideo,
-                                onTap: _handlePlayerTap,
-                                onDoubleTapDown: (details) =>
-                                    _handleDoubleTapLike(
-                                      context,
-                                      details,
-                                      isOwnVideo: isOwnVideo,
-                                    ),
-                                onLongPressStart: _enterImmersive,
-                                onRestoreChrome: _handleRestoreTap,
+                    isActive: widget.isActive,
+                    child: FeedTopCommentHost(
+                      enabled: reactionsEnabled && widget.isActive,
+                      video: video,
+                      loopCompletions: widget.loopCompletions,
+                      child: Stack(
+                        children: [
+                          // The raw [Listener] owns immersive mode's release: it
+                          // counts the pointers over the item and exits once the
+                          // last lifts. `onLongPressEnd` alone would not do —
+                          // it does not fire for a pointer cancelled after the
+                          // press was accepted (`onLongPressCancel` does), and
+                          // neither callback can tell an incidental second finger
+                          // lifting from the hold finger lifting. A Listener also
+                          // sits outside the gesture arena, so it can't steal the
+                          // press.
+                          Positioned.fill(
+                            child: Listener(
+                              // Must match the translucent child below: with
+                              // `deferToChild` a press on empty video area never
+                              // adds this Listener to the hit-test path (the
+                              // translucent GestureDetector adds itself but
+                              // still reports a miss), so the pointer events
+                              // would never arrive.
+                              behavior: HitTestBehavior.translucent,
+                              // The raw pointer stream also owns the pinch that
+                              // toggles the persistent pin. A
+                              // ScaleGestureRecognizer would join the gesture
+                              // arena and compete with the PageView's vertical
+                              // drag, breaking feed swiping; measuring the raw
+                              // pointers never enters the arena.
+                              onPointerDown: _handleImmersivePointerDown,
+                              onPointerMove: _handleImmersivePointerMove,
+                              onPointerUp: (event) =>
+                                  _handleImmersivePointerEnd(event.pointer),
+                              onPointerCancel: (event) =>
+                                  _handleImmersivePointerEnd(event.pointer),
+                              child: _SpaceTogglesPlayback(
+                                playbackToggles: widget.playbackToggles,
+                                index: widget.index,
+                                // Space plays or pauses only while a tap on the
+                                // video would. Unlike a tap, it does so also
+                                // while the chrome is pinned: a keyboard user
+                                // has no tap to restore the chrome first.
+                                enabled: interactiveReady,
+                                onToggle: _togglePlayback,
+                                child: _PinAwareGestureSurface(
+                                  interactiveReady: interactiveReady,
+                                  requiresExplicitPlayback:
+                                      requiresExplicitPlayback,
+                                  isOwnVideo: isOwnVideo,
+                                  onTap: _handlePlayerTap,
+                                  onDoubleTapDown: (details) =>
+                                      _handleDoubleTapLike(
+                                        context,
+                                        details,
+                                        isOwnVideo: isOwnVideo,
+                                      ),
+                                  onLongPressStart: _enterImmersive,
+                                  onRestoreChrome: _handleRestoreTap,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        // Above the gesture surface, which still sees every
-                        // pointer through them, and below the chrome, whose
-                        // buttons win where they cover a sticker.
-                        if (widget.controller != null &&
-                            video.stickerRegions.isNotEmpty)
-                          Positioned.fill(
-                            child: VideoStickerTapAreas(
-                              video: video,
+                          // Above the gesture surface, which still sees every
+                          // pointer through them, and below the chrome, whose
+                          // buttons win where they cover a sticker.
+                          if (widget.controller != null &&
+                              video.stickerRegions.isNotEmpty)
+                            Positioned.fill(
+                              child: Padding(
+                                padding: stageInsets,
+                                child: VideoStickerTapAreas(
+                                  video: video,
+                                  controller: widget.controller!,
+                                  shouldPortraitExpand:
+                                      widget.shouldPortraitExpand,
+                                  isActive:
+                                      widget.isActive && widget.isFeedActive,
+                                  isCurrent: widget.isActive,
+                                  isAddYoursSeries: widget.isAddYoursSeries,
+                                  onVoteStarted: widget.onSuppressAutoAdvance,
+                                ),
+                              ),
+                            ),
+                          // Kept while inactive too: inserting it on activation,
+                          // with the reactions inserted below the paused
+                          // overlay, would cost that overlay its state.
+                          if (widget.controller != null)
+                            PlaybackProgressReporter(
+                              videoId: video.id,
                               controller: widget.controller!,
-                              shouldPortraitExpand: widget.shouldPortraitExpand,
-                              isActive: widget.isActive && widget.isFeedActive,
-                              isCurrent: widget.isActive,
-                              isAddYoursSeries: widget.isAddYoursSeries,
-                              onVoteStarted: widget.onSuppressAutoAdvance,
+                              active: widget.isActive,
                             ),
-                          ),
-                        if (widget.controller != null)
-                          // The paused play indicator is chrome too — it
-                          // covers the frame the peek is meant to reveal,
-                          // and the pause a hold makes is undone on release,
-                          // so showing it would contradict the gesture.
-                          FeedImmersiveChrome(
-                            child: _HoldAwarePausedVideoOverlay(
-                              controller: widget.controller!,
-                              // Only a pause the user can undo gets the
-                              // affordance. A comments/share sheet, a pushed
-                              // route or a backgrounded app pauses the player
-                              // too, but resumes it on its own — showing a
-                              // play button behind the sheet just reads as
-                              // broken.
-                              isVisible: widget.isActive && widget.isFeedActive,
-                              pausedForHold: _pausedForHold,
+                          if (widget.controller != null)
+                            // The paused play indicator is chrome too — it
+                            // covers the frame the peek is meant to reveal,
+                            // and the pause a hold makes is undone on release,
+                            // so showing it would contradict the gesture.
+                            FeedImmersiveChrome(
+                              child: Padding(
+                                padding: stageInsets,
+                                child: _HoldAwarePausedVideoOverlay(
+                                  controller: widget.controller!,
+                                  // Only a pause the user can undo gets the
+                                  // affordance. A comments/share sheet, a
+                                  // pushed route or a backgrounded app pauses
+                                  // the player too, but resumes it on its own —
+                                  // showing a play button behind the sheet just
+                                  // reads as broken.
+                                  isVisible:
+                                      widget.isActive && widget.isFeedActive,
+                                  pausedForHold: _pausedForHold,
+                                  allowAutoAdvanceWithReducedMotion:
+                                      widget.replaceInPlaceOnAdvance,
+                                ),
+                              ),
                             ),
-                          ),
-                        if (reactionsEnabled && widget.isActive)
-                          // Below the action chrome, so the rail and creator
-                          // info stay tappable above the reaction.
-                          Positioned.fill(
-                            child: FeedImmersiveChrome(
-                              child: FeedReactionsOverlay(video: video),
-                            ),
-                          ),
-                        FeedImmersiveChrome(
-                          // Where the feed shows whole videos, the action
-                          // column and caption sit at the video's edges.
-                          // Inside the chrome, so this Stack slot keeps the
-                          // widget type it always had.
-                          child: FeedVideoFrameBounds(
-                            videoAspectRatio: backdropAspectRatio(
-                              video.width,
-                              video.height,
-                            ),
-                            shouldPortraitExpand: widget.shouldPortraitExpand,
-                            child: _FeedItemActions(
-                              video: video,
-                              index: widget.index,
-                              contextTitle: widget.contextTitle,
-                              isOwnVideo: isOwnVideo,
-                              showTopScrim: widget.showTopScrim,
-                              onSuppressAutoAdvance:
-                                  widget.onSuppressAutoAdvance,
-                              // Captions fade with the rest of the chrome, by
-                              // design: the hold reveals the frame the UI
-                              // covers, and the caption is an overlay over that
-                              // same frame, so keeping it up would re-cover
-                              // exactly what the peek exposes. It is gone while
-                              // the viewer holds, returns the instant they
-                              // release, and stays gone while a pinch keeps the
-                              // chrome pinned hidden.
-                              subtitleLayer:
-                                  video.hasSubtitles &&
-                                      widget.controller != null
-                                  ? HiddenWhileTopCommentShown(
-                                      child: _SubtitleLayer(
+                          if (reactionsEnabled && widget.isActive)
+                            // Below the action chrome, so the rail and creator
+                            // info stay tappable above the reaction.
+                            Positioned.fill(
+                              child: FeedImmersiveChrome(
+                                // On the stage the scrim darkens the whole
+                                // stage and the comment stays over the video.
+                                child: stageStyle == null
+                                    ? FeedReactionsOverlay(video: video)
+                                    : FeedStageReactions(
+                                        style: stageStyle,
                                         video: video,
-                                        controller: widget.controller!,
                                       ),
-                                    )
-                                  : null,
-                              pagePositionListenable: pagePositionListenable,
+                              ),
+                            ),
+                          FeedImmersiveChrome(
+                            // Where the feed shows whole videos, the action
+                            // column and caption sit at the video's edges.
+                            // Inside the chrome, so this Stack slot keeps the
+                            // widget type it always had.
+                            child: _FeedActionsBounds(
+                              video: video,
+                              stageStyle: stageStyle,
+                              shouldPortraitExpand: widget.shouldPortraitExpand,
+                              builder: (context, videoInsets) =>
+                                  _FeedItemActions(
+                                    video: video,
+                                    index: widget.index,
+                                    contextTitle: widget.contextTitle,
+                                    isOwnVideo: isOwnVideo,
+                                    showTopScrim: widget.showTopScrim,
+                                    videoInsets: videoInsets,
+                                    onSuppressAutoAdvance:
+                                        widget.onSuppressAutoAdvance,
+                                    // Captions fade with the rest of the
+                                    // chrome, by design: the hold reveals the
+                                    // frame the UI covers, and the caption is
+                                    // an overlay over that same frame, so
+                                    // keeping it up would re-cover exactly
+                                    // what the peek exposes. It is gone while
+                                    // the viewer holds, returns the instant
+                                    // they release, and stays gone while a
+                                    // pinch keeps the chrome pinned hidden.
+                                    subtitleLayer:
+                                        video.hasSubtitles &&
+                                            widget.controller != null
+                                        ? HiddenWhileTopCommentShown(
+                                            child: _SubtitleLayer(
+                                              video: video,
+                                              controller: widget.controller!,
+                                            ),
+                                          )
+                                        : null,
+                                    pagePositionListenable:
+                                        pagePositionListenable,
+                                  ),
                             ),
                           ),
-                        ),
-                        Positioned.fill(
-                          child: DoubleTapHeartOverlay(trigger: _heartTrigger),
-                        ),
-                      ],
+                          Positioned.fill(
+                            child: DoubleTapHeartOverlay(
+                              trigger: _heartTrigger,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -1947,6 +2319,7 @@ class _SpaceTogglesPlaybackState extends State<_SpaceTogglesPlayback> {
 class _PinAwareGestureSurface extends StatelessWidget {
   const _PinAwareGestureSurface({
     required this.interactiveReady,
+    required this.requiresExplicitPlayback,
     required this.isOwnVideo,
     required this.onTap,
     required this.onDoubleTapDown,
@@ -1955,6 +2328,7 @@ class _PinAwareGestureSurface extends StatelessWidget {
   });
 
   final bool interactiveReady;
+  final bool requiresExplicitPlayback;
   final bool isOwnVideo;
   final VoidCallback onTap;
   final void Function(TapDownDetails details) onDoubleTapDown;
@@ -1968,6 +2342,7 @@ class _PinAwareGestureSurface extends StatelessWidget {
     );
     return PlayerGestureSurface(
       interactiveReady: interactiveReady,
+      requiresExplicitPlayback: requiresExplicitPlayback,
       isOwnVideo: isOwnVideo,
       onTap: onTap,
       onDoubleTapDown: onDoubleTapDown,
@@ -1985,10 +2360,12 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
     required this.controller,
     required this.isVisible,
     required this.pausedForHold,
+    required this.allowAutoAdvanceWithReducedMotion,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// The player a hold has paused, or `null` when no hold pause is in effect.
   final ValueListenable<DivineVideoPlayerController?> pausedForHold;
@@ -2003,7 +2380,44 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
         // so it gets neither the play button nor the pause flash that an
         // ordinary resume shows.
         isVisible: isVisible && pausedFor == null,
+        allowAutoAdvanceWithReducedMotion: allowAutoAdvanceWithReducedMotion,
       ),
+    );
+  }
+}
+
+/// Lays the caption and actions [builder] returns out against the video: on
+/// the desktop stage beside and over its frame, elsewhere within the bounds
+/// [FeedVideoFrameBounds] gives them.
+class _FeedActionsBounds extends StatelessWidget {
+  const _FeedActionsBounds({
+    required this.video,
+    required this.stageStyle,
+    required this.shouldPortraitExpand,
+    required this.builder,
+  });
+
+  final VideoEvent video;
+  final FeedStageStyle? stageStyle;
+  final bool shouldPortraitExpand;
+
+  /// Given the video's insets, as [VideoOverlayActions.videoInsets].
+  final Widget Function(BuildContext context, EdgeInsets videoInsets) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final stageStyle = this.stageStyle;
+    if (stageStyle != null) {
+      return FeedStageActions(
+        style: stageStyle,
+        video: video,
+        builder: builder,
+      );
+    }
+    return FeedVideoFrameBounds(
+      videoAspectRatio: backdropAspectRatio(video.width, video.height),
+      shouldPortraitExpand: shouldPortraitExpand,
+      child: builder(context, EdgeInsets.zero),
     );
   }
 }
@@ -2018,7 +2432,11 @@ class _FeedItemActions extends StatelessWidget {
     required this.onSuppressAutoAdvance,
     this.subtitleLayer,
     this.pagePositionListenable,
+    this.videoInsets = EdgeInsets.zero,
   });
+
+  /// See [VideoOverlayActions.videoInsets].
+  final EdgeInsets videoInsets;
 
   final VideoEvent video;
   final int index;
@@ -2040,6 +2458,7 @@ class _FeedItemActions extends StatelessWidget {
         showTopScrim: showTopScrim,
         onSuppressAutoAdvance: onSuppressAutoAdvance,
         subtitleLayer: subtitleLayer,
+        videoInsets: videoInsets,
       );
     }
 
@@ -2059,6 +2478,7 @@ class _FeedItemActions extends StatelessWidget {
         showTopScrim: showTopScrim,
         onSuppressAutoAdvance: onSuppressAutoAdvance,
         subtitleLayer: subtitleLayer,
+        videoInsets: videoInsets,
       ),
     );
   }
@@ -2106,7 +2526,7 @@ class ScrollFadeOverlay extends StatelessWidget {
   }
 }
 
-class _FeedItemOverlayActions extends StatelessWidget {
+class _FeedItemOverlayActions extends ConsumerWidget {
   const _FeedItemOverlayActions({
     required this.video,
     required this.contextTitle,
@@ -2114,7 +2534,11 @@ class _FeedItemOverlayActions extends StatelessWidget {
     required this.showTopScrim,
     required this.onSuppressAutoAdvance,
     this.subtitleLayer,
+    this.videoInsets = EdgeInsets.zero,
   });
+
+  /// See [VideoOverlayActions.videoInsets].
+  final EdgeInsets videoInsets;
 
   final VideoEvent video;
   final String? contextTitle;
@@ -2124,7 +2548,14 @@ class _FeedItemOverlayActions extends StatelessWidget {
   final Widget? subtitleLayer;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effectiveBadgeLabels = ref.watch(
+      effectiveVideoBadgeLabelsProvider(video),
+    );
+    final isServerAgeRestricted = context.select(
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.hasViewerAuthAuthorized(video.id),
+    );
     // Rendered at full opacity; the scroll-driven fade is applied by the
     // enclosing ValueListenableBuilder so this subtree stays stable across
     // page-position ticks.
@@ -2139,6 +2570,12 @@ class _FeedItemOverlayActions extends StatelessWidget {
       topOffset: isOwnVideo ? 64 : 8,
       onInteracted: onSuppressAutoAdvance,
       subtitleLayer: subtitleLayer,
+      effectiveBadgeLabels: effectiveBadgeLabels,
+      isServerAgeRestricted: isServerAgeRestricted,
+      videoInsets: videoInsets,
+      // The stage's video frame draws the bottom scrim itself, clipped to
+      // its rounded corners; here it would spill into the gutters.
+      showBottomGradient: videoInsets == EdgeInsets.zero,
     );
   }
 }
@@ -2241,6 +2678,7 @@ class _LetterboxBackdrop extends StatelessWidget {
         url: thumbnailUrl,
         blurhash: blurhash,
         videoAspectRatio: aspectRatio,
+        videoAlignment: feedLetterboxAlignment,
       ),
     );
   }
@@ -2257,6 +2695,7 @@ class _FeedLoadingOrRestrictedOverlay extends ConsumerWidget {
   const _FeedLoadingOrRestrictedOverlay({
     required this.video,
     required this.index,
+    required this.stageStyle,
     required this.feedMode,
     required this.isSquare,
     required this.shouldPortraitExpand,
@@ -2266,6 +2705,7 @@ class _FeedLoadingOrRestrictedOverlay extends ConsumerWidget {
 
   final VideoEvent video;
   final int index;
+  final FeedStageStyle? stageStyle;
   final String? feedMode;
   final bool isSquare;
   final bool shouldPortraitExpand;
@@ -2295,6 +2735,7 @@ class _FeedLoadingOrRestrictedOverlay extends ConsumerWidget {
       child: _FeedLoadingOrRestrictedOverlayView(
         video: video,
         index: index,
+        stageStyle: stageStyle,
         feedMode: feedMode,
         isSquare: isSquare,
         shouldPortraitExpand: shouldPortraitExpand,
@@ -2309,6 +2750,7 @@ class _FeedLoadingOrRestrictedOverlayView extends ConsumerStatefulWidget {
   const _FeedLoadingOrRestrictedOverlayView({
     required this.video,
     required this.index,
+    required this.stageStyle,
     required this.feedMode,
     required this.isSquare,
     required this.shouldPortraitExpand,
@@ -2318,6 +2760,7 @@ class _FeedLoadingOrRestrictedOverlayView extends ConsumerStatefulWidget {
 
   final VideoEvent video;
   final int index;
+  final FeedStageStyle? stageStyle;
   final String? feedMode;
   final bool isSquare;
   final bool shouldPortraitExpand;
@@ -2344,6 +2787,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
   @override
   Widget build(BuildContext context) {
     final video = widget.video;
+    final stageStyle = widget.stageStyle;
     final index = widget.index;
     final feedMode = widget.feedMode;
     final isSquare = widget.isSquare;
@@ -2373,6 +2817,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
             builder: (context, state) {
               if (state.isRestricted) {
                 return VerifyingAwareVideoErrorOverlay(
+                  stageStyle: stageStyle,
                   video: video,
                   index: index,
                   resolveSha256: VideoModerationStatusService.resolveSha256,
@@ -2392,6 +2837,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
 
               if (state.isAgeRestricted) {
                 return VerifyingAwareVideoErrorOverlay(
+                  stageStyle: stageStyle,
                   video: video,
                   index: index,
                   resolveSha256: VideoModerationStatusService.resolveSha256,
@@ -2409,6 +2855,33 @@ class _FeedLoadingOrRestrictedOverlayViewState
                 );
               }
 
+              if (stageStyle != null) {
+                final withheld = _StageLoadingPoster(
+                  style: stageStyle,
+                  video: video,
+                  index: index,
+                  feedMode: feedMode,
+                  isSquare: isSquare,
+                  shouldPortraitExpand: shouldPortraitExpand,
+                  suppressPreviewMedia: true,
+                );
+                if (widget.hasSourceFailure) return withheld;
+                // Shown before the feed's warning can be, so the media waits
+                // for a complete community label result.
+                return CommunityWarningPreview(
+                  video: video,
+                  placeholder: withheld,
+                  child: _StageLoadingPoster(
+                    style: stageStyle,
+                    video: video,
+                    index: index,
+                    feedMode: feedMode,
+                    isSquare: isSquare,
+                    shouldPortraitExpand: shouldPortraitExpand,
+                    suppressPreviewMedia: false,
+                  ),
+                );
+              }
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -2421,7 +2894,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
                     shouldPortraitExpand: shouldPortraitExpand,
                   ),
                   // The placeholder paints the page background, so the bars
-                  // go over it; they never reach the poster in the middle.
+                  // go over it; they never reach the poster between them.
                   _LetterboxBackdrop(
                     video: video,
                     shouldPortraitExpand: shouldPortraitExpand,
@@ -2432,4 +2905,41 @@ class _FeedLoadingOrRestrictedOverlayViewState
           ),
     );
   }
+}
+
+/// The loading video on the desktop stage: its poster and spinner over the
+/// blurred backdrop, or the spinner alone with [suppressPreviewMedia].
+class _StageLoadingPoster extends StatelessWidget {
+  const _StageLoadingPoster({
+    required this.style,
+    required this.video,
+    required this.index,
+    required this.feedMode,
+    required this.isSquare,
+    required this.shouldPortraitExpand,
+    required this.suppressPreviewMedia,
+  });
+
+  final FeedStageStyle style;
+  final VideoEvent video;
+  final int index;
+  final String? feedMode;
+  final bool isSquare;
+  final bool shouldPortraitExpand;
+  final bool suppressPreviewMedia;
+
+  @override
+  Widget build(BuildContext context) => FeedStageOverlay(
+    style: style,
+    video: video,
+    suppressPreviewMedia: suppressPreviewMedia,
+    child: VideoLoadingPlaceholder(
+      videoId: video.id,
+      index: index,
+      feedMode: feedMode,
+      thumbnailUrl: suppressPreviewMedia ? null : video.thumbnailUrl,
+      isSquare: isSquare,
+      shouldPortraitExpand: shouldPortraitExpand,
+    ),
+  );
 }

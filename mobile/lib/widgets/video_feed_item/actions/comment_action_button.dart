@@ -100,12 +100,11 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return VideoActionButton(
-      icon: .chatDuo,
+      icon: .chatCircle,
       semanticIdentifier: 'comments_button',
       semanticLabel: context.l10n.videoActionViewComments,
       isLoading: isCommentsInProgress,
       count: totalComments,
-      labelWhenZero: context.l10n.videoActionReplyLabel,
       onPressed: onPressed,
     );
   }

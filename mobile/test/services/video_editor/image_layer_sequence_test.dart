@@ -1,8 +1,12 @@
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Size;
 
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/video_editor/image_layer_sequence.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show ExportedLayer, WidgetLayer;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
         AnimationPhase,
@@ -80,6 +84,45 @@ void main() {
       expect(sequence.frames.map((f) => f.image.byteArray!.single), [2, 3]);
       expect(sequence.frames.first.duration, const Duration(seconds: 1));
       expect(sequence.startTime, const Duration(seconds: 1));
+    });
+  });
+
+  group('foldImageLayers', () {
+    test('loops the frames of an animated sticker from its start', () {
+      Uint8List image(int byte) => Uint8List.fromList([byte]);
+      final layer = StickerLoopExportedLayer(
+        ExportedLayer(
+          layer: WidgetLayer(widget: const SizedBox()),
+          bytes: image(1),
+          logicalSize: const Size(90, 40),
+        ),
+        [
+          (bytes: image(2), duration: const Duration(milliseconds: 50)),
+          (bytes: image(3), duration: const Duration(milliseconds: 900)),
+        ],
+      );
+
+      final folded = foldImageLayers(layer, [
+        ImageLayer(
+          image: EditorLayerImage.memory(image(1)),
+          startTime: const Duration(seconds: 1),
+          offset: const Offset(30, 60),
+          size: const Size(90, 40),
+        ),
+      ]).single;
+
+      expect(folded.loop, isTrue);
+      expect(folded.frames.map((frame) => frame.image.byteArray!.single), [
+        2,
+        3,
+      ]);
+      expect(folded.frames.map((frame) => frame.duration), const [
+        Duration(milliseconds: 50),
+        Duration(milliseconds: 900),
+      ]);
+      expect(folded.startTime, const Duration(seconds: 1));
+      expect(folded.offset, const Offset(30, 60));
+      expect(folded.size, const Size(90, 40));
     });
   });
 }

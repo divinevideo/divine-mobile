@@ -8,13 +8,15 @@ import 'package:http/http.dart' as http;
 import 'package:models/models.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Lists videos [pubkey] published before the Unix time [before], newest
-/// first, at most [limit].
-typedef PublishedVideosByAuthor = Future<List<VideoEvent>> Function({
-  required String pubkey,
-  required int limit,
-  int? before,
-});
+/// Reads the newest revision of the video at `addressableId`
+/// (`kind:pubkey:d-tag`), or null when there is none.
+///
+/// Must also return a video the viewer's own filters hide, since a hidden post
+/// would otherwise pass for one that does not exist. Throws when it cannot be
+/// told whether there is one.
+typedef PublishedVideoAtAddress = Future<VideoEvent?> Function(
+  String addressableId,
+);
 
 /// Lists the videos whose event names the file with SHA-256 `sha256`.
 typedef PublishedVideosByFileHash = Future<List<VideoEvent>> Function(
@@ -47,7 +49,11 @@ typedef ArchiveVerdicts = Future<Map<String, ArchiveVerdict>> Function(
 /// A Divine post whose exact file a received clip turned out to be.
 class PublishedClipSource {
   /// Creates a [PublishedClipSource].
-  const PublishedClipSource({required this.ownerPubkey, this.video});
+  const PublishedClipSource({
+    required this.ownerPubkey,
+    this.video,
+    this.postLookupFailed = false,
+  });
 
   /// Hex pubkey of the account that uploaded the file to Divine's media
   /// server, which is the account that published it.
@@ -57,6 +63,11 @@ class PublishedClipSource {
   /// owner is still the right person to credit, just without a link to the
   /// post.
   final VideoEvent? video;
+
+  /// Whether [video] is missing because the search for it failed, rather than
+  /// because it ended without a match. The post may then exist and say
+  /// something nobody has read, such as that it must not be remixed.
+  final bool postLookupFailed;
 }
 
 /// The lookup could not tell whether a file was published.
@@ -83,12 +94,12 @@ class PublishedClipSourceResolver {
   /// Creates a resolver against [mediaServer].
   PublishedClipSourceResolver({
     required Uri mediaServer,
-    required PublishedVideosByAuthor videosByAuthor,
+    required PublishedVideoAtAddress videoAtAddress,
     required PublishedVideosByFileHash videosByFileHash,
     required ArchiveVerdicts archiveVerdicts,
     http.Client Function()? httpClientFactory,
   }) : _mediaServer = mediaServer,
-       _videosByAuthor = videosByAuthor,
+       _videoAtAddress = videoAtAddress,
        _videosByFileHash = videosByFileHash,
        _archiveVerdicts = archiveVerdicts,
        _httpClientFactory = httpClientFactory ?? http.Client.new;
@@ -96,17 +107,16 @@ class PublishedClipSourceResolver {
   /// Upper bound on the provenance request.
   static const Duration requestTimeout = Duration(seconds: 10);
 
-  /// How long after the upload the post is looked for. A post goes out
-  /// minutes after its file is uploaded.
-  static const Duration publishWindow = Duration(days: 7);
-
-  /// How many of the owner's videos are searched for the matching post.
-  static const int searchLimit = 50;
+  /// The kinds the app publishes videos as, the usual one first.
+  static const List<int> _postKinds = [
+    NIP71VideoKinds.addressableShortVideo,
+    NIP71VideoKinds.addressableNormalVideo,
+  ];
 
   static final RegExp _hexPubkey = RegExp(r'^[0-9a-f]{64}$');
 
   final Uri _mediaServer;
-  final PublishedVideosByAuthor _videosByAuthor;
+  final PublishedVideoAtAddress _videoAtAddress;
   final PublishedVideosByFileHash _videosByFileHash;
   final ArchiveVerdicts _archiveVerdicts;
   final http.Client Function() _httpClientFactory;
@@ -116,14 +126,29 @@ class PublishedClipSourceResolver {
   ///
   /// Throws a [PublishedClipSourceLookupException] when the media server
   /// cannot be asked or gives no usable answer, since crediting the sender
-  /// then could credit the wrong person.
+  /// then could credit the wrong person. A failed search for the post itself
+  /// does not throw: it sets [PublishedClipSource.postLookupFailed].
   Future<PublishedClipSource?> resolve(String sha256) async {
-    final upload = await _fetchUpload(sha256.toLowerCase());
-    if (upload == null) return null;
-    return PublishedClipSource(
-      ownerPubkey: upload.owner,
-      video: await _findPost(sha256.toLowerCase(), upload),
-    );
+    final hash = sha256.toLowerCase();
+    final owner = await _fetchOwner(hash);
+    if (owner == null) return null;
+    try {
+      return PublishedClipSource(
+        ownerPubkey: owner,
+        video: await _findPost(owner, hash),
+      );
+    } on Exception catch (error, stackTrace) {
+      // The owner is already known and is the right person to credit, so the
+      // caller decides whether it can do without the post.
+      Log.warning(
+        'Could not find the post for a published clip',
+        name: 'PublishedClipSourceResolver',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return PublishedClipSource(ownerPubkey: owner, postLookupFailed: true);
+    }
   }
 
   /// Returns the archived Vine whose post names the file with SHA-256
@@ -179,7 +204,32 @@ class PublishedClipSourceResolver {
     return null;
   }
 
-  Future<({String owner, int uploadedAt})?> _fetchUpload(String sha256) async {
+  /// The newest revision of the post at [addressableId], or null when there is
+  /// none. [VideoEvent.isVerifiedArchive] says whether the server verifies it
+  /// as an archived Vine.
+  ///
+  /// Throws a [PublishedClipSourceLookupException] when either cannot be told.
+  Future<VideoEvent?> findPostAt(String addressableId) async {
+    try {
+      final video = await _videoAtAddress(addressableId);
+      if (video == null || !video.isOriginalVine) return video;
+      return switch ((await _archiveVerdicts([video.id]))[video.id]) {
+        ArchiveVerdict.verified => video.copyWith(isVerifiedArchive: true),
+        ArchiveVerdict.notVerified || null => video,
+        ArchiveVerdict.unchecked => throw PublishedClipSourceLookupException(
+          'the archive could not check ${video.id}',
+        ),
+      };
+    } on PublishedClipSourceLookupException {
+      rethrow;
+    } on Exception catch (error) {
+      throw PublishedClipSourceLookupException('$error');
+    }
+  }
+
+  /// The account that uploaded the file with SHA-256 [sha256], or null when
+  /// the media server names none.
+  Future<String?> _fetchOwner(String sha256) async {
     final uri = _mediaServer.replace(path: '/$sha256/provenance');
     final client = _httpClientFactory();
     try {
@@ -203,14 +253,7 @@ class PublishedClipSourceResolver {
           'provenance response names no valid owner',
         );
       }
-      final authEvent = body['upload_auth_event'];
-      final uploadedAt = authEvent is Map ? authEvent['created_at'] : null;
-      return (
-        owner: owner,
-        uploadedAt: uploadedAt is int
-            ? uploadedAt
-            : DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      );
+      return owner;
     } on PublishedClipSourceLookupException {
       rethrow;
     } on Exception catch (error) {
@@ -220,31 +263,18 @@ class PublishedClipSourceResolver {
     }
   }
 
-  Future<VideoEvent?> _findPost(
-    String sha256,
-    ({String owner, int uploadedAt}) upload,
-  ) async {
-    try {
-      final videos = await _videosByAuthor(
-        pubkey: upload.owner,
-        limit: searchLimit,
-        before: upload.uploadedAt + publishWindow.inSeconds,
-      );
-      for (final video in videos) {
-        if (video.sha256?.toLowerCase() == sha256) return video;
-      }
-      return null;
-    } on Exception catch (error, stackTrace) {
-      // The owner is already known and is the right person to credit; the
-      // post only adds a link to it.
-      Log.warning(
-        'Could not find the post for a published clip',
-        name: 'PublishedClipSourceResolver',
-        category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return null;
+  /// The post [owner] published the file with SHA-256 [sha256] as, or null
+  /// when there is none.
+  ///
+  /// The app uses the uploaded file's hash as the post's `d` tag, so the post
+  /// is read at that address. A list of the owner's videos would miss a post
+  /// edited long after its upload, which is when a creator may decline
+  /// remixes.
+  Future<VideoEvent?> _findPost(String owner, String sha256) async {
+    for (final kind in _postKinds) {
+      final video = await _videoAtAddress('$kind:$owner:$sha256');
+      if (video != null) return video;
     }
+    return null;
   }
 }

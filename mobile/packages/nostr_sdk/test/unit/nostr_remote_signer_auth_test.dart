@@ -17,6 +17,7 @@ import 'package:nostr_sdk/relay/relay_base.dart';
 import 'package:nostr_sdk/relay/relay_mode.dart';
 import 'package:nostr_sdk/relay/relay_status.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:test/test.dart';
 
 import '../support/test_relay_server.dart';
@@ -95,6 +96,343 @@ void main() {
       completer.future.ignore();
       signer.callbacks[id] = completer;
     }
+
+    test(
+      'malformed responses and uncorrelated challenge IDs stay out of logs',
+      () async {
+        const secret = 'synthetic-pairing-credential';
+        final logs = <String>[];
+        final remoteSigner = NostrRemoteSigner(
+          RelayMode.baseMode,
+          NostrRemoteSignerInfo(
+            remoteSignerPubkey: bunkerPub,
+            relays: const [],
+            optionalSecret: secret,
+            nsec: Nip19.encodePrivateKey(clientPriv),
+          ),
+          logger: logs.add,
+        );
+        addTearDown(remoteSigner.close);
+        remoteSigner.localNostrSigner = LocalNostrSigner(clientPriv);
+        final malformed = Event(
+          bunkerPub,
+          EventKind.nostrRemoteSigning,
+          [
+            ['p', clientPub],
+          ],
+          (await LocalNostrSigner(
+            bunkerPriv,
+          ).nip44Encrypt(clientPub, '{"result":"$secret"'))!,
+        );
+        malformed.sign(bunkerPriv);
+        await remoteSigner.onMessage(idleRelay(), [
+          'EVENT',
+          'sub',
+          malformed.toJson(),
+        ]);
+        expect(
+          logs.any((line) => line.contains('failed to decrypt response')),
+          isTrue,
+        );
+        for (final payload in [
+          {'id': secret, 'result': 'auth_url'},
+          authUrlPayload(secret, 'https://example.com/approval'),
+        ]) {
+          final response = await buildResponse(bunkerPriv, payload: payload);
+          await remoteSigner.onMessage(idleRelay(), [
+            'EVENT',
+            'sub',
+            response.toJson(),
+          ]);
+        }
+        expect(
+          logs.any(
+            (line) => line.contains('ignoring auth challenge for unknown'),
+          ),
+          isTrue,
+        );
+        expect(logs.where((line) => line.contains(secret)), isEmpty);
+      },
+    );
+
+    test('a verified response replay is not decrypted a second time', () async {
+      final countingSigner = _CountingLocalSigner(clientPriv);
+      signer.localNostrSigner = countingSigner;
+      final callback = Completer<String?>();
+      signer.callbacks['replay'] = callback;
+      final event = await buildResponse(
+        bunkerPriv,
+        payload: {'id': 'replay', 'result': 'signed'},
+      );
+
+      final relay = idleRelay();
+      final frame = ['EVENT', 'sub-1', event.toJson()];
+      await signer.onMessage(relay, [
+        'EVENT',
+        'sub-1',
+        {...event.toJson(), 'sig': ''},
+      ]);
+      await Future.wait([
+        signer.onMessage(relay, frame),
+        signer.onMessage(relay, frame),
+      ]);
+
+      expect(await callback.future, 'signed');
+      expect(countingSigner.decryptions, 1);
+    });
+
+    test(
+      'reconnect restores the response inbox before retrying a request',
+      () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        signer.info.relays = [server.url];
+
+        await signer.connect(sendConnectRequest: false);
+        final request = NostrRemoteRequest('get_public_key', []);
+        final result = signer.sendAndWaitForResult(request, timeout: 8);
+        final resultCheck = expectLater(result, completion(bunkerPub));
+        await _waitForRelayMessages(server, 2);
+
+        await server.dropConnections();
+        await _waitForRelayMessages(server, 4);
+
+        expect(server.connectionCount, 2);
+        expect(server.receivedMessages.map((m) => m[0]), [
+          'REQ',
+          'EVENT',
+          'REQ',
+          'EVENT',
+        ]);
+        expect(server.receivedMessages[2], server.receivedMessages[0]);
+        expect(server.receivedMessages[3], server.receivedMessages[1]);
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[2][1],
+          response.toJson(),
+        ]);
+        await resultCheck;
+      },
+    );
+
+    group('pause while a request awaits approval', () {
+      // An approval happens in another app, so pause() lands while the
+      // request is pending, and its ephemeral response is never stored.
+      Future<NostrRemoteRequest> pendingRequest(
+        TestRelayServer server, {
+        int timeout = 8,
+        void Function(Future<String?> result)? onResult,
+      }) async {
+        signer.info.relays = [server.url];
+        await signer.connect(sendConnectRequest: false);
+        final request = NostrRemoteRequest('get_public_key', []);
+        final result = signer.sendAndWaitForResult(request, timeout: timeout);
+        onResult?.call(result);
+        await _waitForRelayMessages(server, 2);
+        return request;
+      }
+
+      test('keeps the socket open and delivers the response', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        final request = await pendingRequest(
+          server,
+          onResult: (r) => result = r,
+        );
+
+        signer.pause();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(server.openConnectionCount, 1);
+
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[0][1],
+          response.toJson(),
+        ]);
+
+        expect(await result, bunkerPub);
+      });
+
+      test('closes the socket once the last response arrives', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        final request = await pendingRequest(
+          server,
+          onResult: (r) => result = r,
+        );
+
+        signer.pause();
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[0][1],
+          response.toJson(),
+        ]);
+        await result;
+
+        await _waitForOpenConnections(server, 0);
+        expect(server.connectionCount, 1);
+      });
+
+      test('closes the socket once the last request times out', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        await pendingRequest(server, timeout: 1, onResult: (r) => result = r);
+
+        signer.pause();
+        await expectLater(result, throwsA(isA<TimeoutException>()));
+
+        await _waitForOpenConnections(server, 0);
+      });
+
+      test(
+        'resume redials a retained request after reconnects have stopped',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          late Future<String?> result;
+          final request = await pendingRequest(
+            server,
+            onResult: (r) {
+              result = r;
+              r.ignore();
+            },
+          );
+          signer.pause();
+          // Model the terminal disconnected state after the socket manager has
+          // exhausted its automatic retry budget, without a wall-clock wait.
+          await signer.relays.single.disconnect();
+          await _waitForOpenConnections(server, 0);
+          signer.resume();
+          await _waitForRelayMessages(server, 4);
+          expect(server.connectionCount, 2);
+          expect(server.receivedMessages.map((frame) => frame.first), [
+            'REQ',
+            'EVENT',
+            'REQ',
+            'EVENT',
+          ]);
+          expect(server.receivedMessages[3], server.receivedMessages[1]);
+          final response = await buildResponse(
+            bunkerPriv,
+            payload: {'id': request.id, 'result': bunkerPub},
+          );
+          await signer.onMessage(signer.relays.single, [
+            'EVENT',
+            server.receivedMessages[2][1],
+            response.toJson(),
+          ]);
+          expect(await result, bunkerPub);
+        },
+      );
+
+      test('a chained request wakes idle relays while still paused', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> firstResult;
+        final first = await pendingRequest(
+          server,
+          onResult: (r) {
+            firstResult = r;
+            r.ignore();
+          },
+        );
+        final second = NostrRemoteRequest('get_public_key', []);
+        final chained = firstResult.then(
+          (_) => signer.sendAndWaitForResult(second, timeout: 8),
+        );
+        chained.ignore();
+        signer.pause();
+        final firstResponse = await buildResponse(
+          bunkerPriv,
+          payload: {'id': first.id, 'result': 'connected'},
+        );
+        await signer.onMessage(signer.relays.single, [
+          'EVENT',
+          server.receivedMessages[0][1],
+          firstResponse.toJson(),
+        ]);
+        await _waitForRelayMessages(server, 4);
+        expect(signer.isPaused, isTrue);
+        expect(server.connectionCount, 2);
+        expect(server.receivedMessages.map((frame) => frame.first), [
+          'REQ',
+          'EVENT',
+          'REQ',
+          'EVENT',
+        ]);
+        final secondResponse = await buildResponse(
+          bunkerPriv,
+          payload: {'id': second.id, 'result': bunkerPub},
+        );
+        await signer.onMessage(signer.relays.single, [
+          'EVENT',
+          server.receivedMessages[2][1],
+          secondResponse.toJson(),
+        ]);
+        expect(await chained, bunkerPub);
+        await _waitForOpenConnections(server, 0);
+      });
+
+      test('resume before the response keeps the socket after it', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        final request = await pendingRequest(
+          server,
+          onResult: (r) => result = r,
+        );
+
+        signer
+          ..pause()
+          ..resume();
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[0][1],
+          response.toJson(),
+        ]);
+        await result;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+
+        expect(signer.isPaused, isFalse);
+        expect(server.openConnectionCount, 1);
+        expect(server.connectionCount, 1);
+      });
+    });
+
+    test(
+      'recovers the response inbox after an initial handshake fails',
+      () async {
+        final server = await TestRelayServer.start();
+        server.rejectUpgrades = 1;
+        addTearDown(server.close);
+        signer.info.relays = [server.url];
+
+        await signer.connect(sendConnectRequest: false);
+        await _waitForRelayMessages(server, 1);
+
+        expect(server.connectionCount, 1);
+        expect(server.receivedMessages.single[0], 'REQ');
+      },
+    );
 
     group('auth_url challenge (#7339)', () {
       test('a stranger auth_url never reaches the launcher', () async {
@@ -322,6 +660,115 @@ void main() {
           expect(signer.info.userPubkey, bunkerPub);
         },
       );
+
+      test(
+        'connect() does not log the echoed pairing secret or nsec (#3356)',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          const pairingSecret = 'super-secret-bunker-token-1234';
+          final clientNsec = Nip19.encodePrivateKey(clientPriv);
+          final logs = <String>[];
+          final signer = NostrRemoteSigner(
+            RelayMode.baseMode,
+            NostrRemoteSignerInfo.parseBunkerUrl(
+              'bunker://$bunkerPub?relay=${server.url}&secret=$pairingSecret'
+              '&nsec=$clientNsec',
+            ),
+            logger: logs.add,
+          );
+          addTearDown(signer.close);
+
+          final pending = signer.connect();
+          final id = await awaitRequestId(server);
+          final response = await buildResponse(
+            bunkerPriv,
+            payload: {'id': id, 'result': pairingSecret},
+          );
+          server.push(['EVENT', 'sub', response.toJson()]);
+
+          expect(await pending, equals(pairingSecret));
+          expect(
+            logs.any(
+              (line) =>
+                  line.contains('[NIP46] connect: completed (hasResult=true)'),
+            ),
+            isTrue,
+            reason: 'connect() must log completion via the injected logger',
+          );
+          for (final diagnostic in [
+            '[NIP46] genQueryMsg: subscription',
+            '[NIP46] sendAndWaitForResult: sending event',
+            '[NIP46] onMessage: received event',
+          ]) {
+            expect(logs.any((line) => line.contains(diagnostic)), isTrue);
+          }
+          for (final line in logs) {
+            expect(line, isNot(contains(pairingSecret)));
+            expect(line, isNot(contains('secret=')));
+            expect(line, isNot(contains(clientNsec)));
+            expect(line, isNot(contains('bunker://')));
+          }
+        },
+      );
+      for (final operation in ['connect', 'get_public_key']) {
+        test(
+          '$operation redacts pairing material in a refusal reason',
+          () async {
+            final server = await TestRelayServer.start();
+            addTearDown(server.close);
+            const pairingSecret = 'example pairing/token';
+            final logs = <String>[];
+            final signer = NostrRemoteSigner(
+              RelayMode.baseMode,
+              NostrRemoteSignerInfo.parseBunkerUrl(
+                'bunker://$bunkerPub?relay=${server.url}'
+                '&secret=${Uri.encodeQueryComponent(pairingSecret)}'
+                '&nsec=${Nip19.encodePrivateKey(clientPriv)}',
+              ),
+              logger: logs.add,
+            );
+            addTearDown(signer.close);
+
+            if (operation == 'get_public_key') {
+              await signer.connect(sendConnectRequest: false);
+            }
+            final pending = operation == 'connect'
+                ? signer.connect()
+                : signer.pullPubkey();
+            final refused = expectLater(
+              pending,
+              throwsA(
+                isA<SignerRequestRefusedException>()
+                    .having((error) => error.operation, 'operation', operation)
+                    .having(
+                      (error) => error.reason,
+                      'reason',
+                      'Invalid pairing token [REDACTED] ([REDACTED])',
+                    ),
+              ),
+            );
+            final id = await awaitRequestId(server);
+            final response = await buildResponse(
+              bunkerPriv,
+              payload: {
+                'id': id,
+                'error':
+                    'Invalid pairing token $pairingSecret '
+                    '(${Uri.encodeComponent(pairingSecret)})',
+              },
+            );
+            server.push(['EVENT', 'sub', response.toJson()]);
+
+            await refused;
+            expect(
+              logs.any((line) => line.contains('bunker returned error')),
+              isTrue,
+            );
+            expect(logs.where((line) => line.contains(pairingSecret)), isEmpty);
+          },
+        );
+      }
     });
 
     group('auth challenge bookkeeping (#8101)', () {
@@ -429,4 +876,40 @@ void main() {
       });
     });
   });
+}
+
+class _CountingLocalSigner extends LocalNostrSigner {
+  _CountingLocalSigner(super.privateKey);
+
+  int decryptions = 0;
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) {
+    decryptions++;
+    return super.nip44Decrypt(pubkey, ciphertext);
+  }
+}
+
+Future<void> _waitForRelayMessages(TestRelayServer server, int count) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (server.receivedMessages.length < count) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(
+        'relay only received ${server.receivedMessages.length} of $count frames',
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+Future<void> _waitForOpenConnections(TestRelayServer server, int count) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (server.openConnectionCount != count) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(
+        'relay has ${server.openConnectionCount} open sockets, expected $count',
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
 }

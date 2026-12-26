@@ -1592,6 +1592,27 @@ void main() {
         },
       );
 
+      test(
+        'leaves out the library copies of the sounds the picker lists as '
+        'shipped',
+        () async {
+          final copy = createTestAudioEvent(
+            id: movedBundledSounds['freesound_yay']!.eventId,
+            pubkey: kSoundLibraryPubkeyHex,
+          ).copyWith(divineSoundId: 'freesound_yay');
+          final librarySound = createTestAudioEvent(
+            id: 'library-sound',
+            pubkey: kSoundLibraryPubkeyHex,
+          );
+          stubCreatorSounds((_) async => [copy, librarySound]);
+
+          final container = buildContainer(const [kSoundLibraryPubkeyHex]);
+
+          final result = await container.read(forYouSoundsProvider.future);
+          expect(result.sounds, [librarySound]);
+        },
+      );
+
       test('loads older sounds as it is scrolled', () async {
         final newer = createTestAudioEvent(id: 'newer', createdAt: 200);
         final older = createTestAudioEvent(id: 'older', createdAt: 100);

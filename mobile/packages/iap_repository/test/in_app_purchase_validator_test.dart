@@ -10,6 +10,8 @@ import 'package:iap_repository/iap_repository.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 
@@ -42,16 +44,99 @@ PurchaseDetails _purchase(
 }
 
 /// A minimal fake [ProductDetails] for tests.
-ProductDetails _product(String id, {String price = r'$4.99'}) {
+ProductDetails _product(
+  String id, {
+  String price = r'$4.99',
+  double rawPrice = 4.99,
+  String currencyCode = 'USD',
+}) {
   return ProductDetails(
     id: id,
     title: 'Divine Supporter',
     description: 'Keep Divine running',
     price: price,
-    rawPrice: 4.99,
-    currencyCode: 'USD',
+    rawPrice: rawPrice,
+    currencyCode: currencyCode,
   );
 }
+
+/// Stands in for the store's localized price string, which the app shows as
+/// given and never computes.
+const _storePrice = 'localized-store-price';
+
+/// A Divine Confirmation product as the store would describe it.
+ProductDetails _confirmationProduct() {
+  return ProductDetails(
+    id: confirmationProductIds.single,
+    title: 'Divine Confirmation',
+    description: 'Link accounts by signing in',
+    price: _storePrice,
+    rawPrice: 0,
+    currencyCode: 'XXX',
+  );
+}
+
+/// Confirmation as StoreKit 2 describes it, renewing every [value] [unit]s.
+ProductDetails _appStoreConfirmation(
+  int value,
+  SK2SubscriptionPeriodUnit unit,
+) {
+  return AppStoreProduct2Details.fromSK2Product(
+    SK2Product(
+      id: confirmationProductIds.single,
+      displayName: 'Divine Confirmation',
+      displayPrice: _storePrice,
+      description: 'Link accounts by signing in',
+      price: 0,
+      type: SK2ProductType.autoRenewable,
+      priceLocale: SK2PriceLocale(currencyCode: 'XXX', currencySymbol: ''),
+      subscription: SK2SubscriptionInfo(
+        subscriptionGroupID: 'confirmation',
+        promotionalOffers: const [],
+        subscriptionPeriod: SK2SubscriptionPeriod(value: value, unit: unit),
+      ),
+    ),
+  );
+}
+
+/// Confirmation as Google Play describes one offer, with a pricing phase per
+/// ISO 8601 period in [periods], in order.
+ProductDetails _playConfirmation(List<String> periods) {
+  return GooglePlayProductDetails.fromProductDetails(
+    ProductDetailsWrapper(
+      description: 'Link accounts by signing in',
+      name: 'Divine Confirmation',
+      productId: confirmationProductIds.single,
+      productType: ProductType.subs,
+      title: 'Divine Confirmation (Divine)',
+      subscriptionOfferDetails: [
+        SubscriptionOfferDetailsWrapper(
+          basePlanId: 'base',
+          offerTags: const [],
+          offerIdToken: 'offer-token',
+          pricingPhases: [
+            for (final period in periods)
+              PricingPhaseWrapper(
+                billingCycleCount: 0,
+                billingPeriod: period,
+                formattedPrice: _storePrice,
+                priceAmountMicros: 0,
+                priceCurrencyCode: 'XXX',
+                recurrenceMode: RecurrenceMode.infiniteRecurring,
+              ),
+          ],
+        ),
+      ],
+    ),
+  ).single;
+}
+
+/// What both store plugins return when a product query fails.
+ProductDetailsResponse _failedQuery() => ProductDetailsResponse(
+  productDetails: const [],
+  notFoundIDs: const ['divine.supporter.monthly'],
+  error: IAPError(source: 'test', code: 'error', message: 'Query failed.'),
+);
 
 void main() {
   late _MockInAppPurchase store;
@@ -90,11 +175,18 @@ void main() {
       expect(
         supporterProductIds.toList(),
         equals(<String>[
-          'divine.supporter.monthly',
           'divine.supporter.annual',
           'divine.supporter.founding.annual',
+          'divine.supporter.monthly',
         ]),
       );
+    });
+  });
+
+  group('confirmationProductIds', () {
+    test('are separate from the supporter plans', () {
+      expect(confirmationProductIds, isNotEmpty);
+      expect(confirmationProductIds.intersection(supporterProductIds), isEmpty);
     });
   });
 
@@ -160,6 +252,116 @@ void main() {
         expect(tiers.single.title, 'Divine Supporter');
       });
 
+      test('shows only the first offer that checkout can buy', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [
+              _product('divine.supporter.monthly'),
+              _product('divine.supporter.monthly', price: r'$1.99'),
+            ],
+            notFoundIDs: [],
+          ),
+        );
+
+        final tiers = await validator.fetchProducts();
+
+        expect(tiers.single.price, r'$4.99');
+      });
+
+      test('uses the Play subscription renewal price after a trial', () async {
+        final product = GooglePlayProductDetails.fromProductDetails(
+          const ProductDetailsWrapper(
+            description: 'Keep Divine running',
+            name: 'Divine Supporter',
+            productId: 'divine.supporter.monthly',
+            productType: ProductType.subs,
+            title: 'Divine Supporter (Divine)',
+            subscriptionOfferDetails: [
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: 'monthly',
+                offerId: 'trial',
+                offerTags: [],
+                offerIdToken: 'trial-offer',
+                pricingPhases: [
+                  PricingPhaseWrapper(
+                    billingCycleCount: 1,
+                    billingPeriod: 'P7D',
+                    formattedPrice: 'Free',
+                    priceAmountMicros: 0,
+                    priceCurrencyCode: 'CHF',
+                    recurrenceMode: RecurrenceMode.finiteRecurring,
+                  ),
+                  PricingPhaseWrapper(
+                    billingCycleCount: 0,
+                    billingPeriod: 'P1M',
+                    formattedPrice: 'CHF 5.70',
+                    priceAmountMicros: 5700000,
+                    priceCurrencyCode: 'CHF',
+                    recurrenceMode: RecurrenceMode.infiniteRecurring,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).single;
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [product],
+            notFoundIDs: [],
+          ),
+        );
+
+        final tier = (await validator.fetchProducts()).single;
+
+        expect(tier.price, 'CHF 5.70');
+        expect(tier.amount, 5.70);
+        expect(tier.currencyCode, 'CHF');
+      });
+
+      test('gives no amount when a Play offer never renews', () async {
+        final product = GooglePlayProductDetails.fromProductDetails(
+          const ProductDetailsWrapper(
+            description: 'Keep Divine running',
+            name: 'Divine Supporter',
+            productId: 'divine.supporter.annual',
+            productType: ProductType.subs,
+            title: 'Divine Supporter (Divine)',
+            subscriptionOfferDetails: [
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: 'annual-prepaid',
+                offerTags: [],
+                offerIdToken: 'prepaid-offer',
+                pricingPhases: [
+                  PricingPhaseWrapper(
+                    billingCycleCount: 1,
+                    billingPeriod: 'P1Y',
+                    formattedPrice: 'CHF 57.00',
+                    priceAmountMicros: 57000000,
+                    priceCurrencyCode: 'CHF',
+                    recurrenceMode: RecurrenceMode.finiteRecurring,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).single;
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [product],
+            notFoundIDs: [],
+          ),
+        );
+
+        final tier = (await validator.fetchProducts()).single;
+
+        expect(tier.price, product.price);
+        expect(tier.amount, isNull);
+        expect(tier.currencyCode, 'CHF');
+      });
+
       test('returns empty when no products found', () async {
         when(store.isAvailable).thenAnswer((_) async => true);
         when(() => store.queryProductDetails(any())).thenAnswer(
@@ -169,6 +371,18 @@ void main() {
           ),
         );
         expect(await validator.fetchProducts(), isEmpty);
+      });
+
+      test('throws StoreUnavailableException when the query fails', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(
+          () => store.queryProductDetails(any()),
+        ).thenAnswer((_) async => _failedQuery());
+
+        await expectLater(
+          validator.fetchProducts(),
+          throwsA(isA<StoreUnavailableException>()),
+        );
       });
 
       test('keeps declaration order and tags each billing period', () async {
@@ -189,17 +403,17 @@ void main() {
         expect(
           tiers.map((tier) => tier.productId).toList(),
           equals(<String>[
-            'divine.supporter.monthly',
             'divine.supporter.annual',
             'divine.supporter.founding.annual',
+            'divine.supporter.monthly',
           ]),
         );
         expect(
           tiers.map((tier) => tier.billingPeriod).toList(),
           equals(<SupporterBillingPeriod>[
+            SupporterBillingPeriod.annual,
+            SupporterBillingPeriod.annual,
             SupporterBillingPeriod.monthly,
-            SupporterBillingPeriod.annual,
-            SupporterBillingPeriod.annual,
           ]),
         );
       });
@@ -220,9 +434,460 @@ void main() {
         final tiers = await validator.fetchProducts();
         expect(tiers.single.billingPeriod, isNull);
       });
+
+      test('never asks the store for Divine Confirmation', () async {
+        validator.dispose();
+        validator = InAppPurchaseValidator(store: store);
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async =>
+              ProductDetailsResponse(productDetails: const [], notFoundIDs: []),
+        );
+
+        await validator.fetchProducts();
+
+        final asked =
+            verify(
+                  () => store.queryProductDetails(captureAny()),
+                ).captured.single
+                as Set<String>;
+        expect(asked, equals(supporterProductIds));
+        expect(asked.intersection(confirmationProductIds), isEmpty);
+      });
+    });
+
+    group('fetchConfirmationProducts', () {
+      test('throws StoreUnavailableException when store unavailable', () async {
+        when(store.isAvailable).thenAnswer((_) async => false);
+        await expectLater(
+          validator.fetchConfirmationProducts(),
+          throwsA(isA<StoreUnavailableException>()),
+        );
+      });
+
+      test('asks the store for Confirmation only and keeps its localized '
+          'price', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [_confirmationProduct()],
+            notFoundIDs: [],
+          ),
+        );
+
+        final products = await validator.fetchConfirmationProducts();
+
+        final asked =
+            verify(
+                  () => store.queryProductDetails(captureAny()),
+                ).captured.single
+                as Set<String>;
+        expect(asked, equals(confirmationProductIds));
+        expect(products.single.productId, confirmationProductIds.single);
+        expect(products.single.title, 'Divine Confirmation');
+        expect(products.single.price, _storePrice);
+      });
+
+      Future<SupporterBillingPeriod?> periodOf(ProductDetails product) async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [product],
+            notFoundIDs: [],
+          ),
+        );
+        final products = await validator.fetchConfirmationProducts();
+        return products.single.billingPeriod;
+      }
+
+      test('names no billing period the store does not report', () async {
+        expect(await periodOf(_confirmationProduct()), isNull);
+      });
+
+      test('reads a yearly App Store period', () async {
+        expect(
+          await periodOf(
+            _appStoreConfirmation(1, SK2SubscriptionPeriodUnit.year),
+          ),
+          SupporterBillingPeriod.annual,
+        );
+      });
+
+      test('reads a monthly App Store period', () async {
+        expect(
+          await periodOf(
+            _appStoreConfirmation(1, SK2SubscriptionPeriodUnit.month),
+          ),
+          SupporterBillingPeriod.monthly,
+        );
+      });
+
+      test(
+        'names no App Store period that is neither a month nor a year',
+        () async {
+          expect(
+            await periodOf(
+              _appStoreConfirmation(6, SK2SubscriptionPeriodUnit.month),
+            ),
+            isNull,
+          );
+        },
+      );
+
+      test('reads the Google Play base plan period', () async {
+        expect(
+          await periodOf(_playConfirmation(const ['P1Y'])),
+          SupporterBillingPeriod.annual,
+        );
+      });
+
+      test('reads the Google Play renewal period behind an introductory '
+          'phase', () async {
+        // The price shown is the renewal phase's, so its period fits it.
+        expect(
+          await periodOf(_playConfirmation(const ['P1M', 'P1Y'])),
+          SupporterBillingPeriod.annual,
+        );
+      });
+
+      test('throws StoreUnavailableException when the query fails', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(
+          () => store.queryProductDetails(any()),
+        ).thenAnswer((_) async => _failedQuery());
+
+        await expectLater(
+          validator.fetchConfirmationProducts(),
+          throwsA(isA<StoreUnavailableException>()),
+        );
+      });
+
+      test('is empty while the store has no Confirmation product', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: const [],
+            notFoundIDs: confirmationProductIds.toList(),
+          ),
+        );
+
+        expect(await validator.fetchConfirmationProducts(), isEmpty);
+      });
     });
 
     group('purchase', () {
+      List<GooglePlayProductDetails> playOffers(
+        List<(String, String, int)> offers,
+      ) => GooglePlayProductDetails.fromProductDetails(
+        ProductDetailsWrapper(
+          description: 'Keep Divine running',
+          name: 'Divine Supporter',
+          productId: 'divine.supporter.monthly',
+          productType: ProductType.subs,
+          title: 'Divine Supporter',
+          subscriptionOfferDetails: [
+            for (final (id, token, price) in offers)
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: id,
+                offerTags: const [],
+                offerIdToken: token,
+                pricingPhases: [
+                  PricingPhaseWrapper(
+                    billingCycleCount: 0,
+                    billingPeriod: 'P1M',
+                    formattedPrice: 'USD ${price / 1000000}',
+                    priceAmountMicros: price,
+                    priceCurrencyCode: 'USD',
+                    recurrenceMode: RecurrenceMode.infiniteRecurring,
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+
+      setUp(() {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(
+          () => store.purchaseStream,
+        ).thenAnswer((_) => const Stream<List<PurchaseDetails>>.empty());
+      });
+
+      test(
+        'uses the fresh token for the quoted offer after reordering',
+        () async {
+          var offers = playOffers([
+            ('monthly', 'old', 4990000),
+            ('alternative', 'different', 6990000),
+          ]);
+          when(() => store.queryProductDetails(any())).thenAnswer(
+            (_) async =>
+                ProductDetailsResponse(productDetails: offers, notFoundIDs: []),
+          );
+          when(
+            () => store.buyNonConsumable(
+              purchaseParam: any(named: 'purchaseParam'),
+            ),
+          ).thenAnswer((_) async => false);
+
+          final quote = (await validator.fetchProducts()).single;
+          offers = playOffers([
+            ('alternative', 'different', 6990000),
+            ('monthly', 'fresh', 4990000),
+          ]);
+
+          await expectLater(
+            validator.purchase(quote.productId, quotedTier: quote),
+            throwsA(isA<PurchaseFailedException>()),
+          );
+
+          final param =
+              verify(
+                    () => store.buyNonConsumable(
+                      purchaseParam: captureAny(named: 'purchaseParam'),
+                    ),
+                  ).captured.single
+                  as PurchaseParam;
+          final selected = param.productDetails as GooglePlayProductDetails;
+          expect(selected.offerToken, 'fresh');
+        },
+      );
+
+      test('refuses a quote for a different product', () async {
+        const annual = SupporterTier(
+          productId: 'divine.supporter.annual',
+          title: 'Divine Supporter',
+          price: r'$49.99',
+        );
+
+        await expectLater(
+          validator.purchase('divine.supporter.monthly', quotedTier: annual),
+          throwsA(isA<AssertionError>()),
+        );
+        verifyNever(store.isAvailable);
+      });
+
+      test('does not open checkout if the quoted pricing changed', () async {
+        var offers = playOffers([('monthly', 'old', 4990000)]);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async =>
+              ProductDetailsResponse(productDetails: offers, notFoundIDs: []),
+        );
+
+        final quote = (await validator.fetchProducts()).single;
+        offers = playOffers([('monthly', 'fresh', 5990000)]);
+
+        await expectLater(
+          validator.purchase(quote.productId, quotedTier: quote),
+          throwsA(isA<StoreOfferChangedException>()),
+        );
+        verifyNever(
+          () => store.buyNonConsumable(
+            purchaseParam: any(named: 'purchaseParam'),
+          ),
+        );
+      });
+
+      group('with a quoted tier', () {
+        late ProductDetailsResponse response;
+
+        ProductDetailsResponse found(ProductDetails product) =>
+            ProductDetailsResponse(
+              productDetails: [product],
+              notFoundIDs: const [],
+            );
+
+        /// Quotes [quoted], then buys it once the store answers [fresh].
+        Future<SupporterEntitlement> buyAfterChange({
+          required ProductDetails quoted,
+          required ProductDetailsResponse fresh,
+        }) async {
+          response = found(quoted);
+          final quote = (await validator.fetchProducts()).single;
+          response = fresh;
+          return validator.purchase(quote.productId, quotedTier: quote);
+        }
+
+        void verifyCheckoutNeverOpened() => verifyNever(
+          () => store.buyNonConsumable(
+            purchaseParam: any(named: 'purchaseParam'),
+          ),
+        );
+
+        ProductDetails introOffer(
+          PricingPhaseWrapper opening, {
+          String token = 'old',
+        }) => GooglePlayProductDetails.fromProductDetails(
+          ProductDetailsWrapper(
+            description: 'Keep Divine running',
+            name: 'Divine Supporter',
+            productId: 'divine.supporter.monthly',
+            productType: ProductType.subs,
+            title: 'Divine Supporter',
+            subscriptionOfferDetails: [
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: 'monthly',
+                offerId: 'intro',
+                offerTags: const [],
+                offerIdToken: token,
+                pricingPhases: [
+                  opening,
+                  const PricingPhaseWrapper(
+                    billingCycleCount: 0,
+                    billingPeriod: 'P1M',
+                    formattedPrice: r'$4.99',
+                    priceAmountMicros: 4990000,
+                    priceCurrencyCode: 'USD',
+                    recurrenceMode: RecurrenceMode.infiniteRecurring,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).single;
+
+        PricingPhaseWrapper opening({
+          int micros = 990000,
+          String period = 'P1M',
+          int cycles = 3,
+        }) => PricingPhaseWrapper(
+          billingCycleCount: cycles,
+          billingPeriod: period,
+          formattedPrice: 'USD ${micros / 1000000}',
+          priceAmountMicros: micros,
+          priceCurrencyCode: 'USD',
+          recurrenceMode: RecurrenceMode.finiteRecurring,
+        );
+
+        setUp(() {
+          when(
+            () => store.queryProductDetails(any()),
+          ).thenAnswer((_) async => response);
+          when(
+            () => store.buyNonConsumable(
+              purchaseParam: any(named: 'purchaseParam'),
+            ),
+          ).thenAnswer((_) async => false);
+        });
+
+        test('opens checkout when a StoreKit plan is unchanged', () async {
+          final product = _product('divine.supporter.monthly');
+
+          await expectLater(
+            buyAfterChange(quoted: product, fresh: found(product)),
+            throwsA(isA<PurchaseFailedException>()),
+          );
+
+          verify(
+            () => store.buyNonConsumable(
+              purchaseParam: any(named: 'purchaseParam'),
+            ),
+          ).called(1);
+        });
+
+        for (final (name, changed) in [
+          (
+            'price',
+            _product(
+              'divine.supporter.monthly',
+              price: r'$5.99',
+              rawPrice: 5.99,
+            ),
+          ),
+          (
+            'formatted price alone',
+            _product('divine.supporter.monthly', price: r'US$4.99'),
+          ),
+          (
+            'currency',
+            _product('divine.supporter.monthly', currencyCode: 'CAD'),
+          ),
+        ]) {
+          test('refuses checkout when the StoreKit $name changed', () async {
+            await expectLater(
+              buyAfterChange(
+                quoted: _product('divine.supporter.monthly'),
+                fresh: found(changed),
+              ),
+              throwsA(isA<StoreOfferChangedException>()),
+            );
+            verifyCheckoutNeverOpened();
+          });
+        }
+
+        test('refuses checkout when the store returns no details', () async {
+          await expectLater(
+            buyAfterChange(
+              quoted: _product('divine.supporter.monthly'),
+              fresh: ProductDetailsResponse(
+                productDetails: const [],
+                notFoundIDs: const ['divine.supporter.monthly'],
+              ),
+            ),
+            throwsA(isA<StoreProductNotFoundException>()),
+          );
+          verifyCheckoutNeverOpened();
+        });
+
+        test(
+          'reports a failed query as a purchase that never started',
+          () async {
+            await expectLater(
+              buyAfterChange(
+                quoted: _product('divine.supporter.monthly'),
+                fresh: _failedQuery(),
+              ),
+              throwsA(
+                isA<PurchaseFailedException>().having(
+                  (error) => error.responseCode,
+                  'responseCode',
+                  'not_started',
+                ),
+              ),
+            );
+            verifyCheckoutNeverOpened();
+          },
+        );
+
+        test('opens checkout when only the Play offer token changed', () async {
+          await expectLater(
+            buyAfterChange(
+              quoted: introOffer(opening()),
+              fresh: found(introOffer(opening(), token: 'fresh')),
+            ),
+            throwsA(isA<PurchaseFailedException>()),
+          );
+
+          final param =
+              verify(
+                    () => store.buyNonConsumable(
+                      purchaseParam: captureAny(named: 'purchaseParam'),
+                    ),
+                  ).captured.single
+                  as PurchaseParam;
+          final bought = param.productDetails as GooglePlayProductDetails;
+          expect(bought.offerToken, 'fresh');
+        });
+
+        for (final (name, changed) in [
+          ('price', opening(micros: 1990000)),
+          ('period', opening(period: 'P1W')),
+          ('length', opening(cycles: 1)),
+        ]) {
+          test('refuses checkout when the Play opening $name changed '
+              'and the renewal did not', () async {
+            await expectLater(
+              buyAfterChange(
+                quoted: introOffer(opening()),
+                fresh: found(introOffer(changed)),
+              ),
+              throwsA(isA<StoreOfferChangedException>()),
+            );
+            verifyCheckoutNeverOpened();
+          });
+        }
+      });
+
       void stubStoreRefusesPurchase(PlatformException refusal) {
         when(store.isAvailable).thenAnswer((_) async => true);
         when(() => store.queryProductDetails(any())).thenAnswer(
@@ -709,7 +1374,29 @@ void main() {
         },
       );
 
-      for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+      for (final (platform, expectedStore, finishesRestored) in [
+        (TargetPlatform.iOS, 'apple', true),
+        (TargetPlatform.macOS, 'apple', true),
+        (TargetPlatform.android, 'google', false),
+      ]) {
+        test(
+          'reports the right store identifier for purchases on $platform',
+          () async {
+            debugDefaultTargetPlatformOverride = platform;
+            addTearDown(() => debugDefaultTargetPlatformOverride = null);
+            final purchase = _purchase(
+              'divine.supporter.monthly',
+              purchaseID: 'purchase-123',
+            );
+            validator.startListening();
+            final proofFuture = validator.purchaseProofChanges.first;
+            streamController.add([purchase]);
+            final proof = await proofFuture;
+
+            expect(proof.store, expectedStore);
+          },
+        );
+
         test(
           'completes verified restored transactions appropriately on $platform',
           () async {
@@ -732,7 +1419,7 @@ void main() {
             await validator.completePurchase(proof);
             await validator.completePurchase(proof);
 
-            if (platform == TargetPlatform.iOS) {
+            if (finishesRestored) {
               verify(() => store.completePurchase(purchase)).called(1);
             } else {
               verifyNever(() => store.completePurchase(purchase));

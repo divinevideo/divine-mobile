@@ -26,6 +26,10 @@ enum VideoMetadataUpdateError {
   /// way; reopening the video loads the other device's changes to trim.
   concurrentEditsOverLimit,
 
+  /// The edited or merged title, description, and hashtags exceed the 64 KiB
+  /// UTF-8 metadata budget. The user must shorten the metadata before saving.
+  metadataLimitReached,
+
   /// Anything else. Kept last so a new arm is a compile error in the
   /// localization switch rather than a silent fallthrough.
   generic,

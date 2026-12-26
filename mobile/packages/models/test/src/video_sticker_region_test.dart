@@ -492,6 +492,45 @@ void main() {
         }
       });
 
+      test('reads a challenge by its address, the pubkey in lower case', () {
+        final region = VideoStickerRegion.fromTag(
+          voteTag(
+            'challenge',
+            '31923:${_pubkey.toUpperCase()}:loop:2026',
+            'Loop challenge',
+          ),
+        );
+
+        expect(region?.kind, equals(VideoStickerKind.challenge));
+        expect(region?.target, equals('31923:$_pubkey:loop:2026'));
+        expect(region?.label, equals('Loop challenge'));
+        expect(VideoStickerRegion.fromTag(region!.toTag()), equals(region));
+      });
+
+      test('drops a challenge naming no definition or no title on a line', () {
+        // One hex digit short of a pubkey.
+        const shortKey =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        for (final (target, label) in [
+          ('', 'Loop challenge'),
+          ('30005:$_pubkey:loop', 'Loop challenge'),
+          ('34236:$_pubkey:loop', 'Loop challenge'),
+          ('31923:$shortKey:loop', 'Loop challenge'),
+          ('31923:$_pubkey:', 'Loop challenge'),
+          ('31923:$_pubkey:lo\u0000op', 'Loop challenge'),
+          ('31923:$_pubkey:${'l' * 300}', 'Loop challenge'),
+          ('31923:$_pubkey:loop', ''),
+          ('31923:$_pubkey:loop', 'Loop\nchallenge'),
+          ('31923:$_pubkey:loop', 'l' * 301),
+        ]) {
+          expect(
+            VideoStickerRegion.fromTag(voteTag('challenge', target, label)),
+            isNull,
+            reason: '$target $label',
+          );
+        }
+      });
+
       test('reads an RSVP by its event address, title and start', () {
         const address = '31923:$_pubkey:skate-1';
         final region = VideoStickerRegion.fromTag(
@@ -796,6 +835,32 @@ void main() {
 
       test('is null for any other kind', () {
         expect(_link.listCoordinate, isNull);
+      });
+    });
+
+    group('challengeCoordinate', () {
+      test("is a challenge's organizer and d-tag, colons kept in it", () {
+        final challenge = VideoStickerRegion.fromTag([
+          VideoStickerRegion.tagName,
+          'challenge',
+          '31923:$_pubkey:loop:2026',
+          '0.5 0.5 0.4 0.05',
+          '0',
+          '',
+          '',
+          'light',
+          'Loop challenge',
+        ]);
+
+        expect(challenge, isNotNull);
+        expect(
+          challenge!.challengeCoordinate,
+          equals((pubkey: _pubkey, identifier: 'loop:2026')),
+        );
+      });
+
+      test('is null for any other kind', () {
+        expect(_link.challengeCoordinate, isNull);
       });
     });
 

@@ -27,16 +27,19 @@ import 'package:openvine/l10n/email_verification_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/account_sync_lifecycle_provider.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/email_confirmation_providers.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
@@ -44,8 +47,11 @@ import 'package:openvine/services/challenges/challenge_video_success_store.dart'
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
+import 'package:openvine/services/play_in_app_update_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
+import 'package:openvine/startup/required_update_setup.dart';
 import 'package:openvine/startup/upload_failure_listener.dart';
 import 'package:openvine/startup/video_dm_send_outcome_listener.dart';
 import 'package:openvine/widgets/app_lifecycle_handler.dart';
@@ -54,6 +60,7 @@ import 'package:openvine/widgets/email_confirmation/email_confirmation_sync.dart
 import 'package:openvine/widgets/geo_blocking_gate.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permissions_service/permissions_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Provides every app-wide repository, bloc and global listener, then renders
 /// [child] beneath them.
@@ -93,7 +100,7 @@ class AppCompositionRoot extends ConsumerWidget {
     // The two app-shell badge cubits + their repository-sync listeners live
     // in AppShellBadgeScope so this tree and its test pump the exact same eager
     // (`lazy: false`) wiring that stops the #6115 re-entrant create.
-    return SavedSoundsScope(
+    final scopedApp = SavedSoundsScope(
       service: ref.watch(savedSoundsServiceProvider),
       // A stream, not a watched value: SavedSoundsScope sits above
       // MaterialApp.router, so keying its BlocProvider on the resolved
@@ -165,20 +172,8 @@ class AppCompositionRoot extends ConsumerWidget {
               create: (_) => EmailVerificationCubit(
                 oauthClient: oauthClient,
                 authService: authService,
+                analyticsTracker: ref.read(authAnalyticsTrackerProvider),
               ),
-            ),
-            BlocProvider(
-              create: (_) => AppUpdateBloc(
-                repository: AppUpdateRepository(
-                  appVersionClient: AppVersionClient(),
-                  sharedPreferences: ref.read(sharedPreferencesProvider),
-                  currentVersion: packageInfo.version,
-                  // Real install source resolved at startup (Play / App Store
-                  // / TestFlight / Zapstore / sideload) — drives the correct
-                  // download URL for update nudges. Was hardcoded `sideload`.
-                  installSource: ref.read(installSourceProvider),
-                ),
-              )..add(const AppUpdateCheckRequested()),
             ),
             // Keep list state above routes and follow repository changes without
             // rebuilding the navigator when the signed-in account changes.
@@ -222,13 +217,11 @@ class AppCompositionRoot extends ConsumerWidget {
               }
             },
             child: EmailConfirmationSync(
-              child: UpdateDialogListener(
-                child: UploadFailureListener(
-                  child: VideoDmSendOutcomeListener(
-                    child: GeoBlockingGate(
-                      child: AppLifecycleHandler(
-                        child: SoundRequestsScope(child: child),
-                      ),
+              child: UploadFailureListener(
+                child: VideoDmSendOutcomeListener(
+                  child: GeoBlockingGate(
+                    child: AppLifecycleHandler(
+                      child: SoundRequestsScope(child: child),
                     ),
                   ),
                 ),
@@ -237,6 +230,44 @@ class AppCompositionRoot extends ConsumerWidget {
           ),
         ),
       ),
+    );
+
+    // Above SavedSoundsScope, which re-keys on the account and so remounts
+    // everything below it once the saved session is restored. Below it, the
+    // blocs would restart: one would find the version check already done today
+    // and hide the update it had just announced, the other would lose a
+    // required update that was just found. Keep the dialog listener here too
+    // so a prompt waiting for the navigator survives the same remount.
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => AppUpdateBloc(
+            repository: AppUpdateRepository(
+              appVersionClient: AppVersionClient(),
+              sharedPreferences: ref.read(sharedPreferencesProvider),
+              currentVersion: packageInfo.version,
+              // Real install source resolved at startup (Play / App Store
+              // / TestFlight / Zapstore / sideload) — decides whether Update
+              // runs Play's in-app update or opens a store link.
+              installSource: ref.read(installSourceProvider),
+              inAppUpdater: const PlayInAppUpdateService(),
+              openStoreLink: (uri) =>
+                  launchUrl(uri, mode: LaunchMode.externalApplication),
+            ),
+          )..add(const AppUpdateCheckRequested()),
+        ),
+        // RequiredUpdateGate asks it to check, once the first frame is out.
+        BlocProvider(
+          create: (_) => RequiredUpdateBloc(
+            repository: createRequiredUpdateRepository(
+              sharedPreferences: ref.read(sharedPreferencesProvider),
+              currentVersion: packageInfo.version,
+              installSource: ref.read(installSourceProvider),
+            ),
+          ),
+        ),
+      ],
+      child: UpdateDialogListener(child: scopedApp),
     );
   }
 }
@@ -259,6 +290,7 @@ VideoPublishService createBackgroundPublishService(
           .read(clipManagerProvider.notifier)
           .bakeCapturedChromaKey,
     ).renderDraft,
+    checkFlashes: ref.read(flashCheckServiceProvider).measureDraft,
     uploadManager: ref.read(uploadManagerProvider),
     authService: ref.read(authServiceProvider),
     videoEventPublisher: ref.read(videoEventPublisherProvider),
@@ -274,6 +306,14 @@ VideoPublishService createBackgroundPublishService(
     scheduledPostsRepository: ref.read(scheduledPostsRepositoryProvider),
     onCollabVideoPublished: (roomId, address) =>
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
+    appendToSeries: ref.read(appendSeriesEpisodeProvider),
+    cutSeriesPart: SeriesPartCutter(
+      attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
+      signing: (
+        currentPubkey: () => ref.read(authServiceProvider).currentPublicKeyHex,
+        factory: ref.read(c2paCreatorBindingFactoryProvider),
+      ),
+    ).cut,
     performanceMonitor: ref.read(performanceMonitoringServiceProvider),
     isDmRestricted: () => ref.read(isDmRestrictedProvider),
     onProgressChanged: ({required String draftId, required double progress}) {

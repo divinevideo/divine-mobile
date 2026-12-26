@@ -6,7 +6,6 @@ import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/blocs/background_publish/publish_foreground_session.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
-import 'package:openvine/providers/active_video_provider.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/background_activity_provider.dart';
@@ -194,7 +193,11 @@ class _BlossomTraceAdapter implements BlossomPerformanceTrace {
 @riverpod
 BlossomAuthService blossomAuthService(Ref ref) {
   final authService = ref.watch(authServiceProvider);
-  return BlossomAuthService(authProvider: _BlossomAuthAdapter(authService));
+  final service = BlossomAuthService(
+    authProvider: _BlossomAuthAdapter(authService),
+  );
+  ref.onDispose(service.dispose);
+  return service;
 }
 
 /// Shared viewer auth service for media GET requests.
@@ -227,18 +230,15 @@ MediaAuthInterceptor mediaAuthInterceptor(Ref ref) {
 /// while foreground playback is visible.
 const _feedStreamingUploadChunkPause = Duration(milliseconds: 750);
 
-/// Whether a foreground video feed is visible enough that uploads should yield
-/// bandwidth between chunks.
-final uploadBackpressureActiveProvider = Provider<bool>((ref) {
-  if (ref.watch(activeVideoIdProvider) != null) return true;
-
-  final isHomeFeedActive =
+/// Whether the home feed is visible enough that uploads should yield bandwidth
+/// between chunks.
+final uploadBackpressureActiveProvider = Provider<bool>(
+  (ref) =>
       ref.watch(playbackEligibleProvider) &&
       ref.watch(activeBranchIndexProvider) == 0 &&
       !ref.watch(shellObscuredProvider) &&
-      !ref.watch(overlayVisibilityProvider).hasVisibleOverlay;
-  return isHomeFeedActive;
-});
+      !ref.watch(overlayVisibilityProvider).hasVisibleOverlay,
+);
 
 /// OS-backed background upload transport (URLSession on iOS/macOS, a
 /// foreground service on Android), adapted to the Blossom transport port.

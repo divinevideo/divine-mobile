@@ -1,13 +1,18 @@
 // ABOUTME: Tests for how CrashReportingService treats reports around initialize()
 // ABOUTME: Possible at all because #4743 gave the service a public constructor
 
+import 'package:drift/drift.dart' show CouldNotRollBackException;
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
+import 'package:openvine/services/memory_telemetry_service.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:unified_logger/unified_logger.dart';
+
+import '../helpers/test_pubkeys.dart';
 
 class _MockFirebaseCrashlytics extends Mock implements FirebaseCrashlytics {}
 
@@ -135,6 +140,26 @@ void main() {
         });
       });
 
+      test(
+        'retries an unchanged memory gauge after a backend failure',
+        () async {
+          var attempts = 0;
+          when(() => crashlytics.setCustomKey('vc_native', 1)).thenAnswer((
+            _,
+          ) async {
+            if (++attempts == 1) throw StateError('transient backend failure');
+          });
+          await service.initialize();
+          final keys = MemoryCrashKeys(service);
+          await keys.setIfChanged('vc_native', 1);
+          expect(attempts, 1);
+          await keys.setIfChanged('vc_native', 1);
+          expect(attempts, 2);
+          await keys.setIfChanged('vc_native', 1);
+          expect(attempts, 2);
+        },
+      );
+
       test('forwards a report recorded before initialize resolved', () async {
         final error = StateError('held for Crashlytics');
         final stack = StackTrace.current;
@@ -151,6 +176,114 @@ void main() {
 
         verify(
           () => crashlytics.recordError(error, stack, reason: 'startup'),
+        ).called(1);
+      });
+
+      test(
+        'forwards an error quoting a push ticket without the ticket',
+        () async {
+          final ticket = '5e' * 32;
+          await service.initialize();
+
+          await service.recordError(
+            StateError(
+              'insert failed, parameters: '
+              '[["dm_push_ticket","$ticket"]]',
+            ),
+            null,
+            reason: 'persist ["dm_push_ticket","$ticket"]',
+          );
+          service.log('tags [[dm_push_ticket, $ticket]]');
+
+          final call = verify(
+            () => crashlytics.recordError(
+              captureAny(),
+              null,
+              reason: captureAny(named: 'reason'),
+            ),
+          )..called(1);
+          final error = call.captured[0].toString();
+          expect(error, contains('insert failed'));
+          expect(error, isNot(contains(ticket)));
+          expect(call.captured[1], isNot(contains(ticket)));
+          final logged = verify(() => crashlytics.log(captureAny())).captured
+              .cast<String>();
+          expect(logged.where((line) => line.contains('tags')), isNotEmpty);
+          expect(logged.where((line) => line.contains(ticket)), isEmpty);
+        },
+      );
+
+      test(
+        'preserves the database cause and stack while redacting its values',
+        () async {
+          // SQLite rolls a transaction back on SQLITE_FULL by itself, so
+          // drift's own ROLLBACK fails and the real cause is nested (#12017).
+          const privateText = 'private words 12017';
+          final sender = testPubkeyFromSeed(1);
+          final cause = SqliteException(
+            extendedResultCode: 13,
+            message: 'database or disk is full',
+            explanation: 'database or disk is full (code 13)',
+            operation: 'selecting from statement',
+            causingStatement:
+                'INSERT OR IGNORE INTO "direct_messages" '
+                '("id", "sender_pubkey", "content") VALUES (?, ?, ?)',
+            parametersToStatement: ['rumor-id', sender, privateText],
+          );
+          final rollback = SqliteException(
+            extendedResultCode: 1,
+            message: 'cannot rollback - no transaction is active',
+            operation: 'executing',
+            causingStatement: 'ROLLBACK TRANSACTION',
+            parametersToStatement: const [],
+          );
+          final causeStack = StackTrace.fromString(
+            '#0      persistMessage (package:dm_repository/src/send.dart:42:7)',
+          );
+          await service.initialize();
+
+          await service.recordError(
+            CouldNotRollBackException(cause, causeStack, rollback),
+            null,
+            reason: 'DmRepository.sendMessageOuterTransaction',
+          );
+
+          final sent = verify(
+            () => crashlytics.recordError(
+              captureAny(),
+              null,
+              reason: any(named: 'reason'),
+            ),
+          ).captured.single.toString();
+          expect(sent, contains('SqliteException(13)'));
+          expect(sent, contains('INSERT OR IGNORE INTO "direct_messages"'));
+          expect(sent, contains(causeStack.toString()));
+          expect(sent, isNot(contains(privateText)));
+          expect(sent, isNot(contains(sender)));
+        },
+      );
+
+      test('forwards a rollback error without secrets unchanged', () async {
+        final error = CouldNotRollBackException(
+          StateError('transaction failed'),
+          StackTrace.current,
+          StateError('rollback failed'),
+        );
+        await service.initialize();
+
+        await service.recordError(error, null);
+
+        verify(() => crashlytics.recordError(error, null)).called(1);
+      });
+
+      test('forwards an error without a secret unchanged', () async {
+        final error = StateError('plain failure');
+        await service.initialize();
+
+        await service.recordError(error, null, reason: 'plain');
+
+        verify(
+          () => crashlytics.recordError(error, null, reason: 'plain'),
         ).called(1);
       });
 
@@ -216,6 +349,68 @@ void main() {
           expect(firebaseStarts, 1);
         },
       );
+
+      group('fatal handlers', () {
+        final ticket = '5e' * 32;
+        // How a failed DM write quotes the rumor it was persisting.
+        final quotingTicket = StateError(
+          'insert failed, parameters: [["dm_push_ticket","$ticket"]]',
+        );
+
+        setUpAll(
+          () => registerFallbackValue(
+            const FlutterErrorDetails(exception: Object()),
+          ),
+        );
+
+        setUp(() {
+          when(
+            () => crashlytics.recordError(
+              any(),
+              any(),
+              fatal: any(named: 'fatal'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
+            () => crashlytics.recordFlutterFatalError(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        test('report a framework error quoting a push ticket without the '
+            'ticket', () async {
+          await service.initialize();
+          final stack = StackTrace.current;
+
+          FlutterError.onError!(
+            FlutterErrorDetails(exception: quotingTicket, stack: stack),
+          );
+
+          final reported = verify(
+            () => crashlytics.recordError(captureAny(), stack, fatal: true),
+          ).captured.single.toString();
+          expect(reported, contains('insert failed'));
+          expect(reported, isNot(contains(ticket)));
+          verifyNever(() => crashlytics.recordFlutterFatalError(any()));
+        });
+
+        test('report an asynchronous error quoting a push ticket without the '
+            'ticket', () async {
+          await service.initialize();
+          final stack = StackTrace.current;
+
+          final handled = PlatformDispatcher.instance.onError!(
+            quotingTicket,
+            stack,
+          );
+
+          expect(handled, isTrue);
+          final reported = verify(
+            () => crashlytics.recordError(captureAny(), stack, fatal: true),
+          ).captured.single.toString();
+          expect(reported, contains('insert failed'));
+          expect(reported, isNot(contains(ticket)));
+        });
+      });
 
       test('a completion-log failure does not revoke readiness', () async {
         when(() => crashlytics.isCrashlyticsCollectionEnabled).thenReturn(true);

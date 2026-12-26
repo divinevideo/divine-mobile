@@ -374,6 +374,16 @@ void _stubBuildDeletionRumor(_MockNIP17MessageService service) {
   );
 }
 
+/// No stored message names the room, so a preview refresh keeps its name.
+void _stubNoNewestSubject(_MockDirectMessagesDao dao) {
+  when(
+    () => dao.newestSubject(
+      conversationId: any(named: 'conversationId'),
+      ownerPubkey: any(named: 'ownerPubkey'),
+    ),
+  ).thenAnswer((_) async => null);
+}
+
 class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
 
 class _MockConversationsDao extends Mock implements ConversationsDao {}
@@ -1028,6 +1038,7 @@ void main() {
           content: any(named: 'content'),
           tags: any(named: 'tags'),
           eventKind: any(named: 'eventKind'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
 
@@ -1185,6 +1196,7 @@ void main() {
     ) {
       when(
         () => mockMessageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -1194,6 +1206,7 @@ void main() {
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
           recipientWrap: any(named: 'recipientWrap'),
           publishRefusal: any(named: 'publishRefusal'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((inv) async {
         final rumorEvent = inv.namedArguments[#rumorEvent] as Event;
@@ -1207,6 +1220,7 @@ void main() {
     void stubOwnCopyPublishes() =>
         when(
           () => mockMessageService.publishSelfWrap(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             targetRelays: any(named: 'targetRelays'),
             prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -1452,7 +1466,24 @@ void main() {
         );
       });
 
-      test('refuses a self-addressed recipient before any publish', () async {
+      test('sends a note to self to the sender', () async {
+        stubSendRumor(
+          (_, recipientPubkey) async => NIP17SendResult.success(
+            rumorEventId: _rumorEventId,
+            messageEventId: _giftWrapEventId,
+            recipientPubkey: recipientPubkey,
+          ),
+        );
+        when(
+          () => mockConversationsDao.getConversation(
+            any(),
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        ).thenAnswer((_) async => null);
+        when(
+          () => mockNostrClient.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishFailed());
+
         final repository = createRepository();
 
         final result = await repository.sendMessage(
@@ -1460,30 +1491,22 @@ void main() {
           content: 'Note to self',
         );
 
-        expect(result.success, isFalse);
-        verifyNever(() => mockMessageService.canSendTo(any()));
-        verifyNever(
+        expect(result.success, isTrue);
+        verify(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
-            recipientPubkey: any(named: 'recipientPubkey'),
+            recipientPubkey: _validPubkeyA,
             targetRelays: any(named: 'targetRelays'),
+            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            recipientWrap: any(named: 'recipientWrap'),
+            publishRefusal: any(named: 'publishRefusal'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
-        );
-      });
-
-      test('refuses a self-addressed recipient in upper-case hex', () async {
-        final repository = createRepository();
-
-        final result = await repository.sendMessage(
-          recipientPubkey: _validPubkeyA.toUpperCase(),
-          content: 'Note to self',
-        );
-
-        expect(result.success, isFalse);
-        verifyNever(() => mockMessageService.canSendTo(any()));
+        ).called(1);
       });
 
       test('sendMessage forwards additional NIP-17 tags', () async {
@@ -1517,6 +1540,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: _validPubkeyB,
                     targetRelays: any(named: 'targetRelays'),
@@ -1525,6 +1549,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -1558,6 +1583,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: _validPubkeyB,
                     targetRelays: any(named: 'targetRelays'),
@@ -1566,6 +1592,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -1609,6 +1636,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: _validPubkeyB,
                     targetRelays: any(named: 'targetRelays'),
@@ -1617,6 +1645,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -1661,12 +1690,14 @@ void main() {
 
         final rumors = verify(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: captureAny(named: 'rumorEvent'),
             recipientPubkey: _validPubkeyB,
             targetRelays: any(named: 'targetRelays'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).captured.cast<Event>();
 
@@ -2221,9 +2252,8 @@ void main() {
         );
       });
 
-      // The one-to-one and file send paths refuse a self-addressed message
-      // (#8351, decided on #8261); the group path did not, so a group whose
-      // only recipient is the sender still published (#8699).
+      // A note to self goes through sendMessage, so a group whose only
+      // recipient is the sender is refused rather than sent as a group.
       test('refuses a group addressed only to the sender (#8699)', () async {
         final repository = createRepository(); // viewer is _validPubkeyA
 
@@ -2237,12 +2267,14 @@ void main() {
         expect(results.first.error, contains('refused'));
         verifyNever(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             recipientPubkey: any(named: 'recipientPubkey'),
             targetRelays: any(named: 'targetRelays'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         );
       });
@@ -2313,6 +2345,7 @@ void main() {
           // Nothing delivered — not even to the approved participant.
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -2321,6 +2354,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -5104,6 +5138,7 @@ void main() {
           ).thenAnswer((_) async => [groupRow]);
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -5636,12 +5671,6 @@ void main() {
         'reports once with an aggregate count when gift wraps are abandoned '
         'at the decrypt retry cap',
         () async {
-          // These are inbound DMs the user will never see, and the wrap
-          // carries no decryptable sender or conversation, so nothing can be
-          // surfaced in the UI. A local warning is invisible in triage, so
-          // this report is the only signal that permanent message loss
-          // happened. One report per drain pass, not per wrap, so a spam
-          // burst cannot flood the dashboard.
           final pendingDao = _MockPendingGiftWrapsDao();
           when(
             () => pendingDao.deleteExhausted(
@@ -5664,7 +5693,15 @@ void main() {
             reporterCalls.single.site,
             DmRepositoryReportableSites.pendingDecryptExhausted,
           );
-          expect(reporterCalls.single.error.toString(), contains('3'));
+          expect(
+            reporterCalls.single.error,
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'Removed 3 unprocessed gift wraps from the local retry queue '
+                  'after ${DmHistoryDrainConfig.maxDecryptRetries} attempts',
+            ),
+          );
         },
       );
 
@@ -10455,6 +10492,12 @@ void main() {
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer((_) async => {'conv_floor': 1700000900});
+          when(
+            () => mockConversationsDao.getConversation(
+              'conv_floor',
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenAnswer((_) async => null);
 
           final syncState = _FakeDmSyncState()
             ..oldestOverride = _drainEpoch + 100
@@ -15414,7 +15457,7 @@ void main() {
 
     void stubPlainPreview() {
       when(
-        () => mockConversationsDao.latestPreviewTags(
+        () => mockConversationsDao.latestPreviewMetadata(
           any(),
           ownerPubkey: any(named: 'ownerPubkey'),
         ),
@@ -15878,6 +15921,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         });
@@ -15912,6 +15956,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         });
@@ -15946,6 +15991,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).called(1);
         });
@@ -15972,6 +16018,7 @@ void main() {
               content: captureAny(named: 'content'),
               tags: captureAny(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).captured;
           expect(captured, isNotEmpty);
@@ -15991,6 +16038,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -16016,6 +16064,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         },
@@ -16041,6 +16090,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).called(1);
       });
@@ -16169,6 +16219,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).called(1);
         },
@@ -16192,6 +16243,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         );
       });
@@ -16234,6 +16286,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         },
@@ -16258,6 +16311,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         );
       });
@@ -17336,7 +17390,7 @@ void main() {
             isGroup: false,
             createdAt: 1700000000,
             lastMessageId: any(named: 'lastMessageId'),
-            lastMessageContent: 'Sent a photo',
+            lastMessageContent: DmFilePreview.photo.token,
             lastMessageTimestamp: 1700000000,
             lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
             lastMessageSenderPubkey: _validPubkeyB,
@@ -17546,63 +17600,29 @@ void main() {
         );
       });
 
-      test('refuses a self-addressed recipient before any publish', () async {
+      test('throws $ArgumentError for file metadata with no hash', () {
         final repository = createRepository();
 
-        final result = await repository.sendFileMessage(
-          recipientPubkey: _validPubkeyA,
-          fileUrl: 'https://blossom.example.com/file.enc',
-          fileMetadata: testFileMetadata,
-        );
-
-        expect(result.success, isFalse);
-        verifyNever(
-          () => mockMessageService.sendPrivateMessage(
-            recipientPubkey: any(named: 'recipientPubkey'),
-            content: any(named: 'content'),
-            eventKind: any(named: 'eventKind'),
-            additionalTags: any(named: 'additionalTags'),
-            createdAt: any(named: 'createdAt'),
-            targetRelays: any(named: 'targetRelays'),
-            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
-            awaitRecipientOk: any(named: 'awaitRecipientOk'),
-            selfWrapOnSoftUnconfirmed: any(
-              named: 'selfWrapOnSoftUnconfirmed',
+        expect(
+          () => repository.sendFileMessage(
+            recipientPubkey: _validPubkeyB,
+            fileUrl: 'https://blossom.example.com/file.enc',
+            fileMetadata: const DmFileMetadata(
+              fileType: 'image/jpeg',
+              encryptionAlgorithm: 'aes-gcm',
+              decryptionKey: decryptionKey,
+              decryptionNonce: decryptionNonce,
+              fileHash: null,
             ),
           ),
-        );
-      });
-
-      test('refuses a self-addressed recipient in upper-case hex', () async {
-        final repository = createRepository();
-
-        final result = await repository.sendFileMessage(
-          recipientPubkey: _validPubkeyA.toUpperCase(),
-          fileUrl: 'https://blossom.example.com/file.enc',
-          fileMetadata: testFileMetadata,
-        );
-
-        expect(result.success, isFalse);
-        verifyNever(
-          () => mockMessageService.sendPrivateMessage(
-            recipientPubkey: any(named: 'recipientPubkey'),
-            content: any(named: 'content'),
-            eventKind: any(named: 'eventKind'),
-            additionalTags: any(named: 'additionalTags'),
-            createdAt: any(named: 'createdAt'),
-            targetRelays: any(named: 'targetRelays'),
-            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
-            awaitRecipientOk: any(named: 'awaitRecipientOk'),
-            selfWrapOnSoftUnconfirmed: any(
-              named: 'selfWrapOnSoftUnconfirmed',
-            ),
-          ),
+          throwsA(isA<ArgumentError>()),
         );
       });
 
       test('sends kind 15 event and persists with file metadata', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: any(named: 'recipientPubkey'),
             content: any(named: 'content'),
             eventKind: any(named: 'eventKind'),
@@ -17610,10 +17630,12 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
             ),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -17686,6 +17708,7 @@ void main() {
         // Verify eventKind is fileMessage (15)
         verify(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: _validPubkeyB,
             content: 'https://blossom.example.com/file.enc',
             eventKind: EventKind.fileMessage,
@@ -17693,10 +17716,12 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
             ),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
 
@@ -17731,7 +17756,7 @@ void main() {
             isGroup: false,
             createdAt: any(named: 'createdAt'),
             lastMessageId: any(named: 'lastMessageId'),
-            lastMessageContent: 'Sent a photo',
+            lastMessageContent: DmFilePreview.photo.token,
             lastMessageTimestamp: any(named: 'lastMessageTimestamp'),
             lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
             lastMessageSenderPubkey: _validPubkeyA,
@@ -17755,6 +17780,7 @@ void main() {
       test('does not persist on send failure', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: any(named: 'recipientPubkey'),
             content: any(named: 'content'),
             eventKind: any(named: 'eventKind'),
@@ -17762,10 +17788,12 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
             ),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => const NIP17SendResult.failure('Relay rejected'),
@@ -17836,6 +17864,7 @@ void main() {
           sends = <Invocation>[];
           when(
             () => mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
@@ -17843,10 +17872,12 @@ void main() {
               createdAt: any(named: 'createdAt'),
               targetRelays: any(named: 'targetRelays'),
               selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+              publishRefusal: any(named: 'publishRefusal'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               selfWrapOnSoftUnconfirmed: any(
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer((invocation) async {
             sends.add(invocation);
@@ -17979,6 +18010,7 @@ void main() {
       group('rumor created_at (#10436)', () {
         Future<NIP17SendResult> anyPrivateMessage({Object? createdAt}) =>
             mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
@@ -17988,10 +18020,12 @@ void main() {
                   : createdAt as int,
               targetRelays: any(named: 'targetRelays'),
               selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+              publishRefusal: any(named: 'publishRefusal'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               selfWrapOnSoftUnconfirmed: any(
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             );
 
         Future<NIP17SendResult> sendFile({
@@ -18040,6 +18074,7 @@ void main() {
             final stamped =
                 verify(
                       () => mockMessageService.sendPrivateMessage(
+                        sessionRefusal: any(named: 'sessionRefusal'),
                         recipientPubkey: any(named: 'recipientPubkey'),
                         content: any(named: 'content'),
                         eventKind: any(named: 'eventKind'),
@@ -18049,10 +18084,12 @@ void main() {
                         selfWrapTargetRelays: any(
                           named: 'selfWrapTargetRelays',
                         ),
+                        publishRefusal: any(named: 'publishRefusal'),
                         awaitRecipientOk: any(named: 'awaitRecipientOk'),
                         selfWrapOnSoftUnconfirmed: any(
                           named: 'selfWrapOnSoftUnconfirmed',
                         ),
+                        onRecipientAccepted: any(named: 'onRecipientAccepted'),
                       ),
                     ).captured.single
                     as int;
@@ -18088,6 +18125,7 @@ void main() {
                 targetRelays: any(named: 'targetRelays'),
                 timeout: any(named: 'timeout'),
                 diagnosticTag: any(named: 'diagnosticTag'),
+                canPublish: any(named: 'canPublish'),
               ),
             ).thenAnswer((invocation) async {
               final wrap = invocation.positionalArguments.first as Event;
@@ -18172,6 +18210,7 @@ void main() {
       test('appends extraTags to the rumor and persists them', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: any(named: 'recipientPubkey'),
             content: any(named: 'content'),
             eventKind: any(named: 'eventKind'),
@@ -18179,8 +18218,10 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -18255,6 +18296,7 @@ void main() {
         final sentTags =
             verify(
                   () => mockMessageService.sendPrivateMessage(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     recipientPubkey: _validPubkeyB,
                     content: any(named: 'content'),
                     eventKind: EventKind.fileMessage,
@@ -18262,10 +18304,12 @@ void main() {
                     createdAt: any(named: 'createdAt'),
                     targetRelays: any(named: 'targetRelays'),
                     selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+                    publishRefusal: any(named: 'publishRefusal'),
                     awaitRecipientOk: any(named: 'awaitRecipientOk'),
                     selfWrapOnSoftUnconfirmed: any(
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as List<List<String>>;
@@ -18410,6 +18454,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: moderationPubkey,
               targetRelays: any(named: 'targetRelays'),
@@ -18418,6 +18463,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -18652,6 +18698,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: externalUserPubkey,
               targetRelays: any(named: 'targetRelays'),
@@ -18660,6 +18707,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -20516,6 +20564,7 @@ void main() {
           // Verify both NIP-17 and NIP-04 were called
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -20524,6 +20573,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -20591,6 +20641,7 @@ void main() {
           // The gift wrap still goes out.
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -20599,6 +20650,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -20683,6 +20735,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -20691,6 +20744,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -20983,7 +21037,10 @@ void main() {
     // -----------------------------------------------------------------
 
     group('deleteMessageForEveryone', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -21125,12 +21182,11 @@ void main() {
           ).thenAnswer((_) async => true);
 
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
 
           when(
             () => mockConversationsDao.upsertConversation(
@@ -21170,6 +21226,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
           // The rumor names the deleted message and its kind, and no one
@@ -21269,12 +21326,11 @@ void main() {
           ).thenAnswer((_) async => true);
 
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
 
           when(
             () => mockConversationsDao.upsertConversation(
@@ -21349,6 +21405,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -21403,6 +21460,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
@@ -21479,12 +21537,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.upsertConversation(
             id: any(named: 'id'),
@@ -21633,12 +21690,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.upsertConversation(
             id: any(named: 'id'),
@@ -21750,29 +21806,26 @@ void main() {
           stubSendRumor((_, _) => const NIP17SendResult.blocked('blocked'));
           var previewRead = 0;
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
           ).thenAnswer((_) async {
             previewRead++;
-            if (previewRead == 1) return [];
-            return [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _rumorEventId,
-                conversationId: conversationId,
-                senderPubkey: _validPubkeyA,
-                content: 'Hello',
-                createdAt: 1700000000,
-                giftWrapId: _giftWrapEventId,
-                messageKind: 14,
-                isDeleted: false,
-                twinCollapsed: false,
-                deletionPublishStatus: DirectMessagesDao.deletionBlocked,
-              ),
-            ];
+            if (previewRead == 1) return null;
+            return DirectMessageRow(
+              ownerPubkey: '',
+              id: _rumorEventId,
+              conversationId: conversationId,
+              senderPubkey: _validPubkeyA,
+              content: 'Hello',
+              createdAt: 1700000000,
+              giftWrapId: _giftWrapEventId,
+              messageKind: 14,
+              isDeleted: false,
+              twinCollapsed: false,
+              deletionPublishStatus: DirectMessagesDao.deletionBlocked,
+            );
           });
 
           final repo = createRepository();
@@ -21825,7 +21878,10 @@ void main() {
     });
 
     group('retryMessageDeletion', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -21897,28 +21953,25 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
         ).thenAnswer(
-          (_) async => [
-            DirectMessageRow(
-              ownerPubkey: '',
-              id: _rumorEventId,
-              conversationId: conversationId,
-              senderPubkey: _validPubkeyA,
-              content: 'Hello',
-              createdAt: 1700000000,
-              giftWrapId: _giftWrapEventId,
-              messageKind: 14,
-              isDeleted: false,
-              twinCollapsed: false,
-              deletionRumorJson: rumorJson,
-              deletionPublishStatus: DirectMessagesDao.deletionBlocked,
-            ),
-          ],
+          (_) async => DirectMessageRow(
+            ownerPubkey: '',
+            id: _rumorEventId,
+            conversationId: conversationId,
+            senderPubkey: _validPubkeyA,
+            content: 'Hello',
+            createdAt: 1700000000,
+            giftWrapId: _giftWrapEventId,
+            messageKind: 14,
+            isDeleted: false,
+            twinCollapsed: false,
+            deletionRumorJson: rumorJson,
+            deletionPublishStatus: DirectMessagesDao.deletionBlocked,
+          ),
         );
         when(
           () => mockConversationsDao.upsertConversation(
@@ -21951,6 +22004,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -21972,6 +22026,7 @@ void main() {
                     recipientPubkey: any(named: 'recipientPubkey'),
                     awaitRecipientOk: any(named: 'awaitRecipientOk'),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -21989,6 +22044,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) => publish.future);
 
@@ -22005,6 +22061,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
         publish.complete(
@@ -22058,6 +22115,7 @@ void main() {
               recipientPubkey: any(named: 'recipientPubkey'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer((_) => publish.future);
           final retry = repo.retryMessageDeletion(rumorId: _rumorEventId);
@@ -22107,6 +22165,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -22124,6 +22183,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: true,
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
       });
@@ -22137,6 +22197,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) async => const NIP17SendResult.failure('no relay'));
 
@@ -22162,6 +22223,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) async => const NIP17SendResult.blocked('blocked'));
 
@@ -22237,6 +22299,7 @@ void main() {
               recipientPubkey: _validPubkeyB,
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer(
             (_) async => NIP17SendResult.success(
@@ -22251,6 +22314,7 @@ void main() {
               recipientPubkey: _validPubkeyC,
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer((_) async => const NIP17SendResult.blocked('blocked'));
           when(
@@ -22327,6 +22391,7 @@ void main() {
               recipientPubkey: any(named: 'recipientPubkey'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer(
             (_) async => NIP17SendResult.success(
@@ -22348,6 +22413,7 @@ void main() {
                       recipientPubkey: any(named: 'recipientPubkey'),
                       awaitRecipientOk: any(named: 'awaitRecipientOk'),
                       onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                      onRecipientAccepted: any(named: 'onRecipientAccepted'),
                     ),
                   ).captured.single
                   as Event;
@@ -22390,6 +22456,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         );
       });
@@ -22444,6 +22511,7 @@ void main() {
               selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer(
             (invocation) async => NIP17SendResult.success(
@@ -22514,6 +22582,7 @@ void main() {
                 selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
                 awaitRecipientOk: any(named: 'awaitRecipientOk'),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).captured;
             expect(
@@ -23812,29 +23881,8 @@ void main() {
         expect(result.requests, isEmpty);
       });
 
-      // A participant set that collapses to the viewer alone is a
-      // self-conversation, which Divine does not support (#8261). It belongs
-      // in neither user-facing list: moving the unusable row from Messages to
-      // Message requests would only relocate the same broken experience.
-      test('self-only participants are hidden from both lists', () {
-        final conv = makeConversation(
-          id: 'conv1',
-          participantPubkeys: [_validPubkeyA],
-        );
-
-        final result = DmRepository.classifyPotentialRequests(
-          [conv],
-          userPubkey: _validPubkeyA,
-          isFollowing: (_) => false,
-        );
-
-        expect(result.followed, isEmpty);
-        expect(result.requests, isEmpty);
-      });
-
-      // `[self, self]` is the shape `_cleanupSelfConversations` targets and
-      // the one a pre-#2824 self-wrap persisted.
-      test('duplicated self participants are hidden from both lists', () {
+      // Nobody else is in a note to self to make it a request.
+      test('a note to self goes to the followed list', () {
         final conv = makeConversation(
           id: 'conv1',
           participantPubkeys: [_validPubkeyA, _validPubkeyA],
@@ -23846,11 +23894,11 @@ void main() {
           isFollowing: (_) => false,
         );
 
-        expect(result.followed, isEmpty);
+        expect(result.followed, equals([conv]));
         expect(result.requests, isEmpty);
       });
 
-      test('mixed-case duplicated self participants are hidden', () {
+      test('a note to self in mixed case goes to the followed list', () {
         final conv = makeConversation(
           id: 'conv1',
           participantPubkeys: [
@@ -23863,6 +23911,21 @@ void main() {
           [conv],
           userPubkey: _validPubkeyA,
           isFollowing: (_) => false,
+        );
+
+        expect(result.followed, equals([conv]));
+        expect(result.requests, isEmpty);
+      });
+
+      // Every caller resolves the counterparty through
+      // `dmConversationFirstPeer`, which throws on an empty list.
+      test('a conversation with no participants is hidden from both', () {
+        final conv = makeConversation(id: 'conv1', participantPubkeys: []);
+
+        final result = DmRepository.classifyPotentialRequests(
+          [conv],
+          userPubkey: _validPubkeyA,
+          isFollowing: (_) => true,
         );
 
         expect(result.followed, isEmpty);
@@ -24406,13 +24469,7 @@ void main() {
         expect(conversations.first.currentUserHasSent, isTrue);
       });
 
-      // A conversation that contains only the viewer is unusable: every caller
-      // resolves the counterparty by dropping the viewer, so the row renders
-      // as a chat with yourself. #8694 hid these from the request-derived
-      // lists, but an ALREADY-SENT legacy or malformed row arrives on this
-      // stream instead. Startup maintenance removes known rows; this remains
-      // as defense in depth for rows that reach the stream later.
-      test('omits a conversation that contains only the viewer', () async {
+      test('keeps a note to self beside a one-to-one', () async {
         final peerParticipants = [_validPubkeyA, _validPubkeyB]..sort();
         final peerId = DmRepository.computeConversationId(peerParticipants);
         final selfId = DmRepository.computeConversationId([
@@ -24455,8 +24512,10 @@ void main() {
             .watchAcceptedConversations()
             .first;
 
-        expect(conversations, hasLength(1));
-        expect(conversations.single.id, equals(peerId));
+        expect(
+          conversations.map((conversation) => conversation.id),
+          equals([selfId, peerId]),
+        );
       });
 
       // A row with no participants at all is not merely unusable, it
@@ -24477,38 +24536,6 @@ void main() {
               ownerPubkey: '',
               id: 'empty-participants',
               participantPubkeys: jsonEncode(const <String>[]),
-              isGroup: false,
-              isRead: true,
-              currentUserHasSent: true,
-              createdAt: 1700000000,
-            ),
-          ]),
-        );
-
-        final repository = createRepository();
-        final conversations = await repository
-            .watchAcceptedConversations()
-            .first;
-
-        expect(conversations, isEmpty);
-      });
-
-      // Same row shape, viewer stored under a different casing.
-      test('omits a self-only conversation whatever the casing', () async {
-        final selfId = DmRepository.computeConversationId([_validPubkeyA]);
-
-        when(
-          () => mockConversationsDao.watchAcceptedConversations(
-            limit: any(named: 'limit'),
-            ownerPubkey: any(named: 'ownerPubkey'),
-          ),
-        ).thenAnswer(
-          (_) => Stream.value([
-            ConversationRow(
-              isDismissed: false,
-              ownerPubkey: '',
-              id: selfId,
-              participantPubkeys: jsonEncode([_validPubkeyA.toUpperCase()]),
               isGroup: false,
               isRead: true,
               currentUserHasSent: true,
@@ -24779,12 +24806,11 @@ void main() {
 
         // Stub _refreshConversationPreview: no messages remain
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             convId,
-            limit: 1,
             ownerPubkey: any(named: 'ownerPubkey'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
 
         when(
           () => mockConversationsDao.getConversation(
@@ -24892,12 +24918,11 @@ void main() {
             ),
           ).thenAnswer((_) async => true);
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
           when(
             () => mockConversationsDao.getConversation(
               convId,
@@ -25366,12 +25391,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             convId,
-            limit: 1,
             ownerPubkey: any(named: 'ownerPubkey'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.getConversation(
             convId,
@@ -26708,7 +26732,10 @@ void main() {
     });
 
     group('_refreshConversationPreview', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final participants = [_validPubkeyA, _validPubkeyB]..sort();
       final convId = DmRepository.computeConversationId(participants);
@@ -26781,26 +26808,23 @@ void main() {
 
           // After deletion, one message remains
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer(
-            (_) async => [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _giftWrapEventId2,
-                conversationId: convId,
-                senderPubkey: _validPubkeyB,
-                content: 'Older message',
-                createdAt: 1699999000,
-                giftWrapId: _giftWrapEventId2,
-                messageKind: 14,
-                isDeleted: false,
-                twinCollapsed: false,
-              ),
-            ],
+            (_) async => DirectMessageRow(
+              ownerPubkey: '',
+              id: _giftWrapEventId2,
+              conversationId: convId,
+              senderPubkey: _validPubkeyB,
+              content: 'Older message',
+              createdAt: 1699999000,
+              giftWrapId: _giftWrapEventId2,
+              messageKind: 14,
+              isDeleted: false,
+              twinCollapsed: false,
+            ),
           );
 
           when(
@@ -26911,27 +26935,24 @@ void main() {
 
           // After deletion, a file message remains
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer(
-            (_) async => [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _giftWrapEventId2,
-                conversationId: convId,
-                senderPubkey: _validPubkeyB,
-                content: 'https://blossom.example.com/file.enc',
-                createdAt: 1699999000,
-                giftWrapId: _giftWrapEventId2,
-                messageKind: EventKind.fileMessage,
-                isDeleted: false,
-                twinCollapsed: false,
-                fileType: 'image/jpeg',
-              ),
-            ],
+            (_) async => DirectMessageRow(
+              ownerPubkey: '',
+              id: _giftWrapEventId2,
+              conversationId: convId,
+              senderPubkey: _validPubkeyB,
+              content: 'https://blossom.example.com/file.enc',
+              createdAt: 1699999000,
+              giftWrapId: _giftWrapEventId2,
+              messageKind: EventKind.fileMessage,
+              isDeleted: false,
+              twinCollapsed: false,
+              fileType: 'image/jpeg',
+            ),
           );
 
           when(
@@ -26962,7 +26983,7 @@ void main() {
               isGroup: any(named: 'isGroup'),
               createdAt: any(named: 'createdAt'),
               lastMessageId: any(named: 'lastMessageId'),
-              lastMessageContent: 'Sent a photo',
+              lastMessageContent: DmFilePreview.photo.token,
               lastMessageTimestamp: any(named: 'lastMessageTimestamp'),
               lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
               lastMessageSenderPubkey: any(named: 'lastMessageSenderPubkey'),
@@ -27107,151 +27128,6 @@ void main() {
       });
     });
 
-    group('_cleanupSelfConversations', () {
-      test(
-        'deletes every self-only participant shape case-insensitively',
-        () async {
-          final participantLists = [
-            [_validPubkeyA],
-            [_validPubkeyA, _validPubkeyA],
-            [
-              _validPubkeyA,
-              _validPubkeyA.toUpperCase(),
-              _validPubkeyA,
-            ],
-          ];
-          final selfConversationIds = [
-            for (final participants in participantLists)
-              DmRepository.computeConversationId(participants),
-          ];
-          final peerParticipants = [_validPubkeyA, _validPubkeyB]..sort();
-          final peerConversationId = DmRepository.computeConversationId(
-            peerParticipants,
-          );
-          var conversationReads = 0;
-
-          when(
-            () => mockConversationsDao.getAllConversations(
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer(
-            (_) async => conversationReads++ == 0
-                ? [
-                    for (var i = 0; i < participantLists.length; i++)
-                      ConversationRow(
-                        isDismissed: false,
-                        ownerPubkey: '',
-                        id: selfConversationIds[i],
-                        participantPubkeys: jsonEncode(participantLists[i]),
-                        isGroup: false,
-                        isRead: true,
-                        currentUserHasSent: false,
-                        createdAt: 1700000000,
-                      ),
-                    ConversationRow(
-                      isDismissed: false,
-                      ownerPubkey: '',
-                      id: peerConversationId,
-                      participantPubkeys: jsonEncode(peerParticipants),
-                      isGroup: false,
-                      isRead: true,
-                      currentUserHasSent: false,
-                      createdAt: 1700000000,
-                    ),
-                  ]
-                : [],
-          );
-
-          when(
-            () => mockDirectMessagesDao.deleteConversationMessages(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => 0);
-
-          when(
-            () => mockConversationsDao.deleteConversation(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => 1);
-
-          when(
-            () => mockNostrClient.unsubscribe(any()),
-          ).thenAnswer((_) async {});
-
-          final repository =
-              DmRepository(
-                nostrClient: mockNostrClient,
-                directMessagesDao: mockDirectMessagesDao,
-                conversationsDao: mockConversationsDao,
-              )..setCredentials(
-                userPubkey: _validPubkeyA,
-                signer: LocalNostrSigner(_validPrivateKey),
-                messageService: mockMessageService,
-              );
-
-          await repository.getConversations();
-
-          for (final conversationId in selfConversationIds) {
-            verify(
-              () => mockDirectMessagesDao.deleteConversationMessages(
-                conversationId,
-                ownerPubkey: _validPubkeyA,
-              ),
-            ).called(1);
-            verify(
-              () => mockConversationsDao.deleteConversation(
-                conversationId,
-                ownerPubkey: _validPubkeyA,
-              ),
-            ).called(1);
-          }
-          verifyNever(
-            () => mockConversationsDao.deleteConversation(
-              peerConversationId,
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          );
-        },
-      );
-
-      test(
-        'no-op when self-conversation does not exist',
-        () async {
-          when(
-            () => mockConversationsDao.getAllConversations(
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => []);
-
-          when(
-            () => mockNostrClient.unsubscribe(any()),
-          ).thenAnswer((_) async {});
-
-          final repository =
-              DmRepository(
-                nostrClient: mockNostrClient,
-                directMessagesDao: mockDirectMessagesDao,
-                conversationsDao: mockConversationsDao,
-              )..setCredentials(
-                userPubkey: _validPubkeyA,
-                signer: LocalNostrSigner(_validPrivateKey),
-                messageService: mockMessageService,
-              );
-
-          await repository.getConversations();
-
-          verifyNever(
-            () => mockDirectMessagesDao.deleteConversationMessages(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          );
-        },
-      );
-    });
-
     group('sendMessage - replyToId', () {
       setUp(stubSendPolicyPermitsEveryone);
 
@@ -27334,6 +27210,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: any(named: 'recipientPubkey'),
                     targetRelays: any(named: 'targetRelays'),
@@ -27342,6 +27219,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -27440,6 +27318,7 @@ void main() {
           // Verify sent to each recipient
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27448,6 +27327,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(2);
 
@@ -27599,6 +27479,7 @@ void main() {
           // other recipient's p-tag).
           final sentRumors = verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: captureAny(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27607,6 +27488,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).captured.cast<Event>();
           expect(sentRumors, hasLength(2));
@@ -27781,6 +27663,7 @@ void main() {
 
           final sentRumors = verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: captureAny(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27789,6 +27672,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).captured.cast<Event>();
           expect(sentRumors, hasLength(2));
@@ -27841,6 +27725,7 @@ void main() {
 
           final sentRumors = verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: captureAny(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27849,6 +27734,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).captured.cast<Event>();
           expect(sentRumors, hasLength(2));
@@ -28836,6 +28722,7 @@ void main() {
           verifyNever(() => mockOutgoingDmsDao.enqueue(any()));
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -28844,6 +28731,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -30279,6 +30167,7 @@ void main() {
           for (final recipient in [_validPubkeyB, _validPubkeyC]) {
             verify(
               () => mockMessageService.sendRumor(
+                sessionRefusal: any(named: 'sessionRefusal'),
                 rumorEvent: any(named: 'rumorEvent'),
                 recipientPubkey: recipient,
                 targetRelays: ['wss://inbox.example'],
@@ -30294,6 +30183,7 @@ void main() {
                   named: 'selfWrapOnSoftUnconfirmed',
                 ),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).called(1);
           }
@@ -30308,6 +30198,7 @@ void main() {
         final handedOver = <String, bool>{};
         when(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             recipientPubkey: any(named: 'recipientPubkey'),
             targetRelays: any(named: 'targetRelays'),
@@ -30317,6 +30208,7 @@ void main() {
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
             recipientWrap: any(named: 'recipientWrap'),
             publishRefusal: any(named: 'publishRefusal'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((inv) async {
           final recipient = inv.namedArguments[#recipientPubkey] as String;
@@ -30333,6 +30225,7 @@ void main() {
         });
         when(
           () => mockMessageService.publishSelfWrap(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             targetRelays: any(named: 'targetRelays'),
             prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -30351,6 +30244,7 @@ void main() {
 
       int ownCopyPublishes() => verify(
         () => mockMessageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           targetRelays: any(named: 'targetRelays'),
           prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -30742,6 +30636,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -30750,6 +30645,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
@@ -30853,6 +30749,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -30861,6 +30758,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           expect(
@@ -30896,6 +30794,53 @@ void main() {
               dmProtocol: any(named: 'dmProtocol'),
             ),
           ).called(1);
+        },
+      );
+
+      // A drift or SQLite error prints its statement with every bound value:
+      // the rumor's text and the members' pubkeys. A result's error reaches
+      // the app's log, which a bug report exports.
+      test(
+        'a sibling enqueue write failure keeps SQL values out of results '
+        'and crash reports',
+        () async {
+          const content = 'only the members should read this';
+          when(() => mockOutgoingDmsDao.enqueue(any())).thenAnswer((
+            invocation,
+          ) async {
+            final row = invocation.positionalArguments.first as OutgoingDm;
+            if (row.recipientPubkey == _validPubkeyC) {
+              throw StateError(
+                'database is locked, INSERT INTO outgoing_dms with '
+                '${row.rumorEventJson}',
+              );
+            }
+          });
+
+          final repository = createRepository(
+            outgoingDmsDao: mockOutgoingDmsDao,
+          );
+
+          final results = await repository.sendGroupMessage(
+            recipientPubkeys: [_validPubkeyB, _validPubkeyC],
+            content: content,
+          );
+
+          expect(results, hasLength(2));
+          for (final result in results) {
+            expect(result.success, isFalse);
+            expect(result.error, contains('$StateError'));
+            expect(result.error, isNot(contains(content)));
+            expect(result.error, isNot(contains(_validPubkeyC)));
+          }
+          final report = reporterCalls.single;
+          expect(
+            report.site,
+            DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
+          );
+          expect(report.error.toString(), contains('$StateError'));
+          expect(report.error.toString(), isNot(contains(content)));
+          expect(report.error.toString(), isNot(contains(_validPubkeyC)));
         },
       );
 
@@ -31283,6 +31228,7 @@ void main() {
           // The batch's one own copy does not land either (#10016).
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -32179,6 +32125,10 @@ void main() {
         when(
           () => mockOutgoingDmsDao.incrementRetry(any()),
         ).thenAnswer((_) async => true);
+        // A failed replay forgets any own copy kept for the row (#11524).
+        when(
+          () => mockOutgoingDmsDao.clearUnconfirmedSelfWrap(any()),
+        ).thenAnswer((_) async => true);
       });
 
       test(
@@ -32191,6 +32141,7 @@ void main() {
           final firstPublishGate = Completer<NIP17SendResult>();
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer((_) => firstPublishGate.future);
@@ -32213,6 +32164,7 @@ void main() {
 
           verify(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).called(1);
@@ -32228,6 +32180,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32253,6 +32206,7 @@ void main() {
           // primitives are never called.
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -32261,14 +32215,17 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
             () => mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
               additionalTags: any(named: 'additionalTags'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
 
@@ -32294,6 +32251,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32354,6 +32312,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32409,6 +32368,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32447,6 +32407,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32494,6 +32455,7 @@ void main() {
           expect(result.messageEventId, equals(_giftWrapEventId2));
           verifyNever(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           );
@@ -32537,6 +32499,7 @@ void main() {
           );
           verifyNever(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           );
@@ -32600,6 +32563,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           );
@@ -32670,6 +32634,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32717,6 +32682,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -33037,6 +33003,7 @@ void main() {
           // Only the gated first attempt ever reached the publish primitive.
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -33045,6 +33012,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -33055,6 +33023,7 @@ void main() {
           final _ = await repository.recoverFullSend(rumorId: _rumorEventId);
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -33063,6 +33032,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -33324,6 +33294,7 @@ void main() {
           ).thenAnswer((_) async => [groupRow]);
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -33347,6 +33318,7 @@ void main() {
           expect(result.success, isTrue);
           verify(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -33837,6 +33809,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: _validPubkeyB,
               targetRelays: ['wss://inbox.example'],
@@ -33845,6 +33818,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -33874,6 +33848,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: _validPubkeyB,
               targetRelays: any(named: 'targetRelays', that: isNull),
@@ -33882,6 +33857,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -34129,6 +34105,7 @@ void main() {
           );
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -34151,6 +34128,7 @@ void main() {
           // Critical invariant: no recipient publish on this branch.
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -34159,14 +34137,17 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
             () => mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
               additionalTags: any(named: 'additionalTags'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           // recoverSelfWrap landed: it deletes the row after a clean
@@ -34213,6 +34194,7 @@ void main() {
           );
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -34221,6 +34203,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -34290,6 +34273,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -34298,6 +34282,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },

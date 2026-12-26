@@ -47,6 +47,7 @@ void main() {
       String url = testUrl,
       String? blurhash,
       double? videoAspectRatio,
+      Alignment videoAlignment = Alignment.center,
       bool useRuntimeBlur = true,
     }) {
       return WidgetsApp(
@@ -60,6 +61,7 @@ void main() {
             url: url,
             blurhash: blurhash,
             videoAspectRatio: videoAspectRatio,
+            videoAlignment: videoAlignment,
             useRuntimeBlur: useRuntimeBlur,
           ),
         ),
@@ -709,6 +711,42 @@ void main() {
     });
 
     group('letterbox bands', () {
+      testWidgets('leaves its gap where an aligned video sits', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(400, 800)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          buildWidget(
+            videoAspectRatio: 1,
+            videoAlignment: feedLetterboxAlignment,
+          ),
+        );
+
+        final bands = find
+            .byType(VineCachedImage)
+            .evaluate()
+            .map(
+              (element) => tester.getRect(find.byWidget(element.widget)),
+            );
+        final video = letterboxVideoRect(
+          1,
+          const Size(400, 800),
+          alignment: feedLetterboxAlignment,
+        );
+        expect(video.center.dy, lessThan(400));
+        expect(
+          bands,
+          unorderedEquals([
+            Rect.fromLTRB(0, 0, 400, video.top),
+            Rect.fromLTRB(0, video.bottom, 400, 800),
+          ]),
+        );
+      });
+
       testWidgets('uses one paint boundary per blurred poster band', (
         tester,
       ) async {
@@ -788,6 +826,19 @@ void main() {
         expect(
           letterboxVideoRect(1, const Size(800, 400)),
           equals(const Rect.fromLTWH(200, 0, 400, 400)),
+        );
+      });
+
+      test('places the video at the given alignment', () {
+        // 1:1 into 400×800 at the feed's alignment → 400 px of slack, 150 px
+        // of it above the video and 250 px below.
+        expect(
+          letterboxVideoRect(
+            1,
+            const Size(400, 800),
+            alignment: feedLetterboxAlignment,
+          ),
+          equals(const Rect.fromLTWH(0, 150, 400, 400)),
         );
       });
 
@@ -903,6 +954,48 @@ void main() {
       test('fills the screen when the dimensions are unknown', () {
         expect(fullscreenFeedLetterboxAspectRatio(null, null), isNull);
       });
+    });
+  });
+
+  group(FeedLetterboxAlignment, () {
+    Future<Alignment> alignmentUnder(
+      WidgetTester tester,
+      Widget Function(Widget child) wrap,
+    ) async {
+      late Alignment alignment;
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) {
+              alignment = FeedLetterboxAlignment.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return alignment;
+    }
+
+    testWidgets('is the feed alignment where no feed says otherwise', (
+      tester,
+    ) async {
+      expect(
+        await alignmentUnder(tester, (child) => child),
+        equals(feedLetterboxAlignment),
+      );
+    });
+
+    testWidgets('is the alignment of the feed above', (tester) async {
+      expect(
+        await alignmentUnder(
+          tester,
+          (child) => FeedLetterboxAlignment(
+            alignment: Alignment.center,
+            child: child,
+          ),
+        ),
+        equals(Alignment.center),
+      );
     });
   });
 }

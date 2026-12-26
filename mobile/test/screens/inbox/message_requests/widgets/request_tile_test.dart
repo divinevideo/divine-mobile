@@ -11,6 +11,7 @@ import 'package:models/models.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/request_tile.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -208,10 +209,14 @@ void main() {
         WidgetTester tester,
         String counterparty, {
         VoidCallback? onDismiss,
+        bool isRead = true,
+        bool isDismissed = false,
+        bool isMinor = false,
       }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
+              isDmRestrictedProvider.overrideWithValue(isMinor),
               userProfileReactiveProvider(
                 counterparty,
               ).overrideWith((ref) => Stream.value(null)),
@@ -225,10 +230,12 @@ void main() {
                   participantPubkeys: [currentPubkey, counterparty],
                   isGroup: false,
                   createdAt: nowUnix,
+                  isRead: isRead,
                 ),
                 currentUserPubkey: currentPubkey,
                 onTap: () {},
                 onDismiss: onDismiss,
+                isDismissed: isDismissed,
               ),
             ),
           ),
@@ -354,13 +361,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Named for the other member alone: the moderation account is not
+        // one of the names listed.
         expect(
-          find.text(
-            l10n.inboxGroupConversationTitle(
-              UserProfile.defaultDisplayNameFor(otherPubkey),
-              1,
-            ),
-          ),
+          find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsOneWidget,
         );
         expect(find.textContaining(l10n.inboxSupportRowTitle), findsNothing);
@@ -387,18 +391,41 @@ void main() {
         expect(wordmarkFinder(), findsOneWidget);
       });
 
-      // Like removal, dismissal is withheld from a moderation notice.
-      testWidgets('a retired moderation request offers no Dismiss', (
-        tester,
-      ) async {
-        await pumpTileFor(
-          tester,
-          kLegacyModerationPubkeys.first,
-          onDismiss: () {},
-        );
+      for (final (name, isRead, isDismissed, isMinor, label) in [
+        ('unread', false, false, false, null),
+        ('read', true, false, false, l10n.inboxRequestDismiss),
+        ("a protected minor's", true, false, true, null),
+        ('dismissed', true, true, false, l10n.inboxRequestRestore),
+        (
+          'dismissed by a protected minor',
+          true,
+          true,
+          true,
+          l10n.inboxRequestRestore,
+        ),
+      ]) {
+        testWidgets(
+          'a retired moderation request, $name, offers '
+          '${label ?? 'no Dismiss'} (#12038)',
+          (tester) async {
+            await pumpTileFor(
+              tester,
+              kLegacyModerationPubkeys.first,
+              onDismiss: () {},
+              isRead: isRead,
+              isDismissed: isDismissed,
+              isMinor: isMinor,
+            );
 
-        expect(find.text(l10n.inboxRequestDismiss), findsNothing);
-      });
+            expect(
+              tester
+                  .widgetList<DivineButton>(find.byType(DivineButton))
+                  .map((button) => button.label),
+              equals([?label]),
+            );
+          },
+        );
+      }
 
       testWidgets('an ordinary request offers Dismiss', (tester) async {
         await pumpTileFor(tester, otherPubkey, onDismiss: () {});
@@ -566,14 +593,28 @@ void main() {
         expect(find.text('Alice'), findsNothing);
       });
 
-      testWidgets('names an untitled room for who is in it', (tester) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        await pumpTile(tester, groupConversation());
-
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Alice', 1)),
-          findsOneWidget,
+      testWidgets("names an untitled room with its members' names", (
+        tester,
+      ) async {
+        await pumpTile(
+          tester,
+          groupConversation(),
+          extraOverrides: [
+            userProfileReactiveProvider(third).overrideWith(
+              (ref) => Stream.value(
+                UserProfile(
+                  pubkey: third,
+                  displayName: 'Bob',
+                  rawData: const {},
+                  createdAt: now,
+                  eventId: 'c' * 64,
+                ),
+              ),
+            ),
+          ],
         );
+
+        expect(find.text('Alice, Bob'), findsOneWidget);
       });
 
       testWidgets('leaves a 1:1 row naming its peer', (tester) async {
@@ -586,7 +627,6 @@ void main() {
       // follows the viewer's lists as they change, like every other title.
       testWidgets('names an untitled room for a member the viewer has not '
           'blocked', (tester) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
         final blocklist = ContentBlocklistRepository();
         addTearDown(blocklist.dispose);
         await tester.runAsync(
@@ -613,10 +653,8 @@ void main() {
           ],
         );
 
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Bob', 1)),
-          findsOneWidget,
-        );
+        // The blocked member is not listed either.
+        expect(find.text('Bob'), findsOneWidget);
         expect(find.textContaining('Alice'), findsNothing);
       });
     });

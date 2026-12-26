@@ -1,12 +1,19 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:db_client/db_client.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/services/database_corruption_service.dart';
 import 'package:openvine/services/database_encryption_bootstrap.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+import '../mocks/mock_path_provider_platform.dart';
 
 class _SecureStorage extends Mock implements FlutterSecureStorage {}
 
@@ -101,5 +108,76 @@ void main() {
         );
       },
     );
+  });
+
+  group('openProbedAppDatabase', () {
+    late DatabaseCorruptionService corruptionService;
+
+    setUp(() async {
+      final root = await Directory.systemTemp.createTemp('db_probe_test_');
+      addTearDown(() => root.delete(recursive: true));
+      final originalPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = MockPathProviderPlatform()
+        ..setApplicationSupportPath(p.join(root.path, 'support'))
+        ..setApplicationDocumentsPath(p.join(root.path, 'documents'));
+      addTearDown(() => PathProviderPlatform.instance = originalPaths);
+      SharedPreferences.setMockInitialValues({});
+      corruptionService = DatabaseCorruptionService(
+        preferences: await SharedPreferences.getInstance(),
+      );
+      addTearDown(corruptionService.dispose);
+
+      final seed = createAppDatabase(
+        cipherKey: key,
+        corruptionService: null,
+      );
+      try {
+        await seed.customStatement(
+          'INSERT INTO event (id, pubkey, created_at, kind, tags, content, '
+          'sig, expire_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          ['a' * 64, 'b' * 64, 100, 1, '[]', 'expired', 'c' * 128, 101],
+        );
+      } finally {
+        await seed.close();
+      }
+      await capture.clearAllLogs();
+    });
+
+    test(
+      'cleans expired rows and serves app queries on the same open',
+      () async {
+        final db = await openProbedAppDatabase(
+          cipherKey: key,
+          corruptionService: corruptionService,
+        );
+        expect(db, isNotNull);
+        addTearDown(db!.close);
+
+        // The open has already finished before an application query uses it.
+        final probeTimings = timings();
+        expect(probeTimings, contains(startsWith('databaseOpen completed')));
+        expect(await db.nostrEventsDao.getEventCount(), 0);
+        expect(timings(), probeTimings);
+      },
+    );
+
+    test('leaves failed probes to bootstrap recovery', () async {
+      final db = await openProbedAppDatabase(
+        cipherKey: 'f' * 64,
+        corruptionService: corruptionService,
+      );
+      expect(db, isNull);
+      expect(corruptionService.isCorrupted.value, isFalse);
+      expect(corruptionService.hasPendingRecovery, isFalse);
+
+      // A subsequent attempt can still probe and use the original file.
+      final reopened = await openProbedAppDatabase(
+        cipherKey: key,
+        corruptionService: corruptionService,
+      );
+      expect(reopened, isNotNull);
+      addTearDown(reopened!.close);
+      expect(await reopened.nostrEventsDao.getEventCount(), 0);
+    });
   });
 }

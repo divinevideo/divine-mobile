@@ -20,6 +20,7 @@ class ModeratedContentOverlay extends StatelessWidget {
     required this.onSkip,
     this.onVerifyAge,
     this.isVerifying = false,
+    this.allowWebOnlyAgeGate = false,
     super.key,
   }) : assert(
          status == PlaybackStatus.forbidden ||
@@ -29,7 +30,9 @@ class ModeratedContentOverlay extends StatelessWidget {
          'and unavailable',
        ),
        assert(
-         status != PlaybackStatus.ageRestricted || onVerifyAge != null,
+         status != PlaybackStatus.ageRestricted ||
+             onVerifyAge != null ||
+             allowWebOnlyAgeGate,
          'onVerifyAge must be provided when status is ageRestricted',
        );
 
@@ -40,12 +43,16 @@ class ModeratedContentOverlay extends StatelessWidget {
   final VoidCallback onSkip;
 
   /// Called when the user taps Verify age. Must be non-null when [status]
-  /// is [PlaybackStatus.ageRestricted] — enforced by an assertion.
+  /// is [PlaybackStatus.ageRestricted] unless [allowWebOnlyAgeGate] is true.
   final VoidCallback? onVerifyAge;
 
   /// Whether an age-verification retry is in flight. Shows the Verify age
   /// button's loading state (which also disables it, preventing double taps).
   final bool isVerifying;
+
+  /// Whether this storefront manages adult-content settings on the web only,
+  /// permitting [onVerifyAge] to be null when [status] is ageRestricted.
+  final bool allowWebOnlyAgeGate;
 
   bool get _isAgeRestricted => status == PlaybackStatus.ageRestricted;
   bool get _isUnavailable => status == PlaybackStatus.unavailable;
@@ -65,7 +72,9 @@ class ModeratedContentOverlay extends StatelessWidget {
     final body = _isUnavailable
         ? context.l10n.videoErrorUnavailableBody
         : _isAgeRestricted
-        ? context.l10n.videoErrorVerifyAgeBody
+        ? (onVerifyAge == null
+              ? context.l10n.videoErrorAgeRestrictedWebOnlyBody
+              : context.l10n.videoErrorVerifyAgeBody)
         : context.l10n.videoErrorContentRestrictedBody;
 
     // The overlay replaces the video rather than sitting on top of it, so its

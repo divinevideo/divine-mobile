@@ -360,10 +360,10 @@ void main() {
       });
     });
 
-    // Every drafts reload swaps the scroll view this section lives in for a
-    // spinner, which unmounts the row whose actions sheet is still open. The
-    // actions that open a second sheet must still open it once the first one
-    // closes.
+    // A drafts reload that fails swaps the scroll view this section lives in
+    // for an error, which unmounts the row whose actions sheet is still open.
+    // The actions that open a second sheet must still open it once the first
+    // one closes.
     group('when the drafts list reloads behind the actions sheet', () {
       Future<StreamController<DraftsLibraryState>> openActions(
         WidgetTester tester,
@@ -386,7 +386,7 @@ void main() {
         StreamController<DraftsLibraryState> drafts,
       ) async {
         // One pump delivers each state, the next builds it.
-        drafts.add(const DraftsLibraryLoading());
+        drafts.add(const DraftsLibraryError());
         await tester.pump();
         await tester.pump();
         expect(find.byType(CustomScrollView), findsNothing);
@@ -486,9 +486,7 @@ class _DraftsTabHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<DraftsLibraryBloc, DraftsLibraryState>(
-      builder: (context, state) => state is DraftsLibraryLoading
-          // Stands in for the drafts tab's spinner, which would keep
-          // pumpAndSettle from ever settling.
+      builder: (context, state) => state is DraftsLibraryError
           ? const SizedBox.shrink()
           : const CustomScrollView(slivers: [ScheduledSectionSliver()]),
     );

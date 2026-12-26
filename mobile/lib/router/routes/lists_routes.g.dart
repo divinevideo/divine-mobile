@@ -8,8 +8,12 @@ part of 'lists_routes.dart';
 
 List<RouteBase> get $appRoutes => [
   $savedVideosRouteData,
+  $watchHistoryRouteData,
   $curatedListFeedRouteData,
   $curatedListByAuthorRouteData,
+  $creatorSeriesRouteData,
+  $addSeriesEpisodesRouteData,
+  $manageSeriesEpisodesRouteData,
   $discoverListsRouteData,
   $createPeopleListRouteData,
   $peopleListRouteData,
@@ -31,6 +35,34 @@ mixin $SavedVideosRouteData on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/saved-videos');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $watchHistoryRouteData => GoRouteData.$route(
+  path: '/watch-history',
+  name: 'watchHistory',
+  hasOverriddenOnExit: false,
+  factory: $WatchHistoryRouteData._fromState,
+);
+
+mixin $WatchHistoryRouteData on GoRouteData {
+  static WatchHistoryRouteData _fromState(GoRouterState state) =>
+      const WatchHistoryRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/watch-history');
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -121,6 +153,108 @@ mixin $CuratedListByAuthorRouteData on GoRouteData {
   @override
   void replace(BuildContext context) =>
       context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $creatorSeriesRouteData => GoRouteData.$route(
+  path: '/series/:pubkey',
+  name: 'creatorSeries',
+  hasOverriddenOnExit: false,
+  factory: $CreatorSeriesRouteData._fromState,
+);
+
+mixin $CreatorSeriesRouteData on GoRouteData {
+  static CreatorSeriesRouteData _fromState(GoRouterState state) =>
+      CreatorSeriesRouteData(pubkey: state.pathParameters['pubkey']!);
+
+  CreatorSeriesRouteData get _self => this as CreatorSeriesRouteData;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/series/${Uri.encodeComponent(_self.pubkey)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $addSeriesEpisodesRouteData => GoRouteData.$route(
+  path: '/series/:pubkey/:listId/add-episodes',
+  name: 'seriesAddEpisodes',
+  hasOverriddenOnExit: false,
+  factory: $AddSeriesEpisodesRouteData._fromState,
+);
+
+mixin $AddSeriesEpisodesRouteData on GoRouteData {
+  static AddSeriesEpisodesRouteData _fromState(GoRouterState state) =>
+      AddSeriesEpisodesRouteData(
+        pubkey: state.pathParameters['pubkey']!,
+        listId: state.pathParameters['listId']!,
+      );
+
+  AddSeriesEpisodesRouteData get _self => this as AddSeriesEpisodesRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/series/${Uri.encodeComponent(_self.pubkey)}/${Uri.encodeComponent(_self.listId)}/add-episodes',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $manageSeriesEpisodesRouteData => GoRouteData.$route(
+  path: '/series/:pubkey/:listId/episodes',
+  name: 'seriesManageEpisodes',
+  hasOverriddenOnExit: false,
+  factory: $ManageSeriesEpisodesRouteData._fromState,
+);
+
+mixin $ManageSeriesEpisodesRouteData on GoRouteData {
+  static ManageSeriesEpisodesRouteData _fromState(GoRouterState state) =>
+      ManageSeriesEpisodesRouteData(
+        pubkey: state.pathParameters['pubkey']!,
+        listId: state.pathParameters['listId']!,
+      );
+
+  ManageSeriesEpisodesRouteData get _self =>
+      this as ManageSeriesEpisodesRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/series/${Uri.encodeComponent(_self.pubkey)}/${Uri.encodeComponent(_self.listId)}/episodes',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
 }
 
 RouteBase get $discoverListsRouteData => GoRouteData.$route(

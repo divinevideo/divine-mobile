@@ -3,6 +3,7 @@ name: Desktop CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "mobile/**"
       - ".github/workflows/desktop_ci.yaml"
@@ -21,28 +22,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Detect Desktop CI Scope
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_macos_windows: ${{ steps.scope.outputs.run_macos_windows }}
+      matrix: ${{ steps.scope.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: mobile/scripts/ci/detect_desktop_ci_scope.sh
+          sparse-checkout-cone-mode: false
+      - name: Detect whether macOS and Windows desktop builds are required
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HAS_DESKTOP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:desktop') }}
+        run: bash mobile/scripts/ci/detect_desktop_ci_scope.sh
+
   build:
     name: Build ${{ matrix.platform }} (${{ matrix.architecture }})
+    needs: scope
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: linux
-            architecture: x64
-            runner: ubuntu-24.04
-            bundle: build/linux/x64/release/bundle
-          - platform: windows
-            architecture: x64
-            # The locked C++/WinRT plugins require Visual Studio 2022;
-            # MSVC 18 rejects their experimental coroutine headers.
-            runner: windows-2022
-            bundle: build/windows/x64/runner/Release
-          - platform: macos
-            architecture: arm64
-            runner: macos-15
-            bundle: build/macos/Build/Products/Release/Divine.app
+      matrix: ${{ fromJSON(needs.scope.outputs.matrix) }}
     defaults:
       run:
         working-directory: mobile
@@ -57,9 +66,14 @@ jobs:
           test -d "$DEVELOPER_DIR"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
+      - name: Install unzip for Windows Flutter SDK downloads
+        if: matrix.platform == 'windows'
+        run: |
+          choco install unzip --version=6.0.0.20250209 --yes --no-progress
+          unzip -v
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
       - uses: actions/setup-python@v7
@@ -71,13 +85,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential clang cmake ninja-build pkg-config xvfb xauth \
+            build-essential clang cmake ninja-build pkg-config xvfb xauth dbus-daemon \
             libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev \
             libwebkit2gtk-4.1-dev libmpv-dev libepoxy-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libasound2-dev libsqlite3-dev
+      - name: Verify Linux single-writer launch and deep-link forwarding
+        if: matrix.platform == 'linux'
+        run: bash linux/test/run_launch_test.sh
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Verify Windows storage lease and native DPAPI recovery
+        if: matrix.platform == 'windows'
+        run: |
+          flutter test --no-pub \
+            test/services/file_storage_transaction_test.dart \
+            test/services/windows_secure_storage_pending_verification_test.dart \
+            test/services/windows_secure_storage_native_smoke.dart
       - name: Verify macOS tooling against native signing commands
         if: matrix.platform == 'macos'
         run: |
@@ -91,6 +115,19 @@ jobs:
           else
             flutter build "${{ matrix.platform }}" --release --no-pub
           fi
+      - name: Verify Linux release unwinder precedes the Flutter engine
+        if: matrix.platform == 'linux'
+        run: |
+          # Check the linked executable, including the effect of --as-needed.
+          readelf -d "${{ matrix.bundle }}/nostrvine_app" | awk '
+            /NEEDED.*\[libgcc_s\.so\.1\]/ { system_unwinder = NR }
+            /NEEDED.*\[libflutter_linux_gtk\.so\]/ { engine = NR }
+            END {
+              if (!system_unwinder || !engine || system_unwinder >= engine) {
+                print "Expected libgcc_s.so.1 before libflutter_linux_gtk.so"
+                exit 1
+              }
+            }'
       # Windows plays through Media Foundation, not libmpv; its native player
       # is compiled by the release build above.
       - name: Verify Linux media against native libmpv

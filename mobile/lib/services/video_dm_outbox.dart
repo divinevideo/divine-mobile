@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/dm_clip_tag.dart';
 import 'package:openvine/models/dm_draft_tag.dart';
@@ -57,11 +58,16 @@ class VideoDmSendFailure implements Exception {
   String toString() => 'VideoDmSendFailure: $reason';
 }
 
-/// A finished upload kept for a retry of its entry, with the `created_at` of
-/// the rumor its last publication built, if one was built. A retry publishes
-/// the same upload under the same `created_at`, so it re-sends the same
-/// message rather than minting a new one.
-typedef _KeptUpload = ({DmVideoUpload upload, int? rumorCreatedAt});
+/// A finished upload and the complete initial rumor, when one was built.
+/// Retaining the rumor preserves its ticket and identity across retries.
+/// [delivered] holds the group members that already have it, whom a retry
+/// does not send to again.
+typedef _KeptUpload = ({
+  DmVideoUpload upload,
+  int? rumorCreatedAt,
+  Event? rumor,
+  Set<String> delivered,
+});
 
 /// One unit of work for the outbox worker.
 sealed class _OutboxJob {
@@ -122,6 +128,12 @@ class VideoDmOutbox {
   /// to the incoming account's send service. A job that finds the account
   /// gone ends failed and sends nothing. Without it the check is skipped.
   ///
+  /// [keepSentPreview] is handed a sent video's card frame under the id of
+  /// its message as soon as both are known, before the message is stored, so
+  /// the message's card shows that frame from the start. It returns where the
+  /// frame is kept, which the entry then carries as its
+  /// [OutgoingVideoDm.sentFramePath].
+  ///
   /// [reporter] receives the programming errors the outbox's work throws: a
   /// send, a clip check, a frame read or the worker. It defaults to the
   /// app-wide [detachedFailureReporter], read when each error is reported.
@@ -134,6 +146,9 @@ class VideoDmOutbox {
     Future<void> Function(List<DivineVideoClip> clips)? signOwnRecordings,
     ArchivedVineCheck? isArchivedVine,
     bool Function()? isAccountCurrent,
+    void Function()? onGroupVideoSent,
+    Future<String?> Function(String messageId, Uint8List frame)?
+    keepSentPreview,
     CrashReporter? reporter,
     Future<void> Function(DmVideoSendCancellation)? waitUntilReady,
     Duration uploadInactivityTimeout = videoDmUploadInactivityTimeout,
@@ -147,6 +162,8 @@ class VideoDmOutbox {
        _signOwnRecordings = signOwnRecordings,
        _isArchivedVine = isArchivedVine,
        _isAccountCurrent = isAccountCurrent,
+       _onGroupVideoSent = onGroupVideoSent,
+       _keepSentPreview = keepSentPreview,
        _reporter = reporter,
        _waitUntilReady = waitUntilReady,
        _uploadInactivityTimeout = uploadInactivityTimeout,
@@ -163,6 +180,9 @@ class VideoDmOutbox {
   final Future<void> Function(List<DivineVideoClip> clips)? _signOwnRecordings;
   final ArchivedVineCheck? _isArchivedVine;
   final bool Function()? _isAccountCurrent;
+  final void Function()? _onGroupVideoSent;
+  final Future<String?> Function(String messageId, Uint8List frame)?
+  _keepSentPreview;
   final CrashReporter? _reporter;
   final Future<void> Function(DmVideoSendCancellation)? _waitUntilReady;
   final Duration _uploadInactivityTimeout;
@@ -176,6 +196,16 @@ class VideoDmOutbox {
   /// because each carries the video's decryption key, which stays out of UI
   /// state.
   final Map<String, _KeptUpload> _uploads = {};
+
+  /// Clips the sender chose to send although they failed their check. Each
+  /// goes out as a plain video, without a [DmClipTag], and is not checked
+  /// again, also on a retry.
+  final Set<String> _unverifiedClipIds = {};
+
+  /// Clip batches held because some of their clips failed the check, each as
+  /// its entry ids in send order. A batch is queued again once none of its
+  /// clips waits for the sender's decision.
+  final List<List<String>> _heldBatches = [];
 
   DmVideoSendCancellation _newAttempt() {
     final attempt = DmVideoSendCancellation(
@@ -244,47 +274,63 @@ class VideoDmOutbox {
   /// One event per finished request. Broadcast, with no replay.
   Stream<VideoDmSendOutcome> get outcomes => _outcomes.stream;
 
-  /// Queues [file] to be sent to [recipientPubkey] in [conversationId] as a
-  /// NIP-17 kind 15 file message.
+  /// Queues [file] to be sent to [recipientPubkeys] in [conversationId] as a
+  /// NIP-17 kind 15 file message: the peer of a one-to-one chat, or every
+  /// other member of a group.
+  ///
+  /// [createdAt] dates the message, in Unix seconds, so it keeps its place
+  /// among what was sent with it; without it the message is dated when it is
+  /// published.
   ///
   /// Returns at once; the queued entry is published before it returns.
   void sendVideo({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required File file,
+    int? createdAt,
   }) => _sendFile(
     conversationId: conversationId,
-    recipientPubkey: recipientPubkey,
+    recipientPubkeys: recipientPubkeys,
     file: file,
     isDraft: false,
+    createdAt: createdAt,
   );
 
   /// Queues an editable project and owns its temporary file from here on.
   ///
   /// [title] and [blurhash] travel in the rumor so the chat card can name the
-  /// draft and show its cover before anyone downloads it.
+  /// draft and show its cover before anyone downloads it. [coverPath], the
+  /// draft's cover image, stays on this device: it is the entry's
+  /// [OutgoingVideoDm.frame], and the sender's own card shows it. [createdAt]
+  /// dates the message as for [sendVideo].
   void sendDraft({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required File file,
     String? title,
     String? blurhash,
+    String? coverPath,
+    int? createdAt,
   }) => _sendFile(
     conversationId: conversationId,
-    recipientPubkey: recipientPubkey,
+    recipientPubkeys: recipientPubkeys,
     file: file,
     isDraft: true,
     draftTitle: title,
     draftBlurhash: blurhash,
+    coverPath: coverPath,
+    createdAt: createdAt,
   );
 
   void _sendFile({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required File file,
     required bool isDraft,
     String? draftTitle,
     String? draftBlurhash,
+    String? coverPath,
+    int? createdAt,
   }) {
     if (_disposed) {
       if (isDraft) _deleteOwnedVideo(file);
@@ -293,9 +339,10 @@ class VideoDmOutbox {
     final entry = OutgoingVideoDm(
       id: _newId(),
       conversationId: conversationId,
-      recipientPubkey: recipientPubkey,
+      recipientPubkeys: recipientPubkeys,
       localPath: file.path,
       requestedAt: _now(),
+      createdAt: createdAt,
       isDraft: isDraft,
       draftTitle: draftTitle,
       draftBlurhash: draftBlurhash,
@@ -303,41 +350,52 @@ class VideoDmOutbox {
     if (isDraft) _ownedVideos[entry.id] = file;
     _entries.add([..._entries.value, entry]);
     _queue.add(_VideoJob(entry.id));
-    if (!isDraft) _readFrameFor(entry.id, file);
+    if (!isDraft) {
+      _readFrameFor(entry.id, file);
+    } else if (coverPath != null) {
+      _readCoverFor(entry.id, File(coverPath));
+    }
     _startWorker();
   }
 
-  /// Queues [clips] to be sent to [recipientPubkey] in [conversationId], each
+  /// Queues [clips] to be sent to [recipientPubkeys] in [conversationId], each
   /// as a kind 15 file message marked with a [DmClipTag], one after another.
   ///
-  /// Every clip's C2PA credential is checked before the first upload, so a
-  /// clip the recipient could not add to their library is never uploaded,
-  /// and one failing clip keeps the whole batch from going out. A check that
-  /// cannot run (no trust anchors, no C2PA on this platform) does not block
-  /// the send, since the recipient checks again anyway. A send that fails
-  /// stops the remaining clips, so the batch can end up partly sent; the
-  /// batch's single [VideoDmSendOutcome] says how far it got.
+  /// Every clip's C2PA credential is checked before the first upload. A clip
+  /// the recipient could not add to their library holds the whole batch:
+  /// nothing goes out until the sender has sent each such clip anyway
+  /// ([sendAnyway]) or removed it ([remove]); then the batch goes out in
+  /// order. A check that cannot run (no trust anchors, no C2PA on this
+  /// platform) does not block the send, since the recipient checks again
+  /// anyway. A send that fails stops the remaining clips, so the batch can end
+  /// up partly sent; the batch's [VideoDmSendOutcome] says how far it got.
+  ///
+  /// [createdAt] dates the first clip's message as for [sendVideo], and each
+  /// later clip a second after the one before it.
   ///
   /// Returns at once; the queued entries are published before it returns.
   /// Does nothing when [clips] is empty or after [dispose].
   void sendClips({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required List<DivineVideoClip> clips,
+    int? createdAt,
   }) {
     if (_disposed || clips.isEmpty) return;
     final batchId = _newId();
     final requestedAt = _now();
     final batch = [
-      for (final clip in clips)
+      for (final (index, clip) in clips.indexed)
         OutgoingVideoDm(
           id: _newId(),
           conversationId: conversationId,
-          recipientPubkey: recipientPubkey,
+          recipientPubkeys: recipientPubkeys,
           localPath: clip.video?.file?.path ?? '',
           clip: clip,
           batchId: batchId,
           requestedAt: requestedAt,
+          // A second apart, so the clips keep their order on every phone.
+          createdAt: createdAt == null ? null : createdAt + index,
         ),
     ];
     _entries.add([..._entries.value, ...batch]);
@@ -354,8 +412,8 @@ class VideoDmOutbox {
   /// the earlier publication built a rumor, that rumor's `created_at`, so the
   /// retry re-sends the same message rather than minting a new one. Otherwise
   /// the whole pipeline is redone, and a clip is checked again on its own
-  /// first. Does nothing unless the entry exists and
-  /// [OutgoingVideoDm.canRetry].
+  /// first, unless it is being sent anyway. Does nothing unless the entry
+  /// exists and [OutgoingVideoDm.canRetry].
   void retry(String id) {
     if (_disposed) return;
     final entry = _entry(id);
@@ -367,6 +425,7 @@ class VideoDmOutbox {
         uploadProgress: () => null,
         failure: () => null,
         rumorEventId: () => null,
+        stalledAt: () => null,
       ),
     );
     _queue.add(entry.clip == null ? _VideoJob(id) : _ClipBatchJob([id]));
@@ -374,10 +433,53 @@ class VideoDmOutbox {
   }
 
   /// Drops entry [id] when it has failed. Does nothing otherwise.
+  ///
+  /// Removing a clip that failed its check releases the rest of its batch
+  /// once no other clip in it waits for a decision.
   void remove(String id) {
     if (_entry(id)?.phase != OutgoingVideoDmPhase.failed) return;
     _drop(id, OutgoingVideoDmPhase.failed);
     _releaseOwnedVideo(id);
+    final held = _heldBatchOf(id);
+    if (held != null) _releaseIfDecided(held);
+  }
+
+  /// Sends clip [id], which failed its check, as a plain video: without a
+  /// [DmClipTag], so the recipient can watch it but not add it to their
+  /// clips, and without checking it again. Its batch goes out in order once
+  /// no other clip in it waits for a decision. Does nothing unless the entry
+  /// exists and [OutgoingVideoDm.canSendAnyway].
+  void sendAnyway(String id) {
+    if (_disposed) return;
+    final entry = _entry(id);
+    if (entry == null || !entry.canSendAnyway) return;
+    _unverifiedClipIds.add(id);
+    _update(
+      id,
+      (e) => e.copyWith(
+        phase: OutgoingVideoDmPhase.queued,
+        failure: () => null,
+      ),
+    );
+    _releaseIfDecided(_heldBatchOf(id) ?? [id]);
+  }
+
+  List<String>? _heldBatchOf(String id) =>
+      _heldBatches.firstWhereOrNull((ids) => ids.contains(id));
+
+  /// Queues the clips of [held] that are still there, in order, unless one of
+  /// them still waits for the sender to send it anyway or remove it. A clip
+  /// sent anyway waits with the rest of its batch until then.
+  void _releaseIfDecided(List<String> held) {
+    final remaining = held.map(_entry).nonNulls.toList();
+    if (remaining.any((entry) => entry.canSendAnyway)) return;
+    _heldBatches.remove(held);
+    if (remaining.isEmpty) return;
+    for (final entry in remaining) {
+      _update(entry.id, (e) => e.copyWith(stalledAt: () => null));
+    }
+    _queue.add(_ClipBatchJob([for (final entry in remaining) entry.id]));
+    _startWorker();
   }
 
   /// Drops entry [id] when it was sent, once its message row is on screen.
@@ -408,6 +510,8 @@ class VideoDmOutbox {
     _disposed = true;
     _queue.clear();
     _uploads.clear();
+    _unverifiedClipIds.clear();
+    _heldBatches.clear();
     for (final attempt in _attempts) {
       attempt.cancel('outbox disposed');
     }
@@ -437,8 +541,49 @@ class VideoDmOutbox {
 
   Future<void> _attachFrame(String id, File file) async {
     final frame = await _readFrame(file);
-    if (frame == null) return;
+    if (frame != null) _setFrame(id, frame);
+  }
+
+  void _readCoverFor(String id, File cover) => runDetached(
+    () async {
+      try {
+        _setFrame(id, await cover.readAsBytes());
+      } on FileSystemException {
+        // Intentional no-op: without its cover the card shows the blurhash.
+      }
+    }(),
+    'read a draft DM cover',
+    logName: _logName,
+    category: LogCategory.video,
+    reporter: _reporter,
+  );
+
+  void _setFrame(String id, Uint8List frame) {
     _update(id, (entry) => entry.copyWith(frame: () => frame));
+    _keepSentFrameOf(id);
+  }
+
+  /// Hands entry [id]'s card frame to [_keepSentPreview] under the id of its
+  /// message, once both are known.
+  void _keepSentFrameOf(String id) {
+    final keep = _keepSentPreview;
+    final entry = _entry(id);
+    final frame = entry?.frame;
+    final rumor = _uploads[id]?.rumor;
+    if (keep == null || entry == null) return;
+    if (frame == null || rumor == null) return;
+    runDetached(
+      () async {
+        final path = await keep(rumor.id, frame);
+        if (path != null) {
+          _update(id, (e) => e.copyWith(sentFramePath: () => path));
+        }
+      }(),
+      'keep a sent video DM card frame',
+      logName: _logName,
+      category: LogCategory.video,
+      reporter: _reporter,
+    );
   }
 
   void _startWorker() {
@@ -495,33 +640,29 @@ class VideoDmOutbox {
     reporter: _reporter,
   );
 
-  /// Checks the clips of [ids] as one batch, except any that kept an upload,
-  /// then sends them in order, stopping at the first that fails. Emits one
-  /// outcome for the batch.
+  /// Checks the clips of [ids] as one batch, except any that kept an upload
+  /// or are being sent anyway, then sends them in order, stopping at the
+  /// first that fails. When a clip fails the check the batch is held instead,
+  /// until the sender decides about every such clip. Emits one outcome for
+  /// the batch.
   Future<void> _runClipBatch(List<String> ids) async {
     final batch = ids.map(_entry).nonNulls.toList();
     if (batch.isEmpty) return;
     final total = batch.length;
 
-    /// Fails every entry of the batch, [rejected] as clipNotVerified and
-    /// the rest as failed.
-    void failBatch([OutgoingVideoDm? rejected]) {
+    void failBatch() {
       for (final entry in batch) {
-        _markFailed(
-          entry.id,
-          entry.id == rejected?.id
-              ? OutgoingVideoDmFailure.clipNotVerified
-              : OutgoingVideoDmFailure.failed,
-        );
+        _markFailed(entry.id, OutgoingVideoDmFailure.failed);
       }
     }
 
-    // A clip whose upload finished was checked before it was uploaded; it is
-    // neither read nor checked again.
+    // A clip whose upload finished was checked before it was uploaded, and
+    // one sent anyway already failed the check; neither is checked again.
     final kept = {for (final entry in batch) entry.id: _uploads[entry.id]};
     final unchecked = [
       for (final entry in batch)
-        if (kept[entry.id] == null) entry,
+        if (kept[entry.id] == null && !_unverifiedClipIds.contains(entry.id))
+          entry,
     ];
     final missing = unchecked.firstWhereOrNull((e) => _clipPath(e) == null);
     if (_accountChanged) {
@@ -567,7 +708,7 @@ class VideoDmOutbox {
         for (final entry in unchecked) {
           _setPhase(entry.id, OutgoingVideoDmPhase.checking);
         }
-        final OutgoingVideoDm? rejected;
+        final List<OutgoingVideoDm> rejected;
         try {
           final waitUntilReady = _waitUntilReady;
           if (waitUntilReady != null) {
@@ -577,7 +718,7 @@ class VideoDmOutbox {
           }
           checkingAttempt.throwIfCancelled();
           rejected = await checkingAttempt.waitFor(
-            _firstRejectedClip(verifier, unchecked, checkingAttempt),
+            _rejectedClips(verifier, unchecked, checkingAttempt),
           );
         } catch (error, stackTrace) {
           if (error is DmVideoSendCancelled) {
@@ -607,13 +748,34 @@ class VideoDmOutbox {
         if (_disposed) {
           return;
         }
-        if (rejected != null) {
+        if (rejected.isNotEmpty) {
           Log.warning(
-            'Video DM ${rejected.id} failed its clip check; batch not sent',
+            'Video DM clip batch ${batch.first.batchId}: '
+            '${rejected.length} of $total clips failed the check; batch held '
+            'for the sender to send them anyway or remove them',
             name: _logName,
             category: LogCategory.video,
           );
-          failBatch(rejected);
+          final rejectedIds = {for (final entry in rejected) entry.id};
+          final heldAt = _now();
+          for (final entry in batch) {
+            if (rejectedIds.contains(entry.id)) {
+              _markFailed(
+                entry.id,
+                OutgoingVideoDmFailure.clipNotVerified,
+                at: heldAt,
+              );
+            } else {
+              _update(
+                entry.id,
+                (e) => e.copyWith(
+                  phase: OutgoingVideoDmPhase.queued,
+                  stalledAt: () => heldAt,
+                ),
+              );
+            }
+          }
+          _heldBatches.add(ids);
           _emitOutcome(
             batch.first,
             VideoDmOutcomeStatus.clipNotVerified,
@@ -632,7 +794,10 @@ class VideoDmOutbox {
         if (_disposed) return;
         final failure = await _sendEntry(
           entry,
-          extraTags: [DmClipTag.build(entry.clip!.targetAspectRatio)],
+          extraTags: [
+            if (!_unverifiedClipIds.contains(entry.id))
+              DmClipTag.build(entry.clip!.targetAspectRatio),
+          ],
           attempt: index == 0 ? checkingAttempt : null,
           kept: kept[entry.id],
         );
@@ -662,24 +827,26 @@ class VideoDmOutbox {
   }
 
   /// Signs the batch's own recordings, then checks each clip in order and
-  /// returns the first the recipient could not add, or null when none.
-  Future<OutgoingVideoDm?> _firstRejectedClip(
+  /// returns every one the recipient could not add, so the sender decides
+  /// about all of them at once.
+  Future<List<OutgoingVideoDm>> _rejectedClips(
     ClipProvenanceVerifier verifier,
     List<OutgoingVideoDm> batch,
     DmVideoSendCancellation attempt,
   ) async {
     attempt.throwIfCancelled();
     await _signOwnRecordings?.call([for (final entry in batch) entry.clip!]);
+    final rejected = <OutgoingVideoDm>[];
     for (final entry in batch) {
       attempt.throwIfCancelled();
       final path = _clipPath(entry)!;
       final provenance = await verifier.verify(path);
       attempt.throwIfCancelled();
       if (provenance.isRejected && !await _isSendableVine(provenance, path)) {
-        return entry;
+        rejected.add(entry);
       }
     }
-    return null;
+    return rejected;
   }
 
   /// Whether a clip the check rejected for having no credential is an
@@ -771,28 +938,81 @@ class VideoDmOutbox {
             ),
           );
       if (kept == null && !_disposed) {
-        _uploads[id] = (upload: uploaded, rumorCreatedAt: null);
+        _uploads[id] = (
+          upload: uploaded,
+          rumorCreatedAt: null,
+          rumor: null,
+          delivered: const {},
+        );
       }
+      void keepRumor(Event rumor) {
+        final current = _uploads[id];
+        if (current == null) return;
+        _uploads[id] = (
+          upload: current.upload,
+          rumorCreatedAt: rumor.createdAt,
+          rumor: rumor,
+          delivered: current.delivered,
+        );
+        // Known before the row is stored, so the row takes this entry's
+        // place the moment it shows.
+        _update(id, (e) => e.copyWith(rumorEventId: () => rumor.id));
+        _keepSentFrameOf(id);
+      }
+
+      final tags = [
+        ...extraTags,
+        if (entry.isDraft) ?DmDraftTag.build(entry.draftTitle),
+      ];
+      final createdAt = kept?.rumorCreatedAt ?? entry.createdAt;
+      final recipients = entry.recipientPubkeys;
       final result = await currentAttempt.waitFor(
-        service.publishVideo(
-          recipientPubkey: entry.recipientPubkey,
-          uploaded: uploaded,
-          extraTags: [
-            ...extraTags,
-            if (entry.isDraft) ?DmDraftTag.build(entry.draftTitle),
-          ],
-          createdAt: kept?.rumorCreatedAt,
-          onRumorCreatedAt: (createdAt) {
-            final current = _uploads[id];
-            if (current == null) return;
-            _uploads[id] = (upload: current.upload, rumorCreatedAt: createdAt);
-          },
-          cancellation: currentAttempt,
-          onPhase: onPhase,
-        ),
+        recipients.length > 1
+            ? service.publishGroupVideo(
+                recipientPubkeys: recipients,
+                uploaded: uploaded,
+                extraTags: tags,
+                createdAt: createdAt,
+                rumor: kept?.rumor,
+                onRumorCreated: keepRumor,
+                deliveredPubkeys: kept?.delivered ?? const {},
+                onDelivered: (pubkey) {
+                  final current = _uploads[id];
+                  if (current == null) return;
+                  _uploads[id] = (
+                    upload: current.upload,
+                    rumorCreatedAt: current.rumorCreatedAt,
+                    rumor: current.rumor,
+                    delivered: {...current.delivered, pubkey},
+                  );
+                },
+                cancellation: currentAttempt,
+                onPhase: onPhase,
+              )
+            : service.publishVideo(
+                recipientPubkey: recipients.single,
+                uploaded: uploaded,
+                extraTags: tags,
+                createdAt: createdAt,
+                rumor: kept?.rumor,
+                onRumorCreated: keepRumor,
+                onRumorCreatedAt: (createdAt) {
+                  final current = _uploads[id];
+                  if (current == null) return;
+                  _uploads[id] = (
+                    upload: current.upload,
+                    rumorCreatedAt: createdAt,
+                    rumor: current.rumor,
+                    delivered: current.delivered,
+                  );
+                },
+                cancellation: currentAttempt,
+                onPhase: onPhase,
+              ),
       );
       if (result case NIP17SendSuccess(:final rumorEventId)) {
         _uploads.remove(id);
+        _unverifiedClipIds.remove(id);
         _update(
           id,
           (e) => e.copyWith(
@@ -803,6 +1023,22 @@ class VideoDmOutbox {
         );
         if (!_watchers.containsKey(entry.conversationId)) {
           _dropSent(entry.conversationId);
+        }
+        // A partial delivery may retry with the same rumor. Notify only
+        // after confirmed success, and never turn observer errors into retries.
+        final onGroupVideoSent = _onGroupVideoSent;
+        if (recipients.length > 1 &&
+            !entry.isDraft &&
+            onGroupVideoSent != null &&
+            !_disposed &&
+            !_accountChanged) {
+          runDetached(
+            Future<void>.sync(onGroupVideoSent),
+            'notify group video delivery',
+            logName: _logName,
+            category: LogCategory.video,
+            reporter: _reporter,
+          );
         }
         return null;
       }
@@ -816,12 +1052,17 @@ class VideoDmOutbox {
       return _markFailed(id, OutgoingVideoDmFailure.failed);
     } on DmVideoUploadFailed catch (error) {
       Log.warning(
-        'Video DM $id was not uploaded',
+        'Video DM $id was not uploaded (cause: ${error.cause.name})',
         name: _logName,
         category: LogCategory.video,
         error: VideoDmSendFailure(error.reason),
       );
-      return _markFailed(id, OutgoingVideoDmFailure.failed);
+      return _markFailed(id, switch (error.cause) {
+        DmVideoUploadFailureCause.connection =>
+          OutgoingVideoDmFailure.connectionLost,
+        DmVideoUploadFailureCause.server => OutgoingVideoDmFailure.serverError,
+        DmVideoUploadFailureCause.other => OutgoingVideoDmFailure.failed,
+      });
     } on DmVideoSendCancelled catch (error) {
       Log.warning(
         'Video DM $id interrupted: ${error.reason}',
@@ -915,17 +1156,21 @@ class VideoDmOutbox {
   void _setPhase(String id, OutgoingVideoDmPhase phase) =>
       _update(id, (e) => e.copyWith(phase: phase));
 
-  /// Marks entry [id] failed with [failure], and returns [failure].
+  /// Marks entry [id] failed with [failure], stalled [at] now unless given,
+  /// and returns [failure].
   OutgoingVideoDmFailure _markFailed(
     String id,
-    OutgoingVideoDmFailure failure,
-  ) {
+    OutgoingVideoDmFailure failure, {
+    DateTime? at,
+  }) {
+    final stalledAt = at ?? _now();
     _update(
       id,
       (e) => e.copyWith(
         phase: OutgoingVideoDmPhase.failed,
         uploadProgress: () => null,
         failure: () => failure,
+        stalledAt: () => stalledAt,
       ),
     );
     return failure;
@@ -938,6 +1183,9 @@ class VideoDmOutbox {
     OutgoingVideoDmFailure.tooLarge => VideoDmOutcomeStatus.tooLarge,
     OutgoingVideoDmFailure.clipNotVerified =>
       VideoDmOutcomeStatus.clipNotVerified,
+    OutgoingVideoDmFailure.connectionLost =>
+      VideoDmOutcomeStatus.connectionLost,
+    OutgoingVideoDmFailure.serverError => VideoDmOutcomeStatus.serverError,
     OutgoingVideoDmFailure.failed => VideoDmOutcomeStatus.failed,
   };
 
@@ -951,7 +1199,7 @@ class VideoDmOutbox {
     _outcomes.add(
       VideoDmSendOutcome(
         conversationId: entry.conversationId,
-        recipientPubkey: entry.recipientPubkey,
+        recipientPubkeys: entry.recipientPubkeys,
         status: status,
         sentCount: sentCount,
         total: total,
@@ -968,6 +1216,7 @@ class VideoDmOutbox {
       return;
     }
     _uploads.remove(id);
+    _unverifiedClipIds.remove(id);
     _entries.add([
       for (final entry in entries)
         if (entry.id != id) entry,

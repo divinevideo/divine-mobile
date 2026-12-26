@@ -2,16 +2,27 @@
 // ABOUTME: Tracks editing state with export stages and computed properties for UI state
 
 import 'package:flutter/widgets.dart';
-import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
+import 'package:models/models.dart'
+    show AudioEvent, InspiredByInfo, StickerData;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/caption_hashtags.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 /// Immutable state model for the video editor.
@@ -27,6 +38,8 @@ class VideoEditorProviderState {
     this.isProcessing = false,
     this.renderFailed = false,
     this.renderFailureReason,
+    this.unavailableStickers = const [],
+    this.stillStickers = const {},
     this.c2paSigningFailed = false,
     this.isSavingDraft = false,
     this.isPosting = false,
@@ -39,10 +52,17 @@ class VideoEditorProviderState {
     this.description = '',
     this.tags = const {},
     this.publishedTags = const {},
+    this.publishedVideoId,
+    this.publishedVideoUrl,
+    this.publishedHadFlashingLightsWarning = false,
+    this.publishedFlashCheck,
     this.captionTags = const {},
+    this.seriesTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
-    this.metadataLimitReached = false,
+    this.seriesSelection,
+    this.pendingSeries,
+    bool metadataLimitReached = false,
     this.finalRenderedClip,
     this.editorStateHistory = const {},
     this.editorEditingParameters,
@@ -57,8 +77,15 @@ class VideoEditorProviderState {
     this.proofManifestJson,
     this.thumbnailTimestamp,
     this.customThumbnailPath,
+    this.seriesParts = const {},
+    this.seriesPartsPublished = 0,
+    this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
+    this.seriesCheckpoint = const SeriesCheckpoint(),
+    this.seriesOriginalClips = const [],
     GlobalKey? deleteButtonKey,
-  }) : deleteButtonKey = deleteButtonKey ?? GlobalKey();
+  }) : _reportedMetadataLimitReached = metadataLimitReached,
+       deleteButtonKey = deleteButtonKey ?? GlobalKey();
 
   /// Whether a long-running operation (e.g., export, processing) is in
   /// progress.
@@ -81,6 +108,17 @@ class VideoEditorProviderState {
   /// preview asks them to free up space instead (#7125). Follows
   /// [renderFailed]'s lifecycle.
   final VideoRenderFailureReason? renderFailureReason;
+
+  /// The animated stickers that did not download, when that is why the last
+  /// render failed. Follows [renderFailed]'s lifecycle.
+  final List<StickerData> unavailableStickers;
+
+  /// The asset paths of the animated stickers the user chose to render as
+  /// their still image, because they did not download.
+  ///
+  /// Holds until the user is done in the editor again, and is never stored with
+  /// the draft, which keeps them animated.
+  final Set<String> stillStickers;
 
   /// Whether the render produced a clip but no usable content credential /
   /// provenance manifest was attached.
@@ -128,10 +166,40 @@ class VideoEditorProviderState {
   /// new post. Only these may stay on a video above the hashtag limit.
   final Set<String> publishedTags;
 
+  /// Event ID of the published video being edited, or null for a new post.
+  final String? publishedVideoId;
+
+  /// Playable URL of the published video being edited, or null for a new post.
+  final String? publishedVideoUrl;
+
+  /// Whether the published video carried a flashing-lights warning when this
+  /// edit began.
+  final bool publishedHadFlashingLightsWarning;
+
+  /// Result of re-measuring the published video for rapid flashing during this
+  /// edit session, or null when no check has completed yet.
+  final ClipFlashCheck? publishedFlashCheck;
+
+  /// Whether turning off [ContentLabel.flashingLights] while editing this
+  /// published post requires running a flash check on the video first.
+  bool get requiresFlashCheckToRemoveWarning =>
+      publishedHadFlashingLightsWarning &&
+      !(publishedFlashCheck?.isCurrent ?? false);
+
   /// The part of [tags] the caption added, which goes again when the caption
   /// loses its hashtag. Every other tag was there on its own, so typing
   /// through its hashtag leaves it alone.
   final Set<String> captionTags;
+
+  /// The part of [tags] the picked series filled in, which goes again when
+  /// another series is picked. A tag the creator removes or had already is
+  /// not part of it. Not saved with a draft.
+  final Set<String> seriesTags;
+
+  /// Defaults the creator has not claimed in the title or description.
+  Set<String> get inheritedOnlyTags => seriesTags.difference(
+    captionHashtags(title: title, description: description),
+  );
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -161,8 +229,22 @@ class VideoEditorProviderState {
   /// When the post should go live (UTC), or null to post right away.
   final DateTime? scheduledAt;
 
-  /// Whether the 64KB metadata limit was reached during the last update.
-  final bool metadataLimitReached;
+  /// The series the post is published into, or null for none (#8105).
+  final VideoSeriesSelection? seriesSelection;
+
+  /// See [DivineVideoDraft.pendingSeries].
+  final NewVideoSeries? pendingSeries;
+
+  final bool _reportedMetadataLimitReached;
+
+  /// Whether the title, caption, and hashtags exceed the combined byte budget.
+  late final bool metadataLimitReached =
+      _reportedMetadataLimitReached ||
+      exceedsMetadataByteLimit(
+        title: title,
+        description: description,
+        tags: _metadataTagsForLimit(tags: tags, stickerCredits: stickerCredits),
+      );
 
   /// The final rendered clip after all editing and processing operations are
   /// complete.
@@ -206,9 +288,35 @@ class VideoEditorProviderState {
   }
 
   /// What the social stickers on the video add to the post, as of the last
-  /// time the editor handed over its layers.
-  SocialStickerCredits get stickerCredits =>
-      SocialStickerCredits.of(editorEditingParameters?.layers ?? const []);
+  /// time the editor handed over its layers (falling back to the persisted
+  /// [editorStateHistory] when a restored draft has layers there but no
+  /// completed [editorEditingParameters] yet).
+  late final SocialStickerCredits stickerCredits = _resolveStickerCredits(
+    editorEditingParameters: editorEditingParameters,
+    editorStateHistory: editorStateHistory,
+  );
+
+  static SocialStickerCredits _resolveStickerCredits({
+    required CompleteParameters? editorEditingParameters,
+    required Map<String, dynamic> editorStateHistory,
+  }) {
+    final paramLayers = editorEditingParameters?.layers ?? const [];
+    if (paramLayers.isNotEmpty) {
+      return SocialStickerCredits.of(paramLayers);
+    }
+    try {
+      return SocialStickerCredits.fromEditorHistory(editorStateHistory);
+    } catch (_) {
+      return const SocialStickerCredits();
+    }
+  }
+
+  static Iterable<String> _metadataTagsForLimit({
+    required Set<String> tags,
+    required SocialStickerCredits stickerCredits,
+  }) => stickerCredits.hashtags.isEmpty
+      ? tags
+      : stickerCredits.hashtagsWith(tags);
 
   /// Whether [selectedSound] was recorded against in the recorder and should
   /// be seeded into the editor timeline as a concrete audio track.
@@ -220,20 +328,76 @@ class VideoEditorProviderState {
 
   /// NIP-32 content warning labels the creator picked for self-labeling.
   ///
-  /// Holds only their own picks; see [effectiveContentWarnings] for what is
-  /// published.
+  /// Holds only their own picks; see [effectiveContentWarningsWith] for what
+  /// is published.
   final Set<ContentLabel> contentWarnings;
 
   /// Content warnings the edit makes mandatory, which the creator cannot turn
-  /// off: flashing lights while the video has a flashing effect.
-  Set<ContentLabel> get requiredContentWarnings =>
-      editorEditingParameters?.requiredContentWarnings ?? const {};
+  /// off: flashing lights when the final render's flash check found it
+  /// flashing beyond WCAG 2.3.1, or, until the render holds a check that
+  /// decides (see [flashCheckDecides]), while the video has a flashing
+  /// effect on the timeline, or [finalRenderedClip] has one baked in or
+  /// shows a flash transition.
+  Set<ContentLabel> get requiredContentWarnings => {
+    ...effectContentWarnings,
+    ...measuredContentWarnings,
+  };
 
-  /// The content warnings the video is published with: [contentWarnings]
-  /// plus [requiredContentWarnings].
-  Set<ContentLabel> get effectiveContentWarnings => {
+  /// Content warnings the video's effects make mandatory: flashing lights
+  /// while it has a flashing effect, or [finalRenderedClip] has one baked in
+  /// from a clip or a video layer or shows a flash transition (see
+  /// [bakedEffectContentWarningsFor]), and holds no flash check that decides
+  /// alone. Once it does, the measurement decides instead; see
+  /// [flashCheckDecides].
+  Set<ContentLabel> get effectContentWarnings =>
+      flashCheckDecides(finalRenderedClip)
+      ? const {}
+      : {
+          ...?editorEditingParameters?.requiredContentWarnings,
+          ...bakedEffectContentWarningsFor([finalRenderedClip]),
+        };
+
+  /// Content warnings the edit makes mandatory until [finalRenderedClip]
+  /// holds a flash check that decides alone (see [flashCheckDecides]):
+  /// [effectContentWarnings], plus flashing lights while the export of
+  /// [clips], which stops at [maxOutputDuration], shows a flash transition
+  /// (see [transitionContentWarningsFor]). The clips and where the export
+  /// stops live in the clip manager, not in this state.
+  ///
+  /// Empty while editing an already-published post so clips from an unrelated
+  /// capture session cannot bleed into its warnings.
+  Set<ContentLabel> editContentWarnings(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => publishedVideoId != null || flashCheckDecides(finalRenderedClip)
+      ? const {}
+      : {
+          ...effectContentWarnings,
+          ...transitionContentWarningsFor(
+            clips,
+            maxOutputDuration: maxOutputDuration,
+          ),
+        };
+
+  /// The content warnings a video made of [clips], stopping at
+  /// [maxOutputDuration], is published with: the creator's
+  /// [contentWarnings], [requiredContentWarnings] and [editContentWarnings].
+  Set<ContentLabel> effectiveContentWarningsWith(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => {
     ...contentWarnings,
     ...requiredContentWarnings,
+    ...editContentWarnings(clips, maxOutputDuration: maxOutputDuration),
+  };
+
+  /// Content warnings the measurement of [finalRenderedClip] or the published
+  /// video ([publishedFlashCheck]) makes mandatory: flashing lights when the
+  /// flash check found the video flashing beyond WCAG 2.3.1, whether from an
+  /// effect or from what was filmed.
+  Set<ContentLabel> get measuredContentWarnings => {
+    ...measuredContentWarningsFor(finalRenderedClip),
+    if (publishedFlashCheck?.flashes ?? false) ContentLabel.flashingLights,
   };
 
   /// ProofMode attestation manifest JSON for the final rendered clip.
@@ -253,15 +417,100 @@ class VideoEditorProviderState {
   /// profile grid) survive the rendered clip being cleared on invalidation.
   final String? customThumbnailPath;
 
-  /// Whether the video is valid and ready to be posted.
+  /// What the user set for the parts after the first of a 60s recording,
+  /// keyed by part index. The first part is the post itself and uses
+  /// [title], [description] and the cover above.
+  final Map<int, VideoSeriesPartDetails> seriesParts;
+
+  /// How many parts of a 60s recording are already out, kept from the draft
+  /// it was opened from so posting it again goes on with the next part; see
+  /// [DivineVideoDraft.seriesPartsPublished].
+  final int seriesPartsPublished;
+
+  /// The part after the [seriesPartsPublished] ones when it is out but not in
+  /// its series yet; see [DivineVideoDraft.seriesEpisodeNotAdded].
+  final String? seriesEpisodeNotAdded;
+
+  /// Where the parts already out end in the rendered video; see
+  /// [DivineVideoDraft.seriesPublishedUntil].
+  final Duration? seriesPublishedUntil;
+  final SeriesCheckpoint seriesCheckpoint;
+
+  /// Timeline the checkpoint belongs to, unchanged across undo and redo.
+  final List<DivineVideoClip> seriesOriginalClips;
+
+  Duration? seriesPublishedUntilFor(List<DivineVideoClip> clips) =>
+      seriesCheckpoint.prefixAfterEdit(
+        until: seriesPublishedUntil,
+        original: seriesOriginalClips,
+        edited: clips,
+      );
+
+  /// The strip and the metadata guard share the same remaining windows.
+  VideoSeriesPartPlan seriesPlanFor(ClipManagerState timeline) {
+    if (!timeline.postsAsSeries) return const VideoSeriesPartPlan(windows: []);
+    final renderedDuration = finalRenderedClip?.duration;
+    final until = seriesPublishedUntilFor(timeline.clips);
+    return VideoSeriesPartPlan.remaining(
+      total: TransitionTimelineMap.fromClips(
+        timeline.clips,
+        maxOutputDuration: timeline.maxOutputDuration,
+        logClamps: false,
+      ).loopPoint,
+      renderedDuration: renderedDuration,
+      cuts: timeline.seriesCuts,
+      published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
+      publishedUntil: until,
+      publishedWindows: seriesCheckpoint.publishedWindows(
+        timeline.clips,
+        publishedUntil: until,
+        renderedDuration: renderedDuration,
+      ),
+    );
+  }
+
+  /// A partial render cannot be posted, even if it contains a valid cut.
+  bool needsSeriesRerender(
+    ClipManagerState timeline,
+    VideoSeriesPartPlan plan,
+  ) {
+    final rendered = finalRenderedClip;
+    if (rendered == null) return false;
+    final source = copyWith(clearFinalRenderedClip: true)
+        .seriesPlanFor(timeline);
+    return plan.missesFootage(source, rendered.duration);
+  }
+
+  /// A retry can no longer change the text of an episode already posted.
+  bool metadataLimitReachedFor(ClipManagerState timeline) {
+    if (!timeline.postsAsSeries) return metadataLimitReached;
+    final plan = seriesPlanFor(timeline);
+    return (plan.firstIndex == 0 && _reportedMetadataLimitReached) ||
+        plan.exceedsMetadataLimit(
+          title: title,
+          description: description,
+          parts: seriesParts,
+          tags: stickerCredits.hashtagsWith(tags),
+        );
+  }
+
+  /// Validates all episodes about to be posted from this timeline.
+  bool isValidToPostFor(ClipManagerState timeline) => timeline.postsAsSeries
+      ? _readyToPost &&
+            !needsSeriesRerender(timeline, seriesPlanFor(timeline)) &&
+            !metadataLimitReachedFor(timeline)
+      : isValidToPost;
+
+  /// Whether a single video is valid and ready to be posted.
   ///
   /// Returns true if:
   /// - Metadata is within the 64KB limit
   /// - No processing is in progress
   /// - Final rendered clip is available
   /// - Required public audio attribution is valid
-  bool get isValidToPost =>
-      !metadataLimitReached &&
+  bool get isValidToPost => _readyToPost && !metadataLimitReached;
+
+  bool get _readyToPost =>
       !isProcessing &&
       finalRenderedClip != null &&
       hasValidPublicAudioAttribution;
@@ -341,6 +590,8 @@ class VideoEditorProviderState {
     bool? isProcessing,
     bool? renderFailed,
     VideoRenderFailureReason? renderFailureReason,
+    List<StickerData>? unavailableStickers,
+    Set<String>? stillStickers,
     bool? c2paSigningFailed,
     bool? isSavingDraft,
     bool? isPosting,
@@ -355,9 +606,14 @@ class VideoEditorProviderState {
     String? description,
     Set<String>? tags,
     Set<String>? captionTags,
+    Set<String>? seriesTags,
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
+    VideoSeriesSelection? seriesSelection,
+    bool clearSeriesSelection = false,
+    NewVideoSeries? pendingSeries,
+    bool clearPendingSeries = false,
     bool? metadataLimitReached,
     DivineVideoClip? finalRenderedClip,
     bool clearFinalRenderedClip = false,
@@ -377,10 +633,19 @@ class VideoEditorProviderState {
     bool clearSelectedSound = false,
     bool? seedSelectedSoundAsAudioTrack,
     Set<ContentLabel>? contentWarnings,
+    ClipFlashCheck? publishedFlashCheck,
     Duration? thumbnailTimestamp,
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
+    Map<int, VideoSeriesPartDetails>? seriesParts,
+    int? seriesPartsPublished,
+    String? seriesEpisodeNotAdded,
+    bool clearSeriesEpisodeNotAdded = false,
+    Duration? seriesPublishedUntil,
+    SeriesCheckpoint? seriesCheckpoint,
+    List<DivineVideoClip>? seriesOriginalClips,
+    bool clearSeriesPublishedUntil = false,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
     // false below, so passing either as `true` in the same call would be
@@ -394,6 +659,21 @@ class VideoEditorProviderState {
     // A produced or invalidated clip always ends the failed state.
     final nextRenderFailed =
         !clearFinalRenderedClip && (renderFailed ?? this.renderFailed);
+    final nextTitle = title ?? this.title;
+    final nextDescription = description ?? this.description;
+    final nextTags = tags ?? this.tags;
+    final nextEditorStateHistory =
+        editorStateHistory ?? this.editorStateHistory;
+    final nextEditorEditingParameters = clearEditorEditingParameters
+        ? null
+        : editorEditingParameters ?? this.editorEditingParameters;
+    final metadataChanged =
+        title != null ||
+        description != null ||
+        tags != null ||
+        editorStateHistory != null ||
+        editorEditingParameters != null ||
+        clearEditorEditingParameters;
     return VideoEditorProviderState(
       isProcessing: isProcessing ?? this.isProcessing,
       renderFailed: nextRenderFailed,
@@ -401,6 +681,10 @@ class VideoEditorProviderState {
       renderFailureReason: nextRenderFailed
           ? renderFailureReason ?? this.renderFailureReason
           : null,
+      unavailableStickers: nextRenderFailed
+          ? unavailableStickers ?? this.unavailableStickers
+          : const [],
+      stillStickers: stillStickers ?? this.stillStickers,
       // Invalidating the rendered clip also drops any pending C2PA prompt.
       c2paSigningFailed:
           !clearFinalRenderedClip &&
@@ -415,21 +699,32 @@ class VideoEditorProviderState {
           : (audioShareAttribution ?? this.audioShareAttribution),
       shareReplyToFeed: shareReplyToFeed ?? this.shareReplyToFeed,
       deleteButtonKey: deleteButtonKey ?? this.deleteButtonKey,
-      title: title ?? this.title,
-      description: description ?? this.description,
-      tags: tags ?? this.tags,
+      title: nextTitle,
+      description: nextDescription,
+      tags: nextTags,
       publishedTags: publishedTags,
+      publishedVideoId: publishedVideoId,
+      publishedVideoUrl: publishedVideoUrl,
+      publishedHadFlashingLightsWarning: publishedHadFlashingLightsWarning,
+      publishedFlashCheck: publishedFlashCheck ?? this.publishedFlashCheck,
       captionTags: captionTags ?? this.captionTags,
+      seriesTags: seriesTags ?? this.seriesTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
-      metadataLimitReached: metadataLimitReached ?? this.metadataLimitReached,
+      seriesSelection: clearSeriesSelection
+          ? null
+          : (seriesSelection ?? this.seriesSelection),
+      pendingSeries: clearPendingSeries
+          ? null
+          : (pendingSeries ?? this.pendingSeries),
+      metadataLimitReached:
+          metadataLimitReached ??
+          (!metadataChanged && _reportedMetadataLimitReached),
       finalRenderedClip: clearFinalRenderedClip
           ? null
           : (finalRenderedClip ?? this.finalRenderedClip),
-      editorStateHistory: editorStateHistory ?? this.editorStateHistory,
-      editorEditingParameters: clearEditorEditingParameters
-          ? null
-          : editorEditingParameters ?? this.editorEditingParameters,
+      editorStateHistory: nextEditorStateHistory,
+      editorEditingParameters: nextEditorEditingParameters,
       collaboratorPubkeys: collaboratorPubkeys ?? this.collaboratorPubkeys,
       inspiredByVideo: clearInspiredByVideo
           ? null
@@ -455,6 +750,16 @@ class VideoEditorProviderState {
       customThumbnailPath: clearCustomThumbnailPath
           ? null
           : (customThumbnailPath ?? this.customThumbnailPath),
+      seriesParts: seriesParts ?? this.seriesParts,
+      seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
+      seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
+          ? null
+          : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+      seriesCheckpoint: seriesCheckpoint ?? this.seriesCheckpoint,
+      seriesOriginalClips: seriesOriginalClips ?? this.seriesOriginalClips,
+      seriesPublishedUntil: clearSeriesPublishedUntil
+          ? null
+          : (seriesPublishedUntil ?? this.seriesPublishedUntil),
     );
   }
 }

@@ -57,10 +57,6 @@ Need to add current version (0.1.0) to CHANGELOG.md
 - lib/nostr_sdk.dart
 - pubspec.yaml
 
-## 6. Dependency Override
-
-Remove the `meta` dependency override if not needed
-
 ## Fix Commands
 
 ```bash

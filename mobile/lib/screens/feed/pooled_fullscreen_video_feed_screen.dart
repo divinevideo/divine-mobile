@@ -14,15 +14,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/inline_comment_composer/inline_comment_composer_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/config/adaptive_classics.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -30,6 +33,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -37,6 +41,7 @@ import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
 import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/classics_playback_page.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
@@ -139,7 +144,7 @@ class PooledFullscreenVideoFeedArgs {
   /// Traffic source for view event analytics.
   final ViewTrafficSource trafficSource;
 
-  /// Additional context for the traffic source (e.g., hashtag name).
+  /// Additional context for the traffic source (e.g., a featured tab id).
   final String? sourceDetail;
 
   /// See [PooledFullscreenVideoFeedScreen.isAddYoursSeries].
@@ -189,6 +194,32 @@ class ProfilePooledFullscreenVideoFeedArgs {
   final VideoTileOrigin? tileOrigin;
 }
 
+/// What the player tells a [FullscreenFeedBottomBarBuilder].
+class FullscreenFeedBottomBarState {
+  /// Creates a [FullscreenFeedBottomBarState].
+  const FullscreenFeedBottomBarState({
+    required this.videos,
+    required this.currentIndex,
+    required this.jumpTo,
+  });
+
+  /// The videos the player can show, in its order.
+  final List<VideoEvent> videos;
+
+  /// The index in [videos] of the video playing.
+  final int currentIndex;
+
+  /// Moves the player to the video at an index in [videos], as a move the
+  /// viewer made.
+  final ValueChanged<int> jumpTo;
+}
+
+/// Builds a bar for under the video, in place of the comment bar.
+typedef FullscreenFeedBottomBarBuilder = Widget Function(
+  BuildContext context,
+  FullscreenFeedBottomBarState player,
+);
+
 /// Fullscreen video feed screen using FeedVideos.
 ///
 /// This screen is pushed outside the shell route so it doesn't show
@@ -225,6 +256,11 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     this.fromMessage = false,
     this.onBack,
     this.isAddYoursSeries = false,
+    this.bottomBarBuilder,
+    this.replaceInPlaceOnAdvance = false,
+    this.autoAdvance = false,
+    this.startPaused = false,
+    this.filterOverriddenVideoId,
     super.key,
   });
 
@@ -283,6 +319,27 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// sees.
   final VoidCallback? onBack;
 
+  /// Builds a bar under the video in place of the comment bar, such as a
+  /// series' episode strip. Comments stay one tap away on the right rail.
+  final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
+
+  /// Whether advancing from one video to the next replaces the active video in
+  /// place rather than swiping between pages (used by series playback so
+  /// transitions flow like one continuous video).
+  final bool replaceInPlaceOnAdvance;
+
+  /// Whether the feed opens with Auto on, each video moving on to the next
+  /// when it ends, as a series does. The viewer can still turn it off.
+  final bool autoAdvance;
+
+  /// Preserves a playback hold when handing an episode over from another player.
+  final bool startPaused;
+
+  /// The video the viewer chose to see although their hosting, camera-verified
+  /// or content choices hide it. Those choices still apply to the rest of the
+  /// feed, and a block still applies to this video.
+  final String? filterOverriddenVideoId;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (source case ClassicVinesViewSource(
@@ -321,6 +378,10 @@ class _FullscreenFeedBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ranking = this.ranking;
     final source = screen.source;
+    final isRecapPermalink =
+        source is SingleVideoViewSource &&
+        screen.feedRepository is StaticFeedRepository &&
+        isYearInReviewVideo(source.video);
     final onPageChanged = screen.onPageChanged;
     final onActiveVideoChanged = screen.onActiveVideoChanged;
     final playbackRepository = ranking ?? screen.feedRepository;
@@ -335,8 +396,16 @@ class _FullscreenFeedBody extends ConsumerWidget {
     final videoEventService = ref.read(videoEventServiceProvider);
     // Viewer-aware block predicate (blocks ∪ mutes ∪ blocked-us ∪ muted-us) —
     // the same `shouldFilterFromFeeds` every other feed surface filters with.
-    // The bound method reads live blocklist state on each call.
-    final hideFilter = videoEventService.shouldHideVideo;
+    // Both checks read live blocklist state on each call. A video the viewer
+    // chose to see past their own filter keeps only the block check.
+    final isBlocked = ref.read(blockedVideoFilterProvider);
+    final overriddenId = screen.filterOverriddenVideoId;
+    bool hideFilter(VideoEvent video) =>
+        (screen.replaceInPlaceOnAdvance &&
+            videoEventService.isVideoEventKnownDeleted(video)) ||
+        (video.id == overriddenId
+            ? isBlocked(video)
+            : videoEventService.shouldHideVideo(video));
 
     // The removal bus is wired internally (no longer a per-caller parameter):
     // deletion / block / mute emit a removed id here and the bloc drops it,
@@ -426,15 +495,24 @@ class _FullscreenFeedBody extends ConsumerWidget {
         dmReplyContext: screen.dmReplyContext,
         fromMessage: screen.fromMessage,
         loadMoreOnEndSwipe:
-            ranking != null ||
-            source is SingleVideoViewSource ||
-            source is HashtagViewSource ||
-            source is ClassicVinesViewSource,
+            !isRecapPermalink &&
+            (ranking != null ||
+                source is SingleVideoViewSource ||
+                source is CategoryViewSource ||
+                source is HashtagViewSource ||
+                source is ClassicVinesViewSource),
+        maxPlaybackDuration: isRecapPermalink
+            ? yearInReviewMaxPlaybackDuration
+            : AppConstants.maxFeedPlaybackDuration,
         initialVideoKey: switch (source) {
           SingleVideoViewSource(:final video) => video.feedDedupKey,
           _ => null,
         },
         onBack: screen.onBack,
+        bottomBarBuilder: screen.bottomBarBuilder,
+        replaceInPlaceOnAdvance: screen.replaceInPlaceOnAdvance,
+        autoAdvance: screen.autoAdvance,
+        startPaused: screen.startPaused,
       ),
     );
     // Not around the classics page above, whose own feed lands here.
@@ -608,8 +686,13 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.fromMessage = false,
     this.initialVideoKey,
     this.loadMoreOnEndSwipe = false,
+    this.maxPlaybackDuration = AppConstants.maxFeedPlaybackDuration,
     this.onBack,
     this.isAddYoursSeries = false,
+    this.bottomBarBuilder,
+    this.replaceInPlaceOnAdvance = false,
+    this.autoAdvance = false,
+    this.startPaused = false,
     super.key,
   });
 
@@ -622,7 +705,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// Traffic source for view event analytics.
   final ViewTrafficSource trafficSource;
 
-  /// Additional context for the traffic source (e.g., hashtag name).
+  /// Additional context for the traffic source (e.g., a featured tab id).
   final String? sourceDetail;
 
   /// See [PooledFullscreenVideoFeedScreen.isAddYoursSeries].
@@ -658,9 +741,24 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// [initialVideoKey], every other video is attributed to For You.
   final bool loadMoreOnEndSwipe;
 
+  /// Native clip end for each video; null plays the whole file.
+  final Duration? maxPlaybackDuration;
+
   /// Overrides the app-bar back action when the feed is embedded as a parent
   /// screen's video mode (see [PooledFullscreenVideoFeedScreen.onBack]).
   final VoidCallback? onBack;
+
+  /// See [PooledFullscreenVideoFeedScreen.bottomBarBuilder].
+  final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
+
+  /// See [PooledFullscreenVideoFeedScreen.replaceInPlaceOnAdvance].
+  final bool replaceInPlaceOnAdvance;
+
+  /// See [PooledFullscreenVideoFeedScreen.autoAdvance].
+  final bool autoAdvance;
+
+  /// See [PooledFullscreenVideoFeedScreen.startPaused].
+  final bool startPaused;
 
   @override
   ConsumerState<FullscreenFeedContent> createState() =>
@@ -695,7 +793,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   /// Feed-scoped Auto playback state; exposed to descendants via
   /// `BlocProvider.value` in [build].
-  final FeedAutoAdvanceCubit _autoAdvanceCubit = FeedAutoAdvanceCubit();
+  late final FeedAutoAdvanceCubit _autoAdvanceCubit = FeedAutoAdvanceCubit(
+    enabled: widget.autoAdvance,
+  );
+
+  late final _playbackBudget = FeedPlaybackBudget(
+    startPaused: widget.startPaused,
+  );
 
   /// Feed-scoped immersive (hold-to-peek and pinch-to-pin) state. Owned here
   /// so it sits above both [FeedVideos] — which raises it on a long press or a
@@ -732,13 +836,25 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  void _animateToPage(int index) {
-    // New native player path.
+  void _moveToPage(int index) {
     final feedVideosState = _feedVideosKey.currentState;
     if (feedVideosState != null) {
+      if (widget.replaceInPlaceOnAdvance) {
+        feedVideosState.jumpToPage(index);
+        return;
+      }
       unawaited(feedVideosState.animateToPage(index));
       return;
     }
+  }
+
+  /// A move asked for from the bar under the video, such as an episode
+  /// tapped in a series' strip. The viewer made it, so it counts as an
+  /// interaction: a player paused for inactivity plays the video it lands on,
+  /// and Auto goes on from there like after a swipe.
+  void _jumpFromBottomBar(int index) {
+    _resumeAutoAdvanceAfterSwipe();
+    unawaited(_feedVideosKey.currentState?.advanceFromUserAction(index));
   }
 
   FeedAutoAdvanceSnapshot _autoAdvanceSnapshot(FullscreenFeedState state) {
@@ -750,28 +866,55 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     );
   }
 
-  /// Dispatch a [FullscreenFeedVideoUnavailable] event for the active video
-  /// when the cubit reports [PlaybackStatus.notFound]. Replaces the prior
-  /// per-item post-frame callback that violated the "no business logic in
-  /// widgets" rule.
-  void _dispatchVideoUnavailableIfActive(VideoPlaybackStatusState state) {
+  /// Video IDs for which [FullscreenFeedVideoUnavailable] has already been
+  /// dispatched during their current broken streak, so repeated status updates
+  /// or rejected confirmations do not issue redundant HEAD probes.
+  final Set<String> _dispatchedUnavailableIds = {};
+
+  bool _isUnavailableProbeCandidate(PlaybackStatus status) =>
+      status == PlaybackStatus.notFound || status == PlaybackStatus.generic;
+
+  /// Dispatch [FullscreenFeedVideoUnavailable] for any video in the active +
+  /// preload window (`currentIndex .. currentIndex + 2`) whose playback status
+  /// became [PlaybackStatus.notFound] or [PlaybackStatus.generic].
+  ///
+  /// Inspecting preloaded upcoming items lets confirmed-unavailable videos be
+  /// spliced out before the viewer swipes onto them, using only the player
+  /// preload that already ran (no extra upfront requests). Including `generic`
+  /// catches platform-stripped 404s (e.g. Android `TYPE_SOURCE`) while
+  /// `DeadMediaFeedGuard` keeps transient failures untouched.
+  void _dispatchVideoUnavailableInWindow(VideoPlaybackStatusState state) {
+    // Clear any previously dispatched IDs that have since healed (or moved to
+    // a non-probe status) even when outside the current + 2 window so a later
+    // distinct failure is not suppressed by a stale rejected streak.
+    _dispatchedUnavailableIds.removeWhere(
+      (videoId) => !_isUnavailableProbeCandidate(state.statusFor(videoId)),
+    );
+
     final bloc = context.read<FullscreenFeedBloc>();
-    final activeVideo = bloc.state.currentVideo;
-    if (activeVideo == null) return;
-    if (state.statusFor(activeVideo.id) != PlaybackStatus.notFound) return;
-    if (bloc.state.removedVideoIds.contains(activeVideo.id)) return;
-    bloc.add(FullscreenFeedVideoUnavailable(activeVideo.id));
+    final videos = bloc.state.videos;
+    if (videos.isEmpty) return;
+
+    final start = bloc.state.currentIndex.clamp(0, videos.length - 1);
+    final end = (start + 2).clamp(0, videos.length - 1);
+    for (var i = start; i <= end; i++) {
+      final video = videos[i];
+      if (!_isUnavailableProbeCandidate(state.statusFor(video.id))) continue;
+      if (bloc.state.removedVideoIds.contains(video.id)) continue;
+      if (!_dispatchedUnavailableIds.add(video.id)) continue;
+      bloc.add(FullscreenFeedVideoUnavailable(video.id));
+    }
   }
 
   /// React to a pending skip target emitted by the BLoC after a confirmed
-  /// 404. Animates the active feed (pooled on native, page controller on
-  /// web) and acknowledges the signal so the BLoC clears it.
+  /// 404. Moves the active feed to the target and acknowledges the signal so
+  /// the BLoC clears it.
   Future<void> _handlePendingSkip(int nextIndex) async {
     try {
-      _animateToPage(nextIndex);
+      _moveToPage(nextIndex);
     } on Exception catch (error, stackTrace) {
       Log.error(
-        'FullscreenFeedContent: animateToPage failed during skip',
+        'FullscreenFeedContent: moveToPage failed during skip',
         name: 'FullscreenFeedContent',
         category: LogCategory.video,
         error: error,
@@ -785,10 +928,14 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   }
 
   void _continuePendingAutoAdvance(FullscreenFeedState state) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _autoAdvanceCubit.clearPendingPaginationAdvance();
+      return;
+    }
     continueFeedAutoAdvanceAfterPagination(
       cubit: _autoAdvanceCubit,
       snapshot: _autoAdvanceSnapshot(state),
-      animateToPage: _animateToPage,
+      animateToPage: _moveToPage,
     );
   }
 
@@ -884,7 +1031,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     final videos = bloc.state.videos;
     for (var i = 0; i < videos.length; i++) {
       if (videos[i].id == videoId) {
-        _animateToPage(i);
+        _moveToPage(i);
         return;
       }
     }
@@ -932,6 +1079,24 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
       }
     });
 
+    // When the per-identity dead-media guard finishes initializing (or is
+    // replaced on account switch), any failure dispatched while the guard was
+    // still null returned FeedUnavailability.none without running a real check.
+    // Attach the resolved guard eagerly so listener ordering cannot race,
+    // clear the pre-guard dedupe set, and re-scan the active + preload window
+    // once so still-failed videos get their confirmation.
+    ref.listen(deadMediaFeedGuardProvider, (previous, next) {
+      final previousGuard = previous?.asData?.value;
+      final nextGuard = next.asData?.value;
+      if (nextGuard != null && !identical(previousGuard, nextGuard)) {
+        ref.read(feedUnavailabilityGateProvider).attachGuard(nextGuard);
+        _dispatchedUnavailableIds.clear();
+        _dispatchVideoUnavailableInWindow(
+          context.read<VideoPlaybackStatusCubit>().state,
+        );
+      }
+    });
+
     // Owned at the screen level so the inline comment composer bar at the
     // bottom of the Scaffold has a single cubit shared across page swipes —
     // re-creating it per-item would lose any in-flight publish during a
@@ -959,6 +1124,15 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
         ],
         child: MultiBlocListener(
           listeners: [
+            // Reactions hold the viewer on each video, so turning them on
+            // turns Auto off.
+            if (context.read<FeedReactionsCubit?>() case final reactionsCubit?)
+              BlocListener<FeedReactionsCubit, bool>(
+                bloc: reactionsCubit,
+                listenWhen: (previous, current) => !previous && current,
+                listener: (_, _) =>
+                    _autoAdvanceCubit.setEnabled(enabled: false),
+              ),
             BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
               listenWhen: (previous, current) =>
                   previous.currentVideo?.feedDedupKey !=
@@ -994,15 +1168,26 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                   );
                 },
               ),
-            // Dispatch FullscreenFeedVideoUnavailable when the active video's
-            // playback status becomes notFound. The BLoC owns the confirm,
-            // removal, and dedupe logic — this listener is the screen-level
-            // bridge that replaces the per-item post-frame callback.
+            // Dispatch FullscreenFeedVideoUnavailable when an active or
+            // preloaded video's playback status becomes notFound or generic.
+            // The BLoC owns the confirm, removal, and dedupe logic — this
+            // listener is the screen-level bridge that replaces the per-item
+            // post-frame callback.
             BlocListener<VideoPlaybackStatusCubit, VideoPlaybackStatusState>(
               listener: (context, state) =>
-                  _dispatchVideoUnavailableIfActive(state),
+                  _dispatchVideoUnavailableInWindow(state),
             ),
-            // Animate the feed when the BLoC signals a pending skip after a
+            // Re-scan the preload window when the active index moves so any
+            // video that failed just outside the prior window is checked as
+            // soon as it enters range.
+            BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
+              listenWhen: (prev, curr) =>
+                  prev.currentIndex != curr.currentIndex,
+              listener: (context, _) => _dispatchVideoUnavailableInWindow(
+                context.read<VideoPlaybackStatusCubit>().state,
+              ),
+            ),
+            // Move the feed when the BLoC signals a pending skip after a
             // confirmed 404 removal.
             BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
               listenWhen: (prev, curr) =>
@@ -1155,8 +1340,12 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                   (widget.initialVideoKey == null ||
                       widget.initialVideoKey ==
                           state.currentVideo?.feedDedupKey);
+              final bottomBarBuilder = widget.bottomBarBuilder;
+              final showBottomBar =
+                  bottomBarBuilder != null && state.currentVideo != null;
               final showCommentBar =
                   !isSharedDmVideo &&
+                  bottomBarBuilder == null &&
                   currentUserPubkey != null &&
                   state.currentVideo != null;
 
@@ -1197,6 +1386,9 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                 customActions: [
                   FeedSettingsMenu(
                     video: state.currentVideo,
+                    allowAutoAdvanceWithReducedMotion:
+                        widget.replaceInPlaceOnAdvance,
+                    onOpenChanged: _autoAdvanceCubit.setSettingsMenuOpen,
                     onInteraction: () => _feedVideosKey.currentState
                         ?.recordPlaybackInteraction(),
                   ),
@@ -1288,14 +1480,20 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                       onTuned: _onTuned,
                                       child: VideoTapShield(
                                         child: _MaybeRoundFeedBottom(
-                                          roundCorners: showCommentBar,
+                                          roundCorners:
+                                              showCommentBar || showBottomBar,
                                           child: NotificationListener<ScrollNotification>(
                                             onNotification: _onEndSwipe,
-                                            child: MediaQuery.removePadding(
-                                              context: context,
-                                              removeBottom: true,
+                                            child: _ReelBottomInset(
+                                              commentBarBelow: showCommentBar,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
+                                                playbackBudget:
+                                                    widget.startPaused
+                                                    ? _playbackBudget
+                                                    : null,
+                                                maxPlaybackDuration:
+                                                    widget.maxPlaybackDuration,
                                                 isActive:
                                                     feedExposed &&
                                                     !_ownComposerFocused,
@@ -1333,6 +1531,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                                     widget.sourceDetail,
                                                 isAddYoursSeries:
                                                     widget.isAddYoursSeries,
+                                                replaceInPlaceOnAdvance: widget
+                                                    .replaceInPlaceOnAdvance,
+                                                // FullscreenFeedBloc owns
+                                                // unavailability confirmation,
+                                                // pruning, and skip navigation
+                                                // for this surface.
+                                                confirmUnavailableMedia: false,
                                                 onActiveVideoChanged: (video, index) {
                                                   ref
                                                       .read(
@@ -1380,16 +1585,28 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                   ],
                                 ),
                               ),
+                              if (showBottomBar)
+                                bottomBarBuilder(
+                                  context,
+                                  FullscreenFeedBottomBarState(
+                                    videos: state.videos,
+                                    currentIndex: state.currentIndex,
+                                    jumpTo: _jumpFromBottomBar,
+                                  ),
+                                ),
                               if (showCommentBar)
-                                InlineCommentComposerBar(
-                                  onFocusChanged: (focused) {
-                                    if (mounted &&
-                                        focused != _inlineComposerFocused) {
-                                      setState(
-                                        () => _inlineComposerFocused = focused,
-                                      );
-                                    }
-                                  },
+                                HiddenBesideCommentsPanel(
+                                  child: InlineCommentComposerBar(
+                                    onFocusChanged: (focused) {
+                                      if (mounted &&
+                                          focused != _inlineComposerFocused) {
+                                        setState(
+                                          () =>
+                                              _inlineComposerFocused = focused,
+                                        );
+                                      }
+                                    },
+                                  ),
                                 ),
                               if (showDmReplyBar)
                                 ReelReplyBridge(
@@ -1476,8 +1693,9 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 }
 
 /// Wraps the fullscreen video feed in a [NavRoundedShell] when the
-/// inline comment composer bar is on screen, so the bottom of the
-/// video carries the same rounded-corner treatment as the home feed.
+/// inline comment composer bar, or a bar given in its place, is on screen,
+/// so the bottom of the video carries the same rounded-corner treatment as
+/// the home feed.
 /// Without the bar there's nothing to seam into, so the shell is
 /// skipped and the feed renders edge-to-edge.
 class _MaybeRoundFeedBottom extends StatelessWidget {
@@ -1504,6 +1722,44 @@ class _MaybeRoundFeedBottom extends StatelessWidget {
     // continuously into the bar.
     return NavRoundedShell(
       innerColor: context.vineColors.surfaceContainerHigh,
+      child: child,
+    );
+  }
+}
+
+/// Takes the home indicator's inset off the reel, whose bottom bar keeps
+/// clear of it.
+///
+/// The reel gets the inset back beside the comments panel, as far as it has
+/// slid in: the comment bar folds away there, and the reel reaches the
+/// window's bottom edge.
+class _ReelBottomInset extends StatelessWidget {
+  const _ReelBottomInset({required this.commentBarBelow, required this.child});
+
+  final bool commentBarBelow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final slide = CommentsPanelScope.slideOf(context);
+    final media = MediaQuery.of(context);
+    final removed = media.removePadding(removeBottom: true);
+    return AnimatedBuilder(
+      animation: slide,
+      builder: (context, child) {
+        final kept = commentBarBelow ? slide.value : 0.0;
+        return MediaQuery(
+          data: removed.copyWith(
+            padding: EdgeInsets.lerp(removed.padding, media.padding, kept),
+            viewPadding: EdgeInsets.lerp(
+              removed.viewPadding,
+              media.viewPadding,
+              kept,
+            ),
+          ),
+          child: child!,
+        );
+      },
       child: child,
     );
   }

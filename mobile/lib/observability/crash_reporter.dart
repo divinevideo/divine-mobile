@@ -24,6 +24,16 @@ abstract interface class CrashReporter {
   Future<void> recordError(Object error, StackTrace? stack, {String? reason});
 }
 
+/// A crash reporter that can deduplicate once the backend accepts a key.
+abstract interface class DeduplicatingCrashReporter implements CrashReporter {
+  /// Submits [value] when [comparisonValue] differs from the accepted value.
+  Future<void> setCustomKeyIfChanged(
+    String key,
+    Object value, {
+    required Object comparisonValue,
+  });
+}
+
 /// A [CrashReporter] that discards everything.
 ///
 /// The default for static utility classes that cannot take a

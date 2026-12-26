@@ -1633,7 +1633,7 @@ void main() {
           downloader.downloads.single.completeWith(cachedFile);
           await op.file;
 
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await cacheManager.waitForPendingAliasWrites();
           expect(File('${cacheDir.path}/aliases.json').existsSync(), isTrue);
 
           if (cacheDir.existsSync()) cacheDir.deleteSync(recursive: true);

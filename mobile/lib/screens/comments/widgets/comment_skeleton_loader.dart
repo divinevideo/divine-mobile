@@ -9,7 +9,11 @@ import 'package:skeletonizer/skeletonizer.dart';
 /// Skeleton loader for comments loading state
 /// Shows multiple placeholder items with shimmer (gradient sweep) animation
 class CommentsSkeletonLoader extends StatelessWidget {
-  const CommentsSkeletonLoader({super.key});
+  const CommentsSkeletonLoader({this.scrollController, super.key});
+
+  /// The sheet's scroll controller. Without a scroll view on it the sheet
+  /// cannot be dragged, nor grow when the composer takes focus.
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +23,7 @@ class CommentsSkeletonLoader extends StatelessWidget {
       child: Skeletonizer(
         effect: vineSkeletonEffectOf(context),
         child: ListView.builder(
+          controller: scrollController,
           padding: EdgeInsets.zero,
           itemCount: 6,
           itemBuilder: (context, index) => const _CommentSkeletonItem(),

@@ -1,4 +1,4 @@
-// ABOUTME: In-process WebSocket relay stand-in for nostr_sdk NIP-46 tests.
+// ABOUTME: In-process WebSocket relay stand-in for nostr_sdk socket tests.
 // ABOUTME: Counts sockets opened and closed so leaks are directly observable.
 
 import 'dart:async';
@@ -132,6 +132,7 @@ class TestRelayServer {
   /// dial a socket nothing is left holding.
   int get openConnectionCount => connectionCount - closedConnectionCount;
 
+  /// Binds a loopback server. Set [rejectUpgrades] to refuse handshakes.
   static Future<TestRelayServer> start({int? port}) async {
     final server = await HttpServer.bind(
       InternetAddress.loopbackIPv4,

@@ -7,8 +7,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -34,6 +36,7 @@ class ContentFilterService extends ChangeNotifier {
     _captureEffectivePreferences();
     _accountSubscription = _accountPreferences?.changes.listen(
       (_) => _reloadAccountPreferences(),
+      onDone: _reloadAccountPreferences,
     );
   }
 
@@ -43,24 +46,47 @@ class ContentFilterService extends ChangeNotifier {
   ContentFilterPreference _lastAccountAdultPreference =
       ContentFilterPreference.hide;
   late Map<ContentLabel, ContentFilterPreference> _lastEffectivePreferences;
+  late bool _lastProtectedMinor;
+  late bool _lastAdultVerified;
+  late bool _lastMatureVerified;
   Future<void>? _pendingRevocation;
 
   void _captureEffectivePreferences() {
     if (_disposed) return;
     _lastEffectivePreferences = allPreferences;
+    _lastProtectedMinor = ageVerificationService.isProtectedMinor;
+    _lastAdultVerified = ageVerificationService.isAdultContentVerified;
+    _lastMatureVerified = ageVerificationService.isMatureContentVerified;
     _lastAccountAdultPreference = adultPlaybackPreference;
   }
 
   void _reloadAccountPreferences() => unawaited(_refreshEffectivePreferences());
 
+  /// Re-evaluates the filters after the account's protected-minor status
+  /// changed, which no preference change announces.
+  void refreshAccountStatus() => unawaited(_refreshEffectivePreferences());
+
   Future<void> _refreshEffectivePreferences() {
     if (_disposed) return _pendingRevocation ?? Future<void>.value();
+    _publishPreferenceReadiness();
     final current = allPreferences;
-    if (mapEquals(current, _lastEffectivePreferences)) {
+    // Neither needs a category preference to change:
+    // [getCreatorSelfLabelPreference] depends on the first, and the second
+    // decides whether a category that stays hidden is locked.
+    final protectedMinor = ageVerificationService.isProtectedMinor;
+    final adultVerified = ageVerificationService.isAdultContentVerified;
+    final matureVerified = ageVerificationService.isMatureContentVerified;
+    if (protectedMinor == _lastProtectedMinor &&
+        adultVerified == _lastAdultVerified &&
+        matureVerified == _lastMatureVerified &&
+        mapEquals(current, _lastEffectivePreferences)) {
       return _pendingRevocation ?? Future<void>.value();
     }
     final previous = _lastAccountAdultPreference;
     _lastEffectivePreferences = current;
+    _lastProtectedMinor = protectedMinor;
+    _lastAdultVerified = adultVerified;
+    _lastMatureVerified = matureVerified;
     _lastAccountAdultPreference = adultPlaybackPreference;
     // Both the stream and a local setter can observe the same durable write.
     // Reconcile once, including the awaited adult-media revocation callback.
@@ -90,40 +116,44 @@ class ContentFilterService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_accountSubscription?.cancel());
+    unawaited(_preferenceReadiness.close());
     super.dispose();
   }
 
   /// Public so `UserDataCleanupService` can clear it by reference.
   /// A copied literal cannot detect that this key was renamed (#8314).
-  static const String filterPrefsStorageKey = 'content_filter_prefs';
+  static const String filterPrefsStorageKey =
+      LegacyContentFilterPreferences.storageKey;
 
   /// One-shot migration flag for [filterPrefsStorageKey].
   ///
   /// Must be cleared *with* the preferences it guards. Clearing the
   /// preferences alone leaves this set, the migration never re-runs, and
   /// the next account gets an empty map instead of the defaults.
-  static const String filterMigratedStorageKey = 'content_filter_migrated';
+  static const String filterMigratedStorageKey =
+      LegacyContentFilterPreferences.migrationStorageKey;
 
   /// Legacy adult-content preference migrated into [filterPrefsStorageKey].
   ///
   /// This must be cleared with the migration flag at an account boundary so
   /// one account cannot seed the next account's filter defaults.
   static const String legacyAdultContentPreferenceStorageKey =
-      'adult_content_preference';
+      LegacyContentFilterPreferences.adultPreferenceStorageKey;
 
   final AgeVerificationService ageVerificationService;
   final Future<void> Function()? _onAdultMediaAccessRevoked;
 
   final Map<ContentLabel, ContentFilterPreference> _preferences = {};
   bool _initialized = false;
+  bool _preferencesLoaded = false;
+  bool _reloading = false;
+  bool _publishedReadiness = false;
+  final _preferenceReadiness = StreamController<bool>.broadcast(sync: true);
   Future<void>? _initializeFuture;
 
   /// Categories considered "adult content" — locked to hide unless 18+ verified.
-  static const Set<ContentLabel> adultCategories = {
-    ContentLabel.nudity,
-    ContentLabel.sexual,
-    ContentLabel.porn,
-  };
+  static const Set<ContentLabel> adultCategories =
+      LegacyContentFilterPreferences.adultCategories;
 
   /// Adult categories the user can actually opt into for generic protected
   /// media playback. [ContentLabel.porn] stays in [adultCategories] so label
@@ -170,13 +200,33 @@ class ContentFilterService extends ChangeNotifier {
   /// Whether the service has been initialized.
   bool get isInitialized => _initialized;
 
+  /// Defaults after a failed read are not proof of the viewer's saved policy.
+  bool get hasLoadedPreferences =>
+      !_disposed &&
+      !_reloading &&
+      _initialized &&
+      (_accountPreferences?.isBound == true
+          ? _accountPreferences!.hasLoadedPreferences
+          : _preferencesLoaded);
+
+  /// Preview readiness is separate from effective-preference notifications.
+  Stream<bool> get preferenceReadinessChanges => _preferenceReadiness.stream;
+
+  void _publishPreferenceReadiness() {
+    if (_disposed) return;
+    final ready = hasLoadedPreferences;
+    if (ready == _publishedReadiness) return;
+    _publishedReadiness = ready;
+    _preferenceReadiness.add(ready);
+  }
+
   /// Completes when persisted content-filter preferences have loaded.
   Future<void> get initialized => _initializeFuture ??= _initialize();
 
   /// Load preferences from SharedPreferences.
   Future<void> initialize() => initialized;
 
-  /// Reloads the stored preferences, notifying only when they changed.
+  /// Reloads stored preferences, publishing loss and recovery of readiness.
   ///
   /// The account-boundary sweep clears the stored preferences and calls this,
   /// so every holder of this instance sees the incoming account's filters.
@@ -185,15 +235,27 @@ class ContentFilterService extends ChangeNotifier {
 
     // Cleanup may already have removed the unbound projection. Keep the last
     // observed effective snapshot until the reloaded values are reconciled.
+    _reloading = true;
     _preferences.clear();
     _initialized = false;
-    _initializeFuture = _initialize(captureEffectivePreferences: false);
-    await initialized;
-    await _refreshEffectivePreferences();
+    _preferencesLoaded = false;
+    _publishPreferenceReadiness();
+    try {
+      _initializeFuture = _initialize(captureEffectivePreferences: false);
+      await initialized;
+      await _refreshEffectivePreferences();
+    } catch (_) {
+      _preferencesLoaded = false;
+      rethrow;
+    } finally {
+      _reloading = false;
+      _publishPreferenceReadiness();
+    }
   }
 
   Future<void> _initialize({bool captureEffectivePreferences = true}) async {
     if (_initialized) return;
+    _preferencesLoaded = false;
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -202,28 +264,27 @@ class ContentFilterService extends ChangeNotifier {
       await _migrateFromOldPreferences(prefs);
 
       // Load saved preferences
-      final json = prefs.getString(filterPrefsStorageKey);
-      if (json != null) {
-        final map = jsonDecode(json) as Map<String, dynamic>;
-        for (final entry in map.entries) {
-          final label = ContentLabel.fromValue(entry.key);
-          final pref = _preferenceFromString(entry.value as String);
-          if (label != null && pref != null) {
-            _preferences[label] = pref;
-          }
-        }
-      }
+      final policy = LegacyContentFilterPreferences.decode(
+        prefs.get(filterPrefsStorageKey),
+      );
+      // An unreadable entry must not discard the valid saved entries after it,
+      // but it does mean the saved policy is not fully known.
+      final sawInvalidPreference = !policy.isReadable;
+      _preferences.addAll(policy.choices);
 
       // Fill in defaults for any missing categories
       for (final label in ContentLabel.values) {
         if (label == ContentLabel.other) continue;
         _preferences.putIfAbsent(label, () => _defaultFor(label));
       }
-      if (_enforceAlwaysFilteredCategories()) {
+      // Saving over an unreadable entry would let the next load read the
+      // filled-in defaults as the user's saved policy.
+      if (_enforceAlwaysFilteredCategories() && !sawInvalidPreference) {
         await _save();
       }
 
       _initialized = true;
+      _preferencesLoaded = !sawInvalidPreference;
 
       Log.debug(
         'Content filter preferences loaded: ${_preferences.length} categories',
@@ -245,7 +306,25 @@ class ContentFilterService extends ChangeNotifier {
       _initialized = true;
     }
     if (captureEffectivePreferences) _captureEffectivePreferences();
+    _publishPreferenceReadiness();
   }
+
+  /// Whether the viewer has confirmed the age [label] needs.
+  bool isAgeGateCleared(ContentLabel label) =>
+      ageGateCleared(label, ageVerificationService);
+
+  /// Whether [ageVerification] confirms the age [label] needs.
+  ///
+  /// Adult categories need [AgeVerificationService.isAdultContentVerified];
+  /// the other age-restricted categories need
+  /// [AgeVerificationService.isMatureContentVerified], which Apple storefronts
+  /// can confirm in-app.
+  static bool ageGateCleared(
+    ContentLabel label,
+    AgeVerificationService ageVerification,
+  ) => adultCategories.contains(label)
+      ? ageVerification.isAdultContentVerified
+      : ageVerification.isMatureContentVerified;
 
   /// Get the preference for a specific content label.
   ContentFilterPreference getPreference(ContentLabel label) {
@@ -254,8 +333,7 @@ class ContentFilterService extends ChangeNotifier {
     }
     // Enforce the #5303 age gate for both creator self-labels and moderation
     // labels.
-    if (ageRestrictedCategories.contains(label) &&
-        !ageVerificationService.isAdultContentVerified) {
+    if (ageRestrictedCategories.contains(label) && !isAgeGateCleared(label)) {
       return ContentFilterPreference.hide;
     }
     if (_accountPreferences != null) {
@@ -286,7 +364,7 @@ class ContentFilterService extends ChangeNotifier {
       if (ageVerificationService.isProtectedMinor) {
         return ContentFilterPreference.hide;
       }
-      if (ageVerificationService.isAdultContentVerified) return preference;
+      if (isAgeGateCleared(label)) return preference;
       if (_adultOptInCategories.contains(label)) {
         return ContentFilterPreference.hide;
       }
@@ -322,9 +400,20 @@ class ContentFilterService extends ChangeNotifier {
       return;
     }
 
+    // Apple Guideline 1.2: adult/NSFW preferences cannot be enabled or disabled
+    // in-app on Apple storefronts; they are synced from divine.video.
+    if (usesWebOnlyNsfwControls && adultCategories.contains(label)) {
+      Log.warning(
+        'Cannot change adult category $label in-app on this storefront',
+        name: 'ContentFilterService',
+        category: LogCategory.system,
+      );
+      return;
+    }
+
     // Enforce age gate for restricted categories.
     if (ageRestrictedCategories.contains(label) &&
-        !ageVerificationService.isAdultContentVerified &&
+        !isAgeGateCleared(label) &&
         preference != ContentFilterPreference.hide) {
       Log.warning(
         'Cannot set age-restricted category $label to $preference without age '
@@ -358,10 +447,15 @@ class ContentFilterService extends ChangeNotifier {
   /// Returns the most restrictive match:
   /// hide > warn > show
   ///
-  /// Returns [ContentFilterPreference.show] if no labels match.
+  /// Labels that all name no category count as nudity
+  /// ([ContentLabel.namesNoCategory]), as in the feeds. Returns
+  /// [ContentFilterPreference.show] when no labels are given.
   ContentFilterPreference getPreferenceForLabels(List<String> labelValues) {
-    var mostRestrictive = ContentFilterPreference.show;
+    if (ContentLabel.namesNoCategory(labelValues)) {
+      return getPreference(ContentLabel.nudity);
+    }
 
+    var mostRestrictive = ContentFilterPreference.show;
     for (final value in labelValues) {
       final label = ContentLabel.fromValue(value);
       if (label == null) continue;
@@ -406,18 +500,22 @@ class ContentFilterService extends ChangeNotifier {
     return ContentFilterPreference.warn;
   }
 
-  /// Reset all adult categories to hide.
+  /// Reset all age-restricted categories to hide.
   ///
-  /// Called when the user un-checks age verification.
+  /// Called when the user un-checks age verification. Apple storefronts leave
+  /// the adult categories alone: those are set on divine.video only.
   Future<void> lockAdultCategories() async {
+    final labels = usesWebOnlyNsfwControls
+        ? ageRestrictedCategories.difference(adultCategories)
+        : ageRestrictedCategories;
     final write = _accountPreferences?.captureWrite();
     if (write != null) {
       await write.writeValues({
-        for (final label in ageRestrictedCategories)
+        for (final label in labels)
           'content_filter/${label.value}': ContentFilterPreference.hide.name,
       });
     } else {
-      for (final label in ageRestrictedCategories) {
+      for (final label in labels) {
         _preferences[label] = ContentFilterPreference.hide;
       }
       await _save();
@@ -441,7 +539,9 @@ class ContentFilterService extends ChangeNotifier {
   /// never overwrites a deliberate preference.
   Future<void> unlockAdultCategories() async {
     final write = _accountPreferences?.captureWrite();
-    if (write != null && !ageVerificationService.isAdultContentVerified) return;
+    if (write != null && !ageVerificationService.isMatureContentVerified) {
+      return;
+    }
     final promoted = <ContentLabel>{};
     for (final label in ageRestrictedCategories) {
       if (alwaysFilteredCategories.contains(label)) continue;
@@ -478,42 +578,23 @@ class ContentFilterService extends ChangeNotifier {
     final oldPreferenceIndex = prefs.getInt(
       legacyAdultContentPreferenceStorageKey,
     );
-    final newPref = switch (oldPreferenceIndex) {
-      0 => ContentFilterPreference.show,
-      1 => ContentFilterPreference.warn,
-      2 => ContentFilterPreference.hide,
-      _ => null,
-    };
+    final newPref = LegacyContentFilterPreferences.adultPreference(
+      oldPreferenceIndex,
+    );
 
     if (newPref != null) {
-      final persistedPreferences = <String, String>{};
-      final savedPreferencesJson = prefs.getString(filterPrefsStorageKey);
-      if (savedPreferencesJson != null) {
-        try {
-          final savedPreferences =
-              jsonDecode(savedPreferencesJson) as Map<String, dynamic>;
-          for (final entry in savedPreferences.entries) {
-            final value = entry.value;
-            if (ContentLabel.fromValue(entry.key) != null &&
-                value is String &&
-                _preferenceFromString(value) != null) {
-              persistedPreferences[entry.key] = value;
-            }
-          }
-        } catch (e) {
-          Log.warning(
-            'Ignoring invalid content filter preferences during migration: $e',
-            name: 'ContentFilterService',
-            category: LogCategory.system,
-          );
-        }
-      }
+      final policy = LegacyContentFilterPreferences.decode(
+        prefs.get(filterPrefsStorageKey),
+      );
+      // Account binding must see the same unreadable source as initialization.
+      if (!policy.isReadable) return;
+      final migrated = policy.withAdultPreference(newPref);
+      final persistedPreferences = {
+        for (final entry in migrated.choices.entries)
+          entry.key.value: entry.value.name,
+      };
 
-      // Apply to all adult categories
-      for (final label in adultCategories) {
-        _preferences[label] = newPref;
-        persistedPreferences.putIfAbsent(label.value, () => newPref.name);
-      }
+      _preferences.addAll(migrated.choices);
 
       await prefs.setString(
         filterPrefsStorageKey,
@@ -592,9 +673,6 @@ class ContentFilterService extends ChangeNotifier {
 
   /// Parse a preference from its string name.
   static ContentFilterPreference? _preferenceFromString(String value) {
-    for (final pref in ContentFilterPreference.values) {
-      if (pref.name == value) return pref;
-    }
-    return null;
+    return LegacyContentFilterPreferences.preference(value);
   }
 }

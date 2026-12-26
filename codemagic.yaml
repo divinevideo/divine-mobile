@@ -6,9 +6,11 @@
 # 2 - Setup iOS publishing:
 #   2.1 - https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/#:~:text=Creating%20the%20App%20Store%20Connect%20API%20key
 #   2.2 - Every iOS app-extension target and the Watch app need their own App
-#         Store provisioning profile in Codemagic Code signing identities. Add
-#         each bundle ID to IOS_EXTENSION_BUNDLE_IDS together with its profile;
-#         the signing check fails while a shipping target is missing.
+#         Store provisioning profile. Add each bundle ID to
+#         IOS_EXTENSION_BUNDLE_IDS; `setup_ios_app_store_signing.sh` fetches or
+#         creates active profiles via the App Store Connect API using
+#         CERTIFICATE_PRIVATE_KEY from "macos_signing_credentials", and the
+#         signing check fails while a shipping target is missing.
 # 3 - Setup Android publishing:
 #   3.1 - Code signing: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/#:~:text=Generating%20a%20keystore
 #   3.2 - Connect to Google Play: https://docs.codemagic.io/yaml-publishing/google-play/
@@ -63,9 +65,12 @@
 #   - Public GitHub publishing retains github_credentials; candidate-tag credentials never enter a native build.
 # 13 - Create app-level environment variable group "macos_signing_credentials" with:
 #   - CERTIFICATE_PRIVATE_KEY (mark as secure) — persistent 2048-bit RSA private key in PEM format
-#     matching the team's Mac App Distribution and Mac Installer Distribution certificates.
-#   - Imported only by `macos-build` and `macos-scheduled-build`. Create this group in Codemagic UI before merging a YAML
-#     change that references it, or Codemagic rejects every workflow in this file.
+#     matching the team's unified Apple Distribution and Mac Installer Distribution certificates.
+#   - Imported by `macos-build`, `macos-scheduled-build`, `ios-build`, `ios-scheduled-build`, and
+#     `ios-patch` so Apple App Store certificates and provisioning profiles are fetched/renewed
+#     automatically via the App Store Connect API instead of static Codemagic UI uploads.
+#     Create this group in Codemagic UI before merging a YAML change that references it, or
+#     Codemagic rejects every workflow in this file.
 #
 # Public people-list discovery exclusions come from the GitHub repository
 # variable DIVINE_PUBLIC_PEOPLE_LIST_EXCLUDED_D_TAGS (JSON array). Native store
@@ -86,9 +91,14 @@ definitions:
     emails: &emails
       - TODO
   scripts:
-    - &setup_code_signing_xcode
-      name: Set up code signing settings on Xcode project
-      script: xcode-project use-profiles
+    - &setup_ios_app_store_signing
+      name: Set up iOS App Store code signing
+      script: |
+        if [ -f scripts/setup_ios_app_store_signing.sh ]; then
+          bash scripts/setup_ios_app_store_signing.sh
+        else
+          bash build/shorebird/setup_ios_app_store_signing.sh
+        fi
     - &check_ios_extension_signing_contract
       name: Check iOS extension signing contract
       script: ./scripts/check_ios_extension_signing_contract.sh
@@ -144,6 +154,9 @@ definitions:
     - &flutter_pub_get
       name: Get Flutter dependencies
       script: flutter pub get
+    - &patch_flutter_pub_get
+      name: Get Flutter dependencies
+      script: flutter pub get --enforce-lockfile
     - &pod_install
       name: Run pod install
       script: cd ios && pod install
@@ -165,6 +178,13 @@ definitions:
           exit 1
         fi
         SHOREBIRD_FLUTTER="$HOME/.shorebird/bin/cache/flutter/$FLUTTER_REVISION/bin/flutter"
+        # Shorebird 1.6.138 installs its Flutter on the first CLI call. 1.6.159
+        # waits until a command needs it, so on a clean machine it is still
+        # missing here. 1.6.138, still used for patches, has no
+        # `flutter precache`, so only call it when the checkout is absent.
+        if [ ! -x "$SHOREBIRD_FLUTTER" ]; then
+          shorebird flutter precache
+        fi
         if [ ! -x "$SHOREBIRD_FLUTTER" ]; then
           echo "ERROR: Shorebird Flutter not found at $SHOREBIRD_FLUTTER"
           exit 1
@@ -197,8 +217,22 @@ definitions:
       script: |
         set -euo pipefail
         SHOREBIRD_BIN="$HOME/.shorebird/bin/shorebird"
-        EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.138"
-        EXPECTED_SHOREBIRD_REVISION="86b9685a87ba8945ddca2d1dfcd20b6828233f59"
+        # Patches select the recorded SDK and its pinned Shorebird CLI. Both platforms
+        # must match exact private release provenance before source checkout.
+        case "$FLUTTER_VERSION" in
+          3.50.3)
+            EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.159"
+            EXPECTED_SHOREBIRD_REVISION="4a9958649e6c997fdfe07ac296de44894446beb8"
+            ;;
+          3.47.9)
+            EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.138"
+            EXPECTED_SHOREBIRD_REVISION="86b9685a87ba8945ddca2d1dfcd20b6828233f59"
+            ;;
+          *)
+            echo "ERROR: unsupported Flutter version for Shorebird." >&2
+            exit 1
+            ;;
+        esac
         SHOREBIRD_VERSION_OUTPUT=""
         SHOREBIRD_REVISION=""
         if [ -x "$SHOREBIRD_BIN" ]; then
@@ -272,6 +306,23 @@ definitions:
         python3 scripts/write_public_people_list_defines.py \
           --output build/shorebird/dart_defines.json --merge \
           --github-repository "$CM_REPO_SLUG"
+    - &write_zapstore_dart_defines
+      name: Write Zapstore dart-defines (Cashu wallet enabled)
+      script: |
+        set -euo pipefail
+        mkdir -p build/zapstore
+        ruby <<'RUBY'
+        require 'json'
+
+        defines = JSON.parse(File.read('build/shorebird/dart_defines.json'))
+        defines['ENABLE_ZAP_WALLET'] = 'true'
+        defines['ZAP_DEFAULT_MINT_URL'] = 'https://mint.minibits.cash/Bitcoin'
+        File.write(
+          'build/zapstore/dart_defines.json',
+          JSON.pretty_generate(defines) + "\n",
+        )
+        File.chmod(0o600, 'build/zapstore/dart_defines.json')
+        RUBY
     - &write_shorebird_public_key
       name: Write Shorebird patch public key
       script: |
@@ -354,7 +405,16 @@ definitions:
           --release-version "${{ inputs.RELEASE_VERSION }}" \
           --record "$PROVENANCE_PATH")
         if [ "$CONCORD_INVITE_REQUIRED" = "true" ]; then
-          ruby scripts/write_concord_release_defines.rb \
+          # The trusted validator needs a Dart package map. The release SDK
+          # can rewrite main's lockfile, blocking the later patch checkout.
+          validator_dir=.
+          if [ ! -f .dart_tool/package_config.json ]; then
+            validator_dir=$(mktemp -d)
+            trap 'rm -rf "$validator_dir"' EXIT
+            git archive HEAD -- . | tar -x -C "$validator_dir"
+            (cd "$validator_dir" && flutter pub get)
+          fi
+          ruby "$validator_dir/scripts/write_concord_release_defines.rb" \
             --output build/shorebird/dart_defines.json --required
         elif [ "$CONCORD_INVITE_REQUIRED" != "false" ]; then
           echo "ERROR: could not establish the release's public community configuration shape."
@@ -404,6 +464,10 @@ definitions:
         fi
         . build/shorebird/patch_source.env
         cp scripts/shorebird_patch_source.rb build/shorebird/shorebird_patch_source.rb
+        cp scripts/shorebird_dart_only_patch.rb build/shorebird/shorebird_dart_only_patch.rb
+        if [ -f scripts/setup_ios_app_store_signing.sh ]; then
+          cp scripts/setup_ios_app_store_signing.sh build/shorebird/setup_ios_app_store_signing.sh
+        fi
         ruby build/shorebird/shorebird_patch_source.rb \
           --baseline "$SHOREBIRD_PATCH_BASELINE_COMMIT" \
           --platform "$SHOREBIRD_PLATFORM" \
@@ -448,7 +512,7 @@ definitions:
         # universal APK. These per-ABI APKs go to Zapstore / direct download,
         # so those installs are not patchable. Play (the AAB below) is.
         flutter build apk --release --split-per-abi --build-name=$SHOREBIRD_BUILD_NAME --build-number=$PROJECT_BUILD_NUMBER \
-          --dart-define-from-file=build/shorebird/dart_defines.json
+          --dart-define-from-file=build/zapstore/dart_defines.json
     - &build_aab
       name: Build Android AAB (Shorebird release)
       script: |
@@ -499,6 +563,10 @@ definitions:
       script: |
         # Runs first so a mis-clicked workflow fails in seconds rather than
         # after pod install / Gradle setup.
+        case "${FLUTTER_VERSION:-}" in
+          3.47.9|3.50.3) ;;
+          *) echo "Unsupported patch toolchain" >&2; exit 1 ;;
+        esac
         if [ "${{ inputs.CONFIRM_PATCH }}" != "YES" ]; then
           echo "Refusing to patch: CONFIRM_PATCH is '${{ inputs.CONFIRM_PATCH }}', expected YES."
           echo
@@ -522,9 +590,8 @@ definitions:
         # No --flutter-version: a patch is compiled against the Flutter version
         # its release was built with, which Shorebird resolves from the release.
         # The dart-defines must match the release's or the patch changes app
-        # behaviour beyond the code fix. Shorebird refuses to patch when it
-        # detects native or asset diffs; do NOT add --allow-native-diffs or
-        # --allow-asset-diffs to force past that — cut a new release instead.
+        # behaviour beyond the code fix. Keep Shorebird's artifact checks
+        # enabled. Use a store release for native or bundled asset changes.
         # Signing needs both halves. The private key signs the patch; the
         # public key goes into the build env as SHOREBIRD_PUBLIC_KEY, the
         # same way `shorebird release` passes it, and verifies the signature
@@ -532,7 +599,8 @@ definitions:
         # release's own key, so a rotated key builds green and the patch is
         # rejected at boot on device. Passing only one fails with "Both
         # public and private keys must be provided."
-        shorebird patch android --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
+        ruby build/shorebird/shorebird_dart_only_patch.rb \
+          shorebird patch android --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
           --dart-define-from-file=build/shorebird/dart_defines.json \
           --public-key-path=build/shorebird/patch_public_key.pem \
           --private-key-path=build/shorebird/patch_private_key.pem
@@ -627,8 +695,13 @@ definitions:
         # so a stale or missing release would publish someone else's APK under
         # this signing key. Only publish when the newest release is the one
         # this job selected. Drafts and betas are excluded, matching zsp.
-        REMOTE_TAG=$(gh release list --repo "$CM_REPO_SLUG" --limit 1 \
-          --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName')
+        if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
+          # Catch-up targets GitHub Latest, which may differ from list order.
+          REMOTE_TAG=$(gh release view --repo "$CM_REPO_SLUG" --json tagName --jq .tagName)
+        else
+          REMOTE_TAG=$(gh release list --repo "$CM_REPO_SLUG" --limit 1 \
+            --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName')
+        fi
         if [ "$REMOTE_TAG" != "$TAG" ]; then
           echo "Newest release is '$REMOTE_TAG', expected '$TAG'. Refusing to publish."
           exit 1
@@ -655,16 +728,44 @@ definitions:
         # fetches to this exact tag, even if GitHub Latest changes mid-run.
         # Keep the config beside the original so relative media paths work.
         ZAPSTORE_CONFIG=$(mktemp "$CM_BUILD_DIR/.zapstore-publish.XXXXXX")
-        trap 'rm -f "$ZAPSTORE_CONFIG"' EXIT
+        ZAPSTORE_MEDIA=""
+        cleanup_zapstore() {
+          rm -f "$ZAPSTORE_CONFIG"
+          if [ -n "$ZAPSTORE_MEDIA" ]; then
+            rm -rf -- "$ZAPSTORE_MEDIA"
+          fi
+        }
+        trap cleanup_zapstore EXIT
+        set --
+        if [ -n "${APPROVED_BUILD_NUMBER:-}${ZAPSTORE_CATCH_UP_VERSION:-}" ] ||
+          [ "${ZAPSTORE_REPUBLISH:-false}" = true ]; then
+          # A prior attempt may have published only the asset event.
+          set -- --overwrite-release
+        fi
+        if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
+          # Sign this checked copy instead of letting zsp download the asset
+          # again. Keep the real APK filename in the signed asset event.
+          ZAPSTORE_MEDIA=$(mktemp -d "$CM_BUILD_DIR/.zapstore-publish.XXXXXX")
+          APK="$ZAPSTORE_MEDIA/app-arm64-v8a-release.apk"
+          gh release download "$TAG" --repo "$CM_REPO_SLUG" \
+            --pattern app-arm64-v8a-release.apk --output "$APK"
+          printf '%s  %s\n' "$ZAPSTORE_CATCH_UP_ARM64_SHA256" "$APK" | shasum -a 256 -c -
+          gh release view "$TAG" --repo "$CM_REPO_SLUG" --json body --jq .body > "$ZAPSTORE_MEDIA/notes.md"
+        fi
         ruby -ryaml -e '
           config = YAML.safe_load(File.read(ARGV.fetch(0)))
           config["release_filter"] = "^#{Regexp.escape(ARGV.fetch(1))}$"
-          unless ENV.fetch("APPROVED_BUILD_NUMBER", "").empty?
+          if !ENV.fetch("ZAPSTORE_CATCH_UP_VERSION", "").empty?
+            config["release_source"] = ARGV.fetch(3)
+            config["release_notes"] = File.join(ARGV.fetch(4), "notes.md")
+            config.delete("release_filter")
+            config.delete("match")
+          elsif !ENV.fetch("APPROVED_BUILD_NUMBER", "").empty?
             config["match"] = "^#{Regexp.escape("app-arm64-v8a-release.apk")}$"
           end
           File.write(ARGV.fetch(2), YAML.dump(config))
-        ' zapstore.yaml "$TAG" "$ZAPSTORE_CONFIG"
-        # --check proves the arm64 asset resolves before anything is signed.
+        ' zapstore.yaml "$TAG" "$ZAPSTORE_CONFIG" "${APK:-}" "$ZAPSTORE_MEDIA"
+        # --check proves the selected APK resolves before anything is signed.
         "$ZSP_BIN" publish --check "$ZAPSTORE_CONFIG"
         # Only stable GitHub releases are eligible for Zapstore.
         # --skip-certificate-linking: linking the keystore to the identity is a
@@ -672,7 +773,7 @@ definitions:
         # separately.
         SIGN_WITH="$ZAPSTORE_NSEC" GITHUB_TOKEN="$GITHUB_TOKEN" \
           "$ZSP_BIN" publish "$ZAPSTORE_CONFIG" --quiet --skip-preview \
-          --skip-certificate-linking
+          --skip-certificate-linking "$@"
         if [ -n "${APPROVED_BUILD_NUMBER:-}" ]; then
           printf '%s\n%s\n' "$TAG" "$CM_BUILD_ID" > "$CM_BUILD_DIR/mobile/build/distribution/zapstore-succeeded"
         fi
@@ -717,7 +818,8 @@ definitions:
         # See the Android patch step for why there is no --flutter-version and
         # why the dart-defines must match the release's.
         # See the Android patch step for why both key halves are required.
-        shorebird patch ios --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
+        ruby build/shorebird/shorebird_dart_only_patch.rb \
+          shorebird patch ios --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
           --dart-define-from-file=build/shorebird/dart_defines.json \
           --public-key-path=build/shorebird/patch_public_key.pem \
           --private-key-path=build/shorebird/patch_private_key.pem \
@@ -1022,8 +1124,56 @@ definitions:
         adb install "$APK_PATH"
         echo "App installed on Android emulator"
 workflows:
+  # Manual entry points only. GitHub verifies this build's ID and inputs,
+  # refreshes the scoped credentials and starts a separate signing worker.
+  ios-release-request: &release_request
+    name: Start iOS TestFlight Release
+    working_directory: mobile
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    triggering:
+      events: []
+    environment:
+      groups:
+        - github_credentials
+    inputs:
+      DEFAULT_ENV: &release_backend
+        description: Default environment for fresh app installs
+        type: choice
+        default: PRODUCTION
+        options: [PRODUCTION, STAGING, POC]
+      RELEASE_CHANNEL:
+        description: GitHub release channel when publishing binaries
+        type: choice
+        default: BETA
+        options: [BETA, PRODUCTION]
+      PUBLISH_TO_GITHUB:
+        description: Publish binaries to GitHub (Android production also publishes to Zapstore)
+        type: choice
+        default: "NO"
+        options: ["NO", "YES"]
+    scripts:
+      - name: Request iOS TestFlight Release on GitHub
+        script: bash scripts/request_native_release.sh ios
+
+  android-release-request:
+    <<: *release_request
+    name: Start Android Store Release
+    scripts:
+      - name: Request Android Store Release on GitHub
+        script: bash scripts/request_native_release.sh android
+
+  macos-release-request:
+    <<: *release_request
+    name: Start macOS TestFlight Release
+    inputs:
+      DEFAULT_ENV: *release_backend
+    scripts:
+      - name: Request macOS TestFlight Release on GitHub
+        script: bash scripts/request_native_release.sh macos
+
   ios-build: &ios_build
-    name: iOS Build
+    name: Automated only - iOS Build
     working_directory: mobile
     max_build_duration: 60
     instance_type: mac_mini_m2
@@ -1053,7 +1203,7 @@ workflows:
           - "NO"
           - "YES"
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       xcode: "27.2"
       cocoapods: default
       groups:
@@ -1061,12 +1211,13 @@ workflows:
         - proofmode_credentials
         - github_credentials
         - shorebird_credentials
+        - macos_signing_credentials
         - store_release_credentials
       vars:
         # Must match `flutter:` above. Shorebird ships its own Flutter, so the
         # release is only reproducible if we pin it to the same version
         # Codemagic provisioned.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: 3.50.3
         SHOREBIRD_PLATFORM: ios
         BUNDLE_ID: co.openvine.app
         IOS_EXTENSION_BUNDLE_IDS: >-
@@ -1079,9 +1230,6 @@ workflows:
         # value. scripts/check_ios_analytics_product.sh proves it reached the
         # build product.
         FIREBASE_ANALYTICS_WITHOUT_ADID: "true"
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: co.openvine.app
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
@@ -1100,7 +1248,7 @@ workflows:
       - *preflight_shorebird_ios_release
       - name: Prepare TestFlight notes
         script: python3 scripts/prepare_testflight_notes.py
-      - *setup_code_signing_xcode
+      - *setup_ios_app_store_signing
       - *clean_ios_workspace_state
       - *enable_spm
       - *prepare_ios_spm_packages
@@ -1136,7 +1284,7 @@ workflows:
   # the one configured public group and the beta review budget.
   ios-scheduled-build:
     <<: *ios_build
-    name: iOS scheduled internal release
+    name: Automated only - iOS scheduled internal release
     publishing:
       app_store_connect:
         auth: integration
@@ -1158,7 +1306,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       xcode: "27.2"
       cocoapods: default
       groups:
@@ -1186,7 +1334,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   android-build:
-    name: Android Build
+    name: Automated only - Android Build
     working_directory: mobile
     max_build_duration: 60
     # Release R8 + core-library desugaring (L8) is memory-hungry; the 16 GB
@@ -1216,7 +1364,7 @@ workflows:
           - "NO"
           - "YES"
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       groups:
         - zendesk_credentials
@@ -1228,7 +1376,7 @@ workflows:
         - store_release_credentials
       vars:
         # Must match `flutter:` above — see the iOS workflow for why.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: 3.50.3
         SHOREBIRD_PLATFORM: android
       android_signing:
         - divine_keystore
@@ -1253,6 +1401,7 @@ workflows:
       - *write_shorebird_dart_defines
       - *write_shorebird_concord_defines
       - *write_shorebird_people_list_defines
+      - *write_zapstore_dart_defines
       - *build_apk
       - *precache_shorebird_android_artifacts
       - *build_aab
@@ -1272,7 +1421,8 @@ workflows:
       - build/shorebird/android_upload.json
       - build/app/outputs/mapping/**/mapping.txt
   # Publish a promoted GitHub release with the existing Codemagic signer.
-  # Automated approval inputs first publish the retained APKs to GitHub.
+  # Automated candidate inputs first publish the retained APKs to GitHub;
+  # automated catch-up inputs verify an existing stable release and sign it.
   # This workflow never rebuilds APKs or submits to Play.
   zapstore-publish:
     name: Publish existing release to Zapstore
@@ -1293,6 +1443,8 @@ workflows:
         options:
           - PRODUCTION
     environment:
+      vars:
+        ZAPSTORE_REPUBLISH: "true"
       groups:
         - github_credentials
         - zapstore_credentials
@@ -1308,6 +1460,7 @@ workflows:
             exit 1
           fi
       - name: Publish approved Android downloads to GitHub
+        # For Zapstore catch-up, verify the existing release before signing.
         script: python3 scripts/publish_approved_android.py
       - *publish_zapstore
       - name: Record verified Android distribution
@@ -1325,7 +1478,8 @@ workflows:
   ios-patch:
     name: iOS Patch (Shorebird)
     working_directory: mobile
-    max_build_duration: 60
+    # Flutter 3.50.3 releases build twice: the asset preview, then the patch.
+    max_build_duration: 120
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: API key for Codemagic # Setup in Codemagic UI
@@ -1350,6 +1504,13 @@ workflows:
         description: Xcode version from the original iOS release build log
         type: string
         default: "27.2"
+      PATCH_FLUTTER_VERSION: &patch_flutter_version
+        description: Flutter version recorded for the original release
+        type: choice
+        default: "3.50.3"
+        options:
+          - "3.50.3"
+          - "3.47.9"
       PATCH_BRANCH:
         description: >-
           Exact remote release-patch branch to build. It must be named
@@ -1373,7 +1534,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: ${{ inputs.PATCH_FLUTTER_VERSION }}
       xcode: ${{ inputs.XCODE_VERSION }}
       cocoapods: default
       groups:
@@ -1381,10 +1542,11 @@ workflows:
         - proofmode_credentials
         - github_credentials
         - shorebird_credentials
+        - macos_signing_credentials
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: ${{ inputs.PATCH_FLUTTER_VERSION }}
         SHOREBIRD_PLATFORM: ios
         BUNDLE_ID: co.openvine.app
         IOS_EXTENSION_BUNDLE_IDS: >-
@@ -1393,9 +1555,6 @@ workflows:
           co.openvine.app.watchkitapp
         # Same analytics product as ios-build (#7303); see the comment there.
         FIREBASE_ANALYTICS_WITHOUT_ADID: "true"
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: co.openvine.app
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
@@ -1409,14 +1568,13 @@ workflows:
       - *check_signing_endpoint
       - *check_supporters_config
       - *write_shorebird_dart_defines
-      # The paired invite validator needs the package map on a clean runner.
-      - *flutter_pub_get
       - *fetch_and_verify_shorebird_provenance
       - *prepare_patch_source
+      - *patch_flutter_pub_get
       - *check_ios_extension_signing_contract
       - *write_shorebird_public_key
       - *write_shorebird_private_key
-      - *setup_code_signing_xcode
+      - *setup_ios_app_store_signing
       - *clean_ios_workspace_state
       - *enable_spm
       - *prepare_ios_spm_packages
@@ -1426,7 +1584,8 @@ workflows:
   android-patch:
     name: Android Patch (Shorebird)
     working_directory: mobile
-    max_build_duration: 60
+    # Flutter 3.50.3 releases build twice: the asset preview, then the patch.
+    max_build_duration: 120
     instance_type: mac_mini_m4
     inputs:
       CONFIRM_PATCH:
@@ -1445,6 +1604,7 @@ workflows:
           number (e.g. 1.0.9+247). Get it from `shorebird releases list` or the
           Shorebird console — a value with no matching release fails the build.
         type: string
+      PATCH_FLUTTER_VERSION: *patch_flutter_version
       PATCH_BRANCH:
         description: >-
           Exact remote release-patch branch to build. It must be named
@@ -1469,7 +1629,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: ${{ inputs.PATCH_FLUTTER_VERSION }}
       java: 17
       groups:
         - zendesk_credentials
@@ -1479,7 +1639,7 @@ workflows:
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: ${{ inputs.PATCH_FLUTTER_VERSION }}
         SHOREBIRD_PLATFORM: android
       android_signing:
         - divine_keystore
@@ -1496,10 +1656,9 @@ workflows:
       - *check_signing_endpoint
       - *check_supporters_config
       - *write_shorebird_dart_defines
-      # The paired invite validator needs the package map on a clean runner.
-      - *flutter_pub_get
       - *fetch_and_verify_shorebird_provenance
       - *prepare_patch_source
+      - *patch_flutter_pub_get
       - *setup_local_properties
       - *configure_gradle_memory
       - *write_shorebird_public_key
@@ -1508,7 +1667,7 @@ workflows:
       - *patch_android
 
   macos-build: &macos_build
-    name: macOS App Store Build
+    name: Automated only - macOS App Store Build
     working_directory: mobile
     max_build_duration: 60
     instance_type: mac_mini_m2
@@ -1524,7 +1683,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       xcode: latest
       cocoapods: default
       groups:
@@ -1575,7 +1734,7 @@ workflows:
   # external TestFlight group attachment, beta review budget, and Mac App Store submission.
   macos-scheduled-build:
     <<: *macos_build
-    name: macOS scheduled internal release
+    name: Automated only - macOS scheduled internal release
     publishing:
       app_store_connect:
         auth: integration
@@ -1599,7 +1758,7 @@ workflows:
     max_build_duration: 25
     instance_type: mac_mini_m2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       # Pinned alongside MAESTRO_VERSION. The compatibility contract has two
       # sides: 2.1.0 cannot drive Xcode 26.x, and `latest` floating means a
       # Codemagic image bump can break the suite with no commit on our side —
@@ -1682,7 +1841,7 @@ workflows:
     max_build_duration: 20
     instance_type: linux_x2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       vars:
         # Debug builds render with Impeller, which kills x86_64 Linux emulators
@@ -1780,7 +1939,7 @@ workflows:
     max_build_duration: 20
     instance_type: linux_x2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       vars:
         # Debug builds render with Impeller, which kills x86_64 Linux emulators
@@ -1881,7 +2040,7 @@ workflows:
     max_build_duration: 60
     instance_type: linux_x2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       groups:
         - zendesk_credentials

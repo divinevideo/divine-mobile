@@ -29,19 +29,23 @@ void main() {
     test('returns tab-bar labels for every canonical tab name', () {
       const state = ExploreTabsState(
         classicsAvailable: true,
+        newCreatorsAvailable: true,
         forYouAvailable: true,
         appsAvailable: true,
+        seriesAvailable: true,
       );
 
       expect(
         state.tabNames.map((name) => labelForExploreTabName(l10n, name)),
         const [
           'Classics',
-          'New',
+          'Latest',
+          'New Diviners',
           'Popular',
           'Categories',
           'For You',
           'Lists',
+          'Series',
           'Badges',
           'Integrated Apps',
         ],
@@ -51,8 +55,10 @@ void main() {
     test('returns feed-mode shell titles for every canonical tab name', () {
       const state = ExploreTabsState(
         classicsAvailable: true,
+        newCreatorsAvailable: true,
         forYouAvailable: true,
         appsAvailable: true,
+        seriesAvailable: true,
       );
 
       expect(
@@ -61,11 +67,13 @@ void main() {
         ),
         const [
           'Classics',
-          'New Videos',
+          'Latest',
+          'New Diviners',
           'Trending',
           'Categories',
           'For You',
           'Lists',
+          'Series',
           'Badges',
           'Integrated Apps',
         ],

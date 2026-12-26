@@ -29,24 +29,30 @@ import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/layer_style.dart';
 import 'package:openvine/models/video_editor/saved_title_style.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/title_style.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_title_style_repository_provider.dart';
 import 'package:openvine/providers/voice_effect_providers.dart';
 import 'package:openvine/repositories/saved_title_style_repository.dart';
 import 'package:openvine/services/video_editor/voice_effect_service.dart';
+import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_clip_speed_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_fade_sheet.dart';
@@ -59,13 +65,32 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle, ChromaKey, EditorVideo;
+    show ChromaKey, EditorVideo;
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:sound_service/sound_service.dart';
 
 import '../../../../helpers/scroll.dart';
 import '../../../../mocks/mock_path_provider_platform.dart';
+
+class _ClipManagerWithThumbnail extends ClipManagerNotifier {
+  static const thumbnailPath = '/documents/late_thumbnail.jpg';
+
+  @override
+  ClipManagerState build() => ClipManagerState(
+    clips: [
+      DivineVideoClip(
+        id: 'clip-1',
+        video: EditorVideo.file('/documents/clip-1.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: model.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+        thumbnailPath: thumbnailPath,
+      ),
+    ],
+  );
+}
 
 class _MockTimelineOverlayBloc
     extends MockBloc<TimelineOverlayEvent, TimelineOverlayState>
@@ -92,6 +117,16 @@ class _MockSavedTitleStyleRepository extends Mock
 class _MockVoiceEffectService extends Mock implements VoiceEffectService {}
 
 class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {}
+
+/// The editor provides the clip editor above the whole timeline; a sound's
+/// controls read it to offer fitting the clips to the sound.
+_MockClipEditorBloc _idleClipBloc() {
+  final bloc = _MockClipEditorBloc();
+  when(() => bloc.stream)
+      .thenAnswer((_) => const Stream<ClipEditorState>.empty());
+  when(() => bloc.state).thenReturn(const ClipEditorState());
+  return bloc;
+}
 
 void main() {
   group(TimelineOverlayControls, () {
@@ -134,8 +169,9 @@ void main() {
           providers: [
             BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
             BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
-            if (clipBloc != null)
-              BlocProvider<ClipEditorBloc>.value(value: clipBloc),
+            BlocProvider<ClipEditorBloc>.value(
+              value: clipBloc ?? _idleClipBloc(),
+            ),
             if (effectsCubit != null)
               BlocProvider<VideoEditorEffectsCubit>.value(value: effectsCubit),
             if (filterBloc != null)
@@ -186,7 +222,7 @@ void main() {
       );
     }
 
-    Widget build(TimelineOverlayItem item) {
+    Widget build(TimelineOverlayItem item, {ClipEditorBloc? clipBloc}) {
       // The editor screen provides the main bloc above the whole timeline;
       // the layer bar reads the playhead from it.
       final mainBloc = _MockVideoEditorMainBloc();
@@ -217,6 +253,9 @@ void main() {
                 providers: [
                   BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
                   BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+                  BlocProvider<ClipEditorBloc>.value(
+                    value: clipBloc ?? _idleClipBloc(),
+                  ),
                   BlocProvider.value(value: clipboard),
                 ],
                 child: TimelineOverlayControls(item: item),
@@ -431,9 +470,16 @@ void main() {
         // The sheet's preview loops while it is open, so it never settles.
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerStyleCircle));
+        // Back past the first style: the blob is the last one.
+        await tester.fling(find.byType(PageView), const Offset(200, 0), 1000);
         await tester.pump();
-        await tester.tap(find.text(l10n.videoEditorDoneLabel).last);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AudioVisualizerSheet),
+            matching: find.bySemanticsLabel(l10n.videoEditorDoneLabel),
+          ),
+        );
         await tester.pumpAndSettle();
 
         final replaced =
@@ -446,21 +492,50 @@ void main() {
                 as WidgetLayer;
         expect(
           AudioVisualizerLayerData.of(replaced)?.style,
-          AudioVisualizerStyle.circle,
+          AudioVisualizerLook.blob,
         );
-        // A ring takes less of the width than a row of bars.
+        // A blob takes less of the width than a row of bars.
         expect(
           replaced.width,
           closeTo(
             100 *
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.circle,
+                  AudioVisualizerLook.blob,
                 ) /
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.bars,
+                  AudioVisualizerLook.bars,
                 ),
             1e-9,
           ),
+        );
+      });
+
+      testWidgets('shows the thumbnail that reached only the clip manager '
+          'behind the styles', (tester) async {
+        final editor = _MockProImageEditorState();
+        final mainBloc = _MockVideoEditorMainBloc();
+        when(() => editor.activeLayers).thenReturn([visualizerLayer()]);
+        when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+        await tester.pumpWidget(
+          buildWithEditor(
+            item,
+            editor,
+            mainBloc,
+            overrides: [
+              clipManagerProvider.overrideWith(_ClipManagerWithThumbnail.new),
+            ],
+          ),
+        );
+
+        await tester.tap(find.text(l10n.videoEditorEditLabel));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(
+          tester
+              .widget<AudioVisualizerSheet>(find.byType(AudioVisualizerSheet))
+              .picturePath,
+          _ClipManagerWithThumbnail.thumbnailPath,
         );
       });
     });
@@ -928,6 +1003,122 @@ void main() {
         tester.widget<TimelineActionButton>(duckingButton()).type,
         TimelineActionButtonType.primary,
       );
+    });
+
+    group('fit clips', () {
+      const item = TimelineOverlayItem(
+        id: 'sound-1',
+        type: TimelineOverlayType.sound,
+        startTime: Duration.zero,
+        endTime: Duration(seconds: 3),
+      );
+      final twoClips = [
+        for (final id in ['a', 'b'])
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file('/documents/$id.mp4'),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+      ];
+      Finder fitButton(String semanticLabel) => find.byWidgetPredicate(
+        (w) => w is TimelineActionButton && w.semanticLabel == semanticLabel,
+      );
+
+      _MockClipEditorBloc clipBlocWith(ClipEditorState state) {
+        final bloc = _MockClipEditorBloc();
+        when(
+          () => bloc.stream,
+        ).thenAnswer((_) => const Stream<ClipEditorState>.empty());
+        when(() => bloc.state).thenReturn(state);
+        return bloc;
+      }
+
+      void stubSound({required Duration endTime}) {
+        when(() => overlayBloc.state).thenReturn(
+          TimelineOverlayState(
+            audioTracks: [
+              AudioEvent(
+                id: item.id,
+                pubkey: 'pub',
+                createdAt: 0,
+                duration: 30,
+                endTime: endTime,
+              ),
+            ],
+          ),
+        );
+      }
+
+      testWidgets('fits the clips to a sound that ends before the video', (
+        tester,
+      ) async {
+        stubSound(endTime: const Duration(seconds: 3));
+        final clipBloc = clipBlocWith(ClipEditorState(clips: twoClips));
+
+        await tester.pumpWidget(build(item, clipBloc: clipBloc));
+        final fit = fitButton(l10n.videoEditorFitClipsSemanticLabel);
+        expect(
+          tester.widget<TimelineActionButton>(fit).type,
+          TimelineActionButtonType.secondary,
+        );
+        await _tapBarAction(tester, fit);
+
+        verify(
+          () => clipBloc.add(
+            const ClipEditorSoundFitRequested(
+              soundId: 'sound-1',
+              soundEnd: Duration(seconds: 3),
+            ),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('is not offered for a sound that outlasts the video', (
+        tester,
+      ) async {
+        stubSound(endTime: const Duration(seconds: 6));
+        final clipBloc = clipBlocWith(ClipEditorState(clips: twoClips));
+
+        await tester.pumpWidget(build(item, clipBloc: clipBloc));
+
+        expect(find.text(l10n.videoEditorFitClipsLabel), findsNothing);
+      });
+
+      testWidgets('shows the lock and releases it with a tap', (
+        tester,
+      ) async {
+        stubSound(endTime: const Duration(seconds: 3));
+        final clipBloc = clipBlocWith(
+          ClipEditorState(
+            clips: fitClipsToDuration(twoClips, const Duration(seconds: 3))!,
+            soundLock: const ClipSoundLock(
+              soundId: 'sound-1',
+              duration: Duration(seconds: 3),
+              soundEnd: Duration(seconds: 3),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(item, clipBloc: clipBloc));
+        final unlock = fitButton(l10n.videoEditorUnlockClipsSemanticLabel);
+        expect(
+          tester.widget<TimelineActionButton>(unlock).type,
+          TimelineActionButtonType.primary,
+        );
+        await _tapBarAction(tester, unlock);
+        await tester.pump();
+
+        verify(
+          () => clipBloc.add(const ClipEditorSoundLockReleased()),
+        ).called(1);
+        expect(
+          find.text(l10n.videoEditorClipsUnlockedFromSound),
+          findsOneWidget,
+        );
+      });
     });
 
     testWidgets('offers speed for a sound and highlights it once the sound '
@@ -3228,6 +3419,58 @@ void main() {
           );
         }
 
+        testWidgets('offers Track only for an effect with a centre to move, '
+            'set once it follows something', (tester) async {
+          when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+          final trackLabel = find.bySemanticsLabel(
+            l10n.videoEditorTrackEffectButtonSemanticLabel,
+          );
+
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+          expect(trackLabel, findsNothing);
+
+          final swirl = EditorVideoEffect.of(
+            id: 'swirl-1',
+            type: EditorEffectType.swirl,
+            intensity: 0.5,
+            startTime: const Duration(seconds: 1),
+            endTime: const Duration(seconds: 5),
+          );
+          const swirlItem = TimelineOverlayItem(
+            id: 'swirl-1',
+            type: TimelineOverlayType.effect,
+            startTime: Duration(seconds: 1),
+            endTime: Duration(seconds: 5),
+            effectType: EditorEffectType.swirl,
+          );
+          TimelineActionButton trackButton() => tester.widget(
+            find.byKey(const ValueKey('track')),
+          );
+
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [swirl.toMap()],
+          });
+          await tester.pumpWidget(
+            buildWithEditor(swirlItem, mockEditor, mainBloc),
+          );
+          expect(trackLabel, findsOneWidget);
+          expect(trackButton().type, isNot(TimelineActionButtonType.primary));
+
+          final following = swirl.withCenterPath(
+            EffectCenterPath(const [
+              (time: Duration.zero, center: Offset(0.2, 0.2)),
+              (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+            ]),
+          );
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [following.toMap()],
+          });
+          await tester.pumpWidget(
+            buildWithEditor(swirlItem, mockEditor, mainBloc),
+          );
+          expect(trackButton().type, TimelineActionButtonType.primary);
+        });
+
         testWidgets('edit opens the effects editor on that effect', (
           tester,
         ) async {
@@ -3286,6 +3529,84 @@ void main() {
           );
           expect(effects.map((e) => e.intensity), [0.5, 0.5]);
           expect(effects.last.id, isNot('effect-1'));
+        });
+
+        TimelineActionButton shapeMaskButton(WidgetTester tester) =>
+            tester.widget<TimelineActionButton>(
+              find.ancestor(
+                of: find.text(l10n.videoEditorShapeMaskLabel),
+                matching: find.byType(TimelineActionButton),
+              ),
+            );
+
+        const mask = pve.LayerShapeMask(
+          shape: pve.LayerShapeMaskShape.heart,
+          keyframes: [
+            pve.LayerShapeMaskKeyframe(
+              time: Duration(seconds: 3),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+
+        testWidgets(
+          'offers a shape mask, highlighted once the effect has one',
+          (
+            tester,
+          ) async {
+            when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+
+            await tester.pumpWidget(
+              buildWithEditor(item, mockEditor, mainBloc),
+            );
+            expect(
+              shapeMaskButton(tester).type,
+              TimelineActionButtonType.secondary,
+            );
+
+            when(() => mockStateManager.activeMeta).thenReturn({
+              VideoEditorConstants.effectsStateHistoryKey: [
+                glitch.withShapeMask(mask).toMap(),
+              ],
+            });
+            await tester.pumpWidget(
+              buildWithEditor(item.copyWith(), mockEditor, mainBloc),
+            );
+            expect(
+              shapeMaskButton(tester).type,
+              TimelineActionButtonType.primary,
+            );
+          },
+        );
+
+        testWidgets('split keeps the shape mask moving on the same frames', (
+          tester,
+        ) async {
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [
+              glitch.withShapeMask(mask).toMap(),
+            ],
+          });
+          when(() => mainBloc.state).thenReturn(
+            const VideoEditorMainState(currentPosition: Duration(seconds: 3)),
+          );
+
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoEditorSplitSelectedClipSemanticLabel,
+            ),
+          );
+          await tester.pump();
+
+          // The keyframe sits at 4 s on the timeline: 3 s into the head, which
+          // starts at 1 s, and 1 s into the tail, which starts at 3 s.
+          expect(
+            committedEffects().map(
+              (e) => e.shapeMask!.keyframes.single.time,
+            ),
+            [const Duration(seconds: 3), const Duration(seconds: 1)],
+          );
         });
 
         testWidgets('split keeps the fade in on the head and the fade out on '
@@ -3433,26 +3754,22 @@ void main() {
           expect(duplicated.map((e) => e.onBeat), [isTrue, isTrue]);
         });
 
-        testWidgets('duplicate leaves a flashing effect alone and says why', (
+        testWidgets('duplicate leaves a Time effect alone and says why', (
           tester,
         ) async {
-          const strobe = EditorVideoEffect(
-            id: 'strobe-1',
-            effect: pve.VideoEffect.strobe(),
+          final echo = EditorVideoEffect.of(
+            id: 'echo-1',
+            type: EditorEffectType.echo,
+            intensity: 0.5,
           );
           when(() => mockStateManager.activeMeta).thenReturn({
-            VideoEditorConstants.effectsStateHistoryKey: [strobe.toMap()],
+            VideoEditorConstants.effectsStateHistoryKey: [echo.toMap()],
           });
           when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
 
           await tester.pumpWidget(
             buildWithEditor(
-              item.copyWith(
-                id: 'strobe-1',
-                effectType: const EditorEffectType.builtIn(
-                  pve.VideoEffectType.strobe,
-                ),
-              ),
+              item.copyWith(id: 'echo-1', effectType: EditorEffectType.echo),
               mockEditor,
               mainBloc,
             ),
@@ -3466,7 +3783,7 @@ void main() {
 
           verifyNever(() => mockEditor.addHistory(meta: any(named: 'meta')));
           expect(
-            find.text(l10n.videoEditorEffectsFlashingNotDuplicated),
+            find.text(l10n.videoEditorEffectsTimeNotDuplicated),
             findsOneWidget,
           );
         });

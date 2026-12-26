@@ -80,7 +80,10 @@ class UnavailableProfileActions extends ConsumerWidget {
           successMessage: context.l10n.profileUnfollowedUser(
             context.l10n.profileUserFallback,
           ),
-          action: () => followRepository.unfollow(userIdHex),
+          action: () async {
+            await followRepository.unfollow(userIdHex);
+            return true;
+          },
         );
       case MoreSheetResult.report:
         if (!context.mounted) return;
@@ -100,6 +103,7 @@ class UnavailableProfileActions extends ConsumerWidget {
             context.l10n.profileUserFallback,
           ),
           action: () => blocklistRepository.unblockUser(userIdHex),
+          pendingMessage: context.l10n.relaySettingsSavedLocallyPublishPending,
         );
       case MoreSheetResult.addToList:
         // Not surfaced here: `showAddToList` defaults to false above.
@@ -107,16 +111,21 @@ class UnavailableProfileActions extends ConsumerWidget {
       case MoreSheetResult.embedCode:
         // Not surfaced here: `showEmbedCode` defaults to false above.
         break;
+      case MoreSheetResult.awardBadge:
+        // Not surfaced here: `showAwardBadge` defaults to false above.
+        break;
     }
   }
 
   Future<void> _runWithReceipt(
     BuildContext context, {
     required String successMessage,
-    required Future<void> Function() action,
+    required Future<bool> Function() action,
+    String? pendingMessage,
   }) async {
+    final bool confirmed;
     try {
-      await action();
+      confirmed = await action();
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -131,6 +140,10 @@ class UnavailableProfileActions extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(DivineSnackbarContainer.snackBar(successMessage));
+    ).showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        confirmed ? successMessage : pendingMessage ?? successMessage,
+      ),
+    );
   }
 }

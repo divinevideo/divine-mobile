@@ -11,4 +11,12 @@ abstract class ProfileTabPagination {
   /// rows gives the prefetch enough headroom to land before the user gets
   /// there.
   static const int pageSize = 36;
+
+  /// How many pages in a row may bring no video to show before the collabs
+  /// list ends.
+  ///
+  /// The next page is asked for right after such a page, so a server that never
+  /// gets further would be asked forever. High enough that a long run of hidden
+  /// videos does not cut the list short.
+  static const int maxEmptyPages = 10;
 }

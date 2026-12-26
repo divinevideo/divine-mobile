@@ -96,6 +96,9 @@ void main() {
       }
 
       when(() => mockAuthService.currentPublicKeyHex).thenReturn(testPubkey);
+      when(
+        () => mockAuthService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
       when(() => mockAuthService.isAuthenticated).thenReturn(true);
       when(() => mockAuthService.authState).thenReturn(AuthState.authenticated);
       when(
@@ -372,6 +375,9 @@ void main() {
       ).thenAnswer((_) => Stream.value(const <OutgoingDm>[]));
 
       when(() => mockAuthService.currentPublicKeyHex).thenReturn(testPubkey);
+      when(
+        () => mockAuthService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
       when(() => mockAuthService.isAuthenticated).thenReturn(true);
       when(() => mockAuthService.authState).thenReturn(AuthState.authenticated);
       when(

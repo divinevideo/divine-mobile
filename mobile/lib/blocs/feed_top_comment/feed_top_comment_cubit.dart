@@ -126,6 +126,7 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
               comment.authorPubkey != _rootAuthorPubkey &&
               !comment.hasVideo &&
               comment.content.trim().isNotEmpty &&
+              !_isCustomEmojiOnly(comment) &&
               !comment.id.startsWith(commentPlaceholderIdPrefix) &&
               !comment.createdAt.isAfter(latestPlausible),
         )
@@ -221,17 +222,69 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
     emitIfOpen(state.copyWith(hasCompletedLoop: true));
   }
 
-  /// A failed fetch gives every comment zero votes, so recency decides.
+  /// Corrects REST totals for local votes and fetches missing aggregates.
+  /// A failed subset keeps the other known totals for ranking.
   Future<({Map<String, int> upvotes, Map<String, int> downvotes})> _voteCounts(
     List<Comment> comments,
   ) async {
+    final upvotes = <String, int>{};
+    final downvotes = <String, int>{};
+    final missing = <Comment>[];
+    for (final comment in comments) {
+      // An edited reply's votes include its stable coordinate, which the
+      // event-only REST aggregate does not count.
+      if ((comment.addressableId?.isEmpty ?? true) &&
+          comment.upvotes != null &&
+          comment.downvotes != null) {
+        upvotes[comment.id] = comment.upvotes!;
+        downvotes[comment.id] = comment.downvotes!;
+      } else {
+        missing.add(comment);
+      }
+    }
+    final seeded = [
+      for (final comment in comments)
+        if (upvotes.containsKey(comment.id)) comment,
+    ];
+    final reads = await Future.wait([
+      if (missing.isNotEmpty)
+        _readVoteCounts(
+          () => _likesRepository.getVoteCounts(
+            [for (final comment in missing) comment.id],
+            addressableIds: {
+              for (final comment in missing) comment.id: ?comment.addressableId,
+            },
+          ),
+        ),
+      if (seeded.isNotEmpty)
+        _readVoteCounts(
+          () => _likesRepository.getVoteCountCorrections(
+            [for (final comment in seeded) comment.id],
+            addressableIds: {
+              for (final comment in seeded) comment.id: ?comment.addressableId,
+            },
+          ),
+        ),
+    ]);
+    return (
+      upvotes: {
+        ...upvotes,
+        for (final read in reads) ...read.upvotes,
+      },
+      downvotes: {
+        ...downvotes,
+        for (final read in reads) ...read.downvotes,
+      },
+    );
+  }
+
+  Future<({Map<String, int> upvotes, Map<String, int> downvotes})>
+  _readVoteCounts(
+    Future<({Map<String, int> upvotes, Map<String, int> downvotes})> Function()
+    read,
+  ) async {
     try {
-      return await _likesRepository.getVoteCounts(
-        [for (final comment in comments) comment.id],
-        addressableIds: {
-          for (final comment in comments) comment.id: ?comment.addressableId,
-        },
-      );
+      return await read();
     } on LikesRepositoryException catch (error, stackTrace) {
       addError(error, stackTrace);
       Log.warning(
@@ -241,13 +294,13 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
         error: error,
         stackTrace: stackTrace,
       );
-      return const (upvotes: <String, int>{}, downvotes: <String, int>{});
+      return (upvotes: <String, int>{}, downvotes: <String, int>{});
     } catch (error, stackTrace) {
       addError(
         Reportable(error, context: 'FeedTopCommentCubit._voteCounts'),
         stackTrace,
       );
-      return const (upvotes: <String, int>{}, downvotes: <String, int>{});
+      return (upvotes: <String, int>{}, downvotes: <String, int>{});
     }
   }
 
@@ -284,4 +337,17 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
     await _loopSubscription.cancel();
     return super.close();
   }
+}
+
+final RegExp _loneShortcode = RegExp(r'^:([A-Za-z0-9_+-]+):$');
+
+/// Whether [comment] is a single NIP-30 custom emoji, such as a Divine
+/// sticker: the speech bubble over the video draws text only, so it would
+/// show the `:shortcode:` instead of the image.
+bool _isCustomEmojiOnly(Comment comment) {
+  final shortcode = _loneShortcode.firstMatch(comment.content.trim())?.group(1);
+  if (shortcode == null) return false;
+  return comment.emojiTags.any(
+    (tag) => tag.length >= 3 && tag[1] == shortcode,
+  );
 }

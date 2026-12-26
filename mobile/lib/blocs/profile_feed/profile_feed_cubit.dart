@@ -11,13 +11,14 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_enrichment_merge.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_pin_overlay.dart';
 import 'package:openvine/blocs/profile_feed/profile_video_metadata_cache.dart';
 import 'package:openvine/blocs/profile_feed/profile_video_snapshot_cache.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_sync_completion.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/repositories/profile_pins_repository.dart';
@@ -100,6 +101,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       transformer: sequential(),
     );
     on<ProfileFeedPinsChanged>(_onPinsChanged, transformer: sequential());
+    on<ProfileFeedPinnedVideosLoaded>(
+      _onPinnedVideosLoaded,
+      transformer: sequential(),
+    );
     on<ProfileFeedPinsReloadRequested>(
       _onPinsReloadRequested,
       transformer: sequential(),
@@ -149,6 +154,19 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// re-fetch. Same source-cache category as the injected dependencies.
   List<VideoEvent> _unfilteredVideos = const [];
 
+  /// Whether the API has answered a refresh since the saved list was restored,
+  /// so that the first page requested for that list is an older one.
+  bool _apiRefreshed = false;
+
+  /// When the newest video the API has listed was signed: no video is missing
+  /// from the list between it and [ProfileFeedState.nextBefore].
+  int? _newestListed;
+
+  /// How often a refresh has replaced the list, or a revalidation has dropped a
+  /// video from it. A page asked for before the last one can hold a video that
+  /// was deleted since, also when the list goes on at the same position.
+  int _refreshes = 0;
+
   /// Backfill cache for engagement counts, used on the Nostr-fallback loadMore
   /// branch where there is no REST hydration.
   final ProfileVideoMetadataCache _metadataCache = ProfileVideoMetadataCache();
@@ -157,9 +175,15 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// [_unfilteredVideos]: [_applyFeedFilters] overlays it on every emit.
   List<String> _pinnedCoordinates = const [];
 
-  /// Pinned videos fetched on their own because they sit outside the loaded
-  /// feed window (an old video pinned to the front). Keyed by coordinate; a
-  /// copy in [_unfilteredVideos] always wins over one held here.
+  /// Whether [_pinnedCoordinates] came from the cache, the relays or a pin
+  /// mutation, rather than standing in from the API's index. Only a read
+  /// list can end a pin check [ProfileFeedPinCheck.complete].
+  bool _pinListRead = false;
+
+  /// Pinned videos held apart from the loaded feed window: looked up because
+  /// they sit outside it (an old video pinned to the front), sent by the API,
+  /// or copied from the window before it is replaced. Keyed by coordinate;
+  /// a copy in [_unfilteredVideos] takes precedence over one held here.
   final Map<String, VideoEvent> _resolvedPinnedVideos = {};
 
   /// True while a cold-load fetch is in flight (lifecycle bookkeeping; the
@@ -168,10 +192,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// ceiling here would only show "No videos yet" before REST answers (#9773).
   bool _initialLoadPending = false;
   Timer? _snapshotPersistTimer;
-  ProfileVideoOffsetSnapshot? _pendingSnapshot;
+  ProfileVideoSnapshot? _pendingSnapshot;
 
-  /// Signals that a failed load is worth retrying now (a relay reconnecting,
-  /// the network or the app coming back); see [ProfileFeedRetryRequested].
+  /// Signals that a failed load, or a pin check that ended incomplete, is
+  /// worth retrying now (a relay reconnecting, the network or the app coming
+  /// back); see [ProfileFeedRetryRequested].
   late final StreamSubscription<void> _retryTriggerSubscription;
 
   VoidCallback? _removeChangeListener;
@@ -182,6 +207,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   // ---------------------------------------------------------------------------
 
   void _registerRealtimeListeners() {
+    _videoEventService.addProfileViewer(_authorPubkey, this);
+
     void onChanged() {
       if (!isClosed) add(const ProfileFeedRelaySnapshotChanged());
     }
@@ -197,6 +224,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   }
 
   Future<void> _subscribe() async {
+    // An event that was still queued can run after close, which ended the
+    // request.
+    if (isClosed) return;
     try {
       await _videoEventService.subscribeToUserVideos(_authorPubkey);
     } on Object {
@@ -218,7 +248,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     final relaySeed = _relayVideosSnapshot();
 
     // Stale-while-revalidate: a persisted snapshot restores the full
-    // scrolled-through window + REST cursor instantly, so reopening a profile
+    // scrolled-through window + REST position instantly, so reopening a profile
     // does not re-paginate from the relay (#5279 extended to the Videos tab).
     // The cached pin list is read alongside it so the first emit already
     // leads with the pinned videos instead of reordering a frame later.
@@ -227,8 +257,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       _pinsRepository.readCached(_authorPubkey),
     ).wait;
     if (isClosed) return;
-    if (cachedPins != null) _pinnedCoordinates = cachedPins;
+    if (cachedPins != null) {
+      _pinnedCoordinates = cachedPins;
+      _pinListRead = true;
+    }
     unawaited(_revalidatePins(cachedPins));
+    unawaited(_loadPinnedVideosFromApi(seedList: cachedPins == null));
     if (cached != null && cached.videos.isNotEmpty) {
       await _restoreFromCache(emit, cached: cached, relaySeed: relaySeed);
       return;
@@ -277,22 +311,25 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     }
   }
 
-  /// Serves the persisted snapshot immediately (full window + cursor), then
+  /// Serves the persisted snapshot immediately (full window + position), then
   /// revalidates the head in the background.
   ///
   /// The cached videos are merged with the current [relaySeed] so any realtime
   /// data already in [VideoEventService] (e.g. a just-published clip) shows on
-  /// top of the restored window. [ProfileFeedState.nextOffset] /
+  /// top of the restored window. [ProfileFeedState.nextBefore] /
   /// [ProfileFeedState.hasMoreContent] come straight from the snapshot so
-  /// scrolling resumes where the user left off.
+  /// scrolling resumes where the user left off, unless [_revalidateHead] finds
+  /// a gap above the window.
   Future<void> _restoreFromCache(
     Emitter<ProfileFeedState> emit, {
-    required ProfileVideoOffsetSnapshot cached,
+    required ProfileVideoSnapshot cached,
     required List<VideoEvent> relaySeed,
   }) async {
     final merged = _withoutTombstones(
       mergeProfileFeedVideoLists(relaySeed, cached.videos),
     );
+    _apiRefreshed = false;
+    _newestListed = cached.newestListed;
     _unfilteredVideos = merged;
     _metadataCache.cache(merged);
     unawaited(_subscribe());
@@ -302,7 +339,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         status: ProfileFeedStatus.ready,
         videos: _applyFeedFilters(merged),
         pinnedCoordinates: _pinnedCoordinates,
-        nextOffset: cached.nextOffset,
+        nextBefore: cached.nextBefore,
         totalVideoCount: cached.totalVideoCount,
         hasMoreContent: cached.hasMoreContent,
         isInitialLoad: false,
@@ -311,41 +348,60 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         lastUpdated: DateTime.now(),
       ),
     );
-    _persistSnapshot();
 
     await _revalidateHead(emit, relaySeed: relaySeed);
   }
 
   /// Refreshes the head of a cache-restored feed: re-fetches the first REST
-  /// page and merges it into the restored window, **preserving** the restored
-  /// pagination cursor so the scrolled-through tail is not dropped and the user
-  /// does not re-paginate from the start. Stale cursors self-heal on the next
-  /// load-more (an over-shot offset returns empty → `hasMoreContent` flips off).
+  /// page and merges it into the restored window.
   ///
-  /// A `null` restored cursor (Nostr-fallback) is preserved too: even if this
-  /// REST refresh succeeds, pagination stays on the relay `until` path until a
-  /// full refresh re-resolves the offset. That keeps the restored tail intact
-  /// at the cost of one stale-mode pagination, and self-heals on pull-to-refresh.
+  /// Videos older than the page stay, unless it is the whole list. Scrolling
+  /// goes on at the restored position if the page reaches down to the window,
+  /// and below the page if not, as after more new videos than a page holds.
+  ///
+  /// A list saved as finished goes on if the page has a next one, unless the
+  /// page reaches the window and a total says that holds every video. A window
+  /// without a position takes the API's, so the API decides where it ends.
   Future<void> _revalidateHead(
     Emitter<ProfileFeedState> emit, {
     required List<VideoEvent> relaySeed,
   }) async {
     try {
-      final result = await _videosRepository.getAuthorFeed(
+      final head = await _videosRepository.getAuthorFeed(
         authorPubkey: _authorPubkey,
         relaySeed: relaySeed,
         skipCache: true,
       );
-      if (isClosed) return;
+      if (isClosed || _apiRefreshed) return;
+      // Null: only the relays answered, and they do not list every video.
+      final apiAnswered = head.hasMore != null;
+      if (apiAnswered) _holdLoadedPinnedVideos();
+      final stillListed = _withoutUnlisted(head);
+      if (stillListed.length < _unfilteredVideos.length) _refreshes++;
       final merged = _withoutTombstones(
-        mergeProfileFeedVideoLists(_unfilteredVideos, result.videos),
+        mergeProfileFeedVideoLists(stillListed, head.videos),
       );
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);
+      final totalCount = head.totalCount;
+      final keepsPosition = !apiAnswered || _reachesWindow(head);
+      if (apiAnswered) _newestListed = head.newestListed;
+      final goesOn =
+          head.hasMore != false &&
+          (state.hasMoreContent ||
+              (head.nextBefore != null &&
+                  // The window can still hold deleted videos, so a total says
+                  // nothing about a gap above it.
+                  (!keepsPosition ||
+                      totalCount == null ||
+                      merged.length < totalCount)));
+      final position = keepsPosition ? state.nextBefore : null;
       emit(
         state.copyWith(
           videos: _applyFeedFilters(merged),
-          totalVideoCount: result.totalCount ?? state.totalVideoCount,
+          nextBefore: goesOn ? position ?? head.nextBefore : null,
+          totalVideoCount: totalCount ?? state.totalVideoCount,
+          hasMoreContent: goesOn,
           isRefreshing: false,
           isFetchingTotalCount: false,
           lastUpdated: DateTime.now(),
@@ -360,6 +416,39 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     }
   }
 
+  /// The loaded videos without the ones deleted since they were saved, which
+  /// neither [head] nor a relay lists any more. If [head] has a next page, the
+  /// older videos stay, because [head] cannot tell whether they still exist.
+  List<VideoEvent> _withoutUnlisted(AuthorFeedResult head) {
+    final from = head.hasMore == false ? 0 : head.nextBefore;
+    if (from == null) return _unfilteredVideos;
+    final listed = {
+      for (final video in [...head.videos, ..._relayVideosSnapshot()])
+        canonicalProfileFeedVideoKey(video),
+    };
+    return _unfilteredVideos
+        .where(
+          (v) =>
+              v.nostrCreatedAt < from ||
+              listed.contains(canonicalProfileFeedVideoKey(v)),
+        )
+        .toList();
+  }
+
+  /// Whether [head] goes down past the newest video the API had listed before,
+  /// so that none is missing between them.
+  ///
+  /// The videos of the loaded list cannot tell: a relay may have sent some that
+  /// were posted later, and missed others. [head] can stop partway through its
+  /// last second, so it has to end below that video, not beside it.
+  bool _reachesWindow(AuthorFeedResult head) {
+    final nextBefore = head.nextBefore;
+    final newestListed = _newestListed;
+    return nextBefore != null &&
+        newestListed != null &&
+        nextBefore <= newestListed;
+  }
+
   /// Refreshes the feed, completing
   /// [ProfileFeedRefreshRequested.completer] once the load has settled so the
   /// profile pull-to-refresh can release its indicator.
@@ -371,6 +460,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedRefreshRequested event,
     Emitter<ProfileFeedState> emit,
   ) async {
+    // Pulling to refresh is also how a creator asks after a pinned video
+    // that shows no tile.
+    if (state.pinCheck == ProfileFeedPinCheck.incomplete ||
+        state.unavailablePinnedCoordinates.isNotEmpty) {
+      _recheckPins(emit);
+    }
     try {
       await _doRefresh(emit);
     } finally {
@@ -382,10 +477,14 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedRetryRequested event,
     Emitter<ProfileFeedState> emit,
   ) async {
-    if (state.status != ProfileFeedStatus.failure) return;
+    final failed = state.status == ProfileFeedStatus.failure;
     // The cold load skipped its backfill when REST failed, and its relay pin
-    // read may have failed with it.
-    unawaited(_revalidatePins(null));
+    // read may have failed with it. A pin check that missed a relay is worth
+    // the same second look: the relay that was not there may be now.
+    if (failed || state.pinCheck == ProfileFeedPinCheck.incomplete) {
+      _recheckPins(emit);
+    }
+    if (!failed) return;
     await _doRefresh(emit, backfillInitialPage: true);
   }
 
@@ -429,12 +528,15 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         relaySeed: relaySeed,
         skipCache: skipCache,
       );
-      if (isClosed) return null;
+      // Done: a newer refresh took over. This one could change the list but not
+      // the position that goes with it.
+      if (isClosed || emit.isDone) return null;
+      _newestListed = result.newestListed;
       _applyRestPage(
         emit,
         pageVideos: result.videos,
         totalCount: result.totalCount,
-        nextOffset: result.nextOffset,
+        nextBefore: result.nextBefore,
         hasMore: result.hasMore,
         mergeWithCurrent: mergeWithCurrent,
       );
@@ -466,34 +568,50 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     }
 
     while (!isClosed &&
+        !emit.isDone &&
         state.hasMoreContent &&
-        state.nextOffset != null &&
+        state.nextBefore != null &&
         state.videos.length < targetCount) {
-      final offset = state.nextOffset;
-      if (offset == null) return;
+      final before = state.nextBefore;
+      if (before == null) return;
+      final refreshes = _refreshes;
 
       final beforeCount = state.videos.length;
       final AuthorFeedResult result;
+      final List<VideoEvent> pageVideos;
       try {
         result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
-          offset: offset,
+          before: before,
         );
+        if (isClosed) return;
+        pageVideos = await _enrichPage(result.videos);
         if (isClosed) return;
       } on Object catch (error, stackTrace) {
         if (isClosed) return;
         addError(error, stackTrace);
+        // The list this page belonged to is gone, and so is its failure.
+        if (state.nextBefore != before || _refreshes != refreshes) {
+          if (state.hasLoadMoreError) return;
+          continue;
+        }
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
+      // A refresh or another page has changed the list meanwhile.
+      if (state.nextBefore != before || _refreshes != refreshes) {
+        // The page the list goes on with has failed, and waits for a retry.
+        if (state.hasLoadMoreError) return;
+        continue;
+      }
 
-      if (result.videos.isEmpty) {
-        if (_isAdvancingRestPage(result, offset)) {
+      if (pageVideos.isEmpty) {
+        if (_isAdvancingRestPage(result, before)) {
           _applyRestPage(
             emit,
             pageVideos: const [],
             totalCount: result.totalCount,
-            nextOffset: result.nextOffset,
+            nextBefore: result.nextBefore,
             hasMore: result.hasMore,
             mergeWithCurrent: true,
           );
@@ -503,25 +621,23 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         return;
       }
 
-      final enriched = await _enrichVideos(result.videos);
-      if (isClosed) return;
       _applyRestPage(
         emit,
-        pageVideos: enriched,
+        pageVideos: pageVideos,
         totalCount: result.totalCount,
-        nextOffset: result.nextOffset,
+        nextBefore: result.nextBefore,
         hasMore: result.hasMore,
         mergeWithCurrent: true,
       );
 
-      if (state.videos.length <= beforeCount && state.nextOffset == offset) {
+      if (state.videos.length <= beforeCount && state.nextBefore == before) {
         return;
       }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Load more (REST offset page or Nostr-fallback page)
+  // Load more (REST page or Nostr-fallback page)
   // ---------------------------------------------------------------------------
 
   Future<void> _onLoadMore(
@@ -530,74 +646,97 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ) async {
     if (!state.hasMoreContent) return;
     emit(state.copyWith(isLoadingMore: true, hasLoadMoreError: false));
+    final before = state.nextBefore;
+    final refreshes = _refreshes;
 
     try {
-      if (state.nextOffset != null) {
-        final offset = state.nextOffset;
+      if (before != null) {
         final result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
-          offset: offset,
+          before: before,
         );
         if (isClosed) return;
-        if (result.videos.isEmpty) {
-          if (_isAdvancingRestPage(result, offset)) {
+        final pageVideos = await _enrichPage(result.videos);
+        if (isClosed) return;
+        if (state.nextBefore != before || _refreshes != refreshes) {
+          // A refresh or another page has changed the list meanwhile.
+          emit(state.copyWith(isLoadingMore: false));
+          return;
+        }
+        if (pageVideos.isEmpty) {
+          if (_isAdvancingRestPage(result, before)) {
             _applyRestPage(
               emit,
               pageVideos: const [],
               totalCount: result.totalCount,
-              nextOffset: result.nextOffset,
+              nextBefore: result.nextBefore,
               hasMore: result.hasMore,
               mergeWithCurrent: true,
+              endsLoadMore: true,
             );
             return;
           }
           emit(state.copyWith(hasMoreContent: false, isLoadingMore: false));
           return;
         }
-        final enriched = await _enrichVideos(result.videos);
-        if (isClosed) return;
         _applyRestPage(
           emit,
-          pageVideos: enriched,
+          pageVideos: pageVideos,
           totalCount: result.totalCount,
-          nextOffset: result.nextOffset,
-          hasMore: result.hasMore,
+          nextBefore: result.nextBefore,
+          // A page that names its own position as the next one would be asked
+          // for again forever.
+          hasMore: result.nextBefore == before ? false : result.hasMore,
           mergeWithCurrent: true,
+          endsLoadMore: true,
         );
       } else {
-        // Nostr-fallback pagination (REST unavailable). The cursor comes from
+        // Nostr-fallback pagination (no REST position). The cursor comes from
         // the source window, not the displayed sequence: a pinned video from
         // years ago leads the display and would otherwise drag `until` back
         // past every unseen page.
         final until = _unfilteredVideos.isEmpty
             ? null
             : _unfilteredVideos
-                  .map((v) => v.createdAt)
+                  .map((v) => v.nostrCreatedAt)
                   .reduce((a, b) => a < b ? a : b);
-        final before = _videoEventService.authorVideos(_authorPubkey).length;
-        await _videoEventService.queryHistoricalUserVideos(
-          _authorPubkey,
-          until: until,
-        );
+        final held = {
+          for (final v in _unfilteredVideos) canonicalProfileFeedVideoKey(v),
+        };
+        final finished = await _readRelayPage(until: until);
         if (isClosed) return;
-        final after = _videoEventService.authorVideos(_authorPubkey).length;
 
+        // Merged in, because the relays send neither what only the API knows
+        // nor every video already held.
         _unfilteredVideos = _withoutTombstones(
-          _metadataCache.apply(
-            _videoEventService
-                .authorVideos(_authorPubkey)
-                .where((v) => !v.isRepost)
-                .toList(),
+          mergeProfileFeedVideoLists(
+            _unfilteredVideos,
+            _metadataCache.apply(
+              _videoEventService
+                  .authorVideos(_authorPubkey)
+                  .where((v) => !v.isRepost)
+                  .toList(),
+            ),
           ),
         );
-        // C5 fix: copyWith over the live state preserves totalVideoCount,
-        // isInitialLoad, isFetchingTotalCount and nextOffset that the legacy
-        // fresh-VideoFeedState() emit dropped.
+        final foundOlder = _unfilteredVideos.any(
+          (v) =>
+              (until == null || v.nostrCreatedAt <= until) &&
+              !held.contains(canonicalProfileFeedVideoKey(v)),
+        );
+        // copyWith over the live state: the API can have answered meanwhile.
+        //
+        // Until the API has answered, only relays that all finished without an
+        // older video end the list.
+        final relaysDecide = !_apiPagesList(state);
         emit(
           state.copyWith(
             videos: _applyFeedFilters(_unfilteredVideos),
-            hasMoreContent: (after - before) > 0,
+            hasMoreContent: relaysDecide
+                ? foundOlder || !finished
+                : state.hasMoreContent,
             isLoadingMore: false,
+            hasLoadMoreError: relaysDecide && !foundOlder && !finished,
             lastUpdated: DateTime.now(),
           ),
         );
@@ -606,26 +745,82 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
-      emit(state.copyWith(isLoadingMore: false, hasLoadMoreError: true));
+      emit(
+        state.copyWith(
+          isLoadingMore: false,
+          // The failure of a page of a list replaced since says nothing, also
+          // not that the page after it did not fail.
+          hasLoadMoreError:
+              (state.nextBefore == before && _refreshes == refreshes) ||
+              state.hasLoadMoreError,
+        ),
+      );
     }
   }
 
-  bool _isAdvancingRestPage(AuthorFeedResult result, int? previousOffset) {
-    final nextOffset = result.nextOffset;
-    return result.hasMore == true &&
-        nextOffset != null &&
-        nextOffset != previousOffset;
+  /// Reads the relays' page of videos signed at or before [until] and returns
+  /// whether they finished it.
+  ///
+  /// Ends the read early once the API has answered, which then pages the list,
+  /// or when this cubit closes.
+  Future<bool> _readRelayPage({required int? until}) async {
+    final scope = ReadScope();
+    final apiAnswer = stream.listen(
+      (state) {
+        if (_apiPagesList(state)) scope.end();
+      },
+      onDone: scope.end,
+    );
+    try {
+      return await scope.run(
+        () => _videoEventService.queryHistoricalUserVideos(
+          _authorPubkey,
+          until: until,
+        ),
+      );
+    } finally {
+      unawaited(apiAnswer.cancel());
+    }
   }
 
+  /// Whether the API has said where the list goes on, or that it is complete.
+  ///
+  /// The second is only known with a total: a failed request also leaves a
+  /// list without a position.
+  static bool _apiPagesList(ProfileFeedState state) =>
+      state.nextBefore != null ||
+      (state.totalVideoCount != null && !state.hasMoreContent);
+
+  Future<List<VideoEvent>> _enrichPage(List<VideoEvent> videos) async =>
+      videos.isEmpty ? videos : _enrichVideos(videos);
+
+  bool _isAdvancingRestPage(AuthorFeedResult result, int? previous) {
+    final nextBefore = result.nextBefore;
+    return result.hasMore == true &&
+        nextBefore != null &&
+        nextBefore != previous;
+  }
+
+  /// Shows an API page and goes on from its [nextBefore].
+  ///
+  /// Only a page that a load-more asked for ends the load-more
+  /// ([endsLoadMore]): another one can be reading a relay page meanwhile.
   void _applyRestPage(
     Emitter<ProfileFeedState> emit, {
     required List<VideoEvent> pageVideos,
     required int? totalCount,
-    required int? nextOffset,
+    required int? nextBefore,
     required bool? hasMore,
     required bool mergeWithCurrent,
+    bool endsLoadMore = false,
   }) {
     _completeInitialLoad();
+    if (!mergeWithCurrent) {
+      _refreshes++;
+      // Null: only the relays answered, and the first page can still come.
+      if (hasMore != null) _apiRefreshed = true;
+      _holdLoadedPinnedVideos();
+    }
     final merged = mergeWithCurrent
         ? mergeProfileFeedVideoLists(_unfilteredVideos, pageVideos)
         : pageVideos;
@@ -638,10 +833,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         status: ProfileFeedStatus.ready,
         videos: filtered,
         hasMoreContent:
-            hasMore ?? (pageVideos.length >= AppConstants.paginationBatchSize),
+            hasMore ??
+            pageVideos.length >= AppConstants.hasMoreContentThreshold,
         totalVideoCount: totalCount ?? state.totalVideoCount,
-        nextOffset: nextOffset,
-        isLoadingMore: false,
+        nextBefore: nextBefore,
+        isLoadingMore: !endsLoadMore && state.isLoadingMore,
+        hasLoadMoreError: false,
         isRefreshing: false,
         isFetchingTotalCount: false,
         isInitialLoad: _shouldKeepInitialLoad(videosEmpty: filtered.isEmpty),
@@ -752,18 +949,169 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   // Pinned videos (kind 10001)
   // ---------------------------------------------------------------------------
 
-  /// Resolves any cached pin outside the loaded window, then re-reads the
-  /// list from the relays. An inconclusive read keeps the cached list.
-  Future<void> _revalidatePins(List<String>? cached) async {
-    if (cached != null && cached.isNotEmpty) {
-      add(ProfileFeedPinsChanged(cached));
-    }
+  /// Checks the pins again from the list already read, or from the relays
+  /// alone when none was (a list standing in from the API does not count),
+  /// showing the check as running meanwhile.
+  void _recheckPins(Emitter<ProfileFeedState> emit) {
+    emit(state.copyWith(pinCheck: ProfileFeedPinCheck.pending));
+    unawaited(_revalidatePins(_pinListRead ? _pinnedCoordinates : null));
+    unawaited(_loadPinnedVideosFromApi(seedList: true));
+  }
+
+  /// Asks the API for the author's pinned videos, which show without waiting
+  /// for the relays. With [seedList], its pin list also stands in while no
+  /// list from the cache or the relays has been applied. A failed request
+  /// leaves everything to the relays.
+  Future<void> _loadPinnedVideosFromApi({required bool seedList}) async {
+    final ({List<String> coordinates, List<VideoEvent> videos})? pinned;
     try {
-      final fresh = await _pinsRepository.fetch(_authorPubkey);
-      if (isClosed || fresh == null || listEquals(fresh, cached)) return;
-      add(ProfileFeedPinsChanged(fresh));
+      pinned = await _videosRepository.getPinnedVideos(_authorPubkey);
     } on Object catch (error, stackTrace) {
       if (!isClosed) addError(error, stackTrace);
+      return;
+    }
+    if (isClosed || pinned == null) return;
+    add(
+      ProfileFeedPinnedVideosLoaded(
+        coordinates: pinned.coordinates,
+        videos: pinned.videos,
+        seedList: seedList,
+      ),
+    );
+  }
+
+  /// Keeps the API's pinned videos for their pins, then lets a pin that now
+  /// shows a video drop out of [ProfileFeedState.unavailablePinnedCoordinates].
+  /// A pin the API had no video for stays as it was: the API may not have
+  /// indexed it, so only the relays decide that a pinned video is gone.
+  void _onPinnedVideosLoaded(
+    ProfileFeedPinnedVideosLoaded event,
+    Emitter<ProfileFeedState> emit,
+  ) {
+    for (final video in event.videos) {
+      final coordinate = video.divineAddress;
+      if (coordinate != null) {
+        _holdResolvedPinnedVideo(coordinate, video, fromApi: true);
+      }
+    }
+
+    // The relay list only ever holds the author's own videos; the API's
+    // index is held to the same rule.
+    final coordinates = event.coordinates
+        .where(
+          (coordinate) => ProfilePinsRepository.isEligibleCoordinate(
+            coordinate,
+            owner: _authorPubkey,
+          ),
+        )
+        .toList();
+    if (event.seedList && coordinates.isNotEmpty) {
+      add(ProfileFeedPinsChanged.provisional(coordinates));
+    }
+    if (_pinnedCoordinates.isEmpty) return;
+
+    final showing = _pinsShowingAVideo();
+    final everyPinShows = _pinnedCoordinates.every(showing.contains);
+    emit(
+      state.copyWith(
+        videos: _applyFeedFilters(_unfilteredVideos),
+        unavailablePinnedCoordinates: state.unavailablePinnedCoordinates
+            .where((coordinate) => !showing.contains(coordinate))
+            .toList(),
+        pinCheck:
+            _pinListRead &&
+                everyPinShows &&
+                state.pinCheck == ProfileFeedPinCheck.incomplete
+            ? ProfileFeedPinCheck.complete
+            : state.pinCheck,
+        // Videos compare by id, so without this a changed copy is not emitted.
+        lastUpdated: DateTime.now(),
+      ),
+    );
+  }
+
+  /// Holds [video] for [coordinate] unless a newer revision is already held,
+  /// whichever of the relays or the API answered first. Revisions compare by
+  /// their signed timestamp, then the lower event id, as
+  /// `mergeProfileFeedVideos` does: an edit keeps its `published_at`, so
+  /// [VideoEvent.createdAt] cannot tell them apart.
+  ///
+  /// [video] can be a relay copy, which lacks the API's archive answer, so it
+  /// takes over the one that is held. The API's answer about the pins
+  /// ([fromApi]) replaces it.
+  void _holdResolvedPinnedVideo(
+    String coordinate,
+    VideoEvent video, {
+    bool fromApi = false,
+  }) {
+    final held = _resolvedPinnedVideos[coordinate];
+    if (held == null ||
+        video.nostrCreatedAt > held.nostrCreatedAt ||
+        (video.nostrCreatedAt == held.nostrCreatedAt &&
+            video.id.compareTo(held.id) <= 0)) {
+      _resolvedPinnedVideos[coordinate] = held == null || fromApi
+          ? video
+          : mergeArchiveAnswer(video, held);
+    }
+  }
+
+  /// Holds the loaded pinned videos before the window is replaced: the new one
+  /// can omit pins from the old, including pins an in-progress check skipped
+  /// because they were already loaded.
+  void _holdLoadedPinnedVideos() {
+    if (_pinnedCoordinates.isEmpty) return;
+    for (final video in _unfilteredVideos) {
+      final coordinate = video.divineAddress;
+      if (coordinate != null && _pinnedCoordinates.contains(coordinate)) {
+        _holdResolvedPinnedVideo(coordinate, video);
+      }
+    }
+  }
+
+  /// Nonexpired candidates for the pin check, with the window taking priority.
+  Map<String, VideoEvent> _loadedPinCandidates() => {
+    for (final entry in _resolvedPinnedVideos.entries)
+      if (!entry.value.isExpired) entry.key: entry.value,
+    for (final video in _unfilteredVideos)
+      if (!video.isExpired) ?video.divineAddress: video,
+  };
+
+  /// The pins whose video is loaded and not known to be deleted.
+  Set<String> _pinsShowingAVideo() {
+    final loaded = _loadedPinCandidates();
+    return {
+      for (final coordinate in _pinnedCoordinates)
+        if (loaded[coordinate] case final video?
+            when !_videoEventService.isVideoEventKnownDeleted(video))
+          coordinate,
+    };
+  }
+
+  /// Resolves any [known] pin outside the loaded window, then re-reads the
+  /// list from the relays. An inconclusive read keeps the [known] list.
+  ///
+  /// Every outcome ends in a [ProfileFeedPinsChanged] that settles
+  /// [ProfileFeedState.pinCheck]: [known] when it has pins, the relay list
+  /// when it differs, the known empty list, or
+  /// [ProfileFeedPinsChanged.unreadable] when there is no list at all.
+  Future<void> _revalidatePins(List<String>? known) async {
+    if (known != null && known.isNotEmpty) {
+      add(ProfileFeedPinsChanged(known));
+    }
+    List<String>? fresh;
+    try {
+      fresh = await _pinsRepository.fetch(_authorPubkey);
+    } on Object catch (error, stackTrace) {
+      if (!isClosed) addError(error, stackTrace);
+    }
+    if (isClosed) return;
+    if (fresh != null &&
+        (known == null || known.isEmpty || !listEquals(fresh, known))) {
+      add(ProfileFeedPinsChanged(fresh));
+    } else if (known == null) {
+      add(const ProfileFeedPinsChanged.unreadable());
+    } else if (known.isEmpty) {
+      add(ProfileFeedPinsChanged(known));
     }
   }
 
@@ -771,14 +1119,38 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedPinsChanged event,
     Emitter<ProfileFeedState> emit,
   ) async {
-    _pinnedCoordinates = event.coordinates;
+    if (event.provisional && _pinListRead) {
+      // A list from the cache or the relays already stands.
+      return;
+    }
+    final coordinates = event.coordinates;
+    if (coordinates == null) {
+      // Nothing to check against. An earlier list that was checked stands.
+      if (state.pinCheck == ProfileFeedPinCheck.pending) {
+        emit(state.copyWith(pinCheck: ProfileFeedPinCheck.incomplete));
+      }
+      return;
+    }
+    _adoptPinCoordinates(coordinates);
+    _pinListRead = !event.provisional;
     emit(
       state.copyWith(
         videos: _applyFeedFilters(_unfilteredVideos),
-        pinnedCoordinates: event.coordinates,
+        pinnedCoordinates: coordinates,
+        pinCheck: ProfileFeedPinCheck.pending,
       ),
     );
     await _resolveMissingPinnedVideos(emit);
+  }
+
+  void _adoptPinCoordinates(List<String> coordinates) {
+    // A removed pin must resolve its current revision if it is added again.
+    for (final coordinate in _pinnedCoordinates) {
+      if (!coordinates.contains(coordinate)) {
+        _resolvedPinnedVideos.remove(coordinate);
+      }
+    }
+    _pinnedCoordinates = coordinates;
   }
 
   Future<void> _onPinsReloadRequested(
@@ -786,10 +1158,24 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     Emitter<ProfileFeedState> emit,
   ) async {
     final cached = await _pinsRepository.readCached(_authorPubkey);
-    if (isClosed || cached == null || listEquals(cached, _pinnedCoordinates)) {
-      return;
+    if (isClosed) return;
+    // A cached list is a read even when it matches the list standing in from
+    // the API.
+    if (cached != null &&
+        (!_pinListRead || !listEquals(cached, _pinnedCoordinates))) {
+      await _onPinsChanged(ProfileFeedPinsChanged(cached), emit);
+    } else if (_pinnedCoordinates.isNotEmpty &&
+        (state.pinCheck == ProfileFeedPinCheck.incomplete ||
+            state.unavailablePinnedCoordinates.isNotEmpty)) {
+      // The recovery page checked these pins on its own and cached what it
+      // found, so a pin still showing no tile here may resolve now.
+      await _onPinsChanged(
+        _pinListRead
+            ? ProfileFeedPinsChanged(_pinnedCoordinates)
+            : ProfileFeedPinsChanged.provisional(_pinnedCoordinates),
+        emit,
+      );
     }
-    await _onPinsChanged(ProfileFeedPinsChanged(cached), emit);
   }
 
   /// Fetches the pinned videos that neither the loaded window nor an earlier
@@ -798,26 +1184,25 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   Future<void> _resolveMissingPinnedVideos(
     Emitter<ProfileFeedState> emit,
   ) async {
-    final loaded = {
-      for (final video in _unfilteredVideos) ?video.divineAddress,
-      ..._resolvedPinnedVideos.keys,
-    };
+    final loaded = _loadedPinCandidates();
     final missing = _pinnedCoordinates
-        .where((coordinate) => !loaded.contains(coordinate))
+        .where((coordinate) => !loaded.containsKey(coordinate))
         .toList();
 
+    var complete = true;
     if (missing.isNotEmpty) {
       try {
-        final videos = await _videosRepository.getVideosByAddressableIds(
+        final resolved = await _videosRepository.resolveVideosByAddressableIds(
           missing,
           cacheResults: true,
           includeFeedShape: false,
         );
         if (isClosed) return;
-        for (final video in videos) {
+        complete = resolved.complete;
+        for (final video in resolved.videos) {
           final coordinate = video.divineAddress;
           if (coordinate != null && missing.contains(coordinate)) {
-            _resolvedPinnedVideos[coordinate] = video;
+            _holdResolvedPinnedVideo(coordinate, video);
           }
         }
         emit(state.copyWith(videos: _applyFeedFilters(_unfilteredVideos)));
@@ -825,10 +1210,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         if (isClosed) return;
         addError(error, stackTrace);
         // A failed resolution says nothing about which pins are gone.
+        emit(state.copyWith(pinCheck: ProfileFeedPinCheck.incomplete));
         return;
       }
     }
-    await _releaseDeletedPins(emit);
+    await _releaseDeletedPins(emit, complete: complete);
   }
 
   /// Frees the slots of pinned videos that show nothing: unresolved, or
@@ -838,40 +1224,82 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// quiet unpin after an in-app delete never landed, is cleaned up here on
   /// the next profile open instead of holding its slot for good (#9263).
   /// Quiet on every outcome: the owner did not ask for it by name.
-  Future<void> _releaseDeletedPins(Emitter<ProfileFeedState> emit) async {
-    final loaded = <String, VideoEvent>{
-      ..._resolvedPinnedVideos,
-      for (final video in _unfilteredVideos) ?video.divineAddress: video,
-    };
-    final unavailable = _pinnedCoordinates.where((coordinate) {
+  ///
+  /// A pin this device knows is deleted is reported unavailable. A missing
+  /// video is reported after a [complete] lookup for a pin from the cache or
+  /// relay list, or when it is already reported. A slow or disconnected
+  /// relay leaves unchecked pins for the next retry signal.
+  Future<void> _releaseDeletedPins(
+    Emitter<ProfileFeedState> emit, {
+    required bool complete,
+  }) async {
+    final checked = _pinnedCoordinates;
+    final loaded = _loadedPinCandidates();
+    final candidates = <String>[];
+    final unavailable = <String>[];
+    final unconfirmed = <String>[];
+    for (final coordinate in _pinnedCoordinates) {
       final video = loaded[coordinate];
-      return video == null ||
-          _videoEventService.isVideoEventKnownDeleted(video);
-    }).toList();
-    emit(state.copyWith(unavailablePinnedCoordinates: unavailable));
-    if (unavailable.isEmpty) return;
+      if (video != null) {
+        if (!_videoEventService.isVideoEventKnownDeleted(video)) continue;
+        unavailable.add(coordinate);
+      } else if ((complete && _pinListRead) ||
+          state.unavailablePinnedCoordinates.contains(coordinate)) {
+        unavailable.add(coordinate);
+      } else {
+        unconfirmed.add(coordinate);
+      }
+      candidates.add(coordinate);
+    }
+    emit(
+      state.copyWith(
+        unavailablePinnedCoordinates: unavailable,
+        pinCheck: _pinCheckLeaving(unconfirmed),
+      ),
+    );
+    if (candidates.isEmpty) return;
 
     try {
-      final released = await _pinsRepository.releaseDeleted(unavailable);
+      final released = await _pinsRepository.releaseDeleted(candidates);
       if (isClosed || released == null) return;
       _pinnedCoordinates = released;
+      _pinListRead = true;
       _resolvedPinnedVideos.removeWhere(
         (coordinate, _) => !released.contains(coordinate),
       );
+      // A pin may have found its video while the release was in flight.
+      final showing = _pinsShowingAVideo();
+      bool stillMissing(String coordinate) =>
+          released.contains(coordinate) && !showing.contains(coordinate);
+      final unchecked = released.any((c) => !checked.contains(c));
       emit(
         state.copyWith(
           videos: _applyFeedFilters(_unfilteredVideos),
           pinnedCoordinates: released,
           unavailablePinnedCoordinates: unavailable
-              .where(released.contains)
+              .where(stillMissing)
               .toList(),
+          pinCheck: unchecked
+              ? ProfileFeedPinCheck.pending
+              : _pinCheckLeaving(unconfirmed.where(stillMissing).toList()),
         ),
       );
+      // The release re-read the list from the relays; a pin it brought that
+      // this check never saw still needs its video looked up.
+      if (unchecked) await _resolveMissingPinnedVideos(emit);
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
     }
   }
+
+  /// The check's outcome when [unconfirmed] pins show no video yet were not
+  /// confirmed missing. A list that only stands in from the API's index was
+  /// not read, so its check is never complete.
+  ProfileFeedPinCheck _pinCheckLeaving(List<String> unconfirmed) =>
+      unconfirmed.isEmpty && _pinListRead
+      ? ProfileFeedPinCheck.complete
+      : ProfileFeedPinCheck.incomplete;
 
   Future<void> _onPinnedCoordinateRemoveRequested(
     ProfileFeedPinnedCoordinateRemoveRequested event,
@@ -920,7 +1348,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       return;
     }
 
-    _pinnedCoordinates = coordinates;
+    _adoptPinCoordinates(coordinates);
+    _pinListRead = true;
     _resolvedPinnedVideos.remove(coordinate);
     emit(
       state.copyWith(
@@ -1019,7 +1448,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       return;
     }
 
-    _pinnedCoordinates = coordinates;
+    _adoptPinCoordinates(coordinates);
+    _pinListRead = true;
     if (coordinates.contains(coordinate)) {
       // The tile the owner long-pressed is in the window, but keeping a copy
       // means a later window reset (refresh, filter flip) cannot lose the pin.
@@ -1071,11 +1501,6 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     );
   }
 
-  /// Blocked/muted-author filter on top of the content-preference filter, for
-  /// the REST author endpoint (anonymous, applies no per-viewer block). Relay
-  /// videos are already blocklist-filtered by [VideoEventService] at reception
-  /// (#4782). Does NOT remove tombstones — those are handled in the merge paths.
-  ///
   /// Every emit derives the displayed sequence through here, so the pinned
   /// videos lead it on every path (cold load, pagination, relay snapshot,
   /// enrichment, filter change) rather than only on the ones that remembered.
@@ -1094,13 +1519,19 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     );
   }
 
+  /// Rechecks expiry and viewer preferences for both the feed window and
+  /// held pins. REST author pages have no per-viewer block applied (#4782).
   List<VideoEvent> _filterVisible(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
-    final blockFiltered = videos
-        .where((v) => !_blocklistRepository.shouldFilterFromFeeds(v.pubkey))
+    final candidates = videos
+        .where(
+          (video) =>
+              !video.isExpired &&
+              !_blocklistRepository.shouldFilterFromFeeds(video.pubkey),
+        )
         .toList();
     return _videoEventService.filterVideoList(
-      blockFiltered,
+      candidates,
       includeFeedShape: false,
     );
   }
@@ -1120,6 +1551,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       if (l.id != r.id) return false;
       if (l.seriesCoordinate != r.seriesCoordinate) return false;
       if (l.originalLoops != r.originalLoops) return false;
+      if (l.liveLoops != r.liveLoops) return false;
       if (l.rawTags['views'] != r.rawTags['views']) return false;
       if (l.originalLikes != r.originalLikes) return false;
       if (l.originalComments != r.originalComments) return false;
@@ -1129,14 +1561,15 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     return true;
   }
 
-  /// Persists the current source window + cursor via [_snapshotCache] so a
+  /// Persists the current source window + position via [_snapshotCache] so a
   /// reopen restores it (stale-while-revalidate).
   void _persistSnapshot() {
-    _pendingSnapshot = ProfileVideoOffsetSnapshot.capped(
+    _pendingSnapshot = ProfileVideoSnapshot.capped(
       videos: _unfilteredVideos,
-      nextOffset: state.nextOffset,
+      nextBefore: state.nextBefore,
       totalVideoCount: state.totalVideoCount,
       hasMoreContent: state.hasMoreContent,
+      newestListed: _newestListed,
     );
     if (_snapshotPersistTimer?.isActive ?? false) return;
     _snapshotPersistTimer = Timer(snapshotPersistDebounce, _flushSnapshot);
@@ -1178,12 +1611,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     _unregisterUpdate?.call();
     unawaited(_retryTriggerSubscription.cancel());
     _flushSnapshot();
-    try {
-      await _videoEventService.unsubscribeFromUserVideos(_authorPubkey);
-    } on Object {
-      // Closing the Cubit must still complete; the service treats unsubscribe
-      // as best-effort route cleanup.
-    }
+    _videoEventService.removeProfileViewer(_authorPubkey, this);
     return super.close();
   }
 }

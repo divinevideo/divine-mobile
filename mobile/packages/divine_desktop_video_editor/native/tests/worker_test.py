@@ -86,6 +86,20 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(events[-1]["value"], "unsupported")
         self.assertEqual(list(Path(self.directory.name).iterdir()), [])
 
+    def test_sdk_render_options_are_accepted_only_while_off(self):
+        # The SDK sends these with every render, set or not.
+        off = dict(constantFrameRate=None, maxLoudness=None, toneMapHdrToSdr=False)
+        clips = [{"inputPath": str(FIXTURE)}]
+        for name, value in dict(constantFrameRate=30, maxLoudness=-14.0,
+                                toneMapHdrToSdr=True).items():
+            with self.subTest(option=name):
+                code, events = self.invoke(args={"videoClips": clips, **off, name: value})
+                self.assertNotEqual(code, 0)
+                self.assertEqual(events[-1]["value"], "unsupported")
+                self.assertEqual(list(Path(self.directory.name).iterdir()), [])
+        code, events = self.invoke(args={"videoClips": clips, **off})
+        self.assertEqual(code, 0, events)
+
     def test_metadata_matches_encoded_media(self):
         code, events = self.invoke('getMetadata', {
             'inputPath': str(FIXTURE), 'extension': 'mp4',

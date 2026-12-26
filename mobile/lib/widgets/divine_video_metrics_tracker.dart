@@ -2,6 +2,7 @@
 // ABOUTME: Publishes view analytics for native InfiniteVideoFeed playback sessions
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/widgets.dart';
@@ -37,6 +38,7 @@ class DivineVideoMetricsTracker extends ConsumerStatefulWidget {
     this.sourceDetail,
     this.fromMessage = false,
     this.loopCounts,
+    this.clipIndex,
     @visibleForTesting DateTime Function()? clock,
     super.key,
   }) : _clock = clock ?? DateTime.now;
@@ -71,6 +73,16 @@ class DivineVideoMetricsTracker extends ConsumerStatefulWidget {
 
   /// Shared with the overlay; omitted by hosts without a public loop count.
   final VideoLoopsCubit? loopCounts;
+
+  /// The clip [video] is in a [controller] that plays several videos one
+  /// after another, or null when the controller plays [video] alone.
+  ///
+  /// Given one, only that clip's playback counts, measured from the clip's
+  /// own start and length: the player moving on to the next clip ends the
+  /// session's playing as a pause would, and never as a loop. Its playing
+  /// again from the start after it had played to its end is the loop, as when
+  /// a series of clips starts over.
+  final int? clipIndex;
   final DateTime Function() _clock;
 
   @override
@@ -109,6 +121,10 @@ class _DivineVideoMetricsTrackerState
   DateTime? _playIntervalStartedAt;
   bool _isPlaying = false;
 
+  /// Most loops one viewing session credits. Watch time past the cap is
+  /// still reported, with zero loops.
+  static const _maxCreditedLoops = 3.0;
+
   /// Cumulative watch time / completed-pass wraps for the session, and the
   /// amounts already flushed with an end event. An end segment reports the
   /// delta between them, so interrupting a session (comment sheet, tab
@@ -126,6 +142,9 @@ class _DivineVideoMetricsTrackerState
   int _watchSecondsReported = 0;
   double _wrapsTotal = 0;
 
+  /// Highest loop credit granted this session, at most [_maxCreditedLoops].
+  double _creditedLoops = 0;
+
   /// Cumulative loops already reported in an end segment, and the rounded
   /// loop total already handed to [SeenVideosService]. Both are cumulative
   /// so a segment reports the delta and the two never double-credit.
@@ -134,6 +153,10 @@ class _DivineVideoMetricsTrackerState
   Duration _seenWatchRecorded = Duration.zero;
 
   Duration? _lastPosition;
+
+  /// Whether [DivineVideoMetricsTracker.clipIndex]'s clip played to its end
+  /// since its last counted loop, so its coming back from the start is one.
+  bool _clipPlayedToEnd = false;
 
   /// Playback time of the session when the last wrap was counted.
   Duration _playedAtLastWrap = Duration.zero;
@@ -177,7 +200,12 @@ class _DivineVideoMetricsTrackerState
     final controllerChanged = oldWidget.controller != widget.controller;
     final wasTracking = oldWidget.isActive && oldWidget.isFeedVisible;
     final becameInactive = wasTracking && !_isTracking;
+    final leftCurrentVideo = oldWidget.isActive && !widget.isActive;
     final becameActive = !wasTracking && _isTracking;
+
+    if (!videoChanged && !identical(oldWidget.video, widget.video)) {
+      widget.loopCounts?.syncVideo(widget.video);
+    }
 
     if (videoChanged) {
       _flushSegment(
@@ -187,21 +215,17 @@ class _DivineVideoMetricsTrackerState
       _sessionSource = widget.trafficSource;
       _canReport = !widget.fromMessage;
       _resetTracking();
-    } else if (becameInactive) {
-      // Either way the visible segment ends, so report the delta so far.
-      _flushSegment(
-        widget.video,
-        productEndReason: ProductAnalyticsV2PlaybackEndReason.navigation,
-      );
-      if (!widget.isActive) {
-        // Scrolled away. The session is over; scrolling back is a fresh
-        // watch and must count its own view (#7231).
-        _resetViewSession();
+    } else {
+      // Any stop in tracking flushes the segment. Covering the clip keeps the
+      // session (#7243); leaving it ends the session even while covered, so a
+      // return counts a fresh view and loop budget (#7231).
+      if (becameInactive) {
+        _flushSegment(
+          widget.video,
+          productEndReason: ProductAnalyticsV2PlaybackEndReason.navigation,
+        );
       }
-      // Otherwise the item is still current and only the feed was covered
-      // (comment sheet, route push, tab switch, backgrounding). The session
-      // stays alive so watch time after the cover lifts is still counted
-      // against it rather than dropped (#7243).
+      if (leftCurrentVideo) _resetViewSession();
     }
 
     if (controllerChanged && !videoChanged && !becameInactive) {
@@ -258,12 +282,28 @@ class _DivineVideoMetricsTrackerState
     );
   }
 
-  void _handleState(DivineVideoPlayerState state) {
+  void _handleState(DivineVideoPlayerState playerState) {
     if (!_isTracking) return;
 
+    final clipIndex = widget.clipIndex;
+    final isOtherClip =
+        clipIndex != null && playerState.currentClipIndex != clipIndex;
+    // Another clip playing is this video paused.
+    final state = isOtherClip && playerState.isPlaying
+        ? playerState.copyWith(status: PlaybackStatus.paused)
+        : playerState;
     final now = widget._clock();
-    final position = state.position;
-    final duration = state.duration;
+    // Another clip's position and length are not this video's.
+    final position = clipIndex == null
+        ? state.position
+        : isOtherClip
+        ? Duration.zero
+        : state.clipPosition ?? state.position;
+    final duration = clipIndex == null
+        ? state.duration
+        : isOtherClip
+        ? Duration.zero
+        : state.clipDuration ?? Duration.zero;
     if (duration > Duration.zero) _lastKnownDuration = duration;
 
     if (state.isPlaying && !_isPlaying) {
@@ -302,20 +342,41 @@ class _DivineVideoMetricsTrackerState
 
     // Count completed loops via position wrap-around. Only meaningful once a
     // session has started; a stale pre-session position must not fabricate
-    // one.
+    // one. Stop at the cap: the session credits no more, and a refreshed
+    // server total may already include loops that reports credited from
+    // watch time.
+    final lastPosition = _lastPosition;
+    final wrappedInPlace =
+        lastPosition != null &&
+        position < lastPosition &&
+        lastPosition.inMilliseconds > duration.inMilliseconds - 1000;
+    // A clip among others comes back only after they played, so it never
+    // wraps in place: it starts again with no position kept from before.
+    final cameBackToClip =
+        clipIndex != null &&
+        !isOtherClip &&
+        lastPosition == null &&
+        _clipPlayedToEnd;
     if (state.isPlaying &&
         _hasStartedPlayback &&
-        _lastPosition != null &&
-        position < _lastPosition! &&
+        _loopsFlushed < _maxCreditedLoops &&
+        _wrapsTotal < _maxCreditedLoops &&
+        (wrappedInPlace || cameBackToClip) &&
         position < const Duration(seconds: 1) &&
         duration > Duration.zero &&
-        _lastPosition!.inMilliseconds > duration.inMilliseconds - 1000 &&
         _isCountableWrap(now, duration)) {
       _wrapsTotal += 1;
       _playedAtLastWrap = _playedTime(now);
+      _clipPlayedToEnd = false;
       widget.loopCounts?.loopCompleted();
     }
-    if (state.isPlaying) _lastPosition = position;
+    if (state.isPlaying) {
+      _lastPosition = position;
+      if (duration > Duration.zero &&
+          position.inMilliseconds > duration.inMilliseconds - 1000) {
+        _clipPlayedToEnd = true;
+      }
+    }
   }
 
   /// Whether a wrap of a clip [duration] long counts as a loop. Every wrap of
@@ -411,7 +472,13 @@ class _DivineVideoMetricsTrackerState
     Duration? totalDuration = _lastKnownDuration;
     if (totalDuration == null) {
       try {
-        totalDuration = widget.controller?.state.duration;
+        final state = widget.controller?.state;
+        final clipIndex = widget.clipIndex;
+        totalDuration = clipIndex == null
+            ? state?.duration
+            : state?.currentClipIndex == clipIndex
+            ? state?.clipDuration
+            : null;
       } catch (_) {
         totalDuration = null;
       }
@@ -426,11 +493,8 @@ class _DivineVideoMetricsTrackerState
   void _reportWatchSegment(VideoEvent video, Duration? totalDuration) {
     if (!_hasStartedPlayback || !_canReport) return;
 
-    // Both figures are derived from the session totals and only then split
-    // into a delta. Taking a per-segment maximum instead would double-credit
-    // at every flush seam: 30s of a 6s video split at 15s would report
-    // 2.5 + 3.0 = 5.5 loops. Truncating each segment's seconds independently
-    // would lose the remainder at every seam instead of once per session.
+    // Split cumulative totals into deltas so every flush shares the same
+    // loop budget and carries forward the remainder of a watched second.
     final cumulativeSeconds = _watchTotal.inSeconds;
     final deltaSeconds = cumulativeSeconds - _watchSecondsReported;
     final cumulativeLoops = _cumulativeLoops(totalDuration);
@@ -573,10 +637,11 @@ class _DivineVideoMetricsTrackerState
     });
   }
 
-  /// Loops for the whole session so far: counted wrap-arounds, or the
-  /// watch-time ratio when that is larger, so a wrap missed across a flush
-  /// seam does not lose the pass. The ratio divides by at least
-  /// [minimumLoopDuration], so a sub-second clip adds one loop per second.
+  /// Loops credited to the session so far, at most [_maxCreditedLoops]:
+  /// counted wrap-arounds, or the watch-time ratio when that is larger, so a
+  /// wrap missed across a flush seam does not lose the pass. The ratio
+  /// divides by at least [minimumLoopDuration]. The result never decreases
+  /// and is kept in [_creditedLoops].
   double _cumulativeLoops(Duration? totalDuration) {
     var loops = _wrapsTotal;
     if (totalDuration != null && totalDuration > Duration.zero) {
@@ -586,7 +651,12 @@ class _DivineVideoMetricsTrackerState
       );
       if (ratio > loops) loops = ratio;
     }
-    return loops;
+    // A corrected duration can lower the estimate; credit already granted
+    // this session stays.
+    return _creditedLoops = math.max(
+      _creditedLoops,
+      math.min(loops, _maxCreditedLoops),
+    );
   }
 
   /// Records the seen impression and the watch/loop accrued since the last
@@ -653,10 +723,12 @@ class _DivineVideoMetricsTrackerState
     _productPlaybackSessionId = null;
     _watchSecondsReported = 0;
     _wrapsTotal = 0;
+    _creditedLoops = 0;
     _loopsFlushed = 0;
     _seenLoopsRecorded = 0;
     _seenWatchRecorded = Duration.zero;
     _lastPosition = null;
+    _clipPlayedToEnd = false;
     _playedAtLastWrap = Duration.zero;
     _lastKnownDuration = null;
   }
@@ -683,6 +755,7 @@ ProductAnalyticsV2Surface _productSurface(ViewTrafficSource source) {
     ViewTrafficSource.profile => ProductAnalyticsV2Surface.profile,
     ViewTrafficSource.search => ProductAnalyticsV2Surface.searchResults,
     ViewTrafficSource.discoveryNew ||
+    ViewTrafficSource.discoveryNewCreators ||
     ViewTrafficSource.discoveryClassic ||
     ViewTrafficSource.discoveryForYou ||
     ViewTrafficSource.discoveryPopular ||

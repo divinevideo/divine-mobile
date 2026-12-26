@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -7,7 +8,7 @@ import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 
 /// Generates a minimal JPEG with EXIF containing orientation + GPS.
 Uint8List _jpegWithExif() {
-  final image = img.Image(width: 2, height: 2);
+  final image = img.Image(width: 2, height: 3);
   final jpgBytes = img.encodeJpg(image, quality: 95);
   final exif = img.ExifData()
     ..imageIfd.orientation = 6
@@ -167,23 +168,14 @@ void main() {
 
       test('keeps .png extension for PNG files', () async {
         final imageFile = File('${tempDir.path}/photo.png');
-        await imageFile.writeAsBytes([0x89, 0x50, 0x4E, 0x47]);
+        await imageFile.writeAsBytes(_pngBytes());
 
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, (call) async {
-              calls.add(call);
-              final args = call.arguments as Map;
-              final outputPath = args['outputPath'] as String;
-              await File(outputPath).writeAsBytes([0x89, 0x50, 0x4E, 0x47]);
-              return null;
-            });
-
-        final result = await ImageMetadataStripper.stripMetadataInPlace(
+        final result = await ImageMetadataStripper.stripMetadataInPlaceOrThrow(
           imageFile,
         );
 
         expect(result.path, equals(imageFile.path));
-        expect(result.existsSync(), isTrue);
+        expect(img.decodePng(await result.readAsBytes()), isNotNull);
       });
 
       test('returns original file when stripMetadata throws', () async {
@@ -275,8 +267,11 @@ void main() {
 
         expect(result.filename, equals('photo.jpg'));
         final exif = img.decodeJpgExif(result.bytes);
-        expect(exif?.imageIfd.orientation, equals(6));
+        expect(exif?.imageIfd.orientation, isNull);
         expect(exif?.gpsIfd['GPSLatitudeRef'], isNull);
+        final decoded = img.decodeJpg(result.bytes)!;
+        expect(decoded.width, 3);
+        expect(decoded.height, 2);
       });
 
       test('handles .jpeg extension', () {
@@ -322,16 +317,16 @@ void main() {
         },
       );
 
-      test('returns bytes unchanged when decoding fails entirely', () {
+      test('rejects bytes when decoding fails entirely', () {
         final input = Uint8List.fromList([0x00, 0x01, 0x02]);
 
-        final result = ImageMetadataStripper.stripMetadataBytes(
-          bytes: input,
-          filename: 'broken.xyz',
+        expect(
+          () => ImageMetadataStripper.stripMetadataBytes(
+            bytes: input,
+            filename: 'broken.xyz',
+          ),
+          throwsFormatException,
         );
-
-        expect(result.bytes, same(input));
-        expect(result.filename, equals('broken.xyz'));
       });
 
       test('case-insensitive on the filename extension', () {
@@ -348,40 +343,123 @@ void main() {
       });
     });
 
-    group('stripJpegExif', () {
-      test('strips GPS but preserves orientation', () {
-        final result = ImageMetadataStripper.stripJpegExif(_jpegWithExif());
+    group('stripMetadataBytes content detection', () {
+      test('does not carry source JPEG application metadata into output', () {
+        final jpeg = _jpegWithExif();
+        final payload = utf8.encode('synthetic-private-marker');
+        final length = payload.length + 2;
+        final input = Uint8List.fromList([
+          ...jpeg.take(2),
+          0xff,
+          0xe1,
+          length >> 8,
+          length & 0xff,
+          ...payload,
+          ...jpeg.skip(2),
+        ]);
+        expect(img.decodeJpg(input), isNotNull);
 
-        final exif = img.decodeJpgExif(result);
-        expect(exif?.imageIfd.orientation, equals(6));
-        expect(exif?.gpsIfd['GPSLatitudeRef'], isNull);
+        final result = ImageMetadataStripper.stripMetadataBytes(
+          bytes: input,
+          filename: 'image.jpg',
+        );
+
+        expect(
+          latin1.decode(result.bytes),
+          isNot(contains('synthetic-private-marker')),
+        );
+        expect(img.decodeJpg(result.bytes)!.width, 3);
       });
 
       test('handles JPEG without orientation', () {
-        final result = ImageMetadataStripper.stripJpegExif(_jpegNoExif());
+        final result = ImageMetadataStripper.stripMetadataBytes(
+          bytes: _jpegNoExif(),
+          filename: 'image.jpg',
+        );
 
-        expect(result[0], equals(0xFF));
-        expect(result[1], equals(0xD8));
+        expect(img.decodeJpg(result.bytes), isNotNull);
       });
 
-      test('returns non-JPEG bytes unchanged', () {
-        final pngBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+      test('strips mislabeled PNG text and preserves transparent pixels', () {
+        final source = img.Image(
+          width: 2,
+          height: 3,
+          numChannels: 4,
+          textData: {'Comment': 'synthetic-private-marker'},
+        )..setPixelRgba(0, 0, 10, 20, 30, 40);
+        final input = img.encodePng(source);
+        expect(img.decodePng(input)!.textData, isNotEmpty);
+        final result = ImageMetadataStripper.stripMetadataBytes(
+          bytes: input,
+          filename: 'image.jpg',
+        );
 
-        final result = ImageMetadataStripper.stripJpegExif(pngBytes);
-
-        expect(result, equals(pngBytes));
+        expect(result.filename, 'image.png');
+        final output = img.decodePng(result.bytes)!;
+        expect(output.textData, isNull);
+        expect(output.getBytes(), source.getBytes());
       });
 
-      test('returns too-short bytes unchanged', () {
-        final tinyBytes = Uint8List.fromList([0xFF]);
+      test('detects JPEG bytes despite a PNG filename', () {
+        final result = ImageMetadataStripper.stripMetadataBytes(
+          bytes: _jpegWithExif(),
+          filename: 'image.png',
+        );
 
-        final result = ImageMetadataStripper.stripJpegExif(tinyBytes);
-
-        expect(result, equals(tinyBytes));
+        expect(result.filename, 'image.jpg');
+        expect(
+          img.decodeJpgExif(result.bytes)?.gpsIfd['GPSLatitudeRef'],
+          isNull,
+        );
+        expect(img.decodeJpg(result.bytes)!.width, 3);
       });
+
+      test('preserves 16-bit PNG pixel precision', () {
+        final source = img.Image(
+          width: 2,
+          height: 2,
+          format: img.Format.uint16,
+          numChannels: 4,
+        )..setPixelRgba(0, 0, 1234, 2345, 3456, 4567);
+
+        final result = ImageMetadataStripper.stripMetadataBytes(
+          bytes: img.encodePng(source),
+          filename: 'image.png',
+        );
+
+        final output = img.decodePng(result.bytes)!;
+        expect(output.format, img.Format.uint16);
+        expect(output.getBytes(), source.getBytes());
+      });
+
+      for (final filename in ['image.jpg', 'image.png', 'image.bin']) {
+        test('rejects truncated content named $filename', () {
+          expect(
+            () => ImageMetadataStripper.stripMetadataBytes(
+              bytes: Uint8List.fromList([0xff]),
+              filename: filename,
+            ),
+            throwsFormatException,
+          );
+        });
+      }
     });
 
     group('withoutExtension', () {
+      test('keeps dots in directories and leading filename dots', () {
+        expect(
+          ImageMetadataStripper.withoutExtension('/cache.v1/image'),
+          '/cache.v1/image',
+        );
+        expect(
+          ImageMetadataStripper.withoutExtension(r'C:\cache.v1\image'),
+          r'C:\cache.v1\image',
+        );
+        expect(
+          ImageMetadataStripper.withoutExtension('/cache/.hidden'),
+          '/cache/.hidden',
+        );
+      });
       test('removes .jpg extension', () {
         expect(
           ImageMetadataStripper.withoutExtension('/path/to/photo.jpg'),

@@ -16,8 +16,9 @@ import 'sequenced_image_provider.dart';
 const _screenSize = Size(400, 800);
 const _tileRect = Rect.fromLTWH(20, 100, 120, 180);
 
-/// Where the page letterboxes the square test video.
-const _landing = Rect.fromLTWH(0, 200, 400, 400);
+/// Where the page letterboxes the square test video: a quarter of the way
+/// up from center, at `feedLetterboxAlignment`.
+const _landing = Rect.fromLTWH(0, 150, 400, 400);
 
 /// The page's rounded bottom corners, when it has them.
 const _pageCorners = BorderRadius.vertical(bottom: Radius.circular(24));

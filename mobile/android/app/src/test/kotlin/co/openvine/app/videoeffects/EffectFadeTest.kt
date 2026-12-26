@@ -1,6 +1,7 @@
 package co.openvine.app.videoeffects
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,5 +59,42 @@ class EffectFadeTest {
 
         assertEquals(0.5f, fades.at(500_000), 1e-6f)
         assertEquals(1f, fades.at(60_000_000))
+    }
+
+    @Test
+    fun followsTheSoundLevelsBetweenTheirStepsAndHoldsTheLastOne() {
+        val sound = EffectFade.of(
+            mapOf("soundLevels" to listOf(0.0, 1.0, 0.5), "soundLevelStepUs" to 100_000),
+        )
+
+        assertFalse(sound.isNone)
+        assertEquals(0f, sound.at(0))
+        assertEquals(0.25f, sound.at(25_000), 1e-6f)
+        assertEquals(1f, sound.at(100_000), 1e-6f)
+        assertEquals(0.75f, sound.at(150_000), 1e-6f)
+        assertEquals(0.5f, sound.at(5_000_000), 1e-6f)
+    }
+
+    @Test
+    fun scalesItsFadesByTheSoundLevels() {
+        val both = EffectFade.of(
+            mapOf(
+                "fadeInUs" to 1_000_000,
+                "durationUs" to 3_000_000,
+                "soundLevels" to doubleArrayOf(0.5),
+                "soundLevelStepUs" to 16_666,
+            ),
+        )
+
+        assertEquals(0.25f, both.at(500_000), 1e-6f)
+        assertEquals(0.5f, both.at(2_000_000), 1e-6f)
+    }
+
+    @Test
+    fun ignoresSoundLevelsWithoutAStep() {
+        val sound = EffectFade.of(mapOf("soundLevels" to listOf(0.0, 0.0)))
+
+        assertTrue(sound.isNone)
+        assertEquals(1f, sound.at(0))
     }
 }

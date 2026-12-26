@@ -7,6 +7,7 @@
 enum ContentFilterReason {
   spam,
   harassment,
+  impersonation,
   violence,
   sexualContent,
   copyright,
@@ -18,9 +19,29 @@ enum ContentFilterReason {
   other,
 }
 
-/// The reasons a list can be reported for: 8 of the 11, in display order.
+/// The reasons a video, comment, or direct message can be reported for: every
+/// reason but [ContentFilterReason.impersonation], in display order.
+///
+/// Impersonation describes an account, so only the account's own report form
+/// offers it; NIP-56 treats it as a profile report type.
+const List<ContentFilterReason> contentReportReasons = [
+  ContentFilterReason.spam,
+  ContentFilterReason.harassment,
+  ContentFilterReason.violence,
+  ContentFilterReason.sexualContent,
+  ContentFilterReason.copyright,
+  ContentFilterReason.falseInformation,
+  ContentFilterReason.childSafety,
+  ContentFilterReason.csam,
+  ContentFilterReason.underageUser,
+  ContentFilterReason.aiGenerated,
+  ContentFilterReason.other,
+];
+
+/// The reasons a list can be reported for: 8 of the 12, in display order.
 ///
 /// Left out on purpose:
+/// - [ContentFilterReason.impersonation] targets an account, not a list.
 /// - [ContentFilterReason.underageUser] opens an age review of the reported
 ///   account, which for a list would be its author, not anyone in it.
 /// - [ContentFilterReason.copyright] and [ContentFilterReason.aiGenerated]
@@ -41,8 +62,9 @@ const List<ContentFilterReason> listReportReasons = [
 
 /// Reasons for reporting a badge definition, including its artwork.
 ///
-/// An age review targets an account, so it belongs on the account's report
-/// form. Copyright and AI-generated content can apply to the badge artwork.
+/// Impersonation and age reviews target an account, so they belong on its
+/// report form. Copyright and AI-generated content can apply to the badge
+/// artwork.
 const List<ContentFilterReason> badgeReportReasons = [
   ContentFilterReason.spam,
   ContentFilterReason.harassment,
@@ -56,10 +78,11 @@ const List<ContentFilterReason> badgeReportReasons = [
   ContentFilterReason.other,
 ];
 
-/// The reasons a room message can be reported for: 8 of the 11, in display
+/// The reasons a room message can be reported for: 8 of the 12, in display
 /// order.
 ///
 /// Left out on purpose:
+/// - [ContentFilterReason.impersonation] targets an account, not a message.
 /// - [ContentFilterReason.underageUser] is handled as an age review by
 ///   Divine's moderation tools, which room reports do not reach; they go to
 ///   the rooms reports service.
@@ -113,6 +136,7 @@ String contentFilterReasonToNip56Type(ContentFilterReason reason) {
   return switch (reason) {
     ContentFilterReason.spam => 'spam',
     ContentFilterReason.harassment => 'profanity',
+    ContentFilterReason.impersonation => 'impersonation',
     ContentFilterReason.violence => 'illegal',
     ContentFilterReason.sexualContent => 'nudity',
     ContentFilterReason.copyright => 'illegal',
@@ -138,6 +162,7 @@ String contentFilterReasonToNip32Label(ContentFilterReason reason) {
   return switch (reason) {
     ContentFilterReason.spam => '${_reportLabelPrefix}spam',
     ContentFilterReason.harassment => '${_reportLabelPrefix}harassment',
+    ContentFilterReason.impersonation => '${_reportLabelPrefix}impersonation',
     ContentFilterReason.violence => '${_reportLabelPrefix}violence',
     ContentFilterReason.sexualContent => '${_reportLabelPrefix}sexualContent',
     ContentFilterReason.copyright => '${_reportLabelPrefix}copyright',

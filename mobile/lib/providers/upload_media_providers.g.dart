@@ -59,7 +59,7 @@ final class BlossomAuthServiceProvider
 }
 
 String _$blossomAuthServiceHash() =>
-    r'18b397ce487844dd002ada34930c6ce08f0566f8';
+    r'cfcec36c2efb7e6f14b59f7489ba6c4ce4c1249f';
 
 /// Media authentication interceptor for handling 401 unauthorized responses
 

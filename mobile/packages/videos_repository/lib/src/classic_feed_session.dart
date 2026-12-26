@@ -11,6 +11,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/src/home_feed_result.dart';
 import 'package:videos_repository/src/recommendation_session_seed.dart';
+import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 import 'package:videos_repository/src/video_merge_helpers.dart';
 
 /// Most recent outcomes a request carries as context.
@@ -19,9 +20,15 @@ const _maxRecentInteractions = 20;
 /// Most recently reached videos a request carries as context.
 const _maxRecentVideoIds = 10;
 
+/// Adapt on the first swipe and then every third change of clip. Feedback
+/// and pagination can still send the accumulated context sooner.
+const _navigationInterval = 3;
+
 /// Videos past the furthest reached one that adaptation keeps, so the video
 /// queued next does not change under the viewer.
 const _stableVideosAhead = 1;
+
+enum _PendingAdaptation { navigation, feedback }
 
 /// Reads a private Classics page.
 ///
@@ -71,6 +78,8 @@ class ClassicFeedSession {
   /// Creates an independent feed, optionally anchored on a selected classic.
   ClassicFeedSession({
     required ClassicRecommendationsLoader loadPage,
+    ClassicFeedPageDecorator? decoratePage,
+    bool Function(VideoEvent video)? isProtectedPrefix,
     List<VideoEvent> initialVideos = const [],
     bool Function()? canPersonalize,
     Stream<ClassicFeedFeedback>? feedback,
@@ -81,6 +90,8 @@ class ClassicFeedSession {
     List<String> preferredLanguages = const [],
     String? viewerCountry,
   }) : _loadPage = loadPage,
+       _decoratePage = decoratePage,
+       _isProtectedPrefix = isProtectedPrefix,
        _canPersonalize = canPersonalize ?? _allowed,
        _filter = filter,
        _isUnavailable = isUnavailable,
@@ -108,6 +119,8 @@ class ClassicFeedSession {
   static bool _allowed() => true;
 
   final ClassicRecommendationsLoader _loadPage;
+  final ClassicFeedPageDecorator? _decoratePage;
+  final bool Function(VideoEvent video)? _isProtectedPrefix;
   final bool Function() _canPersonalize;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
   final bool Function(String videoId)? _isUnavailable;
@@ -123,12 +136,14 @@ class ClassicFeedSession {
   final Set<String> _removedIds = {};
   String _seed = generateRecommendationSessionSeed();
   Future<HomeFeedResult>? _pending;
+  Future<HomeFeedResult>? _paginationBarrier;
+  int _swipesUntilAdaptation = 0;
   int _generation = 0;
   int _furthestIndex = 0;
   bool _started = false;
   bool _adaptiveAvailable = true;
   bool _active = true;
-  bool _refreshRequested = false;
+  _PendingAdaptation? _queuedAdaptation;
   bool _retryOnResume = false;
   bool _revoked = false;
   bool _disposed = false;
@@ -159,7 +174,7 @@ class ClassicFeedSession {
     if (!active) {
       _retryOnResume = _pending != null;
       _generation++;
-      _refreshRequested = false;
+      _queuedAdaptation = null;
     } else if (_retryOnResume) {
       _retryOnResume = false;
       _requestAdaptation();
@@ -180,7 +195,8 @@ class ClassicFeedSession {
       _interactions.clear();
       _recentIds.clear();
       _furthestIndex = 0;
-      _refreshRequested = false;
+      _swipesUntilAdaptation = 0;
+      _queuedAdaptation = null;
       await settled;
       return _start(replaceAll: true);
     }
@@ -195,6 +211,9 @@ class ClassicFeedSession {
   /// Never throws: a failed read is logged and resolves to an empty page.
   Future<HomeFeedResult> loadMore() async {
     if (!_started) return loadInitial();
+    // The append needs the in-flight cursor. It can carry queued swipes
+    // itself, but deliberate feedback must still replace the unseen tail.
+    _paginationBarrier = _pending;
     await settled;
     if (_disposed || !_active || !state.hasMore) {
       return _result(const []);
@@ -212,7 +231,10 @@ class ClassicFeedSession {
     _furthestIndex = max(_furthestIndex, index);
     if (changed) _reach(state.videos[index].id);
     _emit(currentIndex: index);
-    if (changed) _requestAdaptation();
+    if (changed && --_swipesUntilAdaptation <= 0) {
+      _swipesUntilAdaptation = _navigationInterval;
+      _requestAdaptation(navigation: true);
+    }
   }
 
   /// Resolves the actual visible video after a player-side removal or filter.
@@ -246,6 +268,14 @@ class ClassicFeedSession {
       ..[interaction.videoId] = interaction;
     while (_interactions.length > _maxRecentInteractions) {
       _interactions.remove(_interactions.keys.first);
+    }
+    // Playback reports often arrive just after the swipe that caused them.
+    // Keep them for the next request without undoing navigation batching.
+    if (_swipesUntilAdaptation > 0 &&
+        (interaction.signal == ClassicFeedSignal.completed ||
+            interaction.signal == ClassicFeedSignal.replay ||
+            interaction.signal == ClassicFeedSignal.skip)) {
+      return;
     }
     _requestAdaptation();
   }
@@ -322,6 +352,7 @@ class ClassicFeedSession {
     if (_disposed || _revoked) return;
     _generation++;
     _adaptiveAvailable = true;
+    _swipesUntilAdaptation = 0;
     _seed = generateRecommendationSessionSeed();
     _interactions.clear();
     _recentIds.clear();
@@ -342,7 +373,7 @@ class ClassicFeedSession {
     _revoked = true;
     _generation++;
     _adaptiveAvailable = false;
-    _refreshRequested = false;
+    _queuedAdaptation = null;
     _retryOnResume = false;
     _interactions.clear();
     _recentIds.clear();
@@ -374,10 +405,14 @@ class ClassicFeedSession {
     ClassicFeedSignal.positive || ClassicFeedSignal.less => 3,
   };
 
-  void _requestAdaptation() {
+  void _requestAdaptation({bool navigation = false}) {
     if (_disposed || !_active || !_started || !_adaptiveAvailable) return;
     if (_pending != null) {
-      _refreshRequested = true;
+      if (navigation) {
+        _queuedAdaptation ??= _PendingAdaptation.navigation;
+      } else {
+        _queuedAdaptation = _PendingAdaptation.feedback;
+      }
       return;
     }
     unawaited(_start(replaceTail: true));
@@ -425,19 +460,42 @@ class ClassicFeedSession {
     required bool replaceAll,
   }) async {
     try {
-      final result = await _loadPage(request);
+      var result = await _loadPage(request);
       if (_disposed || !_active || generation != _generation) {
         return _result(const []);
       }
       _adaptiveAvailable = !_revoked && result.recommendationPageCount > 0;
+      List<VideoEvent> preservedFrom(List<VideoEvent> queue) {
+        if (replaceAll) return const [];
+        if (!replaceTail || result.videos.isEmpty) return queue.toList();
+        var protectedCount = min(
+          queue.length,
+          _furthestIndex + 1 + _stableVideosAhead,
+        );
+        final isProtected = _isProtectedPrefix;
+        if (isProtected != null) {
+          var prefixEnd = 0;
+          while (prefixEnd < queue.length && isProtected(queue[prefixEnd])) {
+            prefixEnd++;
+          }
+          protectedCount = max(protectedCount, prefixEnd);
+        }
+        return queue.take(protectedCount).toList();
+      }
+
       reapplyFilters();
+      final decorate = _decoratePage;
+      ClassicFeedPageMix? mix;
+      if (decorate != null) {
+        mix = await decorate(result, preservedFrom(state.videos));
+        if (_disposed || !_active || generation != _generation) {
+          return _result(const []);
+        }
+        reapplyFilters();
+      }
       final existing = state.videos;
-      final protectedCount = replaceAll
-          ? 0
-          : replaceTail && result.videos.isNotEmpty
-          ? min(existing.length, _furthestIndex + 1 + _stableVideosAhead)
-          : existing.length;
-      final preserved = existing.take(protectedCount);
+      final preserved = preservedFrom(existing);
+      if (mix != null) result = mix(preserved);
       final keys = <String>{};
       final merged = <VideoEvent>[
         for (final video in [...preserved, ...result.videos])
@@ -477,12 +535,20 @@ class ClassicFeedSession {
       return _result(const []);
     } finally {
       // A refresh can start its own read while this one is in flight.
+      final paginationWaiting = identical(_paginationBarrier, pending);
+      if (paginationWaiting) _paginationBarrier = null;
       if (identical(_pending, pending)) _pending = null;
       if (!_disposed) {
         _emit(isLoading: _pending != null);
-        if (_refreshRequested && _active) {
-          _refreshRequested = false;
-          _requestAdaptation();
+        final queued = _queuedAdaptation;
+        if (queued != null && _active) {
+          _queuedAdaptation = null;
+          final pageCoversSwipes =
+              paginationWaiting &&
+              generation == _generation &&
+              state.hasMore &&
+              queued == _PendingAdaptation.navigation;
+          if (!pageCoversSwipes) _requestAdaptation();
         }
       }
     }

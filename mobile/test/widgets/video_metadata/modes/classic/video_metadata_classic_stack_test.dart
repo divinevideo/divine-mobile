@@ -45,6 +45,8 @@ void main() {
           authServiceProvider.overrideWithValue(createMockAuthService()),
           isFeatureEnabledProvider(FeatureFlag.publishingIdeas)
               .overrideWithValue(false),
+          isFeatureEnabledProvider(FeatureFlag.videoSeries)
+              .overrideWithValue(false),
           clipManagerProvider.overrideWith(
             () => _MockClipManagerNotifier([testClip]),
           ),
@@ -146,8 +148,8 @@ void main() {
     ) async {
       await tester.pumpWidget(buildWidget());
 
-      final scrollView = tester.widget<SingleChildScrollView>(
-        find.byType(SingleChildScrollView),
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
       );
       expect(
         scrollView.keyboardDismissBehavior,

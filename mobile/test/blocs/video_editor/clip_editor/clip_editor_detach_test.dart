@@ -442,6 +442,44 @@ void main() {
         expect(baked.videoPath, '/documents/b_keyed.mp4');
         expect(baked.sourcePath, sourcePath);
         expect(baked.thumbnailPath, '/documents/b_keyed_poster.jpg');
+        expect(baked.signsAsEdit, isTrue);
+      });
+
+      test('remembers that a received key was not signed as an edit', () async {
+        final bloc = seeded(
+          withClips: [
+            _clip('a'),
+            keyed().copyWith(importedSource: true, clearDerivedFrom: true),
+            _clip('c'),
+          ],
+          extractPoster: poster,
+        );
+
+        final result = await detach(bloc);
+
+        // A received keyed file arrives with no edit sources, and putting it
+        // back must not credit it to the footage the sender named.
+        expect(result.bakedChromaKey!.signsAsEdit, isFalse);
+      });
+
+      test('is no edit when its sources leave out the backdrop', () async {
+        final bloc = seeded(
+          withClips: [
+            _clip('a'),
+            // Sources that name the footage but not the picture behind it are
+            // not the ones this key was baked from.
+            keyed(
+              key: const ClipChromaKey(
+                key: ChromaKey.greenScreen(),
+              ).withImageBackground('/documents/backdrop.png'),
+            ),
+          ],
+          extractPoster: poster,
+        );
+
+        final result = await detach(bloc);
+
+        expect(result.bakedChromaKey!.signsAsEdit, isFalse);
       });
 
       test('moves a color fill along with the key', () async {

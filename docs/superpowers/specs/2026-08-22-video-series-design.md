@@ -58,6 +58,28 @@ Series created by Divine are non-collaborative and public. When reading a
 series, the app only accepts kind-34236 coordinates whose embedded author
 matches the list author. Malformed or foreign-author entries are ignored.
 
+#### Playing as one video
+
+Every series plays straight through in the series player, with no setting for
+it. Feeds still show each part on its own.
+
+Creators could briefly choose this per series, which added a
+`["playback", "continuous"]` tag to the list. The app no longer reads or writes
+that tag; a list that carries it keeps it through `preservedTags`.
+
+In the series player, every part becomes a clip of one native player, starting
+at the tapped part and looping the whole series. Each clip ends where both its
+picture and its sound end (`trimToCommonTrackEnd`), so the sound runs from one
+part into the next without a gap. The viewer can also swipe, use the arrow
+keys, or tap a part in the strip.
+
+A series plays page by page instead, each part advancing to the next when it
+ends, when any part needs a content warning first or has no playable URL, when
+the parts' shapes differ, when the player cannot load the parts, on web,
+whose player holds only one part, and on Linux, whose player cannot trim to
+common track ends. Reduced motion stops Auto in feeds that slide between
+videos. Page-by-page series still advance by replacing the episode in place.
+
 ### Video reference
 
 Each newly published series video carries a marked reference to the list:
@@ -226,9 +248,10 @@ the player of that same series the chip is not shown, since it would open the
 series again. That screen cannot do this today,
 so version 1 extends it — see [Playback entry contract](#playback-entry-contract).
 The series mode of that screen adds part numbers to grid items; playback remains
-`PooledFullscreenVideoFeedScreen`. Swipe and auto-advance behavior remain
-unchanged after the resolved videos have been restored to authoritative list
-order.
+`PooledFullscreenVideoFeedScreen` when the series cannot play as one video (see
+[Playing as one video](#playing-as-one-video)). It opens with auto-advance on,
+after the resolved videos have been restored to authoritative list order.
+Swipes are unchanged.
 
 #### Ordered resolution contract
 

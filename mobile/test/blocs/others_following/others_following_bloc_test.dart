@@ -17,6 +17,7 @@ void main() {
   group(OthersFollowingBloc, () {
     late _MockFollowRepository mockFollowRepository;
     late _MockContentBlocklistRepository mockBlocklistRepository;
+    late ContentBlocklistRepository blocklist;
 
     // Helper to create valid hex pubkeys (64 hex characters)
     String validPubkey(String suffix) {
@@ -30,11 +31,8 @@ void main() {
       mockFollowRepository = _MockFollowRepository();
       mockBlocklistRepository = _MockContentBlocklistRepository();
 
-      // Default: nothing is blocked or severed
+      // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
     });
 
     OthersFollowingBloc createBloc() => OthersFollowingBloc(
@@ -195,6 +193,34 @@ void main() {
           expect(bloc.state.isRefreshing, isFalse);
         },
         errors: () => [isA<Exception>()],
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'stops refreshing when a fresh cache entry ends the stream',
+        setUp: () {
+          // A cache-first read of an entry within its TTL: the cached value
+          // is the only emission, and no network fetch follows.
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream.value(
+              CacheResult.cached(
+                FollowingSnapshot(pubkeys: [validPubkey('cached')], count: 1),
+              ),
+            ),
+          );
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.status, OthersFollowingStatus.success);
+          expect(bloc.state.followingPubkeys, [validPubkey('cached')]);
+          expect(bloc.state.isRefreshing, isFalse);
+        },
       );
 
       blocTest<OthersFollowingBloc, OthersFollowingState>(
@@ -385,6 +411,49 @@ void main() {
           expect(
             bloc.state.followingPubkeys,
             contains(validPubkey('following1')),
+          );
+        },
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'shows current user again once the target is unblocked',
+        setUp: () async {
+          blocklist = ContentBlocklistRepository();
+          await blocklist.blockUser(validPubkey('target'));
+          await blocklist.unblockUser(validPubkey('target'));
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream<CacheResult<FollowingSnapshot>>.value(
+              CacheResult.live(
+                FollowingSnapshot(
+                  pubkeys: [
+                    validPubkey('following1'),
+                    validPubkey('currentUser'),
+                  ],
+                  count: 2,
+                ),
+              ),
+            ),
+          );
+        },
+        build: () => OthersFollowingBloc(
+          followRepository: mockFollowRepository,
+          contentBlocklistRepository: blocklist,
+          currentUserPubkey: validPubkey('currentUser'),
+        ),
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(
+            bloc.state.followingPubkeys,
+            unorderedEquals([
+              validPubkey('following1'),
+              validPubkey('currentUser'),
+            ]),
           );
         },
       );

@@ -35,6 +35,7 @@ class _Client extends Mock implements NostrClient {
     List<String>? targetRelays,
     Duration timeout = const Duration(seconds: 15),
     String? diagnosticTag,
+    bool Function()? canPublish,
   }) async {
     publishedBodies.add(jsonEncode(event.toJson()));
     publishedTargets.add(targetRelays!);
@@ -68,6 +69,7 @@ class _Client extends Mock implements NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     requestedRelays.add(tempRelays!);
     return QueryResult(
@@ -192,6 +194,41 @@ void main() {
           expect(client.requestedRelays.last, hasLength(16));
           expect(read.revisionsComplete, count == 16);
         }
+      },
+    );
+    test(
+      'a link without relays keeps the ones known for its challenge',
+      () async {
+        final signer = SyntheticSigner();
+        final definition = NostrEvent.fromJson(signer.definition());
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+        final store = await SqliteChallengeStore.open(
+          dao: db.challengeRecordsDao,
+          owner: signer.pubkey,
+          currentOwner: () => signer.pubkey,
+        );
+        final client = _Client(definition);
+        final session = ChallengeAppSession(
+          store: store,
+          auth: _Auth(),
+          nostr: client,
+          isVisible: (_) => true,
+          canPublish: (_) => true,
+          currentVideoId: (_) => null,
+        );
+        final coordinate = '31923:${signer.pubkey}:synthetic:challenge';
+        const hinted = 'wss://hinted.example.test';
+        session.useLinkHints(coordinate, [hinted]);
+
+        // What a tap on a challenge sticker passes.
+        session.useLinkHints(coordinate, const []);
+        await session.reads.refresh(coordinate);
+
+        expect(client.requestedRelays.last.toSet(), {
+          hinted,
+          ...client.configuredRelays,
+        });
       },
     );
     test('challenge relay selection stays coordinate scoped across many recordings', () async {

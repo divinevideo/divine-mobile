@@ -73,8 +73,25 @@ void main() {
     setUp(() {
       nostrClient = _MockNostrClient();
       when(() => nostrClient.publicKey).thenReturn(_owner);
+      // Resolves what the cache holds, as the client does once it is filled.
+      when(() => nostrClient.resolvePublicKey()).thenAnswer((_) async {
+        final key = nostrClient.publicKey;
+        return key.isEmpty ? null : key;
+      });
       repository = CommentModerationRepository(nostrClient: nostrClient);
     });
+
+    /// The signer already holds the owner's key, but nothing has refreshed
+    /// the client's cache from it yet. Resolving fills the cache, as the
+    /// client does.
+    void stubOwnerKeyOnlyFromSigner() {
+      var cached = '';
+      when(() => nostrClient.publicKey).thenAnswer((_) => cached);
+      when(() => nostrClient.resolvePublicKey()).thenAnswer((_) async {
+        cached = _owner;
+        return _owner;
+      });
+    }
 
     /// Answers every moderation read with [events].
     void answerReads(
@@ -664,6 +681,43 @@ void main() {
         expect(moderation.hiddenCommentIds, {_commentA});
       });
 
+      test(
+        'saves the hide when only the signer has resolved the owner yet',
+        () async {
+          stubOwnerKeyOnlyFromSigner();
+          answerReads(const []);
+          answerPublishes();
+
+          await repository.hideComment(
+            rootAddressableId: _coordinate,
+            comment: _comment(_commentA),
+          );
+
+          final event = publishedEvent();
+          expect(event.pubkey, _owner);
+          expect(event.tags, [
+            ['d', _videoIdentifier],
+            ['a', _coordinate],
+            ['e', _commentA, '', 'hidden'],
+          ]);
+        },
+      );
+
+      test('refuses to moderate without a signed-in account', () async {
+        when(() => nostrClient.publicKey).thenReturn('');
+        answerReads(const []);
+        answerPublishes();
+
+        await expectLater(
+          repository.hideComment(
+            rootAddressableId: _coordinate,
+            comment: _comment(_commentA),
+          ),
+          throwsA(isA<CommentModerationFailedException>()),
+        );
+        expectNothingPublished();
+      });
+
       test('refuses to moderate a video the account does not own', () async {
         answerReads(const []);
         answerPublishes();
@@ -922,6 +976,24 @@ void main() {
 
         expect(moderation.autoHiddenAuthors, {_commenter});
       });
+
+      test(
+        'publishes when only the signer has resolved the owner yet',
+        () async {
+          stubOwnerKeyOnlyFromSigner();
+          answerReads(const []);
+          answerPublishes();
+
+          await repository.updateAutoHiddenAuthors(add: const [_commenter]);
+
+          final event = publishedEvent();
+          expect(event.pubkey, _owner);
+          expect(event.tags, [
+            ['d', hiddenCommentersIdentifier],
+            ['p', _commenter],
+          ]);
+        },
+      );
 
       test('throws without a signed-in account', () async {
         when(() => nostrClient.publicKey).thenReturn('');

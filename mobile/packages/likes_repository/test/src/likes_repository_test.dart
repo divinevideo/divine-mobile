@@ -5005,6 +5005,64 @@ void main() {
     group('fetchUserLikes', () {
       const otherUserPubkey = 'other_user_pubkey_1234567890abcdef';
 
+      test('reads public likes from the index before relays', () async {
+        final api = _MockFunnelcakeApiClient();
+        final repo = LikesRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        final event = MockEvent();
+        when(() => event.createdAt).thenReturn(100);
+        when(() => event.content).thenReturn('+');
+        when(() => event.tags).thenReturn([
+          ['e', 'target'],
+        ]);
+        when(
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reactions,
+            limit: 500,
+          ),
+        ).thenAnswer((_) async => ProfileActivityPage(events: [event, event]));
+        expect(await repo.fetchUserLikes('author'), ['target']);
+        when(
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reactions,
+            limit: 500,
+          ),
+        ).thenAnswer((_) async => const ProfileActivityPage(events: []));
+        expect(await repo.fetchUserLikes('author'), isEmpty);
+        verifyNever(() => mockNostrClient.readEvents(any()));
+      });
+
+      test('falls back when the index cannot serve likes', () async {
+        final api = _MockFunnelcakeApiClient();
+        final repo = LikesRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        when(
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reactions,
+            limit: 500,
+          ),
+        ).thenThrow(const FunnelcakeException('unavailable'));
+        when(
+          () => mockNostrClient.readEvents(any()),
+        ).thenAnswer((_) async => _answered([]));
+        expect(await repo.fetchUserLikes('author'), isEmpty);
+        verifyInOrder([
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reactions,
+            limit: 500,
+          ),
+          () => mockNostrClient.readEvents(any()),
+        ]);
+      });
+
       test('fetches likes for another user from relay', () async {
         const targetId = 'target_event_1234567890abcdef';
 

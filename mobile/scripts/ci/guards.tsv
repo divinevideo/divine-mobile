@@ -120,6 +120,14 @@
 # value instead; this AST-backed guard is zero-based.
 🔁 Verify service listeners do not invalidate their own provider	-	bash scripts/check_listener_invalidate_self.sh
 
+# Issue #8321. NostrClient.publicKey is '' until the client's key refresh and
+# filling it notifies nobody, so a build, initState, provider body or bloc key
+# that reads it through nostrServiceProvider keeps the empty value. Decide
+# "is this mine" from nostrSessionProvider's signedInPubkey; repositories call
+# resolvePublicKey() at use. Shrink-only: the baseline holds the collab-room
+# call file under the AGENTS.md LiveKit/live-room hold.
+🪪 Verify nothing reads NostrClient.publicKey off nostrServiceProvider (#8321)	-	bash scripts/check_nostr_client_public_key_reads.sh
+
 # Issue #8457, epic #4339. A `Timer(...)` nobody holds whose callback
 # completes a Completer somebody awaits is a wall-clock wait with no owner:
 # dispose() cannot cancel it, so the awaiting code resumes into a torn-down
@@ -210,6 +218,12 @@
 🔒 Verify native transport security	native	bash scripts/check_native_transport_security.sh
 
 🍏 Verify iOS shipping target versions	native	bash scripts/check_ios_shipping_versions.sh
+
+# Issue #12350. Local and CI builds compile the Swift packages pinned in
+# Runner.xcworkspace's Package.resolved, but store builds compile those in
+# Runner.xcodeproj's, because Codemagic deletes the workspace file first. Gated
+# on `native` because its only inputs are those two files and its own script.
+📦 Verify both iOS Package.resolved files pin the same versions (#12350)	native	bash scripts/check_ios_package_resolved_sync.sh
 
 # Guards macOS Release.entitlements, Info.plist, PrivacyInfo.xcprivacy, and
 # NativeCameraPlugin.swift against Mac App Store rejections (forbidden /tmp/
@@ -317,13 +331,14 @@
 # analyzer config; workflow-less packages get no CI.
 🧱 Verify every package ships analysis options + a CI workflow (package CI floor)	-	bash scripts/check_package_ci_floor.sh
 
-# Issue #3338. A package with no `flutter: sdk: flutter` entry has
-# `depend_on_referenced_packages` rejecting every package:flutter import in its
-# lib/ and test/, which is what makes the repository layer boundary enforced
-# rather than conventional. Freezes the set of packages that still declare one
-# so re-opening a boundary is a reviewable baseline edit. Fails closed if the
-# base baseline can't load.
-🧱 Verify no package re-adds a runtime Flutter dependency (boundary ratchet)	-	bash scripts/check_package_flutter_boundary.sh
+# Issue #3338. Freezes how each package under mobile/packages reaches the
+# Flutter SDK, read from the resolved package graph: by declaring it (sdk),
+# through a dependency from outside the workspace such as shared_preferences
+# (plugin), or only through workspace packages (via). An entry may only
+# disappear or weaken, so a pure package that picks up a Flutter plugin or a
+# Flutter-bound workspace package fails. Fails closed if the graph is missing
+# or disagrees with a pubspec, or the base baseline can't load.
+🧱 Verify no package starts reaching Flutter (Flutter-reach ratchet)	-	bash scripts/check_package_flutter_boundary.sh
 
 # Issues #3655 / #3363 (AC3): freezes the set of dependencies resolved from
 # outside pub.dev, and rejects a movable git ref unconditionally (a branch or
@@ -384,7 +399,7 @@
 
 # Issue #8916. Material and Cupertino ship as the material_ui and cupertino_ui
 # pub packages now. `package:flutter/material.dart` still exists in Flutter
-# 3.47.9, so a reintroduced import compiles, analyzes and tests clean until its
+# 3.50.3, so a reintroduced import compiles, analyzes and tests clean until its
 # ThemeData or MaterialLocalizations meets ours -- and the type error then
 # surfaces in a file that does not contain the mistake. Nothing else here reads
 # import URIs.
@@ -401,3 +416,9 @@
 # must re-run it. The built AAB and the Play upload are covered by
 # mobile/docs/ANDROID_DEVICE_SUPPORT.md.
 🤖 Verify Android device support is not narrowed (minSdk/ABI)	-	bash scripts/check_android_device_support.sh
+
+# Cashu wallet & Zap build isolation: prevent cashu_client/wallet_repository
+# imports outside the wallet boundary and keep ENABLE_ZAP_WALLET off on
+# iOS/macOS/Play builds.
+⚡ Verify Cashu wallet imports stay inside wallet boundary	-	bash scripts/check_wallet_import_boundary.sh
+⚡ Verify Cashu wallet compile-time gating stays off on iOS/macOS/Play	-	bash scripts/check_wallet_build_gating.sh

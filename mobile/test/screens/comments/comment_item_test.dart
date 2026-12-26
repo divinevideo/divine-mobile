@@ -21,11 +21,13 @@ import 'package:openvine/blocs/comments/comment_reactions/comment_reactions_bloc
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/comments/widgets/comment_item.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/content_reporting_service.dart';
@@ -1164,6 +1166,88 @@ void main() {
     });
   });
 
+  group('a sticker comment', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final stickerComment = CommentBuilder()
+        .withAuthorPubkey(_testHexPubkey)
+        .withRootEventId(_testRootEventId)
+        .withRootAuthorPubkey(_testRootAuthorPubkey)
+        .withContent(':balloon_dog:')
+        .build()
+        .copyWith(
+          emojiTags: [
+            DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+          ],
+        );
+
+    testWidgets('draws the sticker instead of its shortcode', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          comment: stickerComment,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(DmStickerImage), findsOneWidget);
+      expect(find.text(':balloon_dog:'), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp(l10n.dmSticker)),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('draws a shortcode without its tag as text', (tester) async {
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(DmStickerImage), findsNothing);
+      expect(find.text(':balloon_dog:'), findsOneWidget);
+    });
+
+    testWidgets('offers Delete but not Edit on your own', (tester) async {
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          comment: stickerComment,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          overrides: [
+            nostrServiceProvider.overrideWithValue(const _FakeNostrClient()),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(
+                  pubkey: _testHexPubkey,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.longPress(find.byType(CommentItem));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.commentOptionsTitle), findsOneWidget);
+      expect(find.text(l10n.commonDelete), findsOneWidget);
+      expect(find.text(l10n.profileEditLabel), findsNothing);
+    });
+  });
+
   // A freshly built NostrClient reports an empty publicKey until something
   // refreshes it from the signer, and filling that cache rebuilds nothing.
   // Ownership must come from the session identity instead (#7049).
@@ -1366,5 +1450,130 @@ void main() {
         expect(find.text(l10n.commentOptionsFlagContentLabel), findsNothing);
       },
     );
+  });
+
+  group('REST author fallback identity', () {
+    testWidgets(
+      'displays REST authorName and authorAvatar without skeletonizing while '
+      'the profile has not resolved',
+      (tester) async {
+        final mocks = buildMocks();
+        final comment = CommentBuilder()
+            .withAuthorPubkey(_testHexPubkey)
+            .withRootEventId(_testRootEventId)
+            .withRootAuthorPubkey(_testRootAuthorPubkey)
+            .withContent('Hello world')
+            .build()
+            .copyWith(
+              authorName: 'Rest Display Name',
+              authorAvatar: 'https://example.com/rest-avatar.jpg',
+            );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            comment.content,
+            composerBloc: mocks.composer,
+            reactionsBloc: mocks.reactions,
+            comment: comment,
+            overrides: [
+              _signedOutSession,
+              userProfileReactiveProvider(
+                _testHexPubkey,
+              ).overrideWith((ref) => const Stream<UserProfile?>.empty()),
+            ],
+          ),
+        );
+
+        final skeletonizer = tester.widget<IdentitySkeletonizer>(
+          find.byType(IdentitySkeletonizer),
+        );
+        expect(skeletonizer.isLoading, isFalse);
+        expect(find.text('Rest Display Name'), findsOneWidget);
+
+        final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
+        expect(avatar.imageUrl, equals('https://example.com/rest-avatar.jpg'));
+      },
+    );
+    testWidgets('resolved profile without picture replaces REST avatar', (
+      tester,
+    ) async {
+      final mocks = buildMocks();
+      final comment = CommentBuilder()
+          .withAuthorPubkey(_testHexPubkey)
+          .withRootEventId(_testRootEventId)
+          .withRootAuthorPubkey(_testRootAuthorPubkey)
+          .withContent('Hello')
+          .build()
+          .copyWith(
+            authorName: 'Old Name',
+            authorAvatar: 'https://example.com/removed-avatar.jpg',
+          );
+      final profile = UserProfile(
+        pubkey: _testHexPubkey,
+        displayName: 'Current Name',
+        rawData: const {},
+        createdAt: DateTime.utc(2026, 12, 10),
+        eventId: 'e' * 64,
+      );
+      await tester.pumpWidget(
+        buildTestWidget(
+          comment.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: comment,
+          overrides: [
+            _signedOutSession,
+            userProfileReactiveProvider(_testHexPubkey)
+                .overrideWith((ref) => Stream.value(profile)),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Current Name'), findsOneWidget);
+      expect(
+        tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+        isNull,
+        reason: 'A loaded newer profile with no picture means the author removed it',
+      );
+    });
+    testWidgets('REST fallback names use existing display sanitization', (
+      tester,
+    ) async {
+      final mocks = buildMocks();
+      const rawName = 'A\u0301\u0302\u0303\u0304';
+      final comment = CommentBuilder()
+          .withAuthorPubkey(_testHexPubkey)
+          .withRootEventId(_testRootEventId)
+          .withRootAuthorPubkey(_testRootAuthorPubkey)
+          .withContent('Hello')
+          .build()
+          .copyWith(authorName: rawName);
+      await tester.pumpWidget(
+        buildTestWidget(
+          comment.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: comment,
+          overrides: [
+            _signedOutSession,
+            userProfileReactiveProvider(_testHexPubkey)
+                .overrideWith((ref) => const Stream<UserProfile?>.empty()),
+          ],
+        ),
+      );
+      final safeName = UserProfile.sanitizeDisplayName(rawName);
+      expect(find.text(safeName), findsOneWidget);
+      final label = lookupAppLocalizations(const Locale('en'))
+          .commentAuthorAvatarSemanticLabel(safeName);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == label &&
+              widget.properties.button == true,
+        ),
+        findsNWidgets(2),
+      );
+    });
   });
 }

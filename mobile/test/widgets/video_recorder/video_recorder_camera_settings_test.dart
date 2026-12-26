@@ -2,6 +2,9 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraAudioInput,
+        CameraManualExposure,
+        CameraManualFocus,
+        CameraManualWhiteBalance,
         CameraPictureCapabilities,
         CameraPictureSettings,
         DivineAudioInputType,
@@ -12,7 +15,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 
 import '../../helpers/scroll.dart';
@@ -35,6 +41,35 @@ const _allCapabilities = CameraPictureCapabilities(
     DivineWhiteBalanceMode.daylight,
     DivineWhiteBalanceMode.cloudy,
   ],
+);
+
+/// A camera that can also run exposure, focus and white balance by hand.
+const _manualCapabilities = CameraPictureCapabilities(
+  minExposureOffset: -2,
+  maxExposureOffset: 2,
+  exposureOffsetStep: 0.5,
+  isExposureLockSupported: true,
+  isFocusLockSupported: true,
+  isWhiteBalanceLockSupported: true,
+  isLowLightBoostSupported: true,
+  availableWhiteBalanceModes: [
+    DivineWhiteBalanceMode.auto,
+    DivineWhiteBalanceMode.daylight,
+    DivineWhiteBalanceMode.cloudy,
+  ],
+  isManualExposureSupported: true,
+  minIso: 50,
+  maxIso: 3200,
+  minExposureDuration: Duration(microseconds: 100),
+  maxExposureDuration: Duration(microseconds: 33333),
+  isManualFocusSupported: true,
+  isManualWhiteBalanceSupported: true,
+);
+
+/// ISO 400 at 1/60 s.
+const _manualExposure = CameraManualExposure(
+  iso: 400,
+  exposureDuration: Duration(microseconds: 16667),
 );
 
 void main() {
@@ -61,9 +96,18 @@ void main() {
       bool showLevel = false,
       List<CameraAudioInput> audioInputs = const [],
       String? selectedAudioInputId,
+      CaptureLook captureLook = const CaptureLook(),
+      VideoRecorderMode recorderMode = VideoRecorderMode.capture,
+      List<int> slowMotionFrameRates = const [],
+      int? chosenSlowMotionFrameRate,
+      bool hasSound = false,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
+          recorderMode: recorderMode,
+          slowMotionFrameRates: slowMotionFrameRates,
+          chosenSlowMotionFrameRate: chosenSlowMotionFrameRate,
+          captureLook: captureLook,
           isCameraSettingsOpen: isOpen,
           pictureSettings: settings,
           pictureCapabilities: capabilities,
@@ -89,8 +133,8 @@ void main() {
                   child: const SizedBox.expand(),
                 ),
                 const HiddenWhileCameraSettingsOpen(child: Text('Record')),
-                const Positioned.fill(
-                  child: VideoRecorderCameraSettingsLayer(),
+                Positioned.fill(
+                  child: VideoRecorderCameraSettingsLayer(hasSound: hasSound),
                 ),
               ],
             ),
@@ -112,6 +156,40 @@ void main() {
             .whereType<VideoRecorderPictureSettingsChanged>()
             .map((e) => e.settings)
             .toList();
+
+    List<CaptureLook> appliedLooks() =>
+        verify(
+              () => recorderBloc.add(captureAny()),
+            ).captured
+            .whereType<VideoRecorderCaptureLookChanged>()
+            .map((e) => e.look)
+            .toList();
+
+    Finder sliderWith(String identifier) => find.descendant(
+      of: find.bySemanticsIdentifier(identifier),
+      matching: find.byType(DivineSlider),
+    );
+
+    /// The Auto or Manual segment of the switch beside a section's heading.
+    Finder modeSegment(String section, {required bool manual}) =>
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineSegmentedControl<bool> &&
+                widget.semanticLabel == section,
+          ),
+          matching: find.text(
+            manual
+                ? l10n.videoRecorderCameraSettingsModeManual
+                : l10n.videoRecorderCameraSettingsModeAuto,
+          ),
+        );
+
+    final modeSwitches = find.byType(DivineSegmentedControl<bool>);
+
+    bool isPresetChosen(WidgetTester tester, String name) => tester
+        .widget<DivineChoiceChip>(find.widgetWithText(DivineChoiceChip, name))
+        .isSelected;
 
     group('renders', () {
       testWidgets('shows no page while closed', (tester) async {
@@ -146,11 +224,18 @@ void main() {
           l10n.videoRecorderCameraSettingsBrightnessLabel,
           l10n.videoRecorderCameraSettingsExposureLockLabel,
           l10n.videoRecorderCameraSettingsFocusLockLabel,
-          l10n.videoRecorderCameraSettingsLightLabel,
           l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
+        expect(
+          find.bySemanticsIdentifier(
+            SemanticIds.cameraSettingsWhiteBalancePresets,
+          ),
+          findsOneWidget,
+        );
+        // One chip for each preset the lens offers.
+        expect(find.byType(DivineChoiceChip), findsNWidgets(3));
       });
 
       testWidgets('leaves out what the camera cannot do', (tester) async {
@@ -167,7 +252,142 @@ void main() {
           find.text(l10n.videoRecorderCameraSettingsFocusLockLabel),
           findsOneWidget,
         );
-        expect(find.byType(DivineSlider), findsNothing);
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraSettingsExposureSlider),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier(
+            SemanticIds.cameraSettingsWhiteBalancePresets,
+          ),
+          findsNothing,
+        );
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
+          findsNothing,
+        );
+        expect(modeSwitches, findsNothing);
+      });
+
+      testWidgets('offers manual controls where the camera has them', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(capabilities: _manualCapabilities));
+        await tester.pumpAndSettle();
+
+        // The list builds lazily, so each switch is checked once in view.
+        for (final section in [
+          l10n.videoRecorderCameraSettingsExposureSection,
+          l10n.videoRecorderCameraSettingsFocusSection,
+          l10n.videoRecorderCameraSettingsWhiteBalanceSection,
+        ]) {
+          final manual = modeSegment(section, manual: true);
+          await scrollUntilTappable(tester, manual, 100);
+          expect(manual, findsOneWidget, reason: section);
+        }
+      });
+
+      testWidgets('names the manual segment for a screen reader', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(capabilities: _manualCapabilities));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsLabel(
+            l10n.videoRecorderCameraSettingsManualExposureLabel,
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('manual exposure replaces brightness, lock and boost with '
+          'ISO and shutter speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualExposure: _manualExposure,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          sliderWith(SemanticIds.cameraSettingsIsoSlider),
+          findsOneWidget,
+        );
+        expect(
+          sliderWith(SemanticIds.cameraSettingsShutterSlider),
+          findsOneWidget,
+        );
+        expect(find.text('400'), findsOneWidget);
+        expect(find.text('1/60'), findsOneWidget);
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsManualExposureHint),
+          findsOneWidget,
+        );
+        for (final text in [
+          l10n.videoRecorderCameraSettingsBrightnessLabel,
+          l10n.videoRecorderCameraSettingsExposureLockLabel,
+          l10n.videoRecorderCameraSettingsLowLightLabel,
+        ]) {
+          expect(find.text(text), findsNothing, reason: text);
+        }
+      });
+
+      testWidgets('manual focus replaces the lock with a near-to-far '
+          'slider', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualFocus: CameraManualFocus(position: 0.3),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final slider = sliderWith(SemanticIds.cameraSettingsFocusSlider);
+        await scrollUntilTappable(tester, slider, 100);
+
+        expect(slider, findsOneWidget);
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFocusNear),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFocusFar),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFocusLockLabel),
+          findsNothing,
+        );
+      });
+
+      testWidgets('manual white balance replaces the presets with color '
+          'temperature and tint', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualWhiteBalance: CameraManualWhiteBalance(
+                temperature: 5500,
+                tint: -10,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final tint = sliderWith(SemanticIds.cameraSettingsTintSlider);
+        await scrollUntilTappable(tester, tint, 100);
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsTemperatureValue('5500')),
+          findsOneWidget,
+        );
+        expect(find.text('−10'), findsOneWidget);
+        expect(find.byType(DivineChoiceChip), findsNothing);
         expect(
           find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
           findsNothing,
@@ -264,7 +484,113 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.videoRecorderWhiteBalanceCloudy), findsOneWidget);
+        expect(
+          isPresetChosen(tester, l10n.videoRecorderWhiteBalanceCloudy),
+          isTrue,
+        );
+        expect(
+          isPresetChosen(tester, l10n.videoRecorderWhiteBalanceAuto),
+          isFalse,
+        );
+      });
+
+      testWidgets('offers the look in a mode that opens the editor', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          sliderWith(SemanticIds.cameraSettingsSharpnessSlider),
+          100,
+        );
+
+        for (final text in [
+          l10n.videoRecorderCameraSettingsLookSection.toUpperCase(),
+          l10n.videoEditorTuneContrast,
+          l10n.videoEditorTuneSaturation,
+          l10n.videoEditorTuneSharpen,
+          l10n.videoRecorderCameraSettingsSharpenHint,
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+      });
+
+      testWidgets('leaves out the look where no editor follows', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(recorderMode: VideoRecorderMode.classic),
+        );
+        await tester.pumpAndSettle();
+        // The list builds lazily, so the Look rows would be off screen.
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.videoRecorderCameraSettingsPictureFootnote),
+          100,
+        );
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsLookSection.toUpperCase()),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraSettingsContrastSlider),
+          findsNothing,
+        );
+      });
+
+      testWidgets('offers the filters in a mode that opens the editor', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
+        await scrollUntilTappable(tester, filters, 100);
+
+        expect(filters, findsOneWidget);
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFilterHint),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('leaves out the filters where no editor follows', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(recorderMode: VideoRecorderMode.classic),
+        );
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.videoRecorderCameraSettingsPictureFootnote),
+          100,
+        );
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFiltersLabel),
+          findsNothing,
+        );
+      });
+
+      testWidgets('shows the look on the Adjust scale, signed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            captureLook: const CaptureLook(contrast: 0.1, saturation: -0.25),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          sliderWith(SemanticIds.cameraSettingsSharpnessSlider),
+          100,
+        );
+
+        expect(find.text('+20'), findsOneWidget);
+        expect(find.text('−50'), findsOneWidget);
       });
 
       testWidgets('hides the recorder controls while open', (tester) async {
@@ -318,6 +644,33 @@ void main() {
         );
       });
 
+      testWidgets('on a lens without the held preset, locking holds auto', (
+        tester,
+      ) async {
+        // A zoom changed to a lens that lacks the incandescent preset.
+        await tester.pumpWidget(
+          buildWidget(
+            settings: const CameraPictureSettings(
+              whiteBalanceMode: DivineWhiteBalanceMode.incandescent,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          isPresetChosen(tester, l10n.videoRecorderWhiteBalanceAuto),
+          isTrue,
+        );
+
+        await tester.tap(
+          find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
+        );
+        await tester.pump();
+
+        expect(appliedSettings(), [
+          const CameraPictureSettings(isWhiteBalanceLocked: true),
+        ]);
+      });
+
       testWidgets('the level switch turns the level on', (tester) async {
         await tester.pumpWidget(buildWidget(isLevelSupported: true));
         await tester.pumpAndSettle();
@@ -328,6 +681,22 @@ void main() {
         verify(
           () =>
               recorderBloc.add(const VideoRecorderLevelChanged(enabled: true)),
+        ).called(1);
+      });
+
+      testWidgets('the filters switch turns the filters on', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
+        await scrollUntilTappable(tester, filters, 100);
+
+        await tester.tap(filters);
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderShowFiltersChanged(enabled: true),
+          ),
         ).called(1);
       });
 
@@ -384,17 +753,143 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await scrollUntilTappable(
-          tester,
-          find.text(l10n.videoRecorderCameraSettingsResetLabel),
-          100,
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoRecorderCameraSettingsResetLabel),
         );
-        await tester.tap(find.text(l10n.videoRecorderCameraSettingsResetLabel));
         await tester.pump();
 
         verify(
           () => recorderBloc.add(const VideoRecorderCameraSettingsReset()),
         ).called(1);
+      });
+
+      testWidgets('reset does nothing while every value is the default', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoRecorderCameraSettingsResetLabel),
+          warnIfMissed: false,
+        );
+        await tester.pump();
+
+        verifyNever(
+          () => recorderBloc.add(const VideoRecorderCameraSettingsReset()),
+        );
+      });
+
+      testWidgets('tapping a preset sets it and releases the auto lock', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            settings: const CameraPictureSettings(isWhiteBalanceLocked: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoRecorderWhiteBalanceDaylight));
+        await tester.pump();
+
+        expect(appliedSettings(), [
+          const CameraPictureSettings(
+            whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+          ),
+        ]);
+      });
+
+      testWidgets('tapping the preset in use changes nothing', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoRecorderWhiteBalanceAuto));
+        await tester.pump();
+
+        verifyNever(() => recorderBloc.add(any()));
+      });
+
+      testWidgets('manual exposure starts from the metered values and keeps '
+          'the brightness for later', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              exposureOffset: 1,
+              isExposureLocked: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          modeSegment(
+            l10n.videoRecorderCameraSettingsExposureSection,
+            manual: true,
+          ),
+        );
+        await tester.pump();
+
+        expect(appliedSettings(), [
+          const CameraPictureSettings(
+            exposureOffset: 1,
+            manualExposure: CameraManualExposure(),
+          ),
+        ]);
+      });
+
+      testWidgets('manual white balance keeps the preset for later', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final manual = modeSegment(
+          l10n.videoRecorderCameraSettingsWhiteBalanceSection,
+          manual: true,
+        );
+        await scrollUntilTappable(tester, manual, 100);
+
+        await tester.tap(manual);
+        await tester.pump();
+
+        expect(appliedSettings(), [
+          const CameraPictureSettings(
+            whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+            manualWhiteBalance: CameraManualWhiteBalance(),
+          ),
+        ]);
+      });
+
+      testWidgets('turning manual focus off hands focus back to the camera', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualFocus: CameraManualFocus(position: 0.3),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final auto = modeSegment(
+          l10n.videoRecorderCameraSettingsFocusSection,
+          manual: false,
+        );
+        await scrollUntilTappable(tester, auto, 100);
+
+        await tester.tap(auto);
+        await tester.pump();
+
+        expect(appliedSettings(), [const CameraPictureSettings()]);
       });
 
       testWidgets('the close button closes the page', (tester) async {
@@ -419,6 +914,135 @@ void main() {
         verify(
           () => recorderBloc.add(const VideoRecorderCameraSettingsClosed()),
         ).called(1);
+      });
+    });
+
+    group('slow motion', () {
+      final picker = find.byType(DivineSegmentedControl<int?>);
+
+      int? chosenRate(WidgetTester tester) =>
+          tester.widget<DivineSegmentedControl<int?>>(picker).selected;
+
+      testWidgets('lists normal speed and every rate the camera offers', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120, 240]),
+        );
+        await tester.pumpAndSettle();
+
+        for (final text in [
+          l10n.videoRecorderCameraSettingsSlowMotionSection.toUpperCase(),
+          '1×',
+          '0.5×',
+          '0.25×',
+          '0.125×',
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+        // Each speed is announced by its name, not its factor.
+        for (final name in [
+          l10n.videoRecorderCameraSettingsSlowMotionNormal,
+          l10n.videoRecorderCameraSettingsSlowMotionHalf,
+          l10n.videoRecorderCameraSettingsSlowMotionQuarter,
+          l10n.videoRecorderCameraSettingsSlowMotionEighth,
+        ]) {
+          expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+        }
+        expect(chosenRate(tester), isNull);
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsSlowMotionNormal),
+          findsOneWidget,
+          reason: 'the chosen speed is named under the picker',
+        );
+      });
+
+      testWidgets('leaves the section out on a camera without slow motion', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            l10n.videoRecorderCameraSettingsSlowMotionSection.toUpperCase(),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('marks the chosen speed', (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildWidget(
+              slowMotionFrameRates: const [60, 120],
+              chosenSlowMotionFrameRate: 120,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final expectedDescription =
+              '${l10n.videoRecorderCameraSettingsSlowMotionQuarter} · '
+              '${l10n.videoRecorderCameraSettingsSlowMotionRateHint('0.25×', '120')}';
+          expect(chosenRate(tester), 120);
+          expect(find.text(expectedDescription), findsOneWidget);
+          expect(
+            tester.getSemantics(find.text(expectedDescription)).label,
+            contains(expectedDescription),
+            reason:
+                'slow-motion fps and no-sound hint stay reachable to '
+                'screen readers',
+          );
+        } finally {
+          semantics.dispose();
+        }
+      });
+
+      testWidgets(
+        'marks normal speed on a lens that cannot record the chosen rate',
+        (tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              slowMotionFrameRates: const [60],
+              chosenSlowMotionFrameRate: 120,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(chosenRate(tester), isNull);
+          expect(find.text('0.25×'), findsNothing);
+        },
+      );
+
+      testWidgets('tap chooses the speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120]),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('0.5×'));
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderSlowMotionFrameRateSelected(60),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('says why it is unavailable while audio is added', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120], hasSound: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsSlowMotionSoundHint),
+          findsOneWidget,
+        );
+        expect(picker, findsNothing);
       });
     });
 
@@ -453,6 +1077,212 @@ void main() {
 
         expect(opacityOf(tester, lock), 1);
       });
+
+      testWidgets('dragging contrast previews it alone over the camera', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final contrast = sliderWith(SemanticIds.cameraSettingsContrastSlider);
+        await scrollUntilTappable(tester, contrast, 100);
+        // The row right above the Look, so it is still built.
+        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
+
+        final gesture = await tester.startGesture(tester.getCenter(contrast));
+        await gesture.moveBy(const Offset(80, 0));
+        await tester.pumpAndSettle();
+
+        expect(opacityOf(tester, contrast), 1);
+        expect(opacityOf(tester, filters), 0);
+        expect(
+          appliedLooks().last.contrast,
+          greaterThan(0),
+          reason: 'dragging right adds contrast',
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(opacityOf(tester, filters), 1);
+      });
+
+      testWidgets('dragging sharpness keeps the page in place', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final sharpness = sliderWith(
+          SemanticIds.cameraSettingsSharpnessSlider,
+        );
+        await scrollUntilTappable(tester, sharpness, 100);
+        final contrast = sliderWith(SemanticIds.cameraSettingsContrastSlider);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(sharpness),
+        );
+        await gesture.moveBy(const Offset(80, 0));
+        await tester.pumpAndSettle();
+
+        expect(
+          opacityOf(tester, contrast),
+          1,
+          reason: 'the viewfinder cannot show sharpness',
+        );
+        expect(appliedLooks().last.sharpness, greaterThan(0));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('dragging ISO to the right raises it and keeps the shutter '
+          'speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualExposure: _manualExposure,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final iso = sliderWith(SemanticIds.cameraSettingsIsoSlider);
+        final shutter = sliderWith(SemanticIds.cameraSettingsShutterSlider);
+
+        // From the left, in two steps, so the slider reports a value
+        // before and after.
+        final gesture = await tester.startGesture(
+          tester.getRect(iso).centerLeft + const Offset(40, 0),
+        );
+        await gesture.moveBy(const Offset(40, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(160, 0));
+        await tester.pumpAndSettle();
+
+        expect(opacityOf(tester, shutter), 0);
+        final applied = [
+          for (final settings in appliedSettings()) settings.manualExposure!,
+        ];
+        expect(applied.last.iso, greaterThan(applied.first.iso!));
+        expect(
+          applied.map((exposure) => exposure.exposureDuration),
+          everyElement(_manualExposure.exposureDuration),
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('dragging the shutter speed to the right exposes longer', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualExposure: _manualExposure,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final shutter = sliderWith(SemanticIds.cameraSettingsShutterSlider);
+
+        // From the left, in two steps, so the slider reports a value
+        // before and after.
+        final gesture = await tester.startGesture(
+          tester.getRect(shutter).centerLeft + const Offset(40, 0),
+        );
+        await gesture.moveBy(const Offset(40, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(160, 0));
+        await tester.pumpAndSettle();
+
+        final applied = [
+          for (final settings in appliedSettings()) settings.manualExposure!,
+        ];
+        expect(
+          applied.last.exposureDuration,
+          greaterThan(applied.first.exposureDuration!),
+          reason: 'right brightens the picture, as on the ISO slider',
+        );
+        expect(applied.map((exposure) => exposure.iso), everyElement(400));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('dragging manual focus highlights the sharp edges until '
+          'released', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: _manualCapabilities,
+            settings: const CameraPictureSettings(
+              manualFocus: CameraManualFocus(position: 0.5),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final focus = sliderWith(SemanticIds.cameraSettingsFocusSlider);
+        await scrollUntilTappable(tester, focus, 100);
+        final whiteBalance = find.text(
+          l10n.videoRecorderCameraSettingsWhiteBalanceSection.toUpperCase(),
+        );
+
+        // From the left, in two steps, so the slider reports a value
+        // before and after.
+        final gesture = await tester.startGesture(
+          tester.getRect(focus).centerLeft + const Offset(40, 0),
+        );
+        await gesture.moveBy(const Offset(40, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(160, 0));
+        await tester.pumpAndSettle();
+
+        expect(opacityOf(tester, whiteBalance), 0);
+        // Before the settings are read, which marks every call verified.
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderFocusPeakingChanged(isVisible: true),
+          ),
+        ).called(1);
+        final applied = appliedSettings();
+        expect(
+          applied.last.manualFocus!.position,
+          greaterThan(applied.first.manualFocus!.position!),
+          reason: 'dragging right focuses farther away',
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderFocusPeakingChanged(isVisible: false),
+          ),
+        ).called(1);
+      });
+
+      testWidgets(
+        'wraps section headers and mode switches cleanly at narrow widths '
+        'and large text scales',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 800),
+                textScaler: TextScaler.linear(2.5),
+              ),
+              child: buildWidget(capabilities: _manualCapabilities),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+        },
+      );
     });
   });
 }

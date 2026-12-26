@@ -1,5 +1,5 @@
 // ABOUTME: Menu widget for the More sheet with profile actions
-// ABOUTME: Copy public key, unfollow, report, and block/unblock actions
+// ABOUTME: Copy public key, award badge, unfollow, report, and block actions
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +20,7 @@ class MoreSheetMenu extends StatelessWidget {
     this.onAddToList,
     this.onReport,
     this.onEmbedCode,
+    this.onAwardBadge,
     super.key,
   });
 
@@ -61,6 +62,11 @@ class MoreSheetMenu extends StatelessWidget {
   /// When null, the action is hidden.
   final VoidCallback? onEmbedCode;
 
+  /// Optional callback for the "Award a badge" action.
+  ///
+  /// When null, the action is hidden (e.g. on own profile).
+  final VoidCallback? onAwardBadge;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -85,6 +91,12 @@ class MoreSheetMenu extends StatelessWidget {
             icon: DivineIconName.bracketsAngle,
             label: l10n.profileGetEmbedCode,
             onTap: onEmbedCode!,
+          ),
+        if (onAwardBadge != null)
+          _MoreSheetMenuItem(
+            icon: DivineIconName.sealCheck,
+            label: l10n.profileAwardBadgeDisplayName(displayName),
+            onTap: onAwardBadge!,
           ),
         if (isFollowing)
           _MoreSheetMenuItem(
@@ -146,9 +158,13 @@ class _MoreSheetMenuItem extends StatelessWidget {
               spacing: 16,
               children: [
                 DivineIcon(icon: icon, color: effectiveColor),
-                Text(
-                  label,
-                  style: VineTheme.titleMediumFont(color: effectiveColor),
+                // Labels embed a profile's display name, so they can be
+                // longer than the sheet is wide; wrap instead of overflowing.
+                Flexible(
+                  child: Text(
+                    label,
+                    style: VineTheme.titleMediumFont(color: effectiveColor),
+                  ),
                 ),
               ],
             ),

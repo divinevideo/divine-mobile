@@ -189,11 +189,17 @@ void main() {
         await expectLater(
           repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(
-            isA<SocialSignInException>().having(
-              (e) => e.failure,
-              'failure',
-              SocialLoginFailure.accountLinkRequired,
-            ),
+            isA<SocialSignInException>()
+                .having(
+                  (e) => e.failure,
+                  'failure',
+                  SocialLoginFailure.accountLinkRequired,
+                )
+                .having(
+                  (e) => e.duringTokenExchange,
+                  'during token exchange',
+                  isFalse,
+                ),
           ),
         );
         verifyNever(
@@ -218,14 +224,43 @@ void main() {
         await expectLater(
           repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(
-            isA<SocialSignInException>().having(
-              (e) => e.failure,
-              'failure',
-              SocialLoginFailure.unknown,
-            ),
+            isA<SocialSignInException>()
+                .having((e) => e.failure, 'failure', SocialLoginFailure.unknown)
+                .having(
+                  (e) => e.duringTokenExchange,
+                  'during token exchange',
+                  isTrue,
+                ),
           ),
         );
       });
+
+      test(
+        'marks a malformed exchange response as an exchange failure',
+        () async {
+          stubKeycastLogin(SocialLoginResult(success: true, code: 'auth-code'));
+          when(
+            () => oauthClient.exchangeCode(
+              code: any(named: 'code'),
+              verifier: any(named: 'verifier'),
+              persistSession: any(named: 'persistSession'),
+            ),
+          ).thenAnswer((_) async => TokenResponse.fromJson(const {}));
+
+          await expectLater(
+            repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
+            throwsA(
+              isA<SocialSignInException>()
+                  .having(
+                    (e) => e.duringTokenExchange,
+                    'during token exchange',
+                    isTrue,
+                  )
+                  .having((e) => e.cause, 'cause', isA<TypeError>()),
+            ),
+          );
+        },
+      );
 
       test('treats a code exchange timeout as a network failure', () async {
         stubKeycastLogin(SocialLoginResult(success: true, code: 'auth-code'));
@@ -240,11 +275,13 @@ void main() {
         await expectLater(
           repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(
-            isA<SocialSignInException>().having(
-              (e) => e.failure,
-              'failure',
-              SocialLoginFailure.network,
-            ),
+            isA<SocialSignInException>()
+                .having((e) => e.failure, 'failure', SocialLoginFailure.network)
+                .having(
+                  (e) => e.duringTokenExchange,
+                  'during token exchange',
+                  isTrue,
+                ),
           ),
         );
       });
@@ -324,7 +361,7 @@ void main() {
 
         final result = await repository.confirmMailboxCode(
           challenge,
-          ' 0123456789abcdef ',
+          ' 482913 ',
           ensureCurrent: () {},
         );
 
@@ -338,7 +375,7 @@ void main() {
             rawNonce: 'raw-nonce',
             authorizationCode: 'apple-code',
             mailboxProof: true,
-            mailboxCode: '0123456789abcdef',
+            mailboxCode: '482913',
             verifier: 'pkce-verifier',
           ),
         ).called(1);
@@ -360,7 +397,7 @@ void main() {
         await expectLater(
           repository.confirmMailboxCode(
             challenge,
-            'ffffffffffffffff',
+            '000000',
             ensureCurrent: () {},
           ),
           throwsA(
@@ -381,7 +418,7 @@ void main() {
         await expectLater(
           repository.confirmMailboxCode(
             challenge,
-            '0123456789abcdef',
+            '482913',
             ensureCurrent: () => throw const _Retired(),
           ),
           throwsA(isA<_Retired>()),

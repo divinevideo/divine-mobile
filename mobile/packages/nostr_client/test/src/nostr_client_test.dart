@@ -107,7 +107,13 @@ class _MockNostr extends Mock implements Nostr {
   }
 }
 
-class _MockRelayManager extends Mock implements RelayManager {}
+class _MockRelayManager extends Mock implements RelayManager {
+  @override
+  bool get needsBackgroundPublishRecovery => false;
+
+  @override
+  bool get hasWritableRelayConnecting => false;
+}
 
 class _MockAppDbClient extends Mock implements AppDbClient {}
 
@@ -215,6 +221,12 @@ void main() {
       reset(mockNostr);
       reset(mockRelayManager);
     });
+    void stubNoSuspendedPublishTargets() {
+      when(
+        () => mockRelayManager.recoverSuspendedPublishTargets(any()),
+      ).thenAnswer((_) async => const <String>{});
+    }
+
     group('constructor and properties', () {
       test('publicKey returns the nostr public key', () {
         expect(client.publicKey, equals(testPublicKey));
@@ -637,6 +649,8 @@ void main() {
     });
 
     group('publishEvent', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('publishes event successfully', () async {
         final event = _createTestEvent();
         when(
@@ -1247,6 +1261,43 @@ void main() {
         noResponseFrom: const [],
       );
 
+      test('forwards the live guard through the awaited publish', () async {
+        final event = _createTestEvent();
+        var current = true;
+        bool canPublish() => current;
+        final entered = Completer<bool Function()?>();
+        final release = Completer<void>();
+        when(
+          () => mockRelayManager.connectedRelays,
+        ).thenReturn(['wss://relay.test']);
+        when(
+          () => mockNostr.sendEventAwaitOk(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final guard = call.namedArguments[#canPublish] as bool Function()?;
+          entered.complete(guard);
+          await release.future;
+          return guard?.call() == true
+              ? accepted(event.id)
+              : rejected(event.id);
+        });
+        final sending = client.publishEventAwaitOk(
+          event,
+          canPublish: canPublish,
+        );
+        final deliveredGuard = await entered.future;
+        expect(deliveredGuard?.call(), isTrue);
+        current = false;
+        expect(deliveredGuard?.call(), isFalse);
+        release.complete();
+        expect((await sending).confirmed, isFalse);
+      });
+
       test('returns confirmed outcome when relay accepts the event', () async {
         final event = _createTestEvent();
         when(
@@ -1353,13 +1404,24 @@ void main() {
           'reachable', () async {
         final event = _createTestEvent();
         when(() => mockRelayManager.connectedRelays).thenReturn([]);
-        when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {});
+
+        when(
+          () => mockRelayManager.retryDisconnectedRelays(
+            forPublish: true,
+            publishBudget: any(named: 'publishBudget'),
+          ),
+        ).thenAnswer((_) async {});
 
         final outcome = await client.publishEventAwaitOk(event);
 
         expect(outcome.failed, isTrue);
         expect(outcome.eventId, equals(event.id));
-        verify(mockRelayManager.retryDisconnectedRelays).called(1);
+        verify(
+          () => mockRelayManager.retryDisconnectedRelays(
+            forPublish: true,
+            publishBudget: any(named: 'publishBudget'),
+          ),
+        ).called(1);
         verifyNever(
           () => mockNostr.sendEventAwaitOk(
             any(),
@@ -1375,8 +1437,12 @@ void main() {
         fakeAsync((async) {
           final event = _createTestEvent();
           when(() => mockRelayManager.connectedRelays).thenReturn([]);
+
           when(
-            mockRelayManager.retryDisconnectedRelays,
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
           ).thenAnswer((_) => Completer<void>().future);
 
           PublishOutcome? outcome;
@@ -1421,7 +1487,12 @@ void main() {
           when(() => mockRelayManager.connectedRelays).thenAnswer(
             (_) => connected ? ['wss://relay.test'] : <String>[],
           );
-          when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {
+          when(
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
+          ).thenAnswer((_) async {
             await Future<void>.delayed(const Duration(seconds: 4));
             connected = true;
           });
@@ -1462,7 +1533,12 @@ void main() {
             (_) => connected ? ['wss://relay.test'] : <String>[],
           );
           // One relay comes up; the others are still dialling when time is up.
-          when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {
+          when(
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
+          ).thenAnswer((_) async {
             await Future<void>.delayed(const Duration(seconds: 2));
             connected = true;
             await Completer<void>().future;
@@ -1499,8 +1575,12 @@ void main() {
         fakeAsync((async) {
           final event = _createTestEvent();
           when(() => mockRelayManager.connectedRelays).thenReturn([]);
+
           when(
-            mockRelayManager.retryDisconnectedRelays,
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
           ).thenAnswer((_) => Completer<void>().future);
 
           PublishOutcome? outcome;
@@ -1986,6 +2066,40 @@ void main() {
         ).called(1);
       });
 
+      test('readCachedEvents answers from the cache alone', () async {
+        final mockDbClient = _MockAppDbClient();
+        final mockDatabase = _MockAppDatabase();
+        final dao = _MockNostrEventsDao();
+        when(() => mockDbClient.database).thenReturn(mockDatabase);
+        when(() => mockDatabase.nostrEventsDao).thenReturn(dao);
+        when(
+          () => dao.getEventsByFilter(any()),
+        ).thenAnswer((_) async => [_createTestEvent(id: 'cached')]);
+        when(() => mockNostr.unsubscribe(any())).thenReturn(null);
+        final clientWithCache = NostrClient.forTesting(
+          nostr: mockNostr,
+          relayManager: mockRelayManager,
+          dbClient: mockDbClient,
+        );
+
+        final notes = await clientWithCache.readCachedEvents(
+          Filter(kinds: [EventKind.textNote]),
+        );
+        // A row the filter does not match is not an answer to it.
+        final profiles = await clientWithCache.readCachedEvents(
+          Filter(kinds: [EventKind.metadata]),
+        );
+        await clientWithCache.dispose();
+        final afterDispose = await clientWithCache.readCachedEvents(
+          Filter(kinds: [EventKind.textNote]),
+        );
+
+        expect(notes.map((event) => event.id), ['cached']);
+        expect(profiles, isEmpty);
+        expect(afterDispose, isEmpty);
+        verifyNever(mockRelayManager.retryDisconnectedRelays);
+      });
+
       test(
         'returns empty without touching cache or relays when already '
         'disposed',
@@ -2175,6 +2289,36 @@ void main() {
           expect(result.noRelays, isFalse);
         },
       );
+
+      test('keeps the lower event ID for tied limited profile reads', () async {
+        final events = [
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"First"}',
+            createdAt: 1797940800,
+          ),
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"Second"}',
+            createdAt: 1797940800,
+          ),
+        ]..sort((first, second) => second.id.compareTo(first.id));
+        stubWebSocketEvents(events);
+
+        final result = await client.queryEventsDetailed(
+          [
+            Filter(
+              kinds: [EventKind.metadata],
+              authors: [testPublicKey],
+              limit: 1,
+            ),
+          ],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+        expect(result.events, [events.last]);
+        expect(result.timedOut, isFalse);
+      });
 
       test('does not demand full relay settlement by default', () async {
         stubWebSocketEvents([]);
@@ -2664,6 +2808,88 @@ void main() {
         },
       );
 
+      test('a one-shot read does not re-cache an event a Kind 5 already '
+          'removed, and still caches the one beside it', () async {
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        final deleted = videoEvent(id: 'a' * 64);
+        final other = videoEvent(
+          id: 'c' * 64,
+          tags: [
+            ['d', 'clip-2'],
+          ],
+        );
+        subscribeAndCaptureRelayCallback()(
+          deletionEvent([
+            ['e', deleted.id],
+          ]),
+        );
+        await pumpEventQueue();
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => [deleted, other]);
+
+        await clientWithCache.queryEvents([
+          Filter(kinds: [addressableShortVideoKind]),
+        ], useCache: false);
+        await pumpEventQueue();
+
+        verify(() => mockNostrEventsDao.upsertEventsBatch([other])).called(1);
+      });
+
+      test('a one-shot read does not cache an event deleted by a Kind 5 it '
+          'also returned', () async {
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        final deletedById = videoEvent(id: 'a' * 64);
+        final deletedByCoordinate = videoEvent(
+          id: 'c' * 64,
+          tags: [
+            ['d', 'clip-2'],
+          ],
+        );
+        final other = videoEvent(
+          id: 'e' * 64,
+          tags: [
+            ['d', 'clip-3'],
+          ],
+        );
+        final deletion = deletionEvent([
+          ['e', deletedById.id],
+          ['a', '$addressableShortVideoKind:$testPublicKey:clip-2'],
+        ]);
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => [deletedById, deletedByCoordinate, other, deletion],
+        );
+
+        await clientWithCache.queryEvents([
+          Filter(kinds: [addressableShortVideoKind, EventKind.eventDeletion]),
+        ], useCache: false);
+        await pumpEventQueue();
+
+        verify(
+          () => mockNostrEventsDao.upsertEventsBatch([other, deletion]),
+        ).called(1);
+      });
+
       test('still caches events that were never tombstoned', () async {
         final onEvent = subscribeAndCaptureRelayCallback();
 
@@ -2864,6 +3090,207 @@ void main() {
           verifyNever(() => mockNostrEventsDao.upsertEvent(covered));
         },
       );
+    });
+
+    group('subscribe ephemeral gift-wrap auto-cache', () {
+      late _MockNostrEventsDao mockNostrEventsDao;
+      late NostrClient clientWithCache;
+
+      setUp(() {
+        final mockDbClient = _MockAppDbClient();
+        final mockDatabase = _MockAppDatabase();
+        mockNostrEventsDao = _MockNostrEventsDao();
+        when(() => mockDbClient.database).thenReturn(mockDatabase);
+        when(() => mockDatabase.nostrEventsDao).thenReturn(mockNostrEventsDao);
+        when(
+          () => mockNostrEventsDao.upsertEvent(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockNostr.subscribe(
+            any(),
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            onEose: any(named: 'onEose'),
+            onClosed: any(named: 'onClosed'),
+          ),
+        ).thenReturn('test-sub-id');
+        clientWithCache = NostrClient.forTesting(
+          nostr: mockNostr,
+          relayManager: mockRelayManager,
+          dbClient: mockDbClient,
+        );
+      });
+
+      /// Subscribes to [kinds] and returns the relay callback the SDK was
+      /// handed. Events the subscription emits are added to [received].
+      void Function(Event) subscribe(List<int> kinds, List<Event> received) {
+        final subscription = clientWithCache
+            .subscribe([
+              Filter(kinds: kinds),
+            ])
+            .listen(received.add);
+        addTearDown(subscription.cancel);
+        return verify(
+              () => mockNostr.subscribe(
+                any(),
+                captureAny(),
+                id: any(named: 'id'),
+                tempRelays: any(named: 'tempRelays'),
+                targetRelays: any(named: 'targetRelays'),
+                relayTypes: any(named: 'relayTypes'),
+                sendAfterAuth: any(named: 'sendAfterAuth'),
+                onEose: any(named: 'onEose'),
+                onClosed: any(named: 'onClosed'),
+              ),
+            ).captured.single
+            as void Function(Event);
+      }
+
+      test('delivers a kind-21059 wrap without caching it, and still caches '
+          'a kind-1 note', () async {
+        final received = <Event>[];
+        final onEvent = subscribe([
+          EventKind.ephemeralGiftWrap,
+          EventKind.textNote,
+        ], received);
+        final wrap = _createTestEvent(
+          id: 'a' * 64,
+          kind: EventKind.ephemeralGiftWrap,
+        );
+        final note = _createTestEvent(id: 'b' * 64);
+
+        onEvent(wrap);
+        onEvent(note);
+        await pumpEventQueue();
+
+        expect(received, equals([wrap, note]));
+        verifyNever(() => mockNostrEventsDao.upsertEvent(wrap));
+        verify(() => mockNostrEventsDao.upsertEvent(note)).called(1);
+      });
+
+      test('still caches other ephemeral kinds such as NIP-46 24133', () async {
+        final received = <Event>[];
+        final onEvent = subscribe([EventKind.nostrRemoteSigning], received);
+        final request = _createTestEvent(
+          id: 'c' * 64,
+          kind: EventKind.nostrRemoteSigning,
+        );
+
+        onEvent(request);
+        await pumpEventQueue();
+
+        expect(received, equals([request]));
+        verify(() => mockNostrEventsDao.upsertEvent(request)).called(1);
+      });
+    });
+
+    group('ephemeral gift wraps on the publish and query paths', () {
+      late _MockNostrEventsDao mockNostrEventsDao;
+      late NostrClient clientWithCache;
+      late Event wrap;
+      late Event note;
+
+      setUp(() {
+        final mockDbClient = _MockAppDbClient();
+        final mockDatabase = _MockAppDatabase();
+        mockNostrEventsDao = _MockNostrEventsDao();
+        when(() => mockDbClient.database).thenReturn(mockDatabase);
+        when(() => mockDatabase.nostrEventsDao).thenReturn(mockNostrEventsDao);
+        when(
+          () => mockNostrEventsDao.upsertEvent(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        stubNoSuspendedPublishTargets();
+        clientWithCache = NostrClient.forTesting(
+          nostr: mockNostr,
+          relayManager: mockRelayManager,
+          dbClient: mockDbClient,
+        );
+        wrap = _createTestEvent(
+          id: 'a' * 64,
+          kind: EventKind.ephemeralGiftWrap,
+        );
+        note = _createTestEvent(id: 'b' * 64);
+      });
+
+      test('publishEvent sends a kind-21059 wrap without caching it, and '
+          'still caches a kind-1 note', () async {
+        when(
+          () => mockNostr.sendEvent(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((call) async => call.positionalArguments.first as Event);
+
+        final sentWrap = await clientWithCache.publishEvent(wrap);
+        final sentNote = await clientWithCache.publishEvent(note);
+        await pumpEventQueue();
+
+        expect(sentWrap, isA<PublishSuccess>());
+        expect(sentNote, isA<PublishSuccess>());
+        verifyNever(() => mockNostrEventsDao.upsertEvent(wrap));
+        verify(() => mockNostrEventsDao.upsertEvent(note)).called(1);
+      });
+
+      test('publishEventAwaitOk sends a kind-21059 wrap without caching it, '
+          'and still caches a kind-1 note', () async {
+        when(
+          () => mockNostr.sendEventAwaitOk(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (call) async => PublishOutcome(
+            eventId: (call.positionalArguments.first as Event).id,
+            acceptedBy: const ['wss://relay.test'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          ),
+        );
+
+        final wrapOutcome = await clientWithCache.publishEventAwaitOk(wrap);
+        final noteOutcome = await clientWithCache.publishEventAwaitOk(note);
+        await pumpEventQueue();
+
+        expect(wrapOutcome.confirmed, isTrue);
+        expect(noteOutcome.confirmed, isTrue);
+        verifyNever(() => mockNostrEventsDao.upsertEvent(wrap));
+        verify(() => mockNostrEventsDao.upsertEvent(note)).called(1);
+      });
+
+      test('queryEvents returns a kind-21059 wrap without caching it, and '
+          'still caches the note beside it', () async {
+        when(
+          () => mockNostrEventsDao.getEventsByFilter(any()),
+        ).thenAnswer((_) async => []);
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => [wrap, note]);
+
+        final result = await clientWithCache.queryEvents([
+          Filter(kinds: [EventKind.ephemeralGiftWrap, EventKind.textNote]),
+        ]);
+        await pumpEventQueue();
+
+        expect(result, unorderedEquals([wrap, note]));
+        verify(() => mockNostrEventsDao.upsertEventsBatch([note])).called(1);
+      });
     });
 
     group('subscribe', () {
@@ -4216,6 +4643,18 @@ void main() {
         ).called(1);
       });
 
+      test('stamps the Kind 0 event with createdAt', () async {
+        final createdAt = DateTime(2030).millisecondsSinceEpoch ~/ 1000;
+        stubAwaitOk(accepted());
+
+        final result = await client.sendProfileAwaitOk(
+          profileContent: {'display_name': 'Alice'},
+          createdAt: createdAt,
+        );
+
+        expect((result as PublishSuccess).event.createdAt, equals(createdAt));
+      });
+
       test('returns PublishSuccess when at least one relay confirms even if '
           'another rejects', () async {
         stubAwaitOk(
@@ -4542,6 +4981,8 @@ void main() {
     });
 
     group('sendRepost', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('sends repost successfully', () async {
         const eventId = 'event-to-repost';
         final repostEvent = _createTestEvent(kind: EventKind.repost);
@@ -4636,6 +5077,8 @@ void main() {
     });
 
     group('sendGenericRepost', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       const addressableId = '''
 34236:82341f882b6eabcd2ba7f1ef90aad961cf074af15b9ef44a09f9d2a8fbfbe6a2
 :unique-identifier''';
@@ -4884,6 +5327,8 @@ void main() {
     });
 
     group('deleteEvents', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('deletes multiple events successfully', () async {
         final eventIds = ['event-1', 'event-2', 'event-3'];
         final deleteEvent = _createTestEvent(kind: EventKind.eventDeletion);
@@ -4966,30 +5411,47 @@ void main() {
     });
 
     group('sendContactList', () {
-      test('sends contact list successfully', () async {
-        final contacts = ContactList();
-        const content = '{"relay":"preferences"}';
-        final contactListEvent = _createTestEvent(kind: EventKind.contactList);
+      const relay = 'wss://relay.test';
+      setUp(() {
+        stubNoSuspendedPublishTargets();
+        when(() => mockRelayManager.connectedRelays).thenReturn([relay]);
+      });
 
+      void answerPublish({required bool accepted}) {
         when(
-          () => mockNostr.sendEvent(
+          () => mockNostr.sendEventAwaitOk(
             any(),
             tempRelays: any(named: 'tempRelays'),
             targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
           ),
-        ).thenAnswer((_) async => contactListEvent);
+        ).thenAnswer(
+          (invocation) async => PublishOutcome(
+            eventId: (invocation.positionalArguments.single as Event).id,
+            acceptedBy: accepted ? const [relay] : const [],
+            rejectedBy: accepted ? const {} : const {relay: 'invalid: list'},
+            noResponseFrom: const [],
+          ),
+        );
+      }
+
+      test('sends contact list successfully', () async {
+        final contacts = ContactList();
+        const content = '{"relay":"preferences"}';
+        answerPublish(accepted: true);
 
         final result = await client.sendContactList(contacts, content);
 
-        expect(result, equals(contactListEvent));
         final captured =
             verify(
-                  () => mockNostr.sendEvent(
+                  () => mockNostr.sendEventAwaitOk(
                     captureAny(),
                     targetRelays: any(named: 'targetRelays'),
+                    timeout: any(named: 'timeout'),
                   ),
                 ).captured.single
                 as Event;
+        expect(result, same(captured));
         expect(captured.kind, EventKind.contactList);
         expect(captured.content, content);
         expect(
@@ -5003,15 +5465,7 @@ void main() {
         const content = '{"relay":"preferences"}';
         final tempRelays = ['wss://temp.example.com'];
         final targetRelays = ['wss://target.example.com'];
-        final contactListEvent = _createTestEvent(kind: EventKind.contactList);
-
-        when(
-          () => mockNostr.sendEvent(
-            any(),
-            tempRelays: any(named: 'tempRelays'),
-            targetRelays: any(named: 'targetRelays'),
-          ),
-        ).thenAnswer((_) async => contactListEvent);
+        answerPublish(accepted: true);
 
         await client.sendContactList(
           contacts,
@@ -5021,15 +5475,16 @@ void main() {
         );
 
         verify(
-          () => mockNostr.sendEvent(
+          () => mockNostr.sendEventAwaitOk(
             any(),
             tempRelays: targetRelays,
             targetRelays: targetRelays,
+            timeout: any(named: 'timeout'),
           ),
         ).called(1);
       });
 
-      test('returns null when sendContactList fails', () async {
+      test('returns null when the relay refuses the contact list', () async {
         final contacts = ContactList();
         const content = '{"relay":"preferences"}';
 
@@ -5039,7 +5494,10 @@ void main() {
             tempRelays: any(named: 'tempRelays'),
             targetRelays: any(named: 'targetRelays'),
           ),
-        ).thenAnswer((_) async => null);
+        ).thenAnswer(
+          (invocation) async => invocation.positionalArguments.single as Event,
+        );
+        answerPublish(accepted: false);
 
         final result = await client.sendContactList(contacts, content);
 
@@ -5885,6 +6343,39 @@ void main() {
 
         expect(events, hasLength(1));
         expect(events.first.kind, equals(34236));
+      });
+
+      test('ends once the relays have sent their stored results', () async {
+        void Function()? onEose;
+        when(
+          () => mockNostr.subscribe(
+            any(),
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            onEose: any(named: 'onEose'),
+            onClosed: any(named: 'onClosed'),
+          ),
+        ).thenAnswer((invocation) {
+          onEose = invocation.namedArguments[#onEose] as void Function()?;
+          return invocation.namedArguments[#id] as String;
+        });
+        when(() => mockNostr.unsubscribe(any())).thenReturn(null);
+        var done = false;
+        client
+            .searchVideos('no match')
+            .listen((_) {}, onDone: () => done = true);
+        await pumpEventQueue();
+        expect(done, isFalse);
+
+        onEose!();
+        await pumpEventQueue();
+
+        expect(done, isTrue);
+        verify(() => mockNostr.unsubscribe(any())).called(1);
       });
 
       test('passes correct filter parameters', () async {

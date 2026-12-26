@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 import release_train_fakes  # adds repository scripts to sys.path
 from release_train import release_notes, runner, store_review
-from release_train.providers import BeforeStoreMutationError, DeferredReview
+from release_train.providers import BeforeStoreMutationError, DeferredReview, ProviderError
 
 
 class StoreReviewTest(unittest.TestCase):
@@ -80,6 +80,7 @@ class StoreReviewTest(unittest.TestCase):
             'GITHUB_WORKFLOW_SHA': self.base,
             'GITHUB_WORKFLOW_REF': 'owner/repo/.github/workflows/release_train.yml@refs/heads/main',
             'RELEASE_TRAIN_ANDROID': 'production',
+            'RELEASE_STORE_REVIEW_MODE': 'strict',
             'RELEASE_DRY_RUN': 'false',
         }
         results = []
@@ -89,6 +90,7 @@ class StoreReviewTest(unittest.TestCase):
             runtime.store.load.side_effect = lambda: copy.deepcopy(saved[-1])
             runtime.store.save.side_effect = lambda state: saved.append(copy.deepcopy(state))
             runtime.ledger.paths.return_value = []
+            runtime.audit_observations.return_value = []
             runtime.execute.side_effect = outcome
             with (
                 patch.object(runner, 'Runtime', return_value=runtime),
@@ -406,6 +408,7 @@ class StoreReviewTest(unittest.TestCase):
         runtime.snapshot.return_value = snapshot
         runtime.store.load.return_value = {}
         runtime.ledger.paths.return_value = []
+        runtime.audit_observations.return_value = []
         env = {
             'GITHUB_REPOSITORY': 'owner/repo',
             'GITHUB_REF': 'refs/heads/main',
@@ -413,6 +416,7 @@ class StoreReviewTest(unittest.TestCase):
             'GITHUB_WORKFLOW_SHA': candidate,
             'GITHUB_WORKFLOW_REF': 'owner/repo/.github/workflows/release_train.yml@refs/heads/main',
             'RELEASE_TRAIN_ANDROID': 'production',
+            'RELEASE_STORE_REVIEW_MODE': 'strict',
             'RELEASE_APPROVE_STORE_REVIEW': approval,
         }
         for event, dry, status, executed in [
@@ -519,6 +523,41 @@ class StoreReviewTest(unittest.TestCase):
         store_review.screen(other_num, snap, token, dry=False)
         self.assertFalse(other_num['actions'])
 
+    def test_advisory_reports_initial_mac_checklist_and_keeps_submission(self):
+        self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
+        action = self.macos_action(self.commit())
+        snapshot = {'macos': {'versions': [], 'builds': []}}
+
+        for dry in (False, True):
+            with self.subTest(dry=dry):
+                plan = {'actions': [action], 'errors': [], 'reasons': []}
+                approvals = store_review.screen(plan, snapshot, '', dry=dry, mode='advisory')
+
+                self.assertEqual(plan['actions'], [action])
+                self.assertEqual(plan['errors'], [])
+                self.assertEqual(approvals, {})
+                self.assertIn('initial Mac App Store release', plan['reasons'][0])
+                self.assertIn('App Sandbox', plan['reasons'][0])
+                self.assertNotIn('approve_store_review', plan['reasons'][0])
+
+    def test_advisory_requires_confirmation_to_restore_mac_app_store_distribution(self):
+        self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
+        action = self.macos_action(self.commit())
+        for state in ('REMOVED_FROM_SALE', 'DEVELOPER_REMOVED_FROM_SALE', 'REPLACED_WITH_NEW_VERSION'):
+            with self.subTest(state=state):
+                snapshot = {'macos': {
+                    'versions': [{'id': 'prior', 'version': '1.0.1', 'state': state}],
+                    'builds': [],
+                }}
+                plan = {'actions': [action], 'errors': [], 'reasons': []}
+                store_review.screen(plan, snapshot, '', dry=False, mode='advisory')
+                self.assertEqual(plan['actions'], [])
+                self.assertIn('restoring Mac App Store distribution', plan['errors'][0])
+                token = plan['errors'][0].split('approve_store_review=')[1].split('`')[0]
+                approved = {'actions': [action], 'errors': [], 'reasons': []}
+                store_review.screen(approved, snapshot, token, dry=False, mode='advisory')
+                self.assertEqual(approved['actions'], [action])
+
     def test_macos_live_legacy_version_without_provenance_fails_closed_without_token(self):
         self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
         candidate = self.commit()
@@ -571,6 +610,133 @@ class StoreReviewTest(unittest.TestCase):
                 self.assertNotIn(store_review.PLAY, sub_plan['errors'][0])
                 self.assertNotIn(store_review.PLAY_UGC, sub_plan['errors'][0])
                 baseline = src
+
+    def test_advisory_mode_allows_checklist_findings_but_keeps_hard_stops(self):
+        self.write('mobile/lib/widgets/report_content_dialog.dart', 'changed report UI')
+        candidate = self.commit()
+        action = self.action('android', candidate)
+        plan = {'actions': [action], 'errors': [], 'reasons': []}
+        store_review.screen(plan, self.snapshot(self.base), '', dry=False, mode='advisory')
+        self.assertEqual(plan['actions'], [action])
+        self.assertEqual(plan['errors'], [])
+        self.assertTrue(any('advisory review checklist (hard checks passed)' in r for r in plan['reasons']),
+                        plan['reasons'])
+        self.assertTrue(any('moderation flows' in r for r in plan['reasons']), plan['reasons'])
+
+        # Deterministic hard stops still block even in advisory mode.
+        self.plist({'UIBackgroundModes': ['fetch', 'audio']})
+        bad_ios = self.action('ios', self.commit())
+        ios_plan = {'actions': [bad_ios], 'errors': [], 'reasons': []}
+        store_review.screen(ios_plan, self.snapshot(self.base), 'any', dry=False, mode='advisory')
+        self.assertFalse(ios_plan['actions'])
+        self.assertRegex(ios_plan['errors'][0], r'2\.5\.4.*audio')
+
+        # Missing Info.plist still blocks macOS in advisory mode.
+        mac_plan = {'actions': [self.macos_action(candidate)], 'errors': [], 'reasons': []}
+        store_review.screen(mac_plan, {'macos': {'versions': [], 'builds': []}}, '', dry=False, mode='advisory')
+        self.assertFalse(mac_plan['actions'])
+        self.assertIn('cannot read mobile/macos/Runner/Info.plist', mac_plan['errors'][0])
+
+    def test_direct_android_build_checks_publisher_in_candidate_git_tree(self):
+        path = 'mobile/scripts/publish_play_bundle.py'
+        publisher = (release_notes.ROOT / path).read_text()
+        self.write(path, publisher.replace('PLAY_UPLOAD_SKIP_ENV =', '# PLAY_UPLOAD_SKIP_ENV ='))
+        no_skip = self.commit()
+        self.write(path, 'PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n')
+        unguarded = self.commit()
+        self.write(path, publisher)
+        guarded = self.commit()
+        self.git('update-ref', 'refs/remotes/origin/main', guarded)
+
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.env = {'PROVENANCE_TOKEN': 'token', 'PUBLIC_PEOPLE_LIST_POLICY': 'policy'}
+        runtime.cm = Mock()
+        runtime.release_bundle = Mock()
+        runtime.prepared_bundle = Mock()
+        runtime.execute = Mock(return_value={'build_id': 'test-build'})
+        action = {'kind': 'build', 'platform': 'android', 'attempt': 1}
+        real_run = subprocess.run
+
+        def run_in_fixture(args, **kwargs):
+            return real_run(args, cwd=self.repo, **kwargs)
+
+        with (
+            patch.object(runner.subprocess, 'run', side_effect=run_in_fixture),
+            patch('release_train.setup.configure_build_credentials') as configure,
+        ):
+            with self.assertRaisesRegex(ProviderError, 'candidate supports skipping Play uploads'):
+                runtime.prepare_build(action | {'sha': no_skip, 'skip_play_upload': True}, {})
+
+            # The guard just landed but only the preceding revision has passed CI.
+            runtime.source_ci = lambda sha: sha == unguarded
+            self.assertEqual(runtime.candidate(), unguarded)
+            state = {}
+            for skip in (False, True):
+                plan = {'actions': [action | {'sha': runtime.candidate(), 'skip_play_upload': skip}]}
+                for dry, key in ((True, 'actions'), (False, 'proposed')):
+                    preview = {'actions': [], 'proposed': [], key: list(plan['actions']), 'errors': []}
+                    runner.screen_android_build_preview(preview, runtime, dry)
+                    self.assertFalse(preview[key])
+                    self.assertIn('Flutter', preview['errors'][0])
+                runner.execute_plan(plan, state, {}, Mock(), runtime)
+                self.assertIn('Flutter', plan['errors'][0])
+            self.assertFalse(state.get('operations'))
+            self.assertFalse(state.get('attempts'))
+            runtime.release_bundle.assert_not_called()
+            configure.assert_not_called()
+            runtime.execute.assert_not_called()
+
+            runtime.source_ci = lambda sha: True
+            self.assertEqual(runtime.candidate(), guarded)
+            for skip in (False, True):
+                plan = {'actions': [action | {'sha': runtime.candidate(), 'skip_play_upload': skip}]}
+                preview = {'proposed': list(plan['actions']), 'actions': [], 'errors': []}
+                runner.screen_android_build_preview(preview, runtime, False)
+                self.assertEqual(preview['proposed'], plan['actions'])
+                runner.execute_plan(plan, {}, {}, Mock(), runtime)
+                runtime.release_bundle.assert_called_with('android', guarded, {})
+            self.assertEqual(runtime.execute.call_count, 2)
+
+    def test_main_defaults_to_advisory_mode_and_rejects_unknown_mode(self):
+        self.write('mobile/lib/widgets/report_content_dialog.dart', 'changed report UI')
+        candidate = self.commit()
+        action = self.action('android', candidate)
+        runtime = Mock()
+        runtime.snapshot.return_value = self.snapshot(self.base)
+        runtime.store.load.return_value = {}
+        runtime.ledger.paths.return_value = []
+        runtime.audit_observations.return_value = []
+        env = {
+            'GITHUB_REPOSITORY': 'owner/repo',
+            'GITHUB_EVENT_NAME': 'schedule',
+            'GITHUB_REF': 'refs/heads/main',
+            'GITHUB_SHA': candidate,
+            'GITHUB_WORKFLOW_SHA': candidate,
+            'GITHUB_WORKFLOW_REF': 'owner/repo/.github/workflows/release_train.yml@refs/heads/main',
+            'RELEASE_TRAIN_ANDROID': 'production',
+            'RELEASE_DRY_RUN': 'false',
+        }
+        output = io.StringIO()
+        with (
+            patch.object(runner, 'Runtime', return_value=runtime),
+            patch.object(runner.subprocess, 'check_output', return_value=candidate),
+            patch.object(runner, 'observe', side_effect=lambda snapshot, state: state),
+            patch.object(runner, 'reconcile'),
+            patch.object(runner, 'plan_tick', return_value={'actions': [action], 'errors': [], 'reasons': []}),
+            redirect_stdout(output),
+        ):
+            self.assertEqual(runner.main(env), 0)
+        self.assertTrue(runtime.execute.called)
+        self.assertIn('advisory review checklist (hard checks passed)', output.getvalue())
+
+        runtime.reset_mock()
+        with (
+            patch.object(runner, 'Runtime', return_value=runtime),
+            patch.object(runner.subprocess, 'check_output', return_value=candidate),
+            self.assertRaisesRegex(ProviderError, 'Invalid RELEASE_STORE_REVIEW_MODE'),
+        ):
+            runner.main(env | {'RELEASE_STORE_REVIEW_MODE': 'unknown'})
+        runtime.execute.assert_not_called()
 
 
 class StoreReviewPathListTest(unittest.TestCase):

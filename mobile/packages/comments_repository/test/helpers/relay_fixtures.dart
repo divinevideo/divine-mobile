@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'in_memory_relay.dart';
 
@@ -15,25 +16,41 @@ const relayWaitTimeout = Duration(seconds: 5);
 /// The kind of the videos comments are posted on.
 const testVideoKind = 34236;
 
-/// Loopback with nothing listening, so the relay information lookup the
-/// client makes on connect fails at once instead of reaching the network.
-const _relayUrl = 'ws://127.0.0.1:1';
-
 /// A connected [NostrClient] whose only relay is [relay].
-Future<NostrClient> connectTo(InMemoryRelay relay) async {
+Future<NostrClient> connectTo(InMemoryRelay relay) => connectToAll([relay]);
+
+/// A connected [NostrClient] that reads from every one of [relays].
+Future<NostrClient> connectToAll(List<InMemoryRelay> relays) async {
+  final network = _InMemoryNetwork(relays);
   final client = NostrClient(
     config: NostrClientConfig(
       signer: LocalNostrSigner(generatePrivateKey()),
-      webSocketChannelFactory: relay,
+      webSocketChannelFactory: network,
     ),
     relayManagerConfig: RelayManagerConfig(
-      defaultRelayUrl: _relayUrl,
-      storage: InMemoryRelayStorage(),
-      webSocketChannelFactory: relay,
+      defaultRelayUrl: network.urls.first,
+      storage: InMemoryRelayStorage(network.urls),
+      webSocketChannelFactory: network,
     ),
   );
   await client.initialize();
   return client;
+}
+
+/// Reaches each relay at a loopback port with nothing listening, so the relay
+/// information lookup the client makes on connect fails at once instead of
+/// reaching the network.
+class _InMemoryNetwork implements WebSocketChannelFactory {
+  _InMemoryNetwork(this._relays);
+
+  final List<InMemoryRelay> _relays;
+
+  List<String> get urls => [
+    for (var port = 1; port <= _relays.length; port++) 'ws://127.0.0.1:$port',
+  ];
+
+  @override
+  WebSocketChannel create(Uri uri) => _relays[uri.port - 1].create(uri);
 }
 
 /// A video comments are posted on.
@@ -54,15 +71,21 @@ class TestCommenter {
 
   String get pubkey => getPublicKey(_privateKey);
 
-  /// A NIP-22 top-level comment on [video].
-  Event comment(TestVideo video, String text) => Event(pubkey, 1111, [
-    ['E', video.id, '', video.authorPubkey],
-    ['K', '$testVideoKind'],
-    ['P', video.authorPubkey],
-    ['e', video.id, '', video.authorPubkey],
-    ['k', '$testVideoKind'],
-    ['p', video.authorPubkey],
-  ], text)..sign(_privateKey);
+  /// A NIP-22 top-level comment on [video], written now or at [createdAt].
+  Event comment(TestVideo video, String text, {int? createdAt}) => Event(
+    pubkey,
+    1111,
+    [
+      ['E', video.id, '', video.authorPubkey],
+      ['K', '$testVideoKind'],
+      ['P', video.authorPubkey],
+      ['e', video.id, '', video.authorPubkey],
+      ['k', '$testVideoKind'],
+      ['p', video.authorPubkey],
+    ],
+    text,
+    createdAt: createdAt,
+  )..sign(_privateKey);
 
   /// A NIP-09 request to delete the comment [commentId].
   Event deletion(String commentId) => Event(pubkey, 5, [

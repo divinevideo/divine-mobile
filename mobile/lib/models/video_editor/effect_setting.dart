@@ -52,6 +52,7 @@ enum EffectSettingLabel {
   wind,
   dotSize,
   outline,
+  depth,
   levels,
   pixelSize,
   offset,
@@ -73,6 +74,7 @@ enum EffectSettingLabel {
   grainSize,
   sepia,
   flicker,
+  glow,
   vignette,
   tempo,
   wavelength,
@@ -80,10 +82,14 @@ enum EffectSettingLabel {
   dateStamp,
   date,
   dateFormat,
+  time,
   lightShade,
   darkShade,
   range,
   softness,
+  shape,
+  emoji,
+  roll,
 
   /// The adjustments of a colour filter.
   brightness,
@@ -106,6 +112,15 @@ enum EffectSettingLabel {
   /// The options of [colors].
   originalColors,
   singleColor,
+
+  /// The options of [shape]: which shape the circle intro or outro opens or
+  /// closes in.
+  circle,
+  heart,
+  star,
+  triangle,
+  diamond,
+  hexagon,
 
   /// The options of the time warp's [direction]: which way across the picture
   /// leads further back in time.
@@ -383,5 +398,92 @@ final class EffectDateFormatSetting extends EffectSetting {
     return index != null && index >= 0 && index < DateStampLayout.values.length
         ? index
         : defaultParam;
+  }
+}
+
+/// A setting the user picks a time of day for, stored as whole seconds since
+/// midnight (see [dateStampSecondOf]).
+///
+/// A new effect starts at the time of day the video was recorded, when the
+/// editor knows it (see [DateStampDefaults]), rather than at [defaultParam],
+/// midnight.
+final class EffectTimeSetting extends EffectSetting {
+  const EffectTimeSetting({
+    required super.key,
+    required super.label,
+    super.group,
+    super.shownWhen,
+  });
+
+  @override
+  Object get defaultParam => 0;
+
+  @override
+  Object read(Object? param) {
+    final second = param is num && param.isFinite ? param.round() : null;
+    return second != null && second >= 0 && second < dateStampSecondsPerDay
+        ? second
+        : defaultParam;
+  }
+}
+
+/// Turns an emoji into the picture an [EffectEmojiSetting] stores: a square
+/// PNG of it, base64-encoded, or `null` when nothing can be drawn of it.
+typedef EmojiRasterizer = Future<String?> Function(String emoji);
+
+/// A setting the user picks an emoji for, stored as a map of the emoji's
+/// [textKey] and, under [imageKey], its picture: a square PNG, base64-encoded,
+/// drawn once in the emoji font of the phone it was picked on (see
+/// [EmojiRasterizer]).
+///
+/// The native renderers draw the picture, not the text, so the preview and
+/// the export show the same emoji however each platform would draw it, and a
+/// draft shows it the same way again on any phone, an iPhone's emoji on an
+/// Android phone too. A new effect starts at [defaultEmoji], whose picture
+/// the editor draws when it opens; until then, and for a stored value
+/// without a picture, the renderers draw no emoji.
+final class EffectEmojiSetting extends EffectSetting {
+  const EffectEmojiSetting({
+    required super.key,
+    required super.label,
+    super.group,
+    super.shownWhen,
+  });
+
+  /// The emoji a new effect starts with.
+  static const defaultEmoji = '😂';
+
+  /// The key of the emoji's text in the stored map.
+  static const textKey = 'text';
+
+  /// The key of the emoji's picture in the stored map.
+  static const imageKey = 'image';
+
+  /// The stored value of [emoji] with its picture [image].
+  static Map<String, String> valueOf(String emoji, {String? image}) =>
+      Map.unmodifiable({textKey: emoji, imageKey: ?image});
+
+  /// The text of the emoji [value] holds, as [read] stores it.
+  static String textOf(Object? value) => switch (value) {
+    {textKey: final String text} when text.isNotEmpty => text,
+    _ => defaultEmoji,
+  };
+
+  @override
+  Object get defaultParam => const <String, String>{textKey: defaultEmoji};
+
+  @override
+  Object read(Object? param) {
+    if (param is Map) {
+      final text = param[textKey];
+      final image = param[imageKey];
+      if (text is String && text.isNotEmpty) {
+        return valueOf(
+          text,
+          image: image is String && image.isNotEmpty ? image : null,
+        );
+      }
+    }
+    return defaultParam;
   }
 }

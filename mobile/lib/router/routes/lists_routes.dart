@@ -4,6 +4,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/view/add_people_to_list_screen.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/features/people_lists/view/edit_people_list_page.dart';
@@ -17,7 +19,12 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:openvine/screens/series/add_series_episodes_screen.dart';
+import 'package:openvine/screens/series/creator_series_screen.dart';
+import 'package:openvine/screens/series/manage_series_episodes_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
+import 'package:openvine/screens/watch_history/watch_history_screen.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 
@@ -41,6 +48,19 @@ class SavedVideosRouteData extends GoRouteData with $SavedVideosRouteData {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SavedVideosScreen();
+}
+
+/// The videos the viewer watched on this device.
+@TypedGoRoute<WatchHistoryRouteData>(
+  path: WatchHistoryScreen.path,
+  name: WatchHistoryScreen.routeName,
+)
+class WatchHistoryRouteData extends GoRouteData with $WatchHistoryRouteData {
+  const WatchHistoryRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const WatchHistoryScreen();
 }
 
 /// A curated video list by id, the shape local and legacy links use.
@@ -118,6 +138,116 @@ class CuratedListByAuthorRouteData extends GoRouteData
       discoveredList: extraAs<CuratedListRouteExtra>($extra)?.list,
       initialListIndex: int.tryParse(play ?? ''),
     );
+  }
+}
+
+/// Every series a creator made, behind "See all" on their profile's series
+/// shelf.
+@TypedGoRoute<CreatorSeriesRouteData>(
+  path: RoutePaths.creatorSeries,
+  name: 'creatorSeries',
+)
+class CreatorSeriesRouteData extends GoRouteData with $CreatorSeriesRouteData {
+  const CreatorSeriesRouteData({required this.pubkey});
+
+  /// The creator as hex in either case, an `npub1` or an `nprofile1`.
+  final String pubkey;
+
+  /// While series do not play in the series player, a link here lands on the
+  /// creator's profile instead, the nearest screen that exists for everyone.
+  @override
+  String? redirect(BuildContext context, GoRouterState state) {
+    final enabled = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(isFeatureEnabledProvider(FeatureFlag.seriesPlayer));
+    if (enabled) return null;
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    // An invalid creator keeps the route's own error message.
+    if (creator == null) return null;
+    return RoutePaths.profileForNpub(NostrKeyUtils.encodePubKey(creator));
+  }
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    // Relays only accept a lowercase hex author.
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    if (creator == null) {
+      return RouteErrorScreen(message: context.l10n.routeInvalidProfileId);
+    }
+    return CreatorSeriesScreen(creatorPubkey: creator);
+  }
+}
+
+/// The full-screen picker that adds the signed-in creator's published videos
+/// to one of their series. Pops with how many were added.
+@TypedGoRoute<AddSeriesEpisodesRouteData>(
+  path: RoutePaths.seriesAddEpisodes,
+  name: AddSeriesEpisodesScreen.routeName,
+)
+class AddSeriesEpisodesRouteData extends GoRouteData
+    with $AddSeriesEpisodesRouteData {
+  const AddSeriesEpisodesRouteData({
+    required this.pubkey,
+    required this.listId,
+  });
+
+  /// The creator as hex in either case, an `npub1` or an `nprofile1`. Only
+  /// the signed-in account is accepted.
+  final String pubkey;
+
+  /// The series' d-tag.
+  final String listId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    if (creator == null ||
+        listId.isEmpty ||
+        creator != _currentPublicKeyHex(context)?.toLowerCase()) {
+      return RouteErrorScreen(
+        message: context.l10n.routeInvalidListId,
+        title: context.l10n.seriesAddEpisodesAction,
+        showBackButton: true,
+      );
+    }
+    return AddSeriesEpisodesScreen(ownerPubkey: creator, listId: listId);
+  }
+}
+
+/// The list that reorders, removes and adds episodes of one of the signed-in
+/// creator's series. Pops with true once it saved an arrangement.
+@TypedGoRoute<ManageSeriesEpisodesRouteData>(
+  path: RoutePaths.seriesManageEpisodes,
+  name: ManageSeriesEpisodesScreen.routeName,
+)
+class ManageSeriesEpisodesRouteData extends GoRouteData
+    with $ManageSeriesEpisodesRouteData {
+  const ManageSeriesEpisodesRouteData({
+    required this.pubkey,
+    required this.listId,
+  });
+
+  /// The creator as hex in either case, an `npub1` or an `nprofile1`. Only
+  /// the signed-in account is accepted.
+  final String pubkey;
+
+  /// The series' d-tag.
+  final String listId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    if (creator == null ||
+        listId.isEmpty ||
+        creator != _currentPublicKeyHex(context)?.toLowerCase()) {
+      return RouteErrorScreen(
+        message: context.l10n.routeInvalidListId,
+        title: context.l10n.seriesManageEpisodesTitle,
+        showBackButton: true,
+      );
+    }
+    return ManageSeriesEpisodesScreen(ownerPubkey: creator, listId: listId);
   }
 }
 

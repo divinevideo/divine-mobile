@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_send_cancellation.dart';
@@ -73,6 +74,9 @@ void main() {
     encryption = _MockDmVideoEncryption();
     tempDir = Directory.systemTemp.createTempSync('dm_video_send_service_test');
     registerFallbackValue((int _) {});
+    registerFallbackValue((String _) {});
+    registerFallbackValue(<String>[]);
+    registerFallbackValue(<String>{});
     registerFallbackValue(
       const DmFileMetadata(
         fileType: '',
@@ -643,6 +647,55 @@ void main() {
       expect(ciphertext.existsSync(), isFalse);
     });
 
+    for (final (reason, cause) in [
+      (
+        BlossomUploadFailureReason.network,
+        DmVideoUploadFailureCause.connection,
+      ),
+      (BlossomUploadFailureReason.server, DmVideoUploadFailureCause.server),
+      (
+        BlossomUploadFailureReason.fileTooLarge,
+        DmVideoUploadFailureCause.other,
+      ),
+      (null, DmVideoUploadFailureCause.other),
+    ]) {
+      test('a ${reason?.name ?? 'unclassified'} upload failure has the '
+          '${cause.name} cause', () async {
+        final videoFile = File('${tempDir.path}/clip.mp4')
+          ..writeAsBytesSync(const [9, 9, 9]);
+        final ciphertext = ciphertextFile();
+        final enc = encryptedVideo(ciphertext);
+
+        when(
+          () => encryption.encryptFile(videoFile),
+        ).thenAnswer((_) async => enc);
+        when(
+          () => blossom.uploadEncryptedFile(ciphertextFile: ciphertext),
+        ).thenAnswer(
+          (_) async => BlossomUploadResult(
+            success: false,
+            errorMessage: 'boom',
+            failureReason: reason,
+          ),
+        );
+
+        await expectLater(
+          createService().uploadVideo(
+            videoFile: videoFile,
+            mimeType: 'video/mp4',
+          ),
+          throwsA(
+            isA<DmVideoUploadFailed>().having(
+              (e) => e.cause,
+              'cause',
+              cause,
+            ),
+          ),
+        );
+        await ciphertext.deleted.future;
+      });
+    }
+
     test(
       'upload reporting success without a videoId fails and publishes nothing',
       () async {
@@ -902,6 +955,52 @@ void main() {
       ).thenAnswer((_) async => result);
 
       test(
+        'replays the complete original rumor through the send adapter',
+        () async {
+          final initial = Event(
+            'a' * 64,
+            15,
+            [
+              ['p', _recipientPubkey],
+              ['dm_push_ticket', '1' * 64],
+            ],
+            _fileUrl,
+            createdAt: 1700000000,
+          );
+          final reported = <Event>[];
+          when(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: any(named: 'recipientPubkey'),
+              fileUrl: any(named: 'fileUrl'),
+              fileMetadata: any(named: 'fileMetadata'),
+              extraTags: any(named: 'extraTags'),
+              rumor: any(named: 'rumor'),
+              onRumorCreated: any(named: 'onRumorCreated'),
+            ),
+          ).thenAnswer((invocation) async {
+            final rumor = invocation.namedArguments[#rumor] as Event?;
+            if (rumor != null) {
+              (invocation.namedArguments[#onRumorCreated]
+                      as void Function(Event)?)
+                  ?.call(rumor);
+            }
+            return const NIP17SendResult.failure('relay disconnected');
+          });
+
+          final result = await createService().publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            rumor: initial,
+            onRumorCreated: reported.add,
+          );
+
+          expect(result.error, 'relay disconnected');
+          expect(reported, hasLength(1));
+          expect(reported.single, same(initial));
+        },
+      );
+
+      test(
         'builds the rumor with the given created_at and reports the one it '
         'was built with',
         () async {
@@ -1044,6 +1143,92 @@ void main() {
           expect((await result).success, isTrue);
         },
       );
+    });
+
+    group('publishGroupVideo', () {
+      const uploaded = DmVideoUpload(
+        fileUrl: _fileUrl,
+        fileMetadata: DmFileMetadata(
+          fileType: 'video/mp4',
+          encryptionAlgorithm: 'aes-gcm',
+          decryptionKey: _key,
+          decryptionNonce: _nonce,
+          fileHash: _ciphertextHash,
+        ),
+      );
+      const secondMember =
+          '2222222222222222222222222222222222222222222222222222222222222222';
+
+      test('forwards the members that already have it and reports each new '
+          'one', () async {
+        when(
+          () => dmRepository.sendGroupFileMessage(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            fileUrl: any(named: 'fileUrl'),
+            fileMetadata: any(named: 'fileMetadata'),
+            extraTags: any(named: 'extraTags'),
+            createdAt: any(named: 'createdAt'),
+            deliveredPubkeys: any(named: 'deliveredPubkeys'),
+            onDelivered: any(named: 'onDelivered'),
+          ),
+        ).thenAnswer((invocation) async {
+          (invocation.namedArguments[#onDelivered] as void Function(String)?)
+              ?.call(secondMember);
+          return const NIP17SendResult.failure('relay rejected');
+        });
+        final delivered = <String>[];
+        final phases = <DmVideoSendPhase>[];
+
+        final result = await createService().publishGroupVideo(
+          recipientPubkeys: const [_recipientPubkey, secondMember],
+          uploaded: uploaded,
+          createdAt: 1700000000,
+          deliveredPubkeys: const {_recipientPubkey},
+          onDelivered: delivered.add,
+          onPhase: phases.add,
+        );
+
+        verify(
+          () => dmRepository.sendGroupFileMessage(
+            recipientPubkeys: const [_recipientPubkey, secondMember],
+            fileUrl: _fileUrl,
+            fileMetadata: uploaded.fileMetadata,
+            createdAt: 1700000000,
+            deliveredPubkeys: const {_recipientPubkey},
+            onDelivered: any(named: 'onDelivered'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => dmRepository.sendFileMessage(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            fileUrl: any(named: 'fileUrl'),
+            fileMetadata: any(named: 'fileMetadata'),
+          ),
+        );
+        expect(result.error, equals('relay rejected'));
+        expect(delivered, equals([secondMember]));
+        expect(phases, equals([DmVideoSendPhase.sending]));
+      });
+
+      test('does not publish once the attempt was cancelled', () async {
+        final cancellation = DmVideoSendCancellation()..cancel('expired');
+
+        await expectLater(
+          createService().publishGroupVideo(
+            recipientPubkeys: const [_recipientPubkey, secondMember],
+            uploaded: uploaded,
+            cancellation: cancellation,
+          ),
+          throwsA(isA<DmVideoSendCancelled>()),
+        );
+        verifyNever(
+          () => dmRepository.sendGroupFileMessage(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            fileUrl: any(named: 'fileUrl'),
+            fileMetadata: any(named: 'fileMetadata'),
+          ),
+        );
+      });
     });
 
     group(DmVideoUpload, () {

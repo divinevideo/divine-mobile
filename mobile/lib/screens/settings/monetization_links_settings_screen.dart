@@ -20,6 +20,8 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
+import 'package:openvine/widgets/settings/settings_card.dart';
 
 class MonetizationLinksSettingsScreen extends ConsumerWidget {
   static const routeName = 'monetization-links-settings';
@@ -143,74 +145,59 @@ class _MonetizationLinksSettingsViewState
         // can be empty on a cold entry and a raw pop would throw GoError.
         onBackPressed: () => context.safePop(fallback: SettingsScreen.path),
       ),
-      backgroundColor: context.vineColors.surface,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              _SectionIntro(
-                profile: state.currentProfile,
-                appStoreTipPolicy: appStoreTipPolicy,
-              ),
-              if (state.isLoading)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Center(
-                    child: DivineCircularProgressIndicator(
-                      semanticsLabel: context.l10n.commonLoading,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                _SectionIntro(
+                  profile: state.currentProfile,
+                  appStoreTipPolicy: appStoreTipPolicy,
+                ),
+                if (state.isLoading)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Center(
+                      child: DivineCircularProgressIndicator(
+                        semanticsLabel: context.l10n.commonLoading,
+                      ),
                     ),
                   ),
-                ),
-              if (state.loadStatus ==
-                  MonetizationLinksSettingsLoadStatus.failure)
-                Column(
-                  children: [
-                    Text(context.l10n.commonSomethingWentWrong),
-                    DivineButton(
-                      label: context.l10n.commonRetry,
-                      onPressed: () =>
-                          context.read<MonetizationLinksSettingsCubit>().load(),
+                if (state.loadStatus ==
+                    MonetizationLinksSettingsLoadStatus.failure)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Column(
+                      children: [
+                        Text(
+                          context.l10n.commonSomethingWentWrong,
+                          style: VineTheme.bodyMediumFont(
+                            color: context.vineColors.primaryText,
+                          ),
+                        ),
+                        DivineButton(
+                          label: context.l10n.commonRetry,
+                          onPressed: () => context
+                              .read<MonetizationLinksSettingsCubit>()
+                              .load(),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                SettingsCardHeader(
+                  context.l10n.monetizationSettingsTipSection,
                 ),
-              const SizedBox(height: 20),
-              DivineSectionHeader(
-                context.l10n.monetizationSettingsTipSection,
-                padding: const EdgeInsets.only(top: 8, bottom: 8),
-              ),
-              for (final provider in tipProviders)
-                _ProviderEditor(
-                  provider: provider,
-                  controller: _controllers[provider]!,
-                  enabled: state.isEnabled(provider),
-                  canEdit: state.canEdit,
-                  errorText: _errorTextFor(context, state.errorFor(provider)),
-                  onEnabledChanged: (value) => context
-                      .read<MonetizationLinksSettingsCubit>()
-                      .setEnabled(provider, value),
-                  onChanged: (value) => context
-                      .read<MonetizationLinksSettingsCubit>()
-                      .setValue(provider, value),
-                ),
-              if (subscriptionProviders.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                DivineSectionHeader(
-                  context.l10n.monetizationSettingsSubscriptionSection,
-                  padding: const EdgeInsets.only(top: 8, bottom: 8),
-                ),
-                for (final provider in subscriptionProviders)
+                for (final provider in tipProviders)
                   _ProviderEditor(
                     provider: provider,
                     controller: _controllers[provider]!,
                     enabled: state.isEnabled(provider),
                     canEdit: state.canEdit,
-                    errorText: _errorTextFor(
-                      context,
-                      state.errorFor(provider),
-                    ),
+                    errorText: _errorTextFor(context, state.errorFor(provider)),
                     onEnabledChanged: (value) => context
                         .read<MonetizationLinksSettingsCubit>()
                         .setEnabled(provider, value),
@@ -218,8 +205,30 @@ class _MonetizationLinksSettingsViewState
                         .read<MonetizationLinksSettingsCubit>()
                         .setValue(provider, value),
                   ),
+                if (subscriptionProviders.isNotEmpty) ...[
+                  SettingsCardHeader(
+                    context.l10n.monetizationSettingsSubscriptionSection,
+                  ),
+                  for (final provider in subscriptionProviders)
+                    _ProviderEditor(
+                      provider: provider,
+                      controller: _controllers[provider]!,
+                      enabled: state.isEnabled(provider),
+                      canEdit: state.canEdit,
+                      errorText: _errorTextFor(
+                        context,
+                        state.errorFor(provider),
+                      ),
+                      onEnabledChanged: (value) => context
+                          .read<MonetizationLinksSettingsCubit>()
+                          .setEnabled(provider, value),
+                      onChanged: (value) => context
+                          .read<MonetizationLinksSettingsCubit>()
+                          .setValue(provider, value),
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -244,7 +253,6 @@ class _MonetizationLinksSettingsViewState
                       : appStoreTipPolicy
                       ? context.l10n.monetizationTipsSettingsSave
                       : context.l10n.monetizationSettingsSave,
-                  leadingIcon: .check,
                   expanded: true,
                   onPressed: state.canSave
                       ? () => context
@@ -335,22 +343,58 @@ class _SectionIntro extends StatelessWidget {
     final configured = monetizationLinksForCurrentStorefront(
       profile?.enabledMonetizationLinks ?? const [],
     ).length;
-    return DivineInfoCard(
-      icon: null,
-      tone: DivineInfoCardTone.neutral,
-      title: appStoreTipPolicy
-          ? context.l10n.monetizationTipsSettingsIntroTitle
-          : context.l10n.monetizationSettingsIntroTitle,
-      message: appStoreTipPolicy
-          ? context.l10n.monetizationTipsSettingsIntroBody
-          : context.l10n.monetizationSettingsIntroBody,
-      footer: Text(
-        appStoreTipPolicy
-            ? context.l10n.monetizationTipsSettingsConfiguredCount(configured)
-            : context.l10n.monetizationSettingsConfiguredCount(configured),
-        style: VineTheme.bodySmallFont(
-          color: context.vineColors.accentPositive,
-        ),
+    final colors = context.vineColors;
+    return SettingsCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          SettingsCardIntro(
+            icon: DivineIconName.heart,
+            title: appStoreTipPolicy
+                ? context.l10n.monetizationTipsSettingsIntroTitle
+                : context.l10n.monetizationSettingsIntroTitle,
+            body: appStoreTipPolicy
+                ? context.l10n.monetizationTipsSettingsIntroBody
+                : context.l10n.monetizationSettingsIntroBody,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.containerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                spacing: 8,
+                children: [
+                  if (configured > 0)
+                    DivineIcon(
+                      icon: DivineIconName.check,
+                      size: 18,
+                      color: colors.accentPositive,
+                    ),
+                  Expanded(
+                    child: Text(
+                      appStoreTipPolicy
+                          ? context.l10n
+                                .monetizationTipsSettingsConfiguredCount(
+                                  configured,
+                                )
+                          : context.l10n.monetizationSettingsConfiguredCount(
+                              configured,
+                            ),
+                      style: VineTheme.bodySmallFont(
+                        color: colors.accentPositive,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -377,37 +421,64 @@ class _ProviderEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      // The tile's ink has to stay inside the rounded border.
-      clipBehavior: Clip.hardEdge,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: context.vineColors.outlineMuted),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DivineSwitchTile(
-            title: provider.displayName,
-            value: enabled,
-            onChanged: canEdit ? onEnabledChanged : null,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: DivineAuthTextField(
-              label: _hintForProvider(context, provider),
-              controller: controller,
-              enabled: canEdit && enabled,
-              autocorrect: false,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.next,
-              errorText: errorText,
-              onChanged: onChanged,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SettingsCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Opacity(
+              opacity: canEdit ? 1 : DivineSwitchTile.disabledOpacity,
+              child: MergeSemantics(
+                child: InkWell(
+                  onTap: canEdit ? () => onEnabledChanged(!enabled) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        _ProviderTile(provider),
+                        Expanded(
+                          child: Text(
+                            provider.displayName,
+                            style: VineTheme.titleMediumFont(
+                              color: context.vineColors.primaryText,
+                            ),
+                          ),
+                        ),
+                        DivineSwitch(
+                          value: enabled,
+                          onChanged: canEdit ? onEnabledChanged : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
+            AnimatedReveal(
+              child: enabled
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: DivineAuthTextField(
+                        label: _hintForProvider(context, provider),
+                        controller: controller,
+                        enabled: canEdit,
+                        autocorrect: false,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.next,
+                        errorText: errorText,
+                        fillColor: context.vineColors.containerLow,
+                        onChanged: onChanged,
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -432,5 +503,28 @@ class _ProviderEditor extends StatelessWidget {
       MonetizationLinkProvider.openCollective =>
         context.l10n.monetizationSettingsHintOpenCollective,
     };
+  }
+}
+
+/// The service's logo, or its initial where we have no logo for it.
+class _ProviderTile extends StatelessWidget {
+  const _ProviderTile(this.provider);
+
+  final MonetizationLinkProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = switch (provider) {
+      MonetizationLinkProvider.cashApp => DivineIconName.currencyDollar,
+      MonetizationLinkProvider.paypal => DivineIconName.paypalLogo,
+      MonetizationLinkProvider.patreon => DivineIconName.patreonLogo,
+      MonetizationLinkProvider.venmo ||
+      MonetizationLinkProvider.substack ||
+      MonetizationLinkProvider.medium ||
+      MonetizationLinkProvider.openCollective => null,
+    };
+    return logo == null
+        ? SettingsIconTile.letter(provider.displayName[0])
+        : SettingsIconTile(icon: logo);
   }
 }

@@ -37,7 +37,7 @@ class OriginalDownloadsTest(unittest.TestCase):
             "SHOREBIRD_RELEASE_VERSION=1.0.1+123\nRELEASE_SOURCE_SHA=" + SOURCE + "\n")
         aab = Path("build/app/outputs/bundle/release")
         aab.mkdir(parents=True)
-        (aab / "app.aab").write_bytes(b"original aab")
+        release_train_fakes.write_android_bundle(aab / "app.aab")
         self.apk_root = Path("build/app/outputs/apk/release")
         self.apk_root.mkdir(parents=True)
         for name in APK_NAMES:
@@ -49,7 +49,7 @@ class OriginalDownloadsTest(unittest.TestCase):
         outer = self
 
         class Play:
-            def upload(self, path, number, digest, *, notes):
+            def upload(self, path, number, digest, *, notes, allow_console_review=False):
                 outer.uploads.append(number)
 
         self.play = Play()
@@ -107,9 +107,9 @@ class OriginalDownloadsTest(unittest.TestCase):
         manifest_hash = hashlib.sha256(json.dumps(manifest, sort_keys=True,
                                      separators=(",", ":")).encode()).hexdigest()
         self.ledger.files["distributions/approvals/android/123/1-2000000000.json"] = {
-            "schema": 1, "number": 123, "version": "1.0.1", "sha": SOURCE,
+            "schema": 2, "number": 123, "version": "1.0.1", "sha": SOURCE,
             "manifest_sha256": manifest_hash, "observed_at": 2000000000,
-            "play_state": "PUBLISHED", "ci_verified": True}
+            "gates": ["source-ci", "retained-apks"], "ci_verified": True}
         self.ledger.files["releases/android/1.0.1+123.json"] = {
             "platform": "android", "release_version": "1.0.1+123",
             "build_source_commit": SOURCE, "patchable": True, "record_hmac": "c" * 64}
@@ -174,10 +174,10 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertIsNone(self.github.record)
         self.assertFalse(Path(env["CM_ENV"]).exists())
 
-    def test_pending_stale_or_conflicting_approval_cannot_publish(self):
+    def test_incomplete_stale_or_conflicting_approval_cannot_publish(self):
         publisher, env = self.approved_fixture()
         original = copy.deepcopy(self.ledger.files["distributions/approvals/android/123/1-2000000000.json"])
-        for field, value in [("play_state", "IN_REVIEW"), ("sha", "b" * 40),
+        for field, value in [("gates", ["source-ci"]), ("schema", 1), ("sha", "b" * 40),
                              ("ci_verified", False), ("manifest_sha256", "0" * 64),
                              ("observed_at", 1999990000)]:
             with self.subTest(field=field):
@@ -220,6 +220,28 @@ class OriginalDownloadsTest(unittest.TestCase):
                                    download=self.download, now=2000000010)
         self.assertEqual(self.github.calls, [])
         self.assertIn("ANDROID_DISTRIBUTION_VERSION=1.0.1", Path(env["CM_ENV"]).read_text())
+
+    def test_release_asks_older_apps_to_update_only_when_it_satisfies_the_minimum(self):
+        for minimum, marker in ((None, False), ("1.0.1", True), ("1.0.2", False)):
+            publisher, env = self.approved_fixture()
+            with self.subTest(minimum=minimum), \
+                    patch.object(publisher, "minimum_version", return_value=minimum):
+                publisher.publish_approved(env, self.ledger, self.cm, self.github,
+                                           download=self.download, now=2000000010)
+                self.assertFalse(self.github.record["draft"])
+                self.assertEqual("<!-- minimum_version: 1.0.1 -->" in self.github.record["body"],
+                                 marker)
+
+    def test_marker_changed_since_publication_does_not_stop_the_signing_receipt(self):
+        publisher, env = self.approved_fixture()
+        publisher.publish_approved(env, self.ledger, self.cm, self.github,
+                                   download=self.download, now=2000000010)
+        published = self.github.record["body"]
+        Path("build/distribution/zapstore-succeeded").write_text("1.0.1\npublication-job\n")
+        with patch.object(publisher, "minimum_version", return_value="1.0.1"):
+            publisher.record_published(env, self.ledger, self.github)
+        self.assertIn("distributions/android/123.json", self.ledger.files)
+        self.assertEqual(self.github.record["body"], published)
 
     def test_existing_stable_release_notes_are_not_overwritten(self):
         publisher, env = self.approved_fixture()
@@ -314,10 +336,15 @@ class OriginalDownloadsTest(unittest.TestCase):
         runtime.ledger = self.ledger
         runtime.env = {"PROVENANCE_TOKEN": "private-synthetic-token",
                        "PUBLIC_PEOPLE_LIST_POLICY": "[]"}
-        snap = approved_snapshot()
-        self.assertTrue(hasattr(runtime, "collect_distribution"), "Coordinator does not collect APK evidence")
+        runtime.source_ci = lambda sha: sha == SOURCE
+        snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
         runtime.collect_distribution(snap, {})
-        self.assertEqual(snap["distribution"]["downloads"][0]["number"], 123)
+        evidence = snap["distribution"]["downloads"][0]
+        self.assertEqual((evidence["number"], evidence["version"], evidence["sha"]), (123, "1.0.1", SOURCE))
+        self.assertTrue(evidence["ci_verified"])
+        self.assertTrue(evidence["build_finished"])
+        self.assertIsInstance(evidence["recorded_at"], int)
         plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
         action = plan["actions"][0]
         calls = []
@@ -341,28 +368,423 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertNotIn("private-synthetic-token", json.dumps(payload))
         self.assertEqual(payload["labels"], ["release-distribution:android:123:" + SOURCE + ":1"])
 
+    def test_one_incomplete_candidate_does_not_hide_the_others(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        # A later build died after retaining APKs: before allocation/provenance (130),
+        # before completed provenance (131), or before the signed AAB record (132).
+        base = self.ledger.files["artifacts/android-downloads/123.json"]
+        self.ledger.files["artifacts/android-downloads/130.json"] = copy.deepcopy(base) | {"number": 130}
+        self.ledger.files["allocations/builds/android/131.json"] = {
+            "version": "1.0.2", "number": 131, "source_sha": "b" * 40,
+            "reservation_key": "scheduled/android/" + "b" * 40}
+        self.ledger.files["artifacts/android-downloads/131.json"] = copy.deepcopy(base) | {
+            "number": 131, "version": "1.0.2", "sha": "b" * 40}
+        self.ledger.files["releases/android/1.0.3+132.json"] = {
+            "platform": "android", "release_version": "1.0.3+132",
+            "build_source_commit": "c" * 40, "patchable": True, "record_hmac": "d" * 64}
+        self.ledger.files["artifacts/android-downloads/132.json"] = copy.deepcopy(base) | {
+            "number": 132, "version": "1.0.3", "sha": "c" * 40,
+            "release_notes": release_notes_bundle("android", "c" * 40)}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "failed"}]
+        runtime.collect_distribution(snap, {})
+        self.assertNotIn("error", snap["distribution"])
+        self.assertEqual([b["number"] for b in snap["distribution"]["downloads"]], [123])
+        self.assertFalse(snap["distribution"]["downloads"][0]["build_finished"])
+        self.assertEqual(snap["distribution"]["skipped"], [132, 131, 130])
+
+    def _add_newer_candidate(self, number=130, version="1.0.2", sha="b" * 40):
+        notes = release_notes_bundle("android", sha)
+        self.ledger.files[f"releases/android/{version}+{number}.json"] = {
+            "platform": "android", "release_version": f"{version}+{number}",
+            "build_source_commit": sha, "patchable": True, "record_hmac": "c" * 64}
+        self.ledger.files[f"artifacts/android-downloads/{number}.json"] = copy.deepcopy(
+            self.ledger.files["artifacts/android-downloads/123.json"]) | {
+                "number": number, "version": version, "sha": sha, "build_id": "newer-native-build",
+                "release_notes": notes}
+        self.ledger.files[f"artifacts/android/{number}.json"] = copy.deepcopy(
+            self.ledger.files["artifacts/android/123.json"]) | {
+                "number": number, "version": version, "sha": sha, "build_id": "newer-native-build",
+                "release_notes": notes}
+
+    def test_transient_ci_error_on_newest_candidate_fails_tick_instead_of_shipping_older_build(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        newer_sha = "b" * 40
+        self._add_newer_candidate(130, "1.0.2", newer_sha)
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+
+        def flaky_ci(sha):
+            if sha == newer_sha:
+                raise ProviderError("GitHub Actions API unavailable")
+            return True
+
+        runtime.source_ci = flaky_ci
+        snap = approved_snapshot()
+        snap["cm"] = [
+            {"id": "original-native-build", "platform": "android", "status": "finished"},
+            {"id": "newer-native-build", "platform": "android", "status": "finished"},
+        ]
+        runtime.collect_distribution(snap, {})
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
+        self.assertNotIn("skipped", snap["distribution"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+        self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
+
+    def test_aab_apk_identity_conflict_fails_tick_instead_of_shipping_older_build(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        self.ledger.files["artifacts/android/130.json"]["build_id"] = "different-build-id"
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [
+            {"id": "original-native-build", "platform": "android", "status": "finished"},
+            {"id": "newer-native-build", "platform": "android", "status": "finished"},
+        ]
+        runtime.collect_distribution(snap, {})
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
+        self.assertNotIn("skipped", snap["distribution"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+        self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
+
+    def test_ledger_read_error_on_candidate_fails_tick_instead_of_skipping(self):
+        from release_train.ledger import LedgerError
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        original_read = self.ledger.read_json
+
+        def failing_read(path):
+            if path == "artifacts/android/130.json":
+                raise LedgerError("transient ledger read failure")
+            return original_read(path)
+
+        self.ledger.read_json = failing_read
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
+        self.assertNotIn("skipped", snap["distribution"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+        self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
+
+    def test_bad_record_is_scoped_to_its_build_and_older_receipts_are_still_read(self):
+        from release_train.android_distribution import manifest_digest
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        self.ledger.files["artifacts/android/130.json"]["build_id"] = "different-build-id"
+        record = self.ledger.files["artifacts/android-downloads/123.json"]
+        self.ledger.files["distributions/android/123.json"] = {
+            "schema": 1, "number": 123, "version": "1.0.1", "sha": SOURCE,
+            "manifest_sha256": manifest_digest(record), "zapstore_cli_succeeded": True,
+            "apks": record["apks"]}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
+        self.assertEqual([b["number"] for b in snap["distribution"]["downloads"]], [123])
+        self.assertIn("123", snap["distribution"]["receipts"])
+
+    def test_only_unmapped_provenance_is_skipped_as_incomplete(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        for failure in (ProviderError("Build allocation differs"), KeyError("source_sha")):
+            runtime = Runtime.__new__(Runtime)
+            runtime.ledger = self.ledger
+            runtime.source_ci = lambda sha: True
+            real = Runtime.identity.__get__(runtime)
+
+            def identity(platform, number, *args, failure=failure, real=real, **kwargs):
+                if number == 130:
+                    raise failure
+                return real(platform, number, *args, **kwargs)
+
+            runtime.identity = identity
+            snap = approved_snapshot()
+            snap["cm"] = [{"id": "original-native-build", "platform": "android",
+                           "status": "finished"}]
+            with self.subTest(failure=type(failure).__name__):
+                runtime.collect_distribution(snap, {})
+                self.assertNotIn(130, snap["distribution"].get("skipped", []))
+                plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+                self.assertEqual(distribution_actions(plan), [])
+                self.assertTrue(any("Original Android download evidence" in e
+                                    for e in plan["errors"]), plan["errors"])
+
+    def test_completed_distribution_whose_receipt_aged_out_of_window_never_holds_the_train(self):
+        from release_train.android_distribution import manifest_digest
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime
+        self.approved_fixture()
+        record_123 = self.ledger.files["artifacts/android-downloads/123.json"]
+        self.ledger.files["distributions/android/123.json"] = {
+            "schema": 1, "number": 123, "version": "1.0.1", "sha": SOURCE,
+            "manifest_sha256": manifest_digest(record_123),
+            "apks": record_123["apks"], "zapstore_cli_succeeded": True}
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            number = 123 + offset
+            sha = f"{offset:040x}"
+            self._add_newer_candidate(number, f"1.0.{1 + offset}", sha)
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        state = {"operations": {"android-distribution:android:123": {
+            "status": "done", "started_at": 2000000000 - 49 * 3600,
+            "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                       "build": {"number": 123, "version": "1.0.1", "sha": SOURCE,
+                                 "manifest_sha256": manifest_digest(record_123)}}}}}
+        snap = approved_snapshot()
+        snap["direct"]["github"]["version"] = "1.0.1"
+        snap["cm"] = [
+            {"id": "historical-signing-job", "platform": "android-distribution", "number": 123,
+             "sha": SOURCE, "attempt": 1, "status": "finished"},
+            {"id": "newer-native-build", "platform": "android", "status": "finished"},
+        ]
+        runtime.collect_distribution(snap, state)
+        self.assertNotIn("123", snap["distribution"]["receipts"])
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"]["android-distribution:android:123"]["status"], "done")
+        self.assertNotIn("android-distribution", state.get("holds", {}))
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        actions = distribution_actions(plan)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+        self.assertEqual(actions[0]["build"]["version"], f"1.0.{1 + DISTRIBUTION_WINDOW}")
+
+    def test_unsupported_zip_version_does_not_block_direct_apks(self):
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        aab = Path("build/app/outputs/bundle/release/app.aab")
+        aab.write_bytes(release_train_fakes.unsupported_android_bundle())
+        self.publish()
+        self.assertIn("artifacts/android-downloads/123.json", self.ledger.files)
+        artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("play_bundle_error", artifact)
+        self.assertNotIn("play_upload_skipped", artifact)
+        self.assertFalse(self.uploads)
+
+    def test_bad_play_bundle_preserves_direct_apks_without_offering_play_retry(self):
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        aab = Path("build/app/outputs/bundle/release/app.aab")
+        release_train_fakes.write_android_bundle(aab, omit="base/lib/x86_64/libflutter.so")
+        self.approved_fixture()
+        self.publish()  # idempotent with the same immutable identities
+        self.assertFalse(self.uploads)
+        self.assertNotIn("uploads/android/123.json", self.ledger.files)
+        artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("uploads/android/123.invalid.json", self.ledger.files)
+        self.assertIn("x86_64", artifact["play_bundle_error"])
+        self.assertFalse(artifact.get("play_upload_skipped"))  # old runners use this as eligibility
+        self.assertEqual(artifact["digest"], hashlib.sha256(aab.read_bytes()).hexdigest())
+        receipt = json.loads(Path("build/shorebird/android_upload.json").read_text())
+        self.assertEqual(receipt["status"], "invalid_play_bundle")
+
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertFalse(snap["distribution"].get("play_upload_candidates"))
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+        artifact["play_bundle_error"] = "different validation result"
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
+
+    def test_unreadable_aab_identity_does_not_block_verified_apks(self):
+        from release_train.ledger import LedgerError
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        read_json = self.ledger.read_json
+
+        def read(path):
+            if path == "artifacts/android-identities/123.json":
+                raise LedgerError("AAB identity unavailable")
+            return read_json(path)
+
+        for rejected in (False, True):
+            with self.subTest(rejected=rejected):
+                snap = approved_snapshot()
+                snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+                state = {"invalid_android_uploads": [123]} if rejected else {}
+                with patch.object(self.ledger, "read_json", side_effect=read):
+                    runtime.collect_distribution(snap, state)
+                data = snap["distribution"]
+                self.assertEqual(data.get("unreadable_play", []), [] if rejected else [123])
+                self.assertFalse(data.get("play_upload_candidates"))
+                plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+                self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+
+    def test_rejected_play_bundles_do_not_displace_a_valid_retry_from_the_apk_window(self):
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime, reconcile_android_uploads
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["android"].update(internal=[], production=[{"number": 122, "version": "1.0.0"}])
+        snap["cm"] = [{"id": job, "platform": "android", "status": "finished"}
+                      for job in ("original-native-build", "newer-native-build")]
+        state = {"acknowledged": []}
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            number = 123 + offset
+            self._add_newer_candidate(number, f"1.0.{1 + offset}", f"{offset:040x}")
+            artifact = self.ledger.files[f"artifacts/android/{number}.json"]
+            artifact.pop("play_upload_skipped")
+            artifact["play_bundle_error"] = "Missing Android library"
+            self.ledger.files[f"uploads/android/{number}.invalid.json"] = {
+                "number": number, "status": "failed", "reason": "invalid-bundle",
+            }
+            state["acknowledged"].append(f"android-upload:{number}")
+        reconcile_android_uploads(state, snap, self.ledger)
+        runtime.collect_distribution(snap, state)
+        self.assertNotIn(123, [b["number"] for b in snap["distribution"]["downloads"]])
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual([a["number"] for a in plan["actions"]
+                          if a["kind"] == "retry-android-upload"], [123])
+        self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
+        # A read failure for 123 cannot authorize the older build 122.
+        self._add_newer_candidate(122, "1.0.0", "f" * 40)
+        snap["android"]["production"] = [{"number": 121, "version": "0.9.9"}]
+        original = runtime.candidate_evidence
+
+        def unavailable(n, *args):
+            if n == 123:
+                raise ProviderError("unavailable")
+            return original(n, *args)
+
+        with patch.object(runtime, "candidate_evidence", side_effect=unavailable):
+            runtime.collect_distribution(snap, state)
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertFalse([a for a in plan["actions"] if a["kind"] == "retry-android-upload"])
+        self.assertTrue(any("Play" in e and "123" in e for e in plan["errors"]), plan["errors"])
+        self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
+        snap["android"]["production"] = [{"number": 124, "version": "1.0.2"}]
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertFalse(any("Play retry evidence" in e for e in plan["errors"]), plan["errors"])
+
+    def test_outstanding_apk_operation_cannot_extend_the_play_retry_window(self):
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            self.ledger.files[f"artifacts/android-downloads/{123 + offset}.json"] = {}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        state = {"operations": {"android-distribution:android:123": {
+            "status": "started", "action": {"kind": "android-distribution", "platform": "android",
+                                           "build": {"number": 123}},
+        }}}
+        runtime.collect_distribution(snap, state)
+        self.assertIn(123, [b["number"] for b in snap["distribution"]["downloads"]])
+        self.assertFalse(snap["distribution"].get("play_upload_candidates"))
+
+    def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        for status, ci_passed in [("finished", True), ("failed", True), ("finished", False)]:
+            with self.subTest(status=status, ci_passed=ci_passed):
+                runtime.source_ci = lambda sha: ci_passed
+                snap = approved_snapshot()
+                snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": status}]
+                runtime.collect_distribution(snap, {})
+                candidates = snap["distribution"].get("play_upload_candidates", [])
+                self.assertEqual([a["number"] for a in candidates],
+                                 [123] if status == "finished" and ci_passed else [])
+
+    def test_collect_distribution_records_failed_source_ci_as_unverified(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: False
+        snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertNotIn("error", snap["distribution"])
+        self.assertEqual(len(snap["distribution"]["downloads"]), 1)
+        self.assertFalse(snap["distribution"]["downloads"][0]["ci_verified"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+
     def test_missing_historical_evidence_cannot_be_invented_by_collection(self):
         from release_train.runner import Runtime
         self.assertTrue(hasattr(Runtime, "collect_distribution"), "Coordinator does not collect APK evidence")
         runtime = Runtime.__new__(Runtime)
         runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
         snap = approved_snapshot()
         runtime.collect_distribution(snap, {})
         self.assertEqual(snap["distribution"]["downloads"], [])
         self.assertEqual(self.ledger.creates, [])
 
-    def test_publication_preparation_rejects_incomplete_play_observation(self):
+    def test_publication_preparation_ignores_play_and_records_its_own_gates(self):
         from release_train.runner import Runtime
         self.approved_fixture()
+        record = self.ledger.files["artifacts/android-downloads/123.json"]
+        manifest = hashlib.sha256(json.dumps(record, sort_keys=True,
+                                  separators=(",", ":")).encode()).hexdigest()
         runtime = Runtime.__new__(Runtime)
         runtime.ledger = self.ledger
         runtime.env = {"PROVENANCE_TOKEN": "private-synthetic-token", "PUBLIC_PEOPLE_LIST_POLICY": "[]"}
-        snap = approved_snapshot()
-        snap["android"]["lifecycle_complete"] = False
+        snap = rejected_play_snapshot()
+        snap["distribution"]["downloads"][0]["manifest_sha256"] = manifest
         action = {"kind": "android-distribution", "platform": "android", "attempt": 1,
                   "build": snap["distribution"]["downloads"][0]}
-        with self.assertRaises(ProviderError):
+        with patch("release_train.setup.configure_build_credentials"):
             runtime.prepare_action(action, snap)
+        approval = self.ledger.files[
+            f"distributions/approvals/android/123/1-{action['approval_epoch']}.json"]
+        self.assertEqual(approval["gates"], ["source-ci", "retained-apks"])
+        self.assertNotIn("play_state", approval)
+        for broken in ("no-ci", "manifest"):
+            bad = copy.deepcopy(action)
+            if broken == "no-ci":
+                bad["build"]["ci_verified"] = False
+                bad_snap = copy.deepcopy(snap)
+                bad_snap["distribution"]["downloads"][0]["ci_verified"] = False
+            else:
+                bad["build"]["manifest_sha256"] = "0" * 64
+                bad_snap = snap
+            with self.subTest(broken=broken), self.assertRaises(ProviderError):
+                runtime.prepare_action(bad, bad_snap)
 
 
 class ScheduledApkBuildTest(unittest.TestCase):
@@ -465,54 +887,199 @@ class ScheduledApkBuildTest(unittest.TestCase):
 
 
 def approved_snapshot():
-    build = {"number": 123, "version": "1.0.1", "sha": SOURCE, "ci_verified": True}
+    build = {"number": 123, "version": "1.0.1", "sha": SOURCE, "ci_verified": True,
+             "build_finished": True}
     return {"now": 2000000000, "candidate": SOURCE, "ci_passed": True,
             "changes": {"ios": False, "android": False}, "cm": [],
             "android": {"internal": [build], "production": [build],
                         "managed_publishing": False, "lifecycle_complete": True},
-            "distribution": {"downloads": [build | {"manifest_sha256": "c" * 64}], "receipts": {}}}
+            "distribution": {"downloads": [build | {"manifest_sha256": "c" * 64,
+                                                    "recorded_at": 2000000000 - 7 * 3600}],
+                             "receipts": {}},
+            "direct": {"github": {"version": "1.0.0", "sha": "e" * 40, "verified": True,
+                                  "published_at": 2000000000 - 30 * 86400,
+                                  "arm64_sha256": "f" * 64},
+                       "zapstore": {"version": "1.0.0", "created_at": 2000000000 - 30 * 86400}}}
+
+
+def rejected_play_snapshot():
+    """Play rejected the production update on a console form, not the APK."""
+    snap = approved_snapshot()
+    snap["android"] = {"error": "Google Play release rejected; resolve the provider rejection"}
+    return snap
+
+
+def distribution_actions(plan):
+    return [a for a in plan["actions"] if a["kind"] == "android-distribution"]
 
 
 class DistributionPolicyTest(unittest.TestCase):
-    def test_only_published_production_candidate_gets_a_distribution_action(self):
+    def test_gated_candidate_is_distributed_without_play_publication(self):
         result = plan_tick(approved_snapshot(), {}, {"ios": "off", "android": "production"})
         self.assertEqual([(a["kind"], a["build"]["number"]) for a in result["actions"]],
                          [("android-distribution", 123)])
-        for invalid in ("pending", "partial", "rejected", "no-ci", "no-evidence"):
+        for play_state in ("pending", "partial", "rejected", "unreadable"):
             snap = approved_snapshot()
-            if invalid == "pending":
+            if play_state == "pending":
                 snap["android"]["production"] = []
-            elif invalid == "partial":
+                snap["android"]["production_pending"] = True
+            elif play_state == "partial":
                 snap["android"]["lifecycle_complete"] = False
-            elif invalid == "rejected":
-                snap["android"]["error"] = "Google Play release rejected"
-            elif invalid == "no-ci":
-                snap["android"]["production"][0]["ci_verified"] = False
+            elif play_state == "rejected":
+                snap = rejected_play_snapshot()
             else:
-                snap["distribution"]["downloads"] = []
-            with self.subTest(invalid=invalid):
+                snap["android"] = {"error": "Google Play release lifecycle read incomplete"}
+            with self.subTest(play_state=play_state):
                 result = plan_tick(snap, {}, {"ios": "off", "android": "production"})
-                self.assertNotIn("android-distribution", [a["kind"] for a in result["actions"]])
+                self.assertEqual([a["build"]["number"] for a in distribution_actions(result)], [123])
 
-    def test_dry_run_proposes_without_publishing_and_preserves_store_hold(self):
+    def test_play_rejection_is_still_reported_as_a_failure(self):
+        result = plan_tick(rejected_play_snapshot(), {}, {"ios": "off", "android": "production"})
+        self.assertIn("android: Google Play release rejected; resolve the provider rejection",
+                      result["errors"])
+        self.assertEqual(len(distribution_actions(result)), 1)
+        self.assertNotIn("play-production", [a["kind"] for a in result["actions"]])
+
+    def test_candidate_without_its_own_gates_is_not_distributed(self):
+        for invalid in ("no-ci", "failed-build", "no-evidence", "unverified-evidence", "fresh", "superseded",
+                        "already-on-github", "level"):
+            snap = approved_snapshot()
+            levels = {"ios": "off", "android": "production"}
+            download = snap["distribution"]["downloads"][0]
+            if invalid == "no-ci":
+                download["ci_verified"] = False
+            elif invalid == "failed-build":
+                download["build_finished"] = False
+            elif invalid == "no-evidence":
+                snap["distribution"]["downloads"] = []
+            elif invalid == "unverified-evidence":
+                snap["distribution"]["error"] = "Original Android download evidence could not be verified"
+            elif invalid == "fresh":
+                download["recorded_at"] = snap["now"] - 3600
+            elif invalid == "superseded":
+                snap["direct"]["github"]["version"] = "1.0.2"
+            elif invalid == "already-on-github":
+                snap["direct"]["github"]["version"] = "1.0.1"
+            else:
+                levels["android"] = "build"
+            with self.subTest(invalid=invalid):
+                result = plan_tick(snap, {}, levels)
+                self.assertEqual(distribution_actions(result), [])
+
+    def test_unreadable_github_state_stops_new_distribution(self):
+        snap = approved_snapshot()
+        snap["direct"]["github"] = {"error": "GitHub latest stable release could not be read"}
+        result = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertTrue(any("GitHub" in e for e in result["errors"]))
+
+    def test_new_versions_keep_the_production_interval(self):
+        state = {"operations": {"android-distribution:android:120": {
+            "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                       "build": {"number": 120, "version": "1.0.0", "sha": "d" * 40}},
+            "status": "done", "started_at": 2000000000 - 47 * 3600}}}
+        result = plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertTrue(any("48 hours" in r for r in result["reasons"]))
+        state["operations"]["android-distribution:android:120"]["started_at"] = 2000000000 - 48 * 3600
+        result = plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"})
+        self.assertEqual(len(distribution_actions(result)), 1)
+
+    def test_dry_run_proposes_without_publishing_and_play_hold_does_not_block(self):
         result = plan_tick(approved_snapshot(), {}, {"ios": "off", "android": "dry-run"})
         self.assertEqual(result["actions"], [])
         self.assertEqual([a["kind"] for a in result["proposed"]], ["android-distribution"])
         state = {"holds": {"android": "android-upload:885"}}
         result = plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"})
         self.assertEqual(state["holds"], {"android": "android-upload:885"})
-        self.assertNotIn("android-distribution", [a["kind"] for a in result["actions"]])
+        self.assertEqual(len(distribution_actions(result)), 1)
 
-    def test_newer_internal_candidate_cannot_replace_the_approved_identity(self):
+    def test_newest_soaked_candidate_is_distributed(self):
         snap = approved_snapshot()
-        snap["android"]["internal"] = [{"number": 124, "version": "1.0.2", "sha": "b" * 40,
-                                        "ci_verified": True}]
-        snap["distribution"]["downloads"].append(snap["android"]["internal"][0] | {"manifest_sha256": "d" * 64})
+        newer = {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+                 "build_finished": True, "manifest_sha256": "d" * 64, "recorded_at": snap["now"] - 8 * 3600}
+        snap["distribution"]["downloads"].append(newer)
+        actions = distribution_actions(plan_tick(snap, {}, {"ios": "off", "android": "production"}))
+        self.assertEqual([a["build"]["number"] for a in actions], [124])
+        newer["recorded_at"] = snap["now"] - 3600
+        actions = distribution_actions(plan_tick(snap, {}, {"ios": "off", "android": "production"}))
+        self.assertEqual([a["build"]["number"] for a in actions], [123])
+
+
+class UnreadableEvidenceTest(unittest.TestCase):
+    """An unreadable record blocks only what it could change."""
+
+    def snap(self, unreadable, extra=()):
+        snap = approved_snapshot()
+        snap["distribution"]["downloads"] += list(extra)
+        snap["distribution"]["unreadable"] = list(unreadable)
+        return snap
+
+    def old_build(self, number=110):
+        return {"number": number, "version": "1.0.0", "sha": "9" * 40, "ci_verified": True,
+                "build_finished": True, "manifest_sha256": "9" * 64,
+                "recorded_at": 2000000000 - 90 * 3600}
+
+    def test_older_unreadable_build_does_not_stop_the_newest_candidate(self):
+        for unreadable, extra in (([105], [self.old_build()]), ([120], [])):
+            with self.subTest(unreadable=unreadable):
+                result = plan_tick(self.snap(unreadable, extra), {},
+                                   {"ios": "off", "android": "production"})
+                self.assertEqual([a["build"]["number"] for a in distribution_actions(result)], [123])
+                self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+                self.assertTrue(any(str(unreadable[0]) in r for r in result["reasons"]))
+
+    def test_unreadable_build_behind_github_latest_is_never_an_error(self):
+        snap = self.snap([105], [self.old_build()])
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 3600
         result = plan_tick(snap, {}, {"ios": "off", "android": "production"})
-        actions = [a for a in result["actions"] if a["kind"] == "android-distribution"]
-        self.assertEqual(len(actions), 1)
-        self.assertEqual(actions[0]["build"]["number"], 123)
-        self.assertEqual(actions[0]["build"]["sha"], SOURCE)
+        self.assertEqual(distribution_actions(result), [])
+        self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+
+    def test_newer_unreadable_build_holds_distribution(self):
+        result = plan_tick(self.snap([130]), {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertTrue(any("Original Android download evidence" in e and "130" in e
+                            for e in result["errors"]), result["errors"])
+
+    def test_unreadable_build_with_nothing_else_to_ship_is_an_error(self):
+        snap = self.snap([130])
+        snap["distribution"]["downloads"] = []
+        result = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertTrue(any("Original Android download evidence" in e for e in result["errors"]))
+
+    def test_pending_retry_on_an_unreadable_build_holds_distribution(self):
+        state = {"operations": {"android-distribution:android:125": {
+            "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                       "build": {"number": 125, "version": "1.0.1", "sha": "b" * 40}},
+            "status": "deferred", "retryable": True, "started_at": 1}}}
+        newer = {"number": 130, "version": "1.0.2", "sha": "c" * 40, "ci_verified": True,
+                 "build_finished": True, "manifest_sha256": "e" * 64,
+                 "recorded_at": 2000000000 - 7 * 3600}
+        for extra in ((), (newer,)):
+            with self.subTest(newer_ready=bool(extra)):
+                result = plan_tick(self.snap([125], extra), state,
+                                   {"ios": "off", "android": "production"})
+                self.assertEqual(distribution_actions(result), [])
+                self.assertTrue(any("125" in e for e in result["errors"]), result["errors"])
+
+    def test_reconciliation_waits_for_a_build_it_could_not_read(self):
+        key = "android-distribution:android:123"
+        job = {"id": "signing-job", "platform": "android-distribution", "number": 123,
+               "sha": SOURCE, "attempt": 1, "status": "finished"}
+        for distribution in ({"downloads": [], "receipts": {}, "unreadable": [123]},
+                             {"error": "Original Android download evidence could not be verified"}):
+            state = {"operations": {key: {
+                "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                           "build": approved_snapshot()["distribution"]["downloads"][0]},
+                "status": "deferred", "started_at": 1}}}
+            snap = approved_snapshot()
+            snap["cm"] = [job]
+            snap["distribution"] = distribution
+            with self.subTest(distribution=sorted(distribution)):
+                reconcile_operations(state, snap)
+                self.assertNotIn("android-distribution", state.get("holds", {}))
+                self.assertEqual(state["operations"][key]["status"], "deferred")
 
 
 class DistributionJournalTest(unittest.TestCase):
@@ -540,7 +1107,7 @@ class DistributionJournalTest(unittest.TestCase):
         self.assertNotIn("last_build_started", state)
         self.assertNotIn("app_store_submissions", state)
 
-    def test_play_failure_in_the_same_tick_stops_later_distribution(self):
+    def test_play_failure_in_the_same_tick_does_not_stop_distribution(self):
         from test_release_train_runner import Store
         snap = approved_snapshot()
         snap["android"]["internal"] = [{"number": 124, "version": "1.0.2",
@@ -556,21 +1123,23 @@ class DistributionJournalTest(unittest.TestCase):
                     raise ProviderError("Promotion failed")
                 return {"build_id": "signing-job"}
         execute_plan(plan, state, snap, Store(), Provider())
-        self.assertEqual(executed, ["play-production"])
-        self.assertEqual(state["holds"]["android"], "play-production:android:124")
+        self.assertEqual(executed, ["play-production", "android-distribution"])
+        self.assertEqual(state["holds"], {"android": "play-production:android:124"})
+        self.assertEqual(state["operations"]["android-distribution:android:123"]["status"], "deferred")
 
-    def test_hold_raised_during_preparation_stops_dispatch_too(self):
+    def test_distribution_hold_raised_during_preparation_stops_dispatch(self):
         from test_release_train_runner import Store
-        state, executed = {}, []
-        class Provider:
-            def prepare_action(self, action, snapshot):
-                state.setdefault("holds", {})["android"] = "observed-store-hold"
-            def execute(self, action, current, snapshot):
-                executed.append(action["kind"])
-                return {"build_id": "signing-job"}
-        execute_plan({"actions": [self.action()]}, state, approved_snapshot(), Store(), Provider())
-        self.assertEqual(executed, [])
-        self.assertFalse(state.get("operations"))
+        for scope, dispatched in (("android", True), ("android-distribution", False)):
+            state, executed = {}, []
+            class Provider:
+                def prepare_action(self, action, snapshot):
+                    state.setdefault("holds", {})[scope] = "observed-hold"
+                def execute(self, action, current, snapshot):
+                    executed.append(action["kind"])
+                    return {"build_id": "signing-job"}
+            with self.subTest(scope=scope):
+                execute_plan({"actions": [self.action()]}, state, approved_snapshot(), Store(), Provider())
+                self.assertEqual(executed, ["android-distribution"] if dispatched else [])
 
     def test_unknown_dispatch_is_held_separately_and_never_blindly_retried(self):
         state = self.state("ambiguous")
@@ -619,6 +1188,105 @@ class DistributionJournalTest(unittest.TestCase):
         result = plan_tick(snap, state, {"ios": "off", "android": "production"})
         self.assertNotIn("android-distribution", [a["kind"] for a in result["actions"]])
 
+    def test_acknowledged_third_failure_is_not_reheld_by_historical_failed_job(self):
+        from release_train.runner import acknowledge
+        key = "android-distribution:android:123"
+        state = self.state()
+        state["operations"][key]["action"]["attempt"] = 3
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "failed-job", "platform": "android-distribution", "number": 123,
+                       "sha": SOURCE, "attempt": 3, "status": "failed"}]
+        reconcile_operations(state, snap)
+        self.assertEqual(state.get("holds"), {"android-distribution": key})
+        acknowledge(state, key, snap)
+        reconcile_operations(state, snap)
+        self.assertNotIn("android-distribution", state.get("holds", {}))
+        self.assertEqual(state["operations"][key]["status"], "acknowledged")
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+
+    def exhausted(self):
+        from release_train.runner import acknowledge
+        key = "android-distribution:android:123"
+        state = self.state()
+        state["operations"][key]["action"]["attempt"] = 3
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "failed-job", "platform": "android-distribution", "number": 123,
+                       "sha": SOURCE, "attempt": 3, "status": "failed"}]
+        reconcile_operations(state, snap)
+        acknowledge(state, key, snap)
+        return state, snap
+
+    def test_acknowledged_exhausted_candidate_lets_a_newer_build_ship_at_once(self):
+        state, snap = self.exhausted()
+        snap["distribution"]["downloads"].append(
+            {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+             "build_finished": True, "manifest_sha256": "d" * 64,
+             "recorded_at": snap["now"] - 7 * 3600})
+        actions = distribution_actions(plan_tick(snap, state, {"ios": "off", "android": "production"}))
+        self.assertEqual([(a["build"]["number"], a["attempt"]) for a in actions], [(124, 1)])
+
+    def test_acknowledged_exhausted_candidate_still_drives_the_lag_alert(self):
+        state, snap = self.exhausted()
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 90 * 3600
+        errors = plan_tick(snap, state, {"ios": "off", "android": "production"})["errors"]
+        self.assertTrue(any("GitHub Latest is" in e and "1.0.1+123" in e for e in errors), errors)
+
+    def test_dropped_candidate_that_reached_github_still_starts_the_cadence(self):
+        state, snap = self.exhausted()
+        # Its zsp step failed after the GitHub release went live.
+        snap["direct"]["github"].update(version="1.0.1", sha=SOURCE)
+        state["operations"]["android-distribution:android:123"]["started_at"] = snap["now"] - 47 * 3600
+        snap["distribution"]["downloads"].append(
+            {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+             "build_finished": True, "manifest_sha256": "d" * 64,
+             "recorded_at": snap["now"] - 7 * 3600})
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertTrue(any("48 hours" in r for r in result["reasons"]), result["reasons"])
+        state["operations"]["android-distribution:android:123"]["started_at"] = snap["now"] - 48 * 3600
+        actions = distribution_actions(plan_tick(snap, state, {"ios": "off", "android": "production"}))
+        self.assertEqual([a["build"]["number"] for a in actions], [124])
+
+    def test_dropped_candidate_with_unreadable_evidence_does_not_hold_newer_builds(self):
+        state, snap = self.exhausted()
+        snap["distribution"]["downloads"] = [
+            {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+             "build_finished": True, "manifest_sha256": "d" * 64,
+             "recorded_at": snap["now"] - 7 * 3600}]
+        snap["distribution"]["unreadable"] = [123]
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual([a["build"]["number"] for a in distribution_actions(result)], [124])
+        self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 3600
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+
+    def test_acknowledged_earlier_attempt_retries_under_the_attempt_cap(self):
+        from release_train.runner import acknowledge
+        key = "android-distribution:android:123"
+        state = self.state("ambiguous")
+        reconcile_operations(state, approved_snapshot())
+        acknowledge(state, key, approved_snapshot())
+        actions = distribution_actions(
+            plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"}))
+        self.assertEqual([(a["build"]["number"], a["attempt"]) for a in actions], [(123, 2)])
+
+    def test_execution_never_replaces_an_exhausted_acknowledged_signing_job(self):
+        from test_release_train_runner import Store
+        state, snap = self.exhausted()
+        executed = []
+        class Provider:
+            def execute(self, action, current, snapshot):
+                executed.append(action["attempt"])
+                return {"build_id": "signing-job"}
+        action = self.action() | {"attempt": 4}
+        execute_plan({"actions": [action]}, state, snap, Store(), Provider())
+        self.assertEqual(executed, [])
+        self.assertEqual(state["operations"]["android-distribution:android:123"]["status"],
+                         "acknowledged")
+
 
 class DistributionInventoryTest(unittest.TestCase):
     def test_signing_jobs_are_not_native_builds_and_keep_the_original_artifact_source(self):
@@ -639,3 +1307,96 @@ class DistributionInventoryTest(unittest.TestCase):
         self.assertEqual(entries[0]["platform"], "android-distribution")
         self.assertEqual(entries[0]["sha"], SOURCE)
         self.assertEqual(entries[0]["number"], 123)
+
+
+class ArtifactDownloadHostAndPlayDecouplingTest(unittest.TestCase):
+    def test_artifact_url_accepts_codemagic_and_gcs_hosts_and_rejects_untrusted(self):
+        publisher = importlib.import_module("publish_approved_android")
+        for url in [
+            "https://api.codemagic.io/artifacts/1/app.apk",
+            "https://codemagic.io/artifacts/1/app.apk",
+            "https://builds.codemagic.io/artifacts/1/app.apk",
+            "https://storage.googleapis.com/codemagic-bucket/app.apk?Expires=1",
+            "https://bucket.storage.googleapis.com/app.apk?Signature=abc",
+        ]:
+            with self.subTest(allowed=url):
+                artifact = {"name": "app.apk", "short_lived_download_url": url}
+                self.assertEqual(publisher.artifact_url(artifact), url)
+
+        for url in [
+            "http://storage.googleapis.com/app.apk",
+            "https://evil-codemagic.io/app.apk",
+            "https://other.invalid/app.apk",
+            "https://user@storage.googleapis.com/app.apk",
+            "https://storage.googleapis.com:8443/app.apk",
+            "https://storage.googleapis.com:invalid/app.apk",
+        ]:
+            with self.subTest(rejected=url):
+                artifact = {"name": "app.apk", "short_lived_download_url": url}
+                with self.assertRaisesRegex(ProviderError, "Unexpected signed artifact origin"):
+                    publisher.artifact_url(artifact)
+
+    def test_safe_error_summary_preserves_reason_and_redacts_urls(self):
+        publisher = importlib.import_module("publish_approved_android")
+        err = ProviderError(
+            "Download failed for https://storage.googleapis.com/bucket/a.apk?Signature=secret123"
+        )
+        summary = publisher.safe_error_summary(err)
+        self.assertIn("Download failed for <redacted-url>", summary)
+        self.assertNotIn("secret123", summary)
+        self.assertNotIn("storage.googleapis.com", summary)
+
+        summary = publisher.safe_error_summary(ProviderError(
+            "Download failed for HTTPS://example.invalid/file with ghp_synthetic"
+        ))
+        self.assertIn("Download failed for <redacted-url> with <redacted-token>", summary)
+
+    def test_only_publisher_validation_reasons_are_logged_for_value_errors(self):
+        publisher = importlib.import_module("publish_approved_android")
+        summary = publisher.safe_error_summary(ValueError("untrusted provider data"))
+        self.assertNotIn("untrusted provider data", summary)
+        self.assertIn("(ValueError)", summary)
+        reason = "Existing release artifacts differ; refusing modification"
+        self.assertIn(reason, publisher.safe_error_summary(publisher.ReleaseValidationError(reason)))
+
+    def test_play_rejection_or_upload_hold_schedules_direct_android_build_without_play_upload(self):
+        from test_release_train_coordinator import NOW, snapshot
+
+        # Case 1: Google Play rejected a configured release.
+        snap = snapshot()
+        snap["android"] = {
+            "production": [{"number": 10, "version": "1.0.29", "sha": "b" * 40, "ci_verified": True}],
+            "internal": [],
+            "error": "Google Play rejected production release(s) 20",
+            "play_rejected": [20],
+            "lifecycle_complete": True,
+            "managed_publishing": "off",
+        }
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(
+            plan["actions"],
+            [{"kind": "build", "platform": "android", "sha": SOURCE, "attempt": 1, "skip_play_upload": True}],
+        )
+        self.assertTrue(any("rejected" in e for e in plan["errors"]), plan["errors"])
+        self.assertTrue(any("skipping Google Play upload" in r for r in plan["reasons"]), plan["reasons"])
+
+        # Cadence is respected (12h spacing since previous build).
+        recent_state = {"last_build_started": {"android": NOW - 3600}}
+        spaced = plan_tick(snap, recent_state, {"ios": "off", "android": "production"})
+        self.assertEqual(spaced["actions"], [])
+
+        # Case 2: Play upload hold (android-upload:950) still allows direct builds at production.
+        snap_ok = snapshot()
+        held_state = {"holds": {"android": "android-upload:950"}}
+        held_plan = plan_tick(snap_ok, held_state, {"ios": "off", "android": "production"})
+        self.assertEqual(
+            held_plan["actions"],
+            [{"kind": "build", "platform": "android", "sha": SOURCE, "attempt": 1, "skip_play_upload": True}],
+        )
+        # Non-upload holds (e.g. play-production ambiguous) stay fully held.
+        other_hold = plan_tick(snap_ok, {"holds": {"android": "play-production:android:941"}}, {"ios": "off", "android": "production"})
+        self.assertEqual(other_hold["actions"], [])
+
+        # Level below production does not trigger direct-distribution builds.
+        build_level = plan_tick(snap_ok, held_state, {"ios": "off", "android": "build"})
+        self.assertEqual(build_level["actions"], [])

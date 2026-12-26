@@ -8,9 +8,12 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 void main() {
@@ -53,12 +56,15 @@ void main() {
 
     EditorVideoEffect effect(
       String id,
-      VideoEffectType type, [
+      EditorEffectType type, [
       Duration? start,
       Duration? end,
-    ]) => EditorVideoEffect(
+    ]) => EditorVideoEffect.of(
       id: id,
-      effect: VideoEffect(type: type, startTime: start, endTime: end),
+      type: type,
+      intensity: 0.6,
+      startTime: start,
+      endTime: end,
     );
 
     List<(String, Duration?, Duration?)> windows(
@@ -72,10 +78,10 @@ void main() {
 
     setUp(() => created = 0);
 
-    test('leaves effects alone when the kept one does not flash', () {
+    test('leaves effects alone when the kept one reads no earlier frames', () {
       final effects = [
-        effect('glitch', .glitch),
-        effect('strobe', .strobe),
+        effect('glitch', const EditorEffectType.builtIn(.glitch)),
+        effect('echo', EditorEffectType.echo),
       ];
 
       expect(
@@ -88,61 +94,63 @@ void main() {
       );
     });
 
-    test('leaves effects alone when no other flashing effect overlaps', () {
+    test('leaves effects alone when no other Time effect overlaps', () {
       final effects = [
-        effect('strobe', .strobe, s(0), s(2)),
-        effect('negative', .negativeFlash, s(2), s(4)),
-        effect('vignette', .vignette),
+        effect('echo', EditorEffectType.echo, s(0), s(2)),
+        effect('timeWarp', EditorEffectType.timeWarp, s(2), s(4)),
+        effect('vignette', const EditorEffectType.builtIn(.vignette)),
       ];
 
       expect(
         withoutExclusiveOverlaps(
           effects,
-          keepId: 'strobe',
+          keepId: 'echo',
           createId: createId,
         ),
         isNull,
       );
     });
 
-    test('a whole-video flashing effect replaces every other one', () {
+    test('a whole-video Time effect replaces every other one', () {
       final effects = [
-        effect('negative', .negativeFlash, s(1), s(3)),
-        effect('vignette', .vignette),
-        effect('strobe', .strobe),
+        effect('timeWarp', EditorEffectType.timeWarp, s(1), s(3)),
+        effect('vignette', const EditorEffectType.builtIn(.vignette)),
+        effect('echo', EditorEffectType.echo),
       ];
 
       final result = withoutExclusiveOverlaps(
         effects,
-        keepId: 'strobe',
+        keepId: 'echo',
         createId: createId,
       )!;
 
-      expect(result.map((e) => e.id), ['vignette', 'strobe']);
+      expect(result.map((e) => e.id), ['vignette', 'echo']);
     });
 
     test('keeps the fade in before the kept window and the fade out after '
         'it', () {
       final effects = [
-        effect('strobe', .strobe, s(0), s(6)).withFades(
-          fadeIn: s(1),
-          fadeOut: s(2),
-        ),
-        effect('negative', .negativeFlash, s(2), s(3)),
+        effect(
+          'echo',
+          EditorEffectType.echo,
+          s(0),
+          s(6),
+        ).withFades(fadeIn: s(1), fadeOut: s(2)),
+        effect('timeWarp', EditorEffectType.timeWarp, s(2), s(3)),
       ];
 
       final result = withoutExclusiveOverlaps(
         effects,
-        keepId: 'negative',
+        keepId: 'timeWarp',
         createId: createId,
       )!;
 
       expect(
         [for (final e in result) (e.id, e.fadeIn, e.fadeOut)],
         [
-          ('strobe', s(1), Duration.zero),
+          ('echo', s(1), Duration.zero),
           ('piece-0', Duration.zero, s(2)),
-          ('negative', Duration.zero, Duration.zero),
+          ('timeWarp', Duration.zero, Duration.zero),
         ],
       );
     });
@@ -150,59 +158,60 @@ void main() {
     test('cuts the other effect around the kept window and keeps its open '
         'end', () {
       final effects = [
-        effect('strobe', .strobe, s(0)),
-        effect('negative', .negativeFlash, s(2), s(3)),
+        effect('echo', EditorEffectType.echo, s(0)),
+        effect('timeWarp', EditorEffectType.timeWarp, s(2), s(3)),
       ];
 
       final result = withoutExclusiveOverlaps(
         effects,
-        keepId: 'negative',
+        keepId: 'timeWarp',
         createId: createId,
       )!;
 
       expect(windows(result), [
-        ('strobe', s(0), s(2)),
+        ('echo', s(0), s(2)),
         ('piece-0', s(3), null),
-        ('negative', s(2), s(3)),
+        ('timeWarp', s(2), s(3)),
       ]);
-      expect(result[1].effect!.type, VideoEffectType.strobe);
+      expect(result[1].type, EditorEffectType.echo);
     });
 
     test('keeps both pieces of a cut effect on the beat on the beat', () {
       final result = withoutExclusiveOverlaps(
         [
-          const EditorVideoEffect(
-            id: 'negative',
-            effect: VideoEffect(type: .negativeFlash),
+          EditorVideoEffect.of(
+            id: 'stutter',
+            type: EditorEffectType.stutter,
+            intensity: 0.6,
             onBeat: true,
           ),
-          effect('strobe', .strobe, s(2), s(3)),
+          effect('timeWarp', EditorEffectType.timeWarp, s(2), s(3)),
         ],
-        keepId: 'strobe',
+        keepId: 'timeWarp',
         createId: createId,
       )!;
 
       expect(windows(result), [
-        ('negative', Duration.zero, s(2)),
+        ('stutter', Duration.zero, s(2)),
         ('piece-0', s(3), null),
-        ('strobe', s(2), s(3)),
+        ('timeWarp', s(2), s(3)),
       ]);
       expect([for (final e in result) e.onBeat], [true, true, false]);
     });
 
     test('drops a leftover piece too short to see', () {
       final effects = [
-        effect('strobe', .strobe, s(0.95), s(3.05)),
-        effect('negative', .negativeFlash, s(1), s(3)),
+        effect('echo', EditorEffectType.echo, s(0.95), s(3.05)),
+        effect('timeWarp', EditorEffectType.timeWarp, s(1), s(3)),
       ];
 
       final result = withoutExclusiveOverlaps(
         effects,
-        keepId: 'negative',
+        keepId: 'timeWarp',
         createId: createId,
       )!;
 
-      expect(result.map((e) => e.id), ['negative']);
+      expect(result.map((e) => e.id), ['timeWarp']);
     });
   });
 
@@ -274,10 +283,6 @@ void main() {
 
     test('keeps settings in both pieces of a cut exclusive effect', () {
       for (final entry in [
-        const EditorVideoEffect(
-          id: 'strobe',
-          effect: VideoEffect.strobe(params: {VideoEffectParams.tempo: 0.6}),
-        ),
         EditorVideoEffect.of(
           id: 'echo',
           type: EditorEffectType.echo,
@@ -313,13 +318,12 @@ void main() {
       }
     });
 
-    test('groups the flashing effects and the Time effects, and no other', () {
+    test('groups the Time effects with the datamosh, and no other', () {
       for (final type in EditorEffectType.values) {
         expect(
           type.exclusiveGroup,
-          type.isFlashing
-              ? EditorEffectExclusiveGroup.flashing
-              : type.category == EditorEffectCategory.time
+          type.category == EditorEffectCategory.time ||
+                  type == EditorEffectType.datamosh
               ? EditorEffectExclusiveGroup.earlierFrames
               : isNull,
           reason: type.name,
@@ -328,121 +332,47 @@ void main() {
     });
   });
 
-  group('withoutExclusiveOverlaps with lightning', () {
-    Duration s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
+  group('withoutExclusiveOverlaps with flashing effects', () {
+    test('lets flashing effects overlap each other', () {
+      Duration s(int seconds) => Duration(seconds: seconds);
+      final effects = [
+        const EditorVideoEffect(id: 'strobe', effect: VideoEffect.strobe()),
+        EditorVideoEffect(
+          id: 'negative',
+          effect: VideoEffect.negativeFlash(startTime: s(1), endTime: s(3)),
+        ),
+        EditorVideoEffect.of(
+          id: 'lightning',
+          type: EditorEffectType.lightning,
+          intensity: 0.4,
+          startTime: s(2),
+          endTime: s(4),
+        ),
+        EditorVideoEffect.of(
+          id: 'police',
+          type: EditorEffectType.policeLights,
+          intensity: 0.7,
+          startTime: s(1),
+          endTime: s(3),
+        ),
+        EditorVideoEffect.of(
+          id: 'plasma',
+          type: EditorEffectType.plasma,
+          intensity: 1,
+        ),
+      ];
 
-    EditorVideoEffect lightning({
-      Duration? start,
-      Duration? end,
-      bool onBeat = false,
-    }) => EditorVideoEffect.of(
-      id: 'lightning',
-      type: EditorEffectType.lightning,
-      intensity: 0.4,
-      startTime: start,
-      endTime: end,
-      onBeat: onBeat,
-    );
-
-    test('cuts a strobe out of the window of lightning, and leaves disco '
-        'alone', () {
-      final disco = EditorVideoEffect.of(
-        id: 'disco',
-        type: EditorEffectType.disco,
-        intensity: 0.7,
-      );
-
-      final result = withoutExclusiveOverlaps(
-        [
-          const EditorVideoEffect(id: 'strobe', effect: VideoEffect.strobe()),
-          lightning(start: s(2), end: s(4)),
-          disco,
-        ],
-        keepId: 'lightning',
-        createId: () => 'piece',
-      );
-
-      expect(
-        [for (final e in result!) (e.id, e.startTime, e.endTime)],
-        [
-          ('strobe', Duration.zero, s(2)),
-          ('piece', s(4), null),
-          ('lightning', s(2), s(4)),
-          ('disco', null, null),
-        ],
-      );
-    });
-
-    test('cuts lightning out of the window of a strobe, keeping its '
-        'strength and its beat', () {
-      final result = withoutExclusiveOverlaps(
-        [
-          EditorVideoEffect(
-            id: 'strobe',
-            effect: VideoEffect.strobe(startTime: s(1), endTime: s(3)),
+      for (final effect in effects) {
+        expect(
+          withoutExclusiveOverlaps(
+            effects,
+            keepId: effect.id,
+            createId: () => 'piece',
           ),
-          lightning(onBeat: true),
-        ],
-        keepId: 'strobe',
-        createId: () => 'piece',
-      );
-
-      expect(
-        [for (final e in result!) (e.id, e.startTime, e.endTime)],
-        [
-          ('strobe', s(1), s(3)),
-          ('lightning', Duration.zero, s(1)),
-          ('piece', s(3), null),
-        ],
-      );
-      expect(
-        [for (final e in result.skip(1)) (e.type, e.intensity, e.onBeat)],
-        [
-          (EditorEffectType.lightning, 0.4, true),
-          (EditorEffectType.lightning, 0.4, true),
-        ],
-      );
-    });
-  });
-
-  group('withoutExclusiveOverlaps with the police lights', () {
-    Duration s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
-
-    test('cuts lightning out of the window of the police lights, and leaves '
-        'the lens flare alone', () {
-      final result = withoutExclusiveOverlaps(
-        [
-          EditorVideoEffect.of(
-            id: 'lightning',
-            type: EditorEffectType.lightning,
-            intensity: 0.4,
-          ),
-          EditorVideoEffect.of(
-            id: 'police',
-            type: EditorEffectType.policeLights,
-            intensity: 0.7,
-            startTime: s(1),
-            endTime: s(3),
-          ),
-          EditorVideoEffect.of(
-            id: 'flare',
-            type: EditorEffectType.lensFlare,
-            intensity: 0.7,
-          ),
-        ],
-        keepId: 'police',
-        createId: () => 'piece',
-      );
-
-      expect(
-        [for (final e in result!) (e.id, e.startTime, e.endTime)],
-        [
-          ('lightning', Duration.zero, s(1)),
-          ('piece', s(3), null),
-          ('police', s(1), s(3)),
-          ('flare', null, null),
-        ],
-      );
+          isNull,
+          reason: effect.id,
+        );
+      }
     });
   });
 
@@ -579,52 +509,35 @@ void main() {
 
     Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
 
-    /// The most flashes that start within any one second of the exported
-    /// video as it loops, sampled once per renderer frame (24 a second) over
-    /// three passes, so flashes on both sides of the loop point count
-    /// together.
-    int mostFlashesPerSecond(
-      List<VideoEffect> onOutput,
-      TransitionTimelineMap map,
-    ) {
-      // The export, and so the loop, is capped at the maximum duration.
-      final loopPoint = map.outputDuration < VideoEditorConstants.maxDuration
-          ? map.outputDuration
-          : VideoEditorConstants.maxDuration;
-      Duration frameTime(int frame) =>
-          Duration(microseconds: (frame + 0.5) * 1e6 ~/ 24);
-      final onsets = <Duration>[];
-      var wasOn = false;
-      for (var pass = 0; pass < 3; pass++) {
-        for (var frame = 0; frameTime(frame) < loopPoint; frame++) {
-          final at = frameTime(frame);
-          final resolved = VideoEffect.resolve(onOutput, at);
-          final on = resolved.flash >= 0.5 || resolved.invert >= 0.5;
-          if (on && !wasOn) onsets.add(loopPoint * pass + at);
-          wasOn = on;
-        }
-      }
-      var most = 0;
-      for (final start in onsets) {
-        final inWindow = onsets
-            .where((t) => t >= start && t - start < const Duration(seconds: 1))
-            .length;
-        if (inWindow > most) most = inWindow;
-      }
-      return most;
-    }
+    test('leaves an effect over the whole video open at both ends', () {
+      expect(
+        videoEffectsOnOutput(const [
+          EditorVideoEffect(
+            id: 'pixelate',
+            effect: VideoEffect.pixelate(intensity: 0.3),
+          ),
+        ], compressed),
+        const [VideoEffect.pixelate(intensity: 0.3)],
+      );
+    });
 
-    VideoEffect flashing(
-      VideoEffectType type,
-      double intensity,
-      Duration start,
-      Duration end,
-    ) => VideoEffect(
-      type: type,
-      intensity: intensity,
-      startTime: start,
-      endTime: end,
-    );
+    test('moves the window onto the shorter exported video', () {
+      final onOutput = videoEffectsOnOutput(const [
+        EditorVideoEffect(
+          id: 'glitch',
+          effect: VideoEffect.glitch(
+            intensity: 0.8,
+            startTime: Duration.zero,
+            endTime: Duration(seconds: 4),
+          ),
+        ),
+      ], compressed).single;
+
+      expect(onOutput.type, VideoEffectType.glitch);
+      expect(onOutput.intensity, 0.8);
+      expect(onOutput.startTime, Duration.zero);
+      expect(onOutput.endTime, ms(3600));
+    });
 
     /// [effects] on the output axis, as the timeline would hold them.
     List<VideoEffect> mapped(
@@ -635,8 +548,8 @@ void main() {
         EditorVideoEffect(id: 'effect_$index', effect: effect),
     ], map);
 
-    test('keeps the params of every effect, on its own clock, on the beat or '
-        'ended before the loop point', () {
+    test('keeps the params of every effect, on its own clock or on the '
+        'beat', () {
       const params = {VideoEffectParams.tempo: 0.5};
       final onOutput = mapped([
         const VideoEffect.strobe(params: params),
@@ -662,180 +575,32 @@ void main() {
       expect(onBeat.single.params, params);
     });
 
-    test('keeps a slower strobe at three flashes a second or fewer, wherever '
-        'it is split', () {
-      for (final tempo in [0.5, 0.75, 0.9]) {
-        for (var split = 50; split < 6000; split += 250) {
-          final onOutput = mapped([
-            VideoEffect(
-              type: VideoEffectType.strobe,
-              endTime: ms(split),
-              params: {VideoEffectParams.tempo: tempo},
-            ),
-            VideoEffect(
-              type: VideoEffectType.strobe,
-              startTime: ms(split),
-              params: {VideoEffectParams.tempo: tempo},
-            ),
-          ], compressed);
-          expect(
-            mostFlashesPerSecond(onOutput, compressed),
-            lessThanOrEqualTo(3),
-            reason: 'tempo $tempo split at $split ms',
-          );
-        }
-      }
-    });
-
-    test('keeps a slower strobe within the flash limit next to a negative '
-        'flash and keeps safe strobes on their own clock', () {
-      final strobe = VideoEffect.strobe(
-        endTime: ms(5000),
-        params: const {VideoEffectParams.tempo: 0.9},
-      );
-      final negative = VideoEffect.negativeFlash(startTime: ms(5000));
-
-      final alone = mapped([strobe], plain);
-      final adjacent = mapped([strobe, negative], plain);
-
-      expect(alone.single.triggers, isEmpty);
-      expect(adjacent, hasLength(2));
-      expect(mostFlashesPerSecond(adjacent, plain), lessThanOrEqualTo(3));
-    });
-
-    test('starts a flashing effect on the next whole second', () {
+    test('keeps a flashing effect where it starts and ends', () {
       final onOutput = mapped([
-        flashing(.strobe, 1, ms(1300), ms(4000)),
-        const VideoEffect.glitch(startTime: Duration(milliseconds: 1300)),
+        const VideoEffect.strobe(
+          startTime: Duration(milliseconds: 1300),
+          endTime: Duration(milliseconds: 1900),
+        ),
+        const VideoEffect.negativeFlash(
+          startTime: Duration(milliseconds: 2100),
+          endTime: Duration(milliseconds: 4400),
+        ),
       ], plain);
 
-      expect(onOutput.first.startTime, ms(2000));
-      expect(onOutput.last.startTime, ms(1300));
+      expect(onOutput, [
+        VideoEffect.strobe(startTime: ms(1300), endTime: ms(1900)),
+        VideoEffect.negativeFlash(startTime: ms(2100), endTime: ms(4400)),
+      ]);
     });
 
-    test('leaves out a flashing piece too short to reach a whole second', () {
-      expect(
-        mapped([flashing(.strobe, 1, ms(1300), ms(1900))], plain),
-        isEmpty,
-      );
-    });
-
-    // Review finding on #9715: a negative flash split at 1.3 s flashed at
-    // 1.0, 1.25, 1.3 and 1.55 s.
-    test('keeps a split flashing effect at three flashes a second or fewer, '
-        'wherever it is split', () {
-      for (final type in [
-        VideoEffectType.strobe,
-        VideoEffectType.negativeFlash,
-      ]) {
-        for (final intensity in [0.3, 0.7, 1.0]) {
-          for (var split = 50; split < 6000; split += 50) {
-            for (final map in [plain, compressed]) {
-              final onOutput = mapped([
-                flashing(type, intensity, Duration.zero, ms(split)),
-                flashing(type, intensity, ms(split), ms(6000)),
-              ], map);
-              expect(
-                mostFlashesPerSecond(onOutput, map),
-                lessThanOrEqualTo(3),
-                reason: '$type at $intensity split at $split ms',
-              );
-            }
-          }
-        }
-      }
-    });
-
-    test('keeps neighbouring flashing effects of either kind at three flashes '
-        'a second or fewer', () {
-      const kinds = [VideoEffectType.strobe, VideoEffectType.negativeFlash];
-      for (final first in kinds) {
-        for (final second in kinds) {
-          for (var boundary = 50; boundary < 6000; boundary += 50) {
-            for (final map in [plain, compressed]) {
-              final onOutput = mapped([
-                flashing(first, 1, Duration.zero, ms(boundary)),
-                flashing(second, 1, ms(boundary), ms(6000)),
-              ], map);
-              expect(
-                mostFlashesPerSecond(onOutput, map),
-                lessThanOrEqualTo(3),
-                reason: '$first then $second at $boundary ms',
-              );
-            }
-          }
-        }
-      }
-    });
-
-    // #9873: a 5.5 s video with a negative flash flashed at 5.0, 5.25, 5.5
-    // and 5.75 s, where it starts over.
-    test('keeps flashing effects at three flashes a second or fewer across '
-        'the loop point, at any video length', () {
-      const kinds = [VideoEffectType.strobe, VideoEffectType.negativeFlash];
-      // Up to 7 s: slowed-down clips make the timeline outlast the 6.3 s the
-      // export is capped at.
-      for (var length = 1000; length <= 7000; length += 50) {
-        final map = TransitionTimelineMap.fromClips([
-          clip('a', duration: ms(length)),
-        ]);
-        for (final type in kinds) {
-          for (final intensity in [0.3, 0.7, 1.0]) {
-            final onOutput = mapped([
-              VideoEffect(type: type, intensity: intensity),
-            ], map);
-            expect(
-              mostFlashesPerSecond(onOutput, map),
-              lessThanOrEqualTo(3),
-              reason: '$type at $intensity on $length ms',
-            );
-          }
-        }
-        for (final first in kinds) {
-          for (final second in kinds) {
-            final onOutput = mapped([
-              flashing(first, 1, Duration.zero, ms(1000)),
-              VideoEffect(type: second, startTime: ms(1000)),
-            ], map);
-            expect(
-              mostFlashesPerSecond(onOutput, map),
-              lessThanOrEqualTo(3),
-              reason: '$first then $second on $length ms',
-            );
-          }
-        }
-      }
-    });
-
-    test('ends flashing effects on the last whole second before the loop '
-        'point when the video flashes from its start', () {
+    test('lets a flashing effect run to the loop point', () {
       final map = TransitionTimelineMap.fromClips([
         clip('a', duration: ms(5500)),
       ]);
 
       expect(
-        mapped(const [
-          VideoEffect.negativeFlash(),
-          VideoEffect.glitch(),
-        ], map),
-        [
-          VideoEffect.negativeFlash(endTime: ms(5000)),
-          const VideoEffect.glitch(),
-        ],
-      );
-    });
-
-    test('lets a flashing effect run to the loop point when the video does '
-        'not flash from its start', () {
-      final map = TransitionTimelineMap.fromClips([
-        clip('a', duration: ms(5500)),
-      ]);
-
-      expect(
-        mapped([
-          VideoEffect.negativeFlash(startTime: ms(1300)),
-        ], map),
-        [VideoEffect.negativeFlash(startTime: ms(2000))],
+        mapped(const [VideoEffect.negativeFlash()], map),
+        const [VideoEffect.negativeFlash()],
       );
     });
 
@@ -850,183 +615,6 @@ void main() {
         onBeat: true,
       );
 
-      /// The most flashes that start within any one second of [onOutput]
-      /// looping at [loopPoint]. A flash starts wherever the picture gets
-      /// clearly whiter or turns negative, even while the last one is still
-      /// fading. Sampled 120 times a second over enough passes to fill a few
-      /// seconds, so short loops repeat within the window.
-      int mostFlashRisesPerSecond(
-        List<VideoEffect> onOutput,
-        Duration loopPoint,
-      ) {
-        Duration step(int i) => Duration(microseconds: (i + 0.5) * 1e6 ~/ 120);
-        final passes = 3000000 ~/ loopPoint.inMicroseconds + 3;
-        final rises = <Duration>[];
-        var lastFlash = 0.0;
-        var lastInvert = 0.0;
-        for (var pass = 0; pass < passes; pass++) {
-          for (var i = 0; step(i) < loopPoint; i++) {
-            final frame = VideoEffect.resolve(onOutput, step(i));
-            if (frame.flash >= lastFlash + 0.1 ||
-                (frame.invert >= 0.5 && lastInvert < 0.5)) {
-              rises.add(loopPoint * pass + step(i));
-            }
-            lastFlash = frame.flash;
-            lastInvert = frame.invert;
-          }
-        }
-        var most = 0;
-        for (final start in rises) {
-          final n = rises
-              .where(
-                (t) => t >= start && t - start < const Duration(seconds: 1),
-              )
-              .length;
-          if (n > most) most = n;
-        }
-        return most;
-      }
-
-      test('counts a flash on the first frame apart from one still fading '
-          'at the loop point', () {
-        final map = TransitionTimelineMap.fromClips([
-          clip('a', duration: ms(5500)),
-        ]);
-        final onOutput = videoEffectsOnOutput(
-          [onBeat(.strobe)],
-          map,
-          beats: [ms(0), for (var t = 590; t <= 5420; t += 345) ms(t)],
-        );
-        expect(
-          mostFlashRisesPerSecond(onOutput, map.outputDuration),
-          lessThanOrEqualTo(3),
-        );
-      });
-
-      test('counts the flash of a continuous strobe on the first frame apart '
-          'from a beat still fading at the loop point', () {
-        final map = TransitionTimelineMap.fromClips([
-          clip('a', duration: ms(5500)),
-        ]);
-        final onOutput = videoEffectsOnOutput(
-          [
-            const EditorVideoEffect(
-              id: 'continuous',
-              effect: VideoEffect(
-                type: VideoEffectType.strobe,
-                endTime: Duration(seconds: 1),
-              ),
-            ),
-            onBeat(.strobe, start: ms(1000)),
-          ],
-          map,
-          beats: [for (var t = 1280; t <= 5420; t += 345) ms(t)],
-        );
-        expect(
-          mostFlashRisesPerSecond(onOutput, map.outputDuration),
-          lessThanOrEqualTo(3),
-        );
-      });
-
-      test(
-        'counts a neighbouring flash that starts while a beat still fades',
-        () {
-          final map = TransitionTimelineMap.fromClips([
-            clip('a', duration: ms(5500)),
-          ]);
-          final onOutput = videoEffectsOnOutput(
-            [
-              onBeat(.strobe, end: ms(2000)),
-              EditorVideoEffect(
-                id: 'negative',
-                effect: VideoEffect(
-                  type: VideoEffectType.negativeFlash,
-                  intensity: 0.4,
-                  startTime: ms(2000),
-                  endTime: ms(3000),
-                ),
-              ),
-              onBeat(.strobe, start: ms(3000)),
-            ],
-            map,
-            beats: [
-              for (var t = 540; t <= 1920; t += 345) ms(t),
-              for (var t = 3050; t < 5500; t += 345) ms(t),
-            ],
-          );
-          expect(
-            mostFlashRisesPerSecond(onOutput, map.outputDuration),
-            lessThanOrEqualTo(3),
-          );
-        },
-      );
-
-      test('keeps loops shorter than a second, or than a hit, within three '
-          'flashes a second with a beat on the first frame', () {
-        for (final (length, beats) in [
-          (448, [ms(0), ms(360)]),
-          (70, [ms(0)]),
-        ]) {
-          final map = TransitionTimelineMap.fromClips([
-            clip('a', duration: ms(length)),
-          ]);
-          final onOutput = videoEffectsOnOutput(
-            [onBeat(.strobe)],
-            map,
-            beats: beats,
-          );
-          expect(
-            mostFlashRisesPerSecond(onOutput, map.outputDuration),
-            lessThanOrEqualTo(3),
-            reason: '$length ms loop',
-          );
-        }
-      });
-
-      /// A beat every 60/[bpm] seconds from [first] until [until].
-      List<Duration> beatsAt(
-        double bpm, {
-        Duration first = Duration.zero,
-        Duration until = const Duration(seconds: 7),
-      }) => [
-        for (
-          var t = first.inMicroseconds.toDouble();
-          t < until.inMicroseconds;
-          t += 60e6 / bpm
-        )
-          Duration(microseconds: t.round()),
-      ];
-
-      /// The most flashes that start within any one second of [onOutput]
-      /// looping at [loopPoint], sampled 120 times a second over three passes.
-      int mostFlashesPerSecondOnLoop(
-        List<VideoEffect> onOutput,
-        Duration loopPoint,
-      ) {
-        Duration step(int index) =>
-            Duration(microseconds: (index + 0.5) * 1e6 ~/ 120);
-        final onsets = <Duration>[];
-        var wasOn = false;
-        for (var pass = 0; pass < 3; pass++) {
-          for (var i = 0; step(i) < loopPoint; i++) {
-            final frame = VideoEffect.resolve(onOutput, step(i));
-            final on = frame.flash >= 0.5 || frame.invert >= 0.5;
-            if (on && !wasOn) onsets.add(loopPoint * pass + step(i));
-            wasOn = on;
-          }
-        }
-        var most = 0;
-        for (final start in onsets) {
-          final inSecond = onsets
-              .where(
-                (t) => t >= start && t - start < const Duration(seconds: 1),
-              )
-              .length;
-          if (inSecond > most) most = inSecond;
-        }
-        return most;
-      }
-
       test('fires on the beats in its window', () {
         final onOutput = videoEffectsOnOutput(
           [onBeat(.zoomPulse, start: ms(1000), end: ms(3000))],
@@ -1039,8 +627,8 @@ void main() {
         expect(onOutput.single.triggers, [ms(1500), ms(2500)]);
       });
 
-      test('is left out without a beat in its window, and does not start a '
-          'flash on the whole-second grid', () {
+      test('is left out without a beat in its window, and keeps its start '
+          'otherwise', () {
         expect(
           videoEffectsOnOutput([onBeat(.zoomPulse)], plain),
           isEmpty,
@@ -1055,206 +643,67 @@ void main() {
         );
       });
 
-      test('counts a flash transition toward three flashes a second', () {
-        // A 200 ms flash between the two 3 s clips starts at 2.87 s.
-        final map = TransitionTimelineMap.fromClips([
-          clip(
-            'a',
-            transition: const ClipTransition(
-              type: ClipTransitionType.flash,
-              duration: Duration(milliseconds: 200),
-            ),
-          ),
-          clip('b'),
-        ]);
-        final beats = [ms(2400), ms(2750), ms(3100), ms(3450)];
-        expect(map.flashes, [const Duration(microseconds: 2870711)]);
+      test('fires a flashing effect on every beat, however close together '
+          'the beats are', () {
+        // 200 bpm: a beat every 300 ms, more than three a second.
+        final beats = [for (var t = 0; t < 6000; t += 300) ms(t)];
 
-        final alone = videoEffectsOnOutput(
+        final onOutput = videoEffectsOnOutput(
           [onBeat(.strobe)],
           plain,
           beats: beats,
         );
-        final beside = videoEffectsOnOutput(
-          [onBeat(.strobe)],
-          map,
-          beats: beats,
-        );
 
-        expect(alone.single.triggers, beats);
-        final kept = beside.single.triggers;
-        expect(kept.length, lessThan(beats.length));
-        final flashes = [...kept, ...map.flashes]..sort();
-        for (final start in flashes) {
-          expect(
-            flashes.where(
-              (t) => t >= start && t - start < const Duration(seconds: 1),
-            ),
-            hasLength(lessThanOrEqualTo(3)),
-            reason: 'from $start in $flashes',
-          );
-        }
+        expect(onOutput.single.triggers, beats);
       });
 
-      test('counts a capped transition against beats on the next pass', () {
-        final map = TransitionTimelineMap.fromClips([
-          clip(
-            'a',
-            duration: ms(6800),
-            transition: const ClipTransition(
-              type: ClipTransitionType.flash,
-              duration: Duration(seconds: 1),
-            ),
-          ),
-          clip('b'),
-        ]);
-        final beats = [ms(0), ms(350), ms(700)];
-
-        expect(map.flashes, [const Duration(microseconds: 6153553)]);
-        final output = videoEffectsOnOutput(
-          [onBeat(.strobe)],
-          map,
-          beats: beats,
-        );
-
-        // One transition before the cap plus these three next-pass beats
-        // would otherwise put four flashes into the same looping second.
-        expect(output.single.triggers.length, lessThan(beats.length));
-      });
-
-      test('counts a flash transition from where it starts, like a beat', () {
-        // A 2 s flash from 3 s starts at 3.71 s, where it reaches a quarter
-        // of white, and peaks at 4 s. The first beat's second holds the
-        // start but not the peak.
-        final map = TransitionTimelineMap.fromClips([
-          clip(
-            'a',
-            duration: const Duration(seconds: 5),
-            transition: const ClipTransition(
-              type: ClipTransitionType.flash,
-              duration: Duration(seconds: 2),
-            ),
-          ),
-          clip('b', duration: const Duration(seconds: 5)),
-        ]);
-        final beats = [ms(2807), ms(3157), ms(3507)];
-
-        final onOutput = videoEffectsOnOutput(
-          [onBeat(.strobe)],
-          map,
-          beats: beats,
-        );
-
-        expect(onOutput.single.triggers, [ms(2807), ms(3157)]);
-      });
-
-      test('flashes on every other beat of a song too fast for every one', () {
-        final onOutput = videoEffectsOnOutput(
-          [onBeat(.strobe)],
-          plain,
-          beats: beatsAt(200, until: ms(6000)),
-        );
-
-        final triggers = onOutput.single.triggers;
-        expect(triggers, hasLength(10));
-        for (var i = 1; i < triggers.length; i++) {
-          expect(triggers[i] - triggers[i - 1], ms(600));
-        }
-      });
-
-      test('keeps flashing at three flashes a second or fewer across the loop '
-          'point, next to a flashing effect that plays all through', () {
-        for (var length = 2000; length <= 6300; length += 350) {
-          final map = TransitionTimelineMap.fromClips([
-            clip('a', duration: ms(length)),
-          ]);
-          for (var bpm = 100.0; bpm <= 200; bpm += 10) {
-            for (final type in [
-              VideoEffectType.strobe,
-              VideoEffectType.negativeFlash,
-            ]) {
-              for (final effects in [
-                [onBeat(type)],
-                [
-                  EditorVideoEffect(
-                    id: 'continuous',
-                    effect: VideoEffect(
-                      type: VideoEffectType.negativeFlash,
-                      endTime: ms(1000),
-                    ),
-                  ),
-                  onBeat(type, start: ms(1000)),
-                ],
-              ]) {
-                final onOutput = videoEffectsOnOutput(
-                  effects,
-                  map,
-                  beats: beatsAt(bpm, first: ms(130), until: ms(length)),
-                );
-                expect(
-                  mostFlashesPerSecondOnLoop(onOutput, map.outputDuration),
-                  lessThanOrEqualTo(3),
-                  reason: '$type at $bpm bpm on $length ms, $effects',
-                );
-              }
-            }
-          }
-        }
-      });
-
-      test('leaves a flashing effect on the beat to its beats at the loop '
-          'point, rather than ending it on the last whole second', () {
+      test('keeps every beat of a flashing effect on the beat across the '
+          'loop point', () {
         final map = TransitionTimelineMap.fromClips([
           clip('a', duration: ms(5500)),
         ]);
+        // As the video loops at 5.5 s, these flash four times within one
+        // second.
+        final beats = [ms(100), ms(300), ms(5200), ms(5400)];
 
         final onOutput = videoEffectsOnOutput(
           [onBeat(.strobe)],
           map,
-          beats: [ms(500), ms(5200)],
+          beats: beats,
         );
 
         expect(onOutput.single.endTime, isNull);
-        expect(onOutput.single.triggers, [ms(500), ms(5200)]);
+        expect(onOutput.single.triggers, beats);
       });
 
-      test('limits flashes across every repetition of a sub-second loop', () {
-        for (final length in [100, 200, 250, 300, 400, 600]) {
-          final map = TransitionTimelineMap.fromClips([
-            clip('a', duration: ms(length)),
-          ]);
-          for (final type in [
-            VideoEffectType.strobe,
-            VideoEffectType.negativeFlash,
-          ]) {
-            for (final intensity in [0.1, 1.0]) {
-              final effects = videoEffectsOnOutput(
-                [
-                  EditorVideoEffect(
-                    id: 'quiet-flash',
-                    effect: VideoEffect(type: type, intensity: intensity),
-                    onBeat: true,
-                  ),
-                ],
-                map,
-                beats: [ms(50)],
-              );
-              var flashes = 0;
-              var wasOn = false;
-              for (var at = 0; at < 1000; at++) {
-                final frame = VideoEffect.resolve(effects, ms(at % length));
-                final on = frame.flash > 0 || frame.invert > 0;
-                if (on && !wasOn) flashes++;
-                wasOn = on;
-              }
-              expect(
-                flashes,
-                lessThanOrEqualTo(3),
-                reason: '$type at $intensity on a $length ms loop',
-              );
-            }
-          }
-        }
+      test('gives a negative flash its default hold, not a saved length', () {
+        const authored = VideoEffect.negativeFlash(
+          params: {VideoEffectParams.length: 2.5},
+        );
+
+        final onBeatOutput = videoEffectsOnOutput(
+          [
+            const EditorVideoEffect(
+              id: 'negative',
+              effect: authored,
+              onBeat: true,
+            ),
+          ],
+          plain,
+          beats: [ms(500), ms(1500)],
+        );
+        final continuousOutput = videoEffectsOnOutput([
+          const EditorVideoEffect(id: 'negative', effect: authored),
+        ], plain);
+
+        expect(
+          onBeatOutput.single.params,
+          isNot(contains(VideoEffectParams.length)),
+        );
+        expect(
+          continuousOutput.single.params,
+          containsPair(VideoEffectParams.length, 2.5),
+        );
       });
     });
 
@@ -1353,9 +802,10 @@ void main() {
           expect(params?[EditorVideoEffect.beatsParam], [2000000]);
         });
 
-        test('keeps the beats of disco and laser a third of a second apart, '
-            'and hits every beat with the zoom blur and the bass hits', () {
+        test('hits every beat with disco, laser, shattered glass, the speed '
+            'lines, the zoom blur and the bass hits', () {
           final beats = [ms(1150), ms(1000), ms(1300), ms(1450), ms(1650)];
+          const sorted = [1000000, 1150000, 1300000, 1450000, 1650000];
           CustomVideoEffect onBeat(EditorEffectType type) =>
               EditorVideoEffect.of(
                 id: type.name,
@@ -1364,25 +814,23 @@ void main() {
                 onBeat: true,
               ).custom!;
 
-          for (final type in [EditorEffectType.disco, EditorEffectType.laser]) {
+          for (final type in [
+            EditorEffectType.disco,
+            EditorEffectType.laser,
+            EditorEffectType.shatteredGlass,
+            EditorEffectType.speedLines,
+            EditorEffectType.zoomBlur,
+          ]) {
             expect(
               customVideoEffectRenderParams(
                 onBeat(type),
                 plain,
                 beats,
               )?[EditorVideoEffect.beatsParam],
-              [1000000, 1450000],
+              sorted,
               reason: type.name,
             );
           }
-          expect(
-            customVideoEffectRenderParams(
-              onBeat(EditorEffectType.zoomBlur),
-              plain,
-              beats,
-            )?[EditorVideoEffect.beatsParam],
-            [1000000, 1150000, 1300000, 1450000, 1650000],
-          );
           for (final type in [
             EditorEffectType.shockwave,
             EditorEffectType.subwoofer,
@@ -1393,10 +841,75 @@ void main() {
                 plain,
                 beats,
               )?[EditorVideoEffect.strikesParam],
-              [1000000, 1150000, 1300000, 1450000, 1650000],
+              sorted,
               reason: type.name,
             );
           }
+        });
+
+        test('keeps heartbeat strikes at least 200 ms apart on the output and '
+            'the preview clock', () {
+          final heartbeat = EditorVideoEffect.of(
+            id: 'heartbeat',
+            type: EditorEffectType.heartbeat,
+            intensity: 1,
+            onBeat: true,
+          ).custom!;
+          final beats = [ms(1400), ms(1000), ms(1200), ms(1100), ms(1399)];
+
+          final output = customVideoEffectRenderParams(heartbeat, plain, beats);
+          final preview = customVideoEffectRenderParams(
+            heartbeat,
+            plain,
+            beats,
+            toPlayer: (editorTime) => editorTime ~/ 2,
+          );
+
+          expect(output?[EditorVideoEffect.strikesParam], [
+            1000000,
+            1200000,
+            1400000,
+          ]);
+          expect(preview?[EditorVideoEffect.strikesParam], [500000, 700000]);
+        });
+
+        test('keeps the launches of the fireworks a quarter second apart, so '
+            'the shader has room for every rocket', () {
+          final fireworks = EditorVideoEffect.of(
+            id: 'fireworks',
+            type: EditorEffectType.fireworks,
+            intensity: 0.8,
+            onBeat: true,
+          ).custom!;
+
+          expect(
+            customVideoEffectRenderParams(fireworks, plain, [
+              ms(1150),
+              ms(1000),
+              ms(1300),
+              ms(1450),
+              ms(1650),
+            ])?[EditorVideoEffect.beatsParam],
+            [1000000, 1300000, 1650000],
+          );
+        });
+
+        test('keeps a launch of the fireworks exactly a quarter second after '
+            'the last one', () {
+          final fireworks = EditorVideoEffect.of(
+            id: 'fireworks',
+            type: EditorEffectType.fireworks,
+            intensity: 0.8,
+            onBeat: true,
+          ).custom!;
+
+          expect(
+            customVideoEffectRenderParams(fireworks, plain, [
+              ms(1000),
+              ms(1250),
+            ])?[EditorVideoEffect.beatsParam],
+            [1000000, 1250000],
+          );
         });
       });
     });
@@ -1415,47 +928,10 @@ void main() {
         onBeat: onBeat,
       ).custom!;
 
-      /// The most flashes that start within any one second of [map]'s video
-      /// as it loops: [strikes], the flash transitions, and where the
-      /// built-in [onOutput] turn the frame clearly white, sampled once per
-      /// renderer frame (24 a second), over three passes.
-      int mostFlashesPerSecondWith(
-        List<Duration> strikes,
-        TransitionTimelineMap map, {
-        List<VideoEffect> onOutput = const [],
-      }) {
-        final loopPoint = map.loopPoint;
-        Duration frameTime(int frame) =>
-            Duration(microseconds: (frame + 0.5) * 1e6 ~/ 24);
-        final onsets = <Duration>[];
-        for (var pass = 0; pass < 3; pass++) {
-          var wasOn = false;
-          for (var frame = 0; frameTime(frame) < loopPoint; frame++) {
-            final at = frameTime(frame);
-            final on = VideoEffect.resolve(onOutput, at).flash >= 0.5;
-            if (on && !wasOn) onsets.add(loopPoint * pass + at);
-            wasOn = on;
-          }
-          for (final at in [...strikes, ...map.flashes]) {
-            onsets.add(loopPoint * pass + at);
-          }
-        }
-        var most = 0;
-        for (final start in onsets) {
-          final inWindow = onsets
-              .where(
-                (t) => t >= start && t - start < const Duration(seconds: 1),
-              )
-              .length;
-          if (inWindow > most) most = inWindow;
-        }
-        return most;
-      }
-
       test('strikes at irregular intervals all through its window', () {
         final effect = lightning();
 
-        expect(flashStrikesOnOutput([effect], plain)[effect], [
+        expect(flashStrikesOnOutput(effect, plain), [
           ms(300),
           ms(1700),
           ms(2500),
@@ -1471,102 +947,23 @@ void main() {
           end: const Duration(seconds: 4),
         );
 
-        expect(flashStrikesOnOutput([effect], compressed)[effect], [
+        expect(flashStrikesOnOutput(effect, compressed), [
           ms(1300),
           ms(2700),
           ms(3500),
         ]);
       });
 
-      test('strikes on the beats in its window, skipping those under a '
-          'third of a second after the one before', () {
+      test('strikes on every beat in its window, however close together', () {
         final effect = lightning(onBeat: true);
 
         expect(
           flashStrikesOnOutput(
-            [effect],
+            effect,
             plain,
-            beats: [ms(1000), ms(1200), ms(1500), ms(2000), ms(6500)],
-          )[effect],
-          [ms(1000), ms(1500), ms(2000)],
-        );
-      });
-
-      test('drops the strikes that would crowd a second with a flash '
-          'transition', () {
-        // A 200 ms flash between the two 3 s clips starts at 2.87 s.
-        final map = TransitionTimelineMap.fromClips([
-          clip(
-            'a',
-            transition: const ClipTransition(
-              type: ClipTransitionType.flash,
-              duration: Duration(milliseconds: 200),
-            ),
+            beats: [ms(2000), ms(1000), ms(1200), ms(1500), ms(6500)],
           ),
-          clip('b'),
-        ]);
-        final beats = [ms(2400), ms(2750), ms(3100), ms(3450)];
-        final effect = lightning(onBeat: true);
-
-        final alone = flashStrikesOnOutput(
-          [effect],
-          plain,
-          beats: beats,
-        )[effect]!;
-        final beside = flashStrikesOnOutput(
-          [effect],
-          map,
-          beats: beats,
-        )[effect]!;
-
-        expect(alone, beats);
-        expect(beside, [ms(2400), ms(2750), ms(3450)]);
-        expect(mostFlashesPerSecondWith(beside, map), 3);
-      });
-
-      test('drops the strikes that would crowd a second with a built-in '
-          'flashing effect next to it', () {
-        final strobe = videoEffectsOnOutput([
-          EditorVideoEffect(
-            id: 'strobe',
-            effect: VideoEffect.strobe(endTime: ms(2300)),
-          ),
-        ], plain);
-        final beats = [ms(2300), ms(2640), ms(2980), ms(3320)];
-        final effect = lightning(start: ms(2300), onBeat: true);
-
-        final strikes = flashStrikesOnOutput(
-          [effect],
-          plain,
-          beats: beats,
-          flashingEffects: strobe,
-        )[effect]!;
-
-        expect(strikes.length, lessThan(beats.length));
-        expect(
-          mostFlashesPerSecondWith(strikes, plain, onOutput: strobe),
-          lessThanOrEqualTo(3),
-        );
-      });
-
-      test('keeps the strikes of one lightning clear of those of another', () {
-        final first = lightning(end: ms(3000), onBeat: true);
-        final second = lightning(start: ms(3000), onBeat: true);
-        // 170 beats a minute: one every 353 ms.
-        final beats = [for (var t = 0; t < 6000; t += 353) ms(t)];
-
-        final strikes = flashStrikesOnOutput(
-          [first, second],
-          plain,
-          beats: beats,
-        );
-
-        expect(
-          mostFlashesPerSecondWith([
-            ...strikes[first]!,
-            ...strikes[second]!,
-          ], plain),
-          lessThanOrEqualTo(3),
+          [ms(1000), ms(1200), ms(1500), ms(2000)],
         );
       });
 
@@ -1609,7 +1006,7 @@ void main() {
       });
 
       test('strikes a blast at the start of its window and then every '
-          '0.8 s, or on the beats a third of a second apart', () {
+          '0.8 s, or on every beat', () {
         final plasma = EditorVideoEffect.of(
           id: 'plasma',
           type: EditorEffectType.plasma,
@@ -1624,14 +1021,15 @@ void main() {
           onBeat: true,
         ).custom!;
 
-        final strikes = flashStrikesOnOutput(
-          [plasma, onBeat],
-          plain,
-          beats: [ms(4500), ms(4700), ms(4900), ms(5300)],
-        );
+        final beats = [ms(4500), ms(4700), ms(4900), ms(5300)];
 
-        expect(strikes[plasma], [ms(1000), ms(1800), ms(2600), ms(3400)]);
-        expect(strikes[onBeat], [ms(4500), ms(4900), ms(5300)]);
+        expect(flashStrikesOnOutput(plasma, plain, beats: beats), [
+          ms(1000),
+          ms(1800),
+          ms(2600),
+          ms(3400),
+        ]);
+        expect(flashStrikesOnOutput(onBeat, plain, beats: beats), beats);
       });
 
       test('hands the renderer the strikes of a blast, without bolts', () {
@@ -1704,6 +1102,46 @@ void main() {
         expect(defaults?[HitTimingSettings.hitParam], 500000);
       });
 
+      test('beats the heartbeat at the start of its window and then every '
+          '0.7 s by default, about 86 beats a minute, with its length for '
+          'the renderer', () {
+        CustomVideoEffect heartbeat(Map<String, Object> settings) =>
+            EditorVideoEffect.of(
+              id: 'heartbeat',
+              type: EditorEffectType.heartbeat,
+              intensity: 0.7,
+              startTime: ms(1000),
+              endTime: ms(3000),
+              settings: settings,
+            ).custom!;
+
+        final defaults = customVideoEffectRenderParams(
+          heartbeat(const {}),
+          plain,
+          const [],
+        );
+        final once = customVideoEffectRenderParams(
+          heartbeat(
+            const HitTimingSettings(
+              duration: Duration(milliseconds: 900),
+              interval: Duration(milliseconds: 700),
+              repeats: false,
+            ).toParams(),
+          ),
+          plain,
+          const [],
+        );
+
+        expect(defaults?[EditorVideoEffect.strikesParam], [
+          0,
+          700000,
+          1400000,
+        ]);
+        expect(defaults?[HitTimingSettings.hitParam], 700000);
+        expect(once?[EditorVideoEffect.strikesParam], [0]);
+        expect(once?[HitTimingSettings.hitParam], 900000);
+      });
+
       test('strikes a blast that does not repeat once, at the start of its '
           'window, with its length for the renderer', () {
         final effect = EditorVideoEffect.of(
@@ -1743,7 +1181,7 @@ void main() {
             'second', () {
           final effect = police(start: ms(1000), end: ms(3200));
 
-          expect(flashStrikesOnOutput([effect], plain)[effect], [
+          expect(flashStrikesOnOutput(effect, plain), [
             ms(1000),
             ms(1500),
             ms(2000),
@@ -1752,42 +1190,11 @@ void main() {
           ]);
         });
 
-        test('leave room for a flash transition within three flashes a '
-            'second', () {
-          // A 200 ms flash between the two 3 s clips starts at 2.87 s.
-          final map = TransitionTimelineMap.fromClips([
-            clip(
-              'a',
-              transition: const ClipTransition(
-                type: ClipTransitionType.flash,
-                duration: Duration(milliseconds: 200),
-              ),
-            ),
-            clip('b'),
-          ]);
-          final effect = police();
-
-          final alone = flashStrikesOnOutput([effect], plain)[effect]!;
-          final beside = flashStrikesOnOutput([effect], map)[effect]!;
-
-          expect(alone, hasLength(12));
-          expect(mostFlashesPerSecondWith(alone, plain), 2);
-          expect(beside, alone);
-          expect(mostFlashesPerSecondWith(beside, map), 3);
-        });
-
-        test('strike on the beats in their window, skipping those under a '
-            'third of a second after the one before', () {
+        test('strike on every beat in their window', () {
           final effect = police(onBeat: true);
+          final beats = [ms(500), ms(700), ms(1000), ms(1400), ms(1600)];
 
-          expect(
-            flashStrikesOnOutput(
-              [effect],
-              plain,
-              beats: [ms(500), ms(700), ms(1000), ms(1400), ms(1600)],
-            )[effect],
-            [ms(500), ms(1000), ms(1400)],
-          );
+          expect(flashStrikesOnOutput(effect, plain, beats: beats), beats);
         });
 
         test('hand the renderer their strikes, without bolts', () {
@@ -1837,6 +1244,25 @@ void main() {
       test('gives each strike its own bolt, the same every time', () {
         expect(lightningBolt(3), lightningBolt(3));
         expect(lightningBolt(3), isNot(lightningBolt(4)));
+      });
+    });
+
+    group('shatteredGlassCells', () {
+      test('breaks the glass into 14 shards around at the default size', () {
+        expect(shatteredGlassCells(1), 14);
+      });
+
+      test('breaks it into fewer, larger shards as the size grows', () {
+        expect(shatteredGlassCells(0.5), 28);
+        expect(shatteredGlassCells(1.5), 9);
+        expect(shatteredGlassCells(2), 7);
+      });
+
+      test('keeps the count within 7 to 28 for any size', () {
+        expect(shatteredGlassCells(0.1), 28);
+        expect(shatteredGlassCells(10), 7);
+        expect(shatteredGlassCells(0), 14);
+        expect(shatteredGlassCells(double.nan), 14);
       });
     });
 
@@ -1904,7 +1330,7 @@ void main() {
       });
 
       test('stops counting at the loop point of a timeline longer than the '
-          'export', () {
+          'export, also on a map through all clips', () {
         final long = TransitionTimelineMap.fromClips([
           clip('a', duration: ms(6800)),
         ]);
@@ -1912,6 +1338,7 @@ void main() {
         // The export stops at 6.3 s, which holds 4.3 steps: 4 of 1.575 s.
         expect(tunnelPeriodUs(tunnel(), long), 1575000);
         expect(tunnelPeriodUs(tunnel(endTime: ms(6800)), long), 1575000);
+        expect(tunnelPeriodUs(tunnel(), long.throughAllClips), 1575000);
       });
 
       test('keeps the natural step in a window shorter than half of it', () {
@@ -2035,6 +1462,24 @@ void main() {
         );
       });
 
+      test('closes an outro where the export stops on a map through all '
+          'clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a', duration: ms(10000)),
+        ]).throughAllClips;
+
+        expect(
+          introOutroDurationUs(
+            introOutro(
+              EditorEffectType.outroFade,
+              startTime: VideoEditorConstants.maxDuration - ms(1000),
+            ),
+            long,
+          ),
+          1000000,
+        );
+      });
+
       test('counts on the player when one maps the timeline', () {
         Duration slowed(Duration editorTime) => editorTime * 2;
 
@@ -2106,6 +1551,26 @@ void main() {
         );
       });
 
+      test('runs cyberpunk, vaporwave and the rainbow cycle with the looks, '
+          'after the other effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(rainbowCycleVideoEffectId),
+            effect(cyberpunkVideoEffectId),
+            effect(confettiVideoEffectId),
+            effect(vaporwaveVideoEffectId),
+            effect(echoVideoEffectId),
+          ]).map((effect) => effect.id),
+          [
+            echoVideoEffectId,
+            confettiVideoEffectId,
+            rainbowCycleVideoEffectId,
+            cyberpunkVideoEffectId,
+            vaporwaveVideoEffectId,
+          ],
+        );
+      });
+
       test('runs the colour splash with the looks, after the other '
           'effects', () {
         expect(
@@ -2121,6 +1586,18 @@ void main() {
             colorSplashVideoEffectId,
             silverLookId,
           ],
+        );
+      });
+
+      test('runs the datamosh with the Time effects, ahead of the other '
+          'effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(pixelSortVideoEffectId),
+            effect(snowVideoEffectId),
+            effect(datamoshVideoEffectId),
+          ]).map((effect) => effect.id),
+          [datamoshVideoEffectId, pixelSortVideoEffectId, snowVideoEffectId],
         );
       });
 
@@ -2301,7 +1778,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(87));
+      expect(custom, hasLength(168));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2315,14 +1792,17 @@ void main() {
       }
     });
 
-    test('only the zoom blur, the spin blur, the shockwave, the subwoofer, the '
-        'blasts, the time split, the stutter, the tunnels, disco, laser, '
-        'lightning and the police lights of the custom effects fire on the '
-        'beat', () {
+    test('only the zoom blur, the spin blur, the speed lines, the shockwave, '
+        'the subwoofer, the heartbeat, the blasts, the time split, the '
+        'stutter, the tunnels, shattered glass, disco, laser, lightning, the '
+        'police lights and the fireworks of the custom effects '
+        'fire on the beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
+        EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
+        EditorEffectType.heartbeat,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
@@ -2330,10 +1810,12 @@ void main() {
         EditorEffectType.stutter,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
+        EditorEffectType.shatteredGlass,
         EditorEffectType.disco,
         EditorEffectType.laser,
         EditorEffectType.lightning,
         EditorEffectType.policeLights,
+        EditorEffectType.fireworks,
       ]) {
         expect(type.supportsOnBeat, isTrue, reason: type.name);
       }
@@ -2350,10 +1832,18 @@ void main() {
         EditorEffectType.longExposure,
         EditorEffectType.motionOnly,
         EditorEffectType.timeWarp,
+        EditorEffectType.cloneTrail,
+        EditorEffectType.tapeRewind,
         EditorEffectType.drops,
+        EditorEffectType.pinch,
+        EditorEffectType.heatHaze,
+        EditorEffectType.handheldSway,
         EditorEffectType.lightLeak,
         EditorEffectType.lensFlare,
         EditorEffectType.confetti,
+        EditorEffectType.fog,
+        EditorEffectType.butterflies,
+        EditorEffectType.emojiRain,
         EditorEffectType.comic,
       ]) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2401,19 +1891,19 @@ void main() {
       );
     });
 
-    test('counts lightning as flashing, but not disco or laser', () {
+    test('counts lightning as flashing, but not disco, laser, shattered '
+        'glass or the speed lines', () {
       expect(EditorEffectType.lightning.isFlashing, isTrue);
       expect(EditorEffectType.disco.isFlashing, isFalse);
       expect(EditorEffectType.laser.isFlashing, isFalse);
+      expect(EditorEffectType.shatteredGlass.isFlashing, isFalse);
+      expect(EditorEffectType.shatteredGlass.exclusiveGroup, isNull);
+      expect(EditorEffectType.speedLines.isFlashing, isFalse);
+      expect(EditorEffectType.speedLines.exclusiveGroup, isNull);
     });
 
-    test('counts the police lights as flashing, in the flashing group, but '
-        'not the lens flare', () {
+    test('counts the police lights as flashing, but not the lens flare', () {
       expect(EditorEffectType.policeLights.isFlashing, isTrue);
-      expect(
-        EditorEffectType.policeLights.exclusiveGroup,
-        EditorEffectExclusiveGroup.flashing,
-      );
       expect(EditorEffectType.lensFlare.isFlashing, isFalse);
       expect(EditorEffectType.lensFlare.exclusiveGroup, isNull);
     });
@@ -2426,14 +1916,20 @@ void main() {
         EditorEffectType.smokeBurst,
       ]) {
         expect(type.isFlashing, isTrue, reason: type.name);
-        expect(
-          type.exclusiveGroup,
-          EditorEffectExclusiveGroup.flashing,
-          reason: type.name,
-        );
       }
       expect(EditorEffectType.shockwave.isFlashing, isFalse);
       expect(EditorEffectType.subwoofer.isFlashing, isFalse);
+    });
+
+    test('does not require an effect-based flashing label for heartbeat', () {
+      expect(EditorEffectType.heartbeat.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(heartbeatVideoEffectId), isFalse);
+    });
+
+    test('does not count the slow zoom as flashing or firing on the beat', () {
+      expect(EditorEffectType.slowZoom.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(slowZoomVideoEffectId), isFalse);
+      expect(EditorEffectType.slowZoom.supportsOnBeat, isFalse);
     });
 
     test('never counts as flashing', () {
@@ -2462,21 +1958,24 @@ void main() {
     });
 
     test('lists the echo and the other effects built on earlier frames '
-        'under time, and only those read earlier frames', () {
+        'under time, and only those and the datamosh read earlier frames', () {
       expect(EditorEffectCategory.time.types, [
         EditorEffectType.echo,
         EditorEffectType.timeSplit,
+        EditorEffectType.timeMirror,
         EditorEffectType.longExposure,
         EditorEffectType.motionOnly,
         EditorEffectType.stutter,
         EditorEffectType.timeWarp,
+        EditorEffectType.cloneTrail,
+        EditorEffectType.tapeRewind,
       ]);
       expect(
         [
           for (final type in EditorEffectType.values)
             if (type.readsEarlierFrames) type,
         ],
-        EditorEffectCategory.time.types,
+        [...EditorEffectCategory.time.types, EditorEffectType.datamosh],
       );
       expect(
         EditorEffectCategory.values.indexOf(EditorEffectCategory.time),
@@ -2484,42 +1983,81 @@ void main() {
       );
     });
 
-    test('lists the zoom blur, the spin blur, the bass hits and the blasts '
+    test('lists the datamosh, the pixel sort, deep fried, the pixel stretch, '
+        'the broken screen and the pixel dust under glitch, after the built-in '
+        'glitches', () {
+      expect(EditorEffectCategory.glitch.types, [
+        const EditorEffectType.builtIn(VideoEffectType.glitch),
+        const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
+        const EditorEffectType.builtIn(VideoEffectType.pixelate),
+        const EditorEffectType.builtIn(VideoEffectType.pixelPulse),
+        const EditorEffectType.builtIn(VideoEffectType.blockGlitch),
+        EditorEffectType.datamosh,
+        EditorEffectType.pixelSort,
+        EditorEffectType.deepFried,
+        EditorEffectType.pixelStretch,
+        EditorEffectType.brokenScreen,
+        EditorEffectType.pixelDust,
+      ]);
+    });
+
+    test('lists the handheld sway, the 3D tilt, the zoom blur, the spin blur, '
+        'the speed lines, the bass hits, the heartbeat, the slow zoom and the '
+        'blasts '
         'under motion, after the shake and the zoom pulse', () {
       expect(EditorEffectCategory.motion.types, [
         const EditorEffectType.builtIn(VideoEffectType.shake),
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+        EditorEffectType.handheldSway,
+        EditorEffectType.tilt3d,
         EditorEffectType.zoomBlur,
         EditorEffectType.spinBlur,
+        EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
+        EditorEffectType.heartbeat,
+        EditorEffectType.slowZoom,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
       ]);
     });
 
-    test('lists the swirl, ripple, fluted glass and the tunnels under '
-        'distort, after the tilt-shift', () {
+    test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
+        'glass, frosted glass, the tunnels, heat haze, shattered glass, the '
+        'tiny planet, underwater, the black hole, the insect eye, the mirrors '
+        'and the frost under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
         const EditorEffectType.builtIn(VideoEffectType.splitScreen),
         const EditorEffectType.builtIn(VideoEffectType.wave),
         EditorEffectType.fisheye,
+        EditorEffectType.pinch,
         EditorEffectType.drops,
         EditorEffectType.tiltShift,
         EditorEffectType.swirl,
         EditorEffectType.ripple,
         EditorEffectType.flutedGlass,
+        EditorEffectType.frostedGlass,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
+        EditorEffectType.heatHaze,
+        EditorEffectType.shatteredGlass,
+        EditorEffectType.tinyPlanet,
+        EditorEffectType.underwater,
+        EditorEffectType.blackHole,
+        EditorEffectType.insectEye,
+        EditorEffectType.funhouseMirror,
+        EditorEffectType.mirrorLake,
+        EditorEffectType.frost,
       ]);
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare and police lights under light, '
-        'after the light leak', () {
+        'disco, laser, lightning, lens flare, star glint, neon frame, passing '
+        'car, police lights, aurora, firelight and black light under light, after the light '
+        'leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -2535,12 +2073,19 @@ void main() {
         EditorEffectType.laser,
         EditorEffectType.lightning,
         EditorEffectType.lensFlare,
+        EditorEffectType.starGlint,
+        EditorEffectType.neonFrame,
+        EditorEffectType.passingCar,
         EditorEffectType.policeLights,
+        EditorEffectType.aurora,
+        EditorEffectType.firelight,
+        EditorEffectType.blackLight,
       ]);
     });
 
     test('lists every colour-graded look under looks, each with its own '
-        'table, and the colour splash after them', () {
+        'table, and the colour splash, cyberpunk, vaporwave and the rainbow '
+        'cycle after them', () {
       final looks = EditorEffectCategory.looks.types;
       expect(looks, [
         EditorEffectType.tealOrange,
@@ -2553,11 +2098,14 @@ void main() {
         EditorEffectType.goldenHour,
         EditorEffectType.moonlight,
         EditorEffectType.silver,
+        EditorEffectType.infrared,
+        EditorEffectType.horror,
         EditorEffectType.colorSplash,
+        EditorEffectType.cyberpunk,
+        EditorEffectType.vaporwave,
+        EditorEffectType.rainbowCycle,
       ]);
-      final graded = looks.where(
-        (type) => type != EditorEffectType.colorSplash,
-      );
+      final graded = looks.take(12);
       expect(
         lookTableAssets.keys,
         unorderedEquals(graded.map((type) => type.customId)),
@@ -2583,8 +2131,9 @@ void main() {
       }
     });
 
-    test('lists the tape, film, screen, game, 3D and home video looks under '
-        'retro, the ones Divine draws after the built-in ones', () {
+    test('lists the tape, film, screen, game, 3D, home video, webcam, instant '
+        'photo and security camera looks under retro, the ones Divine draws '
+        'after the built-in ones', () {
       expect(EditorEffectCategory.retro.types, [
         const EditorEffectType.builtIn(VideoEffectType.vhs),
         const EditorEffectType.builtIn(VideoEffectType.tvStatic),
@@ -2595,15 +2144,246 @@ void main() {
         EditorEffectType.eightBit,
         EditorEffectType.anaglyph,
         EditorEffectType.camcorder,
+        EditorEffectType.webcam,
+        EditorEffectType.frozenWindow,
+        EditorEffectType.robotVision,
+        EditorEffectType.instantPhoto,
         EditorEffectType.handheld,
+        EditorEffectType.filmBurn,
+        EditorEffectType.ledWall,
+        EditorEffectType.cctv,
       ]);
     });
 
-    test('plays the camcorder and the handheld screen all through their '
-        'window, fading as the others do, without flashing', () {
+    test('lists the falling, floating and bursting particles under particles, '
+        'from the ones that fall to the ones that glow', () {
+      expect(EditorEffectCategory.particles.types, [
+        EditorEffectType.snow,
+        EditorEffectType.rain,
+        EditorEffectType.fog,
+        EditorEffectType.leaves,
+        EditorEffectType.blossoms,
+        EditorEffectType.dandelions,
+        EditorEffectType.butterflies,
+        EditorEffectType.bats,
+        EditorEffectType.starFlight,
+        EditorEffectType.paperPlanes,
+        EditorEffectType.confetti,
+        EditorEffectType.streamers,
+        EditorEffectType.colorPowder,
+        EditorEffectType.emojiRain,
+        EditorEffectType.money,
+        EditorEffectType.stars,
+        EditorEffectType.balloons,
+        EditorEffectType.hearts,
+        EditorEffectType.bubbles,
+        EditorEffectType.notes,
+        EditorEffectType.sparkles,
+        EditorEffectType.fireworks,
+        EditorEffectType.shootingStars,
+        EditorEffectType.bokeh,
+        EditorEffectType.fireflies,
+        EditorEffectType.flames,
+        EditorEffectType.embers,
+      ]);
+    });
+
+    test('lets the flames flicker and the shooting stars streak by without '
+        'counting as flashing, all through their window', () {
+      for (final type in [
+        EditorEffectType.flames,
+        EditorEffectType.shootingStars,
+      ]) {
+        expect(
+          type.category,
+          EditorEffectCategory.particles,
+          reason: type.name,
+        );
+        expect(type.isFlashing, isFalse, reason: type.name);
+        expect(isFlashingCustomVideoEffect(type.customId!), isFalse);
+        expect(type.supportsOnBeat, isFalse, reason: type.name);
+        expect(type.exclusiveGroup, isNull, reason: type.name);
+        expect(
+          type.placement,
+          EditorEffectPlacement.wholeVideo,
+          reason: type.name,
+        );
+      }
+      expect(EditorEffectType.flames.customId, 'divine.flames');
+      expect(EditorEffectType.shootingStars.customId, 'divine.shootingStars');
+    });
+
+    test('lets the paper planes glide by as particles that never count as '
+        'flashing, all through their window', () {
+      const type = EditorEffectType.paperPlanes;
+      expect(type.customId, 'divine.paperPlanes');
+      expect(type.category, EditorEffectCategory.particles);
+      expect(type.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(paperPlanesVideoEffectId), isFalse);
+      expect(type.supportsOnBeat, isFalse);
+      expect(type.exclusiveGroup, isNull);
+      expect(type.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the fireworks burst without counting as flashing, so they '
+        'neither replace a flashing effect nor need the content warning', () {
+      expect(EditorEffectType.fireworks.isFlashing, isFalse);
+      expect(EditorEffectType.fireworks.exclusiveGroup, isNull);
+      expect(isFlashingCustomVideoEffect(fireworksVideoEffectId), isFalse);
+    });
+
+    test('lets the firelight flicker without counting as flashing, so it '
+        'needs no content warning and plays all through its window', () {
+      const firelight = EditorEffectType.firelight;
+      expect(firelight.customId, 'divine.firelight');
+      expect(firelight.category, EditorEffectCategory.light);
+      expect(firelight.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: firelightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(firelight.supportsOnBeat, isFalse);
+      expect(firelight.exclusiveGroup, isNull);
+      expect(firelight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('holds the black light still, so it needs no content warning and '
+        'plays all through its window without being timed to it', () {
+      const blackLight = EditorEffectType.blackLight;
+      expect(blackLight.customId, 'divine.blackLight');
+      expect(blackLight.category, EditorEffectCategory.light);
+      expect(blackLight.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(blackLightVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: blackLightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(blackLight.supportsOnBeat, isFalse);
+      expect(blackLight.exclusiveGroup, isNull);
+      expect(blackLight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the pixel stretch drift its cut line without counting as '
+        'flashing, so it needs no content warning', () {
+      const stretch = EditorEffectType.pixelStretch;
+      expect(stretch.customId, 'divine.pixelStretch');
+      expect(stretch.category, EditorEffectCategory.glitch);
+      expect(stretch.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: pixelStretchVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(stretch.exclusiveGroup, isNull);
+      expect(stretch.placement, EditorEffectPlacement.wholeVideo);
+      expect(stretch.canFade, isTrue);
+    });
+
+    test('lets the rainbow cycle turn the hues without counting as '
+        'flashing, so it needs no content warning and plays all through its '
+        'window', () {
+      const rainbow = EditorEffectType.rainbowCycle;
+      expect(rainbow.customId, 'divine.rainbowCycle');
+      expect(rainbow.category, EditorEffectCategory.looks);
+      expect(rainbow.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(rainbowCycleVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: rainbowCycleVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(rainbow.supportsOnBeat, isFalse);
+      expect(rainbow.exclusiveGroup, isNull);
+      expect(rainbow.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the rainbow cycle fade but not follow the sound, whose pulses '
+        'on top of its turning could flash a red', () {
+      const rainbow = EditorEffectType.rainbowCycle;
+      expect(rainbow.canFade, isTrue);
+      expect(rainbow.canFollowSound, isFalse);
+      // The sound's pulses add up with the color powder's bursts and the
+      // frozen window's drift too. Every other effect that fades can still
+      // follow the sound.
+      const steady = [
+        rainbow,
+        EditorEffectType.colorPowder,
+        EditorEffectType.frozenWindow,
+      ];
+      for (final type in EditorEffectType.values) {
+        if (steady.contains(type)) {
+          expect(type.canFade, isTrue, reason: '$type');
+          expect(type.canFollowSound, isFalse, reason: '$type');
+        } else {
+          expect(type.canFollowSound, type.canFade, reason: '$type');
+        }
+      }
+      final effect = EditorVideoEffect.of(
+        id: 'rainbow',
+        type: rainbow,
+        intensity: 1,
+        soundBand: EffectSoundBand.bass,
+      );
+      expect(effect.soundBand, isNull);
+      expect(
+        effect.custom?.params,
+        isNot(contains(EditorVideoEffect.soundBandParam)),
+      );
+    });
+
+    test('names cyberpunk and vaporwave as the native looks register '
+        'them', () {
+      expect(EditorEffectType.cyberpunk.customId, 'divine.cyberpunk');
+      expect(EditorEffectType.vaporwave.customId, 'divine.vaporwave');
+      for (final type in [
+        EditorEffectType.cyberpunk,
+        EditorEffectType.vaporwave,
+      ]) {
+        expect(type.placement, EditorEffectPlacement.wholeVideo);
+        expect(type.canFade, isTrue, reason: type.name);
+        expect(lookTableAssets[type.customId], isNull, reason: type.name);
+      }
+    });
+
+    test('plays the camcorder, the handheld screen, the film burn, the LED '
+        'wall and the security cam all through their window, fading as the '
+        'others do, without flashing', () {
       for (final type in [
         EditorEffectType.camcorder,
         EditorEffectType.handheld,
+        EditorEffectType.filmBurn,
+        EditorEffectType.ledWall,
+        EditorEffectType.cctv,
       ]) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
         expect(type.isFlashing, isFalse, reason: type.name);
@@ -2613,13 +2393,13 @@ void main() {
       }
     });
 
-    test('ships the date stamp glyphs as the 192x16 strip the renderers read, '
+    test('ships the date stamp glyphs as the 228x16 strip the renderers read, '
         'each character inside its outline and clear of its border', () {
       final bytes = File(dateStampGlyphsAsset).readAsBytesSync();
       // The PNG's IHDR: width and height, 8-bit RGB.
       final header = ByteData.sublistView(bytes, 16, 26);
       const width = dateStampGlyphCount * 12;
-      expect(dateStampGlyphCount, 16);
+      expect(dateStampGlyphCount, 19);
       expect(header.getUint32(0), width);
       expect(header.getUint32(4), 16);
       expect(header.getUint8(8), 8);
@@ -2670,6 +2450,16 @@ void main() {
         EditorEffectType.introCinema,
         EditorEffectType.introCurtain,
         EditorEffectType.introFocus,
+        EditorEffectType.introTv,
+        EditorEffectType.introCountdown,
+        EditorEffectType.introGlitch,
+        EditorEffectType.introPixelate,
+        EditorEffectType.introShutter,
+        EditorEffectType.introBlinds,
+        EditorEffectType.introEyes,
+        EditorEffectType.introInk,
+        EditorEffectType.introZipper,
+        EditorEffectType.introBurn,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2677,16 +2467,28 @@ void main() {
         EditorEffectType.outroCinema,
         EditorEffectType.outroCurtain,
         EditorEffectType.outroFocus,
+        EditorEffectType.outroTv,
+        EditorEffectType.outroGlitch,
+        EditorEffectType.outroPixelate,
+        EditorEffectType.outroShutter,
+        EditorEffectType.outroBlinds,
+        EditorEffectType.outroEyes,
+        EditorEffectType.outroInk,
+        EditorEffectType.outroZipper,
+        EditorEffectType.outroBurn,
       ]);
+      expect(
+        EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
+        IntroOutroLook.values,
+      );
+      expect(
+        EditorEffectCategory.outro.types.map((type) => type.introOutroLook),
+        IntroOutroLook.values.where((look) => look.hasOutro),
+      );
       for (final category in [
         EditorEffectCategory.intro,
         EditorEffectCategory.outro,
       ]) {
-        expect(
-          category.types.map((type) => type.introOutroLook),
-          IntroOutroLook.values,
-          reason: category.name,
-        );
         for (final type in category.types) {
           expect(type.supportsOnBeat, isFalse, reason: type.name);
           expect(type.isFlashing, isFalse, reason: type.name);
@@ -2695,25 +2497,55 @@ void main() {
       }
     });
 
-    test('lists the paintings, drawing, prints, crafts, neon, characters and '
-        'camera views under art, right after retro', () {
+    test('gives every look an outro but the countdown, which counts down to '
+        'the picture and lasts half a second longer', () {
+      for (final look in IntroOutroLook.values) {
+        final countdown = look == IntroOutroLook.countdown;
+        expect(look.hasOutro, !countdown, reason: look.name);
+        expect(
+          look.startingDuration,
+          countdown ? countdownEffectDuration : introOutroEffectDuration,
+          reason: look.name,
+        );
+        expect(
+          EditorEffectType.values.where(
+            (type) =>
+                type.introOutroLook == look &&
+                type.placement == EditorEffectPlacement.ending,
+          ),
+          hasLength(countdown ? 0 : 1),
+          reason: look.name,
+        );
+      }
+    });
+
+    test('lists the paintings, drawing, prints, crafts, neon, characters, '
+        'camera views, the hologram, the emboss and the blueprint under art, '
+        'right after retro', () {
       expect(EditorEffectCategory.values.indexOf(EditorEffectCategory.art), 1);
       expect(EditorEffectCategory.art.types, [
         EditorEffectType.watercolor,
         EditorEffectType.oilPaint,
         EditorEffectType.pencilSketch,
+        EditorEffectType.chalkboard,
         EditorEffectType.comic,
         EditorEffectType.riso,
         EditorEffectType.popArt,
         EditorEffectType.paperCut,
         EditorEffectType.crossStitch,
+        EditorEffectType.knitted,
         EditorEffectType.bricks,
         EditorEffectType.stainedGlass,
         EditorEffectType.neonEdges,
         EditorEffectType.ascii,
+        EditorEffectType.digitalRain,
         EditorEffectType.thermal,
         EditorEffectType.nightVision,
         EditorEffectType.xRay,
+        EditorEffectType.hologram,
+        EditorEffectType.emboss,
+        EditorEffectType.blueprint,
+        EditorEffectType.lineRelief,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2829,6 +2661,100 @@ void main() {
     });
   });
 
+  group('cctvTimestampParams', () {
+    test('writes the stored day the stored way and starts the clock at the '
+        'stored time', () {
+      expect(
+        cctvTimestampParams({
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+          EffectSettingKeys.time: 51785,
+        }),
+        {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+          EditorVideoEffect.stampParam: [0, 2, 10, 1, 2, 10, 2, 0, 2, 6],
+          EffectSettingKeys.time: 51785,
+        },
+      );
+    });
+
+    test('starts the clock at midnight without a stored time', () {
+      final params = cctvTimestampParams({EffectSettingKeys.date: 20260305});
+
+      expect(params[EffectSettingKeys.time], 0);
+      expect(params[EditorVideoEffect.stampParam], hasLength(10));
+    });
+
+    test('leaves out the day and the clock while the timestamp is off', () {
+      final params = cctvTimestampParams({
+        EffectSettingKeys.stamp: false,
+        EffectSettingKeys.date: 20261202,
+        EffectSettingKeys.time: 51785,
+      });
+
+      expect(params[EditorVideoEffect.stampParam], isEmpty);
+      expect(params.containsKey(EffectSettingKeys.time), isFalse);
+    });
+
+    test('is what the security cam is rendered with', () {
+      final map = TransitionTimelineMap.fromClips([
+        DivineVideoClip(
+          id: 'a',
+          video: EditorVideo.file('${Directory.systemTemp.path}/a.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+        ),
+      ]);
+      final cctv = EditorVideoEffect.of(
+        id: 'c',
+        type: EditorEffectType.cctv,
+        intensity: 0.7,
+        settings: {
+          EffectSettingKeys.date: 19981224,
+          EffectSettingKeys.dateFormat:
+              DateStampLayout.monthDayYearSlashes.index,
+          EffectSettingKeys.time: 3600,
+        },
+      ).custom!;
+
+      final rendered = customVideoEffectsOnOutput([cctv], map).single;
+
+      expect(rendered.params[EditorVideoEffect.stampParam], [
+        1, 2, 11, 2, 4, 11, 1, 9, 9, 8, //
+      ]);
+      expect(rendered.params[EffectSettingKeys.time], 3600);
+      expect(rendered.params[EditorVideoEffect.intensityParam], 0.7);
+    });
+  });
+
+  group('cctvTimestampGlyphs', () {
+    test('writes the day, a space and the clock in glyphs of the atlas', () {
+      final glyphs = cctvTimestampGlyphs([0, 2, 10], 86399);
+
+      expect(glyphs, [0, 2, 10, -1, 2, 3, 18, 5, 9, 18, 5, 9]);
+      expect(glyphs.length, lessThanOrEqualTo(cctvTimestampSlots));
+    });
+
+    test('fits the longest day and the clock in the slots the renderers '
+        'draw', () {
+      final day = DateStampLayout.yearMonthDayDashes.glyphs(20261231);
+
+      expect(cctvTimestampGlyphs(day, 0), hasLength(19));
+      expect(cctvTimestampSlots, greaterThanOrEqualTo(19));
+    });
+
+    test('writes the clock alone without a day, and nothing without a '
+        'time', () {
+      expect(cctvTimestampGlyphs(const [], 3661), [0, 1, 18, 0, 1, 18, 0, 1]);
+      expect(cctvTimestampGlyphs(const [0, 2], null), isEmpty);
+    });
+  });
+
   group(EditorEffectPlacement, () {
     test('places the intros at the start and the outros at the end, and '
         'every other effect over the whole video', () {
@@ -2838,6 +2764,16 @@ void main() {
         EditorEffectType.introCinema,
         EditorEffectType.introCurtain,
         EditorEffectType.introFocus,
+        EditorEffectType.introTv,
+        EditorEffectType.introCountdown,
+        EditorEffectType.introGlitch,
+        EditorEffectType.introPixelate,
+        EditorEffectType.introShutter,
+        EditorEffectType.introBlinds,
+        EditorEffectType.introEyes,
+        EditorEffectType.introInk,
+        EditorEffectType.introZipper,
+        EditorEffectType.introBurn,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2845,6 +2781,15 @@ void main() {
         EditorEffectType.outroCinema,
         EditorEffectType.outroCurtain,
         EditorEffectType.outroFocus,
+        EditorEffectType.outroTv,
+        EditorEffectType.outroGlitch,
+        EditorEffectType.outroPixelate,
+        EditorEffectType.outroShutter,
+        EditorEffectType.outroBlinds,
+        EditorEffectType.outroEyes,
+        EditorEffectType.outroInk,
+        EditorEffectType.outroZipper,
+        EditorEffectType.outroBurn,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -2938,6 +2883,25 @@ void main() {
       );
     });
 
+    test('places the countdown over the first second and a half, half a '
+        'second for each number, within a shorter video', () {
+      expect(countdownEffectDuration, const Duration(milliseconds: 1500));
+      expect(
+        defaultVideoEffectWindow(
+          EditorEffectType.introCountdown,
+          timelineEnd: end,
+        ),
+        (startTime: Duration.zero, endTime: countdownEffectDuration),
+      );
+      expect(
+        defaultVideoEffectWindow(
+          EditorEffectType.introCountdown,
+          timelineEnd: const Duration(milliseconds: 1200),
+        ),
+        (startTime: Duration.zero, endTime: const Duration(milliseconds: 1200)),
+      );
+    });
+
     test('places an outro over the last second, open to the end', () {
       expect(
         defaultVideoEffectWindow(EditorEffectType.outroFade, timelineEnd: end),
@@ -3011,6 +2975,281 @@ void main() {
       startTime: start,
       endTime: end,
     );
+
+    group('loopingEffectWindowUs', () {
+      CustomVideoEffect looping(
+        EditorEffectType type, {
+        Duration? end = const Duration(seconds: 4),
+        bool onBeat = false,
+        int fadeInMs = 0,
+        int fadeOutMs = 0,
+      }) => CustomVideoEffect(
+        id: type.customId!,
+        params: {
+          EditorVideoEffect.intensityParam: 0.7,
+          if (onBeat) EditorVideoEffect.onBeatParam: true,
+          if (fadeInMs > 0) EditorVideoEffect.fadeInParam: fadeInMs * 1000,
+          if (fadeOutMs > 0) EditorVideoEffect.fadeOutParam: fadeOutMs * 1000,
+        },
+        startTime: const Duration(seconds: 1),
+        endTime: end,
+      );
+
+      test(
+        'hands the handheld sway, the speed lines, the hologram, the '
+        'film burn, the firelight, the pixel stretch, the rainbow cycle, the '
+        'slow zoom, the 3D tilt and the instant photo how long their window '
+        'lasts, which they repeat, burn through, blend their flicker or drift '
+        'back over, fit whole turns into, zoom over or develop within',
+        () {
+          for (final type in [
+            EditorEffectType.handheldSway,
+            EditorEffectType.speedLines,
+            EditorEffectType.hologram,
+            EditorEffectType.filmBurn,
+            EditorEffectType.firelight,
+            EditorEffectType.pixelStretch,
+            EditorEffectType.rainbowCycle,
+            EditorEffectType.slowZoom,
+            EditorEffectType.tilt3d,
+            EditorEffectType.instantPhoto,
+            EditorEffectType.frost,
+          ]) {
+            expect(
+              customVideoEffectRenderParams(looping(type), plain, const []),
+              {
+                EditorVideoEffect.intensityParam: 0.7,
+                EditorVideoEffect.durationParam: 3000000,
+              },
+              reason: type.name,
+            );
+          }
+        },
+      );
+
+      test('hands the tiny planet how long its window lasts, which its spin '
+          'turns whole times over, and keeps its settings', () {
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 2,
+            EffectSettingKeys.direction: -1,
+          },
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 4),
+        );
+
+        expect(customVideoEffectRenderParams(planet, plain, const []), {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.spin: 2,
+          EffectSettingKeys.direction: -1,
+          EditorVideoEffect.durationParam: 3000000,
+        });
+      });
+
+      test('keeps tiny planet fades and spin duration aligned with exportEnd '
+          'when previewing throughAllClips past the export limit', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+        );
+
+        expect(
+          customVideoEffectRenderParams(planet, long.throughAllClips, const []),
+          customVideoEffectRenderParams(planet, long, const []),
+        );
+      });
+
+      test('keeps fades mapped on throughAllClips when a looping effect starts '
+          'past exportEnd', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+          startTime: Duration(seconds: 7),
+          endTime: Duration(seconds: 10),
+        );
+
+        expect(
+          customVideoEffectRenderParams(
+            planet,
+            long.throughAllClips,
+            const [],
+            toPlayer: slowed,
+          ),
+          {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 2000000,
+            EditorVideoEffect.fadeOutParam: 2000000,
+            EditorVideoEffect.durationParam: 6000000,
+          },
+        );
+      });
+
+      test('ends a window without an end where the video loops, so one '
+          'over the whole video loops without a jump', () {
+        final sway = looping(EditorEffectType.handheldSway, end: null);
+
+        expect(loopingEffectWindowUs(sway, plain), 5000000);
+        expect(
+          customVideoEffectRenderParams(
+            sway,
+            plain,
+            const [],
+          )?[EditorVideoEffect.durationParam],
+          5000000,
+        );
+      });
+
+      test('ends a window without an end where the export stops on a map '
+          'through all clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]).throughAllClips;
+
+        // From 1 s to where the export stops at 6.3 s.
+        expect(
+          loopingEffectWindowUs(
+            looping(EditorEffectType.handheldSway, end: null),
+            long,
+          ),
+          5300000,
+        );
+      });
+
+      test('counts on the player when one maps the timeline', () {
+        expect(
+          customVideoEffectRenderParams(
+            looping(EditorEffectType.speedLines),
+            plain,
+            const [],
+            toPlayer: slowed,
+          )?[EditorVideoEffect.durationParam],
+          6000000,
+        );
+      });
+
+      test('keeps the window of a sway that also fades', () {
+        final params = customVideoEffectRenderParams(
+          looping(EditorEffectType.handheldSway, fadeOutMs: 500),
+          plain,
+          const [],
+        );
+
+        expect(params?[EditorVideoEffect.durationParam], 3000000);
+        expect(params?[EditorVideoEffect.fadeOutParam], 500000);
+      });
+
+      test('ends the window of one that fades where the export stops on a '
+          'map through all clips, so the preview moves and fades as the '
+          'export does', () {
+        final exported = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        for (final type in [
+          EditorEffectType.handheldSway,
+          EditorEffectType.speedLines,
+          EditorEffectType.hologram,
+          EditorEffectType.filmBurn,
+          EditorEffectType.firelight,
+          EditorEffectType.slowZoom,
+        ]) {
+          final effect = looping(
+            type,
+            end: null,
+            fadeInMs: 500,
+            fadeOutMs: 500,
+          );
+          final onExport = customVideoEffectRenderParams(
+            effect,
+            exported,
+            const [],
+          );
+
+          // From 1 s to where the export stops at 6.3 s.
+          expect(
+            onExport?[EditorVideoEffect.durationParam],
+            5300000,
+            reason: type.name,
+          );
+          expect(
+            customVideoEffectRenderParams(
+              effect,
+              exported.throughAllClips,
+              const [],
+            ),
+            onExport,
+            reason: type.name,
+          );
+        }
+      });
+
+      test('caps a faded looping effect at the export cutoff on a map through '
+          'all clips so preview and export agree', () {
+        final exportMap = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        final previewMap = exportMap.throughAllClips;
+        const fadedRainbow = CustomVideoEffect(
+          id: rainbowCycleVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 1.0,
+            EditorVideoEffect.fadeInParam: 100000,
+          },
+          startTime: Duration(seconds: 5),
+        );
+
+        final previewParams = customVideoEffectRenderParams(
+          fadedRainbow,
+          previewMap,
+          const [],
+        );
+        final exportParams = customVideoEffectRenderParams(
+          fadedRainbow,
+          exportMap,
+          const [],
+        );
+
+        expect(previewParams, exportParams);
+        expect(previewParams?[EditorVideoEffect.durationParam], 1300000);
+        expect(previewParams?[EditorVideoEffect.fadeInParam], 100000);
+      });
+
+      test('hands speed lines on the beat their beats instead', () {
+        final params = customVideoEffectRenderParams(
+          looping(EditorEffectType.speedLines, onBeat: true),
+          plain,
+          [ms(1500), ms(2500)],
+        );
+
+        expect(params?[EditorVideoEffect.beatsParam], [500000, 1500000]);
+        expect(params, isNot(contains(EditorVideoEffect.durationParam)));
+      });
+
+      test('leaves the window off the other effects', () {
+        expect(
+          customVideoEffectRenderParams(swirl(), plain, const []),
+          isNot(contains(EditorVideoEffect.durationParam)),
+        );
+      });
+    });
 
     group('renderedEffectFades', () {
       test('is null for an effect that does not fade', () {
@@ -3249,6 +3488,551 @@ void main() {
         );
         expect(split.hasFade, isFalse);
         expect(split.effect?.params, isEmpty);
+      });
+    });
+  });
+
+  group('effects that follow the sound', () {
+    DivineVideoClip clip(String id) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+      duration: const Duration(seconds: 3),
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+    );
+
+    // Two 3 s clips, so 6 s of editor timeline and of exported video.
+    final plain = TransitionTimelineMap.fromClips([clip('a'), clip('b')]);
+
+    // A second of silence, then a bass line to the end: the bass climbs a
+    // sixth a row from 1 s on and is at the top from 1.083 s.
+    final energies = Float32List(6 * audioBandFrameRate * audioBandCount);
+    for (var row = audioBandFrameRate; row < 6 * audioBandFrameRate; row++) {
+      energies[row * audioBandCount] = 1;
+    }
+    final levels = EffectSoundLevels.of(energies);
+
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+    const step = EffectSoundLevels.step;
+
+    EditorVideoEffect swirl({EffectSoundBand? band = EffectSoundBand.bass}) =>
+        EditorVideoEffect.of(
+          id: 'swirl',
+          type: EditorEffectType.swirl,
+          intensity: 0.7,
+          startTime: const Duration(seconds: 1),
+          endTime: const Duration(seconds: 4),
+          soundBand: band,
+        );
+
+    EditorVideoEffect vignette({
+      EffectSoundBand? band = EffectSoundBand.bass,
+    }) => EditorVideoEffect.of(
+      id: 'vignette',
+      type: const EditorEffectType.builtIn(VideoEffectType.vignette),
+      intensity: 0.7,
+      startTime: const Duration(seconds: 1),
+      endTime: const Duration(seconds: 4),
+      soundBand: band,
+    );
+
+    group('soundBand', () {
+      test('stores the part of the sound a custom effect follows', () {
+        expect(swirl().soundBand, EffectSoundBand.bass);
+        expect(
+          swirl().custom?.params[EditorVideoEffect.soundBandParam],
+          EffectSoundBand.bass.param,
+        );
+        expect(swirl(band: null).custom?.params, {
+          EditorVideoEffect.intensityParam: 0.7,
+        });
+      });
+
+      test('stores it among the params of a built-in effect', () {
+        expect(vignette().soundBand, EffectSoundBand.bass);
+        expect(vignette().effect?.params, {
+          EditorVideoEffect.soundBandParam: EffectSoundBand.bass.param
+              .toDouble(),
+        });
+        expect(vignette(band: null).effect?.params, isEmpty);
+      });
+
+      test('gives none to an effect that cannot follow the sound', () {
+        final intro = EditorVideoEffect.of(
+          id: 'intro',
+          type: EditorEffectType.introFade,
+          intensity: 0.5,
+          soundBand: EffectSoundBand.whole,
+        );
+
+        expect(intro.soundBand, isNull);
+        expect(
+          intro.custom?.params,
+          isNot(contains(EditorVideoEffect.soundBandParam)),
+        );
+      });
+
+      test('keeps it when the effect is moved or fades', () {
+        final moved = vignette().retimed(startTime: ms(500), endTime: null);
+        final faded = swirl().withFades(fadeIn: ms(500), fadeOut: ms(500));
+
+        expect(moved.soundBand, EffectSoundBand.bass);
+        expect(faded.soundBand, EffectSoundBand.bass);
+      });
+    });
+
+    group('videoEffectsOnOutput', () {
+      test('gives a built-in effect a strength curve through the levels '
+          'of its part of the sound', () {
+        final onOutput = videoEffectsOnOutput(
+          [vignette()],
+          plain,
+          soundLevels: levels,
+        ).single;
+        final curve = onOutput.strengthCurve!;
+
+        expect(curve.points.first.time, ms(1000));
+        expect(curve.points.last.time, ms(4000));
+        expect(curve.strengthAt(ms(1000)), closeTo(1 / 6, 1e-3));
+        expect(curve.strengthAt(ms(1000) + step * 3), closeTo(4 / 6, 1e-3));
+        expect(curve.strengthAt(ms(3000)), 1);
+        expect(onOutput.params, isEmpty);
+      });
+
+      test('keeps the strength while the sound is not read', () {
+        final onOutput = videoEffectsOnOutput([vignette()], plain).single;
+
+        expect(onOutput.strengthCurve, isNull);
+        expect(onOutput.params, isEmpty);
+      });
+
+      test('leaves an effect that follows no sound as it is', () {
+        expect(
+          videoEffectsOnOutput(
+            [vignette(band: null)],
+            plain,
+            soundLevels: levels,
+          ).single.strengthCurve,
+          isNull,
+        );
+      });
+    });
+
+    group('customVideoEffectRenderParams', () {
+      test('hands a custom effect the levels of its part of the sound over '
+          'its window', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+          soundLevels: levels,
+        )!;
+        final soundLevels =
+            params[EditorVideoEffect.soundLevelsParam]! as List<double>;
+
+        expect(
+          params[EditorVideoEffect.soundLevelStepParam],
+          step.inMicroseconds,
+        );
+        // 3 s of window, a level every step up to and past its end.
+        expect(soundLevels.length, 182);
+        expect(soundLevels[0], closeTo(1 / 6, 1e-3));
+        expect(soundLevels[3], closeTo(4 / 6, 1e-3));
+        expect(soundLevels.last, 1);
+      });
+
+      test('lays the levels out on the player when one maps the timeline', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+          toPlayer: (editorTime) => editorTime * 2,
+          fromPlayer: (playerTime) => playerTime ~/ 2,
+          soundLevels: levels,
+        )!;
+        final soundLevels =
+            params[EditorVideoEffect.soundLevelsParam]! as List<double>;
+
+        // Twice as long on the player, so twice as many steps.
+        expect(soundLevels.length, 362);
+        expect(soundLevels[0], closeTo(1 / 6, 1e-3));
+        expect(soundLevels[6], closeTo(4 / 6, 1e-3));
+      });
+
+      test('keeps the strength while the sound is not read', () {
+        final effect = swirl().custom!;
+
+        expect(
+          customVideoEffectRenderParams(effect, plain, const []),
+          effect.params,
+        );
+      });
+
+      test('reaches every custom effect on the exported video', () {
+        final onOutput = customVideoEffectsOnOutput(
+          [swirl().custom!],
+          plain,
+          soundLevels: levels,
+        ).single;
+
+        expect(
+          onOutput.params[EditorVideoEffect.soundLevelsParam],
+          hasLength(182),
+        );
+      });
+    });
+  });
+
+  group('shape mask', () {
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+    const mask = LayerShapeMask(
+      shape: LayerShapeMaskShape.ellipse,
+      center: Offset(0.25, 0.5),
+      keyframes: [
+        LayerShapeMaskKeyframe(
+          time: Duration(seconds: 1),
+          center: Offset(0.75, 0.5),
+        ),
+      ],
+    );
+
+    final builtIn = const EditorVideoEffect(
+      id: 'pixelate',
+      effect: VideoEffect.pixelate(
+        intensity: 0.5,
+        startTime: Duration(seconds: 1),
+        endTime: Duration(seconds: 4),
+      ),
+    ).withShapeMask(mask);
+    final custom = const EditorVideoEffect.custom(
+      id: 'swirl',
+      custom: CustomVideoEffect(
+        id: swirlVideoEffectId,
+        params: {EditorVideoEffect.intensityParam: 0.7},
+        startTime: Duration(seconds: 1),
+        endTime: Duration(seconds: 4),
+      ),
+    ).withShapeMask(mask);
+
+    test('is kept by a built-in and a custom effect, and read back', () {
+      for (final entry in [builtIn, custom]) {
+        expect(entry.shapeMask, mask);
+        expect(
+          EditorVideoEffect.fromMap(entry.toMap(), fallbackId: 'other'),
+          entry,
+        );
+        expect(entry.withShapeMask(null).shapeMask, isNull);
+      }
+    });
+
+    test('moves along with a moved effect', () {
+      for (final entry in [builtIn, custom]) {
+        final moved = entry.retimed(
+          startTime: const Duration(seconds: 2),
+          endTime: const Duration(seconds: 5),
+        );
+
+        expect(moved.shapeMask, mask);
+      }
+    });
+
+    test('stays on its frames when the start is trimmed', () {
+      for (final entry in [builtIn, custom]) {
+        final trimmed = entry.retimed(
+          startTime: ms(1500),
+          endTime: const Duration(seconds: 4),
+          keepsMaskOnFrames: true,
+        );
+
+        // The keyframe at 2 s on the timeline is half a second from the new
+        // start.
+        expect(trimmed.shapeMask!.keyframes.single.time, ms(500));
+      }
+    });
+
+    test('is kept through fades', () {
+      for (final entry in [builtIn, custom]) {
+        expect(
+          entry.withFades(fadeIn: ms(500), fadeOut: ms(500)).shapeMask,
+          mask,
+        );
+      }
+    });
+
+    test('is kept on the second part of a cut, on its frames', () {
+      final echo = const EditorVideoEffect.custom(
+        id: 'echo',
+        custom: CustomVideoEffect(
+          id: echoVideoEffectId,
+          params: {EditorVideoEffect.intensityParam: 0.5},
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 5),
+        ),
+      ).withShapeMask(mask);
+      const longExposure = EditorVideoEffect.custom(
+        id: 'kept',
+        custom: CustomVideoEffect(
+          id: longExposureVideoEffectId,
+          params: {EditorVideoEffect.intensityParam: 0.5},
+          startTime: Duration(seconds: 2),
+          endTime: Duration(seconds: 3),
+        ),
+      );
+
+      final separated = withoutExclusiveOverlaps(
+        [echo, longExposure],
+        keepId: 'kept',
+        createId: () => 'echo_2',
+      )!;
+
+      final head = separated.firstWhere((e) => e.id == 'echo');
+      final tail = separated.firstWhere((e) => e.id == 'echo_2');
+      expect(head.shapeMask, mask);
+      // Its keyframe at 2 s on the timeline lies a second before the tail.
+      expect(
+        tail.shapeMask!.keyframes.single.time,
+        const Duration(seconds: -1),
+      );
+    });
+
+    group('on the exported video', () {
+      DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            transition: transition,
+          );
+
+      // Two 3 s clips joined by a 400 ms dissolve: 5.6 s of exported video.
+      final compressed = TransitionTimelineMap.fromClips([
+        clip(
+          'a',
+          transition: const ClipTransition(
+            type: ClipTransitionType.dissolve,
+            duration: Duration(milliseconds: 400),
+          ),
+        ),
+        clip('b'),
+      ]);
+      // A keyframe 3 s after a start at 1 s, at 4 s on the editor timeline,
+      // past the dissolve.
+      final late = mask.copyWith(
+        keyframes: [
+          mask.keyframes.single.copyWith(time: const Duration(seconds: 3)),
+        ],
+      );
+
+      test("counts a built-in effect's keyframes on the exported video", () {
+        final onOutput = videoEffectsOnOutput([
+          builtIn.withShapeMask(late),
+        ], compressed).single;
+
+        expect(onOutput.shapeMask!.keyframes.single.time, ms(2600));
+        expect(onOutput.shapeMask!.center, mask.center);
+      });
+
+      test("counts a custom effect's keyframes on the exported video", () {
+        final onOutput = customVideoEffectsOnOutput([
+          custom.withShapeMask(late).custom!,
+        ], compressed).single;
+
+        expect(onOutput.shapeMask!.keyframes.single.time, ms(2600));
+      });
+
+      test('leaves an effect without a mask without one', () {
+        expect(
+          videoEffectsOnOutput([
+            builtIn.withShapeMask(null),
+          ], compressed).single.shapeMask,
+          isNull,
+        );
+      });
+    });
+  });
+
+  group('centre that follows an object', () {
+    DivineVideoClip clip(String id) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+      duration: const Duration(seconds: 3),
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+    );
+
+    // Two 3 s clips, so 6 s of editor timeline and of exported video.
+    final plain = TransitionTimelineMap.fromClips([clip('a'), clip('b')]);
+
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+    const step = EffectCenterPath.step;
+
+    // From the top left to the right over the effect's first second.
+    final path = EffectCenterPath(const [
+      (time: Duration.zero, center: Offset(0.2, 0.2)),
+      (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+    ]);
+
+    EditorVideoEffect swirl() => EditorVideoEffect.of(
+      id: 'swirl',
+      type: EditorEffectType.swirl,
+      intensity: 0.7,
+      startTime: const Duration(seconds: 1),
+      endTime: const Duration(seconds: 4),
+    ).withCenterPath(path);
+
+    group('canFollowObject', () {
+      test('is offered by each effect with a centre to move', () {
+        expect(
+          EditorEffectType.values.where((type) => type.canFollowObject),
+          unorderedEquals([
+            EditorEffectType.fisheye,
+            EditorEffectType.pinch,
+            EditorEffectType.swirl,
+            EditorEffectType.ripple,
+            EditorEffectType.shatteredGlass,
+            EditorEffectType.brokenScreen,
+            EditorEffectType.blackHole,
+            EditorEffectType.robotVision,
+            EditorEffectType.zoomBlur,
+            EditorEffectType.spinBlur,
+            EditorEffectType.speedLines,
+            EditorEffectType.shockwave,
+            EditorEffectType.subwoofer,
+            EditorEffectType.slowZoom,
+            EditorEffectType.plasma,
+            EditorEffectType.energyWave,
+            EditorEffectType.smokeBurst,
+          ]),
+        );
+      });
+    });
+
+    group('withCenterPath', () {
+      test('is kept and read back', () {
+        final effect = swirl();
+
+        expect(effect.centerPath, path);
+        expect(
+          EditorVideoEffect.fromMap(effect.toMap(), fallbackId: 'other'),
+          effect,
+        );
+        expect(effect.withCenterPath(null).centerPath, isNull);
+        expect(
+          effect.withCenterPath(null).custom?.params,
+          isNot(contains(EditorVideoEffect.centerPathParam)),
+        );
+      });
+
+      test('is not kept by an effect without a centre to move', () {
+        final rainbow = EditorVideoEffect.of(
+          id: 'rainbow',
+          type: EditorEffectType.rainbowCycle,
+          intensity: 0.7,
+        ).withCenterPath(path);
+
+        expect(rainbow.centerPath, isNull);
+        expect(
+          rainbow.custom?.params,
+          isNot(contains(EditorVideoEffect.centerPathParam)),
+        );
+      });
+    });
+
+    group('centerAt', () {
+      test('follows the path while there is one', () {
+        final center = swirl().centerAt(ms(500));
+
+        expect(center.dx, closeTo(0.5, 1e-9));
+        expect(center.dy, closeTo(0.4, 1e-9));
+      });
+
+      test('sits where its settings put it without one', () {
+        final still = swirl()
+            .withCenterPath(null)
+            .withCenter(const Offset(0.3, 0.7));
+
+        expect(still.centerAt(ms(500)), const Offset(0.3, 0.7));
+      });
+    });
+
+    group('retimed', () {
+      test('moves the path along with a moved effect', () {
+        final moved = swirl().retimed(
+          startTime: const Duration(seconds: 2),
+          endTime: const Duration(seconds: 5),
+        );
+
+        expect(moved.centerPath, path);
+      });
+
+      test('keeps the path on its frames when the start is trimmed', () {
+        final trimmed = swirl().retimed(
+          startTime: ms(1500),
+          endTime: const Duration(seconds: 4),
+          keepsMaskOnFrames: true,
+        );
+
+        // The place at 2 s on the timeline is half a second from the new
+        // start.
+        expect(trimmed.centerPath?.points.last.time, ms(500));
+        expect(trimmed.centerAt(Duration.zero), path.at(ms(500)));
+      });
+    });
+
+    group('customVideoEffectRenderParams', () {
+      test('hands the renderer where the centre is over its window instead '
+          'of the path', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+        )!;
+        final centers =
+            params[EditorVideoEffect.renderedCenterPathParam]! as List<double>;
+
+        expect(params, isNot(contains(EditorVideoEffect.centerPathParam)));
+        expect(
+          params[EditorVideoEffect.centerPathStepParam],
+          step.inMicroseconds,
+        );
+        // 3 s of window, a place every step up to and past its end.
+        expect(centers, hasLength(2 * 182));
+        expect(centers.take(2), [0.2, 0.2]);
+        expect(centers[2 * 30], closeTo(0.5, 1e-3));
+        expect(centers[2 * 30 + 1], closeTo(0.4, 1e-3));
+        expect(centers.skip(centers.length - 2), [0.8, 0.6]);
+      });
+
+      test('lays the places out on the player when one maps the timeline', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+          toPlayer: (editorTime) => editorTime * 2,
+          fromPlayer: (playerTime) => playerTime ~/ 2,
+        )!;
+        final centers =
+            params[EditorVideoEffect.renderedCenterPathParam]! as List<double>;
+
+        // Twice as long on the player, so twice as many steps.
+        expect(centers, hasLength(2 * 362));
+        expect(centers[2 * 60], closeTo(0.5, 1e-3));
+        expect(centers[2 * 60 + 1], closeTo(0.4, 1e-3));
+      });
+
+      test('leaves an effect whose centre stays put as it is', () {
+        final still = swirl().withCenterPath(null).custom!;
+
+        expect(
+          customVideoEffectRenderParams(still, plain, const []),
+          still.params,
+        );
       });
     });
   });

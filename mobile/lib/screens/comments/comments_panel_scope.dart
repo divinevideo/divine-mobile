@@ -66,6 +66,7 @@ class CommentsPanelScope extends InheritedWidget {
     required this.cubit,
     required super.child,
     this.canOpen = true,
+    this.slide = kAlwaysDismissedAnimation,
     super.key,
   });
 
@@ -76,6 +77,16 @@ class CommentsPanelScope extends InheritedWidget {
   /// narrow for it: comments then open in the sheet, and a panel already
   /// open waits, hidden, until the window is wide again.
   final bool canOpen;
+
+  /// How far the panel has slid in beside the feed: 0 while it is closed or
+  /// hidden, 1 once it is fully open.
+  final Animation<double> slide;
+
+  /// The [slide] of the panel beside the feed above [context]; always 0
+  /// without one.
+  static Animation<double> slideOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CommentsPanelScope>()?.slide ??
+      kAlwaysDismissedAnimation;
 
   /// The cubit of the panel beside the feed above [context], or null when
   /// comments open in the sheet.
@@ -99,5 +110,36 @@ class CommentsPanelScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(CommentsPanelScope oldWidget) =>
-      cubit != oldWidget.cubit || canOpen != oldWidget.canOpen;
+      cubit != oldWidget.cubit ||
+      canOpen != oldWidget.canOpen ||
+      slide != oldWidget.slide;
+}
+
+/// Folds [child], a comment field of the feed's own, away while the comments
+/// panel beside the feed is open: the panel has a field too.
+///
+/// Keeps [child]'s state meanwhile, so a typed draft is still there once the
+/// panel closes.
+class HiddenBesideCommentsPanel extends StatelessWidget {
+  const HiddenBesideCommentsPanel({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final slide = CommentsPanelScope.slideOf(context);
+    return AnimatedBuilder(
+      animation: slide,
+      builder: (context, child) => Visibility(
+        visible: !slide.isCompleted,
+        maintainState: true,
+        child: child!,
+      ),
+      child: SizeTransition(
+        sizeFactor: ReverseAnimation(slide),
+        alignment: Alignment.topCenter,
+        child: child,
+      ),
+    );
+  }
 }

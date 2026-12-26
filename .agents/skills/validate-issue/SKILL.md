@@ -237,5 +237,5 @@ Deliver the way the repo asks; this skill does not restate those rules:
 | "I can find that out, so I won't ask" | Find it out, then ask the user to confirm what you found. |
 | "The issue is clear" · "Auto Mode says to minimize interruptions" · "every recommendation was taken, so I'm done" | The ledger decides: under 10 answered, Gate A is closed, and this skill's 10-20 rule wins over Auto Mode. |
 | "Probably unrelated" about an error in the run | Unproven. It is an adjacent finding until traced. |
-| "I'll hand the device run to a subagent" | Delegates run host-only commands, never device or local-stack work (`flutter-lens.md` §0). Run it yourself. |
+| "I'll hand the device run to a subagent" | Delegates stay on the host, except for an `integration_test/` suite that `mobile/scripts/agent_sim_test.sh` accepts (`flutter-lens.md` §0). Run the rest yourself. |
 | "The app threw, so the bug reproduced" | Run `taint` first. A probe that wrote mid-frame makes errors no user can reach; #10439 was filed from one. |

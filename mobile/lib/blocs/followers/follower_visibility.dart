@@ -8,9 +8,9 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 /// Computes the locally visible follower count from an authoritative count and
 /// the known hidden followers.
 ///
-/// The server aggregate is not yet block-aware, so accounts the profile owner
-/// blocked or follow-severed are subtracted here until that calculation
-/// becomes canonical upstream (divinevideo/divine-funnelcake#1166).
+/// The server aggregate is not yet block-aware, so every row the caller hid
+/// for the viewer is subtracted here until that calculation becomes canonical
+/// upstream (divinevideo/divine-funnelcake#1166).
 ///
 /// The subtraction is deliberately *not* floored at [visiblePubkeyCount].
 /// That count traces back to the relay-merged union in `_fetchOrderedFollowers`
@@ -39,18 +39,19 @@ List<String> filterMyFollowerPubkeys({
   required ContentBlocklistRepository blocklistRepository,
 }) => pubkeys
     .where(
-      (pubkey) =>
-          !blocklistRepository.isBlocked(pubkey) &&
-          !blocklistRepository.isFollowSevered(pubkey),
+      (pubkey) => !blocklistRepository.isBlocked(pubkey),
     )
     .toList();
 
 /// Filters followers hidden from another user's follower list.
+///
+/// [currentUserPubkey] is `null` when nobody is signed in, and then hides no
+/// one as the viewer.
 List<String> filterOtherFollowerPubkeys({
   required List<String> pubkeys,
   required ContentBlocklistRepository blocklistRepository,
   required bool isFollowingTarget,
-  required String currentUserPubkey,
+  required String? currentUserPubkey,
 }) => pubkeys
     .where(
       (pubkey) =>
@@ -58,3 +59,22 @@ List<String> filterOtherFollowerPubkeys({
           !(!isFollowingTarget && pubkey == currentUserPubkey),
     )
     .toList();
+
+/// The people among [followers] whom the viewer follows too, for "Followed
+/// by …" on a creator.
+///
+/// Keeps the order of [followingPubkeys], the viewer's own list, so the same
+/// people are named however the followers happened to load. Never includes
+/// [currentUserPubkey]: the viewer does not need telling that they follow the
+/// creator.
+List<String> followersYouFollow({
+  required List<String> followers,
+  required List<String> followingPubkeys,
+  required String? currentUserPubkey,
+}) {
+  final follow = followers.toSet();
+  return [
+    for (final pubkey in followingPubkeys)
+      if (follow.contains(pubkey) && pubkey != currentUserPubkey) pubkey,
+  ];
+}

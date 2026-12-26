@@ -20,7 +20,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/widgets/rounded_grid_viewport.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 /// Every member of a people list, best-ranked first.
@@ -281,12 +281,7 @@ class _RosterScaffold extends StatelessWidget {
         onBackPressed: context.safePop,
         actions: actions,
       ),
-      body: RoundedGridViewport(
-        child: ColoredBox(
-          color: context.vineColors.surfaceContainerHigh,
-          child: SizedBox.expand(child: body),
-        ),
-      ),
+      body: RoundedContentPanel(child: body),
     );
   }
 }

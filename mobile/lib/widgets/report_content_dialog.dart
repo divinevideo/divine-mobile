@@ -73,7 +73,7 @@ class ReportContentDialog extends ConsumerWidget {
     this.userPubkey,
     this.moderationKindLabel = 'Content Report',
     this.moderationEventLabel = 'Event',
-    this.reasons = ContentFilterReason.values,
+    List<ContentFilterReason>? reasons,
     this.additionalContext,
     this.addressableCoordinate,
     this.subject = ReportedSubject.content,
@@ -82,7 +82,11 @@ class ReportContentDialog extends ConsumerWidget {
     this.messageExcerpt,
     this.draggableController,
     this.scrollController,
-  }) {
+  }) : reasons =
+           reasons ??
+           (userPubkey != null
+               ? ContentFilterReason.values
+               : contentReportReasons) {
     final hasVideo = video != null;
     final hasContent = eventId != null && authorPubkey != null;
     final hasUser = userPubkey != null;
@@ -120,8 +124,9 @@ class ReportContentDialog extends ConsumerWidget {
   /// "Event", "Message ID"). Internal-only — not user-visible.
   final String moderationEventLabel;
 
-  /// The reasons offered, in display order. Every reason by default; a list
-  /// offers [listReportReasons] and a badge offers [badgeReportReasons].
+  /// The reasons offered, in display order. By default an account report
+  /// offers every reason and any other report offers [contentReportReasons];
+  /// a list offers [listReportReasons] and a badge [badgeReportReasons].
   final List<ContentFilterReason> reasons;
 
   /// Extra text for the report, such as a reported list's title.
@@ -218,7 +223,7 @@ class ReportContentDialog extends ConsumerWidget {
 
   /// Shows the bottom sheet for reporting a comment.
   ///
-  /// The same form, reasons, and note rules as every other report; only the
+  /// The same form, reasons, and note rules as a video report; only the
   /// heading and the moderation-DM labels name a comment.
   static Future<void> showForComment(
     BuildContext context, {
@@ -670,7 +675,7 @@ class _ReportContentViewState extends State<_ReportContentView> {
         ),
         // A failed submit's error rides the footer rather than the end of the
         // scroll content: with the submit action pinned, the user can submit
-        // from any scroll offset, and an error appended below eleven reason
+        // from any scroll offset, and an error appended below the reason
         // cards lands off-screen — the tap would look like it did nothing.
         // Other's missing note is the exception: its error sits in the note
         // box, which is scrolled into view instead (see

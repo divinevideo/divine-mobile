@@ -88,11 +88,11 @@ class _VideoMetadataEditBottomBarState
   }
 
   Future<void> _updateVideo() async {
-    if (_isBusy) return;
+    final editorState = ref.read(videoEditorProvider);
+    if (_isBusy || editorState.metadataLimitReached) return;
     setState(() => _isUpdating = true);
 
     try {
-      final editorState = ref.read(videoEditorProvider);
       final service = ref.read(videoMetadataUpdateServiceProvider);
       final result = await service.updateVideo(
         originalVideo: widget.video,
@@ -253,6 +253,9 @@ class _VideoMetadataEditBottomBarState
 
   @override
   Widget build(BuildContext context) {
+    final metadataLimitReached = ref.watch(
+      videoEditorProvider.select((s) => s.metadataLimitReached),
+    );
     final textScaler = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: 1.15);
@@ -279,7 +282,7 @@ class _VideoMetadataEditBottomBarState
                 Expanded(
                   child: _UpdateButton(
                     onTap: _updateVideo,
-                    isBusy: _isBusy,
+                    isDisabled: _isBusy || metadataLimitReached,
                     isUpdating: _isUpdating,
                   ),
                 ),
@@ -344,12 +347,12 @@ class _DeleteButton extends StatelessWidget {
 class _UpdateButton extends StatelessWidget {
   const _UpdateButton({
     required this.onTap,
-    required this.isBusy,
+    required this.isDisabled,
     required this.isUpdating,
   });
 
   final VoidCallback onTap;
-  final bool isBusy;
+  final bool isDisabled;
   final bool isUpdating;
 
   @override
@@ -357,7 +360,7 @@ class _UpdateButton extends StatelessWidget {
     return Semantics(
       identifier: 'update_button',
       child: DivineButton(
-        onPressed: isBusy ? null : onTap,
+        onPressed: isDisabled ? null : onTap,
         expanded: true,
         label: context.l10n.shareMenuUpdate,
         isLoading: isUpdating,

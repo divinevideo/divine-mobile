@@ -152,6 +152,8 @@ class _ControlledVideoSend extends Fake implements DmVideoSendService {
     List<List<String>> extraTags = const [],
     int? createdAt,
     void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
     void Function(DmVideoSendPhase)? onPhase,
     DmVideoSendCancellation? cancellation,
   }) {
@@ -1105,15 +1107,35 @@ void main() {
       (tester) async {
         await pumpHost(tester);
         final original = currentAuthService.committedAccountActivationReceipt!;
+        Future<String>? outgoingRefreshAdmission;
+        var admitted = false;
         await driveSwap(
           swapAccount(
             deviceScope: deviceScope,
             controller: controller,
             currentAuthService: currentAuthService,
             account: account,
-            signIn: (_, _) async => throw _FakeSignInException(),
+            signIn: (_, _) async {
+              outgoingRefreshAdmission = SecureKeycastStorage()
+                  .runRefreshCredentialTransaction(
+                    leavingHex,
+                    () async {
+                      admitted = true;
+                      return 'resumed';
+                    },
+                  );
+              await SecureKeycastStorage.withCredentialTransaction(
+                () async {},
+              );
+              expectSync(admitted, isFalse);
+              throw _FakeSignInException();
+            },
           ),
           expected: throwsA(isA<_FakeSignInException>()),
+        );
+        expect(
+          await tester.runAsync(() => outgoingRefreshAdmission!),
+          'resumed',
         );
         final restored = currentAuthService.committedAccountActivationReceipt!;
         expect(original.isCurrent, isFalse);
@@ -1593,12 +1615,12 @@ void main() {
         initial.read(videoDmOutboxProvider);
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/one.mp4'),
         );
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/two.mp4'),
         );
         await tester.pump();
@@ -1659,7 +1681,7 @@ void main() {
         });
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/one.mp4'),
         );
         await tester.pump();
@@ -1746,12 +1768,12 @@ void main() {
         expect(restored, isNot(same(original)));
         original.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/old.mp4'),
         );
         restored.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/new.mp4'),
         );
         await tester.pump();

@@ -175,7 +175,7 @@ class _VideoMetadataEditStackContentState
           VideoMetadataFormFields(
             enableExpiration: false,
             enableSchedule: false,
-            enableCaptionMentionAutocomplete: false,
+            enableSeries: false,
           ),
         ],
         bottomBar: VideoMetadataEditBottomBar(

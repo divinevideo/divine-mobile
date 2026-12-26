@@ -1,6 +1,7 @@
 // ABOUTME: The groups the video editor's filter picker lists its colour
 // ABOUTME: filters under, and the filters of each, in picker order.
 
+import 'package:meta/meta.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 /// A group of colour filters the filter picker lists together, by the look
@@ -26,6 +27,65 @@ enum EditorFilterCategory {
 
   /// One strong colour over the whole picture.
   tints;
+
+  /// Every filter the picker offers, category after category, in picker
+  /// order.
+  static List<FilterModel> get allFilters => [
+    for (final category in values) ...category.filters,
+  ];
+
+  /// Every filter, the ones people reach for most first, then the rest in
+  /// picker order. The camera's filter strip lists them in this order, and a
+  /// swipe across the viewfinder steps through it.
+  static List<FilterModel> get byPopularity {
+    final all = allFilters;
+    final byName = {for (final filter in all) filter.name: filter};
+    return [
+      for (final name in mostUsedFilterNames) ?byName[name],
+      for (final filter in all)
+        if (!mostUsedFilterNames.contains(filter.name)) filter,
+    ];
+  }
+
+  /// The filters people reach for most, most used first: the long-standing
+  /// favourites of photo apps, with the looks video makers pick most mixed
+  /// in, so the first few already span warm, cool, vivid and black and
+  /// white.
+  @visibleForTesting
+  static const mostUsedFilterNames = [
+    'Clarendon',
+    'Juno',
+    'Gingham',
+    'Valencia',
+    'Cinematic',
+    'Moon',
+    'Vivid',
+    'Ludwig',
+    'Lark',
+    'Mayfair',
+    'Sierra',
+    'Reyes',
+    'Hudson',
+    'Noir',
+    'Faded',
+    'Amaro',
+    'Rise',
+    'X-Pro II',
+    'Lo-Fi',
+    'Aden',
+    'Perpetua',
+    'Inkwell',
+    'Nashville',
+    'Crema',
+    'Slumber',
+    'Willow',
+    'Hefe',
+    'Dramatic',
+    'Glow',
+    'Dreamy',
+    'Earlybird',
+    '1977',
+  ];
 
   /// The filters listed under this category, in picker order.
   ///
@@ -213,10 +273,7 @@ final _vivid = FilterModel.fromSteps(
 
 final _muted = FilterModel.fromSteps(
   name: 'Muted',
-  steps: [
-    ColorFilterStep.saturation(-0.3),
-    ColorFilterStep.brightness(0.05),
-  ],
+  steps: [ColorFilterStep.saturation(-0.3), ColorFilterStep.brightness(0.05)],
 );
 
 final _ruby = FilterModel.fromSteps(
@@ -261,34 +318,22 @@ final _arctic = FilterModel.fromSteps(
 
 final _soft = FilterModel.fromSteps(
   name: 'Soft',
-  steps: [
-    ColorFilterStep.contrast(-0.08),
-    ColorFilterStep.brightness(0.04),
-  ],
+  steps: [ColorFilterStep.contrast(-0.08), ColorFilterStep.brightness(0.04)],
 );
 
 final _crisp = FilterModel.fromSteps(
   name: 'Crisp',
-  steps: [
-    ColorFilterStep.contrast(0.1),
-    ColorFilterStep.saturation(0.05),
-  ],
+  steps: [ColorFilterStep.contrast(0.1), ColorFilterStep.saturation(0.05)],
 );
 
 final _fresh = FilterModel.fromSteps(
   name: 'Fresh',
-  steps: [
-    ColorFilterStep.brightness(0.06),
-    ColorFilterStep.saturation(0.08),
-  ],
+  steps: [ColorFilterStep.brightness(0.06), ColorFilterStep.saturation(0.08)],
 );
 
 final _daylight = FilterModel.fromSteps(
   name: 'Daylight',
-  steps: [
-    ColorFilterStep.exposure(0.15),
-    ColorFilterStep.temperature(0.03),
-  ],
+  steps: [ColorFilterStep.exposure(0.15), ColorFilterStep.temperature(0.03)],
 );
 
 final _pop = FilterModel.fromSteps(
@@ -338,10 +383,7 @@ final _frost = FilterModel.fromSteps(
 
 final _glacier = FilterModel.fromSteps(
   name: 'Glacier',
-  steps: [
-    ColorFilterStep.temperature(-0.2),
-    ColorFilterStep.contrast(0.08),
-  ],
+  steps: [ColorFilterStep.temperature(-0.2), ColorFilterStep.contrast(0.08)],
 );
 
 final _lagoon = FilterModel.fromSteps(

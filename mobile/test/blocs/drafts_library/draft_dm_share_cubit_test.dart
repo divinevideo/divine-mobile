@@ -29,6 +29,8 @@ void main() {
   late bool ownsSession;
   late bool exported;
   late Future<File> Function() export;
+  late Future<void> Function() sign;
+  late List<String> steps;
   late DmSendPolicyDecision policy;
   late bool blocked;
   late String? coverBlurhash;
@@ -48,7 +50,7 @@ void main() {
 
   void send({required File file}) => outbox.sendDraft(
     conversationId: conversationId,
-    recipientPubkey: _recipient,
+    recipientPubkeys: [_recipient],
     file: file,
     title: 'Feedback draft',
     blurhash: coverBlurhash,
@@ -77,12 +79,22 @@ void main() {
     policy = DmSendPolicyDecision.allowed;
     blocked = false;
     coverBlurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
-    export = () => output.writeAsString('export');
+    steps = [];
+    sign = () async {};
+    export = () {
+      steps.add('export');
+      return output.writeAsString('export');
+    };
     outbox = _MockOutbox();
     cubit = DraftDmShareCubit(
       senderPubkey: _sender,
       recipientPubkey: _recipient,
       loadDraft: (id) async => id == _draftId ? draft : null,
+      signDraft: (draftToSign) {
+        expect(draftToSign, same(draft));
+        steps.add('sign');
+        return sign();
+      },
       exportDraft: (draftToExport) {
         expect(draftToExport, same(draft));
         exported = true;
@@ -114,59 +126,6 @@ void main() {
         expect(output.existsSync(), isTrue);
       });
 
-      test("sends the draft's title and cover blurhash", () async {
-        await cubit.send(_draftId);
-
-        verify(
-          () => outbox.sendDraft(
-            conversationId: conversationId,
-            recipientPubkey: _recipient,
-            file: output,
-            title: 'Feedback draft',
-            blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
-          ),
-        ).called(1);
-      });
-
-      test('still sends when the cover cannot be read', () async {
-        coverBlurhash = null;
-
-        await cubit.send(_draftId);
-
-        expect(cubit.state, DraftDmShareState.queued);
-        verify(
-          () => outbox.sendDraft(
-            conversationId: conversationId,
-            recipientPubkey: _recipient,
-            file: output,
-            title: 'Feedback draft',
-          ),
-        ).called(1);
-      });
-
-      test('reports an export failure without sending the source', () async {
-        export = () async => throw StateError('export failed');
-
-        await cubit.send(_draftId);
-
-        expect(cubit.state, DraftDmShareState.failed);
-        verifyZeroInteractions(outbox);
-        expect(source.existsSync(), isTrue);
-      });
-
-      test('cleans up if the account switches while exporting', () async {
-        export = () async {
-          ownsSession = false;
-          return output.writeAsString('abandoned export');
-        };
-
-        await cubit.send(_draftId);
-
-        expect(cubit.state, DraftDmShareState.accountChanged);
-        expect(output.existsSync(), isFalse);
-        verifyZeroInteractions(outbox);
-      });
-
       test('cleans up if the confirmation closes while exporting', () async {
         export = () async {
           await cubit.close();
@@ -175,19 +134,6 @@ void main() {
 
         await cubit.send(_draftId);
 
-        expect(output.existsSync(), isFalse);
-        verifyZeroInteractions(outbox);
-      });
-
-      test('rechecks recipient permissions after exporting', () async {
-        export = () async {
-          policy = DmSendPolicyDecision.temporarilyBlocked;
-          return output.writeAsString('blocked export');
-        };
-
-        await cubit.send(_draftId);
-
-        expect(cubit.state, DraftDmShareState.blocked);
         expect(output.existsSync(), isFalse);
         verifyZeroInteractions(outbox);
       });

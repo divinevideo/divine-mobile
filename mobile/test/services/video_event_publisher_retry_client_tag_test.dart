@@ -135,7 +135,8 @@ void main() {
             kind,
             tags,
             invocation.namedArguments[#content] as String,
-            createdAt: 1700000100,
+            createdAt:
+                invocation.namedArguments[#createdAt] as int? ?? 1700000100,
           )..sig = 'fresh-signature';
         });
       });
@@ -175,6 +176,57 @@ void main() {
         fallbackUrl: 'https://cdn.example.com/video.mp4',
         nostrEventId: cached.id,
       );
+
+      for (final currentWarning in ['sensitive', 'violence']) {
+        test('recap retry applies the $currentWarning warning', () async {
+          await Nip89ClientTag.setEnabled(enabled: false);
+          final cached = Event(
+            ownerPubkey,
+            34235,
+            const [
+              ['d', stableId],
+              ['title', 'Plants'],
+              ['t', 'yearinreview'],
+              ['content-warning', 'sensitive'],
+              ['L', 'content-warning'],
+              ['l', 'sensitive', 'content-warning'],
+            ],
+            'Plants',
+            createdAt:
+                DateTime.now().millisecondsSinceEpoch ~/
+                    Duration.millisecondsPerSecond +
+                1,
+          )..sig = 'cached-signature';
+          when(
+            () => personalEventCache.getEventById(cached.id),
+          ).thenReturn(cached);
+
+          expect(
+            await publisher.publishDirectUpload(
+              retriedUpload(cached).copyWith(hashtags: const ['yearinreview']),
+              allowVideoReuse: false,
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+              contentWarning: currentWarning,
+            ),
+            isTrue,
+          );
+
+          final sent = broadcast.single;
+          expect(sent.dTagValue, stableId);
+          expect(
+            sent.tags,
+            contains(equals(['l', currentWarning, 'content-warning'])),
+          );
+          if (currentWarning == 'sensitive') {
+            expect(signatures, 0);
+            expect(sent.id, cached.id);
+          } else {
+            expect(signatures, 1);
+            expect(sent.id, isNot(cached.id));
+            expect(sent.createdAt, greaterThan(cached.createdAt));
+          }
+        });
+      }
 
       test(
         'attribution switched on since the first attempt: signs afresh and '

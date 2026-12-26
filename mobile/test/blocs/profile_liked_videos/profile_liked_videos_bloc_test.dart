@@ -1123,12 +1123,13 @@ void main() {
               cacheResults: true,
             ),
           ).called(1);
+          // The second batch doubles, which takes every remaining ID.
           verify(
             () => mockVideosRepository.getVideosByIds(
               any(
                 that: equals(
                   List.generate(
-                    ProfileTabPagination.pageSize,
+                    ProfileTabPagination.pageSize + 4,
                     (index) =>
                         'event${index + ProfileTabPagination.pageSize + 1}',
                   ),
@@ -1138,6 +1139,70 @@ void main() {
           ).called(1);
         },
       );
+
+      group('with likes that resolve to no video', () {
+        const page = ProfileTabPagination.pageSize;
+        const remainder = 10;
+        final likedIds = List.generate(
+          page * 23 + remainder,
+          (index) => 'event${index + 1}',
+        );
+        late List<int> batchSizes;
+
+        setUp(() {
+          batchSizes = [];
+          when(() => mockLikesRepository.syncUserReactions()).thenAnswer(
+            (_) async => LikesSyncResult(
+              orderedEventIds: likedIds,
+              eventIdToReactionId: const {},
+            ),
+          );
+          when(
+            () => mockVideosRepository.getVideosByIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+            ),
+          ).thenAnswer((invocation) async {
+            final ids = invocation.positionalArguments[0] as List<String>;
+            batchSizes.add(ids.length);
+            return <VideoEvent>[];
+          });
+        });
+
+        blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+          'looks them up in doubling batches capped at eight pages',
+          build: createBloc,
+          act: (bloc) => bloc.add(const ProfileLikedVideosSyncRequested()),
+          wait: const Duration(milliseconds: 50),
+          expect: () => [
+            isA<ProfileLikedVideosState>()
+                .having(
+                  (s) => s.status,
+                  'status',
+                  ProfileLikedVideosStatus.success,
+                )
+                .having((s) => s.videos, 'videos', isEmpty)
+                .having(
+                  (s) => s.nextPageOffset,
+                  'nextPageOffset',
+                  likedIds.length,
+                )
+                .having((s) => s.hasMoreContent, 'hasMoreContent', false),
+          ],
+          verify: (_) {
+            // Doubling from one page reaches the eight-page cap on the fourth
+            // batch; the fifth stays at the cap and the sixth takes the rest.
+            expect(batchSizes, [
+              page,
+              page * 2,
+              page * 4,
+              page * 8,
+              page * 8,
+              remainder,
+            ]);
+          },
+        );
+      });
     });
 
     group('ProfileLikedVideosSubscriptionRequested', () {
@@ -1373,6 +1438,162 @@ void main() {
         when(() => mockLikesRepository.fetchUserLikes(any()))
             .thenAnswer((_) async => <String>[]);
       });
+
+      blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+        'continues after removal of the last visible video during pagination',
+        build: () => createBloc(targetUserPubkey: otherUserPubkey),
+        seed: () => ProfileLikedVideosState(
+          status: ProfileLikedVideosStatus.success,
+          likedEventIds: const ['a', 'b'],
+          videos: [createTestVideo('a')],
+          nextPageOffset: 1,
+        ),
+        act: (bloc) async {
+          final pending = Completer<List<VideoEvent>>();
+          when(() => mockVideosRepository.getVideosForList(['b']))
+              .thenAnswer((_) => pending.future);
+          bloc.add(const ProfileLikedVideosLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => s.isLoadingMore);
+          bloc.add(const ProfileLikedVideosVideoRemoved('a'));
+          await bloc.stream.firstWhere((s) => s.videos.isEmpty);
+          pending.complete([createTestVideo('b')]);
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((v) => v.id), ['b']);
+          expect(bloc.state.nextPageOffset, 1);
+          expect(bloc.state.hasMoreContent, isFalse);
+        },
+      );
+
+      for (final failed in [false, true]) {
+        blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+          'continues a superseded page from the refreshed offset (error = $failed)',
+          build: () => createBloc(targetUserPubkey: otherUserPubkey),
+          seed: () => ProfileLikedVideosState(
+            status: ProfileLikedVideosStatus.success,
+            likedEventIds: const ['first', 'old'],
+            videos: [createTestVideo('first')],
+            nextPageOffset: 1,
+          ),
+          act: (bloc) async {
+            final pending = Completer<List<VideoEvent>>();
+            final refreshedIds = [
+              'first',
+              for (var i = 1; i < ProfileTabPagination.pageSize; i++) 'new-$i',
+              'last',
+            ];
+            when(() => mockLikesRepository.fetchUserLikes(otherUserPubkey))
+                .thenAnswer((_) async => refreshedIds);
+            when(() => mockVideosRepository.getVideosForList(any()))
+                .thenAnswer((call) async {
+                  final ids = call.positionalArguments.first as List<String>;
+                  if (ids.contains('old')) return pending.future;
+                  return [
+                    createTestVideo(
+                      ids.contains(refreshedIds.last) ? 'last' : 'new-1',
+                    ),
+                  ];
+                });
+            bloc.add(const ProfileLikedVideosLoadMoreRequested());
+            await bloc.stream.firstWhere((s) => s.isLoadingMore);
+            final sync = Completer<void>();
+            bloc.add(ProfileLikedVideosSyncRequested(completer: sync));
+            await sync.future;
+            expect(bloc.state.hasMoreContent, isTrue);
+            expect(bloc.state.nextPageOffset, ProfileTabPagination.pageSize);
+            if (failed) {
+              pending.completeError(StateError('superseded'));
+            } else {
+              pending.complete([createTestVideo('old')]);
+            }
+            await pumpEventQueue();
+          },
+          verify: (bloc) {
+            expect(bloc.state.videos.map((v) => v.id), [
+              'first',
+              'new-1',
+              'last',
+            ]);
+            expect(bloc.state.hasMoreContent, isFalse);
+            expect(bloc.state.isLoadingMore, isFalse);
+          },
+        );
+      }
+
+      for (final event in const [
+        ProfileLikedVideosLoadMoreRequested(),
+        ProfileLikedVideosBlocklistChanged(),
+      ]) {
+        blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+          'discards late ${event.runtimeType} after a public refresh removes all activity',
+          build: () => createBloc(targetUserPubkey: otherUserPubkey),
+          seed: () => ProfileLikedVideosState(
+            status: ProfileLikedVideosStatus.success,
+            likedEventIds: const ['event1', 'event2'],
+            videos: [createTestVideo('event1')],
+            nextPageOffset: 1,
+          ),
+          act: (bloc) async {
+            final page = Completer<List<VideoEvent>>();
+            final started = Completer<void>();
+            when(() => mockVideosRepository.getVideosForList(any()))
+                .thenAnswer((_) {
+                  started.complete();
+                  return page.future;
+                });
+            bloc.add(event);
+            await started.future;
+            final refreshed = Completer<void>();
+            bloc.add(ProfileLikedVideosSyncRequested(completer: refreshed));
+            await refreshed.future;
+            expect(bloc.state.videos, isEmpty);
+            page.complete([createTestVideo('event2')]);
+          },
+          verify: (bloc) {
+            expect(bloc.state.videos, isEmpty);
+            expect(bloc.state.likedEventIds, isEmpty);
+            expect(bloc.state.nextPageOffset, 0);
+            expect(bloc.state.isLoadingMore, isFalse);
+          },
+        );
+      }
+
+      blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+        'resolves public likes through the REST-first list lookup',
+        setUp: () {
+          final ids = ['1' * 64, '2' * 64, '3' * 64];
+          when(() => mockLikesRepository.fetchUserLikes(otherUserPubkey))
+              .thenAnswer((_) async => [...ids, '34236:$otherUserPubkey:d1']);
+          when(() => mockVideosRepository.getVideosForList(ids)).thenAnswer(
+            (_) async => [
+              createTestVideo(ids.last),
+              createTestVideo(ids.first),
+              createTestVideo(ids[1])
+                  .copyWith(eventKind: NIP71VideoKinds.normalVideo),
+            ],
+          );
+        },
+        build: () => createBloc(targetUserPubkey: otherUserPubkey),
+        act: (bloc) => bloc.add(const ProfileLikedVideosSyncRequested()),
+        expect: () => [
+          isA<ProfileLikedVideosState>()
+              .having(
+                (s) => s.videos.map((v) => v.id),
+                'liked short videos in order',
+                ['1' * 64, '3' * 64],
+              )
+              .having((s) => s.nextPageOffset, 'consumed likes', 4),
+        ],
+        verify: (_) {
+          verifyNever(
+            () => mockVideosRepository.getVideosByIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+            ),
+          );
+        },
+      );
 
       blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
         'fetches likes via repository.fetchUserLikes for other user',
@@ -1896,6 +2117,99 @@ void main() {
               (invocation.positionalArguments[0] as List<VideoEvent>)
                   .where((v) => v.pubkey != blockedPubkey)
                   .toList(),
+        );
+      }
+
+      blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+        'restores a newly unblocked like without losing a concurrent page',
+        build: () => createBloc(targetUserPubkey: otherUserPubkey),
+        seed: () => ProfileLikedVideosState(
+          status: ProfileLikedVideosStatus.success,
+          videos: [videoBy('b', allowedPubkey)],
+          likedEventIds: const ['a', 'b', 'c'],
+          nextPageOffset: 2,
+        ),
+        act: (bloc) async {
+          final lookup = Completer<List<VideoEvent>>();
+          final started = Completer<void>();
+          when(() => mockVideosRepository.getVideosForList(['a', 'b']))
+              .thenAnswer((_) {
+                started.complete();
+                return lookup.future;
+              });
+          when(() => mockVideosRepository.getVideosForList(['c']))
+              .thenAnswer((_) async => [videoBy('c', allowedPubkey)]);
+          bloc.add(const ProfileLikedVideosBlocklistChanged());
+          await started.future;
+          bloc.add(const ProfileLikedVideosLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => s.nextPageOffset == 3);
+          lookup.complete([
+            videoBy('a', allowedPubkey),
+            videoBy('b', allowedPubkey),
+          ]);
+        },
+        verify: (bloc) async {
+          expect(bloc.state.videos.map((v) => v.id), ['a', 'b', 'c']);
+          expect(bloc.state.nextPageOffset, 3);
+          expect(bloc.state.hasMoreContent, isFalse);
+          final cached = await CacheSync.read<ProfileVideoListSnapshot>(
+            key: '$currentUserPubkey:$otherUserPubkey:profile_liked_videos',
+            fromJson: ProfileVideoListSnapshot.fromJson,
+          );
+          expect(cached, isNotNull);
+          expect(cached!.videos.map((v) => v.id), ['a', 'b', 'c']);
+          expect(cached.nextPageOffset, 3);
+        },
+      );
+
+      for (final refresh in [true, false]) {
+        blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+          'filters retained likes during ${refresh ? 'refresh' : 'removal'}',
+          setUp: stubFilterRemovingBlocked,
+          build: () => createBloc(targetUserPubkey: otherUserPubkey),
+          seed: () => ProfileLikedVideosState(
+            status: ProfileLikedVideosStatus.success,
+            videos: [videoBy('a', blockedPubkey), videoBy('b', allowedPubkey)],
+            likedEventIds: const ['a', 'b'],
+            nextPageOffset: 2,
+          ),
+          act: (bloc) async {
+            final page = Completer<List<VideoEvent>>();
+            final started = Completer<void>();
+            when(() => mockVideosRepository.getVideosForList(any()))
+                .thenAnswer((_) {
+                  started.complete();
+                  return page.future;
+                });
+            bloc.add(const ProfileLikedVideosBlocklistChanged());
+            await started.future;
+            if (refresh) {
+              when(() => mockLikesRepository.fetchUserLikes(otherUserPubkey))
+                  .thenAnswer((_) async => ['a']);
+              final refreshed = Completer<void>();
+              bloc.add(ProfileLikedVideosSyncRequested(completer: refreshed));
+              await refreshed.future;
+            } else {
+              bloc.add(const ProfileLikedVideosVideoRemoved('b'));
+              await bloc.stream.firstWhere((s) => s.likedEventIds.length == 1);
+            }
+            page.complete([
+              videoBy('a', blockedPubkey),
+              videoBy('b', allowedPubkey),
+            ]);
+          },
+          verify: (bloc) async {
+            expect(bloc.state.likedEventIds, ['a']);
+            expect(bloc.state.videos, isEmpty);
+            expect(bloc.state.nextPageOffset, 1);
+            final cached = await CacheSync.read<ProfileVideoListSnapshot>(
+              key: '$currentUserPubkey:$otherUserPubkey:profile_liked_videos',
+              fromJson: ProfileVideoListSnapshot.fromJson,
+            );
+            expect(cached, isNotNull);
+            expect(cached!.videos, isEmpty);
+            expect(cached.itemIds, ['a']);
+          },
         );
       }
 

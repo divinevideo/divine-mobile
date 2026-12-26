@@ -1,5 +1,5 @@
 // ABOUTME: Tests for ListsDiscoveryCubit: independent column loading,
-// ABOUTME: own and blocked list exclusion, the column cap, close guard.
+// ABOUTME: own and blocked list exclusion, cursor paging, close guard.
 
 import 'dart:async';
 
@@ -76,6 +76,7 @@ void main() {
       ListsDiscoveryState? seed,
       bool Function(String)? blockFilter,
       bool videoInitializationFailed = false,
+      bool excludeSeries = false,
     }) => ListsDiscoveryCubit(
       curatedListRepository: curatedRepository,
       peopleListsRepository: peopleRepository,
@@ -83,36 +84,128 @@ void main() {
       seed: seed,
       blockFilter: blockFilter,
       videoInitializationFailed: videoInitializationFailed,
+      excludeSeries: excludeSeries,
     );
 
+    /// Answers every video page with [next]'s lists, and no next page.
     void answerVideos(Stream<List<CuratedListSearchResult>> Function() next) {
       when(
         () => curatedRepository.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
+          cursor: any(named: 'cursor'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
         ),
-      ).thenAnswer((_) => next());
+      ).thenAnswer(
+        (_) => next().map((lists) => CuratedListDiscoveryPage(lists: lists)),
+      );
     }
 
+    /// Answers the video page at each cursor (null for the first) with the
+    /// stream [pages] holds for it.
+    void answerVideoPages(
+      Map<String?, Stream<CuratedListDiscoveryPage> Function()> pages,
+    ) {
+      when(
+        () => curatedRepository.discoverLists(
+          onlyMadeInDivine: true,
+          limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
+          cursor: any(named: 'cursor'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+          maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
+        ),
+      ).thenAnswer(
+        (invocation) => pages[invocation.namedArguments[#cursor]]!(),
+      );
+    }
+
+    /// Answers every people page with [next]'s lists, and no next page.
     void answerPeople(
       Future<List<PeopleListSearchResult>> Function() next,
     ) {
       when(
         () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
+          cursor: any(named: 'cursor'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
-      ).thenAnswer((_) => next());
+      ).thenAnswer(
+        (_) => next().then((lists) => PeopleListDiscoveryPage(lists: lists)),
+      );
+    }
+
+    /// Answers the people page at each cursor (null for the first) with what
+    /// [pages] holds for it.
+    void answerPeoplePages(
+      Map<String?, Future<PeopleListDiscoveryPage> Function()> pages,
+    ) {
+      when(
+        () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
+          limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
+          cursor: any(named: 'cursor'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+        ),
+      ).thenAnswer(
+        (invocation) => pages[invocation.namedArguments[#cursor]]!(),
+      );
     }
 
     void verifyNoVideoDiscovery() => verifyNever(
       () => curatedRepository.discoverLists(
+        onlyMadeInDivine: true,
         limit: any(named: 'limit'),
+        relayLimit: any(named: 'relayLimit'),
         excludeAuthor: any(named: 'excludeAuthor'),
         maxThumbnails: any(named: 'maxThumbnails'),
       ),
     );
+
+    group('series', () {
+      setUp(() {
+        answerVideos(() => Stream.value([_videoList('video')]));
+        answerPeople(() async => const []);
+      });
+
+      test('asks for video lists without series when told to', () async {
+        final cubit = buildCubit(excludeSeries: true);
+        addTearDown(cubit.close);
+        await cubit.load();
+        verify(
+          () => curatedRepository.discoverLists(
+            onlyMadeInDivine: true,
+            limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
+            excludeAuthor: any(named: 'excludeAuthor'),
+            maxThumbnails: any(named: 'maxThumbnails'),
+            excludeSeries: true,
+          ),
+        ).called(1);
+      });
+
+      test('keeps series among video lists by default', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        verify(
+          () => curatedRepository.discoverLists(
+            onlyMadeInDivine: true,
+            limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
+            excludeAuthor: any(named: 'excludeAuthor'),
+            maxThumbnails: any(named: 'maxThumbnails'),
+          ),
+        ).called(1);
+      });
+    });
 
     group('discovery visibility policy', () {
       setUp(() {
@@ -142,11 +235,10 @@ void main() {
         },
       );
 
-      test('filters blocked authors before the cap', () async {
+      test('filters blocked authors', () async {
         final blocked = 'b' * 64;
         final eligible = [
-          for (var i = 0; i < kListsDiscoveryColumnCap; i++)
-            _videoList('eligible-$i'),
+          for (var i = 0; i < 5; i++) _videoList('eligible-$i'),
         ];
         answerVideos(
           () => Stream.value([
@@ -319,12 +411,11 @@ void main() {
             await cubit.load();
 
             expect(cubit.state.videoStatus, ListsDiscoveryColumnStatus.success);
-            expect(cubit.state.videoThumbnailsPending, isFalse);
+            expect(cubit.state.videoListsAwaitingThumbnails, isEmpty);
             if (refreshFails) {
               expect(_ids(cubit.state.videoLists), ['old']);
             } else {
               expect(cubit.state.videoLists, isEmpty);
-              expect(cubit.state.isEmpty, isTrue);
             }
           },
         );
@@ -354,17 +445,17 @@ void main() {
       });
 
       test(
-        "asks for a column of lists without the viewer's and caps both",
+        "asks for the first page of each kind without the viewer's lists",
         () async {
           answerVideos(
             () => Stream.value([
-              for (var i = 0; i < kListsDiscoveryColumnCap + 10; i++)
+              for (var i = 0; i < kListsDiscoveryPageSize; i++)
                 _videoList('video-$i'),
             ]),
           );
           answerPeople(
             () async => [
-              for (var i = 0; i < kListsDiscoveryColumnCap + 10; i++)
+              for (var i = 0; i < kListsDiscoveryPageSize; i++)
                 _peopleList('people-$i'),
             ],
           );
@@ -376,18 +467,24 @@ void main() {
 
           verify(
             () => curatedRepository.discoverLists(
-              limit: kListsDiscoveryColumnCap,
+              onlyMadeInDivine: true,
+              limit: kListsDiscoveryPageSize,
+              relayLimit: kListsDiscoveryRelayFallbackLimit,
               excludeAuthor: _viewer,
             ),
           ).called(1);
           verify(
             () => peopleRepository.discoverPublicLists(
-              limit: kPublicListsRelayWindow,
+              onlyMadeInDivine: true,
+              limit: kListsDiscoveryPageSize,
+              relayLimit: kPublicListsRelayWindow,
               excludeAuthor: _viewer,
             ),
           ).called(1);
-          expect(cubit.state.videoLists, hasLength(kListsDiscoveryColumnCap));
-          expect(cubit.state.peopleLists, hasLength(kListsDiscoveryColumnCap));
+          expect(cubit.state.videoLists, hasLength(kListsDiscoveryPageSize));
+          expect(cubit.state.peopleLists, hasLength(kListsDiscoveryPageSize));
+          expect(cubit.state.hasMoreVideoLists, isFalse);
+          expect(cubit.state.hasMorePeopleLists, isFalse);
         },
       );
 
@@ -467,7 +564,7 @@ void main() {
             equals(ListsDiscoveryColumnStatus.success),
           );
           expect(_ids(cubit.state.videoLists), equals(['kept']));
-          expect(cubit.state.videoThumbnailsPending, isFalse);
+          expect(cubit.state.videoListsAwaitingThumbnails, isEmpty);
         },
       );
 
@@ -504,7 +601,9 @@ void main() {
         await pumpEventQueue();
 
         expect(cubit.state.videoLists, hasLength(1));
-        expect(cubit.state.videoThumbnailsPending, isTrue);
+        expect(cubit.state.videoListsAwaitingThumbnails, {
+          cubit.state.videoLists.single.list.authorScopedId,
+        });
 
         controller.add([
           _videoList('a', thumbnailUrls: const ['https://example.com/t.jpg']),
@@ -512,7 +611,7 @@ void main() {
         await controller.close();
         await load;
 
-        expect(cubit.state.videoThumbnailsPending, isFalse);
+        expect(cubit.state.videoListsAwaitingThumbnails, isEmpty);
         expect(cubit.state.videoLists.single.list.thumbnailUrls, isNotEmpty);
       });
 
@@ -569,6 +668,514 @@ void main() {
 
         await expectLater(load, completes);
         await controller.done;
+      });
+    });
+
+    group('paging', () {
+      CuratedListDiscoveryPage videoPage(
+        List<String> ids, {
+        String? next,
+        String? pubkey,
+      }) => CuratedListDiscoveryPage(
+        lists: [for (final id in ids) _videoList(id, pubkey: pubkey)],
+        nextCursor: next,
+      );
+
+      Future<PeopleListDiscoveryPage> peoplePage(
+        List<String> ids, {
+        String? next,
+      }) async => PeopleListDiscoveryPage(
+        lists: [for (final id in ids) _peopleList(id)],
+        nextCursor: next,
+      );
+
+      List<String> peopleIds(ListsDiscoveryState state) => [
+        for (final result in state.peopleLists) result.list.id,
+      ];
+
+      test(
+        'asks both sources for lists made in Divine alone, on every page',
+        () async {
+          answerVideoPages({
+            null: () => Stream.value(videoPage(['a'], next: 'v2')),
+            'v2': () => Stream.value(videoPage(['b'])),
+          });
+          answerPeoplePages({
+            null: () => peoplePage(['c'], next: 'p2'),
+            'p2': () => peoplePage(['d']),
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          await cubit.loadMoreVideoLists();
+          await cubit.loadMorePeopleLists();
+
+          expect(_ids(cubit.state.videoLists), ['a', 'b']);
+          expect(peopleIds(cubit.state), ['c', 'd']);
+          for (final cursor in [null, 'v2']) {
+            verify(
+              () => curatedRepository.discoverLists(
+                limit: kListsDiscoveryPageSize,
+                relayLimit: kListsDiscoveryRelayFallbackLimit,
+                cursor: cursor,
+                excludeAuthor: _viewer,
+                onlyMadeInDivine: true,
+              ),
+            ).called(1);
+          }
+          for (final cursor in [null, 'p2']) {
+            verify(
+              () => peopleRepository.discoverPublicLists(
+                limit: kListsDiscoveryPageSize,
+                relayLimit: kPublicListsRelayWindow,
+                cursor: cursor,
+                excludeAuthor: _viewer,
+                onlyMadeInDivine: true,
+              ),
+            ).called(1);
+          }
+        },
+      );
+
+      test(
+        'appends the next video page at its cursor, without the lists an '
+        'earlier page showed',
+        () async {
+          answerVideoPages({
+            null: () => Stream.value(videoPage(['a', 'b'], next: 'p2')),
+            'p2': () => Stream.value(videoPage(['b', 'c'], next: 'p3')),
+            'p3': () => Stream.value(videoPage(['d'])),
+          });
+          answerPeople(() async => const []);
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          expect(_ids(cubit.state.videoLists), ['a', 'b']);
+          expect(cubit.state.hasMoreVideoLists, isTrue);
+
+          await cubit.loadMoreVideoLists();
+          expect(_ids(cubit.state.videoLists), ['a', 'b', 'c']);
+          expect(cubit.state.videoNextCursor, 'p3');
+
+          await cubit.loadMoreVideoLists();
+          expect(_ids(cubit.state.videoLists), ['a', 'b', 'c', 'd']);
+          expect(cubit.state.hasMoreVideoLists, isFalse);
+          expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.idle);
+
+          await cubit.loadMoreVideoLists();
+          verify(
+            () => curatedRepository.discoverLists(
+              onlyMadeInDivine: true,
+              limit: kListsDiscoveryPageSize,
+              relayLimit: kListsDiscoveryRelayFallbackLimit,
+              cursor: 'p2',
+              excludeAuthor: _viewer,
+            ),
+          ).called(1);
+          verify(
+            () => curatedRepository.discoverLists(
+              onlyMadeInDivine: true,
+              limit: kListsDiscoveryPageSize,
+              relayLimit: kListsDiscoveryRelayFallbackLimit,
+              cursor: 'p3',
+              excludeAuthor: _viewer,
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
+        'appends the next people page at its cursor, without the lists an '
+        'earlier page showed',
+        () async {
+          answerVideos(Stream.empty);
+          answerPeoplePages({
+            null: () => peoplePage(['a', 'b'], next: 'p2'),
+            'p2': () => peoplePage(['b', 'c']),
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          expect(peopleIds(cubit.state), ['a', 'b']);
+          expect(cubit.state.hasMorePeopleLists, isTrue);
+
+          await cubit.loadMorePeopleLists();
+          expect(peopleIds(cubit.state), ['a', 'b', 'c']);
+          expect(cubit.state.hasMorePeopleLists, isFalse);
+
+          await cubit.loadMorePeopleLists();
+          verify(
+            () => peopleRepository.discoverPublicLists(
+              onlyMadeInDivine: true,
+              limit: kListsDiscoveryPageSize,
+              relayLimit: kPublicListsRelayWindow,
+              cursor: 'p2',
+              excludeAuthor: _viewer,
+            ),
+          ).called(1);
+        },
+      );
+
+      test('keeps the previous cap for relay fallback people lists', () async {
+        answerVideos(Stream.empty);
+        answerPeople(
+          () async => [
+            for (var i = 0; i < 60; i++) _peopleList('list-$i'),
+          ],
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(peopleIds(cubit.state), [
+          for (var i = 0; i < 50; i++) 'list-$i',
+        ]);
+        expect(cubit.state.hasMorePeopleLists, isFalse);
+      });
+
+      test('asks for a page only once while it loads', () async {
+        final second = Completer<PeopleListDiscoveryPage>();
+        answerVideos(Stream.empty);
+        answerPeoplePages({
+          null: () => peoplePage(['a'], next: 'p2'),
+          'p2': () => second.future,
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final loading = cubit.loadMorePeopleLists();
+        expect(cubit.state.peopleMoreStatus, ListsDiscoveryMoreStatus.loading);
+        await cubit.loadMorePeopleLists();
+        second.complete(await peoplePage(['b']));
+        await loading;
+
+        expect(peopleIds(cubit.state), ['a', 'b']);
+        verify(
+          () => peopleRepository.discoverPublicLists(
+            onlyMadeInDivine: true,
+            limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
+            cursor: 'p2',
+            excludeAuthor: any(named: 'excludeAuthor'),
+          ),
+        ).called(1);
+      });
+
+      test(
+        'keeps the cards when a later page fails, and asks again only on '
+        'a retry',
+        () async {
+          var failures = 1;
+          answerPeople(() async => const []);
+          answerVideoPages({
+            null: () => Stream.value(videoPage(['a'], next: 'p2')),
+            'p2': () => failures-- > 0
+                ? Stream.error(Exception('index down'))
+                : Stream.value(videoPage(['b'])),
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+
+          await cubit.loadMoreVideoLists();
+          expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.failure);
+          expect(_ids(cubit.state.videoLists), ['a']);
+          expect(cubit.state.videoNextCursor, 'p2');
+
+          await cubit.loadMoreVideoLists();
+          expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.failure);
+
+          await cubit.loadMoreVideoLists(retry: true);
+          expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.idle);
+          expect(_ids(cubit.state.videoLists), ['a', 'b']);
+        },
+      );
+
+      test(
+        'reports a failed later people page and keeps its cursor',
+        () async {
+          answerVideos(Stream.empty);
+          answerPeoplePages({
+            null: () => peoplePage(['a'], next: 'p2'),
+            'p2': () async => throw Exception('index down'),
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+
+          await cubit.loadMorePeopleLists();
+
+          expect(
+            cubit.state.peopleMoreStatus,
+            ListsDiscoveryMoreStatus.failure,
+          );
+          expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
+          expect(peopleIds(cubit.state), ['a']);
+          expect(cubit.state.peopleNextCursor, 'p2');
+        },
+      );
+
+      test(
+        "goes on to the next page when the viewer's own lists fill one",
+        () async {
+          answerPeople(() async => const []);
+          answerVideoPages({
+            null: () =>
+                Stream.value(videoPage(['mine'], pubkey: _viewer, next: 'p2')),
+            'p2': () => Stream.value(videoPage(['theirs'])),
+          });
+          final states = <ListsDiscoveryState>[];
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+          final subscription = cubit.stream.listen(states.add);
+          addTearDown(subscription.cancel);
+
+          await cubit.load();
+          await pumpEventQueue();
+
+          expect(_ids(cubit.state.videoLists), ['theirs']);
+          expect(cubit.state.videoStatus, ListsDiscoveryColumnStatus.success);
+          expect(
+            states.where(
+              (state) =>
+                  state.videoStatus == ListsDiscoveryColumnStatus.success &&
+                  state.videoLists.isEmpty,
+            ),
+            isEmpty,
+            reason: 'an empty first page must not read as "no lists"',
+          );
+        },
+      );
+
+      test('can continue after a run of empty people pages', () async {
+        answerVideos(Stream.empty);
+        answerPeoplePages({
+          for (var i = 0; i < kListsDiscoveryMaxEmptyPages; i++)
+            if (i == 0)
+              null: () => peoplePage([], next: 'p1')
+            else
+              'p$i': () => peoplePage([], next: 'p${i + 1}'),
+          'p$kListsDiscoveryMaxEmptyPages': () => peoplePage(['visible']),
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
+        expect(cubit.state.peopleLists, isEmpty);
+        expect(cubit.state.peopleMoreStatus, ListsDiscoveryMoreStatus.paused);
+        verify(
+          () => peopleRepository.discoverPublicLists(
+            onlyMadeInDivine: true,
+            limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
+            cursor: any(named: 'cursor'),
+            excludeAuthor: any(named: 'excludeAuthor'),
+          ),
+        ).called(kListsDiscoveryMaxEmptyPages);
+
+        await cubit.loadMorePeopleLists();
+        expect(peopleIds(cubit.state), ['visible']);
+        expect(cubit.state.hasMorePeopleLists, isFalse);
+      });
+
+      test('pauses video paging after consecutive duplicate pages', () async {
+        answerPeople(() async => const []);
+        answerVideoPages({
+          null: () => Stream.value(videoPage(['a'], next: 'p1')),
+          for (var i = 1; i <= kListsDiscoveryMaxEmptyPages; i++)
+            'p$i': () => Stream.value(videoPage(['a'], next: 'p${i + 1}')),
+          'p${kListsDiscoveryMaxEmptyPages + 1}': () =>
+              Stream.value(videoPage(['b'])),
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.loadMoreVideoLists();
+
+        expect(_ids(cubit.state.videoLists), ['a']);
+        expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.paused);
+        expect(
+          cubit.state.videoNextCursor,
+          'p${kListsDiscoveryMaxEmptyPages + 1}',
+        );
+
+        await cubit.loadMoreVideoLists();
+        expect(_ids(cubit.state.videoLists), ['a', 'b']);
+        expect(cubit.state.hasMoreVideoLists, isFalse);
+      });
+
+      test('can retry people discovery after an empty first page', () async {
+        answerVideos(Stream.empty);
+        var failures = 1;
+        answerPeoplePages({
+          null: () => peoplePage([], next: 'p2'),
+          'p2': () async {
+            if (failures-- > 0) throw Exception('index down');
+            return peoplePage(['visible']);
+          },
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.peopleMoreStatus, ListsDiscoveryMoreStatus.failure);
+        expect(cubit.state.peopleNextCursor, 'p2');
+        await cubit.loadMorePeopleLists(retry: true);
+
+        expect(peopleIds(cubit.state), ['visible']);
+        expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
+      });
+
+      test('can retry video discovery after an empty first page', () async {
+        answerPeople(() async => const []);
+        var failures = 1;
+        answerVideoPages({
+          null: () => Stream.value(videoPage([], next: 'p2')),
+          'p2': () => failures-- > 0
+              ? Stream.error(Exception('index down'))
+              : Stream.value(videoPage(['visible'])),
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.failure);
+        expect(cubit.state.videoNextCursor, 'p2');
+        await cubit.loadMoreVideoLists(retry: true);
+
+        expect(_ids(cubit.state.videoLists), ['visible']);
+        expect(cubit.state.videoStatus, ListsDiscoveryColumnStatus.success);
+      });
+
+      test(
+        'completes and drops the cards of an earlier page while a later '
+        'one shows',
+        () async {
+          final first = StreamController<CuratedListDiscoveryPage>();
+          answerPeople(() async => const []);
+          answerVideoPages({
+            null: () => first.stream,
+            'p2': () => Stream.value(videoPage(['c'])),
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          final load = cubit.load();
+          first.add(videoPage(['a', 'b'], next: 'p2'));
+          await pumpEventQueue();
+          await cubit.loadMoreVideoLists();
+          expect(_ids(cubit.state.videoLists), ['a', 'b', 'c']);
+          final firstPageKeys = {
+            for (final result in cubit.state.videoLists.take(2))
+              result.list.authorScopedId,
+          };
+          expect(cubit.state.videoListsAwaitingThumbnails, firstPageKeys);
+
+          // The first page completes from relays: b turned out private.
+          first.add(
+            CuratedListDiscoveryPage(
+              lists: [
+                _videoList(
+                  'a',
+                  thumbnailUrls: const ['https://example.com/a.jpg'],
+                ),
+              ],
+              nextCursor: 'p2',
+            ),
+          );
+          await first.close();
+          await load;
+
+          expect(_ids(cubit.state.videoLists), ['a', 'c']);
+          expect(
+            cubit.state.videoLists.first.list.thumbnailUrls,
+            isNotEmpty,
+          );
+          expect(cubit.state.videoListsAwaitingThumbnails, isEmpty);
+          expect(cubit.state.hasMoreVideoLists, isFalse);
+        },
+      );
+
+      test('a refresh starts over from the first page', () async {
+        answerPeople(() async => const []);
+        var firstPages = 0;
+        answerVideoPages({
+          null: () {
+            final id = firstPages++ == 0 ? 'a' : 'fresh';
+            return Stream.value(videoPage([id], next: 'p2'));
+          },
+          'p2': () => Stream.value(videoPage(['b'])),
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.loadMoreVideoLists();
+        expect(_ids(cubit.state.videoLists), ['a', 'b']);
+
+        await cubit.load();
+
+        expect(_ids(cubit.state.videoLists), ['fresh']);
+        expect(cubit.state.videoNextCursor, 'p2');
+      });
+
+      test('a refresh drops the pages of the load it replaces', () async {
+        final stale = StreamController<CuratedListDiscoveryPage>();
+        answerPeople(() async => const []);
+        var firstPages = 0;
+        answerVideoPages({
+          null: () {
+            final id = firstPages++ == 0 ? 'a' : 'fresh';
+            return Stream.value(videoPage([id], next: 'p2'));
+          },
+          'p2': () => stale.stream,
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        final staleMore = cubit.loadMoreVideoLists();
+        await pumpEventQueue();
+
+        await cubit.load();
+        stale.add(videoPage(['stale']));
+        await stale.close();
+        await staleMore;
+
+        expect(_ids(cubit.state.videoLists), ['fresh']);
+        expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.idle);
+      });
+
+      test('does not page a seeded gallery', () async {
+        final cubit = buildCubit(
+          seed: const ListsDiscoveryState(
+            videoNextCursor: 'p2',
+            peopleNextCursor: 'p2',
+          ),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.loadMoreVideoLists();
+        await cubit.loadMorePeopleLists();
+
+        verifyZeroInteractions(curatedRepository);
+        verifyZeroInteractions(peopleRepository);
+      });
+
+      test('does not page video lists whose initialization failed', () async {
+        final cubit = buildCubit(
+          videoInitializationFailed: true,
+          seed: const ListsDiscoveryState(videoNextCursor: 'p2'),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.loadMoreVideoLists();
+
+        verifyZeroInteractions(curatedRepository);
       });
     });
   });

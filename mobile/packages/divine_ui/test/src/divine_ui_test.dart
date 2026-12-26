@@ -83,6 +83,7 @@ void main() {
         'surface': (c) => c.surface,
         'surfaceContainer': (c) => c.surfaceContainer,
         'surfaceContainerHigh': (c) => c.surfaceContainerHigh,
+        'groupedCard': (c) => c.groupedCard,
         'containerLow': (c) => c.containerLow,
         'primaryContainer': (c) => c.primaryContainer,
         'nav': (c) => c.nav,
@@ -141,6 +142,7 @@ void main() {
         surface: color,
         surfaceContainer: color,
         surfaceContainerHigh: color,
+        groupedCard: color,
         containerLow: color,
         primaryContainer: color,
         nav: color,
@@ -193,6 +195,7 @@ void main() {
           surface: const Color(0xFF000003),
           surfaceContainer: const Color(0xFF000004),
           surfaceContainerHigh: const Color(0xFF000005),
+          groupedCard: const Color(0xFF000012),
           containerLow: const Color(0xFF000011),
           nav: const Color(0xFF000006),
           iconButton: const Color(0xFF000007),
@@ -237,6 +240,7 @@ void main() {
         expect(copied.surface, const Color(0xFF000003));
         expect(copied.surfaceContainer, const Color(0xFF000004));
         expect(copied.surfaceContainerHigh, const Color(0xFF000005));
+        expect(copied.groupedCard, const Color(0xFF000012));
         expect(copied.containerLow, const Color(0xFF000011));
         expect(copied.nav, const Color(0xFF000006));
         expect(copied.iconButton, const Color(0xFF000007));
@@ -353,6 +357,7 @@ void main() {
             surfaceContainerHigh: token == 'surfaceContainerHigh'
                 ? Colors.white
                 : null,
+            groupedCard: token == 'groupedCard' ? Colors.white : null,
             containerLow: token == 'containerLow' ? Colors.white : null,
             primaryContainer: token == 'primaryContainer' ? Colors.white : null,
             nav: token == 'nav' ? Colors.white : null,
@@ -751,6 +756,14 @@ void main() {
         expect(style.fontSize, 11);
         expect(style.fontWeight, FontWeight.w600);
       });
+
+      testWidgets('labelTinyFont returns correct style', (tester) async {
+        final style = VineTheme.labelTinyFont();
+        expect(style.fontSize, 10);
+        expect(style.fontWeight, FontWeight.w600);
+        expect(style.height, 16 / 10);
+        expect(style.letterSpacing, 0);
+      });
     });
 
     group('tabTextStyle', () {
@@ -903,6 +916,7 @@ final _fontHelpers = <(String, TextStyle Function({Color? color}))>[
   ('labelLargeFont', VineTheme.labelLargeFont),
   ('labelMediumFont', VineTheme.labelMediumFont),
   ('labelSmallFont', VineTheme.labelSmallFont),
+  ('labelTinyFont', VineTheme.labelTinyFont),
   ('captionPillFont', VineTheme.captionPillFont),
   ('codeFont', VineTheme.codeFont),
   ('tabTextStyle', VineTheme.tabTextStyle),

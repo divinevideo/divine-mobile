@@ -113,6 +113,10 @@ void main() {
         ),
       );
       await tester.pump();
+      // The row of actions shows once the field is in use.
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     }
 
     Finder videoReplyButton(WidgetTester tester) => find.bySemanticsLabel(

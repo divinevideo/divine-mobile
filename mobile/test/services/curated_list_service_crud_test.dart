@@ -1261,10 +1261,7 @@ void main() {
         expect(service.getListById('relay_signed_out_1'), isNull);
       });
 
-      test('keeps a list whose content will not unseal', () async {
-        when(
-          () => mockSigner.nip44Decrypt(any(), any()),
-        ).thenAnswer((_) async => null);
+      test('keeps a legacy public list with filler content', () async {
         when(
           () => mockNostr.subscribe(
             any(),
@@ -1291,13 +1288,12 @@ void main() {
 
         await service.fetchUserListsFromRelays();
 
-        // Every list published before this change has a plain description in
-        // content. Failing to unseal it means it is one of those, not that
-        // the list should be dropped.
+        verifyNever(() => mockSigner.nip44Decrypt(any(), any()));
         final list = service.getListById('relay_legacy_1');
         expect(list, isNotNull);
         expect(list!.isPublic, isTrue);
         expect(list.videoEventIds, ['legacy_video_id']);
+        expect(list.description, isNull);
       });
 
       test(

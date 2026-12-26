@@ -5,6 +5,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/widgets/conversation_action_tile.dart';
 
 /// Actions available from the conversation long-press sheet.
 enum ConversationAction {
@@ -37,19 +38,30 @@ class ConversationActionsSheet {
   /// Report and Block act on ONE account, and a group sheet has no way to say
   /// which — it would act on the arbitrary peer the row names while reading as
   /// though it dealt with the thread, so a group gets neither. An individual
-  /// is still blockable from their profile in the thread.
+  /// is still blockable from their profile in the thread. A note to yourself
+  /// gets neither either: the account they would act on is the viewer's own.
+  /// The support chat gets only Unblock, for a viewer who blocked it before
+  /// (#7381).
   ///
   /// Remove is withheld for a removal-protected thread: removal is permanent
   /// and a Divine Moderation notice is the user's only copy of why they were
   /// actioned (#8391). The repository refuses it either way; not offering it
-  /// beats a dead-end refusal.
+  /// beats a dead-end refusal. Dismiss keeps the thread, so it is separate.
   static List<ConversationAction> _actionsFor({
     required bool isGroup,
+    required bool isNoteToSelf,
+    required bool isSupport,
+    required bool isBlocked,
+    required bool canMarkRead,
+    required bool canDismiss,
     required bool canRemove,
   }) => [
-    ConversationAction.markRead,
-    if (canRemove) ConversationAction.dismiss,
-    if (!isGroup) ...[ConversationAction.report, ConversationAction.block],
+    if (canMarkRead) ConversationAction.markRead,
+    if (canDismiss) ConversationAction.dismiss,
+    if (!isGroup && !isNoteToSelf) ...[
+      if (!isSupport) ConversationAction.report,
+      if (!isSupport || isBlocked) ConversationAction.block,
+    ],
     if (canRemove) ConversationAction.remove,
   ];
 
@@ -59,10 +71,22 @@ class ConversationActionsSheet {
     required bool isVanished,
     required bool isBlocked,
     required bool isGroup,
+    bool isNoteToSelf = false,
+    bool isSupport = false,
+    bool canMarkRead = true,
+    bool canDismiss = true,
     bool canRemove = true,
     bool isDismissed = false,
   }) {
-    final actions = _actionsFor(isGroup: isGroup, canRemove: canRemove);
+    final actions = _actionsFor(
+      isGroup: isGroup,
+      isNoteToSelf: isNoteToSelf,
+      isSupport: isSupport,
+      isBlocked: isBlocked,
+      canMarkRead: canMarkRead,
+      canDismiss: canDismiss,
+      canRemove: canRemove,
+    );
 
     // A vanished peer can publish again under the same key, and their DMs
     // remain in the recipient's history. Keep Report and Block available for
@@ -73,119 +97,72 @@ class ConversationActionsSheet {
       isScrollControlled: true,
       expanded: false,
       body: Semantics(
+        // A lone action would otherwise take the sheet's label into its own.
+        explicitChildNodes: true,
         label: context.l10n.inboxConversationActionsSheetLabel,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final action in actions)
               switch (action) {
-                ConversationAction.markRead => _ActionTile(
-                  icon: DivineIconName.checks,
-                  label: context.l10n.inboxThreadMarkRead,
-                  result: action,
-                ),
-                ConversationAction.dismiss => _ActionTile(
-                  icon: DivineIconName.eyeSlash,
-                  label: isDismissed
-                      ? context.l10n.inboxRequestRestore
-                      : context.l10n.inboxRequestDismiss,
-                  result: action,
-                ),
-                ConversationAction.report => _ActionTile(
-                  icon: DivineIconName.flag,
-                  label: isVanished
-                      ? context.l10n.inboxActionReportVanishedAccount
-                      : context.l10n.inboxActionReport(displayName),
-                  showDivider: action != actions.last,
-                  result: action,
-                ),
-                ConversationAction.block => _ActionTile(
-                  icon: DivineIconName.eyeSlash,
-                  label: switch ((isBlocked, isVanished)) {
-                    (true, true) =>
-                      context.l10n.inboxActionUnblockVanishedAccount,
-                    (true, false) => context.l10n.inboxActionUnblock(
-                      displayName,
-                    ),
-                    (false, true) =>
-                      context.l10n.inboxActionBlockVanishedAccount,
-                    (false, false) => context.l10n.inboxActionBlock(
-                      displayName,
-                    ),
-                  },
-                  isDestructive: !isBlocked,
-                  showDivider: action != actions.last,
-                  result: action,
-                ),
-                ConversationAction.remove => _ActionTile(
-                  icon: isGroup ? DivineIconName.signOut : DivineIconName.trash,
-                  label: isGroup
-                      ? context.l10n.inboxActionLeaveGroup
-                      : context.l10n.inboxActionRemove,
-                  isDestructive: true,
-                  showDivider: action != actions.last,
-                  result: action,
-                ),
+                ConversationAction.markRead =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.checks,
+                    label: context.l10n.inboxThreadMarkRead,
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
+                ConversationAction.dismiss =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.eyeSlash,
+                    label: isDismissed
+                        ? context.l10n.inboxRequestRestore
+                        : context.l10n.inboxRequestDismiss,
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
+                ConversationAction.report =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.flag,
+                    label: isVanished
+                        ? context.l10n.inboxActionReportVanishedAccount
+                        : context.l10n.inboxActionReport(displayName),
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
+                ConversationAction.block =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.eyeSlash,
+                    label: switch ((isBlocked, isVanished)) {
+                      (true, true) =>
+                        context.l10n.inboxActionUnblockVanishedAccount,
+                      (true, false) => context.l10n.inboxActionUnblock(
+                        displayName,
+                      ),
+                      (false, true) =>
+                        context.l10n.inboxActionBlockVanishedAccount,
+                      (false, false) => context.l10n.inboxActionBlock(
+                        displayName,
+                      ),
+                    },
+                    isDestructive: !isBlocked,
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
+                ConversationAction.remove =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: isGroup
+                        ? DivineIconName.signOut
+                        : DivineIconName.trash,
+                    label: isGroup
+                        ? context.l10n.inboxActionLeaveGroup
+                        : context.l10n.inboxActionRemove,
+                    isDestructive: true,
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
               },
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.label,
-    required this.result,
-    this.isDestructive = false,
-    this.showDivider = true,
-  });
-
-  final DivineIconName icon;
-  final String label;
-  final ConversationAction result;
-  final bool isDestructive;
-  final bool showDivider;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isDestructive
-        ? VineTheme.error
-        : context.vineColors.onSurface;
-
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(result),
-        behavior: HitTestBehavior.opaque,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: showDivider
-                ? Border(
-                    bottom: BorderSide(
-                      color: context.vineColors.outlineDisabled,
-                    ),
-                  )
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Row(
-              spacing: 16,
-              children: [
-                DivineIcon(icon: icon, color: color),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: VineTheme.titleMediumFont(color: color),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

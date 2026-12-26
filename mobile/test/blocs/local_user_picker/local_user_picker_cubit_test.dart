@@ -7,9 +7,13 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/local_user_picker/local_user_picker_cubit.dart';
+import 'package:openvine/constants/search_constants.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:user_ranking/user_ranking.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -33,17 +37,24 @@ void main() {
     late _MockProfileRepository profiles;
     late _MockRankingLoader loader;
     late StreamController<List<String>> followers;
-    LocalUserPickerCubit create({LocalUserPickerState? initialState}) {
+    LocalUserPickerCubit create({
+      LocalUserPickerState? initialState,
+      Set<String> blocked = const {},
+    }) {
       final cubit = LocalUserPickerCubit(
         followRepository: follow,
         profileRepository: profiles,
         rankingSignalsLoader: loader,
-        isBlocked: (_) => false,
+        isBlocked: blocked.contains,
         initialState: initialState,
       );
       addTearDown(cubit.close);
       return cubit;
     }
+
+    void stubCached(List<UserProfile> cached) =>
+        when(() => profiles.getCachedProfiles(pubkeys: any(named: 'pubkeys')))
+            .thenAnswer((_) async => cached);
 
     setUp(() {
       follow = _MockFollowRepository();
@@ -79,7 +90,6 @@ void main() {
       () async {
         final cubit = create();
         when(() => loader.refreshInBackground(any())).thenAnswer((_) {
-          expect(cubit.state.loaded, isTrue);
           expect(cubit.state.profiles.map((p) => p.pubkey), [b, a]);
         });
         await cubit.started();
@@ -233,7 +243,7 @@ void main() {
           order: order,
           rankingSignals: signals,
           vanishedPubkeys: vanished,
-          loaded: true,
+          status: LocalUserPickerStatus.ready,
           orderReady: true,
           query: 'Zoe',
         );
@@ -272,7 +282,6 @@ void main() {
       final replacement = create(initialState: snapshot);
       await replacement.started();
       expect(replacement.state.profiles.map((p) => p.pubkey), [b]);
-      expect(replacement.state.loaded, isTrue);
     });
 
     test('failed reads retain only still-followed eligible metadata', () async {
@@ -291,7 +300,6 @@ void main() {
           .thenThrow(StateError('cache unavailable'));
       await replacement.started();
       expect(replacement.state.profiles.map((p) => p.pubkey), [b]);
-      expect(replacement.state.loaded, isTrue);
     });
 
     test(
@@ -347,7 +355,579 @@ void main() {
         StackTrace.current,
       );
       expect(cubit.state.profiles.map((p) => p.pubkey), [b]);
-      expect(cubit.state.loaded, isTrue);
+      expect(cubit.state.status, LocalUserPickerStatus.failure);
+    });
+
+    test('lists nobody unconfirmed when part of the lookup answered', () async {
+      final cubit = create(
+        initialState: LocalUserPickerState(
+          profiles: [profile(a, 'Zoe')],
+          status: LocalUserPickerStatus.ready,
+        ),
+      );
+      await cubit.started();
+      expect(cubit.state.profiles, hasLength(1));
+      followers.addError(const IncompleteFollowerLookupException());
+
+      expect(cubit.state.profiles, isEmpty);
+      expect(cubit.state.status, LocalUserPickerStatus.failure);
+    });
+
+    test('typing filters the fallback without another lookup', () async {
+      final cubit = create();
+      await cubit.started();
+      followers.addError(Exception('relay down'));
+      cubit.queryChanged('mar');
+      await pumpEventQueue();
+
+      expect(cubit.state.visibleProfiles.map((p) => p.pubkey), [b]);
+      verify(follow.streamMyFollowers).called(1);
+    });
+
+    test('is ready only once every follower source answered', () async {
+      final cubit = create();
+      await cubit.started();
+      followers.add([a]);
+      expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+      expect(cubit.state.status, LocalUserPickerStatus.loading);
+
+      await followers.close();
+      await pumpEventQueue();
+      expect(cubit.state.status, LocalUserPickerStatus.ready);
+    });
+
+    test('refreshes the ranking only once per load', () async {
+      final cubit = create();
+      await cubit.started();
+      followers.add([a, b]);
+      await followers.close();
+      await pumpEventQueue();
+
+      verify(() => loader.refreshInBackground(any())).called(1);
+    });
+
+    group('mutuals whose profile is not cached', () {
+      late List<List<String>> requests;
+
+      /// Answers profile requests with whichever of [published] they name.
+      void stubPublished(List<UserProfile> published) =>
+          when(
+            () => profiles.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
+          ).thenAnswer((invocation) async {
+            final keys = invocation.namedArguments[#pubkeys] as List<String>;
+            requests.add(keys);
+            return {
+              for (final profile in published)
+                if (keys.contains(profile.pubkey)) profile.pubkey: profile,
+            };
+          });
+
+      /// Leaves request number n unanswered until completer n completes.
+      List<Completer<Map<String, UserProfile>>> holdRequests(int count) {
+        final answers = List.generate(
+          count,
+          (_) => Completer<Map<String, UserProfile>>(),
+        );
+        when(() => profiles.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')))
+            .thenAnswer((invocation) {
+              requests.add(invocation.namedArguments[#pubkeys] as List<String>);
+              return answers[requests.length - 1].future;
+            });
+        return answers;
+      }
+
+      /// Follows one account more than fits into one request.
+      List<String> followMoreThanOneBatch() {
+        final keys = [
+          for (var seed = 1; seed <= searchProfileResolveChunkSize + 1; seed++)
+            testPubkeyFromSeed(seed),
+        ];
+        when(() => follow.followingPubkeys).thenReturn(keys);
+        when(() => loader.load(any())).thenAnswer(
+          (_) async => {
+            for (final key in keys) key: UserRankingSignals(pubkey: key),
+          },
+        );
+        return keys;
+      }
+
+      setUp(() {
+        requests = [];
+        stubCached([]);
+        stubPublished([profile(a, 'Zoe'), profile(b, 'Maria')]);
+        when(() => profiles.isVanished(any())).thenReturn(false);
+      });
+
+      test('are listed when no follow is cached', () async {
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+      });
+
+      test('are listed when only a non-mutual follow is cached', () async {
+        stubCached([profile(c, 'Aaron')]);
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+      });
+
+      test('are listed when the cached profiles cannot be read', () async {
+        when(() => profiles.getCachedProfiles(pubkeys: any(named: 'pubkeys')))
+            .thenThrow(StateError('cache unavailable'));
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+      });
+
+      test('are added below cached mutuals, which show at once', () async {
+        stubCached([profile(a, 'Zoe')]);
+        final answers = holdRequests(1);
+        final cubit = create();
+        await cubit.started();
+        followers.add([a, b]);
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+
+        answers.single.complete({b: profile(b, 'Maria')});
+        await pumpEventQueue();
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a, b]);
+      });
+
+      test(
+        'do not end in an empty list before a follower source answers',
+        () async {
+          final cubit = create();
+          await cubit.started();
+          await pumpEventQueue();
+
+          expect(cubit.state.status, LocalUserPickerStatus.loading);
+        },
+      );
+
+      test('keep the picker loading until their profiles arrive', () async {
+        final answers = holdRequests(1);
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await followers.close();
+        await pumpEventQueue();
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+
+        answers.single.complete({a: profile(a, 'Zoe')});
+        await pumpEventQueue();
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+        expect(cubit.state.status, LocalUserPickerStatus.ready);
+      });
+
+      test('are the only follows whose profile is requested', () async {
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await pumpEventQueue();
+
+        expect(requests, [
+          [a],
+        ]);
+      });
+
+      test('are requested in follow order, not by closeness', () async {
+        when(() => follow.followingPubkeys).thenReturn([b, a, c]);
+        when(() => loader.load(any())).thenAnswer(
+          (_) async => {
+            a: UserRankingSignals(pubkey: a),
+            b: UserRankingSignals(pubkey: b),
+            c: UserRankingSignals(
+              pubkey: c,
+              lastInteractionAt: DateTime.utc(2026),
+            ),
+          },
+        );
+        final cubit = create();
+        await cubit.started();
+        followers.add([a, c, b]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [c, b, a]);
+        expect(requests, [
+          [b, a, c],
+        ]);
+      });
+
+      test('are requested in batches and shown as each one arrives', () async {
+        final keys = followMoreThanOneBatch();
+        final answers = holdRequests(2);
+        final cubit = create();
+        await cubit.started();
+        followers.add(keys);
+        await pumpEventQueue();
+        expect(requests, [keys.take(searchProfileResolveChunkSize).toList()]);
+
+        answers.first.complete({});
+        await pumpEventQueue();
+        expect(cubit.state.profiles, hasLength(searchProfileResolveChunkSize));
+        expect(requests, hasLength(2));
+        expect(requests.last, [keys.last]);
+
+        answers.last.complete({});
+        await pumpEventQueue();
+        expect(cubit.state.profiles, hasLength(keys.length));
+      });
+
+      test('are all listed when one of several requests fails', () async {
+        final keys = followMoreThanOneBatch();
+        final answers = holdRequests(2);
+        final cubit = create();
+        await cubit.started();
+        followers.add(keys);
+        await pumpEventQueue();
+        answers.first.completeError(Exception('offline'));
+        answers.last.complete({});
+        await pumpEventQueue();
+
+        expect(requests, hasLength(2));
+        expect(cubit.state.profiles, hasLength(keys.length));
+      });
+
+      test(
+        'are requested once when a later source confirms them again',
+        () async {
+          final cubit = create();
+          await cubit.started();
+          followers
+            ..add([a])
+            ..add([a, b]);
+          await pumpEventQueue();
+
+          expect(requests, [
+            [a],
+            [b],
+          ]);
+          expect(cubit.state.profiles.map((p) => p.pubkey), [a, b]);
+        },
+      );
+
+      test(
+        'have a generated name when they never published a profile',
+        () async {
+          stubPublished([]);
+          final cubit = create();
+          await cubit.started();
+          followers.add([a]);
+          await pumpEventQueue();
+
+          expect(cubit.state.profiles.map((p) => p.bestDisplayName), [
+            UserProfile.defaultDisplayNameFor(a),
+          ]);
+        },
+      );
+
+      test('have a generated name when the request fails', () async {
+        when(() => profiles.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')))
+            .thenAnswer((_) async => throw Exception('offline'));
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.bestDisplayName), [
+          UserProfile.defaultDisplayNameFor(a),
+        ]);
+      });
+
+      test('are looked up again after a replaced picker failed to', () async {
+        when(() => profiles.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')))
+            .thenAnswer((_) async => throw Exception('offline'));
+        final original = create();
+        await original.started();
+        followers.add([a]);
+        await pumpEventQueue();
+        final snapshot = original.state;
+        expect(snapshot.profiles.map((p) => p.pubkey), [a]);
+        await original.close();
+
+        stubPublished([profile(a, 'Zoe')]);
+        final replacement = create(initialState: snapshot);
+        await replacement.started();
+        followers.add([a]);
+        await pumpEventQueue();
+
+        expect(replacement.state.profiles.map((p) => p.bestDisplayName), [
+          'Zoe',
+        ]);
+      });
+
+      test('stay out when their account was deleted', () async {
+        when(() => profiles.isVanished(a)).thenReturn(true);
+        final cubit = create();
+        await cubit.started();
+        followers.add([a, b]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [b]);
+      });
+
+      test('stay out when already recorded as deleted', () async {
+        final cubit = create()
+          ..identityChanged(
+            vanishedPubkeys: {a},
+            deletedAccountLabel: 'withdrawn',
+          );
+        await cubit.started();
+        followers.add([a, b]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [b]);
+      });
+
+      test('leave a replaced picker when their account was deleted', () async {
+        when(() => profiles.isVanished(a)).thenReturn(true);
+        stubPublished([profile(b, 'Maria')]);
+        final cubit = create(
+          initialState: LocalUserPickerState(
+            profiles: [UserProfile.withoutMetadata(a)],
+          ),
+        );
+        await cubit.started();
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+        followers.add([a, b]);
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [b]);
+      });
+
+      test('are neither requested nor listed when blocked', () async {
+        final cubit = create(blocked: {a});
+        await cubit.started();
+        followers.add([a, b]);
+        await pumpEventQueue();
+
+        expect(requests, [
+          [b],
+        ]);
+        expect(cubit.state.profiles.map((p) => p.pubkey), [b]);
+      });
+
+      test('are not requested when blocked while another is open', () async {
+        final answers = holdRequests(2);
+        final blocked = <String>{};
+        final cubit = create(blocked: blocked);
+        await cubit.started();
+        followers
+          ..add([a])
+          ..add([a, b, c]);
+        await pumpEventQueue();
+        blocked.add(b);
+        answers.first.complete({});
+        await pumpEventQueue();
+
+        expect(requests, [
+          [a],
+          [c],
+        ]);
+      });
+
+      test('stay out when unfollowed before their profile arrives', () async {
+        final answers = holdRequests(1);
+        final cubit = create();
+        await cubit.started();
+        followers.add([a, b]);
+        await pumpEventQueue();
+        when(() => follow.followingPubkeys).thenReturn([b, c]);
+        answers.single.complete({a: profile(a, 'Zoe'), b: profile(b, 'Maria')});
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles.map((p) => p.pubkey), [b]);
+      });
+
+      test('are not requested once the picker is closed', () async {
+        final answers = holdRequests(2);
+        final cubit = create();
+        await cubit.started();
+        followers
+          ..add([a])
+          ..add([a, b]);
+        await pumpEventQueue();
+        await cubit.close();
+        answers.first.complete({a: profile(a, 'Zoe')});
+        await pumpEventQueue();
+
+        expect(requests, [
+          [a],
+        ]);
+        expect(cubit.state.profiles, isEmpty);
+      });
+
+      test('from an older load neither show in nor end a newer one', () async {
+        final answers = holdRequests(1);
+        final cubit = create();
+        await cubit.started();
+        followers.add([a]);
+        await followers.close();
+        await pumpEventQueue();
+        expect(requests, hasLength(1));
+
+        final newerFollowers = StreamController<List<String>>();
+        addTearDown(newerFollowers.close);
+        when(follow.streamMyFollowers).thenAnswer((_) => newerFollowers.stream);
+        await cubit.started();
+        answers.single.complete({a: profile(a, 'Zoe')});
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles, isEmpty);
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+      });
+    });
+
+    group('with nobody to list', () {
+      setUp(() => stubCached([]));
+
+      test('fails and logs why when no follower source answers', () async {
+        final logCapture = LogCaptureService();
+        await logCapture.clearAllLogs();
+        addTearDown(logCapture.clearAllLogs);
+        final cubit = create();
+        await cubit.started();
+        followers.addError(
+          StateError('followers unavailable'),
+          StackTrace.current,
+        );
+        await followers.close();
+        await pumpEventQueue();
+
+        expect(cubit.state.profiles, isEmpty);
+        expect(cubit.state.status, LocalUserPickerStatus.failure);
+        expect(
+          logCapture.getRecentLogs().map((entry) => entry.message),
+          contains(contains('followers unavailable')),
+        );
+        verify(() => loader.refreshInBackground([])).called(1);
+      });
+
+      test('looks again when a name is typed after a failed lookup', () async {
+        final cubit = create();
+        await cubit.started();
+        followers.addError(Exception('relay down'));
+        expect(cubit.state.status, LocalUserPickerStatus.failure);
+
+        cubit
+          ..queryChanged('m')
+          ..queryChanged('ma');
+        await pumpEventQueue();
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+        expect(cubit.state.query, 'ma');
+        verify(follow.streamMyFollowers).called(2);
+      });
+
+      test('does not look again when a name is typed otherwise', () async {
+        final cubit = create();
+        await cubit.started();
+        cubit.queryChanged('m');
+        followers.add([]);
+        await followers.close();
+        await pumpEventQueue();
+        expect(cubit.state.status, LocalUserPickerStatus.ready);
+        cubit.queryChanged('ma');
+        await pumpEventQueue();
+
+        expect(cubit.state.status, LocalUserPickerStatus.ready);
+        verify(follow.streamMyFollowers).called(1);
+      });
+
+      test('is ready once the lookup finished without a mutual', () async {
+        final cubit = create();
+        await cubit.started();
+        followers.add([]);
+        await pumpEventQueue();
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+
+        await followers.close();
+        await pumpEventQueue();
+        expect(cubit.state.profiles, isEmpty);
+        expect(cubit.state.status, LocalUserPickerStatus.ready);
+        verify(() => loader.refreshInBackground([])).called(1);
+      });
+
+      test('is ready without a lookup when nobody is followed', () async {
+        when(() => follow.followingPubkeys).thenReturn([]);
+        when(() => loader.load(any())).thenAnswer((_) async => {});
+        final cubit = create();
+        await cubit.started();
+
+        expect(cubit.state.status, LocalUserPickerStatus.ready);
+        verifyNever(follow.streamMyFollowers);
+        verify(() => loader.refreshInBackground([])).called(1);
+      });
+
+      test('loads again when no inherited row is confirmed yet', () async {
+        final cubit = create(
+          initialState: LocalUserPickerState(
+            profiles: [profile(a, 'Zoe')],
+            status: LocalUserPickerStatus.ready,
+          ),
+        );
+        await cubit.started();
+        expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+        followers.add([]);
+
+        expect(cubit.state.profiles, isEmpty);
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+      });
+
+      test(
+        'clears inherited rows when the follower stream completes empty',
+        () async {
+          final cubit = create(
+            initialState: LocalUserPickerState(
+              profiles: [profile(a, 'Zoe')],
+              status: LocalUserPickerStatus.ready,
+            ),
+          );
+          await cubit.started();
+          expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+
+          // The repository does not emit an empty union.
+          await followers.close();
+          await pumpEventQueue();
+
+          expect(cubit.state.profiles, isEmpty);
+          expect(cubit.state.status, LocalUserPickerStatus.ready);
+        },
+      );
+
+      test('loads again when every inherited row was unfollowed', () async {
+        final cubit = create(
+          initialState: LocalUserPickerState(
+            profiles: [profile(a, 'Zoe')],
+            status: LocalUserPickerStatus.ready,
+          ),
+        );
+        when(() => follow.followingPubkeys).thenReturn([b, c]);
+        await cubit.started();
+
+        expect(cubit.state.profiles, isEmpty);
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+      });
+
+      test('drops an inherited empty result as soon as it starts', () async {
+        final cubit = create(
+          initialState: LocalUserPickerState(
+            status: LocalUserPickerStatus.failure,
+          ),
+        );
+        final started = cubit.started();
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+
+        await started;
+        expect(cubit.state.status, LocalUserPickerStatus.loading);
+      });
     });
 
     test(

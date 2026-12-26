@@ -524,6 +524,20 @@ class DivineVideoPlayerInstanceTest {
         verify(exactly = 0) { mockHandler.postDelayed(any(), 200L) }
     }
 
+    @Test
+    fun `tells the playing listener every change and a final stop on dispose`() {
+        val listener = capturePlayerListener()
+        val reports = mutableListOf<Boolean>()
+        instance.playingListener = { reports += it }
+
+        listener.onIsPlayingChanged(true)
+        listener.onIsPlayingChanged(false)
+        listener.onIsPlayingChanged(true)
+        instance.dispose()
+
+        assertEquals(listOf(true, false, true, false), reports)
+    }
+
     // -- decoder crop --
 
     private val paddedCrop = listOf(0.0, 0.0, 1080.0 / 1088, 1.0)

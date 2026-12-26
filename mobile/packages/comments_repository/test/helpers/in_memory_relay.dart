@@ -15,6 +15,17 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 /// `NostrClientConfig` and the `RelayManagerConfig`.
 class InMemoryRelay implements WebSocketChannelFactory {
   bool Function(List<Map<String, dynamic>> filters)? refuse;
+
+  /// The most events the relay sends for one REQ, whatever limit it names, or
+  /// null for no maximum of its own.
+  int? maxEventsPerRequest;
+
+  /// The relay ends its next answer with an error after this many events.
+  int? cutOffNextAnswerAfter;
+
+  /// When set, the relay answers no REQ before this completes.
+  Future<void>? hold;
+
   final List<Map<String, dynamic>> _events = [];
   final List<_RelayConnection> _connections = [];
 
@@ -63,7 +74,7 @@ class InMemoryRelay implements WebSocketChannelFactory {
         byId[event['id'] as String] = event;
       }
     }
-    return byId.values.toList();
+    return byId.values.take(maxEventsPerRequest ?? byId.length).toList();
   }
 }
 
@@ -118,7 +129,7 @@ class _RelayConnection {
     }
   }
 
-  void _onClientFrame(Object? data) {
+  Future<void> _onClientFrame(Object? data) async {
     final frame = jsonDecode(data! as String) as List<dynamic>;
     switch (frame.first) {
       case 'REQ':
@@ -129,11 +140,19 @@ class _RelayConnection {
           channel.send(['CLOSED', id, 'restricted: filter refused']);
           return;
         }
-        _subscriptions[id] = filters;
-        for (final event in _relay._stored(filters)) {
+        if (_relay.hold case final hold?) await hold;
+        final cutOffAfter = _relay.cutOffNextAnswerAfter;
+        _relay.cutOffNextAnswerAfter = null;
+        final stored = _relay._stored(filters);
+        for (final event in stored.take(cutOffAfter ?? stored.length)) {
           _relay.sentEventIds.add(event['id'] as String);
           channel.send(['EVENT', id, event]);
         }
+        if (cutOffAfter != null) {
+          channel.send(['CLOSED', id, 'error: query timed out']);
+          return;
+        }
+        _subscriptions[id] = filters;
         channel.send(['EOSE', id]);
       case 'CLOSE':
         final id = frame[1] as String;

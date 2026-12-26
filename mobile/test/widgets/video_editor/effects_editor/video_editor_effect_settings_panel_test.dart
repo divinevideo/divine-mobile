@@ -1,11 +1,13 @@
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoDatePicker, DatePickerDateOrder;
+    show CupertinoDatePicker, CupertinoDatePickerMode, DatePickerDateOrder;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -13,10 +15,14 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
+import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:pro_image_editor/pro_image_editor.dart' show EmojiEditor;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show EditorVideo, VideoEffectParams, VideoEffectType;
 
@@ -28,12 +34,17 @@ void main() {
 
   group(VideoEditorEffectSettingsPanel, () {
     late VideoEditorEffectsCubit cubit;
+    late VideoEditorAudioVisualizerCubit visualizer;
 
     setUp(() {
       cubit = VideoEditorEffectsCubit(createSeed: () => 42)..startEditing();
+      visualizer = VideoEditorAudioVisualizerCubit();
     });
 
-    tearDown(() => cubit.close());
+    tearDown(() async {
+      await cubit.close();
+      await visualizer.close();
+    });
 
     Widget buildWidget({double height = 320, Locale? locale}) {
       return MaterialApp(
@@ -41,8 +52,13 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BlocProvider<VideoEditorEffectsCubit>.value(
-            value: cubit,
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<VideoEditorEffectsCubit>.value(value: cubit),
+              BlocProvider<VideoEditorAudioVisualizerCubit>.value(
+                value: visualizer,
+              ),
+            ],
             child: Align(
               alignment: .bottomCenter,
               child: SizedBox(
@@ -84,6 +100,67 @@ void main() {
       });
     });
 
+    group('follow the sound', () {
+      testWidgets('shows for an effect that can follow the sound, and makes '
+          'it follow the bass', (tester) async {
+        await pumpPanel(tester, EditorEffectType.introFade);
+        expect(find.text(l10n.videoEditorEffectsFollowSound), findsNothing);
+
+        cubit.selectType(EditorEffectType.tealOrange);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoEditorEffectsFollowSound), findsOneWidget);
+        await tester.tap(
+          find.bySemanticsLabel(
+            '${l10n.videoEditorEffectsFollowSound}: '
+            '${l10n.videoEditorEffectsFollowSoundBass}',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selection?.soundBand, EffectSoundBand.bass);
+      });
+
+      testWidgets('turns it off again', (tester) async {
+        cubit
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.highs);
+        await pumpPanel(tester, EditorEffectType.tealOrange);
+        await tester.tap(
+          find.bySemanticsLabel(
+            '${l10n.videoEditorEffectsFollowSound}: '
+            '${l10n.videoEditorEffectsFollowSoundOff}',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selection?.soundBand, isNull);
+      });
+
+      testWidgets('says when nothing in the video makes a sound', (
+        tester,
+      ) async {
+        visualizer
+          ..syncSources(sounds: const [], clips: const [])
+          ..setNeededByEffects(isNeeded: true);
+        cubit
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.whole);
+        await pumpPanel(tester, EditorEffectType.tealOrange);
+
+        expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsOneWidget);
+      });
+
+      testWidgets('says nothing about the sound while the effect keeps its '
+          'intensity', (tester) async {
+        visualizer
+          ..syncSources(sounds: const [], clips: const [])
+          ..setNeededByEffects(isNeeded: true);
+        await pumpPanel(tester, EditorEffectType.tealOrange);
+
+        expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsNothing);
+      });
+    });
+
     group('on the beat', () {
       testWidgets('shows for an effect that can fire on the beat, and turns '
           'it on', (tester) async {
@@ -114,8 +191,8 @@ void main() {
         expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsOneWidget);
       });
 
-      testWidgets('uses fixed negative hits on the beat and restores length '
-          'when it is turned off', (tester) async {
+      testWidgets('hides the length of a negative flash on the beat and keeps '
+          'it for when the beat is turned off', (tester) async {
         await pumpPanel(
           tester,
           const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -220,7 +297,9 @@ void main() {
       ) async {
         await pumpPanel(tester, EditorEffectType.subwoofer);
 
-        await tester.tap(find.text(l10n.videoEditorEffectHitRepeat));
+        final repeat = find.text(l10n.videoEditorEffectHitRepeat);
+        await scrollUntilTappable(tester, repeat, 50);
+        await tester.tap(repeat);
         await tester.pumpAndSettle();
 
         expect(
@@ -261,6 +340,64 @@ void main() {
           cubit.state.selectedSettings[HitTimingSettings.repeatParam],
           isTrue,
         );
+      });
+    });
+
+    group('follows an object', () {
+      Future<void> pumpFollowing(WidgetTester tester) async {
+        final swirl =
+            EditorVideoEffect.of(
+              id: 'swirl',
+              type: EditorEffectType.swirl,
+              intensity: 0.6,
+              startTime: const Duration(seconds: 1),
+              endTime: const Duration(seconds: 3),
+            ).withCenterPath(
+              EffectCenterPath(const [
+                (time: Duration.zero, center: Offset(0.2, 0.2)),
+                (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+              ]),
+            );
+        cubit
+          ..syncApplied([swirl])
+          ..startEditing(effectId: 'swirl')
+          ..setSettingsOpen(open: true);
+        await tester.pumpWidget(buildWidget(height: 600));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('says so in place of where the centre sits', (tester) async {
+        await pumpFollowing(tester);
+
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorEffectHitHorizontal),
+          findsNothing,
+        );
+      });
+
+      testWidgets('stops following, and offers where the centre sits again', (
+        tester,
+      ) async {
+        await pumpFollowing(tester);
+
+        await tester.tap(find.text(l10n.videoEditorEffectStopFollowing));
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selectionCenterPath, isNull);
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorEffectHitHorizontal),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('says nothing for an effect that follows nothing', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.swirl);
+
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsNothing);
       });
     });
 
@@ -348,6 +485,42 @@ void main() {
       });
     });
 
+    group('circle shape', () {
+      testWidgets('offers the mask shapes and opens the circle in the one '
+          'picked', (tester) async {
+        await pumpPanel(tester, EditorEffectType.outroCircle);
+        for (final label in [
+          l10n.videoEditorShapeMaskCircle,
+          l10n.videoEditorShapeMaskHeart,
+          l10n.videoEditorShapeMaskStar,
+          l10n.videoEditorShapeMaskTriangle,
+          l10n.videoEditorShapeMaskDiamond,
+          l10n.videoEditorShapeMaskHexagon,
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        final heart = find.text(l10n.videoEditorShapeMaskHeart);
+
+        await scrollUntilTappable(tester, heart, 50);
+        await tester.tap(heart);
+        await tester.pump();
+
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.iris],
+          IrisShape.heart.index,
+        );
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(
+              '${l10n.videoEditorEffectSettingShape}: '
+              '${l10n.videoEditorShapeMaskHeart}',
+            ),
+          ),
+          isSemantics(isSelected: true, isButton: true),
+        );
+      });
+    });
+
     group('movement', () {
       testWidgets('offers a tunnel its speed, except on the beat, and which '
           'way it zooms', (tester) async {
@@ -402,7 +575,7 @@ void main() {
                       '${Directory.systemTemp.path}/clip.mp4',
                     ),
                     duration: const Duration(seconds: 3),
-                    recordedAt: DateTime(1998, 12, 24),
+                    recordedAt: DateTime(1998, 12, 24, 18, 30, 15),
                     targetAspectRatio: model.AspectRatio.vertical,
                     originalAspectRatio: 9 / 16,
                   ),
@@ -503,6 +676,31 @@ void main() {
         expect(wheel(tester).initialDateTime, DateTime(1998, 12, 24));
       });
 
+      testWidgets("starts the security cam's clock at the time the video was "
+          'recorded, and stores the time turned to', (tester) async {
+        await pumpPanel(tester, EditorEffectType.cctv);
+        CupertinoDatePicker clock() => tester.widget<CupertinoDatePicker>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CupertinoDatePicker &&
+                widget.mode == CupertinoDatePickerMode.time,
+          ),
+        );
+
+        expect(find.text(l10n.videoEditorEffectSettingTime), findsOneWidget);
+        expect(clock().initialDateTime, DateTime(2000, 1, 1, 18, 30));
+        expect(clock().use24hFormat, isTrue);
+
+        clock().onDateTimeChanged(DateTime(2000, 1, 1, 7, 5));
+        await tester.pumpAndSettle();
+
+        // The seconds the clock started at stay, as the wheel has none.
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.time],
+          7 * 3600 + 5 * 60 + 15,
+        );
+      });
+
       testWidgets('hides the day and its format while the stamp is off', (
         tester,
       ) async {
@@ -540,6 +738,79 @@ void main() {
           expect(find.text(label), findsOneWidget, reason: label);
         }
         expect(find.byType(VideoEditorColorRow), findsNWidgets(2));
+      });
+    });
+
+    group('emoji rain', () {
+      setUp(() async {
+        await cubit.close();
+        cubit = VideoEditorEffectsCubit(
+          drawEmoji: (emoji) async => 'picture of $emoji',
+        )..startEditing();
+      });
+
+      Finder chip(String emoji) => find.bySemanticsLabel(
+        '${l10n.videoEditorEffectSettingEmoji}: $emoji',
+      );
+
+      testWidgets('picks an emoji from its row, with the picture drawn of it', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.emojiRain);
+        expect(
+          tester
+              .getSemantics(chip(EffectEmojiSetting.defaultEmoji))
+              .flagsCollection
+              .isSelected,
+          Tristate.isTrue,
+        );
+
+        await tester.tap(chip('🍕'));
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.settingValues[EffectSettingKeys.emoji], {
+          'text': '🍕',
+          'image': 'picture of 🍕',
+        });
+        expect(
+          tester.getSemantics(chip('🍕')).flagsCollection.isSelected,
+          Tristate.isTrue,
+        );
+      });
+
+      testWidgets('shows an emoji picked from the full picker first in its '
+          'row', (tester) async {
+        await pumpPanel(tester, EditorEffectType.emojiRain);
+        expect(chip('🦄'), findsNothing);
+
+        await cubit.pickEmoji(EffectSettingKeys.emoji, '🦄');
+        await tester.pumpAndSettle();
+
+        final row = [
+          for (final emoji in ['🦄', EffectEmojiSetting.defaultEmoji])
+            tester.getRect(chip(emoji)).left,
+        ];
+        expect(row.first, lessThan(row.last));
+      });
+
+      testWidgets('opens the full emoji picker from the end of its row', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.emojiRain);
+
+        final more = find.bySemanticsLabel(
+          l10n.videoEditorEffectSettingMoreEmoji,
+        );
+        await scrollUntilTappable(
+          tester,
+          more,
+          50,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EmojiEditor), findsOneWidget);
       });
     });
 

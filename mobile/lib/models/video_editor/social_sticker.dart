@@ -1,8 +1,13 @@
 // ABOUTME: A social or interactive sticker (a mention, crew, playlist, poll,
 // ABOUTME: RSVP and more), kept in its layer's meta, and what it adds to the post.
 
+import 'dart:convert';
+
+import 'package:challenge_protocol/challenge_protocol.dart'
+    show ChallengeDefinition, NostrEvent, parseChallengeEvent;
 import 'package:characters/characters.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
@@ -43,6 +48,10 @@ enum SocialStickerKind {
   /// One of the creator's video lists, shown by its title. A tap opens the
   /// list.
   playlist,
+
+  /// The Divine challenge the video is recorded for, shown by its title. A
+  /// tap opens the challenge, where viewers can join in.
+  challenge,
 
   /// The title and artist of a sound used in the video.
   soundCredit,
@@ -166,6 +175,8 @@ class SocialStickerData extends Equatable {
     this.linkTitle,
     this.playlistAddress,
     this.playlistTitle,
+    this.challengeAddress,
+    this.challengeTitle,
     this.soundTitle,
     this.soundArtist,
     this.soundId,
@@ -371,6 +382,69 @@ class SocialStickerData extends Equatable {
   /// viewer can see. A private list's videos are encrypted to its owner.
   static bool canPointTo(CuratedList list) => list.publicationTarget.isPublic;
 
+  /// The most characters a challenge's title shows.
+  static const int maxChallengeTitleLength = 40;
+
+  /// A challenge in [style] pointing to the challenge [definition], its
+  /// signed definition, defines and showing its title on one line, cut to
+  /// fit; `null` when [definition] is no valid definition of a challenge, or
+  /// of one a published sticker could not open.
+  static SocialStickerData? challengeOf(
+    NostrEvent definition, {
+    InfoStickerStyle style = InfoStickerStyle.light,
+  }) {
+    final parsed = parseChallengeEvent(definition).value;
+    if (parsed is! ChallengeDefinition) return null;
+    final title = parsed.title.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final sticker = SocialStickerData(
+      kind: SocialStickerKind.challenge,
+      style: style,
+      challengeAddress: parsed.coordinate,
+      challengeTitle: _fitChallengeTitle(title),
+    );
+    return _opensItsChallenge(sticker) ? sticker : null;
+  }
+
+  /// Whether a viewer's app can read [challenge] back from its tag and link
+  /// to it. A definition's d-tag can be anything; a tag's and an naddr's
+  /// cannot.
+  static bool _opensItsChallenge(SocialStickerData challenge) {
+    final target = challenge.tapTarget;
+    if (target == null) return false;
+    final region = VideoStickerRegion.fromTag(
+      VideoStickerRegion(
+        kind: challenge.tapKind,
+        target: target,
+        centerX: 0.5,
+        centerY: 0.5,
+        width: 0.5,
+        height: 0.5,
+        label: challenge.tapLabel,
+      ).toTag(),
+    );
+    final identifier = region?.challengeCoordinate?.identifier;
+    return identifier != null &&
+        region?.target == target &&
+        // An naddr gives each field a single byte for its length.
+        utf8.encode(identifier).length <= 255;
+  }
+
+  /// [title], cut to end in an ellipsis when it has more characters than a
+  /// challenge shows, or more code units than a sticker tag's label holds: a
+  /// single emoji can take more than ten.
+  static String _fitChallengeTitle(String title) {
+    bool fits(String text) =>
+        text.characters.length <= maxChallengeTitleLength &&
+        text.length <= VideoStickerRegion.maxLabelLength;
+    if (fits(title)) return title;
+    var kept = title.characters.take(maxChallengeTitleLength - 1);
+    String cut() => '${kept.toString().trimRight()}…';
+    while (kept.isNotEmpty && !fits(cut())) {
+      kept = kept.skipLast(1);
+    }
+    return cut();
+  }
+
   /// The most characters a countdown's title can have.
   static const int maxCountdownTitleLength = 40;
 
@@ -499,6 +573,14 @@ class SocialStickerData extends Equatable {
   /// it.
   final String? playlistTitle;
 
+  /// The address of the challenge a challenge sticker opens,
+  /// `31923:<pubkey>:<d>`: the organizer and the d-tag of its definition.
+  final String? challengeAddress;
+
+  /// The title a challenge sticker shows, its challenge's as it was when the
+  /// video was recorded for it.
+  final String? challengeTitle;
+
   /// The title of the credited sound.
   final String? soundTitle;
 
@@ -609,6 +691,7 @@ class SocialStickerData extends Equatable {
     hashtag,
     linkTitle ?? linkDomain,
     playlistTitle,
+    challengeTitle,
     soundTitle,
     soundArtist,
     lyric,
@@ -661,6 +744,9 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.playlist =>
       VideoStickerRegion.isVideoListAddress(playlistAddress ?? '') &&
           _hasPlaylistTitle,
+    SocialStickerKind.challenge =>
+      VideoStickerRegion.isCalendarEventAddress(challengeAddress ?? '') &&
+          _hasChallengeTitle,
     SocialStickerKind.soundCredit => soundTitle?.isNotEmpty ?? false,
     SocialStickerKind.countdown =>
       (countdownTitle?.trim().isNotEmpty ?? false) && countdownEnd != null,
@@ -706,6 +792,16 @@ class SocialStickerData extends Equatable {
     return text.isNotEmpty &&
         !text.contains('\n') &&
         text.characters.length <= maxPlaylistTitleLength;
+  }
+
+  /// Whether a challenge has a title, on one line no longer than
+  /// [maxChallengeTitleLength] that fits a sticker tag's label.
+  bool get _hasChallengeTitle {
+    final text = challengeTitle?.trim() ?? '';
+    return text.isNotEmpty &&
+        !text.contains('\n') &&
+        text.characters.length <= maxChallengeTitleLength &&
+        text.length <= VideoStickerRegion.maxLabelLength;
   }
 
   /// Whether a question, Add yours or replies sticker has what it asks or is
@@ -773,6 +869,7 @@ class SocialStickerData extends Equatable {
   VideoStickerKind get tapKind => switch (kind) {
     SocialStickerKind.link => VideoStickerKind.link,
     SocialStickerKind.playlist => VideoStickerKind.playlist,
+    SocialStickerKind.challenge => VideoStickerKind.challenge,
     SocialStickerKind.mention => VideoStickerKind.mention,
     SocialStickerKind.crew => VideoStickerKind.crew,
     SocialStickerKind.hashtag => VideoStickerKind.hashtag,
@@ -788,8 +885,8 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.rsvp => VideoStickerKind.rsvp,
   };
 
-  /// The web address, hex pubkey, hashtag or list address a tap on the
-  /// published sticker opens; for a sound credit its sound's page id, or
+  /// The web address, hex pubkey, hashtag, list or challenge address a tap on
+  /// the published sticker opens; for a sound credit its sound's page id, or
   /// empty when it has none and opens the video's own sound; a countdown's
   /// end in Unix seconds; a reply's event id; empty for a poll, quiz or
   /// slider, whose poll gets its id only when it is published, and for an
@@ -800,6 +897,7 @@ class SocialStickerData extends Equatable {
   String? get tapTarget => switch (kind) {
     SocialStickerKind.link => normalizeLinkUrl(url ?? ''),
     SocialStickerKind.playlist => isComplete ? playlistAddress : null,
+    SocialStickerKind.challenge => isComplete ? challengeAddress : null,
     SocialStickerKind.mention =>
       NostrHexUtils.isValidPubkey(pubkey ?? '') ? pubkey!.toLowerCase() : null,
     SocialStickerKind.crew =>
@@ -825,7 +923,8 @@ class SocialStickerData extends Equatable {
   };
 
   /// The text the sticker shows, without its `@` or `#`, so the published
-  /// video can draw it again over itself: a playlist's title; for a sound
+  /// video can draw it again over itself: a playlist's or a challenge's
+  /// title; for a sound
   /// credit its title, artist and line of lyrics, one per line; for a reply
   /// the name and comment it shows, one per line; for a poll or a quiz its
   /// question and answers, and for a slider its question and emoji, one per
@@ -836,6 +935,7 @@ class SocialStickerData extends Equatable {
   String? get tapLabel => switch (kind) {
     SocialStickerKind.link => linkTitle ?? linkDomain,
     SocialStickerKind.playlist => playlistTitle?.trim(),
+    SocialStickerKind.challenge => challengeTitle?.trim(),
     SocialStickerKind.mention => name,
     SocialStickerKind.crew => [
       for (final person in people) person.name.trim(),
@@ -889,6 +989,7 @@ class SocialStickerData extends Equatable {
     final kind = switch (region.kind) {
       VideoStickerKind.link => SocialStickerKind.link,
       VideoStickerKind.playlist => SocialStickerKind.playlist,
+      VideoStickerKind.challenge => SocialStickerKind.challenge,
       VideoStickerKind.mention => SocialStickerKind.mention,
       VideoStickerKind.hashtag => SocialStickerKind.hashtag,
       VideoStickerKind.sound => SocialStickerKind.soundCredit,
@@ -927,6 +1028,12 @@ class SocialStickerData extends Equatable {
         style: style,
         playlistAddress: region.target,
         playlistTitle: label,
+      ),
+      VideoStickerKind.challenge => SocialStickerData(
+        kind: SocialStickerKind.challenge,
+        style: style,
+        challengeAddress: region.target,
+        challengeTitle: label,
       ),
       VideoStickerKind.mention => SocialStickerData(
         kind: SocialStickerKind.mention,
@@ -1025,6 +1132,8 @@ class SocialStickerData extends Equatable {
     'linkTitle': ?linkTitle,
     'playlistAddress': ?playlistAddress,
     'playlistTitle': ?playlistTitle,
+    'challengeAddress': ?challengeAddress,
+    'challengeTitle': ?challengeTitle,
     'soundTitle': ?soundTitle,
     'soundArtist': ?soundArtist,
     'soundId': ?soundId,
@@ -1083,6 +1192,8 @@ class SocialStickerData extends Equatable {
     linkTitle: linkTitle,
     playlistAddress: playlistAddress,
     playlistTitle: playlistTitle ?? this.playlistTitle,
+    challengeAddress: challengeAddress,
+    challengeTitle: challengeTitle,
     soundTitle: soundTitle ?? this.soundTitle,
     soundArtist: soundArtist ?? this.soundArtist,
     soundId: soundId,
@@ -1184,6 +1295,8 @@ class SocialStickerData extends Equatable {
       linkTitle: text('linkTitle'),
       playlistAddress: text('playlistAddress'),
       playlistTitle: text('playlistTitle'),
+      challengeAddress: text('challengeAddress'),
+      challengeTitle: text('challengeTitle'),
       soundTitle: text('soundTitle'),
       soundArtist: text('soundArtist'),
       soundId: text('soundId'),
@@ -1252,6 +1365,8 @@ class SocialStickerData extends Equatable {
     linkTitle,
     playlistAddress,
     playlistTitle,
+    challengeAddress,
+    challengeTitle,
     soundTitle,
     soundArtist,
     soundId,
@@ -1294,6 +1409,26 @@ class SocialStickerCredits extends Equatable {
     this.calendarEvent,
   });
 
+  /// The credits of the stickers at the current step of the saved history.
+  /// An unreadable history throws instead of silently omitting its stickers.
+  factory SocialStickerCredits.fromEditorHistory(
+    Map<String, dynamic> editorStateHistory,
+  ) {
+    if (editorStateHistory.isEmpty) return const SocialStickerCredits();
+    final history = ImportStateHistory.fromMap(
+      editorStateHistory,
+      configs: ImportEditorConfigs(
+        // The stickers are read from the layers' meta, never drawn.
+        widgetLoader: (id, {meta}) => const SizedBox(),
+      ),
+    );
+    final position = history.editorPosition;
+    if (position < 0 || position >= history.stateHistory.length) {
+      return const SocialStickerCredits();
+    }
+    return SocialStickerCredits.of(history.stateHistory[position].layers);
+  }
+
   /// The credits of the social stickers among [layers].
   factory SocialStickerCredits.of(Iterable<Layer> layers) {
     final hashtags = <String>{};
@@ -1317,8 +1452,9 @@ class SocialStickerCredits extends Equatable {
           );
         case SocialStickerKind.link:
           links.add(SocialStickerData.normalizeLinkUrl(sticker.url!)!);
-        case SocialStickerKind.playlist:
-          // Opened from its sticker alone: nothing to add to the post.
+        case SocialStickerKind.playlist || SocialStickerKind.challenge:
+          // Opened from its sticker alone: nothing to add to the post. A
+          // video recorded for a challenge joins it by an entry of its own.
           break;
         case SocialStickerKind.soundCredit:
           // The sound is credited in the event through its own tags already.

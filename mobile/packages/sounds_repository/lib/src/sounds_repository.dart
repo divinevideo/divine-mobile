@@ -133,6 +133,13 @@ class SoundsRepository {
   /// Default cap on the sounds one [searchSounds] tag query pulls.
   static const int maxSearchResults = 50;
 
+  /// How many sounds [searchSounds] asks Funnelcake for per page by default.
+  ///
+  /// Funnelcake's cost grows with each hit on a query it has not seen yet:
+  /// a page of 20 answers in about half the time of 50. The relays' search
+  /// has no later pages, so it keeps [maxSearchResults].
+  static const int searchPageSize = 20;
+
   /// The `m` tag values every audio query asks the relay for.
   ///
   /// Kind 1063 is NIP-94 *file* metadata, not audio metadata: other clients
@@ -1023,7 +1030,9 @@ class SoundsRepository {
   /// [fetchPopularSounds] does, so it carries the reuse and source-video tags
   /// the picker relies on, and one no relay returns is left out. A page can
   /// therefore hold fewer sounds than [limit], or none, and still not be the
-  /// last: pass its `nextCursor` as [cursor] for the next.
+  /// last: pass its `nextCursor` as [cursor] for the next. Without a
+  /// [limit], a Funnelcake page asks for [searchPageSize] sounds and the
+  /// relays' single page for up to [maxSearchResults].
   ///
   /// When Funnelcake cannot answer the first page, the relays are searched
   /// instead ([SoundSearchSource.relays]), in one page. That covers a client
@@ -1055,7 +1064,7 @@ class SoundsRepository {
     String query, {
     SoundKind? kind,
     SoundListSort? sort,
-    int limit = maxSearchResults,
+    int? limit,
     String? cursor,
   }) async {
     final terms = searchTermsOf(query);
@@ -1077,7 +1086,7 @@ class SoundsRepository {
           terms,
           kind: kind,
           sort: sort,
-          limit: limit,
+          limit: limit ?? searchPageSize,
           cursor: cursor,
         );
       } on Exception catch (e) {
@@ -1091,7 +1100,7 @@ class SoundsRepository {
           terms,
           kind: kind,
           sort: sort,
-          limit: limit,
+          limit: limit ?? searchPageSize,
         );
       } on Exception catch (e) {
         final reason = _failureReason(e);
@@ -1102,7 +1111,12 @@ class SoundsRepository {
         );
       }
     }
-    return _searchRelays(query, terms, kind: kind, limit: limit);
+    return _searchRelays(
+      query,
+      terms,
+      kind: kind,
+      limit: limit ?? maxSearchResults,
+    );
   }
 
   /// A page of Funnelcake's sound search for [terms]; see [searchSounds].
@@ -1416,50 +1430,7 @@ class SoundsRepository {
         return null;
       }
 
-      if (event.kind == audioEventKind) {
-        final audioEvent = AudioEvent.fromNostrEvent(event);
-        _cacheSound(audioEvent);
-        return audioEvent;
-      }
-
-      // A video's "original sound" is not a standalone Kind 1063 event — it is
-      // the audio track of the source Kind 34236 video. When a reusing video
-      // references that source video as its audio, synthesize the
-      // original-sound attribution so the original creator is credited
-      // instead of the reusing user. Title is left null so the reader
-      // localizes "Original sound" and resolves the creator name from the
-      // synthesized pubkey. Cached under [eventId] directly (not via
-      // [_cacheSound]) so it is not surfaced in the sounds-browser stream.
-      if (NIP71VideoKinds.isVideoKind(event.kind)) {
-        try {
-          final audioEvent = AudioEvent.fromVideoOriginalSound(
-            VideoEvent.fromNostrEvent(event),
-          );
-          _cache[eventId] = audioEvent;
-          return audioEvent;
-        } on Object catch (e) {
-          // coverage:ignore-start
-          // Defensive net for adversarial relay data. For a video-kind event
-          // `VideoEvent.fromNostrEvent` does not throw (the kind is already
-          // validated by the `isVideoKind` gate above and `Event.tags` is
-          // strictly typed), so this is unreachable in practice; kept to
-          // downgrade a hypothetical parse failure to a warning + null instead
-          // of the outer error + rethrow.
-          _logUnresolvedSoundOnce(
-            eventId,
-            'Failed to synthesize original sound from video $eventId: $e',
-          );
-          return null;
-          // coverage:ignore-end
-        }
-      }
-
-      _logUnresolvedSoundOnce(
-        eventId,
-        'Event $eventId is not a Kind $audioEventKind audio event '
-        '(got Kind ${event.kind})',
-      );
-      return null;
+      return _soundFromEvent(event);
     } catch (e) {
       Log.error(
         'Error fetching sound by ID: $e',
@@ -1468,6 +1439,85 @@ class SoundsRepository {
       );
       rethrow;
     }
+  }
+
+  /// Fetches a sound by asking only Divine's server whether it exists.
+  ///
+  /// Unlike [fetchSoundById], null always means the server answered that it
+  /// has no such sound, because it was never there, was deleted, or is hidden
+  /// by moderation. A copy on a relay or in the cache does not count.
+  ///
+  /// When [eventId] is a video that has since been edited, this returns the
+  /// original sound of its newest version, whose id differs from [eventId].
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<AudioEvent?> fetchSoundByIdConfirmed(String eventId) async {
+    final client = _funnelcakeApiClient;
+    if (client == null) throw const FunnelcakeNotConfiguredException();
+    final event =
+        await client.getEvent(eventId) ??
+        await _newestVideoRevision(client, eventId);
+    return event == null ? null : _soundFromEvent(event);
+  }
+
+  /// The version that replaced the video [eventId], or null when it was never
+  /// replaced or its newest version is deleted or hidden.
+  Future<Event?> _newestVideoRevision(
+    FunnelcakeApiClient client,
+    String eventId,
+  ) async {
+    final revisions = await client.getVideoRevisions(eventId);
+    if (revisions.isEmpty || revisions.last == eventId) return null;
+    return client.getEvent(revisions.last);
+  }
+
+  /// The sound [event] is or carries, or null when it is neither a sound nor
+  /// a video.
+  AudioEvent? _soundFromEvent(Event event) {
+    if (event.kind == audioEventKind) {
+      final audioEvent = AudioEvent.fromNostrEvent(event);
+      _cacheSound(audioEvent);
+      return audioEvent;
+    }
+
+    // A video's "original sound" is not a standalone Kind 1063 event — it is
+    // the audio track of the source Kind 34236 video. When a reusing video
+    // references that source video as its audio, synthesize the
+    // original-sound attribution so the original creator is credited
+    // instead of the reusing user. Title is left null so the reader
+    // localizes "Original sound" and resolves the creator name from the
+    // synthesized pubkey. Cached under [event.id] directly (not via
+    // [_cacheSound]) so it is not surfaced in the sounds-browser stream.
+    if (NIP71VideoKinds.isVideoKind(event.kind)) {
+      try {
+        final audioEvent = AudioEvent.fromVideoOriginalSound(
+          VideoEvent.fromNostrEvent(event),
+        );
+        _cache[event.id] = audioEvent;
+        return audioEvent;
+      } on Object catch (e) {
+        // coverage:ignore-start
+        // Defensive net for adversarial relay data. For a video-kind event
+        // `VideoEvent.fromNostrEvent` does not throw (the kind is already
+        // validated by the `isVideoKind` gate above and `Event.tags` is
+        // strictly typed), so this is unreachable in practice; kept to
+        // downgrade a hypothetical parse failure to a warning + null instead
+        // of the outer error + rethrow.
+        _logUnresolvedSoundOnce(
+          event.id,
+          'Failed to synthesize original sound from video ${event.id}: $e',
+        );
+        return null;
+        // coverage:ignore-end
+      }
+    }
+
+    _logUnresolvedSoundOnce(
+      event.id,
+      'Event ${event.id} is not a Kind $audioEventKind audio event '
+      '(got Kind ${event.kind})',
+    );
+    return null;
   }
 
   Future<AudioEvent?> _fetchVideoOriginalSound(String soundId) async {

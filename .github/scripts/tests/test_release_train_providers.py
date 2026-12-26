@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import io
 import json
 import tempfile
@@ -11,9 +12,11 @@ import release_train_fakes  # adds repository scripts to sys.path
 from release_train.providers import (
     Apple,
     BeforeStoreMutationError,
+    ConsoleReviewRequired,
     DeferredReview,
     Play,
     ProviderError,
+    request_json,
     verify_bundle,
 )
 
@@ -23,7 +26,7 @@ class FakeHTTP:
         self.calls = []
         self.responses = []
 
-    def __call__(self, method, url, headers=None, body=None):
+    def __call__(self, method, url, headers=None, body=None, **_kwargs):
         self.calls.append((method, url, headers, body))
         result = self.responses.pop(0) if self.responses else {"id": "edit"}
         if isinstance(result, Exception):
@@ -93,6 +96,77 @@ class ProviderTest(unittest.TestCase):
             Play("token", request=http).promote(123, notes=play_notes())
         self.assertEqual([call[0] for call in http.calls], ["POST", "PUT", "POST", "POST"])
 
+    def test_play_upload_retries_commit_with_changes_not_sent_for_review_when_console_required(self):
+        with tempfile.TemporaryDirectory() as d:
+            bundle = Path(d) / "app-release.aab"
+            bundle.write_bytes(b"signed bundle")
+            digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+            http = FakeHTTP()
+            http.responses = [
+                {"id": "edit-1"},
+                {"versionCode": 981},
+                {},
+                ConsoleReviewRequired(
+                    "Google Play requires review submission from Play Console",
+                    diagnostic={"code": 400, "status": "INVALID_ARGUMENT"},
+                ),
+                {"id": "edit-1"},
+            ]
+            result = Play("token", request=http).upload(
+                bundle, 981, digest, notes=play_notes(), allow_console_review=True
+            )
+            self.assertEqual(result, {"id": "edit-1"})
+            commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
+            self.assertEqual(
+                commit_urls,
+                [
+                    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/co.openvine.app/edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
+                    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/co.openvine.app/edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW&changesNotSentForReview=true",
+                ],
+            )
+            # Bundle upload ran only once; retry reused the open edit.
+            self.assertEqual(
+                sum(1 for c in http.calls if "/bundles?uploadType=media" in c[1]), 1
+            )
+
+    def test_play_upload_retries_only_opted_in_console_submission_errors(self):
+        cases = [
+            (DeferredReview("CHANGES_ALREADY_IN_REVIEW"), {"allow_console_review": True}),
+            (ProviderError("HTTP 500"), {"allow_console_review": True}),
+            (ConsoleReviewRequired("Play Console submission required"), {}),
+        ]
+        for failure, options in cases:
+            with self.subTest(failure=type(failure).__name__), tempfile.TemporaryDirectory() as d:
+                bundle = Path(d) / "app-release.aab"
+                bundle.write_bytes(b"signed bundle")
+                digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+                http = FakeHTTP()
+                http.responses = [{"id": "edit-1"}, {"versionCode": 981}, {}, failure]
+                with self.assertRaises(type(failure)):
+                    Play("token", request=http).upload(
+                        bundle, 981, digest, notes=play_notes(), **options
+                    )
+                commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
+                self.assertEqual(len(commit_urls), 1)
+                self.assertNotIn("changesNotSentForReview", commit_urls[0])
+
+    def test_play_promote_never_falls_back_to_changes_not_sent_for_review(self):
+        http = FakeHTTP()
+        http.responses = [
+            {"id": "edit-1"},
+            {},
+            {},
+            ConsoleReviewRequired(
+                "Google Play requires review submission from Play Console",
+                diagnostic={"code": 400, "status": "INVALID_ARGUMENT"},
+            ),
+        ]
+        with self.assertRaises(ConsoleReviewRequired):
+            Play("token", request=http).promote(981, notes=play_notes())
+        commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
+        self.assertEqual(len(commit_urls), 1)
+        self.assertNotIn("changesNotSentForReview", commit_urls[0])
+
     def test_digest_mismatch_and_missing_artifact_fail_closed(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "bundle.aab"
@@ -120,6 +194,39 @@ class ProviderTest(unittest.TestCase):
         self.assertTrue(any("/betaAppReviewSubmissions" in c[1] for c in http.calls))
 
 
+class _TruncatedBody(io.RawIOBase):
+    def read(self, *args):
+        raise http.client.IncompleteRead(b"{", 10)
+
+
+class RequestJsonTruncationTest(unittest.TestCase):
+    def open_returning(self, outcome):
+        class Transport:
+            def open(self, request, timeout):
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+
+        return patch("release_train.providers.urllib.request.build_opener",
+                     return_value=Transport())
+
+    def test_truncated_response_is_a_provider_error(self):
+        with (
+            self.open_returning(_TruncatedBody()),
+            self.assertRaisesRegex(ProviderError, "Provider response unavailable"),
+        ):
+            request_json("GET", "https://api.example/x")
+
+    def test_truncated_error_body_keeps_the_http_status(self):
+        error = urllib.error.HTTPError(
+            "https://api.example/x", 502, "Bad Gateway", {}, _TruncatedBody())
+        with (
+            self.open_returning(error),
+            self.assertRaisesRegex(ProviderError, "HTTP 502"),
+        ):
+            request_json("GET", "https://api.example/x")
+
+
 class ArtifactRedirectTest(unittest.TestCase):
     def test_download_redirect_strips_provider_credentials(self):
         from urllib.request import Request
@@ -134,15 +241,13 @@ class ArtifactRedirectTest(unittest.TestCase):
             request, None, 302, "", {}, "https://storage.googleapis.com/signed-artifact"
         )
         self.assertFalse(redirected.headers)
-        with self.assertRaises(ProviderError):
-            ArtifactRedirect().redirect_request(
-                request,
-                None,
-                302,
-                "",
-                {},
-                "http://storage.googleapis.com/signed-artifact",
-            )
+        for url in (
+            "http://storage.googleapis.com/signed-artifact",
+            "https://unexpected.example/signed-artifact",
+            "https://storage.googleapis.com:8443/signed-artifact",
+        ):
+            with self.subTest(url=url), self.assertRaises(ProviderError):
+                ArtifactRedirect().redirect_request(request, None, 302, "", {}, url)
 
 
 if __name__ == "__main__":
@@ -325,3 +430,58 @@ class PlayUploadTransportTest(unittest.TestCase):
                         Play('token').upload(artifact, 123, digest, notes=play_notes())
                 self.assertNotIn('secret transport details', str(error.exception))
                 self.assertEqual(len(calls), 2)
+
+
+class AppleErrorDiagnosticTest(unittest.TestCase):
+    def test_request_json_parses_apple_errors_array_into_diagnostic(self):
+        payload = json.dumps({
+            'errors': [{
+                'status': '409',
+                'code': 'ENTITY_ERROR.ATTRIBUTE.INVALID',
+                'title': 'An attribute value is invalid.',
+                'detail': 'Private Apple review prose that must not leak into logs',
+            }]
+        }).encode()
+        http_error = urllib.error.HTTPError(
+            'https://api.appstoreconnect.apple.com/v1/reviewSubmissions',
+            409,
+            'Conflict',
+            {},
+            io.BytesIO(payload),
+        )
+
+        class Transport:
+            def open(self, request, timeout):
+                raise http_error
+
+        with (
+            patch('release_train.providers.urllib.request.build_opener', return_value=Transport()),
+            self.assertRaises(ProviderError) as ctx,
+        ):
+            request_json('POST', 'https://api.appstoreconnect.apple.com/v1/reviewSubmissions')
+        self.assertIn('Provider request failed (HTTP 409)', str(ctx.exception))
+        self.assertEqual(ctx.exception.diagnostic['code'], 409)
+        self.assertEqual(ctx.exception.diagnostic['reasons'], ['ENTITY_ERROR.ATTRIBUTE.INVALID'])
+        self.assertEqual(ctx.exception.diagnostic['status'], '409')
+        self.assertNotIn('Private Apple review prose', str(ctx.exception))
+
+    def test_apple_call_includes_safe_operation_and_validated_code_only(self):
+        for code, expect_code in [
+            ('ENTITY_ERROR.ATTRIBUTE.INVALID', True),
+            ('BAD CODE WITH SPACES / PROSE', False),
+        ]:
+            with self.subTest(code=code):
+                def fail_http(method, url, headers=None, body=None, *, code=code):
+                    raise ProviderError(
+                        'Provider request failed (HTTP 409)',
+                        diagnostic={'code': 409, 'status': '409', 'reasons': [code], 'message': 'Sensitive prose'},
+                    )
+
+                apple = Apple('token', 'group', request=fail_http)
+                with self.assertRaises(ProviderError) as ctx:
+                    apple.call('POST', '/reviewSubmissions', {'data': {}})
+                message = str(ctx.exception)
+                self.assertIn('App Store Connect review submission failed', message)
+                self.assertIn('HTTP 409', message)
+                self.assertNotIn('Sensitive prose', message)
+                self.assertEqual(code in message, expect_code)

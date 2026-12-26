@@ -12,7 +12,23 @@ import 'package:nostr_sdk/relay/client_connected.dart';
 import 'package:test/test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-class _MockRelayPool extends Mock implements RelayPool {}
+class _MockRelayPool extends Mock implements RelayPool {
+  Stream<String> statusChanges = const Stream.empty();
+  final suspendedUrls = <String>{};
+
+  @override
+  Stream<String> get connectionStatusChanges => statusChanges;
+
+  @override
+  bool isConnectionSuspended(String url) => suspendedUrls.contains(url);
+
+  @override
+  bool resumeConnections() {
+    final wasSuspended = suspendedUrls.isNotEmpty;
+    suspendedUrls.clear();
+    return wasSuspended;
+  }
+}
 
 class _MockRelay extends Mock implements Relay {}
 
@@ -101,6 +117,7 @@ void main() {
     config = _createTestConfig();
 
     // Set up default mock behavior
+
     when(() => mockRelayPool.activeRelays()).thenReturn([]);
     when(() => mockRelayPool.getRelay(any())).thenReturn(null);
     when(
@@ -117,6 +134,86 @@ void main() {
   tearDown(() {
     reset(mockRelayPool);
     reset(mockStorage);
+  });
+
+  group('relay status synchronization', () {
+    test(
+      'reports AUTH and disconnect from pool events without polling',
+      () async {
+        final changes = StreamController<String>.broadcast();
+        addTearDown(changes.close);
+        mockRelayPool.statusChanges = changes.stream;
+        final relay = _MockRelay();
+        final status = RelayStatus(testDefaultRelayUrl)
+          ..connected = ClientConnected.connected;
+        when(() => relay.relayStatus).thenReturn(status);
+        when(
+          () => mockRelayPool.getRelay(testDefaultRelayUrl),
+        ).thenReturn(relay);
+        await manager.initialize();
+
+        final authed = manager.statusStream.first;
+        status.authed = true;
+        changes.add(testDefaultRelayUrl);
+        expect(
+          (await authed)[testDefaultRelayUrl]?.state,
+          RelayState.authenticated,
+        );
+
+        final disconnected = manager.statusStream.first;
+        status.connected = ClientConnected.disconnect;
+        changes.add(testDefaultRelayUrl);
+        expect(
+          (await disconnected)[testDefaultRelayUrl]?.state,
+          RelayState.disconnected,
+        );
+        await manager.dispose();
+      },
+    );
+
+    test(
+      'foreground repairs relays skipped by an in-flight background cycle',
+      () async {
+        await manager.initialize();
+        expect(await manager.addRelay(testCustomRelayUrl), isTrue);
+        addTearDown(manager.dispose);
+        mockRelayPool.suspendedUrls.add(testCustomRelayUrl);
+        final dials = <String>[];
+        final firstDial = Completer<bool>();
+        when(
+          () => mockRelayPool.add(
+            any(),
+            autoSubscribe: any(named: 'autoSubscribe'),
+          ),
+        ).thenAnswer((invocation) async {
+          final relay = invocation.positionalArguments.single as Relay;
+          dials.add(relay.url);
+          return dials.length == 1 ? firstDial.future : true;
+        });
+
+        final background = manager.forceReconnectAll();
+        await pumpEventQueue();
+        expect(dials, [testDefaultRelayUrl]);
+
+        manager.resumeIdleRelayConnections();
+        final foreground = manager.forceReconnectAll();
+        await pumpEventQueue();
+        expect(dials, contains(testCustomRelayUrl));
+
+        firstDial.complete(false);
+        await Future.wait([background, foreground]);
+      },
+    );
+
+    test('initialization leaves no periodic status polling timer', () {
+      fakeAsync((async) {
+        var initialized = false;
+        unawaited(manager.initialize().then((_) => initialized = true));
+        async.flushMicrotasks();
+        expect(initialized, isTrue);
+        expect(async.periodicTimerCount, isZero);
+      });
+    });
   });
 
   group('RelayManager', () {
@@ -2680,6 +2777,7 @@ void main() {
 
     setUp(() {
       mockRelayPool = _MockRelayPool();
+
       when(() => mockRelayPool.activeRelays()).thenReturn([]);
       when(() => mockRelayPool.getRelay(any())).thenReturn(null);
       when(

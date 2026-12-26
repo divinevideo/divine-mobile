@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/messages/messages_navigation_cubit.dart';
 import 'package:openvine/blocs/rooms/rooms_cubit.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
+import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/chat/rooms_view.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -109,6 +110,7 @@ class _MessagesContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final catalogState = ref.watch(concordRoomCatalogProvider);
     final catalog = resolveConcordCatalog(catalogState);
+    if (catalog?.isReal ?? false) ref.watch(roomAuthorProfileReadProvider);
     return MessagesHomeView(
       direct: direct,
       roomsUnreadCount: summaries.values.totalUnread,

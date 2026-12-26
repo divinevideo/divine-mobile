@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 // ignore: avoid_relative_lib_imports, scripts are outside lib/ and not importable through package:openvine.
 import '../../scripts/lib/empty_catch_detector.dart';
+import 'helpers/stub_detector.dart';
 
 void main() {
   group('findEmptyCatchesInSource', () {
@@ -135,7 +136,10 @@ void run() {
     late String scriptPath;
     late String baselinePath;
 
-    ProcessResult run({bool update = false}) => Process.runSync(
+    ProcessResult run({
+      bool update = false,
+      StubDetector? stub,
+    }) => Process.runSync(
       'bash',
       [scriptPath],
       environment: {
@@ -148,6 +152,7 @@ void run() {
         'EMPTY_CATCH_BASELINE_REPO_PATH':
             'mobile/scripts/baseline/empty-catch-test-no-base-baseline.txt',
         if (update) 'UPDATE_BASELINE': '1',
+        if (stub != null) 'EMPTY_CATCH_DART': stub.path,
       },
     );
 
@@ -170,28 +175,31 @@ void run() {
       if (tmp.existsSync()) tmp.deleteSync(recursive: true);
     });
 
-    test('passes with a zero baseline and documented catches', () {
-      write('lib/a.dart', 'catch (_) { /* expected */ }');
-      expect(run().exitCode, 0);
+    test('fails for new empty catches CI detects in app and package code', () {
+      write('lib/documented.dart', 'catch (_) { /* expected */ }');
+      write('lib/single_line.dart', 'catch (_) {} try {} catch (_) {}');
+      write('packages/example/lib/multiline.dart', 'catch (_) {\n}');
+
+      final result = run();
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stdout, contains('  lib/single_line.dart\t2\n'));
+      expect(
+        result.stdout,
+        contains('  packages/example/lib/multiline.dart\t1\n'),
+      );
+      expect(result.stdout, isNot(contains('documented.dart')));
     });
 
-    test('fails for a new single-line empty catch', () {
-      write('lib/a.dart', 'catch (_) {}');
-      final result = run();
-      expect(result.exitCode, isNot(0));
-      expect(result.stdout, contains('lib/a.dart\t1'));
-    });
-
-    test('fails for a new multiline package empty catch', () {
-      write('packages/example/lib/a.dart', 'catch (_) {\n}');
-      final result = run();
-      expect(result.exitCode, isNot(0));
-      expect(result.stdout, contains('packages/example/lib/a.dart\t1'));
+    test('passes with a zero baseline and no detected catches', () {
+      final result = run(stub: StubDetector(tmp));
+      expect(result.exitCode, 0, reason: result.stdout.toString());
+      expect(result.stdout, contains('0 key(s) tracked'));
     });
 
     test('UPDATE_BASELINE records per-file counts', () {
-      write('lib/a.dart', 'catch (_) {} try {} catch (_) {}');
-      final result = run(update: true);
+      final stub = StubDetector(tmp)..report({'lib/a.dart': 2});
+      final result = run(update: true, stub: stub);
       expect(result.exitCode, 0, reason: result.stderr.toString());
       expect(File(baselinePath).readAsStringSync(), contains('lib/a.dart\t2'));
     });

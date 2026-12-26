@@ -66,17 +66,14 @@ class VideoLoopsCubit extends Cubit<VideoLoopsState> {
        _lastSyncedAt = video.loopCountSnapshot?.fetchedAt,
        super(VideoLoopsState(count: _seedCount(video)));
 
-  final VideoEvent _video;
+  VideoEvent _video;
   final VideosRepository _videosRepository;
   final Duration _staleAfter;
   final DateTime Function() _clock;
   DateTime? _lastSyncedAt;
 
-  static int? _seedCount(VideoEvent video) {
-    final snapshot = video.loopCountSnapshot;
-    if (snapshot != null) return math.max(snapshot.count, video.totalLoops);
-    return video.hasLoopMetadata ? video.totalLoops : null;
-  }
+  static int? _seedCount(VideoEvent video) =>
+      video.hasLoopMetadata ? video.totalLoops : null;
 
   bool get _needsRefresh {
     final lastSyncedAt = _lastSyncedAt;
@@ -98,6 +95,24 @@ class VideoLoopsCubit extends Cubit<VideoLoopsState> {
       ),
     );
     if (active && _needsRefresh) unawaited(refresh());
+  }
+
+  /// Incorporates updated metadata for the same video without losing local
+  /// playthroughs or lowering the displayed count.
+  void syncVideo(VideoEvent video) {
+    if (isClosed || video.id != _video.id) return;
+    _video = video;
+    final snapshot = video.loopCountSnapshot;
+    if (snapshot != null &&
+        (_lastSyncedAt == null || snapshot.fetchedAt.isAfter(_lastSyncedAt!))) {
+      _lastSyncedAt = snapshot.fetchedAt;
+    }
+    final seed = _seedCount(video);
+    if (seed == null) return;
+    final next = state.count == null ? seed : math.max(state.count!, seed);
+    if (next != state.count) {
+      emit(state.copyWith(count: next));
+    }
   }
 
   /// Immediately reflects a completed playthrough reported by the player.

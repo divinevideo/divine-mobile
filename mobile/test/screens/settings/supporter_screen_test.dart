@@ -9,16 +9,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iap_repository/iap_repository.dart';
+import 'package:material_ui/material_ui.dart' show InkWell;
 import 'package:models/models.dart';
 import 'package:openvine/blocs/supporter/supporter_cubit.dart';
 import 'package:openvine/blocs/supporter/supporter_state.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/services/supporter_api_client.dart';
 import 'package:openvine/services/supporter_repository.dart';
+import 'package:openvine/widgets/subscription_terms.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/l10n.dart';
 import '../../helpers/url_launcher_test_double.dart';
@@ -73,8 +77,17 @@ class _FakeRepository extends Fake implements SupporterRepository {
       _settledController.stream;
 
   @override
-  Future<SupporterEntitlement> purchase(String productId) =>
-      purchaseCompleter?.future ?? validator.purchase(productId);
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) {
+    purchasedProductIds.add(productId);
+    purchasedTier = quotedTier;
+    return purchaseCompleter?.future ?? validator.purchase(productId);
+  }
+
+  final purchasedProductIds = <String>[];
+  SupporterTier? purchasedTier;
 
   @override
   Future<SupporterEntitlement> restorePurchases() =>
@@ -101,6 +114,7 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async => SupporterEntitlement.inactive;
@@ -132,7 +146,40 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
 Override _storeBilling({bool available = true}) =>
     supporterStoreBillingAvailableProvider.overrideWithValue(available);
 
+/// The hero shows the signed-in person's avatar; nobody is signed in here.
+final Override _signedOut = nostrSessionProvider.overrideWith(
+  _SignedOutSession.new,
+);
+
+class _SignedOutSession extends NostrSession {
+  @override
+  NostrSessionReadiness build() => const NostrSessionReadiness.signedOut();
+}
+
+Finder get _joinButton => find.widgetWithText(
+  DivineButton,
+  lookupAppLocalizations(const Locale('en')).supporterJoinLabel,
+);
+
+Future<void> _tapJoin(WidgetTester tester) async {
+  await tester.ensureVisible(_joinButton);
+  await tester.pumpAndSettle();
+  await tester.tap(_joinButton);
+}
+
 void main() {
+  // The halo watches its visibility; report at once so no timer outlives a
+  // test.
+  late Duration visibilityInterval;
+  setUp(() {
+    visibilityInterval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+  tearDown(
+    () => VisibilityDetectorController.instance.updateInterval =
+        visibilityInterval,
+  );
+
   group('checkout feedback', () {
     const tier = SupporterTier(
       productId: 'divine.supporter.monthly',
@@ -153,6 +200,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -161,23 +209,18 @@ void main() {
       await tester.pumpAndSettle();
       final l10n = lookupAppLocalizations(const Locale('en'));
 
-      await tester.tap(find.textContaining('Monthly Supporter'));
+      await _tapJoin(tester);
       await tester.pump();
 
       expect(find.text(l10n.supporterPreparingCheckout), findsOneWidget);
       expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
-      expect(find.textContaining('Monthly Supporter'), findsOneWidget);
-      final tierButton = tester.widget<DivineButton>(
-        find.ancestor(
-          of: find.textContaining('Monthly Supporter'),
-          matching: find.byType(DivineButton),
-        ),
-      );
+      expect(find.text('Monthly Supporter'), findsOneWidget);
+      final tierButton = tester.widget<DivineButton>(_joinButton);
       expect(tierButton.onPressed, isNull);
-      final restore = tester.widget<DivineButton>(
-        find.widgetWithText(DivineButton, l10n.supporterRestorePurchases),
+      final restore = tester.widget<InkWell>(
+        find.widgetWithText(InkWell, l10n.supporterRestorePurchases),
       );
-      expect(restore.onPressed, isNull);
+      expect(restore.onTap, isNull);
       await tester.pump(const Duration(seconds: 2));
       expect(find.text(l10n.supporterPreparingCheckout), findsOneWidget);
 
@@ -209,6 +252,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -216,7 +260,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l10n = lookupAppLocalizations(const Locale('en'));
-      await tester.tap(find.textContaining('Monthly Supporter'));
+      await _tapJoin(tester);
       await tester.pump();
       expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
 
@@ -227,12 +271,7 @@ void main() {
 
       expect(find.byType(DivineCircularProgressIndicator), findsNothing);
       expect(find.text(l10n.supporterPreparingCheckout), findsNothing);
-      final button = tester.widget<DivineButton>(
-        find.ancestor(
-          of: find.textContaining('Monthly Supporter'),
-          matching: find.byType(DivineButton),
-        ),
-      );
+      final button = tester.widget<DivineButton>(_joinButton);
       expect(button.onPressed, isNotNull);
       expect(
         find.textContaining(l10n.supporterErrorPurchaseFailed),
@@ -254,6 +293,7 @@ void main() {
           ProviderScope(
             overrides: [
               _storeBilling(),
+              _signedOut,
               supporterRepositoryProvider.overrideWithValue(repo),
             ],
             child: buildLocalizedWidget(const SupporterScreen()),
@@ -261,7 +301,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l10n = lookupAppLocalizations(const Locale('en'));
-        await tester.tap(find.textContaining('Monthly Supporter'));
+        await _tapJoin(tester);
         await tester.pump();
         expect(find.text(l10n.supporterPreparingCheckout), findsOneWidget);
 
@@ -270,17 +310,12 @@ void main() {
 
         expect(find.byType(DivineCircularProgressIndicator), findsNothing);
         expect(find.text(l10n.supporterPreparingCheckout), findsNothing);
-        final button = tester.widget<DivineButton>(
-          find.ancestor(
-            of: find.textContaining('Monthly Supporter'),
-            matching: find.byType(DivineButton),
-          ),
-        );
+        final button = tester.widget<DivineButton>(_joinButton);
         expect(button.onPressed, isNotNull);
-        final restore = tester.widget<DivineButton>(
-          find.widgetWithText(DivineButton, l10n.supporterRestorePurchases),
+        final restore = tester.widget<InkWell>(
+          find.widgetWithText(InkWell, l10n.supporterRestorePurchases),
         );
-        expect(restore.onPressed, isNotNull);
+        expect(restore.onTap, isNotNull);
         expect(find.textContaining(l10n.supporterErrorUnknown), findsOneWidget);
       },
     );
@@ -296,6 +331,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(
               _FakeRepository(controller),
             ),
@@ -340,6 +376,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -371,6 +408,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -405,6 +443,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -427,6 +466,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -461,6 +501,7 @@ void main() {
           ProviderScope(
             overrides: [
               _storeBilling(available: false),
+              _signedOut,
               supporterRepositoryProvider.overrideWithValue(repo),
             ],
             child: buildLocalizedWidget(const SupporterScreen()),
@@ -501,6 +542,7 @@ void main() {
           ProviderScope(
             overrides: [
               _storeBilling(available: false),
+              _signedOut,
               supporterRepositoryProvider.overrideWithValue(repo),
             ],
             child: buildLocalizedWidget(const SupporterScreen()),
@@ -545,6 +587,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(repo),
           ],
           child: buildLocalizedWidget(const SupporterScreen()),
@@ -554,20 +597,123 @@ void main() {
 
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(
-        find.text(
+        find.bySemanticsLabel(
           l10n.supporterTierMonthlyLabel('Monthly Supporter', r'$6.99'),
         ),
         findsOneWidget,
       );
       expect(
-        find.text(l10n.supporterTierAnnualLabel('Annual Supporter', r'$69.99')),
+        find.bySemanticsLabel(
+          l10n.supporterTierAnnualLabel('Annual Supporter', r'$69.99'),
+        ),
         findsOneWidget,
       );
       expect(
-        find.text(l10n.supporterTierLabel('Mystery Supporter', r'$1.00')),
+        find.bySemanticsLabel(
+          l10n.supporterTierLabel('Mystery Supporter', r'$1.00'),
+        ),
         findsOneWidget,
       );
-      expect(find.textContaining('/ month'), findsOneWidget);
+      expect(find.text(l10n.supporterPricePerMonth), findsOneWidget);
+      expect(find.text(l10n.supporterPricePerYear), findsOneWidget);
+    });
+
+    testWidgets('buys the plan the person picked', (tester) async {
+      final controller = StreamController<SupporterEntitlement>.broadcast();
+      addTearDown(controller.close);
+      final repo = _FakeRepository(
+        controller,
+        tiers: const [
+          SupporterTier(
+            productId: 'divine.supporter.annual',
+            title: 'Annual Supporter',
+            price: r'$49.99',
+            amount: 49.99,
+            currencyCode: 'USD',
+            billingPeriod: SupporterBillingPeriod.annual,
+          ),
+          SupporterTier(
+            productId: 'divine.supporter.monthly',
+            title: 'Monthly Supporter',
+            price: r'$4.99',
+            amount: 4.99,
+            currencyCode: 'USD',
+            billingPeriod: SupporterBillingPeriod.monthly,
+          ),
+        ],
+      )..purchaseCompleter = Completer<SupporterEntitlement>();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            _storeBilling(),
+            _signedOut,
+            supporterRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: buildLocalizedWidget(const SupporterScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      // 49.99 is 16.5% less than twelve months of 4.99.
+      expect(find.text(l10n.supporterSavePercent('16%')), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Monthly Supporter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Monthly Supporter'));
+      await tester.pumpAndSettle();
+      expect(repo.purchasedProductIds, isEmpty);
+
+      await _tapJoin(tester);
+      await tester.pump();
+      expect(repo.purchasedProductIds, ['divine.supporter.monthly']);
+      expect(repo.purchasedTier?.productId, 'divine.supporter.monthly');
+    });
+
+    testWidgets('says the price changed and shows the new one', (tester) async {
+      final controller = StreamController<SupporterEntitlement>.broadcast();
+      addTearDown(controller.close);
+      SupporterTier monthlyAt(String price) => SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Monthly Supporter',
+        price: price,
+        billingPeriod: SupporterBillingPeriod.monthly,
+      );
+      final tiers = [monthlyAt(r'$4.99')];
+      final checkout = Completer<SupporterEntitlement>();
+      final repo = _FakeRepository(controller, tiers: tiers)
+        ..purchaseCompleter = checkout;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            _storeBilling(),
+            _signedOut,
+            supporterRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: buildLocalizedWidget(const SupporterScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(r'$4.99'), findsOneWidget);
+
+      await _tapJoin(tester);
+      tiers[0] = monthlyAt(r'$5.99');
+      checkout.completeError(const StoreOfferChangedException());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(l10n.supporterErrorOfferChanged),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.supporterErrorPurchaseFailed),
+        findsNothing,
+      );
+      expect(find.text(r'$5.99'), findsOneWidget);
+      expect(find.text(r'$4.99'), findsNothing);
     });
 
     testWidgets('renders failure banner for an error state', (tester) async {
@@ -579,6 +725,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(
               _FakeRepository(controller),
             ),
@@ -635,6 +782,7 @@ void main() {
         ProviderScope(
           overrides: [
             _storeBilling(),
+            _signedOut,
             supporterRepositoryProvider.overrideWithValue(
               _FakeRepository(controller, tiers: tiers, initial: initial),
             ),
@@ -646,7 +794,7 @@ void main() {
     }
 
     Future<void> tapLink(WidgetTester tester, String label) async {
-      final link = find.widgetWithText(DivineButton, label);
+      final link = find.widgetWithText(InkWell, label);
       await tester.ensureVisible(link);
       await tester.pumpAndSettle();
       await tester.tap(link);
@@ -665,25 +813,45 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.widgetWithText(DivineButton, l10n.supporterTermsOfUse),
+        find.widgetWithText(InkWell, l10n.supporterTermsOfUse),
         findsOneWidget,
       );
       expect(
-        find.widgetWithText(DivineButton, l10n.legalPrivacyPolicy),
+        find.widgetWithText(InkWell, l10n.legalPrivacyPolicy),
         findsOneWidget,
       );
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('names only the App Store on iOS', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await pumpScreen(tester);
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      testWidgets('names only the App Store on $platform', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pumpScreen(tester);
 
-      expect(find.text(l10n.supporterAutoRenewNoticeAppStore), findsOneWidget);
-      expect(find.textContaining('Google Play'), findsNothing);
-      debugDefaultTargetPlatformOverride = null;
-    });
+        expect(
+          find.text(l10n.supporterAutoRenewNoticeAppStore),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Google Play'), findsNothing);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets("opens Apple's standard EULA on $platform", (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pumpScreen(tester);
+
+        await tapLink(tester, l10n.supporterTermsOfUse);
+
+        expect(
+          launcher.launched.single.url,
+          SubscriptionLegalLinks.appleStandardEula,
+        );
+        expect(launcher.launched.single.useExternalApplication, isTrue);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
 
     testWidgets('hides renewal notice when no plans are offered', (
       tester,
@@ -709,21 +877,6 @@ void main() {
       expect(find.text(l10n.supporterAutoRenewNoticeGooglePlay), findsNothing);
     });
 
-    testWidgets("opens Apple's standard EULA on iOS", (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await pumpScreen(tester);
-
-      await tapLink(tester, l10n.supporterTermsOfUse);
-
-      expect(
-        launcher.launched.single.url,
-        SupporterLegalLinks.appleStandardEula,
-      );
-      expect(launcher.launched.single.useExternalApplication, isTrue);
-      debugDefaultTargetPlatformOverride = null;
-    });
-
     testWidgets('opens Divine terms on Android', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -731,7 +884,7 @@ void main() {
 
       await tapLink(tester, l10n.supporterTermsOfUse);
 
-      expect(launcher.launched.single.url, SupporterLegalLinks.divineTerms);
+      expect(launcher.launched.single.url, SubscriptionLegalLinks.divineTerms);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -740,7 +893,10 @@ void main() {
 
       await tapLink(tester, l10n.legalPrivacyPolicy);
 
-      expect(launcher.launched.single.url, SupporterLegalLinks.privacyPolicy);
+      expect(
+        launcher.launched.single.url,
+        SubscriptionLegalLinks.privacyPolicy,
+      );
     });
 
     testWidgets('tells the user when a legal page cannot open', (

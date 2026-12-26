@@ -105,6 +105,29 @@ void main() {
           l10n.videoEditorDoneLabel,
         ]);
       });
+
+      testWidgets("is followed by a sound's Fit clips", (tester) async {
+        final order = await labels(
+          tester,
+          VideoEditorTimelineControls(
+            onDelete: () {},
+            onEdit: () {},
+            onEqualizer: () {},
+            onFitClips: () {},
+            onDuplicated: () {},
+            onDone: () {},
+          ),
+        );
+
+        expect(order, [
+          l10n.videoEditorDeleteLabel,
+          l10n.videoEditorEditLabel,
+          l10n.videoEditorEqualizerLabel,
+          l10n.videoEditorFitClipsLabel,
+          l10n.videoEditorDuplicateLabel,
+          l10n.videoEditorDoneLabel,
+        ]);
+      });
     });
 
     group('shape mask', () {
@@ -176,6 +199,66 @@ void main() {
           onShapeMask: () {},
           hasShapeMask: true,
         );
+        expect(set.type, TimelineActionButtonType.primary);
+      });
+    });
+
+    group('track', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      Future<TimelineActionButton> pumpTrack(
+        WidgetTester tester, {
+        required VoidCallback onTrack,
+        bool hasTrack = false,
+        String? trackSemanticLabel,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: VideoEditorTimelineControls(
+                onTrack: onTrack,
+                hasTrack: hasTrack,
+                trackSemanticLabel: trackSemanticLabel,
+                onDone: () {},
+              ),
+            ),
+          ),
+        );
+        return tester.widget<TimelineActionButton>(
+          find.byKey(const ValueKey('track')),
+        );
+      }
+
+      testWidgets('names what it does for a layer unless told otherwise', (
+        tester,
+      ) async {
+        var tracked = 0;
+        await pumpTrack(tester, onTrack: () => tracked++);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorTrackButtonSemanticLabel),
+          findsOneWidget,
+        );
+
+        await pumpTrack(
+          tester,
+          onTrack: () => tracked++,
+          trackSemanticLabel: l10n.videoEditorTrackEffectButtonSemanticLabel,
+        );
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoEditorTrackEffectButtonSemanticLabel),
+        );
+        expect(tracked, 1);
+      });
+
+      testWidgets('shows as set while the item follows something', (
+        tester,
+      ) async {
+        final unset = await pumpTrack(tester, onTrack: () {});
+        expect(unset.type, isNot(TimelineActionButtonType.primary));
+
+        final set = await pumpTrack(tester, onTrack: () {}, hasTrack: true);
         expect(set.type, TimelineActionButtonType.primary);
       });
     });

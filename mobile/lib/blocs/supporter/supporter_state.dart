@@ -21,6 +21,9 @@ enum SupporterStatus {
 enum SupporterFailure {
   storeUnavailable,
   purchaseFailed,
+
+  /// The store's price or offer changed before checkout, so nothing started.
+  offerChanged,
   purchasePending,
   restoreFailed,
   ownershipConflict,
@@ -44,6 +47,7 @@ class SupporterState extends Equatable {
     this.snapshot,
     this.requestedHaloVisible,
     this.tiers = const [],
+    this.selectedProductId,
     this.entitlement = SupporterEntitlement.inactive,
     this.status = SupporterStatus.idle,
     this.failure,
@@ -58,6 +62,9 @@ class SupporterState extends Equatable {
 
   /// Purchasable supporter tiers loaded from the store.
   final List<SupporterTier> tiers;
+
+  /// The plan the person picked, or null until they pick one.
+  final String? selectedProductId;
 
   /// The current supporter entitlement.
   final SupporterEntitlement entitlement;
@@ -84,11 +91,54 @@ class SupporterState extends Equatable {
       status == SupporterStatus.loading;
   bool get hasTiers => tiers.isNotEmpty;
 
+  /// The plan checkout would buy: the one picked, or the first on offer.
+  SupporterTier? get selectedTier {
+    for (final tier in tiers) {
+      if (tier.productId == selectedProductId) return tier;
+    }
+    return tiers.firstOrNull;
+  }
+
+  /// How much less [tier] costs than a year of the monthly plan, as a whole
+  /// percentage rounded down so it never overstates.
+  ///
+  /// Null when there is nothing to compare: [tier] is not annual, the store
+  /// gave no price or currency, the two plans are priced in different
+  /// currencies, or the annual plan saves nothing.
+  int? savingsPercent(SupporterTier tier) {
+    final annual = tier.amount;
+    final currency = tier.currencyCode;
+    if (tier.billingPeriod != SupporterBillingPeriod.annual ||
+        annual == null ||
+        annual <= 0 ||
+        currency == null ||
+        currency.isEmpty) {
+      return null;
+    }
+    for (final other in tiers) {
+      final monthly = other.amount;
+      if (other.billingPeriod != SupporterBillingPeriod.monthly ||
+          other.currencyCode != currency ||
+          monthly == null ||
+          monthly <= 0) {
+        continue;
+      }
+      // Keep the store's micro-unit precision before rounding the percentage.
+      const priceScale = 1000000;
+      final yearly = (monthly * priceScale).round() * 12;
+      if (yearly == 0) continue;
+      final percent = (yearly - (annual * priceScale).round()) * 100 ~/ yearly;
+      return percent > 0 ? percent : null;
+    }
+    return null;
+  }
+
   SupporterState copyWith({
     SupporterAccountSnapshot? snapshot,
     bool? requestedHaloVisible,
     bool clearRequestedHaloVisible = false,
     List<SupporterTier>? tiers,
+    String? selectedProductId,
     SupporterEntitlement? entitlement,
     SupporterStatus? status,
     SupporterFailure? failure,
@@ -103,6 +153,7 @@ class SupporterState extends Equatable {
       awaitingPurchaseConfirmation:
           awaitingPurchaseConfirmation ?? this.awaitingPurchaseConfirmation,
       tiers: tiers ?? this.tiers,
+      selectedProductId: selectedProductId ?? this.selectedProductId,
       entitlement: entitlement ?? this.entitlement,
       status: status ?? this.status,
       failure: clearFailure ? null : failure ?? this.failure,
@@ -114,6 +165,7 @@ class SupporterState extends Equatable {
     snapshot,
     requestedHaloVisible,
     tiers,
+    selectedProductId,
     entitlement,
     status,
     failure,

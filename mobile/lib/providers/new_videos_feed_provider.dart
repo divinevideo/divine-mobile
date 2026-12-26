@@ -1,9 +1,11 @@
-// ABOUTME: New Videos feed provider showing videos by original publication time
-// ABOUTME: Uses VideosRepository.getNewVideos so Explore New is distinct from Popular
+// ABOUTME: Explore Latest and New feeds, both ordered by original publication
+// ABOUTME: time; New keeps only videos from creators who debuted recently.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -17,21 +19,61 @@ import 'package:videos_repository/videos_repository.dart';
 
 part 'new_videos_feed_provider.g.dart';
 
-/// New Videos feed provider - shows newest videos first.
+/// The two Explore feeds ordered by original publication time.
+enum PublicationFeed {
+  /// Every public video, newest first. The Explore Latest tab and the home
+  /// feed's latest mode.
+  latest,
+
+  /// Only videos from creators whose first video on Divine is at most 30
+  /// days old, three per creator. The Explore New tab. API only.
+  newCreators,
+}
+
+/// New Diviners suspends both grid and playback while a different API loads.
+final Provider<AsyncValue<VideoFeedState>> newCreatorsVisibleFeedProvider =
+    Provider.autoDispose<AsyncValue<VideoFeedState>>((ref) {
+      final state = ref.watch(
+        newVideosFeedProvider(PublicationFeed.newCreators),
+      );
+      final apiBaseUrl = ref.watch(
+        currentEnvironmentProvider.select((config) => config.apiBaseUrl),
+      );
+      final source = state.value?.sourceApiBaseUrl;
+      return source != null && source != apiBaseUrl
+          ? const AsyncLoading()
+          : state;
+    });
+
+/// Publication-ordered feed provider - shows newest videos first.
 ///
-/// Delegates video fetching to [VideosRepository.getNewVideos] so the Explore
-/// New Videos tab does not share the popular/trending source.
+/// [PublicationFeed.latest] delegates to [VideosRepository.getNewVideos], so
+/// the Explore Latest tab does not share the popular/trending source.
+/// [PublicationFeed.newCreators] delegates to
+/// [VideosRepository.getNewCreatorVideos], which has no relay fallback.
 @Riverpod(keepAlive: true)
 class NewVideosFeed extends _$NewVideosFeed {
   int? _nextCursor;
   String? _paginationCursor;
   int _paginationGeneration = 0;
+  VideosRepository? _feedRepository;
+  String? _sourceApiBaseUrl;
   final _enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
 
+  VideosRepository get _videosRepository =>
+      _feedRepository ?? ref.read(videosRepositoryProvider);
+
   @override
-  Future<VideoFeedState> build() async {
+  Future<VideoFeedState> build(PublicationFeed feed) async {
     _nextCursor = null;
     _paginationCursor = null;
+    _feedRepository = null;
+    _sourceApiBaseUrl = feed == PublicationFeed.newCreators
+        ? ref.watch(
+            currentEnvironmentProvider.select((config) => config.apiBaseUrl),
+          )
+        : null;
+    ref.onDispose(() => _paginationGeneration++);
 
     ref.watch(contentFilterVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
@@ -40,40 +82,55 @@ class NewVideosFeed extends _$NewVideosFeed {
     final isAppReady = ref.watch(appReadyProvider);
 
     Log.info(
-      'NewVideosFeed: Building (appReady: $isAppReady)',
+      'NewVideosFeed(${feed.name}): Building (appReady: $isAppReady)',
       name: 'NewVideosFeedProvider',
       category: LogCategory.video,
     );
 
     if (!isAppReady) {
-      if (state.hasValue && state.value != null) {
+      if (feed == PublicationFeed.latest &&
+          state.hasValue &&
+          state.value != null) {
         final existing = state.value!;
         if (existing.videos.isNotEmpty) {
           return existing.copyWith(videos: _filterVideos(existing.videos));
         }
       }
-      return const VideoFeedState(videos: [], hasMoreContent: true);
+      return VideoFeedState(
+        videos: const [],
+        hasMoreContent: true,
+        sourceApiBaseUrl: _sourceApiBaseUrl,
+      );
     }
 
+    // Pagination cursors belong to the repository that issued them (including
+    // relay fallback window tokens). Replacing the repository starts a fresh
+    // window for both Latest and New Diviners.
+    _feedRepository = ref.watch(videosRepositoryProvider);
     return _loadFirstPage();
   }
 
-  Future<VideoFeedState> _loadFirstPage({
-    bool bypassRepositoryCache = false,
-  }) async {
+  Future<VideoFeedState> _loadFirstPage({bool isRefresh = false}) async {
+    final generation = _paginationGeneration;
+    final sourceApiBaseUrl = _sourceApiBaseUrl;
     try {
-      final videosRepository = ref.read(videosRepositoryProvider);
-      final page = await videosRepository.getNewVideos(
-        limit: AppConstants.paginationBatchSize,
-        skipCache: bypassRepositoryCache,
-      );
+      final videosRepository = _videosRepository;
+      final page = switch (feed) {
+        PublicationFeed.latest => await videosRepository.getNewVideos(
+          limit: AppConstants.paginationBatchSize,
+          skipCache: isRefresh,
+        ),
+        PublicationFeed.newCreators =>
+          await videosRepository.getNewCreatorVideos(
+            limit: AppConstants.paginationBatchSize,
+          ),
+      };
       final videos = page.videos;
 
-      if (!ref.mounted) {
+      if (!ref.mounted || generation != _paginationGeneration) {
         return const VideoFeedState(videos: [], hasMoreContent: true);
       }
 
-      _paginationGeneration++;
       _nextCursor = getOldestTimestamp(videos);
       _paginationCursor = page.paginationCursor;
 
@@ -86,10 +143,11 @@ class NewVideosFeed extends _$NewVideosFeed {
         return VideoFeedState(
           videos: const [],
           hasMoreContent: page.hasMore ?? false,
+          sourceApiBaseUrl: sourceApiBaseUrl,
         );
       }
 
-      final filteredVideos = filterNewFeedVideos(_filterVideos(videos));
+      final filteredVideos = _limitPerCreator(_filterVideos(videos));
       _scheduleEnrichment(filteredVideos);
 
       Log.info(
@@ -105,6 +163,7 @@ class NewVideosFeed extends _$NewVideosFeed {
         // smaller one, and it still has more behind it.
         hasMoreContent: page.hasMore ?? false,
         lastUpdated: DateTime.now(),
+        sourceApiBaseUrl: sourceApiBaseUrl,
       );
     } catch (e) {
       Log.error(
@@ -112,34 +171,58 @@ class NewVideosFeed extends _$NewVideosFeed {
         name: 'NewVideosFeedProvider',
         category: LogCategory.video,
       );
+      if (isRefresh) rethrow;
       return VideoFeedState(
         videos: const [],
         hasMoreContent: false,
         error: e.toString(),
+        sourceApiBaseUrl: sourceApiBaseUrl,
       );
     }
   }
 
   /// Load more videos for pagination.
   Future<void> loadMore() async {
-    final currentState = await future;
+    final paginationGeneration = _paginationGeneration;
+    await future;
 
-    if (!ref.mounted || currentState.isLoadingMore) return;
+    if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
+    final currentState = state.value;
+    if (currentState == null ||
+        currentState.isLoadingMore ||
+        currentState.isRefreshing) {
+      return;
+    }
     if (!currentState.hasMoreContent) return;
 
-    final paginationGeneration = _paginationGeneration;
+    // New pages only by the server's cursor. Without one, asking again would
+    // return the first page.
+    final paginationCursor = _paginationCursor;
+    if (feed == PublicationFeed.newCreators && paginationCursor == null) {
+      state = AsyncData(currentState.copyWith(hasMoreContent: false));
+      return;
+    }
+
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
 
+    var activeVideos = currentState.videos;
     try {
-      final videosRepository = ref.read(videosRepositoryProvider);
+      final videosRepository = _videosRepository;
       while (true) {
         final requestedUntil = _nextCursor;
         final requestedCursor = _paginationCursor;
-        final page = await videosRepository.getNewVideos(
-          limit: AppConstants.paginationBatchSize,
-          until: requestedCursor == null ? requestedUntil : null,
-          cursor: requestedCursor,
-        );
+        final page = switch (feed) {
+          PublicationFeed.latest => await videosRepository.getNewVideos(
+            limit: AppConstants.paginationBatchSize,
+            until: requestedCursor == null ? requestedUntil : null,
+            cursor: requestedCursor,
+          ),
+          PublicationFeed.newCreators =>
+            await videosRepository.getNewCreatorVideos(
+              limit: AppConstants.paginationBatchSize,
+              cursor: requestedCursor,
+            ),
+        };
 
         // Refresh owns the new window and its cursors once it commits.
         if (!ref.mounted || paginationGeneration != _paginationGeneration) {
@@ -147,24 +230,51 @@ class NewVideosFeed extends _$NewVideosFeed {
         }
         _nextCursor = getOldestTimestamp(page.videos);
         _paginationCursor = page.paginationCursor;
+        // New Diviners pages only by the server's cursor: without one, the
+        // next request would return its first page again.
         final progressed = _paginationCursor != null
             ? _paginationCursor != requestedCursor
-            : _nextCursor != null &&
+            : feed == PublicationFeed.latest &&
+                  _nextCursor != null &&
                   (requestedUntil == null || _nextCursor! < requestedUntil);
         final hasMore = page.hasMore ?? false;
+        final filteredPage = _filterVideos(page.videos);
+        final incomingById = {
+          for (final video in filteredPage) video.id.toLowerCase(): video,
+        };
+        final rejectedIncomingIds = {
+          for (final video in page.videos)
+            if (!incomingById.containsKey(video.id.toLowerCase()))
+              video.id.toLowerCase(),
+        };
+        final updatedExisting = <VideoEvent>[
+          for (final video in activeVideos)
+            if (!page.removedKeys.contains(video.id.toLowerCase()) &&
+                !page.removedKeys.contains(video.feedDedupKey) &&
+                !rejectedIncomingIds.contains(video.id.toLowerCase()))
+              incomingById[video.id.toLowerCase()] ?? video,
+        ];
         final dedupedNew = dedupeByFeedKey(
-          page.videos,
-          alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
+          filteredPage,
+          alreadySeen: updatedExisting.map((v) => v.feedDedupKey),
         );
-        final allVideos = filterNewFeedVideos([
-          ...currentState.videos,
-          ..._filterVideos(dedupedNew),
+        final allVideos = _limitPerCreator([
+          ...updatedExisting,
+          ...dedupedNew,
         ]);
-        final filteredNew = allVideos.skip(currentState.videos.length).toList();
+        final filteredNew = allVideos.skip(updatedExisting.length).toList();
+        activeVideos = allVideos;
 
         // A page with nothing new to show (capped, filtered or already
-        // shown) must not strand the viewer at the end of the window.
-        if (filteredNew.isEmpty && hasMore && progressed) continue;
+        // shown) must not strand the viewer at the end of the window. Commit
+        // any removals or metadata updates before fetching the next page so
+        // a competing failed refresh cannot restore a refused row.
+        if (filteredNew.isEmpty && hasMore && progressed) {
+          state = AsyncData(
+            currentState.copyWith(videos: allVideos, isLoadingMore: true),
+          );
+          continue;
+        }
 
         state = AsyncData(
           currentState.copyWith(
@@ -186,28 +296,43 @@ class NewVideosFeed extends _$NewVideosFeed {
       );
 
       if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
+      if (e is RelayPaginationStalledException && e.removedKeys.isNotEmpty) {
+        activeVideos = [
+          for (final video in activeVideos)
+            if (!e.removedKeys.contains(video.id.toLowerCase()) &&
+                !e.removedKeys.contains(video.feedDedupKey))
+              video,
+        ];
+      }
       state = AsyncData(
-        currentState.copyWith(isLoadingMore: false, error: e.toString()),
+        currentState.copyWith(
+          videos: activeVideos,
+          isLoadingMore: false,
+          error: e.toString(),
+        ),
       );
     }
   }
 
-  /// Refresh the feed by resetting cursor and rebuilding.
+  /// Rebuild the feed and replace its pagination window on success.
   Future<void> refresh() async {
+    if (state.isLoading) return;
+
     Log.info(
       'NewVideosFeed: Refreshing',
       name: 'NewVideosFeedProvider',
       category: LogCategory.video,
     );
 
-    _nextCursor = null;
-    _paginationCursor = null;
+    // Supersede pending pages, preserving the last good cursor on failure.
+    final generation = ++_paginationGeneration;
 
     await staleWhileRevalidate(
-      getCurrentState: () => state,
-      isMounted: () => ref.mounted,
+      getCurrentState: () =>
+          state.whenData((feed) => feed.copyWith(isLoadingMore: false)),
+      isMounted: () => ref.mounted && generation == _paginationGeneration,
       setState: (s) => state = s,
-      fetchFresh: () => _loadFirstPage(bypassRepositoryCache: true),
+      fetchFresh: () => _loadFirstPage(isRefresh: true),
     );
   }
 
@@ -218,23 +343,51 @@ class NewVideosFeed extends _$NewVideosFeed {
     );
   }
 
+  /// Latest keeps [newFeedVideosPerCreator] videos per creator. The server
+  /// already caps New Diviners at three per creator.
+  List<VideoEvent> _limitPerCreator(List<VideoEvent> videos) => switch (feed) {
+    PublicationFeed.latest => filterNewFeedVideos(videos),
+    PublicationFeed.newCreators => videos,
+  };
+
   void _scheduleEnrichment(List<VideoEvent> videos) {
     if (videos.isEmpty) return;
 
+    final generation = _paginationGeneration;
+    final baselineById = {
+      for (final video in videos) video.id.toLowerCase(): video,
+    };
     enrichVideosInBackground(
       videos,
       nostrService: ref.read(nostrServiceProvider),
       callerName: 'NewVideosFeedProvider',
       attemptTracker: _enrichmentAttemptTracker,
       onEnriched: (enrichedVideos) {
-        if (!ref.mounted || !state.hasValue) return;
+        if (!ref.mounted ||
+            generation != _paginationGeneration ||
+            !state.hasValue) {
+          return;
+        }
 
         final currentState = state.value;
         if (currentState == null || currentState.videos.isEmpty) return;
 
+        final currentById = {
+          for (final video in currentState.videos)
+            video.id.toLowerCase(): video,
+        };
+        final safeEnriched = [
+          for (final enriched in enrichedVideos)
+            if (currentById[enriched.id.toLowerCase()] case final current?
+                when identical(
+                  current,
+                  baselineById[enriched.id.toLowerCase()],
+                ))
+              enriched,
+        ];
         final mergedVideos = mergeEnrichedVideos(
           existing: currentState.videos,
-          enriched: enrichedVideos,
+          enriched: safeEnriched,
         );
 
         if (videoListsEqual(currentState.videos, mergedVideos)) {

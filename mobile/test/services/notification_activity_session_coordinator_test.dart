@@ -118,7 +118,10 @@ void main() {
         coordinator.setForeground(true);
         async.flushMicrotasks();
         coordinator.setForeground(true);
-        async.elapse(const Duration(seconds: 59));
+        async.elapse(
+          NotificationActivitySessionCoordinator.heartbeatInterval -
+              const Duration(seconds: 1),
+        );
         expect(sent, hasLength(1));
         async.elapse(const Duration(seconds: 1));
         expect(sent.map((update) => update.sequence), [1, 2]);
@@ -128,6 +131,83 @@ void main() {
         expect(sent.last.state, NotificationActivityState.background);
         async.elapse(const Duration(minutes: 5));
         expect(sent, hasLength(3));
+      });
+    });
+
+    test('brief focus loss keeps the next heartbeat due on time', () {
+      fakeAsync((async) {
+        final sent = <NotificationActivityUpdate>[];
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, update, _) async => sent.add(update),
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.flushMicrotasks();
+
+        const interval =
+            NotificationActivitySessionCoordinator.heartbeatInterval;
+        async.elapse(interval - const Duration(seconds: 2));
+        coordinator.setHeartbeatPaused(paused: true);
+        async.elapse(const Duration(seconds: 1));
+        coordinator.setHeartbeatPaused(paused: false);
+        expect(sent, hasLength(1));
+
+        async.elapse(const Duration(seconds: 1));
+        expect(sent, hasLength(2));
+        expect(sent.last.visit, sent.first.visit);
+      });
+    });
+
+    test('a brief inactive interval preserves the retry deadline', () {
+      fakeAsync((async) {
+        final attempts = <Duration>[];
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, _, _) async {
+            attempts.add(async.elapsed);
+            if (attempts.length == 1) throw StateError('transport unavailable');
+          },
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.flushMicrotasks();
+        expect(attempts, [Duration.zero]);
+
+        coordinator.setHeartbeatPaused(paused: true);
+        async.elapse(const Duration(milliseconds: 100));
+        expect(async.nonPeriodicTimerCount, isZero);
+        coordinator.setHeartbeatPaused(paused: false);
+        async.elapse(const Duration(milliseconds: 4899));
+        expect(attempts, [Duration.zero]);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(attempts, [Duration.zero, const Duration(seconds: 5)]);
+      });
+    });
+
+    test('holds a pending foreground retry while inactive', () {
+      fakeAsync((async) {
+        final sent = <NotificationActivityUpdate>[];
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, update, _) async {
+            sent.add(update);
+            if (sent.length == 1) throw StateError('transport unavailable');
+          },
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.flushMicrotasks();
+        expect(sent.single.visit, 1);
+
+        coordinator.setHeartbeatPaused(paused: true);
+        async.elapse(const Duration(seconds: 10));
+        expect(sent, hasLength(1));
+
+        coordinator.setHeartbeatPaused(paused: false);
+        async.flushMicrotasks();
+        expect(sent, hasLength(2));
+        expect(sent.last.body, sent.first.body);
       });
     });
 
@@ -199,9 +279,16 @@ void main() {
         coordinator.setAccount(owner: owner, ready: true);
         coordinator.setForeground(true);
         async.flushMicrotasks();
-        async.elapse(const Duration(seconds: 65));
+        const heartbeat =
+            NotificationActivitySessionCoordinator.heartbeatInterval;
+        async.elapse(heartbeat + const Duration(seconds: 5));
 
-        expect(attempts.map((time) => time.inSeconds), [0, 5, 60, 65]);
+        expect(attempts.map((time) => time.inSeconds), [
+          0,
+          5,
+          heartbeat.inSeconds,
+          heartbeat.inSeconds + 5,
+        ]);
       });
     });
 

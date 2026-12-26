@@ -2,8 +2,6 @@
 // ABOUTME: Shows video replies as a 3-column thumbnail grid at top,
 // ABOUTME: followed by text comments as a list below.
 
-import 'dart:async';
-
 import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +10,9 @@ import 'package:openvine/blocs/profile_comments/profile_comments_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_tab_bottom_inset_sliver.dart';
@@ -54,7 +54,7 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
   }
 
   @override
-  FutureOr<void> onLoadMore() {
+  void onLoadMore() {
     context.read<ProfileCommentsBloc>().add(
       const ProfileCommentsLoadMoreRequested(),
     );
@@ -68,6 +68,9 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open.
+      continuePagination();
     }
   }
 
@@ -79,7 +82,32 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileCommentsBloc, ProfileCommentsState>(
+    return BlocConsumer<ProfileCommentsBloc, ProfileCommentsState>(
+      // A page that failed leaves the cursors in place and is not asked for
+      // again until the viewer scrolls, refreshes or reopens the tab. One that
+      // a relay left unanswered is, once. A filtered page can advance just the
+      // index cursor, and a later deletion can leave the viewport short
+      // without advancing either cursor.
+      listenWhen: (previous, current) =>
+          current.status == ProfileCommentsStatus.success &&
+          !current.isLoadingMore &&
+          (previous.status == ProfileCommentsStatus.loading ||
+              current.paginationCursor != previous.paginationCursor ||
+              current.activityCursor != previous.activityCursor ||
+              (current.unansweredPages == 1 && previous.unansweredPages != 1) ||
+              // A failed load-more that drops deleted comments is still a
+              // failure, and is not asked for again on its own.
+              (!previous.isLoadingMore &&
+                  current.totalCount < previous.totalCount)),
+      listener: (_, state) {
+        // An empty list has nothing to lay out first, and waiting for a frame
+        // would flash "no comments" between two pages.
+        if (state.totalCount == 0) {
+          onLoadMore();
+        } else {
+          continuePagination();
+        }
+      },
       builder: (context, state) {
         if (state.status == ProfileCommentsStatus.initial ||
             state.status == ProfileCommentsStatus.loading) {
@@ -94,6 +122,9 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
         }
 
         if (state.videoReplies.isEmpty && state.textComments.isEmpty) {
+          if (state.isLoadingMore) {
+            return ProfileTabLoadingState(scrollViewKey: _scrollViewKey);
+          }
           return ProfileTabEmptyState(
             scrollViewKey: _scrollViewKey,
             title: widget.isOwnProfile
@@ -226,7 +257,10 @@ class _VideoReplyTile extends StatelessWidget {
   }
 }
 
-/// Card widget for a text comment in the list.
+/// The size a sticker comment is drawn at in the list.
+const double _profileCommentStickerSize = 64;
+
+/// Card widget for a non-video comment in the list.
 class _ProfileCommentCard extends StatelessWidget {
   const _ProfileCommentCard({required this.comment});
 
@@ -237,6 +271,7 @@ class _ProfileCommentCard extends StatelessWidget {
     final baseStyle = VineTheme.bodyMediumFont(
       color: context.vineColors.primaryText,
     );
+    final sticker = DmSticker.ofContent(comment.content, comment.emojiTags);
 
     // No `label:` on purpose. Unlike the thumbnail tiles, this card renders
     // the comment text, and Semantics(label:) is prepended to the child's
@@ -258,24 +293,36 @@ class _ProfileCommentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LinkifiedText(
-                      text: comment.content,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: baseStyle,
-                      linkStyle: baseStyle.copyWith(
-                        color: context.vineColors.link,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                        decorationColor: context.vineColors.link,
+                    if (sticker != null)
+                      Semantics(
+                        image: true,
+                        label: context.l10n.dmSticker,
+                        child: ExcludeSemantics(
+                          child: DmStickerImage(
+                            sticker: sticker,
+                            size: _profileCommentStickerSize,
+                          ),
+                        ),
+                      )
+                    else
+                      LinkifiedText(
+                        text: comment.content,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: baseStyle,
+                        linkStyle: baseStyle.copyWith(
+                          color: context.vineColors.link,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                          decorationColor: context.vineColors.link,
+                        ),
+                        mentionStyle: baseStyle.copyWith(
+                          color: context.vineColors.link,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                          decorationColor: context.vineColors.link,
+                        ),
                       ),
-                      mentionStyle: baseStyle.copyWith(
-                        color: context.vineColors.link,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                        decorationColor: context.vineColors.link,
-                      ),
-                    ),
                     const SizedBox(height: 4),
                     Text(
                       LocalizedTimeFormatter.formatRelativeVerbose(

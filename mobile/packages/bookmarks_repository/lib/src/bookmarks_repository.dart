@@ -78,7 +78,8 @@ class BookmarkToggleResult {
     this.failure,
   });
 
-  /// Whether the change reconciled and a relay accepted the new list.
+  /// Whether reconciliation confirmed the requested state or a relay accepted
+  /// the change.
   final bool succeeded;
 
   /// Whether the video was bookmarked before the toggle, per the relay.
@@ -982,13 +983,31 @@ class BookmarksRepository {
     String videoEventId, {
     String? addressableId,
   }) => _serialized(
-    () => _toggleVideoInGlobalBookmarks(videoEventId, addressableId),
+    () => _updateVideoBookmark(videoEventId, addressableId),
   );
 
-  Future<BookmarkToggleResult> _toggleVideoInGlobalBookmarks(
-    String videoEventId,
+  /// Sets a video's bookmark to the requested state after reconciliation.
+  ///
+  /// If another device has already made the requested change, reconciliation
+  /// confirms it and no list is published. [addressableId] matches the video
+  /// across edits, as in [toggleVideoInGlobalBookmarks].
+  Future<BookmarkToggleResult> setVideoBookmarkedGlobally(
+    String videoEventId, {
+    required bool bookmarked,
     String? addressableId,
-  ) async {
+  }) => _serialized(
+    () => _updateVideoBookmark(
+      videoEventId,
+      addressableId,
+      bookmarked: bookmarked,
+    ),
+  );
+
+  Future<BookmarkToggleResult> _updateVideoBookmark(
+    String videoEventId,
+    String? addressableId, {
+    bool? bookmarked,
+  }) async {
     final failure = await _syncGlobalBookmarks(requireAuthoritative: true);
     final namingItems = _itemsNamingVideo(videoEventId, addressableId);
     final wasBookmarked = namingItems.isNotEmpty;
@@ -1011,6 +1030,14 @@ class BookmarksRepository {
         wasBookmarked: wasBookmarked,
         isBookmarked: wasBookmarked,
         failure: BookmarkToggleFailure.privateItemsUnreadable,
+      );
+    }
+
+    if (bookmarked == wasBookmarked) {
+      return BookmarkToggleResult(
+        succeeded: true,
+        wasBookmarked: wasBookmarked,
+        isBookmarked: wasBookmarked,
       );
     }
 

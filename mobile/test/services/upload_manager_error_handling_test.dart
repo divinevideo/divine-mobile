@@ -10,6 +10,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/upload_manager.dart';
+import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:upload_repository/upload_repository.dart'
     show
@@ -24,6 +25,14 @@ import '../helpers/test_helpers.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
 class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
+
+/// Extracts nothing, at once. The default extractor retries for 600 ms per
+/// upload attempt, because unit tests have no decoder to answer it.
+Future<ThumbnailResult?> _noThumbnail({
+  required String videoPath,
+  required Duration targetTimestamp,
+  required int quality,
+}) async => null;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -800,6 +809,7 @@ void main() {
           maxDelay: Duration.zero,
           networkTimeout: Duration(seconds: 30),
         ),
+        thumbnailExtractor: _noThumbnail,
       );
       mockConnectivity('wifi');
       await retryUploadManager.initialize();

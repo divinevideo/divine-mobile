@@ -21,6 +21,10 @@ enum ProfileActionType {
   /// identity.
   secureAccount,
 
+  /// Keycast already owns the active key, so the user should recover its
+  /// registered account instead of trying to register it again.
+  recoverAccount,
+
   /// The user has not yet set a custom display name, bio, or picture.
   completeProfile,
 
@@ -47,6 +51,7 @@ enum ProfileActionType {
     required bool canBecomeSupporter,
     bool isEmailUnconfirmed = false,
     bool isEmailMissing = false,
+    bool hasRegisteredKeyConflict = false,
   }) {
     if (!isOwnProfile) return const [];
 
@@ -54,7 +59,8 @@ enum ProfileActionType {
       if (isAccountEnforced) accountRestricted,
       if (isEmailUnconfirmed) confirmEmail,
       if (isEmailMissing) addEmail,
-      if (isAnonymous) secureAccount,
+      if (isAnonymous && hasRegisteredKeyConflict) recoverAccount,
+      if (isAnonymous && !hasRegisteredKeyConflict) secureAccount,
       if (!hasAnyProfileInfo) completeProfile,
       if (canBecomeSupporter) becomeSupporter,
     ];

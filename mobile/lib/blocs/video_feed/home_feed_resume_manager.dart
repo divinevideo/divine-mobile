@@ -72,6 +72,15 @@ class HomeFeedResumeManager {
     return filtered.where((v) => v.videoUrl != null).toList();
   }
 
+  /// The playback prefix retained when a non-empty fresh page arrives.
+  List<VideoEvent> prefixForSplice({
+    required List<VideoEvent> existing,
+    required int currentIndex,
+  }) => existing.sublist(
+    0,
+    (currentIndex + _spliceLookahead).clamp(0, existing.length),
+  );
+
   /// Keeps the active video plus one lookahead from [existing] and appends the
   /// [fresh] results (deduped) after them, so fresh content appears right after
   /// the current video instead of behind the whole cached window. The kept
@@ -91,11 +100,10 @@ class HomeFeedResumeManager {
     if (existing.isEmpty) return fresh;
     if (fresh.isEmpty) return existing;
 
-    final keepCount = (currentIndex + _spliceLookahead).clamp(
-      0,
-      existing.length,
+    final head = prefixForSplice(
+      existing: existing,
+      currentIndex: currentIndex,
     );
-    final head = existing.sublist(0, keepCount);
     final headKeys = head.map((v) => v.feedDedupKey).toSet();
     final tail = fresh.where((v) => !headKeys.contains(v.feedDedupKey));
     return [...head, ...tail];

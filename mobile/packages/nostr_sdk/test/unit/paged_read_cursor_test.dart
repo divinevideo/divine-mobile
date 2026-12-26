@@ -31,6 +31,8 @@ PagedReadStep _afterSettledPage(
   List<String>? sentTo,
   List<String>? firstSentTo,
   List<String> cappedWithoutEvents = const [],
+  bool continueAfterAuth = false,
+  List<String> authRestrictedRelays = const [],
 }) {
   final took =
       sentTo ??
@@ -48,6 +50,8 @@ PagedReadStep _afterSettledPage(
     confirmedExhaustive: false,
     possiblyCapped: possiblyCapped,
     cappedWithoutEvents: cappedWithoutEvents,
+    continueAfterAuth: continueAfterAuth,
+    authRestrictedRelays: authRestrictedRelays,
   );
 }
 
@@ -206,6 +210,90 @@ int _newestFirst(_Held a, _Held b) {
 }
 
 void main() {
+  group('strict timestamp-boundary evidence', () {
+    for (final complete in [false, true]) {
+      test('strict opt-in uses per-relay evidence=$complete', () {
+        final summary = QueryRelaySummary(
+          url: _first,
+          oldestCreatedAt: 100,
+          capped: false,
+          boundaryComplete: complete,
+        );
+        PagedReadStep step(bool strict) => nextPagedReadStep(
+          cursor: 100,
+          since: null,
+          relays: [summary],
+          previousRelays: [_relay(_first, oldest: 100)],
+          sentTo: [_first],
+          firstSentTo: [_first],
+          settled: true,
+          confirmedExhaustive: false,
+          possiblyCapped: false,
+          cappedWithoutEvents: [],
+          requireBoundaryEvidence: strict,
+        );
+        expect(
+          step(false),
+          _readsAt(99),
+          reason: 'generic cursor policy is unchanged',
+        );
+        expect(step(true), complete ? _readsAt(99) : _ends(complete: false));
+        if (!complete) {
+          expect((step(true) as EndPagedRead).saturatedAt, 100);
+        }
+      });
+    }
+  });
+  group('public page saturation evidence', () {
+    test(
+      'a capped relay above the cursor ends without saturation evidence',
+      () {
+        final inconsistent =
+            _afterSettledPage(100, [_relay(_first, oldest: 101, capped: true)])
+                as EndPagedRead;
+        expect(inconsistent.isComplete, isFalse);
+        expect(inconsistent.saturatedAt, isNull);
+      },
+    );
+
+    test(
+      'inconsistent capped relay prevents saturation regardless of relay order',
+      () {
+        for (final summaries in [
+          [
+            _relay(_first, oldest: 100, capped: true),
+            _relay(_second, oldest: 101, capped: true),
+          ],
+          [
+            _relay(_second, oldest: 101, capped: true),
+            _relay(_first, oldest: 100, capped: true),
+          ],
+        ]) {
+          final inconsistent =
+              _afterSettledPage(100, summaries) as EndPagedRead;
+          expect(inconsistent.isComplete, isFalse);
+          expect(inconsistent.saturatedAt, isNull);
+        }
+      },
+    );
+
+    test('marks only a settled capped cursor second as saturated', () {
+      final saturated =
+          _afterSettledPage(100, [_relay(_first, oldest: 100, capped: true)])
+              as EndPagedRead;
+      expect(saturated.isComplete, isFalse);
+      expect(saturated.saturatedAt, 100);
+      final refused =
+          _afterSettledPage(
+                100,
+                [_relay(_first, oldest: 100, capped: true)],
+                cappedWithoutEvents: [_second],
+              )
+              as EndPagedRead;
+      expect(refused.saturatedAt, isNull);
+    });
+  });
+
   group('nextPagedReadStep', () {
     group('on a page that did not settle', () {
       test('ends the walk incomplete', () {
@@ -244,6 +332,138 @@ void main() {
           _ends(complete: false),
         );
       });
+    });
+
+    test('authorization restrictions remain incomplete by default', () {
+      expect(
+        _afterSettledPage(null, const [
+          QueryRelaySummary(
+            url: _first,
+            oldestCreatedAt: 100,
+            capped: true,
+            authRestricted: true,
+          ),
+        ]),
+        _ends(complete: false),
+      );
+    });
+
+    group('positive-only authorization traversal', () {
+      test(
+        'empty restricted relay permits healthy positive cursor only by opt-in',
+        () {
+          for (final optIn in [false, true]) {
+            final step = _afterSettledPage(
+              null,
+              [_relay(_second, oldest: 100, capped: true)],
+              sentTo: [_first, _second],
+              cappedWithoutEvents: [_first],
+              authRestrictedRelays: [_first],
+              continueAfterAuth: optIn,
+            );
+            expect(step, optIn ? _readsAt(100) : _ends(complete: false));
+          }
+        },
+      );
+      test(
+        'terminal authorization gap never certifies global completeness',
+        () {
+          for (final summaries in [
+            const <QueryRelaySummary>[],
+            const [
+              QueryRelaySummary(
+                url: _first,
+                oldestCreatedAt: 100,
+                capped: false,
+                boundaryComplete: true,
+                authRestricted: true,
+              ),
+            ],
+          ]) {
+            final step =
+                nextPagedReadStep(
+                      cursor: 100,
+                      since: null,
+                      relays: summaries,
+                      previousRelays: const [],
+                      sentTo: const [_first, _second],
+                      firstSentTo: const [_first, _second],
+                      settled: true,
+                      confirmedExhaustive: true,
+                      possiblyCapped: true,
+                      cappedWithoutEvents: summaries.isEmpty ? [_first] : [],
+                      authRestrictedRelays: const [_first],
+                      continueAfterAuth: true,
+                    )
+                    as EndPagedRead;
+            expect(step.isComplete, isFalse);
+            expect(step.authorizationGapOnly, isTrue);
+            expect(step.saturatedAt, isNull);
+          }
+        },
+      );
+      test(
+        'nonempty auth contributions keep their cursor and cap evidence',
+        () {
+          const restricted = QueryRelaySummary(
+            url: _first,
+            oldestCreatedAt: 100,
+            capped: true,
+            authRestricted: true,
+          );
+          expect(
+            _afterSettledPage(null, [restricted], continueAfterAuth: true),
+            _readsAt(100),
+          );
+          final boundary =
+              _afterSettledPage(100, [restricted], continueAfterAuth: true)
+                  as EndPagedRead;
+          expect(boundary.isComplete, isFalse);
+          expect(boundary.authorizationGapOnly, isFalse);
+          expect(boundary.saturatedAt, 100);
+        },
+      );
+      test(
+        'positive opt-in cannot hide cohort, cursor or independent empty caps',
+        () {
+          for (final step in [
+            _afterSettledPage(
+              100,
+              [_relay(_second, oldest: 50)],
+              previousRelays: [_relay(_first, oldest: 100)],
+              sentTo: [_second],
+              continueAfterAuth: true,
+              authRestrictedRelays: [_first],
+            ),
+            _afterSettledPage(
+              100,
+              [_relay(_second, oldest: 50)],
+              sentTo: [_first, _second],
+              firstSentTo: [_first],
+              continueAfterAuth: true,
+              authRestrictedRelays: [_first],
+            ),
+            _afterSettledPage(
+              100,
+              [_relay(_second, oldest: 101, capped: true)],
+              continueAfterAuth: true,
+              authRestrictedRelays: [_first],
+            ),
+            _afterSettledPage(
+              100,
+              const [],
+              sentTo: [_first, _second],
+              cappedWithoutEvents: [_first, _second],
+              continueAfterAuth: true,
+              authRestrictedRelays: [_first],
+            ),
+          ]) {
+            expect(step, _ends(complete: false));
+            expect((step as EndPagedRead).authorizationGapOnly, isFalse);
+            expect(step.saturatedAt, isNull);
+          }
+        },
+      );
     });
 
     group('on a settled page', () {

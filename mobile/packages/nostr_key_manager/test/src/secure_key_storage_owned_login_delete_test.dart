@@ -792,6 +792,45 @@ void main() {
     );
 
     test(
+      'detachCachedContainerIfIdentical detaches an aliased container '
+      'without disposing it before deleteOwnedLoginStrict',
+      () async {
+        fallbackRecords[fallbackId(current, primary)] = rawRecord(alice);
+        final loaded = await storage.getKeyContainer();
+        expect(loaded, isNotNull);
+        addTearDown(loaded!.dispose);
+
+        storage.detachCachedContainerIfIdentical(loaded);
+        await removeAlice();
+
+        expect(loaded.isDisposed, isFalse);
+        expect(loaded.publicKeyHex, alice.publicKeyHex);
+        expect(fallbackRecords, isEmpty);
+      },
+    );
+
+    test(
+      'detachCachedContainerIfIdentical leaves a non-identical cached '
+      'container attached so deleteOwnedLoginStrict still disposes it',
+      () async {
+        fallbackRecords[fallbackId(current, primary)] = rawRecord(alice);
+        final cached = await storage.getKeyContainer();
+        expect(cached, isNotNull);
+        final separate = SecureKeyContainer.fromPrivateKeyHex(
+          alice.withPrivateKey((hex) => hex),
+        );
+        addTearDown(separate.dispose);
+
+        storage.detachCachedContainerIfIdentical(separate);
+        await removeAlice();
+
+        expect(cached!.isDisposed, isTrue);
+        expect(separate.isDisposed, isFalse);
+        expect(fallbackRecords, isEmpty);
+      },
+    );
+
+    test(
       'an invalid or truncated owner refuses before any storage IO',
       () async {
         await expectLater(

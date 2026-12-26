@@ -11,6 +11,8 @@ List<RouteBase> get $appRoutes => [
   $libraryClipsRouteData,
   $libraryClipsOnlyRouteData,
   $librarySoundsRouteData,
+  $librarySeriesGuideRouteData,
+  $libraryNewSeriesRouteData,
 ];
 
 RouteBase get $libraryDraftsRouteData => GoRouteData.$route(
@@ -153,6 +155,62 @@ mixin $AddSoundRouteData on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/sounds/add');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $librarySeriesGuideRouteData => GoRouteData.$route(
+  path: '/library/series-guide',
+  name: 'librarySeriesGuide',
+  hasOverriddenOnExit: false,
+  factory: $LibrarySeriesGuideRouteData._fromState,
+);
+
+mixin $LibrarySeriesGuideRouteData on GoRouteData {
+  static LibrarySeriesGuideRouteData _fromState(GoRouterState state) =>
+      const LibrarySeriesGuideRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/library/series-guide');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $libraryNewSeriesRouteData => GoRouteData.$route(
+  path: '/library/new-series',
+  name: 'libraryNewSeries',
+  hasOverriddenOnExit: false,
+  factory: $LibraryNewSeriesRouteData._fromState,
+);
+
+mixin $LibraryNewSeriesRouteData on GoRouteData {
+  static LibraryNewSeriesRouteData _fromState(GoRouterState state) =>
+      const LibraryNewSeriesRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/library/new-series');
 
   @override
   void go(BuildContext context) => context.go(location);

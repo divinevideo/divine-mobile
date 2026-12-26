@@ -71,7 +71,8 @@ String _$cachedFollowingListHash() =>
 ///
 /// Creates a FollowRepository for managing follow relationships.
 /// Non-nullable: the repository works without keys at construction time.
-/// Read operations return cached/empty data; write operations check keys.
+/// Cache-backed own-list streams emit an error when no account can be
+/// resolved. Write operations check keys.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -84,7 +85,8 @@ final followRepositoryProvider = FollowRepositoryProvider._();
 ///
 /// Creates a FollowRepository for managing follow relationships.
 /// Non-nullable: the repository works without keys at construction time.
-/// Read operations return cached/empty data; write operations check keys.
+/// Cache-backed own-list streams emit an error when no account can be
+/// resolved. Write operations check keys.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -102,7 +104,8 @@ final class FollowRepositoryProvider
   ///
   /// Creates a FollowRepository for managing follow relationships.
   /// Non-nullable: the repository works without keys at construction time.
-  /// Read operations return cached/empty data; write operations check keys.
+  /// Cache-backed own-list streams emit an error when no account can be
+  /// resolved. Write operations check keys.
   ///
   /// Uses:
   /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -140,7 +143,7 @@ final class FollowRepositoryProvider
   }
 }
 
-String _$followRepositoryHash() => r'c445ecb2997f8afad1194dbba61be303021a5372';
+String _$followRepositoryHash() => r'0ee51fc456e9db73c0e3b428bb9cd1f972a8640a';
 
 /// Provider for [CuratedListRepository] instance.
 ///
@@ -208,7 +211,7 @@ final class CuratedListRepositoryProvider
 }
 
 String _$curatedListRepositoryHash() =>
-    r'0ed6dffc81dfa5be530dc1597e7dcc0b3dacc219';
+    r'23fd008c902270ebf8eb8b6decabd8e52d70323e';
 
 /// Shared preview policy for My Lists and public list search.
 ///
@@ -444,7 +447,7 @@ final class CategoriesRepositoryProvider
 }
 
 String _$categoriesRepositoryHash() =>
-    r'674c9dc3ed951c7bf04466dcd424d0195de4273b';
+    r'0019ba8f7ac4e2bb4175c3ce98297026068d1734';
 
 /// Provider for ProfileRepository instance
 ///
@@ -647,7 +650,8 @@ final class ProfileReadRepositoryProvider
 String _$profileReadRepositoryHash() =>
     r'2ca21e064d13b26a175f71d17f152295b242c275';
 
-/// Reads a creator's account-wide remix block from their fresh kind 0.
+/// Reads whether a creator lets others remix a video: the video's current
+/// answer from the server, and the account-wide block from their fresh kind 0.
 ///
 /// Built on [profileReadRepository] because the check only reads: it needs a
 /// known identity, not a signer. Null until then, and callers treat a missing
@@ -656,7 +660,8 @@ String _$profileReadRepositoryHash() =>
 @ProviderFor(remixConsentRepository)
 final remixConsentRepositoryProvider = RemixConsentRepositoryProvider._();
 
-/// Reads a creator's account-wide remix block from their fresh kind 0.
+/// Reads whether a creator lets others remix a video: the video's current
+/// answer from the server, and the account-wide block from their fresh kind 0.
 ///
 /// Built on [profileReadRepository] because the check only reads: it needs a
 /// known identity, not a signer. Null until then, and callers treat a missing
@@ -670,7 +675,8 @@ final class RemixConsentRepositoryProvider
           RemixConsentRepository?
         >
     with $Provider<RemixConsentRepository?> {
-  /// Reads a creator's account-wide remix block from their fresh kind 0.
+  /// Reads whether a creator lets others remix a video: the video's current
+  /// answer from the server, and the account-wide block from their fresh kind 0.
   ///
   /// Built on [profileReadRepository] because the check only reads: it needs a
   /// known identity, not a signer. Null until then, and callers treat a missing
@@ -710,60 +716,7 @@ final class RemixConsentRepositoryProvider
 }
 
 String _$remixConsentRepositoryHash() =>
-    r'8d7e7f61b7d49020b393e0e3c6ce6e2ced27e050';
-
-/// Curation Service - manages NIP-51 video curation sets
-
-@ProviderFor(curationRepository)
-final curationRepositoryProvider = CurationRepositoryProvider._();
-
-/// Curation Service - manages NIP-51 video curation sets
-
-final class CurationRepositoryProvider
-    extends
-        $FunctionalProvider<
-          CurationRepository,
-          CurationRepository,
-          CurationRepository
-        >
-    with $Provider<CurationRepository> {
-  /// Curation Service - manages NIP-51 video curation sets
-  CurationRepositoryProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'curationRepositoryProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$curationRepositoryHash();
-
-  @$internal
-  @override
-  $ProviderElement<CurationRepository> $createElement(
-    $ProviderPointer pointer,
-  ) => $ProviderElement(pointer);
-
-  @override
-  CurationRepository create(Ref ref) {
-    return curationRepository(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(CurationRepository value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<CurationRepository>(value),
-    );
-  }
-}
-
-String _$curationRepositoryHash() =>
-    r'a1a9ce03d658dd1bf9c924270bd9dacd0d070a56';
+    r'59431322d17fc1a49effd13ed174e93b01438033';
 
 /// Lists state notifier - manages curated lists state
 
@@ -1262,7 +1215,7 @@ final class DmReactionsRepositoryProvider
 }
 
 String _$dmReactionsRepositoryHash() =>
-    r'a2dd8d3f7631e76cdc9121cfe5e789bf470ab91d';
+    r'80f489444377dc331cba02b48b934d09ed8c4ebb';
 
 /// Provider for [FeedTuningRepository] — publishes swipe "more/less like this"
 /// feed-tuning signals.
@@ -1377,7 +1330,7 @@ final class DmRepositoryProvider
   }
 }
 
-String _$dmRepositoryHash() => r'536750dac594bf85778794ab10ce8310503e7a9f';
+String _$dmRepositoryHash() => r'0ed0353cacb77589e19e20331f09a61ac888618a';
 
 /// Provider for CommentsRepository instance
 ///
@@ -1451,7 +1404,7 @@ final class CommentsRepositoryProvider
 }
 
 String _$commentsRepositoryHash() =>
-    r'c5ea8d0d00a706aedca839f4fd1526bce76fdffd';
+    r'd3d57aa20f0a1af5786a5de410591ad560cb4efa';
 
 /// Provider for [CommentModerationRepository]: the moderation video owners
 /// publish for the comments on their videos (NIP-78 kind 30078).

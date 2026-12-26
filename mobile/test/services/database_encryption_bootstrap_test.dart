@@ -1,4 +1,5 @@
 import 'package:db_client/db_client.dart';
+import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/database_encryption_bootstrap.dart';
 import 'package:openvine/services/database_recovery_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
@@ -131,6 +133,46 @@ void main() {
             : (outcome) async => onPersistRecovery(outcome),
       );
     }
+
+    test('rechecks an empty primary after the device unlocks', () async {
+      final original = generateCipherKeyHex();
+      store[dbCipherKeyStorageKey] = original;
+      var locked = true;
+      when(() => storage.read(key: dbCipherKeyStorageKey)).thenAnswer(
+        (_) async => locked ? null : store[dbCipherKeyStorageKey],
+      );
+      var deleted = false;
+      final bootstrap = buildBootstrap(
+        outcome: CipherMigrationOutcome.alreadyEncrypted,
+        isProtectedDataAvailable: () async {
+          locked = false;
+          return true;
+        },
+        onDelete: () => deleted = true,
+      );
+      expect(await bootstrap.resolveCipherKey(), original);
+      expect(store[dbCipherKeyStorageKey], original);
+      expect(deleted, isFalse);
+    });
+
+    test('an unpersisted replacement cannot trigger recovery', () async {
+      when(
+        () => storage.write(
+          key: dbCipherKeyStorageKey,
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((_) async {});
+      var deleted = false;
+      final bootstrap = buildBootstrap(
+        outcome: CipherMigrationOutcome.alreadyEncrypted,
+        onDelete: () => deleted = true,
+      );
+      await expectLater(
+        bootstrap.resolveCipherKey(),
+        throwsA(isA<DatabaseCipherStorageUnavailableException>()),
+      );
+      expect(deleted, isFalse);
+    });
 
     test('throws StateError when SQLite3MultipleCiphers is not active', () {
       final bootstrap = buildBootstrap(
@@ -627,6 +669,37 @@ void main() {
                 'the delete-then-add window was hit',
           );
           expect(_loggedText(logs), everyElement(isNot(contains(existing))));
+        },
+      );
+
+      test(
+        'leaves the recovery copy alone while protected data is unavailable',
+        () async {
+          store[dbCipherKeyAccessibilityBackupStorageKey] = existing;
+          final bootstrap = buildBootstrap(
+            outcome: CipherMigrationOutcome.alreadyEncrypted,
+            onDelete: () => fail('must not reset the database'),
+            isProtectedDataAvailable: () async => false,
+          );
+          await expectLater(
+            bootstrap.resolveCipherKey(),
+            throwsA(
+              isA<DatabaseCipherStorageUnavailableException>().having(
+                (e) => e.cause,
+                'cause',
+                isA<ProtectedDataUnavailableException>(),
+              ),
+            ),
+          );
+          // The empty primary may be a locked item, so the copy is not
+          // written over it until a launch that could have read it.
+          verifyNever(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
+            ),
+          );
+          expect(store, {dbCipherKeyAccessibilityBackupStorageKey: existing});
         },
       );
 
@@ -1519,6 +1592,68 @@ void main() {
         expect(key, matches(RegExp(r'^[0-9a-f]{64}$')));
       },
     );
+
+    test(
+      'Android restore without a database reopens DM history sync',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        SharedPreferences.setMockInitialValues({'unrelated': true});
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+        final prefs = await SharedPreferences.getInstance();
+        final sync = DmSyncState(prefs);
+        final account = 'a' * 64;
+        await sync.upgradeDrainVersionIfNeeded(account);
+        await sync.setDrainCoveredOwnInbox(account);
+        await sync.markHistoryDrainComplete(account);
+        expect(sync.historyDrainComplete(account), isTrue);
+        expect(sync.drainCoveredOwnInbox(account), isTrue);
+
+        final bootstrap = DatabaseEncryptionBootstrap(
+          secureStorage: storage,
+          ensureRuntime: () async {},
+          isCipherAvailable: () => true,
+          migrate: (_) async => CipherMigrationOutcome.noDatabase,
+          deleteDatabase: () async => fail('no file to delete'),
+          onDatabaseReset: sync.clearAll,
+        );
+        await bootstrap.resolveCipherKey();
+
+        expect(sync.historyDrainComplete(account), isFalse);
+        expect(sync.drainCoveredOwnInbox(account), isFalse);
+        expect(prefs.getBool('unrelated'), isTrue);
+      },
+    );
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      test(
+        '${platform.name} restore without a database does not clear '
+        'sync checkpoints',
+        () async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          when(
+            () => storage.isCupertinoProtectedDataAvailable(),
+          ).thenAnswer((_) async => true);
+          when(() => storage.mOptions).thenReturn(
+            const MacOsOptions(useDataProtectionKeyChain: false),
+          );
+          var resetCalled = false;
+
+          final bootstrap = DatabaseEncryptionBootstrap(
+            secureStorage: storage,
+            ensureRuntime: () async {},
+            isCipherAvailable: () => true,
+            migrate: (_) async => CipherMigrationOutcome.noDatabase,
+            deleteDatabase: () async => fail('no file to delete'),
+            onDatabaseReset: () async => resetCalled = true,
+          );
+          await bootstrap.resolveCipherKey();
+
+          expect(resetCalled, isFalse);
+        },
+      );
+    }
 
     test('does not clear DM sync state when the key is intact', () async {
       const existing =

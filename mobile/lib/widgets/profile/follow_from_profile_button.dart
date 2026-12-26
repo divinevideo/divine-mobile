@@ -8,12 +8,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
-import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/widgets/profile/own_follow_count_listener.dart';
 import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -38,8 +38,9 @@ class FollowFromProfileButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
-    final currentUserPubkey = nostrClient.publicKey;
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
 
     // Watch blocklist version to trigger rebuilds when block/unblock occurs
     ref.watch(blocklistVersionProvider);
@@ -81,6 +82,7 @@ class FollowFromProfileButtonView extends StatelessWidget {
     this.isBlocked = false,
     this.canTargetAuthor = true,
     this.onBlockedTap,
+    this.isSecondary = false,
   });
 
   /// The public key of the profile user to follow/unfollow.
@@ -89,7 +91,8 @@ class FollowFromProfileButtonView extends StatelessWidget {
   /// The display name of the user (for unfollow confirmation).
   final String displayName;
 
-  /// The current user's public key (used for optimistic follower count update).
+  /// The current user's public key: who the profile's follower count gains
+  /// or loses with this button (see [OwnFollowCountListener]).
   final String? currentUserPubkey;
 
   /// Whether the user is blocked by us.
@@ -104,6 +107,10 @@ class FollowFromProfileButtonView extends StatelessWidget {
 
   /// Callback when the Blocked button is tapped.
   final VoidCallback? onBlockedTap;
+
+  /// Draws the button as the secondary of a row whose primary action is
+  /// something else: an expanded outline with its label in both states.
+  final bool isSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -151,27 +158,39 @@ class FollowFromProfileButtonView extends StatelessWidget {
       );
     }
 
-    return BlocListener<MyFollowingBloc, MyFollowingState>(
-      listenWhen: (previous, current) =>
-          current.status == MyFollowingStatus.toggleFailure &&
-          previous.status != MyFollowingStatus.toggleFailure,
-      listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            context.l10n.followersUpdateFollowFailed,
-            error: true,
-          ),
-        );
-      },
+    return MultiBlocListener(
+      listeners: [
+        OwnFollowCountListener(
+          pubkey: pubkey,
+          viewerPubkey: currentUserPubkey,
+        ),
+        BlocListener<MyFollowingBloc, MyFollowingState>(
+          listenWhen: (previous, current) =>
+              current.status == MyFollowingStatus.toggleFailure &&
+              previous.status != MyFollowingStatus.toggleFailure,
+          listener: (context, state) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              DivineSnackbarContainer.snackBar(
+                context.l10n.followersUpdateFollowFailed,
+                error: true,
+              ),
+            );
+          },
+        ),
+      ],
       child: BlocSelector<MyFollowingBloc, MyFollowingState, bool>(
         selector: (state) => state.isFollowing(pubkey),
         builder: (context, isFollowing) {
           if (isFollowing) {
             return _FollowingButton(
               onPressed: () => _showUnfollowConfirmation(context),
+              isSecondary: isSecondary,
             );
           }
-          return _FollowButton(onPressed: () => _follow(context));
+          return _FollowButton(
+            onPressed: () => _follow(context),
+            isSecondary: isSecondary,
+          );
         },
       ),
     );
@@ -196,14 +215,6 @@ class FollowFromProfileButtonView extends StatelessWidget {
     );
 
     context.read<MyFollowingBloc>().add(MyFollowingFollowRequested(pubkey));
-
-    // Optimistically update the followers count in OthersFollowersBloc
-    final othersFollowersBloc = context.read<OthersFollowersBloc?>();
-    if (othersFollowersBloc != null && currentUserPubkey != null) {
-      othersFollowersBloc.add(
-        OthersFollowersIncrementRequested(currentUserPubkey!),
-      );
-    }
   }
 
   void _unfollow(BuildContext context) {
@@ -214,31 +225,25 @@ class FollowFromProfileButtonView extends StatelessWidget {
     );
 
     context.read<MyFollowingBloc>().add(MyFollowingUnfollowRequested(pubkey));
-
-    // Optimistically update the followers count in OthersFollowersBloc
-    final othersFollowersBloc = context.read<OthersFollowersBloc?>();
-    if (othersFollowersBloc != null && currentUserPubkey != null) {
-      othersFollowersBloc.add(
-        OthersFollowersDecrementRequested(currentUserPubkey!),
-      );
-    }
   }
 }
 
-/// Button showing "Following" state — icon only; its accessible name describes
-/// the unfollow action.
+/// Button showing "Following" state, with its label only when [isSecondary];
+/// its accessible name describes the unfollow action.
 class _FollowingButton extends StatelessWidget {
-  const _FollowingButton({required this.onPressed});
+  const _FollowingButton({required this.onPressed, required this.isSecondary});
 
   final VoidCallback onPressed;
+  final bool isSecondary;
 
   @override
   Widget build(BuildContext context) {
     return DivineButton(
       type: .secondary,
       size: .small,
+      expanded: isSecondary,
       onPressed: onPressed,
-      label: '',
+      label: isSecondary ? context.l10n.profileFollowingLabel : '',
       semanticLabel: context.l10n.unfollowUserSemanticLabel,
       leadingIcon: .userCheck,
     );
@@ -247,15 +252,18 @@ class _FollowingButton extends StatelessWidget {
 
 /// Button showing "Follow" state with plus icon.
 class _FollowButton extends StatelessWidget {
-  const _FollowButton({required this.onPressed});
+  const _FollowButton({required this.onPressed, required this.isSecondary});
 
   final VoidCallback onPressed;
+  final bool isSecondary;
 
   @override
   Widget build(BuildContext context) {
     return DivineButton(
       onPressed: onPressed,
+      type: isSecondary ? .secondary : .primary,
       size: .small,
+      expanded: isSecondary,
       leadingIcon: DivineIconName.userPlus,
       label: context.l10n.profileFollowLabel,
       semanticIdentifier: SemanticIds.profileFollowAction,

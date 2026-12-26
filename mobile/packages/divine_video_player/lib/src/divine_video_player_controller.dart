@@ -90,6 +90,13 @@ class DivineVideoPlayerController {
   /// the chroma-key backdrop composited behind a keyed clip. See
   /// [_pauseOtherLiveControllers].
   ///
+  /// [allowAutomaticPlayback] exempts this player from the Mac host's
+  /// explicit-resume rule: [playAutomatically] plays even while unfocused and
+  /// the native player resumes after the app regains focus or the Mac wakes.
+  /// Pass `true` only for an editor preview the user is working in, never for
+  /// a video someone watches. Defaults to `false`. See
+  /// [requiresExplicitPlayback].
+  ///
   /// [debugLabel] names the surface that owns this player in diagnostic logs.
   /// Player IDs are wall-clock seeded and identical on both sides of the
   /// channel, so a `Player 665404` line in a bug report is only traceable
@@ -100,6 +107,7 @@ class DivineVideoPlayerController {
     this.useLegacySurface = false,
     this.bufferProfile = VideoBufferProfile.full,
     this.exclusivePlayback = true,
+    this.allowAutomaticPlayback = false,
     this.debugLabel,
   }) {
     _ensureNativeLogHandler();
@@ -118,7 +126,38 @@ class DivineVideoPlayerController {
     _globalChannel.setMethodCallHandler(_handleGlobalChannelCall);
   }
 
+  static final _hostForegroundChanges = StreamController<bool>.broadcast(
+    sync: true,
+  );
+
+  static int _hostPlaybackEpoch = 0;
+
+  /// Changes when an explicit-Play host loses focus or sleeps. Capture this
+  /// before awaiting player setup so a wake cannot revive a pending Play,
+  /// even when Flutter reported no lifecycle transition.
+  static int get hostPlaybackEpoch {
+    _ensureNativeLogHandler();
+    return _hostPlaybackEpoch;
+  }
+
+  /// Emits `false` when a Mac-hosted app loses focus or, in the macOS build,
+  /// the Mac sleeps, and `true` once it is active again.
+  ///
+  /// Only hosts that require an explicit Play emit: the macOS build and an
+  /// iOS build running on a Mac. Elsewhere the stream stays silent.
+  static Stream<bool> get hostForegroundChanges {
+    _ensureNativeLogHandler();
+    return _hostForegroundChanges.stream;
+  }
+
   static Future<dynamic> _handleGlobalChannelCall(MethodCall call) async {
+    if (call.method == 'onHostPlaybackForegroundChanged' &&
+        call.arguments is bool) {
+      final foreground = call.arguments as bool;
+      if (!foreground) _hostPlaybackEpoch++;
+      _hostForegroundChanges.add(foreground);
+      return null;
+    }
     if (call.method == 'onNativeLog') {
       final args = call.arguments;
       if (args is Map) {
@@ -170,6 +209,10 @@ class DivineVideoPlayerController {
   /// Whether this player takes part in the one-video-at-a-time rule.
   /// See the constructor docs and [_pauseOtherLiveControllers].
   final bool exclusivePlayback;
+
+  /// Whether this player is exempt from the Mac host's explicit-Play rule.
+  /// See the constructor docs.
+  final bool allowAutomaticPlayback;
 
   /// Names the surface that owns this player in diagnostic logs.
   ///
@@ -281,11 +324,8 @@ class DivineVideoPlayerController {
   /// AVPlayer instances and their timers survive unless explicitly
   /// released.
   ///
-  /// Scope differs by platform. On iOS, macOS and Windows this releases only
-  /// the players belonging to the engine that made the call, so a second live
-  /// FlutterEngine (the notification isolate) keeps its own. On Android the
-  /// sweep is process-wide. Either is correct for the startup caller, whose
-  /// zombies belong to its own engine.
+  /// Releases only the players belonging to the engine that made the call, so
+  /// a second live FlutterEngine (the notification isolate) keeps its own.
   ///
   /// No-op on web and Linux, where no native channel is registered.
   static Future<void> disposeAll() {
@@ -368,6 +408,21 @@ class DivineVideoPlayerController {
   var _disposed = false;
   var _isLinuxBackend = false;
   var _isWebBackend = false;
+  bool _requiresExplicitPlayback = false;
+
+  // A newer command can supersede Play while a sibling is still pausing,
+  // even if the host never lost focus (e.g. a feed warning just arrived).
+  int _playbackRevision = 0;
+
+  /// Whether this player requires explicit foreground eligibility and does
+  /// not auto-resume after the host loses focus, hides, or sleeps.
+  ///
+  /// True on macOS, and for an iOS build running on a Mac once [initialize]
+  /// has completed, unless [allowAutomaticPlayback] is set.
+  bool get requiresExplicitPlayback =>
+      !allowAutomaticPlayback &&
+      (_requiresExplicitPlayback ||
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS));
   var _firstFrameCompleter = Completer<bool>();
 
   /// The texture ID returned by the native side when [useTexture] is
@@ -462,6 +517,7 @@ class DivineVideoPlayerController {
         {
           'id': _playerId,
           'useTexture': useTexture,
+          'allowAutomaticPlayback': allowAutomaticPlayback,
           'useLegacySurface': useLegacySurface,
           'bufferProfile': bufferProfile.wireValue,
           'debugLabel': debugLabel,
@@ -475,6 +531,7 @@ class DivineVideoPlayerController {
       _supportsSurfaceActivity = result?['surfaceActivitySupported'] == true;
       _supportsPlaybackTelemetry =
           result?['playbackTelemetrySupported'] == true;
+      _requiresExplicitPlayback = result?['requiresExplicitPlayback'] == true;
       if ((useTexture || _isWindows) && result != null) {
         _textureId = result['textureId'] as int?;
       }
@@ -544,6 +601,7 @@ class DivineVideoPlayerController {
     if (clips.isEmpty) {
       throw ArgumentError.value(clips, 'clips', 'must not be empty');
     }
+    _playbackRevision++;
     if (_linuxBackend is! DesktopVideoFrameReadiness &&
         _firstFrameCompleter.isCompleted) {
       _firstFrameCompleter = Completer<bool>();
@@ -569,10 +627,52 @@ class DivineVideoPlayerController {
     }
   }
 
+  /// Starts playback automatically when foreground playback is allowed.
+  ///
+  /// When [requiresExplicitPlayback] is true (Mac-hosted watching surfaces),
+  /// playback starts only while [isForeground] is true and the native host is
+  /// active; if unfocused, hidden, or sleeping, the request is skipped rather
+  /// than deferred so refocusing or waking never auto-starts playback.
+  ///
+  /// Throws a [StateError] if called before [initialize] completes.
+  Future<void> playAutomatically({bool isForeground = true}) async {
+    _ensureInitialized();
+    if (requiresExplicitPlayback && !isForeground) {
+      Log.debug(
+        '$_logTarget: automatic play skipped while host is not foregrounded',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return;
+    }
+    await play();
+  }
+
+  /// Whether this host makes viewers press Play: the macOS build, and an iOS
+  /// build running on a Mac, which Flutter reports as iOS.
+  ///
+  /// Answers `false` when the iOS plugin is missing or gives no answer.
+  static Future<bool> requiresExplicitPlaybackOnHost() async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.macOS) return true;
+    if (defaultTargetPlatform != TargetPlatform.iOS) return false;
+    try {
+      return await _globalChannel.invokeMethod<bool>(
+            'requiresExplicitPlayback',
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Starts or resumes playback.
   ///
-  /// Does nothing if the controller is disposed while the other players are
-  /// being paused.
+  /// Disposal cancels a pending start. On an explicit-Play host, losing focus,
+  /// replacing the media, pausing, stopping or pressing Play again while other
+  /// players are pausing also cancels it. On iPhone and iPad, a start made
+  /// while inactive waits for the app to return to the foreground, unless the
+  /// clip has ended; [pause], [stop] or new media cancel that wait.
   Future<void> play() async {
     _ensureInitialized();
     Log.debug(
@@ -581,9 +681,14 @@ class DivineVideoPlayerController {
       category: LogCategory.video,
     );
     if (exclusivePlayback) {
+      final epoch = _hostPlaybackEpoch;
+      final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      // Disposed during that await; don't start a player being torn down.
       if (_disposed) return;
+      if (requiresExplicitPlayback &&
+          (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
+        return;
+      }
     }
     if (_isWebBackend) return _webBackend!.play();
     if (_isLinuxBackend) return _linuxBackend!.play();
@@ -593,6 +698,7 @@ class DivineVideoPlayerController {
   /// Pauses playback.
   Future<void> pause() async {
     _ensureInitialized();
+    _playbackRevision++;
     Log.debug(
       '$_logTarget: pause() requested',
       name: _logName,
@@ -610,6 +716,7 @@ class DivineVideoPlayerController {
   /// be reused by calling [setSource] or [setClips] again.
   Future<void> stop() async {
     _ensureInitialized();
+    _playbackRevision++;
     Log.debug(
       '$_logTarget: stop() requested',
       name: _logName,
@@ -698,6 +805,7 @@ class DivineVideoPlayerController {
   /// Sets the playback speed multiplier.
   Future<void> setPlaybackSpeed(double speed) async {
     _ensureInitialized();
+    if (speed == 0) _playbackRevision++;
     if (_isWebBackend) return _webBackend!.setPlaybackSpeed(speed);
     if (_isLinuxBackend) return _linuxBackend!.setPlaybackSpeed(speed);
     await _methodChannel.invokeMethod<void>('setPlaybackSpeed', {
@@ -709,9 +817,20 @@ class DivineVideoPlayerController {
   /// effect's `id` on the video, for a preview of what an export renders.
   ///
   /// Each entry is a map of `id`, `params`, and `startUs` / `endUs` on the
-  /// player's timeline (null for open). An empty list switches them off.
+  /// player's timeline (null for open). An empty list switches them off. An
+  /// entry's optional `shapeMasks` limit the effect to a shape over the
+  /// player's frame, once the app registered masks natively with
+  /// `VideoFrameEffects.registerMasks`: pieces of a `fromUs` on the player's
+  /// timeline and a `shapeMask`, a mask as pro_video_editor's
+  /// `LayerShapeMask.toMap` writes it, its keyframes timed from `startUs`.
+  /// Each piece holds from its `fromUs` until the next one, the first one also
+  /// before it starts, so a mask can sit differently on each clip.
   /// Effects that look at earlier frames get them from what the player shows
-  /// while playing, and after a seek from frames decoded for them.
+  /// while playing, and after a seek from frames decoded for them. On iOS and
+  /// macOS a texture player can draw their final output at the size the
+  /// `DivineVideoPlayer` widget shows it at, when that is smaller than the
+  /// video (see [reportShownSize]). Intermediate effects keep the video's
+  /// size so later effects can sample their detail.
   ///
   /// **Note:** Android, iOS and macOS; elsewhere this does nothing. On Android
   /// the first non-empty list prepares the player again once.
@@ -721,6 +840,58 @@ class DivineVideoPlayerController {
     await _methodChannel.invokeMethod<void>('setFrameEffects', {
       'effects': effects,
     });
+  }
+
+  /// Whether the native player draws frame effects at the size its texture
+  /// shows at: a texture player on iOS and macOS.
+  bool get _reportsShownSize =>
+      useTexture &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  /// The size, in physical pixels, each widget showing this player shows its
+  /// texture at.
+  final _shownSizes = <Object, Size>{};
+
+  /// The size last sent to the native player, so an unchanged one is not.
+  Size? _sentShownSize;
+
+  /// Records the size, in physical pixels, the widget [shower] shows this
+  /// player's texture at, or forgets it when [size] is null.
+  ///
+  /// On iOS and macOS a texture player can draw the final effect of
+  /// [setFrameEffects] at the largest size any widget shows the video at,
+  /// when every effect supports it and that size is smaller than the video.
+  /// Intermediate effects keep the video's detail for later effects to
+  /// sample. The export keeps the video's size. Elsewhere this sends nothing.
+  @internal
+  void reportShownSize(Object shower, Size? size) {
+    if (size == null) {
+      _shownSizes.remove(shower);
+    } else {
+      _shownSizes[shower] = size;
+    }
+    if (!_reportsShownSize || !_initialized || _disposed) return;
+    Size? largest;
+    for (final shown in _shownSizes.values) {
+      largest = largest == null
+          ? shown
+          : Size(
+              shown.width > largest.width ? shown.width : largest.width,
+              shown.height > largest.height ? shown.height : largest.height,
+            );
+    }
+    if (largest == _sentShownSize) return;
+    _sentShownSize = largest;
+    unawaited(
+      _methodChannel.invokeMethod<void>(
+        'setFrameEffectsShownSize',
+        largest == null
+            ? null
+            : {'width': largest.width, 'height': largest.height},
+      ),
+    );
   }
 
   /// Enables or disables looping.
@@ -962,20 +1133,24 @@ class DivineVideoPlayerController {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// Builds the media_kit video surface on Linux.
+  ///
+  /// See [LinuxVideoPlayerBackend.buildView] for [stretchToBox].
   @internal
-  Widget buildLinuxView() {
+  Widget buildLinuxView({bool stretchToBox = false}) {
     if (!_isLinuxBackend || _linuxBackend == null) {
       throw StateError('Linux view is not available.');
     }
-    return _linuxBackend!.buildView();
+    return _linuxBackend!.buildView(stretchToBox: stretchToBox);
   }
 
   /// Builds the web video surface for this controller instance.
+  ///
+  /// See [WebVideoPlayerBackend.buildView] for [stretchToBox].
   @internal
-  Widget buildWebView() {
+  Widget buildWebView({bool stretchToBox = false}) {
     if (!_isWebBackend || _webBackend == null) {
       throw StateError('Web view is not available.');
     }
-    return _webBackend!.buildView();
+    return _webBackend!.buildView(stretchToBox: stretchToBox);
   }
 }

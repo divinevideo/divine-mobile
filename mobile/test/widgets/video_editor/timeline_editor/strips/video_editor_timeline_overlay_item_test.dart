@@ -21,7 +21,13 @@ import 'package:openvine/models/video_editor/sticker_group.dart';
 import 'package:openvine/widgets/stereo_waveform_painter.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_overlay_item.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show DrawPaintItem, PaintLayer, PaintMode, PaintedModel, WidgetLayer;
+    show
+        DrawPaintItem,
+        PaintLayer,
+        PaintMode,
+        PaintedModel,
+        TextLayer,
+        WidgetLayer;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show ClipTransition, ClipTransitionType, EditorVideo;
 
@@ -90,17 +96,26 @@ void main() {
         return painter;
       }
 
-      Widget buildSound(TimelineOverlayItem item) {
-        return MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Center(
-              child: TimelineOverlayItemTile(
-                item: item,
-                width: 120,
-                height: 56,
-                color: Colors.blue,
+      // The timeline sits below the clip editor, which a sound reads for the
+      // video's length and whether the clips are locked to it.
+      Widget buildSound(TimelineOverlayItem item, {ClipEditorBloc? clipBloc}) {
+        final bloc = clipBloc ?? _MockClipEditorBloc();
+        if (clipBloc == null) {
+          when(() => bloc.state).thenReturn(const ClipEditorState());
+        }
+        return BlocProvider<ClipEditorBloc>.value(
+          value: bloc,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: TimelineOverlayItemTile(
+                  item: item,
+                  width: 120,
+                  height: 56,
+                  color: Colors.blue,
+                ),
               ),
             ),
           ),
@@ -191,6 +206,63 @@ void main() {
         },
       );
 
+      group('lock', () {
+        final clips = [
+          for (final id in ['a', 'b'])
+            DivineVideoClip(
+              id: id,
+              video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+              duration: const Duration(seconds: 2),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+        ];
+        const sound = TimelineOverlayItem(
+          id: 'sound-locked',
+          type: TimelineOverlayType.sound,
+          startTime: Duration.zero,
+          endTime: Duration(seconds: 4),
+          label: 'Beat',
+        );
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        Widget buildLocked({required String soundId}) {
+          final bloc = _MockClipEditorBloc();
+          when(() => bloc.state).thenReturn(
+            ClipEditorState(
+              clips: clips,
+              soundLock: ClipSoundLock(
+                soundId: soundId,
+                duration: const Duration(seconds: 4),
+                soundEnd: const Duration(seconds: 4),
+              ),
+            ),
+          );
+          return buildSound(sound, clipBloc: bloc);
+        }
+
+        testWidgets('shows a lock on the sound the clips are locked to', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildLocked(soundId: sound.id));
+
+          expect(
+            find.bySemanticsLabel(l10n.videoEditorSoundLockedSemanticLabel),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('shows no lock on another sound', (tester) async {
+          await tester.pumpWidget(buildLocked(soundId: 'other-sound'));
+
+          expect(
+            find.bySemanticsLabel(l10n.videoEditorSoundLockedSemanticLabel),
+            findsNothing,
+          );
+        });
+      });
+
       group('fade out', () {
         late _MockClipEditorBloc clipEditorBloc;
 
@@ -238,10 +310,7 @@ void main() {
         });
 
         Widget buildFading(TimelineOverlayItem item) =>
-            BlocProvider<ClipEditorBloc>.value(
-              value: clipEditorBloc,
-              child: buildSound(item),
-            );
+            buildSound(item, clipBloc: clipEditorBloc);
 
         testWidgets(
           'ends the ramp where the rendered video cuts the sound short',
@@ -552,6 +621,96 @@ void main() {
           );
         });
       }
+    });
+
+    group('text tile', () {
+      Widget buildTile(TextLayer layer, {ThemeData? theme}) => MaterialApp(
+        theme: theme,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TimelineOverlayItemTile(
+            item: TimelineOverlayItem(
+              id: 'text-1',
+              type: TimelineOverlayType.layer,
+              startTime: Duration.zero,
+              endTime: const Duration(seconds: 3),
+              label: 'Hello',
+              layer: layer,
+            ),
+            width: 120,
+            height: 40,
+            color: Colors.blue,
+          ),
+        ),
+      );
+
+      Color? tileBackground(WidgetTester tester) {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text('Hello'),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).color;
+      }
+
+      TextLayer textWithoutBackground(Color color) => TextLayer(
+        text: 'Hello',
+        color: color,
+        background: Colors.transparent,
+      );
+
+      testWidgets('puts dark text without a background on a white tile', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTile(textWithoutBackground(const Color(0xFF212121))),
+        );
+
+        expect(tileBackground(tester), equals(VineTheme.whiteText));
+      });
+
+      testWidgets('keeps a mid-tone that reads on the dark timeline clear', (
+        tester,
+      ) async {
+        // Brand green reads at 9:1 on the dark timeline but at 2.2:1 on white.
+        await tester.pumpWidget(
+          buildTile(textWithoutBackground(const Color(0xFF27C58B))),
+        );
+
+        expect(tileBackground(tester), equals(VineTheme.transparent));
+      });
+
+      testWidgets('puts light text on a dark tile in Light appearance', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTile(
+            textWithoutBackground(const Color(0xFFF9F7F6)),
+            theme: VineTheme.lightTheme,
+          ),
+        );
+
+        expect(tileBackground(tester), equals(VineTheme.onPrimaryButton));
+      });
+
+      testWidgets('keeps the background the text was given', (tester) async {
+        const yellow = Color(0xFFFFEB3B);
+        await tester.pumpWidget(
+          buildTile(
+            TextLayer(
+              text: 'Hello',
+              color: const Color(0xFF212121),
+              background: yellow,
+            ),
+          ),
+        );
+
+        expect(tileBackground(tester), equals(yellow));
+      });
     });
 
     group('multi-select overlay', () {

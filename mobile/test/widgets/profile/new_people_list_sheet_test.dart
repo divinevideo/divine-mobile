@@ -295,7 +295,9 @@ void main() {
       expect(find.text(l10n.listCreateFailed), findsOneWidget);
     });
 
-    testWidgets('opens the new people list sheet', (tester) async {
+    testWidgets('opens the new people list sheet and says what a list does', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _buildSubject(createBloc: () => bloc),
       );
@@ -304,6 +306,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.listNewPeopleList), findsOneWidget);
+      expect(find.text(l10n.peopleListsExplainer), findsOneWidget);
     });
   });
 }

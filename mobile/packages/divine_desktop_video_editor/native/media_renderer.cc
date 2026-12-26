@@ -145,15 +145,16 @@ fs::path render_video(JsonObject* args, const fs::path& directory,
   static const char* supported[] = {"id", "videoClips", "flipX", "flipY",
       "rotateTurns", "enableAudio", "maxFrameRate", "outputFormat", "nativeLogLevel",
       "trimToCommonTrackEnd", "preserveSourceFrameTiming", "shouldOptimizeForNetworkUse",
-      "imageBytesWithCropping", "blur", nullptr};
+      "imageBytesWithCropping", "blur", "toneMapHdrToSdr", nullptr};
   static const char* arrays[] = {"imageLayers", "colorFilters", "effects",
       "customEffects", "audioTracks", nullptr};
   static const char* nulls[] = {"composition", "chromaKey", "cropWidth",
       "cropHeight", "cropX", "cropY", "scaleX", "scaleY", "outputWidth",
-      "outputHeight", "startUs", "endUs", "bitrate", nullptr};
+      "outputHeight", "startUs", "endUs", "bitrate", "constantFrameRate",
+      "maxLoudness", nullptr};
   validate_fields(args, supported, arrays, nulls);
   for (const char* field : {"trimToCommonTrackEnd", "preserveSourceFrameTiming",
-                           "imageBytesWithCropping"}) {
+                           "imageBytesWithCropping", "toneMapHdrToSdr"}) {
     if (boolean(member(args, field), false)) throw Failure{"unsupported"};
   }
   if (number(member(args, "blur"), 0) != 0) throw Failure{"unsupported"};

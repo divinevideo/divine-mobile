@@ -12,6 +12,7 @@ import 'package:models/models.dart'
         ClipSourceCredit,
         InspiredByInfo,
         NativeProofData;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
@@ -19,8 +20,12 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/editor_state_history_compaction.dart';
 import 'package:openvine/utils/path_resolver.dart';
@@ -77,6 +82,15 @@ class DivineVideoDraft {
     this.shareReplyToFeed = false,
     this.thumbnailTimestamp,
     this.customThumbnailPath,
+    this.seriesSelection,
+    this.pendingSeries,
+    this.maxOutputDuration,
+    this.seriesParts = const {},
+    this.seriesCuts = const [],
+    this.seriesPartsPublished = 0,
+    this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
+    this.seriesCheckpoint = const SeriesCheckpoint(),
   });
 
   factory DivineVideoDraft.create({
@@ -90,6 +104,7 @@ class DivineVideoDraft {
     Duration? expireTime,
     DateTime? scheduledAt,
     String? id,
+    String? sourceDraftId,
     String? proofManifestJson,
     Map<String, dynamic>? editorStateHistory,
     Map<String, dynamic>? editorEditingParameters,
@@ -109,6 +124,15 @@ class DivineVideoDraft {
     Duration? thumbnailTimestamp,
     String? customThumbnailPath,
     ChallengeRecordingContext? challengeContext,
+    VideoSeriesSelection? seriesSelection,
+    NewVideoSeries? pendingSeries,
+    Duration? maxOutputDuration,
+    Map<int, VideoSeriesPartDetails> seriesParts = const {},
+    List<Duration> seriesCuts = const [],
+    int seriesPartsPublished = 0,
+    String? seriesEpisodeNotAdded,
+    Duration? seriesPublishedUntil,
+    SeriesCheckpoint seriesCheckpoint = const SeriesCheckpoint(),
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -126,6 +150,7 @@ class DivineVideoDraft {
       scheduledAt: scheduledAt,
       publishStatus: PublishStatus.draft,
       publishAttempts: 0,
+      sourceDraftId: sourceDraftId,
       proofManifestJson: proofManifestJson,
       editorStateHistory: editorStateHistory ?? const {},
       editorEditingParameters: editorEditingParameters ?? const {},
@@ -145,6 +170,15 @@ class DivineVideoDraft {
       shareReplyToFeed: shareReplyToFeed,
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
+      seriesSelection: seriesSelection,
+      pendingSeries: pendingSeries,
+      maxOutputDuration: maxOutputDuration,
+      seriesParts: seriesParts,
+      seriesCuts: seriesCuts,
+      seriesPartsPublished: seriesPartsPublished,
+      seriesEpisodeNotAdded: seriesEpisodeNotAdded,
+      seriesPublishedUntil: seriesPublishedUntil,
+      seriesCheckpoint: seriesCheckpoint,
     );
   }
 
@@ -189,6 +223,17 @@ class DivineVideoDraft {
             useOriginalPath: useOriginalPath,
           ),
         ),
+      );
+    }
+
+    final seriesJson = json['series'];
+    final seriesSelection = VideoSeriesSelection.fromJson(seriesJson);
+    if (seriesJson != null && seriesSelection == null) {
+      Log.warning(
+        'Draft ${json['id']} has a series it cannot read, so it publishes in '
+        'none: $seriesJson',
+        name: 'VineDraft',
+        category: LogCategory.video,
       );
     }
 
@@ -296,11 +341,47 @@ class DivineVideoDraft {
       thumbnailTimestamp: json['thumbnailTimestamp'] != null
           ? Duration(milliseconds: json['thumbnailTimestamp'] as int)
           : null,
+      maxOutputDuration: switch (json['maxOutputDurationMs']) {
+        final int ms when ms > 0 => Duration(milliseconds: ms),
+        _ => null,
+      },
+      seriesParts: videoSeriesPartsFromJson(json['seriesParts']),
+      seriesCuts: [
+        if (json['seriesCutsMs'] case final List<dynamic> cuts)
+          for (final cut in cuts)
+            if (cut case final int ms when ms > 0) Duration(milliseconds: ms),
+      ],
+      seriesPartsPublished: switch (json['seriesPartsPublished']) {
+        final int count when count > 0 => count,
+        _ => 0,
+      },
+      seriesEpisodeNotAdded: switch (json['seriesEpisodeNotAdded']) {
+        final String episode when episode.isNotEmpty => episode,
+        _ => null,
+      },
+      seriesCheckpoint: SeriesCheckpoint.fromJson(json['seriesCheckpoint']),
+      seriesPublishedUntil: switch (json) {
+        {'seriesPublishedUntilUs': final int us} when us >= 0 => Duration(
+          microseconds: us,
+        ),
+        // Drafts saved before the end was kept to the microsecond.
+        {'seriesPublishedUntilMs': final int ms} when ms >= 0 => Duration(
+          milliseconds: ms,
+        ),
+        _ => null,
+      },
       customThumbnailPath: resolvePath(
         json['customThumbnailPath'] as String?,
         documentsPath,
         useOriginalPath: useOriginalPath,
       ),
+      seriesSelection: seriesSelection,
+      pendingSeries: switch (VideoSeriesSelection.fromJson(
+        json['pendingSeries'],
+      )) {
+        final NewVideoSeries pending when pending.address != null => pending,
+        _ => null,
+      },
     );
   }
 
@@ -378,21 +459,8 @@ class DivineVideoDraft {
   /// Throws whatever [ImportStateHistory.fromMap] throws for a history it
   /// cannot read, such as a [TypeError]; a post must not go out without the
   /// tags its stickers show.
-  SocialStickerCredits get stickerCredits {
-    if (editorStateHistory.isEmpty) return const SocialStickerCredits();
-    final history = ImportStateHistory.fromMap(
-      editorStateHistory,
-      configs: ImportEditorConfigs(
-        // The stickers are read from the layers' meta, never drawn.
-        widgetLoader: (id, {meta}) => const SizedBox(),
-      ),
-    );
-    final position = history.editorPosition;
-    if (position < 0 || position >= history.stateHistory.length) {
-      return const SocialStickerCredits();
-    }
-    return SocialStickerCredits.of(history.stateHistory[position].layers);
-  }
+  SocialStickerCredits get stickerCredits =>
+      SocialStickerCredits.fromEditorHistory(editorStateHistory);
 
   /// The final rendered clip ready for publishing.
   /// Cached to avoid re-rendering when no changes are made.
@@ -413,7 +481,9 @@ class DivineVideoDraft {
   /// portrait clips in compositions on iOS/macOS, and a dip transition under a
   /// letterbox on every platform, so an earlier final render can carry any of
   /// them.
-  static const currentFinalRenderVersion = 2;
+  /// v3: pro_video_editor 2.62.0 turns a final render louder than -14 LUFS
+  /// down to it (#10252), so an earlier final render can be far louder.
+  static const currentFinalRenderVersion = 3;
 
   /// Whether [finalRenderedClip] was cached by an older renderer and has to
   /// be rendered again before it is restored or published.
@@ -475,6 +545,105 @@ class DivineVideoDraft {
   /// a draft and editing it). Stored as a basename in JSON and resolved back
   /// to an absolute path on load, matching the clip path handling (#5181).
   final String? customThumbnailPath;
+
+  /// The series the video is published into, or null for none (#8105).
+  final VideoSeriesSelection? seriesSelection;
+
+  /// The new series this draft last asked the relays for, saved before it was
+  /// sent and until [seriesSelection] points at it. A retry asks for the same
+  /// one, as a relay may have taken it although creating it failed here.
+  final NewVideoSeries? pendingSeries;
+
+  /// The longest video this draft renders, when it is a 60s recording that
+  /// posts as a series of parts; `null` for a single video of at most
+  /// [VideoEditorConstants.maxDuration].
+  final Duration? maxOutputDuration;
+
+  /// Whether this draft posts as a series of parts rather than one video.
+  bool get postsAsSeries =>
+      maxOutputDuration != null &&
+      maxOutputDuration! > VideoEditorConstants.maxDuration;
+
+  /// What the user set for the parts after the first, keyed by part index;
+  /// see [VideoSeriesPartDetails].
+  final Map<int, VideoSeriesPartDetails> seriesParts;
+
+  /// Where the user cut a draft that [postsAsSeries] into its parts, as
+  /// positions in the rendered video; empty cuts it every
+  /// [VideoEditorConstants.seriesPartDuration]. See `videoSeriesPartWindows`.
+  final List<Duration> seriesCuts;
+
+  /// How many parts of a draft that [postsAsSeries] are already out, so a
+  /// retry goes on with the next part instead of posting the first again.
+  final int seriesPartsPublished;
+
+  /// The address (`34236:<pubkey>:<d-tag>`) of the part after the
+  /// [seriesPartsPublished] ones when its video is out but its series does
+  /// not hold it yet. A retry adds it to the series before it counts the part,
+  /// and does not post the part again.
+  final String? seriesEpisodeNotAdded;
+
+  /// End of the posted prefix in this render, including a pending series
+  /// append. A reorder can leave a zero prefix with other posted stretches
+  /// in [seriesCheckpoint]. Older drafts may have only an episode count.
+  final Duration? seriesPublishedUntil;
+
+  /// Posted sources carried across edits, including those moved past the
+  /// first unpublished frame.
+  final SeriesCheckpoint seriesCheckpoint;
+
+  /// Pin the latest posted prefix to the source timeline before editing it.
+  SeriesCheckpoint get seriesProgress =>
+      seriesCheckpoint.withPrefix(clips, seriesResumePosition);
+
+  /// A pending append is already public and has no new metadata to sign.
+  VideoSeriesPartPlan get remainingSeriesPlan => _seriesPlan(
+    published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
+    publishedUntil: seriesPublishedUntil,
+    publishedWindows: seriesCheckpoint.publishedWindows(
+      clips,
+      publishedUntil: seriesPublishedUntil,
+      renderedDuration: finalRenderedClip?.duration,
+    ),
+  );
+
+  VideoSeriesPartPlan _seriesPlan({
+    int published = 0,
+    Duration? publishedUntil,
+    List<VideoSeriesPartWindow> publishedWindows = const [],
+  }) => VideoSeriesPartPlan.remaining(
+    total: TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration ?? VideoEditorConstants.maxDuration,
+    ).loopPoint,
+    renderedDuration: finalRenderedClip?.duration,
+    cuts: seriesCuts,
+    published: published,
+    publishedUntil: publishedUntil,
+    publishedWindows: publishedWindows,
+  );
+
+  /// Resolve count-only drafts against the original cuts before the editor
+  /// can move them or remove footage.
+  Duration? get seriesResumePosition {
+    if (seriesPublishedUntil != null || !postsAsSeries) {
+      return seriesPublishedUntil;
+    }
+    final posted =
+        seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1);
+    if (posted == 0) return null;
+    final windows = _seriesPlan().windows;
+    return posted <= windows.length ? windows[posted - 1].end : null;
+  }
+
+  /// The checkpoint expressed on a replacement timeline, including when
+  /// media validation drops a missing source before a Library post.
+  Duration? seriesPublishedUntilFor(List<DivineVideoClip> edited) =>
+      seriesProgress.prefixAfterEdit(
+        until: seriesResumePosition,
+        original: clips,
+        edited: edited,
+      );
 
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
@@ -543,6 +712,17 @@ class DivineVideoDraft {
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
+    Object? seriesSelection = _sentinel,
+    Object? pendingSeries = _sentinel,
+    Duration? maxOutputDuration,
+    bool clearMaxOutputDuration = false,
+    Map<int, VideoSeriesPartDetails>? seriesParts,
+    List<Duration>? seriesCuts,
+    int? seriesPartsPublished,
+    String? seriesEpisodeNotAdded,
+    bool clearSeriesEpisodeNotAdded = false,
+    Duration? seriesPublishedUntil,
+    SeriesCheckpoint? seriesCheckpoint,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -610,6 +790,32 @@ class DivineVideoDraft {
     customThumbnailPath: clearCustomThumbnailPath
         ? null
         : (customThumbnailPath ?? this.customThumbnailPath),
+    seriesSelection: seriesSelection == _sentinel
+        ? this.seriesSelection
+        : seriesSelection as VideoSeriesSelection?,
+    pendingSeries: pendingSeries == _sentinel
+        ? this.pendingSeries
+        : pendingSeries as NewVideoSeries?,
+    maxOutputDuration: clearMaxOutputDuration
+        ? null
+        : (maxOutputDuration ?? this.maxOutputDuration),
+    seriesParts: seriesParts ?? this.seriesParts,
+    seriesCuts: seriesCuts ?? this.seriesCuts,
+    seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
+    seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
+        ? null
+        : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+    seriesCheckpoint:
+        seriesCheckpoint ??
+        (clips == null ? this.seriesCheckpoint : seriesProgress),
+    seriesPublishedUntil:
+        seriesPublishedUntil ??
+        (clips == null ||
+                (this.finalRenderedClip != null &&
+                    !clearFinalRenderedClip &&
+                    finalRenderedClip == null)
+            ? this.seriesPublishedUntil
+            : seriesPublishedUntilFor(clips)),
   );
 
   static const _sentinel = Object();
@@ -673,6 +879,15 @@ class DivineVideoDraft {
       shareReplyToFeed: shareReplyToFeed,
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
+      // A new minute starts at episode one. Reusing its source list would
+      // append already published footage to that same list, so neither the
+      // series nor the address in [pendingSeries] goes to the copy.
+      seriesSelection: postsAsSeries && seriesSelection is ExistingVideoSeries
+          ? null
+          : seriesSelection,
+      maxOutputDuration: maxOutputDuration,
+      seriesParts: seriesParts,
+      seriesCuts: seriesCuts,
     );
   }
 
@@ -748,6 +963,23 @@ class DivineVideoDraft {
       'thumbnailTimestamp': thumbnailTimestamp!.inMilliseconds,
     if (customThumbnailPath != null)
       'customThumbnailPath': p.basename(customThumbnailPath!),
+    if (seriesSelection != null) 'series': seriesSelection!.toJson(),
+    if (pendingSeries != null) 'pendingSeries': pendingSeries!.toJson(),
+    if (maxOutputDuration != null)
+      'maxOutputDurationMs': maxOutputDuration!.inMilliseconds,
+    if (videoSeriesPartsToJson(seriesParts) case final parts
+        when parts.isNotEmpty)
+      'seriesParts': parts,
+    if (seriesCuts.isNotEmpty)
+      'seriesCutsMs': [for (final cut in seriesCuts) cut.inMilliseconds],
+    if (seriesPartsPublished > 0) 'seriesPartsPublished': seriesPartsPublished,
+    if (seriesEpisodeNotAdded != null)
+      'seriesEpisodeNotAdded': seriesEpisodeNotAdded,
+    if (!seriesCheckpoint.isEmpty)
+      'seriesCheckpoint': seriesCheckpoint.toJson(),
+    // A retry only posts a saved part again whose cut starts exactly here.
+    if (seriesPublishedUntil case final until?)
+      'seriesPublishedUntilUs': until.inMicroseconds,
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);
@@ -832,5 +1064,7 @@ class DivineVideoDraft {
           inspiredByVideo != null ||
           inspiredByNpubs.isNotEmpty ||
           clipSourceCredits.isNotEmpty ||
-          expireTime != null);
+          expireTime != null ||
+          seriesSelection != null ||
+          seriesParts.isNotEmpty);
 }

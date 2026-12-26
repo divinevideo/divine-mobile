@@ -16,8 +16,8 @@ Complete dark-mode design system providing:
 
 | Component | Description |
 |-----------|-------------|
-| `DivineButton` | Primary button component with multiple variants (primary, secondary, tertiary, ghost, ghostSecondary, link, error). Supports leading/trailing icons, loading state, and expanded width. |
-| `DivineIconButton` | Icon-only button with primary/secondary/tertiary variants and small/base sizes. |
+| `DivineButton` | Primary button component with multiple variants (primary, secondary, tertiary, ghost, ghostSecondary, link, error). Supports leading/trailing icons, loading state, and expanded width. Its `compact` size is the 40px `small` button without the touch padding around it, for mouse and trackpad screens. |
+| `DivineIconButton` | Icon-only button with primary/secondary/tertiary variants and compact/small/base sizes. `compact` is 40px with no touch padding, for mouse and trackpad screens (desktop, web); touch screens use `small` or `base`, which keep the 48px tap target. |
 | `DivineFollowButton` | Follow badge for an author avatar: a 20dp disc centred in a 44dp tap target, with follow/selected variants and a 100ms cross-fade between them. |
 | `DivineTextLink` | Inline text link for use within text flows. Provides both widget and `TextSpan` versions. |
 

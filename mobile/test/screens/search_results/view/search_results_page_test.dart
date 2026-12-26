@@ -38,6 +38,7 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../../helpers/large_screen_layout.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -212,6 +213,7 @@ void main() {
             query: 'archive',
             offset: 50,
             sort: any(named: 'sort'),
+            onContentFiltered: any(named: 'onContentFiltered'),
           ),
         ).thenAnswer(
           (_) =>
@@ -229,6 +231,10 @@ void main() {
           final seen = <String>{};
           return videos.where((video) => seen.add(video.feedDedupKey)).toList();
         });
+        // With no AdaptiveLayoutScope above it the grid draws two columns at
+        // any width, so in the 800 px default window the third tile is below
+        // the window and never built.
+        setTestWindowSize(tester, 402, height: 874);
         await tester.pumpWidget(
           createTestWidget(
             flagOverrides: [
@@ -1474,6 +1480,76 @@ void main() {
           limit: any(named: 'limit'),
         ),
       ).called(greaterThanOrEqualTo(2));
+
+      // Dispose and drain pending debounce timers.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    // #10644: typing back to the same text left the placeholders up for good.
+    testWidgets('shows results when a letter is typed and deleted while they '
+        'load', (tester) async {
+      final tags = Completer<List<String>>();
+      final videos = StreamController<List<VideoEvent>>();
+      when(
+        () => mockHashtagRepository.searchHashtags(
+          query: any(named: 'query'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((_) => tags.future);
+      when(
+        () => mockVideosRepository.searchVideos(
+          query: any(named: 'query'),
+          sort: any(named: 'sort'),
+        ),
+      ).thenAnswer((_) => videos.stream);
+      when(
+        () => mockProfileRepository.searchUsersProgressive(
+          query: any(named: 'query'),
+          limit: any(named: 'limit'),
+          offset: any(named: 'offset'),
+          sortBy: any(named: 'sortBy'),
+          hasVideos: any(named: 'hasVideos'),
+          boostPubkeys: any(named: 'boostPubkeys'),
+          cancellationToken: any(named: 'cancellationToken'),
+        ),
+      ).thenAnswer((_) => const Stream<ProgressiveSearchResult>.empty());
+      when(
+        () => mockCuratedListRepository.searchAllLists(any()),
+      ).thenAnswer((_) => Stream.value(const <CuratedListSearchResult>[]));
+      when(
+        () => mockPeopleListsRepository.searchPublicLists(any()),
+      ).thenAnswer((_) => Stream.value(const <PeopleListSearchResult>[]));
+
+      setTestWindowSize(tester, 402, height: 874);
+      await tester.pumpWidget(createTestWidget());
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.byType(SearchTagChip), findsNothing);
+      expect(find.byType(SearchVideoTile), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'abcd');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.pump(const Duration(milliseconds: 400));
+      tags.complete(['abc', 'abcnews']);
+      videos.add([
+        VideoEvent(
+          id: 'e' * 64,
+          pubkey: _viewerPubkey,
+          createdAt: 1700000000,
+          timestamp: DateTime.utc(2023, 11, 14),
+          content: '',
+          title: 'abc',
+        ),
+      ]);
+      unawaited(videos.close());
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(SearchTagChip), findsNWidgets(2));
+      expect(find.byType(SearchVideoTile), findsOneWidget);
 
       // Dispose and drain pending debounce timers.
       await tester.pumpWidget(const SizedBox.shrink());

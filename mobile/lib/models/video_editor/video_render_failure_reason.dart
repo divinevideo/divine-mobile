@@ -27,6 +27,12 @@ enum VideoRenderFailureReason {
   /// had failed — and it came after the post was already public.
   audioUnavailable('audio_unavailable'),
 
+  /// An animated sticker could not be fetched for the export.
+  ///
+  /// As with [audioUnavailable], the export stops rather than shipping the
+  /// sticker standing still when the editor showed it moving.
+  stickerUnavailable('sticker_unavailable'),
+
   /// The device ran out of decoders compositing the detached clips (#10141).
   ///
   /// The export decodes all detached clips at once, one decoder each, on top

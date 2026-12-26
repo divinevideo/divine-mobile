@@ -39,6 +39,10 @@ EditorAudio? _resolveRenderAudioSource(AudioEvent event) {
   return null;
 }
 
+/// Whether the renderer can include this event in the audio mix.
+bool hasRenderAudioSource(AudioEvent event) =>
+    _resolveRenderAudioSource(event) != null;
+
 /// The sounds in [tracks], as sources the rendered video declares in its
 /// C2PA manifest: a local file by its path, a library sound by its URL.
 List<C2paEditSource> renderAudioSources(List<AudioTrack> tracks) => [

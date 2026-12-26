@@ -1,7 +1,7 @@
 // ABOUTME: Unit tests for shared profile/enrichment tag merge (#3384).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:models/models.dart' show VideoEvent;
+import 'package:models/models.dart' show ProofVerificationSummary, VideoEvent;
 import 'package:videos_repository/videos_repository.dart';
 
 void main() {
@@ -85,6 +85,178 @@ void main() {
     });
   });
 
+  group('mergeProofSummary', () {
+    VideoEvent copy({
+      String id = 'event',
+      String? sha256,
+      String? videoUrl,
+      ProofVerificationSummary? answer,
+    }) => VideoEvent(
+      id: id,
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      sha256: sha256,
+      videoUrl: videoUrl,
+      proofSummary: answer,
+    );
+
+    ProofVerificationSummary answer(String status, {DateTime? checkedAt}) =>
+        ProofVerificationSummary(
+          status: status,
+          version: 1,
+          checkedAt: checkedAt,
+        );
+
+    test('takes the only answer, whichever copy of the event has it', () {
+      final rejected = answer('invalid');
+
+      expect(
+        mergeProofSummary(copy(), copy(answer: rejected)),
+        equals(rejected),
+      );
+      expect(
+        mergeProofSummary(copy(answer: rejected), copy()),
+        equals(rejected),
+      );
+      expect(mergeProofSummary(copy(), copy()), isNull);
+    });
+
+    test('takes the later check of two answers about one event', () {
+      final earlier = answer('present', checkedAt: DateTime.utc(2026));
+      final later = answer('invalid', checkedAt: DateTime.utc(2026, 2));
+      final undated = answer('present');
+
+      expect(
+        mergeProofSummary(copy(answer: earlier), copy(answer: later)),
+        equals(later),
+      );
+      expect(
+        mergeProofSummary(copy(answer: later), copy(answer: earlier)),
+        equals(later),
+      );
+      expect(
+        mergeProofSummary(copy(answer: undated), copy(answer: later)),
+        equals(later),
+      );
+      expect(
+        mergeProofSummary(copy(answer: later), copy(answer: undated)),
+        equals(later),
+      );
+    });
+
+    test('carries an answer to another revision of the same file only', () {
+      final verified = answer('verified');
+
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', sha256: 'file'),
+          copy(sha256: 'file', answer: verified),
+        ),
+        equals(verified),
+      );
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', sha256: 'other-file'),
+          copy(sha256: 'file', answer: verified),
+        ),
+        isNull,
+      );
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', videoUrl: 'https://example.com/a.mp4'),
+          copy(videoUrl: 'https://example.com/a.mp4', answer: verified),
+        ),
+        equals(verified),
+      );
+      expect(
+        mergeProofSummary(copy(id: 'edit'), copy(answer: verified)),
+        isNull,
+        reason: 'without a digest or URL nothing says the file is the same',
+      );
+    });
+
+    test("keeps a revision's own answer over that of another one", () {
+      final own = answer('invalid', checkedAt: DateTime.utc(2026));
+
+      expect(
+        mergeProofSummary(
+          copy(id: 'edit', sha256: 'file', answer: own),
+          copy(
+            sha256: 'file',
+            answer: answer('verified', checkedAt: DateTime.utc(2026, 2)),
+          ),
+        ),
+        equals(own),
+      );
+    });
+  });
+
+  group('mergeArchiveAnswer', () {
+    VideoEvent copy({
+      String id = 'event',
+      bool isMatched = false,
+      bool isUnchecked = false,
+      bool canReuseSound = false,
+    }) => VideoEvent(
+      id: id,
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      isVerifiedArchive: isMatched,
+      isArchiveVerificationUnknown: isUnchecked,
+      archiveAudioReuseEnabled: canReuseSound,
+    );
+
+    test('takes a match from another copy of the same event only', () {
+      final matched = copy(isMatched: true);
+
+      expect(mergeArchiveAnswer(copy(), matched).isVerifiedArchive, isTrue);
+      expect(mergeArchiveAnswer(matched, copy()).isVerifiedArchive, isTrue);
+      expect(
+        mergeArchiveAnswer(copy(id: 'edit'), matched).isVerifiedArchive,
+        isFalse,
+      );
+    });
+
+    test('allows reusing the sound when either matched copy does', () {
+      final matched = copy(isMatched: true);
+      final reusable = copy(isMatched: true, canReuseSound: true);
+
+      expect(
+        mergeArchiveAnswer(matched, reusable).archiveAudioReuseEnabled,
+        isTrue,
+      );
+      expect(
+        mergeArchiveAnswer(reusable, matched).archiveAudioReuseEnabled,
+        isTrue,
+      );
+    });
+
+    test('keeps "could not check" on its own copy until one is matched', () {
+      bool isUnchecked(VideoEvent primary, VideoEvent secondary) =>
+          mergeArchiveAnswer(primary, secondary).isArchiveVerificationUnknown;
+      final unchecked = copy(isUnchecked: true);
+
+      expect(isUnchecked(unchecked, copy()), isTrue);
+      expect(isUnchecked(copy(), unchecked), isFalse);
+      expect(isUnchecked(unchecked, copy(isMatched: true)), isFalse);
+    });
+
+    test('takes nothing else from the other copy', () {
+      final matched = copy(
+        isMatched: true,
+      ).copyWith(contentWarningLabels: ['nudity']);
+
+      expect(
+        mergeArchiveAnswer(copy(), matched).contentWarningLabels,
+        isEmpty,
+      );
+    });
+  });
+
   group('mergeRepublishedVideo', () {
     VideoEvent video({
       required String id,
@@ -122,6 +294,16 @@ void main() {
       );
 
       expect(merged.createdAt, equals(2000));
+    });
+
+    test('keeps the higher live loops of the two revisions', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000).copyWith(liveLoops: 400),
+        video(id: 'new', createdAt: 2000).copyWith(liveLoops: 2),
+      );
+
+      expect(merged.id, equals('new'));
+      expect(merged.liveLoops, equals(400));
     });
 
     test('carries the like count the republished copy has not loaded', () {

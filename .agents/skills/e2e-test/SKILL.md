@@ -41,7 +41,9 @@ unless `PATROL_NO_UNINSTALL=true`. With a phone attached and no emulator
 running, that device is the phone, so start the emulator first (Terminal 1
 above) unless the phone is yours to use, and set `ANDROID_SERIAL` to the
 `emulator-<port>` serial `adb devices` shows. A delegated agent runs none of
-this; see `validate-issue/flutter-lens.md` §0.
+this; `mobile/scripts/agent_sim_test.sh` is its route for suites that need
+neither Patrol nor the local stack and do not start the real app
+(`validate-issue/flutter-lens.md` §0).
 
 Not every suite is a patrol suite. `profile.sh` recursively greps the
 target for `patrolTest` and dispatches: patrol suites go to

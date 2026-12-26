@@ -4,14 +4,15 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
+import 'package:openvine/blocs/imported_clip_check/imported_clip_check_cubit.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/widgets/library/clip_category_chips.dart';
 import 'package:openvine/widgets/library/clip_gallery_save.dart';
 import 'package:openvine/widgets/library/drag_select_region.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
 import 'package:openvine/widgets/library/library_reaction.dart';
 import 'package:openvine/widgets/library/pinch_zoom_grid.dart';
 import 'package:openvine/widgets/library/trashed_clips_list.dart';
@@ -357,12 +359,10 @@ class _FilterContent extends ConsumerWidget {
               if (!context.mounted) return;
               final clipsBloc = context.read<ClipsLibraryBloc>();
               runDetached(
-                recordLibraryReaction(
+                _recordReaction(
                   context,
                   ref,
                   clip,
-                  // Let the preview's looping decoder go before opening the
-                  // camera, but claim the new reaction on the original tap.
                   previewClosed: route.completed,
                 ).whenComplete(() {
                   // New takes need not change libraryRevision. Refresh when
@@ -379,6 +379,28 @@ class _FilterContent extends ConsumerWidget {
           : null,
     );
     await Navigator.of(context).push(route);
+  }
+
+  Future<void> _recordReaction(
+    BuildContext context,
+    WidgetRef ref,
+    DivineVideoClip clip, {
+    required Future<void> previewClosed,
+  }) async {
+    var source = clip;
+    if (ImportedClipCheckCubit.needsCheck(clip)) {
+      final usable = await usableLibraryClips(context, [clip]);
+      if (usable == null || !context.mounted) return;
+      source = usable.single;
+    }
+    await recordLibraryReaction(
+      context,
+      ref,
+      source,
+      // Let the preview's looping decoder go before opening the camera, but
+      // claim the new reaction on the original tap.
+      previewClosed: previewClosed,
+    );
   }
 
   Future<void> _confirmDeleteClip(
@@ -628,7 +650,7 @@ class _MasonryLayout extends StatelessWidget {
             onEnded: () => context.read<ClipsLibraryBloc>().add(
               const ClipsLibraryDragSelectionEnded(),
             ),
-            child: MasonryGridView.count(
+            child: SafeMasonryGridView.count(
               controller: controller,
               padding: .only(
                 top: topPadding,

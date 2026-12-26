@@ -49,16 +49,19 @@ void main() {
   group(VideoSeriesCubit, () {
     late _MockCuratedListRepository repository;
 
-    VideoSeriesCubit buildCubit({String? episodeCoordinate}) =>
-        VideoSeriesCubit(
-          repository: repository,
-          seriesCoordinate: _seriesCoordinate,
-          episodeCoordinate: episodeCoordinate ?? _episode('day-2'),
-        );
+    VideoSeriesCubit buildCubit({
+      String? episodeCoordinate,
+      bool Function()? wasSeriesDeleted,
+    }) => VideoSeriesCubit(
+      repository: repository,
+      seriesCoordinate: _seriesCoordinate,
+      episodeCoordinate: episodeCoordinate ?? _episode('day-2'),
+      wasSeriesDeleted: wasSeriesDeleted,
+    );
 
     void answerSeries(Future<CuratedList?> Function() answer) {
       when(
-        () => repository.fetchSeriesContaining(
+        () => repository.fetchSeriesRevision(
           seriesCoordinate: any(named: 'seriesCoordinate'),
           episodeCoordinate: any(named: 'episodeCoordinate'),
         ),
@@ -95,7 +98,7 @@ void main() {
           ),
         ],
         verify: (_) => verify(
-          () => repository.fetchSeriesContaining(
+          () => repository.fetchSeriesRevision(
             seriesCoordinate: _seriesCoordinate,
             episodeCoordinate: _episode('day-2'),
           ),
@@ -174,6 +177,110 @@ void main() {
         // An emit after close throws, and load would report it as an error.
         expect(observer.errors, isEmpty);
       });
+
+      test('still reports a read that fails after close', () async {
+        final observer = _ErrorRecordingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final read = Completer<CuratedList?>();
+        answerSeries(() => read.future);
+        final cubit = buildCubit();
+
+        final loading = cubit.load();
+        await cubit.close();
+        read.completeError(StateError('broken'));
+
+        await expectLater(loading, completes);
+        expect(cubit.state, equals(const VideoSeriesLoading()));
+        expect(observer.errors, [
+          isA<Reportable<Object>>().having(
+            (error) => error.unwrap(),
+            'unwrap',
+            isA<StateError>(),
+          ),
+        ]);
+      });
+    });
+
+    group('applyLocalRevision', () {
+      final relay = _series([
+        _episode('day-1'),
+        _episode('day-2'),
+        _episode('day-3'),
+      ]);
+      final edited = _series([
+        _episode('day-2'),
+        _episode('day-3'),
+      ]).copyWith(updatedAt: DateTime(2026, 1, 2));
+      final queued = edited.copyWith(
+        pendingRepublish: true,
+        localEditDraft: CuratedListEditDraft(baseline: relay, desired: edited),
+      );
+
+      VideoSeriesEpisode episodeIn(
+        CuratedList series, {
+        required int number,
+        required int count,
+      }) => VideoSeriesEpisode(
+        series: series,
+        authorPubkey: _author,
+        episodeNumber: number,
+        episodeCount: count,
+        listPosition: number - 1,
+      );
+
+      blocTest<VideoSeriesCubit, VideoSeriesState>(
+        "shows the owner's queued edit before the relay read finishes",
+        setUp: () => answerSeries(() => Completer<CuratedList?>().future),
+        build: buildCubit,
+        act: (cubit) {
+          unawaited(cubit.load(currentOwnedSeries: () => queued));
+        },
+        expect: () => [episodeIn(queued, number: 1, count: 2)],
+      );
+
+      blocTest<VideoSeriesCubit, VideoSeriesState>(
+        'falls back to the relay revision once this device no longer owns '
+        'the series',
+        setUp: () => answerSeries(() async => relay),
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          cubit
+            ..applyLocalRevision(edited)
+            ..applyLocalRevision(null);
+        },
+        expect: () => [
+          episodeIn(relay, number: 2, count: 3),
+          episodeIn(edited, number: 1, count: 2),
+          episodeIn(relay, number: 2, count: 3),
+        ],
+      );
+
+      blocTest<VideoSeriesCubit, VideoSeriesState>(
+        'hides the episode once its owner makes the series private',
+        setUp: () => answerSeries(() async => relay),
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          cubit.applyLocalRevision(
+            relay.copyWith(isPublic: false, updatedAt: DateTime(2026, 1, 2)),
+          );
+        },
+        expect: () => [
+          episodeIn(relay, number: 2, count: 3),
+          const VideoSeriesNone(),
+        ],
+      );
+
+      blocTest<VideoSeriesCubit, VideoSeriesState>(
+        'hides the episode of a series deleted on this device',
+        setUp: () => answerSeries(() async => relay),
+        build: () => buildCubit(wasSeriesDeleted: () => true),
+        act: (cubit) => cubit.load(),
+        expect: () => [const VideoSeriesNone()],
+      );
     });
   });
 }

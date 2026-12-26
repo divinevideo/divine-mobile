@@ -32,13 +32,23 @@ void main() {
     /// Returns a 64-hex pubkey derived from [seed] (valid per `keyIsValid`).
     String pubkeyFor(int seed) => seed.toRadixString(16).padLeft(64, '0');
 
-    Event videoEvent(int seed) =>
-        Event(pubkeyFor(seed), NIP71VideoKinds.addressableShortVideo, const [
-          ['url', 'https://example.com/video.mp4'],
-        ], 'video $seed');
+    /// Without an explicit `createdAt`, [Event] stamps the current second
+    /// into the id, so the same seed built on either side of a second
+    /// boundary would be a different event.
+    const fixedCreatedAt = 1700000000;
+
+    Event videoEvent(int seed) => Event(
+      pubkeyFor(seed),
+      NIP71VideoKinds.addressableShortVideo,
+      const [
+        ['url', 'https://example.com/video.mp4'],
+      ],
+      'video $seed',
+      createdAt: fixedCreatedAt,
+    );
 
     Event profileEvent(int seed, {required String content}) =>
-        Event(pubkeyFor(seed), 0, const [], content);
+        Event(pubkeyFor(seed), 0, const [], content, createdAt: fixedCreatedAt);
 
     /// Drives [events] through the deterministic test drain.
     Future<void> flush(List<Event> events) async {
@@ -353,6 +363,126 @@ void main() {
           ..dispose();
 
         expect(router.dropQueuedEvents({event.id}), equals(0));
+      });
+    });
+
+    group('handleEventOnce', () {
+      test('does not queue an event it already persisted', () async {
+        final event = videoEvent(7001);
+
+        router.handleEventOnce(event);
+        await router.drainForTesting();
+        expect(await db.nostrEventsDao.getEventById(event.id), isNotNull);
+        router.handleEventOnce(Event.fromJson(event.toJson()));
+
+        expect(router.queuedLength, isZero);
+      });
+
+      test('does not queue an event that is already pending', () {
+        final event = videoEvent(7002);
+
+        router
+          ..handleEventOnce(event, priority: EventIngestionPriority.background)
+          ..handleEventOnce(event, priority: EventIngestionPriority.background);
+
+        expect(router.queuedLength, equals(1));
+      });
+
+      test('leaves handleEvent free to queue the same event again', () {
+        final event = videoEvent(7000);
+
+        router
+          ..handleEventOnce(event)
+          ..handleEvent(event);
+
+        expect(router.queuedLength, equals(2));
+      });
+
+      test('accepts an event again after shedLowPriority dropped it', () {
+        final event = videoEvent(7003);
+        router.handleEventOnce(
+          event,
+          priority: EventIngestionPriority.background,
+        );
+        expect(router.shedLowPriority(), equals(1));
+
+        router.handleEventOnce(
+          event,
+          priority: EventIngestionPriority.background,
+        );
+
+        expect(router.queuedLength, equals(1));
+      });
+
+      test('accepts an event again after dropQueuedEvents removed it', () {
+        final event = videoEvent(7004);
+        router.handleEventOnce(event);
+        expect(router.dropQueuedEvents({event.id}), equals(1));
+
+        router.handleEventOnce(event);
+
+        expect(router.queuedLength, equals(1));
+      });
+
+      test('accepts an event again after the queue bound dropped it', () {
+        router.dispose();
+        router = EventRouter(
+          db,
+          config: const EventRouterConfig(autoStart: false, maxQueueDepth: 1),
+        );
+        final first = videoEvent(7005);
+        router
+          ..handleEventOnce(first, priority: EventIngestionPriority.background)
+          ..handleEventOnce(
+            videoEvent(7006),
+            priority: EventIngestionPriority.background,
+          );
+        expect(router.droppedEventCount, equals(1));
+
+        router.handleEventOnce(
+          first,
+          priority: EventIngestionPriority.background,
+        );
+
+        expect(router.droppedEventCount, equals(2));
+        expect(router.queuedLength, equals(1));
+      });
+
+      test(
+        'accepts an event again after its batch failed to persist',
+        () async {
+          final event = profileEvent(7007, content: '{}');
+          router.handleEventOnce(event);
+          await db.customStatement('DROP TABLE event');
+          await router.drainForTesting();
+
+          router.handleEventOnce(event);
+
+          expect(router.queuedLength, equals(1));
+        },
+      );
+
+      test('forgets the oldest ids beyond rememberedEventIdCapacity', () async {
+        router.dispose();
+        router = EventRouter(
+          db,
+          config: const EventRouterConfig(
+            autoStart: false,
+            rememberedEventIdCapacity: 2,
+          ),
+        );
+        final oldest = videoEvent(7010);
+        router
+          ..handleEventOnce(oldest)
+          ..handleEventOnce(videoEvent(7011))
+          ..handleEventOnce(videoEvent(7012));
+        await router.drainForTesting();
+
+        router
+          ..handleEventOnce(videoEvent(7012))
+          ..handleEventOnce(oldest);
+
+        expect(router.queuedLength, equals(1));
       });
     });
 

@@ -62,6 +62,10 @@ class ShorebirdProvenanceTest(unittest.TestCase):
         output: Path | None = None,
         environment: dict[str, str] | None = None,
         xcode_build: str | None = None,
+        *,
+        flutter_version: str = "3.44.9",
+        shorebird_cli_version: str = "Shorebird 1.6.117",
+        shorebird_cli_revision: str = "45facdd4e4b3c39e0d260107977584f0b7c66bec",
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
@@ -77,11 +81,11 @@ class ShorebirdProvenanceTest(unittest.TestCase):
                 "--patch-baseline-commit",
                 self.head,
                 "--flutter-version",
-                "3.44.9",
+                flutter_version,
                 "--shorebird-cli-version",
-                "Shorebird 1.6.117",
+                shorebird_cli_version,
                 "--shorebird-cli-revision",
-                "45facdd4e4b3c39e0d260107977584f0b7c66bec",
+                shorebird_cli_revision,
                 "--defines",
                 str(self.defines),
                 "--output",
@@ -545,6 +549,33 @@ class ShorebirdProvenanceTest(unittest.TestCase):
         cli_version_mismatch = self.verify(shorebird_cli_version="Shorebird 9.9.9")
         self.assertNotEqual(0, cli_version_mismatch.returncode)
         self.assertIn("CLI version does not match", cli_version_mismatch.stderr)
+
+    def test_legacy_patch_pair_rejects_current_store_release(self) -> None:
+        legacy = {
+            "flutter_version": "3.47.9",
+            "shorebird_cli_version": "Shorebird 1.6.138",
+            "shorebird_cli_revision": "86b9685a87ba8945ddca2d1dfcd20b6828233f59",
+        }
+        current = self.emit(
+            flutter_version="3.50.3",
+            shorebird_cli_version="Shorebird 1.6.159",
+            shorebird_cli_revision="4a9958649e6c997fdfe07ac296de44894446beb8",
+        )
+        self.assertEqual(0, current.returncode, current.stderr)
+        rejected = self.verify(**legacy)
+        self.assertNotEqual(0, rejected.returncode)
+        self.assertIn("patch Flutter version does not match release provenance", rejected.stderr)
+        self.assertFalse(self.env_output.exists())
+
+        self.record.unlink()
+        compatible = self.emit(**legacy)
+        self.assertEqual(0, compatible.returncode, compatible.stderr)
+        verified = self.verify(**legacy)
+        self.assertEqual(0, verified.returncode, verified.stderr)
+        self.assertEqual(
+            f"SHOREBIRD_PATCH_BASELINE_COMMIT={self.head}\n",
+            self.env_output.read_text(),
+        )
 
     def test_verify_identifies_fingerprint_key_rotation(self) -> None:
         self.assertEqual(0, self.emit().returncode)

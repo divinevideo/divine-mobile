@@ -263,11 +263,11 @@ void main() {
       ).called(1);
     });
 
-    // Check Again can return a case that now needs action, and its Continue
-    // lands above the tile. An export still in flight must keep its outcome
+    // Check Again can return a case that now needs action, and its next-step
+    // button lands above the tile. An export still in flight must keep its outcome
     // across that shift, as the appeal keeps an open in flight.
-    testWidgets('keeps an in-flight export when a refresh adds Continue above '
-        'it', (tester) async {
+    testWidgets('keeps an in-flight export when a refresh adds a next step '
+        'above it', (tester) async {
       // Tall surface so every control is laid out without scrolling.
       tester.view.physicalSize = const Size(1080, 3200);
       tester.view.devicePixelRatio = 1.0;
@@ -284,24 +284,30 @@ void main() {
       await pumpReview(
         tester,
         _case(
-          SuspectedAgeBand.age13To15,
-          MinorReviewResolutionType.parentVideoOrEmail,
+          SuspectedAgeBand.under13,
+          MinorReviewResolutionType.supportEmailOnly,
           MinorReviewCaseState.submittedForReview,
         ),
         refreshedCase: _case(
-          SuspectedAgeBand.age13To15,
-          MinorReviewResolutionType.parentVideoOrEmail,
-          MinorReviewCaseState.restrictedPendingUserResponse,
+          SuspectedAgeBand.under13,
+          MinorReviewResolutionType.supportEmailOnly,
+          MinorReviewCaseState.restrictedPendingSupportEmail,
         ),
       );
       await tester.tap(find.text(l10n.supportSaveLogs));
       await tester.pump();
-      expect(find.text(l10n.minorAccountReviewContinue), findsNothing);
+      expect(
+        find.text(l10n.minorAccountReviewParentSupportInstructions),
+        findsNothing,
+      );
 
       await tester.tap(find.text(l10n.minorAccountReviewCheckAgain));
       await tester.pump();
       await tester.pump();
-      expect(find.text(l10n.minorAccountReviewContinue), findsOneWidget);
+      expect(
+        find.text(l10n.minorAccountReviewParentSupportInstructions),
+        findsOneWidget,
+      );
 
       result.complete(const LogExportResult.noLogs());
       await tester.pumpAndSettle();

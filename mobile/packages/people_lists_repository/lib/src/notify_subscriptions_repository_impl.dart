@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:people_lists_repository/src/nip51_people_list_codec.dart';
@@ -56,6 +57,7 @@ class NotifySubscriptionsRepositoryImpl
 
   final Map<String, _NotifyListSnapshot> _snapshots = {};
   final Map<String, BehaviorSubject<Set<String>>> _subjects = {};
+  final Map<String, BehaviorSubject<Set<String>>> _seriesSubjects = {};
 
   /// Tail of each owner's refresh and mutation queue. The complete relay
   /// read, delta, and publish run before the next operation can read.
@@ -86,10 +88,21 @@ class NotifySubscriptionsRepositoryImpl
 
   @override
   Stream<Set<String>> watchSubscriptions({required String ownerPubkey}) {
+    _expireCachedSnapshot(ownerPubkey);
     final subject = _subjectFor(ownerPubkey);
     // Seed asynchronously so a listener that subscribes before the first
     // relay read still receives the loaded set rather than only future
     // mutations. A failed read stores nothing, so the next mount retries.
+    if (!_snapshots.containsKey(ownerPubkey)) {
+      _ensureSnapshot(ownerPubkey).ignore();
+    }
+    return subject.stream;
+  }
+
+  @override
+  Stream<Set<String>> watchSeriesSubscriptions({required String ownerPubkey}) {
+    _expireCachedSnapshot(ownerPubkey);
+    final subject = _seriesSubjectFor(ownerPubkey);
     if (!_snapshots.containsKey(ownerPubkey)) {
       _ensureSnapshot(ownerPubkey).ignore();
     }
@@ -126,6 +139,30 @@ class NotifySubscriptionsRepositoryImpl
   }
 
   @override
+  Future<PeopleListPublishResult> subscribeToSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  }) {
+    return _mutate(
+      ownerPubkey: ownerPubkey,
+      seriesCoordinate: seriesCoordinate,
+      add: true,
+    );
+  }
+
+  @override
+  Future<PeopleListPublishResult> unsubscribeFromSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  }) {
+    return _mutate(
+      ownerPubkey: ownerPubkey,
+      seriesCoordinate: seriesCoordinate,
+      add: false,
+    );
+  }
+
+  @override
   Future<PeopleListPublishResult> reconcile({required String ownerPubkey}) {
     if (_pendingRemovals[ownerPubkey]?.isNotEmpty != true) {
       return Future.value(const PeopleListPublishResult.noop());
@@ -136,10 +173,11 @@ class NotifySubscriptionsRepositoryImpl
   @override
   Future<void> dispose() async {
     _disposed = true;
-    for (final subject in _subjects.values) {
+    for (final subject in [..._subjects.values, ..._seriesSubjects.values]) {
       await subject.close();
     }
     _subjects.clear();
+    _seriesSubjects.clear();
     _snapshots.clear();
     _mutationTails.clear();
     _inFlightReads.clear();
@@ -149,18 +187,21 @@ class NotifySubscriptionsRepositoryImpl
   /// Queues a mutation behind every operation already queued for
   /// [ownerPubkey].
   ///
-  /// A null [creatorPubkey] mutates nothing by itself and only republishes
-  /// outstanding removals — see [reconcile].
+  /// Given neither [creatorPubkey] nor [seriesCoordinate], it mutates
+  /// nothing by itself and only republishes outstanding removals — see
+  /// [reconcile].
   Future<PeopleListPublishResult> _mutate({
     required String ownerPubkey,
     required bool add,
     String? creatorPubkey,
+    String? seriesCoordinate,
   }) {
     return _serializeOwner(
       ownerPubkey,
       () => _applyMutation(
         ownerPubkey: ownerPubkey,
         creatorPubkey: creatorPubkey,
+        seriesCoordinate: seriesCoordinate,
         add: add,
       ),
     );
@@ -180,6 +221,7 @@ class NotifySubscriptionsRepositoryImpl
   Future<PeopleListPublishResult> _applyMutation({
     required String ownerPubkey,
     required String? creatorPubkey,
+    required String? seriesCoordinate,
     required bool add,
   }) async {
     if (_disposed) return const PeopleListPublishResult.failed();
@@ -187,6 +229,12 @@ class NotifySubscriptionsRepositoryImpl
         (creatorPubkey.isEmpty || creatorPubkey == ownerPubkey)) {
       // Subscribing to your own posts is meaningless; the push service drops
       // self-references anyway, so never write one.
+      return const PeopleListPublishResult.noop();
+    }
+    if (seriesCoordinate != null &&
+        (seriesCoordinate.isEmpty ||
+            _authorOf(seriesCoordinate) == ownerPubkey)) {
+      // Nobody is told about their own episodes.
       return const PeopleListPublishResult.noop();
     }
 
@@ -212,8 +260,17 @@ class NotifySubscriptionsRepositoryImpl
         desired.remove(creatorPubkey);
       }
     }
+    final desiredSeries = <String>{...snapshot.series};
+    if (seriesCoordinate != null) {
+      if (add) {
+        desiredSeries.add(seriesCoordinate);
+      } else {
+        desiredSeries.remove(seriesCoordinate);
+      }
+    }
 
-    if (_sameMembers(desired, snapshot.creators)) {
+    if (_sameMembers(desired, snapshot.creators) &&
+        _sameMembers(desiredSeries, snapshot.series)) {
       // The published list already matches what we want, so every pending
       // removal is satisfied without a write.
       _pendingRemovals.remove(ownerPubkey);
@@ -223,6 +280,7 @@ class NotifySubscriptionsRepositoryImpl
     final result = await _publishReplacement(
       ownerPubkey: ownerPubkey,
       creators: desired,
+      series: desiredSeries,
       previousCreatedAt: snapshot.createdAt,
       sourceTags: snapshot.sourceTags,
       sourceContent: snapshot.sourceContent,
@@ -243,6 +301,7 @@ class NotifySubscriptionsRepositoryImpl
   Future<PeopleListPublishResult> _publishReplacement({
     required String ownerPubkey,
     required Set<String> creators,
+    required Set<String> series,
     required int previousCreatedAt,
     required List<List<String>>? sourceTags,
     required String? sourceContent,
@@ -251,6 +310,7 @@ class NotifySubscriptionsRepositoryImpl
       dTag: Nip51PeopleListCodec.notifyDTag,
       title: _notifyListTitle,
       pubkeys: creators,
+      addresses: series,
       sourceTags: sourceTags,
       sourceContent: sourceContent,
     );
@@ -286,6 +346,7 @@ class NotifySubscriptionsRepositoryImpl
         ownerPubkey,
         _NotifyListSnapshot(
           creators: creators,
+          series: series,
           createdAt: createdAt,
           sourceTags: sent.event.tags,
           sourceContent: sent.event.content,
@@ -312,6 +373,7 @@ class NotifySubscriptionsRepositoryImpl
   /// Returns `null` when the list has never been read successfully. The
   /// failure is deliberately not cached, so the next call retries.
   Future<_NotifyListSnapshot?> _ensureSnapshot(String ownerPubkey) async {
+    _expireCachedSnapshot(ownerPubkey);
     final cached = _snapshots[ownerPubkey];
     if (cached != null) return cached;
 
@@ -334,79 +396,99 @@ class NotifySubscriptionsRepositoryImpl
     final loaded = await _readFromRelays(ownerPubkey);
     if (loaded == null || _disposed) return null;
 
+    // This device's own last publish can outlive its NIP-40 expiration. The
+    // relays stopped serving it, so it is no base to build on, but the next
+    // publish must still supersede its revision.
+    final previous = _snapshots[ownerPubkey];
+    final current = previous != null && previous.hasExpiredAt(clock.now())
+        ? previous.emptied()
+        : previous;
+
     // A relay may still echo a revision replaced by this device. Keep the
     // complete newer source so rapid mutations do not undo one another.
-    final current = _snapshots[ownerPubkey];
-    if (current != null &&
-        (current.createdAt > loaded.createdAt ||
-            (current.createdAt == loaded.createdAt &&
-                current.eventId != null &&
-                loaded.eventId != null &&
-                current.eventId!.compareTo(loaded.eventId!) < 0))) {
-      return current;
-    }
-    _publishSnapshot(ownerPubkey, loaded);
-    return loaded;
+    final winner = current != null && current.supersedes(loaded)
+        ? current
+        : loaded;
+    // Emit only the winner, so an expired snapshot that loses never shows
+    // listeners an empty list on its way out.
+    if (!identical(winner, previous)) _publishSnapshot(ownerPubkey, winner);
+    return winner;
   }
 
-  /// Reads the newest `d=notify` event for [ownerPubkey], or `null` when the
+  /// Replaces a cached snapshot whose NIP-40 expiration has passed with its
+  /// emptied form, so reads and new watchers stop showing a list the relays
+  /// no longer serve.
+  void _expireCachedSnapshot(String ownerPubkey) {
+    final cached = _snapshots[ownerPubkey];
+    if (cached != null && cached.hasExpiredAt(clock.now())) {
+      _publishSnapshot(ownerPubkey, cached.emptied());
+    }
+  }
+
+  /// Reads the current `d=notify` event for [ownerPubkey], or `null` when the
   /// list could not be read.
   ///
-  /// Relays may return several replaceable generations; the highest
-  /// `created_at` wins.
-  ///
-  /// A query that reached no relay or timed out cannot distinguish "this user
-  /// has no subscriptions" from "we could not ask", and the difference is
-  /// destructive: the caller would publish a replacement built on an empty
-  /// base and delete the real list. Both cases therefore return `null`, as
-  /// does a thrown read.
+  /// The read goes through [NostrClient.readCurrentVersion], which needs an
+  /// answer from every configured relay. A read that heard only some of them
+  /// cannot tell "this user has no subscriptions" from "the newest list sits
+  /// on a relay that did not answer", and the difference is destructive: the
+  /// caller would publish a replacement that deletes what only that relay
+  /// held. A failed read therefore returns `null`, as does a thrown one.
   Future<_NotifyListSnapshot?> _readFromRelays(String ownerPubkey) async {
-    final filter = Filter(
-      kinds: const [Nip51PeopleListCodec.kind],
-      authors: [ownerPubkey],
-      d: const [Nip51PeopleListCodec.notifyDTag],
-    );
-
     try {
-      final result = await _nostrClient.queryEventsDetailed(
-        [filter],
-        useCache: false,
-        requireAllRelaysSettled: true,
+      final read = await _nostrClient.readCurrentVersion(
+        kind: Nip51PeopleListCodec.kind,
+        pubkey: ownerPubkey,
+        dTag: Nip51PeopleListCodec.notifyDTag,
       );
-      if (result.noRelays || result.timedOut) {
-        Log.warning(
-          'Notify list unreadable for owner ${pubkeyForLogs(ownerPubkey)} '
-          '(noRelays: ${result.noRelays}, timedOut: ${result.timedOut})',
-          name: _logName,
-          category: LogCategory.relay,
-        );
-        return null;
+      switch (read) {
+        case CurrentVersionFailed(:final noRelay):
+          Log.warning(
+            'Notify list unreadable for owner ${pubkeyForLogs(ownerPubkey)} '
+            '(noRelay: $noRelay)',
+            name: _logName,
+            category: LogCategory.relay,
+          );
+          return null;
+        case CurrentVersionAbsent():
+          return _NotifyListSnapshot(
+            creators: const {},
+            series: const {},
+            createdAt: 0,
+          );
+        case CurrentVersionFound(:final event):
+          final members = Nip51PeopleListCodec.decodeReservedMembers(
+            event,
+            dTag: Nip51PeopleListCodec.notifyDTag,
+          );
+          final series = Nip51PeopleListCodec.decodeReservedAddresses(
+            event,
+            dTag: Nip51PeopleListCodec.notifyDTag,
+          );
+          if (members == null || series == null) {
+            // Not the address that was asked for, so not a base to build on.
+            Log.warning(
+              'Notify list read for owner ${pubkeyForLogs(ownerPubkey)} '
+              'returned event ${event.id} at another address',
+              name: _logName,
+              category: LogCategory.relay,
+            );
+            return null;
+          }
+          final snapshot = _NotifyListSnapshot(
+            creators: members.toSet(),
+            series: series.toSet(),
+            createdAt: event.createdAt,
+            sourceTags: event.tags,
+            sourceContent: event.content,
+            eventId: event.id,
+          );
+          // A relay that ignores NIP-40 can still return a list past its
+          // expiration; the others no longer serve it, so it counts as none.
+          return snapshot.hasExpiredAt(clock.now())
+              ? snapshot.emptied()
+              : snapshot;
       }
-
-      Event? newestEvent;
-      List<String>? newestMembers;
-      for (final event in result.events) {
-        final members = Nip51PeopleListCodec.decodeReservedMembers(
-          event,
-          dTag: Nip51PeopleListCodec.notifyDTag,
-        );
-        if (members == null) continue;
-        if (newestEvent != null && !_isNewerRevision(event, newestEvent)) {
-          continue;
-        }
-        newestEvent = event;
-        newestMembers = members;
-      }
-      if (newestEvent == null) {
-        return _NotifyListSnapshot(creators: const {}, createdAt: 0);
-      }
-      return _NotifyListSnapshot(
-        creators: newestMembers!.toSet(),
-        createdAt: newestEvent.createdAt,
-        sourceTags: newestEvent.tags,
-        sourceContent: newestEvent.content,
-        eventId: newestEvent.id,
-      );
     } on Object catch (error) {
       Log.warning(
         'Failed to read notify list for owner ${pubkeyForLogs(ownerPubkey)}: '
@@ -429,6 +511,27 @@ class NotifySubscriptionsRepositoryImpl
     if (subject != null && !subject.isClosed) {
       subject.add(snapshot.creators);
     }
+    final seriesSubject = _seriesSubjects[ownerPubkey];
+    if (seriesSubject != null && !seriesSubject.isClosed) {
+      seriesSubject.add(snapshot.series);
+    }
+  }
+
+  BehaviorSubject<Set<String>> _seriesSubjectFor(String ownerPubkey) {
+    return _seriesSubjects.putIfAbsent(ownerPubkey, () {
+      final seed = _snapshots[ownerPubkey]?.series;
+      // Unseeded until read, for the reason given in [_subjectFor].
+      return seed == null
+          ? BehaviorSubject<Set<String>>()
+          : BehaviorSubject<Set<String>>.seeded(seed);
+    });
+  }
+
+  /// The author of an `<kind>:<pubkey>:<d>` coordinate, or null when it has
+  /// none.
+  static String? _authorOf(String coordinate) {
+    final parts = coordinate.split(':');
+    return parts.length >= 3 ? parts[1] : null;
   }
 
   BehaviorSubject<Set<String>> _subjectFor(String ownerPubkey) {
@@ -445,16 +548,6 @@ class NotifySubscriptionsRepositoryImpl
 
   static bool _sameMembers(Set<String> a, Set<String> b) =>
       a.length == b.length && a.containsAll(b);
-
-  static bool _isNewerRevision(Event candidate, Event selected) {
-    final createdAtComparison = candidate.createdAt.compareTo(
-      selected.createdAt,
-    );
-    if (createdAtComparison != 0) return createdAtComparison > 0;
-    // Match the user-facing people-list reconciliation rule so relay result
-    // order cannot change which complete event becomes the next publish base.
-    return candidate.id.compareTo(selected.id) < 0;
-  }
 }
 
 /// Immutable view of the notify list and its complete replacement source.
@@ -465,6 +558,7 @@ class NotifySubscriptionsRepositoryImpl
 class _NotifyListSnapshot {
   _NotifyListSnapshot({
     required Set<String> creators,
+    required Set<String> series,
     required this.createdAt,
     List<List<String>>? sourceTags,
     this.sourceContent,
@@ -474,6 +568,7 @@ class _NotifyListSnapshot {
          'sourceTags and sourceContent must both be present or both be absent',
        ),
        creators = Set<String>.unmodifiable(creators),
+       series = Set<String>.unmodifiable(series),
        sourceTags = sourceTags == null
            ? null
            : List<List<String>>.unmodifiable(
@@ -481,8 +576,37 @@ class _NotifyListSnapshot {
              );
 
   final Set<String> creators;
+
+  /// Coordinates of the series subscribed to, from the list's `a` tags.
+  final Set<String> series;
   final int createdAt;
   final List<List<String>>? sourceTags;
   final String? sourceContent;
   final String? eventId;
+
+  /// Whether the NIP-40 expiration of the source event has been reached at
+  /// [now].
+  bool hasExpiredAt(DateTime now) {
+    final tags = sourceTags;
+    return tags != null && Nip51PeopleListCodec.hasExpired(tags, now: now);
+  }
+
+  /// Whether this revision replaces [other]: a newer `created_at`, or the
+  /// same one with the lower event ID, which NIP-01 keeps.
+  bool supersedes(_NotifyListSnapshot other) =>
+      createdAt > other.createdAt ||
+      (createdAt == other.createdAt &&
+          eventId != null &&
+          other.eventId != null &&
+          eventId!.compareTo(other.eventId!) < 0);
+
+  /// No members and no source, at this snapshot's revision, so the next
+  /// publish starts a fresh list that still replaces this one.
+  _NotifyListSnapshot emptied() => _NotifyListSnapshot(
+    creators: const {},
+    series: const {},
+    createdAt: createdAt,
+    // Expiration clears the payload, but the ID still breaks timestamp ties.
+    eventId: eventId,
+  );
 }

@@ -92,11 +92,18 @@ class ImageMetadataStripperPlugin : FlutterPlugin, MethodCallHandler {
 
                 val quality = if (format == Bitmap.CompressFormat.PNG) 100 else 85
 
-                FileOutputStream(File(outputPath)).use { out ->
+                val encoded = FileOutputStream(File(outputPath)).use { out ->
                     oriented.compress(format, quality, out)
                 }
                 if (oriented !== bitmap) oriented.recycle()
                 bitmap.recycle()
+
+                if (!encoded) {
+                    mainHandler.post {
+                        result.error("ENCODE_FAILED", "Could not encode image", null)
+                    }
+                    return@execute
+                }
 
                 mainHandler.post {
                     result.success(null)

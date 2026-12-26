@@ -75,6 +75,12 @@ class _ExhaustiveReader implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
   }) async => (profile: null, conclusive: false);
+  // Widened consciously: the strict read with a display-read fallback, both
+  // unauthenticated reads — the same invariant as readFreshProfile.
+  @override
+  Future<FreshProfileRead> readProfileForEditing({
+    required String pubkey,
+  }) async => (profile: null, conclusive: false);
 
   // Widened consciously: a relay Kind 0 query, read without signing or
   // publishing — the same invariant as readFreshProfile.
@@ -94,6 +100,11 @@ class _ExhaustiveReader implements ProfileReader {
   // Widened consciously: this reads session-local fetch classification only.
   @override
   bool isConfirmedMissing(String pubkey) => false;
+
+  // Widened consciously: this reads the in-memory set of deleted accounts;
+  // no signing or network capability.
+  @override
+  bool isVanished(String pubkey) => false;
 
   @override
   Future<Map<String, UserProfile>> fetchBatchProfiles({

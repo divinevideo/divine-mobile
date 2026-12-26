@@ -49,6 +49,7 @@ final class NewMessageSearchState extends Equatable {
     this.isGroupMode = false,
     this.selectedRecipients = const [],
     this.isLoadingContacts = false,
+    this.viewerProfile,
   });
 
   /// Current status of the search flow.
@@ -102,6 +103,13 @@ final class NewMessageSearchState extends Equatable {
   /// not report an empty list for contacts that have not arrived.
   final bool isLoadingContacts;
 
+  /// The viewer's own cached profile, read the first time a query matches the
+  /// name their row renders, "Me", so a note to self is found by that name.
+  ///
+  /// Null until then, and when the profile is not cached: network search
+  /// still finds the viewer by their own name.
+  final UserProfile? viewerProfile;
+
   /// Whether a search query is active.
   bool get isSearchActive => query.isNotEmpty;
 
@@ -131,6 +139,7 @@ final class NewMessageSearchState extends Equatable {
     bool? isGroupMode,
     List<UserProfile>? selectedRecipients,
     bool? isLoadingContacts,
+    UserProfile? viewerProfile,
   }) {
     return NewMessageSearchState(
       status: status ?? this.status,
@@ -144,6 +153,7 @@ final class NewMessageSearchState extends Equatable {
       isGroupMode: isGroupMode ?? this.isGroupMode,
       selectedRecipients: selectedRecipients ?? this.selectedRecipients,
       isLoadingContacts: isLoadingContacts ?? this.isLoadingContacts,
+      viewerProfile: viewerProfile ?? this.viewerProfile,
     );
   }
 
@@ -160,5 +170,6 @@ final class NewMessageSearchState extends Equatable {
     isGroupMode,
     selectedRecipients,
     isLoadingContacts,
+    viewerProfile,
   ];
 }

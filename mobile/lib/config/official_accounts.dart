@@ -117,10 +117,8 @@ const Set<String> kSoundLibraryPublisherPubkeys = {kSoundLibraryPubkeyHex};
 /// `divine-name-server` hands out and can reassign, so a handle rule moves the
 /// checkmark to whoever claims that name next.
 ///
-/// Distinct from `AppConstants.divineTeamPubkeys`, which grants kind-30005
-/// curation authority. Being on the team and curating official lists are
-/// different permissions; folding them into one list would mean every new
-/// curator silently gained a checkmark.
+/// Grants the checkmark and nothing else. Being on the team does not make an
+/// account a curator of official lists, so do not reuse this set for that.
 const Set<String> kDivineTeamPubkeys = {
   // Rabble
   'd95aa8fc0eff8e488952495b8064991d27fb96ed8652f12cdedc5a4e8b5ae540',
@@ -265,6 +263,15 @@ final List<String> kLegacyModerationPubkeys = List.unmodifiable([
 bool isModerationAccount(String pubkeyHex) =>
     pubkeysEqual(pubkeyHex, kModerationPubkeyHex) ||
     kLegacyModerationPubkeys.any((key) => pubkeysEqual(key, pubkeyHex));
+
+/// Whether [pubkeyHex] is the moderation account in use today.
+///
+/// Its inbox row, chat menu and profile offer neither Report nor Block, and its
+/// messages offer no Report: a report about it would go to itself, and a block
+/// takes the preview, unread dot and badge off its enforcement notices (#7381).
+/// A retired key keeps them, in case someone ever signs as it again.
+bool isCurrentModerationAccount(String pubkeyHex) =>
+    pubkeysEqual(pubkeyHex, kModerationPubkeyHex);
 
 /// Which presentation [pubkeyHex] gets: official branding follows recorded
 /// custody (#9963).

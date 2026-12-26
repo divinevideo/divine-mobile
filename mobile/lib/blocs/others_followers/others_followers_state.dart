@@ -65,10 +65,10 @@ final class OthersFollowersState extends Equatable {
   /// The pubkey whose followers list is being viewed (for retry)
   final String? targetPubkey;
 
-  /// Whether a background refresh is in progress (stale-while-revalidate).
+  /// Whether a refresh is in progress while the follower list is visible.
   ///
-  /// When [true], the list is showing cached data while fresh data loads.
-  /// Used by the UI to show a progress indicator via [LoadingOverlay].
+  /// The list stays visible while fresh data loads, whether from a cache
+  /// revalidation or a pull to refresh. The UI shows a progress indicator.
   final bool isRefreshing;
 
   /// Whether the current user follows the target user.

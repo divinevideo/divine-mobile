@@ -64,6 +64,12 @@ class _FakeFollowRepository extends Fake implements FollowRepository {
   Stream<List<String>> get followingStream => const Stream.empty();
 
   @override
+  Stream<void> get settledChanges => const Stream.empty();
+
+  @override
+  Stream<String> get rolledBackFollowStream => const Stream.empty();
+
+  @override
   List<String> get followingPubkeys => List.unmodifiable(_following);
 
   @override

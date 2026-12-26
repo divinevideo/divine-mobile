@@ -4,7 +4,6 @@
 import 'dart:io';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
-import 'package:characters/characters.dart';
 import 'package:collection/collection.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
@@ -19,11 +18,14 @@ import 'package:nostr_sdk/nip92/imeta_tag.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
@@ -96,13 +98,6 @@ const _editRebuiltTagNames = {
   'allow_audio_reuse',
   'allow_video_reuse',
 };
-
-/// Whether [tag] is a NIP-36 warning that names no reason. The editor has no
-/// label for one, so an edit keeps it rather than unmarking the video.
-bool _isReasonlessContentWarning(List<String> tag) =>
-    tag.isNotEmpty &&
-    tag.first == 'content-warning' &&
-    (tag.length < 2 || tag[1].trim().isEmpty);
 
 /// Whether [tag] is rebuilt by the edit flow instead of copied verbatim.
 ///
@@ -277,13 +272,18 @@ class VideoMetadataUpdateService {
     })
     readLatestRevision,
     required CollaboratorInviteService collaboratorInviteService,
+    Future<ClipFlashCheck?> Function(VideoEvent video)?
+    checkPublishedVideoFlashes,
+    MentionResolutionService? mentionResolutionService,
   }) : _authService = authService,
        _blossomService = blossomService,
        _relayPublisher = relayPublisher,
        _personalEventCache = personalEventCache,
        _videoEventService = videoEventService,
        _readLatestRevision = readLatestRevision,
-       _collaboratorInviteService = collaboratorInviteService;
+       _collaboratorInviteService = collaboratorInviteService,
+       _checkPublishedVideoFlashes = checkPublishedVideoFlashes,
+       _mentionResolutionService = mentionResolutionService;
 
   final AuthService _authService;
   final BlossomUploadService _blossomService;
@@ -299,6 +299,65 @@ class VideoMetadataUpdateService {
   })
   _readLatestRevision;
   final CollaboratorInviteService _collaboratorInviteService;
+
+  /// Measures a published video for rapid flashing before allowing an edit to
+  /// remove an existing `flashing-lights` content warning.
+  ///
+  /// Returning `null` or throwing keeps the existing warning so offline or
+  /// failed checks never strip a required photosensitivity label.
+  final Future<ClipFlashCheck?> Function(VideoEvent video)?
+  _checkPublishedVideoFlashes;
+
+  /// Resolves `@` mentions in an edited description to the accounts they
+  /// name. Without one, an edit adds no mention tags.
+  final MentionResolutionService? _mentionResolutionService;
+
+  /// Pubkeys of the accounts the edited description mentions.
+  ///
+  /// Resolves explicit picks and newly introduced typed names. A typed name
+  /// already in the opened caption is left alone unless explicitly picked,
+  /// so editing unrelated text cannot tag a different account with that name.
+  /// A failed lookup publishes the edit without new mention tags.
+  Future<List<String>> _resolveDescriptionMentions({
+    required VideoEditorProviderState editorState,
+    required String openedDescription,
+  }) async {
+    final resolver = _mentionResolutionService;
+    final description = editorState.description;
+    if (resolver == null) return const [];
+    final descriptionChanged = description != openedDescription;
+    final selectedMentions = [
+      for (final mention in editorState.captionMentions)
+        MentionBinding(
+          display: mention.display,
+          pubkey: mention.pubkey,
+          start: mention.start,
+          end: mention.end,
+        ),
+    ];
+    if (selectedMentions.isEmpty &&
+        (!descriptionChanged || !description.contains('@'))) {
+      return const [];
+    }
+
+    try {
+      final result = await resolver.resolveTextMentions(
+        rawText: description,
+        selectedMentions: selectedMentions,
+        currentUserPubkey: _authService.currentPublicKeyHex,
+        previousText: openedDescription,
+      );
+      return result.resolvedPubkeys;
+    } on Object catch (e) {
+      Log.warning(
+        'Mention resolution failed during video update; '
+        'continuing without new mention tags: $e',
+        name: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+      );
+      return const [];
+    }
+  }
 
   /// Re-publishes [originalVideo] with the metadata from [editorState].
   ///
@@ -335,6 +394,27 @@ class VideoMetadataUpdateService {
         throw const _VideoUpdateException(
           VideoMetadataUpdateError.notAuthenticated,
           'User not authenticated',
+        );
+      }
+      if (editorState.metadataLimitReached) {
+        throw const _VideoUpdateException(
+          VideoMetadataUpdateError.metadataLimitReached,
+          'Metadata exceeds 64KB limit',
+        );
+      }
+
+      final openedEditorState = editorStateFromPublishedVideo(
+        editorBaseline ?? originalVideo,
+      );
+      // Resolve mentions before reading the latest signed revision, so a
+      // concurrent metadata update during profile lookup is not overwritten.
+      final mentionedPubkeys = await _resolveDescriptionMentions(
+        editorState: editorState,
+        openedDescription: openedEditorState.description,
+      );
+      if (!ownsEdit()) {
+        return const VideoUpdateFailure(
+          VideoMetadataUpdateError.notAuthenticated,
         );
       }
 
@@ -395,7 +475,7 @@ class VideoMetadataUpdateService {
       // A REST row can omit signed tags even when its event ID matches.
       final edits = _rebaseEdits(
         editorState,
-        opened: editorStateFromPublishedVideo(editorBaseline ?? originalVideo),
+        opened: openedEditorState,
         latest: latestEditorState,
       );
       // A republish is Divine's own publish: the signer stamps attribution
@@ -433,6 +513,19 @@ class VideoMetadataUpdateService {
         throw const _VideoUpdateException(
           VideoMetadataUpdateError.concurrentEditsOverLimit,
           'Concurrent edits exceed the hashtag limit',
+        );
+      }
+      final title = edits.title.trim();
+      final description = edits.description.trim();
+      if (exceedsMetadataByteLimit(
+        title: title,
+        description: description,
+        tags: mergedHashtags,
+      )) {
+        if (ownsEdit()) _showNewestRevision(latest, video);
+        throw const _VideoUpdateException(
+          VideoMetadataUpdateError.metadataLimitReached,
+          'Merged metadata exceeds 64KB limit',
         );
       }
       bool isPromotedMentionPTag(List<String> tag) {
@@ -473,21 +566,20 @@ class VideoMetadataUpdateService {
       // Always written, even empty: the relay rejects a video event with no
       // `title` tag, and first publish writes `["title", ""]` for untitled
       // videos.
-      tags.add(['title', edits.title.trim()]);
+      tags.add(['title', title]);
 
       // Other clients can publish a summary distinct from the caption.
       final signedSummaries = originalTags
           .where((tag) => tag.firstOrNull == 'summary')
           .toList();
-      final summary = edits.description.trim();
       if (edits.description == latestEditorState.description &&
           signedSummaries.isNotEmpty) {
         tags.addAll(signedSummaries);
-      } else if (summary.isNotEmpty) {
+      } else if (description.isNotEmpty) {
         tags.add([
           'summary',
           withSoundCreditLines(
-            summary,
+            description,
             video.soundCredits.map((credit) => credit.line),
           ),
         ]);
@@ -500,8 +592,35 @@ class VideoMetadataUpdateService {
       // Mirror the NIP-36 / NIP-32 tag group written at original publish. A
       // warning another app added stays even when the editor has no label for
       // it: dropping it on an unrelated edit is the unsafe direction.
+      //
+      // A published flashing-lights warning also stays unless a current flash
+      // check confirms this video does not flash beyond WCAG 2.3.1 (#11891).
+      final effectiveContentWarnings = Set<ContentLabel>.of(
+        edits.contentWarnings,
+      );
+      if (edits.publishedFlashCheck?.flashes ?? false) {
+        effectiveContentWarnings.add(ContentLabel.flashingLights);
+      }
+      if (latestEditorState.contentWarnings.contains(
+            ContentLabel.flashingLights,
+          ) &&
+          !effectiveContentWarnings.contains(ContentLabel.flashingLights)) {
+        final verifiedNoFlashing = await _canRemoveFlashingLightsWarning(
+          latestVideo: video,
+          editorState: editorState,
+        );
+        if (!ownsEdit()) {
+          return const VideoUpdateFailure(
+            VideoMetadataUpdateError.notAuthenticated,
+          );
+        }
+        if (!verifiedNoFlashing) {
+          effectiveContentWarnings.add(ContentLabel.flashingLights);
+        }
+      }
+
       final warnings = {
-        for (final label in edits.contentWarnings) label.value,
+        for (final label in effectiveContentWarnings) label.value,
         ...video.contentWarningLabels.where(
           (label) =>
               label.trim().isNotEmpty && ContentLabel.fromValue(label) == null,
@@ -514,9 +633,6 @@ class VideoMetadataUpdateService {
         for (final warning in warnings) {
           tags.add(['l', warning, 'content-warning']);
         }
-      }
-      if (originalTags.any(_isReasonlessContentWarning)) {
-        tags.add(['content-warning']);
       }
 
       if (video.publishedAt != null) {
@@ -568,6 +684,31 @@ class VideoMetadataUpdateService {
         ),
       );
 
+      // The resolved accounts belong to this device's caption. A newer
+      // caption that won the merge must not inherit those bindings.
+      // Preserved tags win deduplication, and secondary inspired-by credits
+      // whose only representation is their rebuilt p-tag must not be
+      // displaced by a new mention tag.
+      if (edits.description == editorState.description) {
+        final pTagOnlyInspiredBy = _pTagOnlyInspiredByPubkeys(
+          isVideoReply: isVideoReply,
+          inspiredByNpubs: edits.inspiredByNpubs,
+          inspiredByAddressableId: edits.inspiredByVideo?.addressableId,
+        );
+        tags.addAll(
+          buildMentionPTags(
+            mentionedPubkeys,
+            excludedPubkeys: {
+              ...collaboratorPubkeys,
+              ...pTagOnlyInspiredBy,
+              ?_authService.currentPublicKeyHex,
+              for (final tag in tags)
+                if (tag.length >= 2 && tag.first == 'p') tag[1],
+            },
+          ),
+        );
+      }
+
       // p-tag the inspired-by creator(s) so they are notifiable. Emitted
       // after [preservedTags] so preserved caption-mention p-tags win dedup
       // and @token resolution. Reply-gated like the a-tag above; on a reply
@@ -591,7 +732,7 @@ class VideoMetadataUpdateService {
       // published; the editor never showed them.
       final content = withInspiredByContentReference(
         withSoundCreditLines(
-          edits.description.trim(),
+          description,
           video.soundCredits.map((credit) => credit.line),
         ),
         edits.inspiredByNpubs,
@@ -752,6 +893,87 @@ class VideoMetadataUpdateService {
     return url.startsWith('http://') || url.startsWith('https://');
   }
 
+  /// Whether an edit may remove an existing `flashing-lights` warning from
+  /// [latestVideo].
+  ///
+  /// Reuses [VideoEditorProviderState.publishedFlashCheck] when it was
+  /// measured by the current detector for the same playable URL; otherwise runs
+  /// [_checkPublishedVideoFlashes]. Any missing checker, error, or flashing
+  /// result returns `false` so the warning stays.
+  Future<bool> _canRemoveFlashingLightsWarning({
+    required VideoEvent latestVideo,
+    required VideoEditorProviderState editorState,
+  }) async {
+    final latestUrl = latestVideo.videoUrl;
+    final existingCheck = editorState.publishedFlashCheck;
+    if (existingCheck != null &&
+        existingCheck.isCurrent &&
+        latestUrl != null &&
+        latestUrl.isNotEmpty &&
+        editorState.publishedVideoUrl == latestUrl) {
+      return !existingCheck.flashes;
+    }
+
+    final checker = _checkPublishedVideoFlashes;
+    if (checker == null) return false;
+    try {
+      final result = await checker(latestVideo);
+      return result != null && result.isCurrent && !result.flashes;
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        '⚡ Flash check failed during video update; keeping flashing lights '
+        'warning',
+        name: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  /// Inspired-by creator pubkeys whose only credit on the republished event
+  /// is their rebuilt `inspired-by` `p` tag.
+  ///
+  /// The first non-empty entry in [inspiredByNpubs] is credited in the content
+  /// attribution line, and [inspiredByAddressableId]'s creator is credited by
+  /// the `a` tag. Any other person in [inspiredByNpubs] would disappear from
+  /// attribution if a new caption-mention `p` tag displaced their
+  /// `inspired-by` `p` tag.
+  static Set<String> _pTagOnlyInspiredByPubkeys({
+    required bool isVideoReply,
+    required Iterable<String> inspiredByNpubs,
+    required String? inspiredByAddressableId,
+  }) {
+    if (isVideoReply) return const {};
+    final allNpubHexes = resolveInspiredByCreatorHexes(npubs: inspiredByNpubs);
+    if (allNpubHexes.isEmpty) return const {};
+
+    String? firstNonEmptyNpub;
+    for (final npub in inspiredByNpubs) {
+      final trimmed = npub.trim();
+      if (trimmed.isNotEmpty) {
+        firstNonEmptyNpub = trimmed;
+        break;
+      }
+    }
+    final contentCreditedHex = firstNonEmptyNpub == null
+        ? null
+        : resolveInspiredByCreatorHexes(
+            npubs: [firstNonEmptyNpub],
+          ).firstOrNull;
+    final videoCreditedHex = inspiredByAddressableId == null
+        ? null
+        : resolveInspiredByCreatorHexes(
+            addressableId: inspiredByAddressableId,
+          ).firstOrNull;
+
+    return {
+      for (final hex in allNpubHexes)
+        if (hex != contentCreditedHex && hex != videoCreditedHex) hex,
+    };
+  }
+
   /// Replaces the stale copies of a video whose edit was refused with
   /// [latest], so reopening it shows what the other device changed.
   void _showNewestRevision(Event latest, VideoEvent video) {
@@ -790,23 +1012,15 @@ VideoEditorProviderState _rebaseEdits(
       const DeepCollectionEquality().equals(field(edited), field(opened))
       ? field(latest)
       : field(edited);
-  // Any metadata change makes the editor store the title and caption trimmed,
-  // and the caption cut to the description limit. When another device changed
-  // the text, a value that differs from the seed only by that was not edited
-  // here, so the newer text wins.
-  String pickText(
-    String Function(VideoEditorProviderState state) field, {
-    int? limit,
-  }) {
+  // Any metadata change makes the editor store the title and caption trimmed.
+  // When another device changed the text, a value that differs from the seed
+  // only by trimming was not edited here, so the newer text wins.
+  String pickText(String Function(VideoEditorProviderState state) field) {
     final seeded = field(opened);
     final value = field(edited);
     if (value == seeded) return field(latest);
     if (field(latest) == seeded) return value;
-    final trimmed = seeded.trim();
-    final normalized = limit == null
-        ? trimmed
-        : trimmed.characters.take(limit).toString();
-    return value == normalized ? field(latest) : value;
+    return value == seeded.trim() ? field(latest) : value;
   }
 
   Set<T> applySetEdits<T>(
@@ -821,10 +1035,7 @@ VideoEditorProviderState _rebaseEdits(
   final inspiredByVideo = pick((state) => state.inspiredByVideo);
   return edited.copyWith(
     title: pickText((state) => state.title),
-    description: pickText(
-      (state) => state.description,
-      limit: VideoEditorConstants.descriptionLimit,
-    ),
+    description: pickText((state) => state.description),
     tags: applySetEdits((state) => state.tags),
     contentWarnings: applySetEdits((state) => state.contentWarnings),
     collaboratorPubkeys: applySetEdits((state) => state.collaboratorPubkeys),

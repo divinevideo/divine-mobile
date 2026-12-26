@@ -1,5 +1,5 @@
 // ABOUTME: NostrClient.queryEventsOnFreshConnections reads over connections
-// ABOUTME: opened for that read alone, so a busy shared socket cannot hold it.
+// ABOUTME: opened for that read alone, and queryEventsHedged falls back to it.
 
 import 'dart:async';
 
@@ -33,6 +33,7 @@ class _Connection extends Relay {
   final Duration? answerAfter;
   final bool takeReqs;
   final List<String> reqs = [];
+  final List<String> closed = [];
   bool disconnected = false;
 
   @override
@@ -54,6 +55,9 @@ class _Connection extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
+    if (message.length == 2 && message[0] == 'CLOSE') {
+      closed.add(message[1] as String);
+    }
     if (message.length > 2 && message[0] == 'REQ') {
       if (!takeReqs) return false;
       final subId = message[1] as String;
@@ -92,7 +96,7 @@ class _SpySigner extends LocalNostrSigner {
 /// opens a new connection answering after [freshAnswerAfter] (never when
 /// null), recorded in the returned `opened` list. A new connection to a url in
 /// [silentFresh] never answers, and one to a url in [refusingFresh] cannot
-/// send its REQ.
+/// send its REQ. The relays are [configured], [connected] when not given.
 ({NostrClient client, List<_Connection> opened}) _client(
   FakeAsync async, {
   required List<_Connection> pooled,
@@ -101,6 +105,7 @@ class _SpySigner extends LocalNostrSigner {
   Set<String> silentFresh = const {},
   Set<String> refusingFresh = const {},
   List<String>? connected,
+  List<String>? configured,
   NostrSigner? signer,
   EventVerifyWorkerSpawner? eventVerifyWorkerSpawner,
 }) {
@@ -123,10 +128,11 @@ class _SpySigner extends LocalNostrSigner {
   final urls = connected ?? [for (final relay in pooled) relay.url];
   final relayManager = _MockRelayManager();
   when(() => relayManager.connectedRelays).thenReturn(urls);
-  when(() => relayManager.configuredRelays).thenReturn(urls);
+  when(() => relayManager.configuredRelays).thenReturn(configured ?? urls);
   when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
   when(() => relayManager.diagnosticsSink).thenReturn(null);
   when(relayManager.initialize).thenAnswer((_) async {});
+  when(relayManager.retryDisconnectedRelays).thenAnswer((_) async {});
   when(relayManager.dispose).thenAnswer((_) async {});
   return (
     client: NostrClient.forTesting(
@@ -144,26 +150,19 @@ String _bare(_Connection connection) =>
 
 final _list = Filter(kinds: const [10003], authors: [getPublicKey(_key)]);
 
-({List<Event> events, bool timedOut, bool noRelays, Duration took}) _read(
+/// Runs [read] to its end, and how long it took.
+({List<Event> events, bool timedOut, bool noRelays, Duration took}) _timed(
   FakeAsync async,
-  NostrClient client, {
-  Duration timeout = const Duration(seconds: 10),
-  List<String> requiredRelays = const [],
-}) {
+  Future<({List<Event> events, bool timedOut, bool noRelays})> Function() read,
+) {
   ({List<Event> events, bool timedOut, bool noRelays})? result;
   Duration? took;
   final start = async.elapsed;
   unawaited(
-    client
-        .queryEventsOnFreshConnections(
-          [_list],
-          timeout: timeout,
-          requiredRelays: requiredRelays,
-        )
-        .then((r) {
-          result = r;
-          took = async.elapsed - start;
-        }),
+    read().then((r) {
+      result = r;
+      took = async.elapsed - start;
+    }),
   );
   async.elapse(const Duration(seconds: 90));
   return (
@@ -174,24 +173,35 @@ final _list = Filter(kinds: const [10003], authors: [getPublicKey(_key)]);
   );
 }
 
+({List<Event> events, bool timedOut, bool noRelays, Duration took}) _read(
+  FakeAsync async,
+  NostrClient client, {
+  Duration timeout = const Duration(seconds: 10),
+  List<String> requiredRelays = const [],
+}) => _timed(
+  async,
+  () => client.queryEventsOnFreshConnections(
+    [_list],
+    timeout: timeout,
+    requiredRelays: requiredRelays,
+  ),
+);
+
+Event _listEvent() => Event(
+  getPublicKey(_key),
+  10003,
+  const [
+    ['e', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+  ],
+  '',
+  createdAt: 1700000000,
+)..sign(_key);
+
 void main() {
   group('queryEventsOnFreshConnections', () {
     late Event list;
 
-    setUpAll(() {
-      list = Event(
-        getPublicKey(_key),
-        10003,
-        const [
-          [
-            'e',
-            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          ],
-        ],
-        '',
-        createdAt: 1700000000,
-      )..sign(_key);
-    });
+    setUpAll(() => list = _listEvent());
 
     test('answers from a new connection while the shared one is busy', () {
       fakeAsync((async) {
@@ -539,6 +549,309 @@ void main() {
 
         final r = _read(async, h.client);
 
+        expect(r.noRelays, isTrue);
+        expect(h.opened, isEmpty);
+      });
+    });
+  });
+
+  group('queryEventsHedged', () {
+    late Event list;
+
+    setUpAll(() => list = _listEvent());
+
+    ({List<Event> events, bool timedOut, bool noRelays, Duration took}) hedged(
+      FakeAsync async,
+      NostrClient client, {
+      bool Function(Event event)? isAnswer,
+    }) => _timed(
+      async,
+      () => client.queryEventsHedged([_list], isAnswer: isAnswer),
+    );
+
+    test('takes the shared answer and opens no new connection when it comes '
+        'within hedgeDelay', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+        );
+
+        final r = hedged(async, h.client);
+
+        expect(r.timedOut, isFalse);
+        expect(r.events.map((e) => e.id), [list.id]);
+        expect(r.took, lessThan(NostrClient.hedgeDelay));
+        expect(h.opened, isEmpty);
+      });
+    });
+
+    test('takes the answer of new connections while the shared one is busy, '
+        'and ends the shared read', () {
+      fakeAsync((async) {
+        final busy = _Connection(
+          _homeUrl,
+          events: [list],
+          answerAfter: const Duration(seconds: 60),
+        );
+        final h = _client(
+          async,
+          pooled: [busy],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 300),
+        );
+
+        ({List<Event> events, bool timedOut, bool noRelays})? r;
+        unawaited(h.client.queryEventsHedged([_list]).then((v) => r = v));
+
+        async.elapse(
+          NostrClient.hedgeDelay + const Duration(milliseconds: 299),
+        );
+        expect(r, isNull);
+        async.elapse(const Duration(milliseconds: 2));
+
+        expect(r?.timedOut, isFalse);
+        expect(r?.events.map((e) => e.id), [list.id]);
+        expect(h.opened.map(_bare), [_homeUrl]);
+        // Its request no longer holds up the shared connection, long before
+        // the read's own deadline.
+        expect(busy.reqs, hasLength(1));
+        expect(busy.closed, equals(busy.reqs));
+      });
+    });
+
+    test('takes the shared answer when it comes first after hedgeDelay, and '
+        'closes the new connections', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 700),
+            ),
+          ],
+          events: [list],
+          silentFresh: {_homeUrl},
+        );
+        ({List<Event> events, bool timedOut, bool noRelays})? r;
+        unawaited(h.client.queryEventsHedged([_list]).then((v) => r = v));
+
+        async.elapse(const Duration(milliseconds: 702));
+
+        expect(r?.timedOut, isFalse);
+        expect(r?.events.map((e) => e.id), [list.id]);
+        // Closed long before the new connection's own deadline.
+        expect(h.opened.single.reqs, hasLength(1));
+        expect(h.opened.single.disconnected, isTrue);
+      });
+    });
+
+    test('takes a read holding an event isAnswer accepts, though a relay '
+        'did not answer it', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          silentFresh: {_homeUrl, _otherUrl},
+        );
+
+        final r = hedged(
+          async,
+          h.client,
+          isAnswer: (event) => event.id == list.id,
+        );
+
+        expect(r.timedOut, isFalse);
+        expect(r.events.map((e) => e.id), contains(list.id));
+      });
+    });
+
+    test('reports timedOut with what arrived when neither read is '
+        'answered', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          silentFresh: {_homeUrl, _otherUrl},
+        );
+
+        final r = hedged(async, h.client);
+
+        expect(r.timedOut, isTrue);
+        expect(r.noRelays, isFalse);
+        expect(r.events.map((e) => e.id), contains(list.id));
+        expect(h.opened.every((c) => c.disconnected), isTrue);
+      });
+    });
+
+    test('holds an event both reads returned once', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+          silentFresh: {_otherUrl},
+        );
+
+        final r = hedged(async, h.client);
+
+        expect(r.timedOut, isTrue);
+        expect(r.events.map((e) => e.id), [list.id]);
+      });
+    });
+
+    test('throws what isAnswer throws once both reads are running, and ends '
+        'them', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+          silentFresh: {_otherUrl},
+        );
+
+        Object? error;
+        unawaited(
+          h.client
+              .queryEventsHedged(
+                [_list],
+                isAnswer: (_) => throw StateError('isAnswer'),
+              )
+              .then<void>((_) {}, onError: (Object e) => error = e),
+        );
+        async.elapse(const Duration(seconds: 90));
+
+        expect(error, isA<StateError>());
+        expect(h.opened, isNotEmpty);
+        expect(h.opened.every((c) => c.disconnected), isTrue);
+      });
+    });
+
+    test('throws a TimeoutException isAnswer throws before hedgeDelay, and '
+        'opens no new connection', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+        );
+        final thrown = TimeoutException('isAnswer');
+        var calls = 0;
+
+        Object? error;
+        Duration? took;
+        unawaited(
+          h.client
+              .queryEventsHedged(
+                [_list],
+                timeout: const Duration(milliseconds: 250),
+                isAnswer: (_) {
+                  if (calls++ == 0) throw thrown;
+                  return true;
+                },
+              )
+              .then<void>(
+                (_) {},
+                onError: (Object e) {
+                  error = e;
+                  took = async.elapsed;
+                },
+              ),
+        );
+        async.elapse(const Duration(seconds: 90));
+
+        expect(error, same(thrown));
+        expect(took, lessThan(NostrClient.hedgeDelay));
+        expect(calls, equals(1));
+        expect(h.opened, isEmpty);
+      });
+    });
+
+    test('asks over new connections at once when no relay took the shared '
+        'read', () {
+      fakeAsync((async) {
+        // The shared connection is down; the relay is still configured.
+        final h = _client(
+          async,
+          pooled: const [],
+          connected: const [],
+          configured: const [_homeUrl],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 300),
+        );
+
+        final r = hedged(async, h.client);
+
+        expect(r.timedOut, isFalse);
+        expect(r.events.map((e) => e.id), [list.id]);
+        expect(r.took, lessThan(NostrClient.hedgeDelay));
+        expect(h.opened.map(_bare), [_homeUrl]);
+      });
+    });
+
+    test('reports noRelays when no relay could be asked', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: const [],
+          connected: const [],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 300),
+        );
+
+        final r = hedged(async, h.client);
+
+        expect(r.timedOut, isTrue);
         expect(r.noRelays, isTrue);
         expect(h.opened, isEmpty);
       });

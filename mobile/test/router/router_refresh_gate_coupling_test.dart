@@ -12,7 +12,6 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
-import 'package:openvine/screens/minor_account_review_parent_contact_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_support_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 
@@ -49,11 +48,9 @@ void main() {
     });
 
     // Protected locations that exercise the restricted-account branches of
-    // appRouterRedirect (feed → review screen, parent-contact gating,
-    // under-13 support gating).
+    // appRouterRedirect (feed → review screen, under-13 support gating).
     final probeLocations = <String>[
       VideoFeedPage.pathForIndex(0),
-      MinorAccountReviewParentContactScreen.path,
       MinorAccountReviewUnder13SupportScreen.path,
     ];
 
@@ -104,7 +101,6 @@ void main() {
           ),
         ],
       );
-      // Route normalization is required for the parent-contact fallbacks.
       container.read(routeNormalizationProvider);
       await container.read(currentMinorAccountReviewStatusProvider.future);
       await tester.pumpWidget(
@@ -132,27 +128,11 @@ void main() {
       return landings;
     }
 
-    test('submission state changes refresh consent route admission', () {
-      expect(
-        minorAccountReviewStatusAffectsRouting(
-          AsyncData(restrictedStatus(id: 'case-gate')),
-          AsyncData(
-            restrictedStatus(
-              id: 'case-gate',
-              state: MinorReviewCaseState.submittedForReview,
-            ),
-          ),
-        ),
-        isTrue,
-      );
-    });
-
     testWidgets(
       'a routing-identical status refetch produces identical redirect outcomes',
       (tester) async {
         // Two restricted statuses that differ ONLY in fields the redirect must
-        // not branch on (id, instructions, support email). These two case
-        // states both accept parent consent, keeping the signature equal.
+        // not branch on (id, case state, instructions, support email).
         final baseline = restrictedStatus(id: 'case-baseline');
         final routingIdentical = restrictedStatus(
           id: 'case-refetched',

@@ -14,6 +14,7 @@ import 'package:nostr_client/nostr_client.dart'
         RelayConnectionStatus,
         RelayRemoveSource,
         RelayState;
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -42,7 +43,9 @@ class ConfiguredRelayUrls extends Notifier<List<String>> {
   List<String> build() => const <String>[];
 
   void setUrls(List<String> urls) {
-    state = List.unmodifiable(urls);
+    final membership = urls.toSet();
+    if (_setsEqual(membership, state.toSet())) return;
+    state = List.unmodifiable(membership);
   }
 }
 
@@ -602,6 +605,52 @@ RelayStatisticsService relayStatisticsService(Ref ref) {
 @riverpod
 Stream<Map<String, RelayStatistics>> relayStatisticsStream(Ref ref) {
   final service = ref.watch(relayStatisticsServiceProvider);
+  Timer? counterTimer;
+  var observed = true;
+
+  void stopCounters() {
+    counterTimer?.cancel();
+    counterTimer = null;
+  }
+
+  void updateCounterTimer(bool foreground) {
+    if (!foreground || !observed) {
+      stopCounters();
+      return;
+    }
+    counterTimer ??= Timer.periodic(const Duration(seconds: 3), (_) {
+      final counters = ref.read(nostrServiceProvider).getRelayPoolCounters();
+      for (final entry in counters.entries) {
+        service.syncSdkCounters(
+          entry.key,
+          eventsReceived: entry.value.eventsReceived,
+          queriesSent: entry.value.queriesSent,
+          errors: entry.value.errors,
+        );
+      }
+    });
+  }
+
+  ref
+    ..onDispose(stopCounters)
+    ..onCancel(() {
+      observed = false;
+      stopCounters();
+    })
+    ..onResume(() {
+      observed = true;
+      // Riverpod forbids reads within provider lifecycle callbacks.
+      scheduleMicrotask(() {
+        if (observed && ref.mounted) {
+          updateCounterTimer(ref.read(appForegroundProvider));
+        }
+      });
+    })
+    ..listen<bool>(
+      appForegroundProvider,
+      (_, next) => updateCounterTimer(next),
+    );
+  updateCounterTimer(ref.read(appForegroundProvider));
   return _statisticsUpdates(service);
 }
 
@@ -623,12 +672,8 @@ Stream<Map<String, RelayStatistics>> _statisticsUpdates(
 /// Bridge provider that connects NostrClient relay status updates to
 /// RelayStatisticsService.
 ///
-/// Tracks connection/disconnection events via the relay status stream and
-/// periodically syncs per-relay SDK counters (events received, queries sent,
-/// errors) so each relay displays its own real statistics.
-///
-/// Activated by `AppShellSideEffects` — the 3s counter timer is recurring
-/// work a signed-out user should not pay for.
+/// Records changes from the relay status stream for session statistics.
+/// The diagnostics stream owns periodic reads of per-relay SDK counters.
 @Riverpod(keepAlive: true)
 void relayStatisticsBridge(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
@@ -667,22 +712,7 @@ void relayStatisticsBridge(Ref ref) {
   // Listen to relay status stream for future connection changes
   final subscription = nostrService.relayStatusStream.listen(processStatuses);
 
-  // Periodically sync per-relay SDK counters so each relay shows its own
-  // real statistics (not identical values distributed from app-level totals).
-  final syncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-    final counters = nostrService.getRelayPoolCounters();
-    for (final entry in counters.entries) {
-      statsService.syncSdkCounters(
-        entry.key,
-        eventsReceived: entry.value.eventsReceived,
-        queriesSent: entry.value.queriesSent,
-        errors: entry.value.errors,
-      );
-    }
-  });
-
   ref.onDispose(() {
-    syncTimer.cancel();
     runProviderDetached(
       subscription.cancel(),
       'cancel relay-statistics synchronization',

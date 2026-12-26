@@ -11,8 +11,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # The native wire contract is verified against the 2.56.x SDK series.
-  pro_video_editor: '>=2.56.0 <2.57.0'
+  # The native wire contract is verified against the 2.67.x SDK series.
+  pro_video_editor: '>=2.67.0 <2.68.0'
   unified_logger:
     path: ../unified_logger
 

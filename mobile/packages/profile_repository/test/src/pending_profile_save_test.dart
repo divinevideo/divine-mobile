@@ -51,6 +51,8 @@ void main() {
       expect(json.containsKey('username'), isFalse);
       expect(json.containsKey('monetizationLinks'), isFalse);
       expect(json.containsKey('allowVideoReuse'), isFalse);
+      expect(json.containsKey('openingTaggedProfileCreatedAt'), isFalse);
+      expect(json.containsKey('knownProfileCreatedAt'), isFalse);
       expect(json['clearNip05'], isFalse);
 
       final decoded = PendingProfileSave.decode(payload.encode());
@@ -59,6 +61,80 @@ void main() {
       expect(decoded.clearNip05, isFalse);
       expect(decoded.monetizationLinks, isNull);
       expect(decoded.allowVideoReuse, isNull);
+      expect(decoded.openingTaggedProfileCreatedAt, isNull);
+      expect(decoded.knownProfileCreatedAt, isNull);
+    });
+
+    test(
+      'round-trips useLatestProfileFields and reads its absence as false',
+      () {
+        const settingsOnly = PendingProfileSave(
+          pubkey: pubkey,
+          displayName: 'Alice',
+          useLatestProfileFields: true,
+        );
+        expect(
+          PendingProfileSave.decode(
+            settingsOnly.encode(),
+          ).useLatestProfileFields,
+          isTrue,
+        );
+
+        // A row queued before the field existed carries no key at all.
+        final legacy = PendingProfileSave.decode(
+          '{"pubkey":"$pubkey","displayName":"Alice","clearNip05":false}',
+        );
+        expect(legacy.useLatestProfileFields, isFalse);
+        expect(
+          const PendingProfileSave(
+            pubkey: pubkey,
+            displayName: 'Bob',
+          ).toJson().containsKey('useLatestProfileFields'),
+          isFalse,
+        );
+      },
+    );
+
+    test('withProfileEvidence changes only the timestamps', () {
+      final payload = PendingProfileSave(
+        pubkey: pubkey,
+        displayName: 'Alice',
+        about: 'bio',
+        website: 'https://alice.example',
+        username: 'alice',
+        nip05: 'alice@example.com',
+        clearNip05: true,
+        picture: 'https://cdn/pic.png',
+        banner: '#112233',
+        monetizationLinks: const [
+          MonetizationLink(
+            provider: MonetizationLinkProvider.venmo,
+            category: MonetizationLinkCategory.tip,
+            url: 'https://venmo.com/alice',
+            enabled: true,
+          ),
+        ],
+        allowVideoReuse: false,
+        useLatestProfileFields: true,
+        openingTaggedProfileCreatedAt: DateTime.utc(2026, 9),
+        knownProfileCreatedAt: DateTime.utc(2026, 10),
+      );
+      final tagged = DateTime.utc(2026, 11);
+      final known = DateTime.utc(2026, 12);
+
+      final copy = payload.withProfileEvidence(
+        openingTaggedProfileCreatedAt: tagged,
+        knownProfileCreatedAt: known,
+      );
+
+      expect(
+        copy.toJson(),
+        equals({
+          ...payload.toJson(),
+          'openingTaggedProfileCreatedAt': tagged.millisecondsSinceEpoch,
+          'knownProfileCreatedAt': known.millisecondsSinceEpoch,
+        }),
+      );
     });
 
     group('requiresClaim', () {

@@ -62,9 +62,11 @@ _fixture(
   final apiCache = ProfileApiCache(client: api, now: now);
   addTearDown(database.close);
   addTearDown(client.close);
+  final nostrClient = _MockNostrClient();
+  when(() => nostrClient.publicKey).thenReturn(_pubkey);
   return (
     repository: ProfileRepository(
-      nostrClient: _MockNostrClient(),
+      nostrClient: nostrClient,
       userProfilesDao: database.userProfilesDao,
       vanishedProfilesDao: database.vanishedProfilesDao,
       httpClient: client,

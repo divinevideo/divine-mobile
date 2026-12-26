@@ -264,6 +264,26 @@ void main() {
         expect(profile.createdAt.isUtc, isTrue);
       });
 
+      for (final content in ['[]', 'null']) {
+        test('keeps the tags when the JSON content is $content', () {
+          final event = Event(
+            testPubkey,
+            EventKind.metadata,
+            [
+              ['i', 'github:octocat', 'abc123'],
+            ],
+            content,
+            createdAt: 1704067200,
+          )..id = testEventId;
+
+          final profile = UserProfile.fromNostrEvent(event);
+
+          expect(profile.eventId, equals(testEventId));
+          expect(profile.rawData, isEmpty);
+          expect(profile.rawTags, equals(event.tags));
+        });
+      }
+
       test('preserves rawData', () {
         final event = Event(
           testPubkey,
@@ -448,25 +468,38 @@ void main() {
         );
       });
 
-      test('falls back to DateTime.now() when no timestamp is provided', () {
-        const result = UserProfileFound(
-          profile: UserProfileData(pubkey: testPubkey, displayName: 'Alice'),
-        );
+      test(
+        'dates an undated profile at the epoch, older than any real one',
+        () {
+          // A made-up "now" let an undated REST row outrank a raw Kind 0 that
+          // was already older when it was fetched.
+          const result = UserProfileFound(
+            profile: UserProfileData(pubkey: testPubkey, displayName: 'Alice'),
+          );
 
-        final before = DateTime.now();
-        final profile = UserProfile.fromUserProfileFound(result);
-        final after = DateTime.now();
-        expect(profile.hasAuthoritativeTimestamp, isFalse);
+          final profile = UserProfile.fromUserProfileFound(result);
 
+          expect(profile.hasAuthoritativeTimestamp, isFalse);
+          expect(
+            profile.createdAt,
+            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+          );
+        },
+      );
+    });
+
+    group('withoutMetadata', () {
+      test('has the generated name', () {
         expect(
-          profile.createdAt.isBefore(before),
-          isFalse,
-          reason: 'synthetic timestamp should be >= before',
+          UserProfile.withoutMetadata(testPubkey).bestDisplayName,
+          equals('Integral Cicada 66'),
         );
+      });
+
+      test('has no authoritative timestamp', () {
         expect(
-          profile.createdAt.isAfter(after),
+          UserProfile.withoutMetadata(testPubkey).hasAuthoritativeTimestamp,
           isFalse,
-          reason: 'synthetic timestamp should be <= after',
         );
       });
     });
@@ -1382,6 +1415,31 @@ void main() {
         );
 
         expect(profile.divineUsername, equals('charlie'));
+      });
+
+      test('recognizes a subdomain written with capitals, lowercased', () {
+        final profile = UserProfile(
+          pubkey: testPubkey,
+          rawData: const {},
+          createdAt: testCreatedAt,
+          eventId: testEventId,
+          nip05: '_@QuinzelTV.divine.video',
+        );
+
+        expect(profile.divineUsername, equals('quinzeltv'));
+        expect(profile.shortDisplayNip05, equals('@quinzeltv'));
+      });
+
+      test('recognizes a legacy identifier written with capitals', () {
+        final profile = UserProfile(
+          pubkey: testPubkey,
+          rawData: const {},
+          createdAt: testCreatedAt,
+          eventId: testEventId,
+          nip05: 'Dave@Divine.Video',
+        );
+
+        expect(profile.divineUsername, equals('dave'));
       });
 
       test('returns null for non-divine NIP-05', () {

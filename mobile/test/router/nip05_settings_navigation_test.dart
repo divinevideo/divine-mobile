@@ -78,8 +78,8 @@ void main() {
         (_) async => profile,
       );
       when(
-        () => profileRepository.fetchFreshProfile(pubkey: pubkey),
-      ).thenAnswer((_) async => profile);
+        () => profileRepository.readProfileForEditing(pubkey: pubkey),
+      ).thenAnswer((_) async => (profile: profile, conclusive: true));
       when(
         () => profileRepository.checkUsernameAvailability(
           username: any(named: 'username'),

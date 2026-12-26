@@ -75,6 +75,23 @@ RecoverableFlutterError? classifyRecoverableFlutterError(
     return (reason: _expectedNetworkFailureReason, report: false);
   }
 
+  // Dart reports a peer disconnect during TLS negotiation with this exact
+  // HandshakeException message. Flutter 3.47.9 preserves the exception in
+  // MultiFrameImageStreamCompleter's codec-error callback and reports it with
+  // this library/context; the image load fails without terminating the app.
+  // Keep the report as nonfatal diagnostics, and leave certificate failures,
+  // other TLS errors and failures outside image loading on the fatal path.
+  final exception = details.exception;
+  final isInterruptedImageHandshake =
+      exception is io.HandshakeException &&
+      exception.message == 'Connection terminated during handshake' &&
+      library == 'image resource service' &&
+      context == 'resolving an image codec';
+
+  if (isInterruptedImageHandshake) {
+    return (reason: _recoverableMediaLoadReason, report: true);
+  }
+
   // DNS failures are handled above by the typed expected-network predicate.
   // This string fallback stays intentionally reportable so non-DNS media-host
   // socket failures, including descriptor-lifecycle bugs, keep their signal.

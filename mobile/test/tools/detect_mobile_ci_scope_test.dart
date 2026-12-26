@@ -130,6 +130,7 @@ esac
           'app',
           'native',
           'ios_native',
+          'android_native',
           'android',
           'ios',
           'service',
@@ -158,6 +159,7 @@ esac
             also: const {
               'docs_only': false,
               'ios_native': false,
+              'android_native': false,
               'android': true,
               'ios': true,
               'smoke': true,
@@ -313,10 +315,10 @@ esac
       );
     });
 
-    test('a lockfile change runs the native iOS tests', () {
-      // The job resolves the pods and Swift packages the lock pins, so a
-      // plugin bump that breaks iOS resolution fails here rather than on
-      // Codemagic after merge.
+    test('a lockfile change runs the native iOS and Android tests', () {
+      // Both jobs build the plugin versions the lock pins, so a bump that
+      // breaks either platform fails here rather than on Codemagic after
+      // merge.
       expectScope(
         runDetector(
           event: 'pull_request',
@@ -325,7 +327,12 @@ esac
         ),
         app: true,
         native: false,
-        also: const {'ios_native': true, 'ios': true, 'smoke': true},
+        also: const {
+          'ios_native': true,
+          'android_native': true,
+          'ios': true,
+          'smoke': true,
+        },
       );
     });
 
@@ -354,6 +361,7 @@ esac
         native: true,
         also: const {
           'ios_native': true,
+          'android_native': true,
           'android': true,
           'ios': true,
           'service': true,
@@ -365,19 +373,24 @@ esac
       );
     });
 
-    test('gradle wrapper guard changes run native checks', () {
-      // The guard reads mobile/android/** and its own script, so a change to
-      // the script alone must still schedule the native-gated step that runs
-      // it (#7201) -- otherwise editing the guard could not re-verify it.
-      expectScope(
-        runDetector(
-          event: 'pull_request',
-          changedFiles: ['mobile/scripts/check_gradle_wrapper_checksum.sh'],
-          changedTotal: 1,
-        ),
-        app: true,
-        native: true,
-      );
+    test('native guard script changes run native checks', () {
+      // These guards read only native files and their own script, so a change
+      // to the script alone must still schedule the native-gated step that
+      // runs it (#7201) -- otherwise editing the guard could not re-verify it.
+      for (final path in [
+        'mobile/scripts/check_gradle_wrapper_checksum.sh',
+        'mobile/scripts/check_ios_package_resolved_sync.sh',
+      ]) {
+        expectScope(
+          runDetector(
+            event: 'pull_request',
+            changedFiles: [path],
+            changedTotal: 1,
+          ),
+          app: true,
+          native: true,
+        );
+      }
     });
 
     test('guard manifest and driver changes run native checks', () {
@@ -507,6 +520,7 @@ esac
       'app',
       'native',
       'ios_native',
+      'android_native',
       'android',
       'ios',
       'service',
@@ -551,6 +565,7 @@ esac
       'mobile/android/app/build.gradle.kts': {
         'app',
         'native',
+        'android_native',
         'android',
         'smoke',
       },
@@ -561,11 +576,29 @@ esac
         'ios',
         'smoke',
       },
-      // A plugin's own pubspec decides iOS plugin registration, and a pub
-      // workspace member never appears in mobile/pubspec.lock.
+      // The app's own pubspec picks the plugins both native builds compile.
+      'mobile/pubspec.yaml': {
+        'app',
+        'ios_native',
+        'android_native',
+        'android',
+        'ios',
+        'service',
+        'smoke',
+      },
+      // A plugin's own pubspec decides its registration on both platforms, and
+      // a pub workspace member never appears in mobile/pubspec.lock.
       'mobile/packages/divine_camera/pubspec.yaml': {
         'app',
         'ios_native',
+        'android_native',
+        'service',
+      },
+      // Gradle compiles a plugin's Kotlin into the app, so the Android App
+      // Unit Tests job covers it (#12359).
+      'mobile/packages/divine_camera/android/build.gradle': {
+        'app',
+        'android_native',
         'service',
       },
       // Runs inside the iOS Native Tests job, so a change to it must still
@@ -577,6 +610,10 @@ esac
       // `*` spans `/` in a case glob; nothing compiles a package's example
       // app, so it must not reach the macOS runner.
       'mobile/packages/divine_camera/example/ios/Runner/Info.plist': {
+        'app',
+        'service',
+      },
+      'mobile/packages/divine_camera/example/android/build.gradle.kts': {
         'app',
         'service',
       },
@@ -625,6 +662,7 @@ esac
         also: const {
           'docs_only': false,
           'ios_native': true,
+          'android_native': true,
           'android': true,
           'ios': true,
           'service': true,

@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/notification_settings_screen.dart';
@@ -63,6 +64,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            registeredKeyConflictProvider.overrideWithValue(null),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -99,6 +101,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            registeredKeyConflictProvider.overrideWithValue(null),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -133,6 +136,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            registeredKeyConflictProvider.overrideWithValue(null),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -180,6 +184,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             notificationRepositoryProvider.overrideWithValue(null),
+            isProtectedMinorProvider.overrideWithValue(false),
             // The real store starts an `openBox('notifications')` this test
             // never pumps to completion, stranding it for the whole isolate.
             notificationPreferencesServiceProvider.overrideWithValue(
@@ -203,7 +208,8 @@ void main() {
       expect(appBar.backgroundColor, equals(VineTheme.navGreen));
     });
 
-    testWidgets('NotificationSettingsScreen has black background', (
+    testWidgets('NotificationSettingsScreen paints the nav color behind its '
+        'content panel', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -213,6 +219,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             notificationRepositoryProvider.overrideWithValue(null),
+            isProtectedMinorProvider.overrideWithValue(false),
             // The real store starts an `openBox('notifications')` this test
             // never pumps to completion, stranding it for the whole isolate.
             notificationPreferencesServiceProvider.overrideWithValue(
@@ -231,9 +238,10 @@ void main() {
       final scaffoldFinder = find.byType(Scaffold);
       expect(scaffoldFinder, findsOneWidget);
 
-      // Verify Scaffold background is black
+      // The rounded content panel sits on the nav color, like the other
+      // Settings pages.
       final Scaffold scaffold = tester.widget(scaffoldFinder);
-      expect(scaffold.backgroundColor, equals(VineTheme.backgroundColor));
+      expect(scaffold.backgroundColor, equals(VineTheme.navGreen));
     });
   });
 }

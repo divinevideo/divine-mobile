@@ -25,8 +25,8 @@ const divineAllowVideoReuseKey = 'divine_allow_video_reuse';
 class UserProfile {
   /// Normalizes every kind-0 string field to well-formed UTF-16.
   ///
-  /// This is the display boundary for profile text: all four factories below
-  /// funnel through here, so a lone surrogate in remote kind-0 JSON is
+  /// This is the display boundary for profile text: every factory below
+  /// funnels through here, so a lone surrogate in remote kind-0 JSON is
   /// replaced with U+FFFD once, at the point the profile becomes a typed
   /// model, instead of at each of the ~40 widgets that render these fields.
   /// Flutter's paragraph builder throws `Invalid argument(s): string is not
@@ -92,7 +92,11 @@ class UserProfile {
 
     try {
       // Parse the JSON content
-      final content = jsonDecode(event.content) as Map<String, dynamic>;
+      final decoded = jsonDecode(event.content);
+      // Valid JSON need not be an object: anything else holds no fields.
+      final content = decoded is Map<String, dynamic>
+          ? decoded
+          : const <String, dynamic>{};
 
       return UserProfile(
         pubkey: event.pubkey,
@@ -171,13 +175,14 @@ class UserProfile {
   /// relay query before publishing.
   ///
   /// `createdAt` uses the original Kind 0 event timestamp when Funnelcake
-  /// provides one (`UserProfileData.createdAt`), falling back to
-  /// `DateTime.now()` only when it is absent. The real timestamp lets the
-  /// repository run a newest-wins comparison against the local cache instead
-  /// of treating every Funnelcake profile as freshly minted.
+  /// provides one (`UserProfileData.createdAt`). Without one it is the epoch,
+  /// so an undated profile loses every newest-wins comparison and any real
+  /// Kind 0 replaces it; a made-up current time made it outrank older but
+  /// genuine copies.
   factory UserProfile.fromUserProfileFound(
     UserProfileFound result, {
     String? eventIdPrefix,
+    DateTime? fallbackCreatedAt,
   }) {
     final p = result.profile;
     final rawData = <String, dynamic>{
@@ -201,11 +206,27 @@ class UserProfile {
       nip05: p.nip05,
       lud16: p.lud16,
       rawData: rawData,
-      createdAt: p.createdAt ?? DateTime.now(),
+      createdAt:
+          p.createdAt ??
+          fallbackCreatedAt ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       hasAuthoritativeTimestamp: p.createdAt != null,
       eventId: '${eventIdPrefix ?? 'rest'}-${p.pubkey}',
     );
   }
+
+  /// Stands in for an account whose kind 0 is unavailable, because it never
+  /// published one or it could not be fetched.
+  ///
+  /// It has only a [defaultDisplayName]. Do not cache or publish it: none of
+  /// it comes from the account.
+  factory UserProfile.withoutMetadata(String pubkey) => UserProfile(
+    pubkey: pubkey,
+    rawData: const {},
+    createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+    eventId: '',
+    hasAuthoritativeTimestamp: false,
+  );
 
   /// Create profile from Drift database row
   factory UserProfile.fromDrift(dynamic row) {
@@ -451,19 +472,25 @@ class UserProfile {
   /// - New subdomain format: `_@username.divine.video`
   /// - Legacy formats: `username@divine.video`, `username@openvine.co`
   ///
+  /// NIP-05 identifiers are case-insensitive, so `_@Alice.divine.video` is
+  /// recognized too. The username comes back lowercased, the form the name
+  /// server registers.
+  ///
   /// Returns `null` if [nip05] is null, empty, or not a recognized domain.
   String? get divineUsername {
     if (nip05 == null || nip05!.isEmpty) return null;
+    final identifier = nip05!.toLowerCase();
 
     // New subdomain format: _@username.divine.video
     final subdomainMatch = RegExp(
       r'^_@([a-z0-9\-_.]+)\.divine\.video$',
-    ).firstMatch(nip05!);
+    ).firstMatch(identifier);
     if (subdomainMatch != null) return subdomainMatch.group(1);
 
     // Legacy format: username@divine.video or username@openvine.co
-    if (nip05!.endsWith('@divine.video') || nip05!.endsWith('@openvine.co')) {
-      return nip05!.split('@')[0];
+    if (identifier.endsWith('@divine.video') ||
+        identifier.endsWith('@openvine.co')) {
+      return identifier.split('@')[0];
     }
 
     return null;

@@ -94,7 +94,10 @@ class _AudioVisualizerLayerViewState extends State<AudioVisualizerLayerView> {
   LayerAudioVisualizer? _visualizerFor(Float32List? energies) {
     _builtFrom = energies;
     if (energies == null) return null;
-    return widget.data.visualizerFor(energies);
+    return widget.data.visualizerFor(
+      energies,
+      loudestWithin: _cubit?.state.loudestWithin,
+    );
   }
 
   @override
@@ -144,7 +147,7 @@ class _AudioVisualizerLayerPainter extends CustomPainter {
     final editorTime = playTime?.value ?? Duration.zero;
     final outputTime = timelineMap?.editorToOutput(editorTime) ?? editorTime;
     AudioVisualizerPainter(
-      style: data.style,
+      style: data.style.painted,
       color: data.color,
       levels: visualizer?.levelsAt(outputTime) ?? Float32List(data.bandCount),
       barFill: data.effectiveBarFill,

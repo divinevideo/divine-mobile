@@ -3,6 +3,7 @@
 // ABOUTME: and real-time message streaming.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
@@ -13,10 +14,13 @@ import 'package:dm_repository/dm_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/reportable_sites.dart';
+import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 part 'conversation_event.dart';
 part 'conversation_state.dart';
@@ -25,6 +29,90 @@ part 'conversation_state.dart';
 /// every reactive slice through a single [emit.forEach] so the
 /// `restartable()` transformer keeps lifecycle handling identical to the
 /// previous single-stream shape.
+/// Holds back a tick that drops a message on its way out before the stored
+/// copy of it is in.
+///
+/// A sent message is stored and its queue row dropped in one transaction, but
+/// the two tables reach the bloc on separate streams. When the queue answers
+/// first, a tick would show the thread with neither, and the message would
+/// vanish for a frame or two. The held tick goes out once the messages stream
+/// moves, or after [grace] for a row that was dropped without being stored.
+class _StoredSendSettler
+    extends StreamTransformerBase<_ConversationTick, _ConversationTick> {
+  const _StoredSendSettler(this.grace);
+
+  final Duration grace;
+
+  @override
+  Stream<_ConversationTick> bind(Stream<_ConversationTick> ticks) {
+    StreamSubscription<_ConversationTick>? subscription;
+    Timer? graceTimer;
+    _ConversationTick? shown;
+    _ConversationTick? held;
+    late final StreamController<_ConversationTick> controller;
+
+    void show(_ConversationTick tick) {
+      graceTimer?.cancel();
+      graceTimer = null;
+      held = null;
+      shown = tick;
+      controller.add(tick);
+    }
+
+    void showHeld() {
+      if (held case final tick?) show(tick);
+    }
+
+    controller = StreamController<_ConversationTick>(
+      onListen: () {
+        subscription = ticks.listen(
+          (tick) {
+            final before = shown;
+            if (before != null &&
+                identical(tick.messages, before.messages) &&
+                _dropsUnstoredSend(before, tick)) {
+              held = tick;
+              graceTimer ??= Timer(grace, showHeld);
+              return;
+            }
+            show(tick);
+          },
+          onError: controller.addError,
+          onDone: () {
+            showHeld();
+            unawaited(controller.close());
+          },
+        );
+      },
+      onPause: () => subscription?.pause(),
+      onResume: () => subscription?.resume(),
+      onCancel: () {
+        graceTimer?.cancel();
+        return subscription?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  /// Whether [after] drops a row of [before] that was on its way out while
+  /// its message is not stored yet. A row the sender stopped, or that failed
+  /// or was refused, goes at once.
+  static bool _dropsUnstoredSend(
+    _ConversationTick before,
+    _ConversationTick after,
+  ) {
+    final kept = {for (final row in after.pendingOutgoing) row.id};
+    final stored = {for (final message in after.messages) message.id};
+    return before.pendingOutgoing.any(
+      (row) =>
+          !kept.contains(row.id) &&
+          !stored.contains(row.rumorId) &&
+          (row.recipientWrapStatus == OutgoingWrapStatus.pending ||
+              row.recipientWrapStatus == OutgoingWrapStatus.sent),
+    );
+  }
+}
+
 class _ConversationTick extends Equatable {
   const _ConversationTick(
     this.messages,
@@ -41,13 +129,21 @@ class _ConversationTick extends Equatable {
 }
 
 class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
+  /// How long the thread keeps a sent message on screen after its queue row
+  /// goes, waiting for the stored message to replace it.
+  static const Duration storedSendGrace = Duration(milliseconds: 400);
+
   ConversationBloc({
     required DmRepository dmRepository,
     required String conversationId,
     required VideoDmOutbox videoOutbox,
+    void Function()? onMessageSent,
+    void Function()? onGroupChatCreated,
   }) : _dmRepository = dmRepository,
        _conversationId = conversationId,
        _videoOutbox = videoOutbox,
+       _onMessageAccepted = onMessageSent,
+       _onGroupChatCreated = onGroupChatCreated,
        super(const ConversationState()) {
     on<ConversationStarted>(_onStarted, transformer: restartable());
     // Sends are optimistic and independent per rumor: `sequential()` made
@@ -107,11 +203,31 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       _onVideoSendRemoved,
       transformer: sequential(),
     );
+    on<ConversationClipSentAnyway>(
+      _onClipSentAnyway,
+      transformer: sequential(),
+    );
+    // A request still waiting on a slow inbox lookup or signer must not hold
+    // back later keystrokes. The handler emits nothing and the sender call
+    // cannot be cancelled, so the sender's own throttle bounds it.
+    on<ConversationComposerTyped>(_onComposerTyped, transformer: concurrent());
   }
 
   final DmRepository _dmRepository;
   final String _conversationId;
   final VideoDmOutbox _videoOutbox;
+
+  /// Called for each new message the outgoing queue accepts, also when that
+  /// happens after this bloc closed. Recovery retries do not call it.
+  final void Function()? _onMessageAccepted;
+
+  /// Called after [_onMessageAccepted] when the message started a new group
+  /// chat.
+  final void Function()? _onGroupChatCreated;
+
+  /// The thread this bloc shows, so what else is sent into it from the
+  /// screen lands in the same thread.
+  String get conversationId => _conversationId;
 
   Future<void> _onStarted(
     ConversationStarted event,
@@ -156,16 +272,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     // account's outbox rather than the database until their row is written.
     final ticks =
         Rx.combineLatest3<
-          List<DmMessage>,
-          List<OutgoingDm>,
-          List<OutgoingVideoDm>,
-          _ConversationTick
-        >(
-          _dmRepository.watchMessages(_conversationId),
-          _dmRepository.watchOutgoing(_conversationId),
-          _videoOutbox.watchConversation(_conversationId),
-          _ConversationTick.new,
-        );
+              List<DmMessage>,
+              List<OutgoingDm>,
+              List<OutgoingVideoDm>,
+              _ConversationTick
+            >(
+              _dmRepository.watchMessages(_conversationId),
+              _dmRepository.watchOutgoing(_conversationId),
+              _videoOutbox.watchConversation(_conversationId),
+              _ConversationTick.new,
+            )
+            .transform(const _StoredSendSettler(storedSendGrace));
 
     await emit.forEach(
       ticks,
@@ -229,8 +346,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     Emitter<ConversationState> emit,
   ) => _videoOutbox.sendVideo(
     conversationId: _conversationId,
-    recipientPubkey: event.recipientPubkey,
+    recipientPubkeys: event.recipientPubkeys,
     file: event.file,
+    createdAt: event.createdAt,
   );
 
   void _onClipsSendRequested(
@@ -238,8 +356,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     Emitter<ConversationState> emit,
   ) => _videoOutbox.sendClips(
     conversationId: _conversationId,
-    recipientPubkey: event.recipientPubkey,
+    recipientPubkeys: event.recipientPubkeys,
     clips: event.clips,
+    createdAt: event.createdAt,
   );
 
   void _onVideoSendRetried(
@@ -251,6 +370,11 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     ConversationVideoSendRemoved event,
     Emitter<ConversationState> emit,
   ) => _videoOutbox.remove(event.id);
+
+  void _onClipSentAnyway(
+    ConversationClipSentAnyway event,
+    Emitter<ConversationState> emit,
+  ) => _videoOutbox.sendAnyway(event.id);
 
   /// Whether two persisted-message lists carry the same messages in the same
   /// order. `DmMessage` is `Equatable`, so element comparison is by value.
@@ -408,6 +532,25 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     );
   }
 
+  Future<void> _onComposerTyped(
+    ConversationComposerTyped event,
+    Emitter<ConversationState> emit,
+  ) async {
+    if (event.recipientPubkeys.length != 1) return;
+    try {
+      await _dmRepository.sendTypingSignal(
+        peerPubkey: event.recipientPubkeys.single,
+        canContinue: () => !isClosed,
+      );
+    } on Object catch (error) {
+      // Eligibility and storage errors can include chat identifiers.
+      Log.warning(
+        'Typing signal request failed (${error.runtimeType})',
+        category: LogCategory.system,
+      );
+    }
+  }
+
   Future<void> _onMessageSent(
     ConversationMessageSent event,
     Emitter<ConversationState> emit,
@@ -417,8 +560,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     // before any signer round-trip, so the watch tick that carries the
     // optimistic lands within microseconds of dispatch — without any
     // bloc-side in-memory tracking. This handler is responsible only
-    // for transient `sendStatus` transitions and the partial-delivery
-    // SnackBar affordance state (`lastPartialSend`).
+    // for transient `sendStatus` transitions, the partial-delivery
+    // SnackBar affordance state (`lastPartialSend`), and reporting the
+    // accepted message (`_reportAccepted`).
     // Deliberately does NOT clear lastPartialSend: with the concurrent()
     // transformer, send B's `sending` emit can land between send A's
     // sentPartial and B's own — an eager clear here wiped A's rumor ids
@@ -442,6 +586,18 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       return;
     }
 
+    // Only a loaded, empty thread is a new group: before history is read,
+    // an existing group also looks empty.
+    // History can finish restoring while the send is being queued. A
+    // thread that looked empty at dispatch may have earlier messages.
+    final isNewGroupChat =
+        !event.historyMayBeIncomplete &&
+        event.recipientPubkeys.length > 1 &&
+        state.status == ConversationStatus.loaded &&
+        state.messages.isEmpty &&
+        state.pendingOutgoing.isEmpty &&
+        state.pendingVideoSends.isEmpty;
+
     try {
       // Partial-delivery: recipient got the message and DmRepository
       // persisted it locally, but the self-addressed gift wrap did not
@@ -458,6 +614,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           backgroundDelivery: true,
           recipientPubkey: event.recipientPubkeys.first,
           content: event.content,
+          additionalTags: event.additionalTags,
+          createdAt: event.createdAt,
         );
         if (!result.success) {
           if (result.blocked) {
@@ -469,6 +627,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             // Accepted into the durable queue: inbox lookup, encryption and
             // relay confirmation continue without holding the composer.
             // The outgoing-row stream owns subsequent delivery feedback.
+            _reportAccepted(isNewGroupChat: false);
             emit(state.copyWith(sendStatus: SendStatus.sent));
             return;
           }
@@ -489,6 +648,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           backgroundDelivery: true,
           recipientPubkeys: event.recipientPubkeys,
           content: event.content,
+          additionalTags: event.additionalTags,
+          createdAt: event.createdAt,
         );
         if (!results.any((r) => r.success)) {
           if (results.isNotEmpty && results.every((r) => r.blocked)) {
@@ -510,6 +671,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             (r) => !r.success && !r.blocked && !r.retryablePending,
           );
           if (!anyHard && results.any((r) => r.retryablePending)) {
+            _reportAccepted(isNewGroupChat: isNewGroupChat);
             emit(state.copyWith(sendStatus: SendStatus.sent));
             return;
           }
@@ -525,6 +687,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           }
         }
       }
+      _reportAccepted(isNewGroupChat: isNewGroupChat);
       if (partialRumorIds.isNotEmpty) {
         // Union with any outstanding partial: two concurrent sends that
         // both end sentPartial must accumulate their queue handles — the
@@ -562,6 +725,30 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     // independently, and the failed bubble is tappable (resend/delete) — so
     // there is no failed toast; a partial self-wrap recovery is offered via
     // `lastPartialSend`.
+  }
+
+  /// Reports a message the outgoing queue accepted.
+  ///
+  /// Not state for the view to listen to: the send can be accepted after the
+  /// route, and this bloc with it, is gone.
+  void _reportAccepted({required bool isNewGroupChat}) {
+    _runReport(_onMessageAccepted, 'report a sent message');
+    // A restore that began during the send may still bring in the messages
+    // of an existing group.
+    if (isNewGroupChat &&
+        !DmRestoreStatusState.of(_dmRepository).mayBeIncomplete) {
+      _runReport(_onGroupChatCreated, 'report a new group chat');
+    }
+  }
+
+  void _runReport(void Function()? report, String description) {
+    if (report == null) return;
+    runDetached(
+      Future<void>.sync(report),
+      description,
+      logName: 'ConversationBloc',
+      category: LogCategory.system,
+    );
   }
 
   /// Re-read the durable queue rows and emit them straight into

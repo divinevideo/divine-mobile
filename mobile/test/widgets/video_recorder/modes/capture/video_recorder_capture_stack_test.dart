@@ -21,6 +21,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_actions.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_top_bar.dart';
+import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_filter_strip.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_record_button.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -56,6 +57,8 @@ void main() {
       VideoRecorderMode recorderMode = VideoRecorderMode.capture,
       List<String> stopMotionFrames = const [],
       bool showsEveryRailControl = false,
+      bool showFilters = false,
+      TextDirection direction = TextDirection.ltr,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
@@ -64,6 +67,7 @@ void main() {
           canRecord: true,
           recorderMode: recorderMode,
           stopMotionFrames: stopMotionFrames,
+          showFilters: showFilters,
           isActionRailExpanded: showsEveryRailControl,
           isVideoStabilizationSupported: showsEveryRailControl,
           availableVideoStabilizationModes: const [
@@ -91,7 +95,10 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: VideoRecorderCaptureStack(fromEditor: fromEditor),
+              body: Directionality(
+                textDirection: direction,
+                child: VideoRecorderCaptureStack(fromEditor: fromEditor),
+              ),
             ),
           ),
         ),
@@ -325,6 +332,140 @@ void main() {
               .maxScrollExtent,
           greaterThan(0),
           reason: 'the controls that do not fit scroll into view',
+        );
+      });
+    });
+
+    group('filters', () {
+      testWidgets('runs the filter strip through the record button, edge to '
+          'edge', (tester) async {
+        tester.view.physicalSize = const Size(400, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(buildWidget(showFilters: true));
+        await tester.pumpAndSettle();
+
+        final strip = tester.getRect(
+          find.descendant(
+            of: find.byType(VideoRecorderFilterStrip),
+            matching: find.byType(ListView),
+          ),
+        );
+        final recordButton = tester.getRect(find.byType(RecordButton));
+
+        expect(strip.center, recordButton.center);
+        expect(strip.left, 0);
+        expect(strip.right, 400);
+        expect(
+          tester.getCenter(find.byType(VideoRecorderFilterButtonPreview)),
+          recordButton.center,
+        );
+      });
+
+      testWidgets('keeps the options button tappable on a short RTL screen', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(375, 456);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final clips = [
+          DivineVideoClip(
+            id: 'clip1',
+            video: EditorVideo.file('/test/clip1.mp4'),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+        ];
+        await tester.pumpWidget(
+          buildWidget(
+            clips: clips,
+            showFilters: true,
+            direction: TextDirection.rtl,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final options = find.bySemanticsIdentifier(
+          SemanticIds.cameraRailOptionsButton,
+        );
+        expect(options, findsOneWidget);
+        await tester.tapAt(tester.getCenter(options));
+        await tester.pump();
+        verify(() => recorderBloc.add(const VideoRecorderActionRailToggled()))
+            .called(1);
+      });
+
+      testWidgets('moves the delete button above the filter strip', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(400, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final clips = [
+          DivineVideoClip(
+            id: 'clip1',
+            video: EditorVideo.file('/test/clip1.mp4'),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+        ];
+        await tester.pumpWidget(buildWidget(clips: clips, showFilters: true));
+        await tester.pumpAndSettle();
+
+        final deleteButton = tester.getRect(
+          find.bySemanticsIdentifier(SemanticIds.cameraDeleteClipButton),
+        );
+        final strip = tester.getRect(
+          find.descendant(
+            of: find.byType(VideoRecorderFilterStrip),
+            matching: find.byType(ListView),
+          ),
+        );
+
+        expect(deleteButton.bottom, lessThanOrEqualTo(strip.top));
+        expect(deleteButton.left, 20);
+      });
+
+      testWidgets('leaves the rail its full height', (tester) async {
+        tester.view.physicalSize = const Size(375, 555);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        Rect rail() => tester.getRect(find.byType(VideoRecorderCaptureActions));
+
+        await tester.pumpWidget(buildWidget(showsEveryRailControl: true));
+        await tester.pumpAndSettle();
+        final withoutFilters = rail();
+        // The unfolded rail reaches down beside where the strip sits.
+        expect(
+          withoutFilters.bottom,
+          greaterThan(555 - (24 + 96 + 12) - VideoRecorderFilterStrip.extent),
+        );
+        await tester.pumpWidget(
+          buildWidget(showsEveryRailControl: true, showFilters: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(rail(), withoutFilters);
+      });
+
+      testWidgets('shows no strip while the filters are off', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(VideoRecorderFilterStrip),
+            matching: find.byType(ListView),
+          ),
+          findsNothing,
         );
       });
     });

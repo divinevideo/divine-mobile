@@ -29,7 +29,7 @@ The media cache trims to its byte budget at startup, every 25 downloads, and
 as soon as it crosses the budget, at most once a minute. It also trims at once
 when automatic sizing lowers that budget (`MediaCacheBudgetService`).
 
-Settings → Storage counts both and "Clear cache" empties both
+Settings → Storage counts both and "Free up space" empties both
 (`StorageManagementService`, categories `video` and `player`).
 
 ## Which cache serves a feed video
@@ -83,14 +83,14 @@ file is at most 16 MB the loader downloads it once into a temporary
 larger file, or one with no length, is fetched range by range instead. The
 loader sends the clip's request headers itself, so a viewer-authenticated clip
 is written there too. The file is deleted when the player moves to other clips,
-stops or is disposed, so no player reads it again; but nothing removes one left
-behind by an app that was killed.
+stops or is disposed, so no player reads it again. One left behind by an app
+that was killed is deleted when the next run starts.
 
 A build before #8029 replaced `URLCache.shared` with a 500 MB cache whose
 disk-path component was `divine_video_cache`, even though the player never
 read it. On upgraded installs, Settings → Storage makes a best-effort check
 for that component directly under the application cache directory and counts
-it; "Clear cache" empties it. Foundation chooses the final on-disk placement,
+it; "Free up space" empties it. Foundation chooses the final on-disk placement,
 so this does not claim to find every legacy Apple cache without device
 verification.
 
@@ -154,7 +154,7 @@ this run did not measure. It also saves a second download on that path: the
 looping-audio decode of a remote, anonymous clip waits until the player has
 buffered the whole clip and then reads it from the player cache. The player
 cache is a bounded budget (at most 500 MB, smaller on a filling disk) that
-Settings → Storage now counts and "Clear cache" reclaims, so it is kept rather
+Settings → Storage now counts and "Free up space" reclaims, so it is kept rather
 than removed. Two things would
 reopen the question: a cellular measurement showing the miss path is as rare
 there as on Wi-Fi, or a prefetcher that also fetches the active index on

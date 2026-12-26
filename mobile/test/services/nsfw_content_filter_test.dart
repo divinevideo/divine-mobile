@@ -6,6 +6,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -76,20 +77,30 @@ void main() {
 
     Future<void> seedModerationLabels(List<List<String>> tags) async {
       when(
-        () => mockNostrClient.queryEventsDetailed(
+        () => mockNostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).thenAnswer(
-        (_) async => (
+        (_) async => QueryResult(
           events: <Event>[
             _FakeLabelEvent(
               pubkey: moderationLabelService.divineModerationPubkeyHex,
               tags: tags,
             ),
           ],
-          timedOut: false,
-          noRelays: false,
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          sentTo: const ['wss://relay.example'],
+          confirmedExhaustive: true,
+          relays: const [
+            QueryRelaySummary(
+              url: 'wss://relay.example',
+              oldestCreatedAt: 0,
+              capped: false,
+            ),
+          ],
         ),
       );
 
@@ -106,6 +117,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: prefs,
         currentPubkeyHex: () => _testPubkey,
       );
@@ -121,6 +133,9 @@ void main() {
           any(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => StreamController<Event>.broadcast().stream);
       moderationLabelService = ModerationLabelService(
@@ -355,7 +370,9 @@ void main() {
         );
         // 'flashing-lights' is recognized and defaults to warn, which does
         // not hide.
-        final video = _createVideo(contentWarningLabels: ['flashing-lights']);
+        final video = _createVideo(
+          contentWarningLabels: ['flashing images', 'flashing-lights'],
+        );
 
         expect(filter(video), isFalse);
       });
@@ -620,16 +637,12 @@ void main() {
       });
 
       test(
-        'does not hide on self-labels branch when moderationLabels is empty',
+        'still hides an unknown creator label without server moderation labels',
         () {
           final filter = createNsfwFilter(
             contentFilterService,
             moderationLabelService: moderationLabelService,
           );
-          // Self-labels branch: unknown self-label triggers nudity fallback
-          // inside _getContentLabels, which maps to hide. This test locks in
-          // that pre-existing behavior to guarantee the B2 change didn't touch
-          // the self-labels branch.
           final video = _createVideo(
             contentWarningLabels: const ['some-unknown-self-label'],
           );
@@ -640,6 +653,13 @@ void main() {
     });
 
     group('createNsfwReviewLabels', () {
+      test('keeps the nudity fallback on a hidden review item', () {
+        final resolver = createNsfwReviewLabels(contentFilterService);
+        final video = _createVideo(contentWarningLabels: ['flashing images']);
+
+        expect(resolver(video), equals(['flashing images', 'nudity']));
+      });
+
       test('blurs what the preferences would hide or warn about, and leaves '
           'what they show', () async {
         await contentFilterService.setPreference(
@@ -704,6 +724,110 @@ void main() {
         final labels = resolver(_createVideo(sha256: 'trusted-warning-hash'));
 
         expect(labels, equals(['flashing-lights']));
+      });
+    });
+  });
+
+  group('per-video content preference resolvers', () {
+    late AgeVerificationService ageService;
+    late ContentFilterService contentFilterService;
+    var protectedMinor = false;
+
+    setUp(() async {
+      protectedMinor = false;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
+        preferences: prefs,
+        currentPubkeyHex: () => _testPubkey,
+        isProtectedMinor: () => protectedMinor,
+      );
+      contentFilterService = ContentFilterService(
+        ageVerificationService: ageService,
+      );
+      addTearDown(contentFilterService.dispose);
+      await contentFilterService.initialize();
+    });
+
+    group('createContentFilterDecision', () {
+      test('names the age gate for an unverified viewer', () {
+        final decide = createContentFilterDecision(contentFilterService);
+
+        expect(
+          decide(_createVideo(contentWarningLabels: ['nudity'])).hideReason,
+          ContentFilterHideReason.ageVerificationRequired,
+        );
+        expect(decide(_createVideo()).hideReason, ContentFilterHideReason.none);
+      });
+
+      test('treats the viewer as the owner when their key matches', () {
+        protectedMinor = true;
+        final decide = createContentFilterDecision(
+          contentFilterService,
+          viewerPubkey: () => _testPubkey,
+        );
+
+        expect(
+          decide(_createVideo(contentWarningLabels: ['profanity'])).hideReason,
+          ContentFilterHideReason.protectedMinor,
+        );
+      });
+
+      test('names a server moderation label Divine always filters', () async {
+        await ageService.setAdultContentVerified(true);
+        final decide = createContentFilterDecision(contentFilterService);
+
+        expect(
+          decide(_createVideo(moderationLabels: ['graphic-media'])).hideReason,
+          ContentFilterHideReason.alwaysFiltered,
+        );
+      });
+    });
+
+    group('createContentPreferenceApplier', () {
+      test('drops a video the preferences hide', () {
+        final apply = createContentPreferenceApplier(contentFilterService);
+
+        expect(apply(_createVideo(contentWarningLabels: ['nudity'])), isNull);
+        expect(apply(_createVideo(moderationLabels: ['porn'])), isNull);
+      });
+
+      test('keeps a warned video with its warning labels', () async {
+        await ageService.setAdultContentVerified(true);
+        await contentFilterService.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        final apply = createContentPreferenceApplier(contentFilterService);
+
+        expect(
+          apply(_createVideo(contentWarningLabels: ['nudity']))?.warnLabels,
+          ['nudity'],
+        );
+      });
+
+      test('clears warning labels the preferences no longer apply', () async {
+        final apply = createContentPreferenceApplier(contentFilterService);
+        final unlabeled = _createVideo();
+
+        expect(apply(unlabeled), same(unlabeled));
+        expect(
+          apply(unlabeled.copyWith(warnLabels: ['nudity']))?.warnLabels,
+          isEmpty,
+        );
+      });
+
+      test('treats the viewer as the owner when their key matches', () {
+        final apply = createContentPreferenceApplier(
+          contentFilterService,
+          viewerPubkey: () => _testPubkey,
+        );
+
+        expect(
+          apply(_createVideo(contentWarningLabels: ['profanity']))?.warnLabels,
+          ['profanity'],
+        );
       });
     });
   });

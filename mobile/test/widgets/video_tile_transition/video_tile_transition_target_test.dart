@@ -7,8 +7,9 @@ import 'package:openvine/widgets/video_tile_transition/video_tile_transition_tar
 
 const _pageSize = Size(400, 500);
 
-/// Where the page letterboxes a square video.
-const _squareBand = Rect.fromLTWH(0, 50, 400, 400);
+/// Where the page letterboxes a square video: a quarter of the way up from
+/// center, at `feedLetterboxAlignment`.
+const _squareBand = Rect.fromLTWH(0, 37.5, 400, 400);
 
 const _black = Color(0xFF000000);
 const _red = Color(0xFFFF0000);
@@ -199,14 +200,14 @@ void main() {
         );
       });
 
-      testWidgets('letterboxes a square video in the middle of the page', (
+      testWidgets('letterboxes a square video above the middle of the page', (
         tester,
       ) async {
         final page = await pumpPage(tester, aspectRatio: 1);
 
         expect(
           mediaRect('video1', page),
-          equals(const Rect.fromLTWH(0, 50, 400, 400)),
+          equals(_squareBand),
         );
       });
 
@@ -298,7 +299,7 @@ void main() {
           targets.landingOf('video1', page)!.media,
           equals(
             RRect.fromRectAndRadius(
-              const Rect.fromLTWH(0, 50, 400, 400),
+              _squareBand,
               Radius.zero,
             ),
           ),
@@ -376,7 +377,7 @@ void main() {
 
         expect(
           mediaRect('video1', page),
-          equals(const Rect.fromLTWH(0, 50, 400, 400)),
+          equals(_squareBand),
         );
       });
     });

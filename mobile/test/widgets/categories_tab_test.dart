@@ -131,14 +131,10 @@ void main() {
         ],
       );
 
-      Future<void> pumpWide(
-        WidgetTester tester, {
-        required bool largeScreenLayout,
-      }) async {
+      Future<void> pumpWide(WidgetTester tester) async {
         setTestWindowSize(tester, 1000);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             home: Scaffold(
               body: CategoriesDiscoveryView(
                 state: loaded,
@@ -153,7 +149,7 @@ void main() {
       testWidgets('lays the tiles side by side with the large-screen layouts', (
         tester,
       ) async {
-        await pumpWide(tester, largeScreenLayout: true);
+        await pumpWide(tester);
 
         // 1000 pt less the side padding crosses two breakpoints: one row of
         // three tiles.
@@ -163,18 +159,6 @@ void main() {
         expect([style.dy, technology.dy], everyElement(equals(animals.dy)));
         expect(style.dx, greaterThan(animals.dx));
         expect(technology.dx, greaterThan(style.dx));
-      });
-
-      testWidgets('keeps one full-width tile per row with the flag off', (
-        tester,
-      ) async {
-        await pumpWide(tester, largeScreenLayout: false);
-
-        expect(find.byType(GridView), findsNothing);
-        final animals = tester.getTopLeft(find.text('Animals'));
-        final style = tester.getTopLeft(find.text('Style'));
-        expect(style.dx, equals(animals.dx));
-        expect(style.dy, greaterThan(animals.dy));
       });
     });
 

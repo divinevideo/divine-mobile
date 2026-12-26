@@ -97,6 +97,9 @@ void main() {
       when(
         () => mockAuthService.currentPublicKeyHex,
       ).thenReturn('viewer-pubkey');
+      when(
+        () => mockAuthService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
     });
 
     test(
@@ -520,6 +523,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer((invocation) {
           skipCacheRequests.add(invocation.namedArguments[#skipCache] as bool?);
@@ -594,6 +600,9 @@ void main() {
           skipCache: any(named: 'skipCache'),
           preferredLanguages: any(named: 'preferredLanguages'),
           viewerCountry: any(named: 'viewerCountry'),
+          readFirstPageRestInBackground: any(
+            named: 'readFirstPageRestInBackground',
+          ),
         ),
       ).thenAnswer((invocation) {
         requestedCursors.add(invocation.namedArguments[#cursor] as String?);
@@ -675,6 +684,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer((invocation) {
           requestedCursors.add(invocation.namedArguments[#cursor] as String?);
@@ -750,6 +762,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer((invocation) {
           requestedCursors.add(invocation.namedArguments[#cursor] as String?);
@@ -840,6 +855,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer(
           (_) => Future.value(
@@ -972,6 +990,9 @@ void main() {
           skipCache: any(named: 'skipCache'),
           preferredLanguages: any(named: 'preferredLanguages'),
           viewerCountry: any(named: 'viewerCountry'),
+          readFirstPageRestInBackground: any(
+            named: 'readFirstPageRestInBackground',
+          ),
         ),
       ).thenAnswer((invocation) {
         final cursor = invocation.namedArguments[#cursor] as String?;
@@ -1053,6 +1074,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer((invocation) {
           final cursor = invocation.namedArguments[#cursor] as String?;
@@ -1157,6 +1181,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer((invocation) {
           requestedCursors.add(invocation.namedArguments[#cursor] as String?);
@@ -1251,6 +1278,9 @@ void main() {
             skipCache: any(named: 'skipCache'),
             preferredLanguages: any(named: 'preferredLanguages'),
             viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
           ),
         ).thenAnswer((_) {
           recommendationsCallCount += 1;

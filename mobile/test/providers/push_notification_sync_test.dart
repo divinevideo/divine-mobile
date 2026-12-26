@@ -16,6 +16,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/models/notification_preferences.dart';
+import 'package:openvine/models/protected_minor_status.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
 import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/protected_minor_repository.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -59,9 +61,15 @@ class _MockNotificationService extends Mock implements NotificationService {}
 class _MockNotificationRefreshCoordinator extends Mock
     implements NotificationRefreshCoordinator {}
 
+class _MockProtectedMinorRepository extends Mock
+    implements ProtectedMinorRepository {}
+
 class _FakeEvent extends Fake implements Event {
   @override
   String get id => 'fake-event-id';
+
+  @override
+  int get createdAt => 1796688000;
 }
 
 class _MockEvent extends Mock implements Event {}
@@ -366,6 +374,9 @@ void main() {
         authServiceProvider.overrideWithValue(authService),
         pushNotificationServiceProvider.overrideWithValue(pushService),
         notificationPreferencesStoreProvider.overrideWithValue(preferenceStore),
+        // These tests pin the dirty outbox and its retries. The push-ticket
+        // read-back and union are covered by the preferences service tests.
+        dmTicketRegistrationProvider.overrideWithValue(null),
         nostrSessionProvider.overrideWith(
           () =>
               nostrSession ??
@@ -787,6 +798,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -868,6 +880,7 @@ void main() {
           notificationPreferencesStoreProvider.overrideWithValue(
             preferenceStore,
           ),
+          dmTicketRegistrationProvider.overrideWithValue(null),
           notificationServiceProvider.overrideWithValue(
             _MockNotificationService(),
           ),
@@ -2180,6 +2193,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2274,6 +2288,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2379,6 +2394,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2531,6 +2547,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2617,6 +2634,7 @@ void main() {
         when(
           () => registrationEvent.id,
         ).thenReturn('in-flight-registration-event-id');
+        when(() => registrationEvent.createdAt).thenReturn(1796688000);
         when(
           () => deregistrationEvent.id,
         ).thenReturn('in-flight-deregistration-event-id');
@@ -2667,6 +2685,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2768,6 +2787,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2815,6 +2835,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2862,6 +2883,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
               final readiness = ref.watch(nostrSessionProvider);
@@ -2930,6 +2952,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -2980,6 +3003,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
               final readiness = ref.watch(nostrSessionProvider);
@@ -3041,6 +3065,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -3099,6 +3124,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -3163,6 +3189,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -3217,6 +3244,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
               final readiness = ref.watch(nostrSessionProvider);
@@ -3405,6 +3433,170 @@ void main() {
         );
       },
     );
+
+    group('protected minor delivery', () {
+      late _MockProtectedMinorRepository minorRepository;
+      late _TestNostrSession nostrSession;
+      late List<(String?, String)> published;
+
+      setUp(() {
+        minorRepository = _MockProtectedMinorRepository();
+        when(minorRepository.fetchCurrentStatus)
+            .thenAnswer((_) async => ProtectedMinorStatus.unknown());
+        nostrSession = _TestNostrSession(
+          const NostrSessionReadiness.signedOut(),
+        );
+        published = [];
+        when(() => pushService.updatePreferences(any())).thenAnswer((
+          invocation,
+        ) async {
+          final prefs =
+              invocation.positionalArguments.single as NotificationPreferences;
+          published.add((
+            authService.currentIdentity?.pubkey,
+            prefs.deliveryMode,
+          ));
+          return true;
+        });
+      });
+
+      ProviderContainer mountBridge() {
+        final container = buildContainer(
+          nostrSession: nostrSession,
+          extraOverrides: [
+            protectedMinorRepositoryProvider.overrideWithValue(
+              minorRepository,
+            ),
+          ],
+        );
+        container.listen(
+          notificationPreferencesDirtySyncBridgeProvider,
+          (_, _) {},
+        );
+        return container;
+      }
+
+      // Every account change passes through a signed-out session, and the
+      // session is ready only after the sign-in is announced.
+      Future<void> signIn(String pubkey) async {
+        when(() => authService.currentIdentity).thenReturn(null);
+        when(() => authService.currentPublicKeyHex).thenReturn(null);
+        nostrSession.setReadiness(const NostrSessionReadiness.signedOut());
+        authStateController.add(AuthState.checking);
+        await pumpEventQueue();
+
+        when(() => authService.currentIdentity).thenReturn(_identity(pubkey));
+        when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+        authStateController.add(AuthState.authenticated);
+        await pumpEventQueue();
+        await emitReady(nostrSession, pubkey);
+        await pumpEventQueue();
+      }
+
+      Future<void> remember(String pubkey) =>
+          sharedPreferences.setBool('protected_minor_sticky_$pubkey', true);
+
+      test('sends summarized when the status arrives after the sign-in '
+          'publish', () async {
+        final answer = Completer<ProtectedMinorStatus>();
+        when(minorRepository.fetchCurrentStatus)
+            .thenAnswer((_) => answer.future);
+        mountBridge();
+        await signIn(pubkeyA);
+        expect(published, [(pubkeyA, 'instant')]);
+
+        answer.complete(ProtectedMinorStatus.protected());
+        await pumpEventQueue();
+
+        expect(published, [(pubkeyA, 'instant'), (pubkeyA, 'summarized')]);
+      });
+
+      test(
+        'a status that arrives before the session is ready waits for it',
+        () async {
+          when(minorRepository.fetchCurrentStatus)
+              .thenAnswer((_) async => ProtectedMinorStatus.protected());
+          mountBridge();
+          when(() => authService.currentIdentity)
+              .thenReturn(_identity(pubkeyA));
+          when(() => authService.currentPublicKeyHex).thenReturn(pubkeyA);
+          nostrSession.setReadiness(
+            const NostrSessionReadiness.identityKnown(pubkey: pubkeyA),
+          );
+          authStateController.add(AuthState.authenticated);
+          await pumpEventQueue();
+          expect(published, isEmpty);
+          expect(preferenceStore.dirtyPreferencesByPubkey, isEmpty);
+
+          await emitReady(nostrSession, pubkeyA);
+          await pumpEventQueue();
+
+          expect(published, [(pubkeyA, 'summarized')]);
+        },
+      );
+
+      test('sends the own choice again when the mark is removed', () async {
+        await remember(pubkeyA);
+        final container = mountBridge();
+        await signIn(pubkeyA);
+        expect(published, [(pubkeyA, 'summarized')]);
+
+        when(minorRepository.fetchCurrentStatus)
+            .thenAnswer((_) async => ProtectedMinorStatus.notProtected());
+        container
+            .read(protectedMinorRecheckProvider.notifier)
+            .requireFreshAnswer();
+        await pumpEventQueue();
+
+        expect(published, [(pubkeyA, 'summarized'), (pubkeyA, 'instant')]);
+      });
+
+      test('a failed status check sends the own choice once', () async {
+        final container = mountBridge();
+        await signIn(pubkeyA);
+        container
+            .read(protectedMinorRecheckProvider.notifier)
+            .requireFreshAnswer();
+        await pumpEventQueue();
+
+        expect(published, [(pubkeyA, 'instant')]);
+      });
+
+      test('each account keeps its own mode across switches', () async {
+        await remember(pubkeyA);
+        mountBridge();
+        await signIn(pubkeyA);
+        await signIn(pubkeyB);
+        await signIn(pubkeyA);
+
+        expect(published, [(pubkeyA, 'summarized'), (pubkeyB, 'instant')]);
+      });
+
+      test('a retry left over from a protected account does not decide the '
+          "next account's mode", () async {
+        await remember(pubkeyA);
+        final accepted = Completer<bool>();
+        when(() => pushService.updatePreferences(any())).thenAnswer((
+          invocation,
+        ) {
+          final prefs =
+              invocation.positionalArguments.single as NotificationPreferences;
+          final pubkey = authService.currentIdentity?.pubkey;
+          published.add((pubkey, prefs.deliveryMode));
+          return published.length == 1 ? accepted.future : Future.value(true);
+        });
+        mountBridge();
+        await signIn(pubkeyA);
+        await signIn(pubkeyB);
+        accepted.complete(false);
+        await pumpEventQueue();
+        expect(published, [(pubkeyA, 'summarized'), (pubkeyB, 'instant')]);
+
+        await signIn(pubkeyA);
+        expect(published.last, (pubkeyA, 'summarized'));
+        expect(published, hasLength(3));
+      });
+    });
 
     test('survives rapid account switch (A → B) without unhandled error', () {
       // This is the exact E2E scenario: register A, sign out, register B.

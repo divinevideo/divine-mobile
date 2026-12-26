@@ -69,7 +69,13 @@ void main() {
 
       when(() => nostrClient.connectedRelayCount).thenReturn(2);
       when(() => nostrClient.configuredRelayCount).thenReturn(2);
-      when(() => outgoingDao.enqueue(any())).thenAnswer((_) async {});
+      OutgoingDm? enqueuedRow;
+      when(() => outgoingDao.enqueue(any())).thenAnswer((invocation) async {
+        enqueuedRow = invocation.positionalArguments.first as OutgoingDm;
+      });
+      when(
+        () => outgoingDao.getById(any()),
+      ).thenAnswer((_) async => enqueuedRow);
       // Setting credentials starts post-auth maintenance, which reads the
       // queue to drop self-addressed rows (#8363). Left unstubbed, that read
       // throws inside the pass and is swallowed there.
@@ -84,6 +90,8 @@ void main() {
       // the test asserts on the guard's decision, not on delivery.
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -91,6 +99,7 @@ void main() {
           awaitRecipientOk: any(named: 'awaitRecipientOk'),
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((_) async => const NIP17SendResult.failure('stubbed'));
       when(
@@ -172,6 +181,8 @@ void main() {
 
       verifyNever(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -179,6 +190,7 @@ void main() {
           awaitRecipientOk: any(named: 'awaitRecipientOk'),
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       );
     });
@@ -217,9 +229,7 @@ void main() {
       verifyNever(() => outgoingDao.enqueue(any()));
     });
 
-    test('an oversized self-send reports the self-send refusal', () async {
-      // Ordering matters: a note-to-self can never be delivered whatever its
-      // size, so the more fundamental reason is the useful one to surface.
+    test('refuses an oversized note to self as too long', () async {
       final repository = buildRepository();
 
       final result = await repository.sendMessage(
@@ -228,8 +238,7 @@ void main() {
       );
 
       expect(result.success, isFalse);
-      expect(result.tooLong, isFalse);
-      expect(result.error, contains('its own sender'));
+      expect(result.tooLong, isTrue);
     });
 
     test('admits an ordinary body', () async {
@@ -251,6 +260,8 @@ void main() {
       // Reaching the wrap build is the proof the guard admitted it.
       verify(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -258,6 +269,7 @@ void main() {
           awaitRecipientOk: any(named: 'awaitRecipientOk'),
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).called(1);
     });

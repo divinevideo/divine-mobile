@@ -15,6 +15,7 @@ import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/blocs/gallery_clip_import/gallery_clip_import_cubit.dart';
+import 'package:openvine/blocs/imported_clip_check/imported_clip_check_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/draft_clip_conversions_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
@@ -41,9 +43,12 @@ import 'package:openvine/services/video_editor/video_editor_clip_library_save_se
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
 import 'package:openvine/widgets/library/library.dart';
 import 'package:openvine/widgets/library/library_reaction_progress_host.dart';
+import 'package:openvine/widgets/library/series_tab.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Whether the library is stacked above an active creation screen.
@@ -57,7 +62,7 @@ bool _coversCreationSession(BuildContext context) {
 
 /// Which tabs the library shows.
 enum LibraryTabsMode {
-  /// Drafts, Clips, From others and Sounds — the standalone library.
+  /// Drafts, Series, Clips, From others and Sounds — the standalone library.
   allTabs,
 
   /// Drafts, Clips and From others. Opened from the recorder, where a saved
@@ -65,34 +70,42 @@ enum LibraryTabsMode {
   withoutSounds,
 }
 
-/// A tab the library can show, in bar order. [LibraryScreen.initialTabIndex]
-/// indexes this order.
+/// Stable indices for [LibraryScreen.initialTabIndex]. The displayed order
+/// is independent, so existing links keep opening the same tab.
 enum _LibraryTab {
   drafts,
   clips,
   fromOthers,
-  sounds;
+  sounds,
+  series;
 
   /// Whose clips the grid shows on this tab, or `null` for a tab without
   /// the clip grid.
   ClipOwnershipScope? get clipScope => switch (this) {
     _LibraryTab.clips => ClipOwnershipScope.own,
     _LibraryTab.fromOthers => ClipOwnershipScope.fromOthers,
-    _LibraryTab.drafts || _LibraryTab.sounds => null,
+    _LibraryTab.drafts || _LibraryTab.sounds || _LibraryTab.series => null,
   };
 }
 
 /// Tabs the library shows, in bar order.
 ///
 /// Selection mode renders inside a sheet that only adds clips, so it keeps
-/// just the two clip tabs; the other modes differ only in the Sounds tab.
+/// just the two clip tabs. Series and Sounds belong to the standalone screen.
 List<_LibraryTab> _libraryTabs({
   required bool selectionMode,
   required LibraryTabsMode tabsMode,
+  required bool showSeries,
 }) {
   if (selectionMode) return const [_LibraryTab.clips, _LibraryTab.fromOthers];
   return switch (tabsMode) {
-    LibraryTabsMode.allTabs => _LibraryTab.values,
+    LibraryTabsMode.allTabs => [
+      _LibraryTab.drafts,
+      if (showSeries) _LibraryTab.series,
+      _LibraryTab.clips,
+      _LibraryTab.fromOthers,
+      _LibraryTab.sounds,
+    ],
     LibraryTabsMode.withoutSounds => const [
       _LibraryTab.drafts,
       _LibraryTab.clips,
@@ -240,10 +253,19 @@ class LibraryScreen extends ConsumerWidget {
 
     final clipLibraryService = ref.watch(clipLibraryServiceProvider);
     final draftStorageService = ref.watch(draftStorageServiceProvider);
-    final tabs = _libraryTabs(selectionMode: selectionMode, tabsMode: tabsMode);
+    final showSeries =
+        !selectionMode &&
+        tabsMode == LibraryTabsMode.allTabs &&
+        ref.watch(canPostIntoSeriesProvider);
+    final tabs = _libraryTabs(
+      selectionMode: selectionMode,
+      tabsMode: tabsMode,
+      showSeries: showSeries,
+    );
     final initialTab = tabs[_initialTabPosition(tabs, initialTabIndex)];
 
     final view = _LibraryView(
+      showSeries: showSeries,
       initialTabIndex: initialTabIndex,
       selectionMode: selectionMode,
       tabsMode: tabsMode,
@@ -300,7 +322,7 @@ class LibraryScreen extends ConsumerWidget {
         ),
         BlocProvider<DraftClipConversionCubit>(
           key: ValueKey((draftStorageService, clipLibraryService)),
-          create: (_) {
+          create: (context) {
             // Read now: the render outlives this screen when the user leaves
             // mid-conversion, and `ref` is unusable once it unmounts.
             final renderParameters = DraftRenderParametersService(
@@ -318,6 +340,13 @@ class LibraryScreen extends ConsumerWidget {
                     renderParameters: renderParameters,
                     renderId: '${draft.id}_clip_library_convert',
                     bakeCapturedChromaKey: bakeCapturedChromaKey,
+                    chooseMissingStickers: (missing) async {
+                      if (!context.mounted ||
+                          ModalRoute.isCurrentOf(context) == false) {
+                        return null;
+                      }
+                      return showAnimatedStickersMissingSheet(context, missing);
+                    },
                   ),
               saveClip: clipLibraryService.saveClip,
               discardClip:
@@ -328,6 +357,7 @@ class LibraryScreen extends ConsumerWidget {
         if (_offersGalleryImport(selectionMode: selectionMode))
           const GalleryClipImportProvider(),
         const ClipGallerySaveProvider(),
+        const ImportedClipCheckProvider(),
       ],
       child: switch (cropGuideAspectRatio) {
         final aspectRatio? => ClipCropGuide(
@@ -351,6 +381,7 @@ bool _offersGalleryImport({required bool selectionMode}) =>
 
 class _LibraryView extends ConsumerStatefulWidget {
   const _LibraryView({
+    required this.showSeries,
     required this.initialTabIndex,
     required this.selectionMode,
     required this.tabsMode,
@@ -361,6 +392,7 @@ class _LibraryView extends ConsumerStatefulWidget {
   final int initialTabIndex;
   final bool selectionMode;
   final LibraryTabsMode tabsMode;
+  final bool showSeries;
 
   final List<DivineVideoClip> editorClips;
   final ScrollController? scrollController;
@@ -384,6 +416,7 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
 
   /// Tabs of the current mode, in bar order. See [_libraryTabs].
   List<_LibraryTab> get _tabs => _libraryTabs(
+    showSeries: widget.showSeries,
     selectionMode: widget.selectionMode,
     tabsMode: widget.tabsMode,
   );
@@ -432,9 +465,16 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
   @override
   void didUpdateWidget(_LibraryView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // selectionMode and tabsMode decide the tab count, so a flip needs a
-    // matching controller before build renders the TabBar against it.
-    if (syncTabController()) _activeTabIndex = tabController.index;
+    // Inserting or hiding Series must not change which clip grid is open.
+    final previous = _libraryTabs(
+      selectionMode: oldWidget.selectionMode,
+      tabsMode: oldWidget.tabsMode,
+      showSeries: oldWidget.showSeries,
+    )[_activeTabIndex];
+    final next = _tabs.indexOf(previous);
+    if (syncTabController(index: next < 0 ? 0 : next)) {
+      _activeTabIndex = tabController.index;
+    }
   }
 
   @override
@@ -643,9 +683,13 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
       final newClips = selectedClips
           .where((c) => !disabledIds.contains(c.id))
           .toList();
+      final usableClips = await _usableClips(context, clipsBloc, newClips);
+      if (usableClips == null || !context.mounted) return;
+      // The check can finish while this page is closing or behind another
+      // one, and the pop would then close a different page.
+      if (ModalRoute.isCurrentOf(context) != true) return;
       clipsBloc.add(const ClipsLibraryClearSelection());
-      if (!context.mounted) return;
-      context.pop(newClips);
+      context.pop(usableClips);
       return;
     }
 
@@ -653,7 +697,9 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
     _isReplacingSession = true;
     var replaced = false;
     try {
-      replaced = await _replaceSessionWith(context, selectedClips);
+      final usableClips = await _usableClips(context, clipsBloc, selectedClips);
+      if (usableClips == null || !context.mounted) return;
+      replaced = await _replaceSessionWith(context, usableClips);
     } finally {
       if (!replaced) _isReplacingSession = false;
     }
@@ -682,6 +728,27 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
         .toSet();
     clipsBloc.add(ClipsLibraryLoadRequested(preSelectedIds: currentClipIds));
   }
+
+  /// The clips to use for the picked [clips], or null when one of them cannot
+  /// be used. Those without a camera proof leave the selection, so the rest
+  /// can be used.
+  Future<List<DivineVideoClip>?> _usableClips(
+    BuildContext context,
+    ClipsLibraryBloc clipsBloc,
+    List<DivineVideoClip> clips,
+  ) => usableLibraryClips(
+    context,
+    clips,
+    onRefused: (withoutProof) {
+      for (final clip in withoutProof) {
+        if (!clipsBloc.state.selectedClipIds.contains(clip.id)) continue;
+        clipsBloc.add(ClipsLibraryToggleSelection(clip));
+      }
+      // The others passed, which was saved with them; without this the grid
+      // would hand out the copies from before and check them again.
+      clipsBloc.add(const ClipsLibraryClipsChanged());
+    },
+  );
 
   /// Keeps the unfinished session as a draft, then replaces it with
   /// [selectedClips]. Returns whether the editor should open on them.
@@ -819,6 +886,10 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
     final isConvertingDraft = context.select(
       (DraftClipConversionCubit cubit) =>
           cubit.state == DraftClipConversionStatus.converting,
+    );
+    final isCheckingClips = context.select(
+      (ImportedClipCheckCubit cubit) =>
+          cubit.state == ImportedClipCheckStatus.checking,
     );
     final offersGalleryImport = _offersGalleryImport(
       selectionMode: widget.selectionMode,
@@ -1149,6 +1220,12 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
                       label: context.l10n.libraryDraftConvertingToClip,
                     ),
                   )
+                else if (isCheckingClips)
+                  BlockSemantics(
+                    child: _ProgressScrim(
+                      label: context.l10n.libraryGalleryImportItemChecking,
+                    ),
+                  )
                 else if (isSavingToGallery)
                   const BlockSemantics(child: _GallerySaveProgress()),
               ],
@@ -1235,6 +1312,7 @@ class _LibraryContent extends StatelessWidget {
                   _LibraryTab.clips => context.l10n.libraryTabClips,
                   _LibraryTab.fromOthers => context.l10n.libraryTabFromOthers,
                   _LibraryTab.sounds => context.l10n.soundsTitle,
+                  _LibraryTab.series => context.l10n.seriesShelfTitle,
                 },
               ),
           ],
@@ -1595,6 +1673,7 @@ class _TabBodyState extends State<_TabBody> {
                 offersRecordReaction: widget.offersRecordReaction,
               ),
               _LibraryTab.sounds => const SoundsTab(),
+              _LibraryTab.series => const SeriesTab(),
             },
         ],
       ),

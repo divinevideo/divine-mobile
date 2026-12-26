@@ -12,6 +12,8 @@ class VideosByAuthorResponse {
     this.totalCount,
     this.nextOffset,
     this.hasMore,
+    this.rowCount,
+    this.oldestCreatedAt,
   });
 
   /// The videos returned for this page.
@@ -28,4 +30,18 @@ class VideosByAuthorResponse {
 
   /// Server-provided "has more" flag from the v2 envelope.
   final bool? hasMore;
+
+  /// Rows the server sent for this page, including those left out of [videos]
+  /// for having no id or media URL.
+  ///
+  /// Where [hasMore] is `null`, fewer rows than were asked for mean the last
+  /// page; fewer [videos] do not.
+  final int? rowCount;
+
+  /// The lowest signed `created_at` of the rows the server sent, including
+  /// those left out of [videos], or `null` when no row carries one.
+  ///
+  /// A page that starts at that second goes on where this one ended, also when
+  /// videos were added or removed in between.
+  final int? oldestCreatedAt;
 }

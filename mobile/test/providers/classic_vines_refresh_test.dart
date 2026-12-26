@@ -275,6 +275,68 @@ void main() {
       },
     );
 
+    test(
+      'the camera-verified setting starts the ranked window over, so its old '
+      'cursor never reaches the replaced repository',
+      () async {
+        // The recommendation server rejects a cursor from another repository's
+        // browsing session.
+        VideosRepository repositoryWith(String name) {
+          final repository = _MockVideosRepository();
+          when(
+            () => repository.getClassicVideos(
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              archiveOnly: any(named: 'archiveOnly'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor];
+            if (cursor == null) {
+              return HomeFeedResult(
+                videos: [_videoEvent('$name-first')],
+                paginationCursor: '$name-cursor',
+                hasMore: true,
+                recommendationPageCount: 1,
+              );
+            }
+            if (cursor != '$name-cursor') {
+              throw const FunnelcakeException('Cursor context changed');
+            }
+            return HomeFeedResult(
+              videos: [_videoEvent('$name-next')],
+              hasMore: false,
+              recommendationPageCount: 1,
+            );
+          });
+          return repository;
+        }
+
+        var repository = repositoryWith('before');
+        final container = createContainer(
+          repository: () => repository,
+          adaptiveClassics: true,
+        );
+        addTearDown(container.dispose);
+        await container.read(funnelcakeAvailableProvider.future);
+        Future<List<String>> gridIds() async => (await container.read(
+          classicVinesFeedProvider.future,
+        )).videos.map((video) => video.id).toList();
+        expect(await gridIds(), ['before-first']);
+
+        repository = repositoryWith('after');
+        container.invalidate(videosRepositoryProvider);
+        container
+            .read(videoProvenanceFilterVersionProvider.notifier)
+            .increment();
+        await container.pump();
+        expect(await gridIds(), ['after-first']);
+
+        await container.read(classicVinesFeedProvider.notifier).loadMore();
+        expect(await gridIds(), ['after-first', 'after-next']);
+      },
+    );
+
     group('account gate changes', () {
       void stubPages(List<HomeFeedResult> firstPages) {
         var index = 0;
@@ -558,7 +620,21 @@ void main() {
 
           final repository = container.read(feedRepositoryProvider);
           final source = ClassicVinesViewSource(anchor: ranked);
+          // Keep playback open through revocation. A one-shot `.first` read
+          // cancels its subscription and lets an otherwise unused feed pause.
+          final playbackVideos = <List<VideoEvent>>[];
+          final playback = repository
+              .watchView(source)
+              .listen(playbackVideos.add);
+          addTearDown(playback.cancel);
+          final playbackHasMore = <bool>[];
+          final pagination = repository
+              .watchHasMore(source)
+              .listen(playbackHasMore.add);
+          addTearDown(pagination.cancel);
           expect(await repository.watchView(source).first, [ranked]);
+          expect(playbackVideos.last, [ranked]);
+          expect(playbackHasMore.last, isTrue);
           expect(container.read(classicVinesFeedCountProvider), 1);
 
           container.read(_eligibilityProvider.notifier).setEligible(false);
@@ -567,6 +643,8 @@ void main() {
           expect(reads, 2);
           expect(await repository.watchView(source).first, isEmpty);
           expect(await repository.watchHasMore(source).first, isFalse);
+          expect(playbackVideos.last, isEmpty);
+          expect(playbackHasMore.last, isFalse);
           expect(container.read(classicVinesFeedCountProvider), 0);
 
           final archived = _videoEvent('archive');
@@ -574,6 +652,7 @@ void main() {
           expect(await gridIds(container), ['archive']);
           await container.pump();
           expect(await repository.watchView(source).first, [archived]);
+          expect(playbackVideos.last, [archived]);
           expect(container.read(classicVinesFeedCountProvider), 1);
         },
       );

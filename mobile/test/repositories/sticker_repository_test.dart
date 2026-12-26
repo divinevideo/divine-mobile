@@ -53,6 +53,33 @@ void main() {
 
   group(StickerRepository, () {
     group('loadStickers', () {
+      test('carries the animation of a sticker that has one only in a build '
+          'that offers them', () async {
+        final bundle = _FakeAssetBundle({
+          manifestPath: '''
+[
+  {
+    "assetPath": "assets/stickers/heart.svg",
+    "animation": {"width": 512, "height": 256},
+    "tags": []
+  }
+]
+''',
+          enPath: enStrings,
+        });
+        Future<StickerAnimation?> animation({required bool offered}) async =>
+            (await StickerRepository(
+              assetBundle: bundle,
+              offersAnimations: offered,
+            ).loadStickers('en')).single.animation;
+
+        expect(
+          await animation(offered: true),
+          const StickerAnimation(width: 512, height: 256),
+        );
+        expect(await animation(offered: false), isNull);
+      });
+
       test('resolves the requested locale and the English fallback', () async {
         final repository = buildRepository({
           manifestPath: manifest,

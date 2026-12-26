@@ -47,6 +47,17 @@
             "statusMessage": "Running build_runner for staged files..."
           }
         ]
+      },
+      {
+        "matcher": "Bash|Monitor|mcp__dart__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/agent-device-guard.sh",
+            "timeout": 10,
+            "statusMessage": "Checking for device commands in subagents..."
+          }
+        ]
       }
     ],
     "PostToolUse": [

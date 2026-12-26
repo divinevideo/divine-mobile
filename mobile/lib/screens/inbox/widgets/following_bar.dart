@@ -29,8 +29,8 @@ class FollowingBar extends StatelessWidget {
 
   final ValueChanged<String> onUserTapped;
 
-  /// The signed-in user, never offered as a conversation partner — Divine
-  /// does not support a self-addressed conversation (#8351).
+  /// The signed-in user, left out of the bar: it lists the people the viewer
+  /// follows, and a note to self starts from the new message sheet.
   final String currentUserPubkey;
 
   @override
@@ -47,7 +47,7 @@ class FollowingBar extends StatelessWidget {
         // thing to render. A contact list written by another Nostr client
         // can self-follow, and only the merge path strips that — every other
         // path assigns the list as received. Case-insensitive: a pubkey
-        // arriving from another client may be upper-case hex. See #8351.
+        // arriving from another client may be upper-case hex.
         // A retired moderation key is dropped too: every send to one is
         // refused, so it is never offered as a conversation partner (#9711).
         final followingPubkeys = [

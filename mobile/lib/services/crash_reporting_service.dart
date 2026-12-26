@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:drift/drift.dart' show CouldNotRollBackException;
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -61,7 +62,7 @@ enum _Readiness {
 /// The one deliberate exception is a non-fatal error that echoes an incident
 /// the app has already reported once and handled, which [suppressWhen] lets
 /// the incident's owner claim (#7507).
-class CrashReportingService implements CrashReporter {
+class CrashReportingService implements DeduplicatingCrashReporter {
   /// [initializeFirebase] and [crashlytics] default to the real Firebase; tests
   /// inject stand-ins so the replay can be observed without a Firebase app.
   CrashReportingService({
@@ -134,9 +135,16 @@ class CrashReportingService implements CrashReporter {
           name: 'CrashReporting',
         );
 
-        // Send to Crashlytics
+        // Send to Crashlytics, without any secret the exception quotes.
+        final redacted = _withoutSecrets(errorDetails.exception);
         runDetached(
-          crashlytics.recordFlutterFatalError(errorDetails),
+          identical(redacted, errorDetails.exception)
+              ? crashlytics.recordFlutterFatalError(errorDetails)
+              : crashlytics.recordError(
+                  redacted,
+                  errorDetails.stack,
+                  fatal: true,
+                ),
           'record a fatal Flutter framework error',
           logName: 'CrashReporting',
           category: LogCategory.system,
@@ -150,7 +158,7 @@ class CrashReportingService implements CrashReporter {
 
         // Send to Crashlytics
         runDetached(
-          crashlytics.recordError(error, stack, fatal: true),
+          crashlytics.recordError(_withoutSecrets(error), stack, fatal: true),
           'record a fatal asynchronous error',
           logName: 'CrashReporting',
           category: LogCategory.system,
@@ -345,9 +353,11 @@ class CrashReportingService implements CrashReporter {
     for (final entry in customKeys.entries) {
       unawaited(setCustomKey(entry.key, entry.value));
     }
+    final safeException = exception == null ? null : _withoutSecrets(exception);
+    final safeReason = reason == null ? null : redactLogSecrets(reason);
     return _dispatch(
       (crashlytics) =>
-          crashlytics.recordError(exception, stack, reason: reason),
+          crashlytics.recordError(safeException, stack, reason: safeReason),
       what: 'record error',
     );
   }
@@ -373,7 +383,10 @@ class CrashReportingService implements CrashReporter {
   @override
   void log(String message) {
     unawaited(
-      _dispatch((crashlytics) => crashlytics.log(message), what: 'log message'),
+      _dispatch(
+        (crashlytics) => crashlytics.log(redactLogSecrets(message)),
+        what: 'log message',
+      ),
     );
   }
 
@@ -390,9 +403,88 @@ class CrashReportingService implements CrashReporter {
     what: 'set custom key',
   );
 
+  // Serialize writes to a gauge, including calls replayed after initialize.
+  // The platform operation must succeed before its comparison value is cached.
+  final _acceptedCustomKeyValues = <String, Object>{};
+  final _customKeyWrites = <String, Future<void>>{};
+
+  @override
+  Future<void> setCustomKeyIfChanged(
+    String key,
+    Object value, {
+    required Object comparisonValue,
+  }) => _dispatch((crashlytics) async {
+    final previous = _customKeyWrites[key];
+    final write = () async {
+      if (previous != null) await previous;
+      if (_acceptedCustomKeyValues[key] == comparisonValue) return;
+      try {
+        await crashlytics.setCustomKey(key, value);
+        _acceptedCustomKeyValues[key] = comparisonValue;
+      } catch (error) {
+        Log.error(
+          'Failed to set custom key in Crashlytics: $error',
+          name: 'CrashReporting',
+        );
+      }
+    }();
+    _customKeyWrites[key] = write;
+    try {
+      await write;
+    } finally {
+      if (identical(_customKeyWrites[key], write)) {
+        final _ = _customKeyWrites.remove(key);
+      }
+    }
+  }, what: 'set custom key');
+
   /// Log initialization step for debugging startup crashes
   void logInitializationStep(String step) {
     log('[INIT] $step');
     Log.info('Initialization: $step', name: 'CrashReporting');
   }
+}
+
+/// [error], or a stand-in with the same diagnostics and the log sink's
+/// redactions applied.
+///
+/// Crashlytics reports an error by its `toString`, and a database error quotes
+/// every value its statement bound, so a failed DM write would otherwise send
+/// the message text and its pubkeys to a third party (#12017).
+Object _withoutSecrets(Object error) {
+  // Redact each part separately so a rollback statement's parameters do not
+  // truncate the cause or the stack where the original failure occurred.
+  if (error case CouldNotRollBackException(
+    :final cause,
+    :final originalStackTrace,
+    :final exception,
+  )) {
+    final safeCause = _withoutSecrets(cause);
+    final safeException = _withoutSecrets(exception);
+    final stackText = originalStackTrace.toString();
+    final safeStackText = redactLogSecrets(stackText);
+    if (identical(safeCause, cause) &&
+        identical(safeException, exception) &&
+        safeStackText == stackText) {
+      return error;
+    }
+    return CouldNotRollBackException(
+      safeCause,
+      StackTrace.fromString(safeStackText),
+      safeException,
+    );
+  }
+  final text = error.toString();
+  final redacted = redactLogSecrets(text);
+  return redacted == text ? error : _RedactedReportError(redacted);
+}
+
+/// An error whose text had a secret removed before it was reported.
+class _RedactedReportError implements Exception {
+  const _RedactedReportError(this._text);
+
+  final String _text;
+
+  @override
+  String toString() => _text;
 }

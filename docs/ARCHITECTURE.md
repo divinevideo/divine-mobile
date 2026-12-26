@@ -102,23 +102,68 @@ dependency when it is one of:
   (`defaultTargetPlatform`), `analytics` (`NavigatorObserver`,
   `WidgetsBinding`), `nostr_sdk` (Android NIP-55 external signer).
 
-Anything else is out of policy, and **CI enforces it**:
-`mobile/scripts/check_package_flutter_boundary.sh` freezes the set in
-`mobile/scripts/baseline/package_flutter_deps.txt`. Existing entries are
-shrink-only, and a package re-adding one fails the `guards` job. A new
-package may be registered only when its own pubspec contains a
-`flutter: plugin:` block; wrappers, UI packages, and Flutter API consumers
-remain unable to grow the baseline. That baseline, not this page, is the
-machine-checked list; each entry carries a reason naming the concrete Flutter
-surface it uses. Regenerate only after *removing* a dependency:
+Every other package should be pure Dart, with nothing in its runtime
+dependency graph reaching Flutter. Many are not yet: a package reaches Flutter
+without declaring it when it depends on a Flutter plugin such as
+`shared_preferences`, or on a workspace package that needs Flutter, as
+`models` does through `nostr_sdk`. The guard measures dependencies at the
+package level. A library whose imports use Flutter APIs needs the Flutter
+engine, while self-contained libraries in the same package can still load in
+the Dart VM. Four dependencies account for most of it, and #3338
+tracks taking Flutter out of each: `nostr_sdk`, which many repositories reach
+through `models` (#7752); `shared_preferences`, held directly by many
+repositories and clients; `unified_logger`; and `path_provider` in
+`cache_sync` and `db_client`. `divine_text_looks` reaches Flutter through
+`pro_image_editor` and stays, as presentation code for the video editor.
+
+**CI enforces it.** `mobile/scripts/check_package_flutter_boundary.sh` reads
+the resolved graph in `mobile/.dart_tool/package_graph.json` and freezes how
+each package reaches Flutter in
+`mobile/scripts/baseline/package_flutter_reach.txt`, one `package:kind` line
+per package:
+
+| Kind | The package |
+|------|-------------|
+| `sdk` | declares `flutter`, `flutter_web_plugins`, or `sky_engine` itself |
+| `plugin` | depends on a package from outside the workspace that pulls Flutter in, usually a Flutter plugin |
+| `via` | reaches Flutter only through other workspace packages |
+
+An entry may only disappear or weaken, in the order `sdk` > `plugin` > `via`.
+The guard identifies packages by directory. It fails when a package in an
+existing directory starts reaching Flutter or moves to a stronger kind. A new
+package directory fails as `plugin`, or as `sdk` without a
+`flutter: plugin:` block of its own. A new
+package may join as `via`, so new repositories are not blocked while
+`nostr_sdk` is in the way, and a newly created first-party native plugin may
+join as `sdk`.
+
+The guard has three known limits:
+
+- The key records only a package's strongest kind, so a listed package can
+  add dependencies of that kind or a weaker one without the guard noticing:
+  an `sdk` package anything, a `plugin` package another plugin or a
+  Flutter-bound workspace package, and a `via` package another Flutter-bound
+  workspace package.
+- It fails closed when the graph is missing or no longer matches the
+  pubspecs, but it does not compare the graph with `pubspec.lock`, so run
+  `flutter pub get` after pulling.
+- Nothing re-checks an entry's reason, and regenerating drops the reason of an
+  entry whose kind changed, so
+  `cd mobile && dart scripts/lib/package_flutter_reach_detector.dart . --detail`
+  is the live list of what pulls each package in.
+
+The baseline file, not this page, is the machine-checked list. Regenerate
+after a package stops reaching Flutter or weakens its kind, or to add a new
+package the rules above allow, then give any entry whose kind changed a new
+reason:
 
 ```bash
 UPDATE_BASELINE=1 bash mobile/scripts/check_package_flutter_boundary.sh
 ```
 
-`flutter_test` under `dev_dependencies:` is **not** counted — test-only Flutter
-is fine, and 15 of the 37 packages with no runtime Flutter dependency already
-ship exactly that shape.
+`dev_dependencies:` are **not** counted: the guard freezes what a package's
+`lib/` pulls into the packages that depend on it. A package whose tests import
+`flutter_test` still needs `flutter test` to run them.
 
 `dm_repository` used to be in the API group and no longer is: it needed only
 `compute` and `kReleaseMode`, both now pure-Dart shims in its own `lib/src/`
@@ -149,12 +194,16 @@ Two things are worth knowing before doing more of this work:
   rather than an import nobody notices. (A package with no workflow of its
   own would get the local guard but no CI gate; as of #3347 every package
   under `mobile/packages/` carries one.)
-- **No package in the `nostr_sdk` cone can run under `dart test`.** `nostr_sdk`
-  declares the Flutter SDK and five Flutter plugins, and nearly every package
-  reaches it — `models` included, via `models -> nostr_sdk`. So a package with
-  no `flutter:` line is still not a pure-Dart package. Making that true
-  requires splitting `nostr_sdk`'s Android NIP-55 signer (4 files, 735 LOC)
-  into a Flutter-side shim, which is tracked as the #3338 follow-up epic.
+- **Libraries that import Flutter through `nostr_sdk` need the Flutter engine.**
+  `nostr_sdk` declares the Flutter SDK, four Flutter plugins
+  (`android_content_provider`, `device_info_plus`, `path_provider`,
+  `sqflite`) and the Flutter-only `flutter_socks_proxy`, and many packages
+  reach it — `models` included, via `models -> nostr_sdk`. So a package with
+  no `flutter:` line is not necessarily pure Dart; the guard's `plugin` and
+  `via` kinds are what show it. Splitting out the Android NIP-55 signer
+  (4 files, 806 lines) is not enough on its own: 8 of its `lib/` files import
+  Flutter or `flutter_socks_proxy`, 7 of them outside the signer. #7752
+  tracks making it pure Dart.
 
 ## Go deeper
 

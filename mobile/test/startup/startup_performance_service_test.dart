@@ -1,6 +1,7 @@
 // ABOUTME: Tests for StartupPerformanceService milestones and their export
 // ABOUTME: Each test builds its own instance, so no state crosses tests
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/startup_performance_service.dart';
@@ -22,6 +23,44 @@ void main() {
         crashReporting: CrashReportingService(),
       );
     });
+
+    for (final (state, expected) in [
+      (AppLifecycleState.resumed, 'false'),
+      (AppLifecycleState.paused, 'true'),
+      (AppLifecycleState.hidden, 'true'),
+      (AppLifecycleState.detached, 'unknown'),
+      (AppLifecycleState.inactive, 'unknown'),
+    ]) {
+      test(
+        'preserves $state across resume and delayed monitor attachment',
+        () async {
+          final binding = WidgetsBinding.instance;
+          final original = binding.lifecycleState;
+          addTearDown(
+            () => binding.handleAppLifecycleStateChanged(
+              original ?? AppLifecycleState.resumed,
+            ),
+          );
+          binding.handleAppLifecycleStateChanged(state);
+          await service.initialize();
+          service.markFirstFrame();
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          final monitor = RecordingPerformanceMonitor();
+          service.attachPerformanceMonitor(monitor);
+          service.markVideoReady();
+          final milestones = monitor.traces.where(
+            (trace) => trace.attributes.containsKey('milestone'),
+          );
+          expect(milestones, hasLength(2));
+          expect(
+            milestones.map(
+              (trace) => trace.attributes['started_in_background'],
+            ),
+            everyElement(expected),
+          );
+        },
+      );
+    }
 
     test(
       'flushes early measured milestones once after Firebase is ready',

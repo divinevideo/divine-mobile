@@ -2,7 +2,6 @@
 // ABOUTME: Controls playback, mute state, and position tracking
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dm_repository/dm_repository.dart'
@@ -11,8 +10,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
@@ -27,16 +26,20 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_publish_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
@@ -52,15 +55,19 @@ import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
-import 'package:openvine/services/native_proofmode_service.dart';
-import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
+import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show RenderCanceledException;
@@ -101,8 +108,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
   DraftStorageService get _draftService =>
       ref.read(draftStorageServiceProvider);
-  CawgVerifierClient get _cawgVerifierClient =>
-      ref.read(cawgVerifierClientProvider);
 
   @override
   VideoPublishProviderState build() {
@@ -123,43 +128,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     }
 
     return const <VerifierRequiredMethod>[VerifierRequiredMethod.publicProof];
-  }
-
-  /// Fetches optional verifier-issued identity metadata without blocking
-  /// creator-binding-only publish.
-  Future<VerifierClaimBundle?> fetchOptionalVerifiedIdentity(
-    VerifierClaimRequest request,
-  ) async {
-    final bundle = await _cawgVerifierClient.verifyClaims(request);
-    if (bundle != null) {
-      return bundle;
-    }
-
-    Log.info(
-      'Identity verifier unavailable, continuing without CAWG overlay',
-      name: 'VideoPublishNotifier',
-      category: LogCategory.video,
-    );
-    return null;
-  }
-
-  @visibleForTesting
-  bool shouldAttachCreatorIdentityProof(String? proofManifestJson) {
-    if (proofManifestJson == null || proofManifestJson.isEmpty) {
-      return true;
-    }
-
-    try {
-      final decoded = jsonDecode(proofManifestJson);
-      if (decoded is! Map<String, dynamic>) {
-        return true;
-      }
-
-      final proofData = NativeProofData.fromJson(decoded);
-      return !proofData.hasCreatorIdentityMetadata;
-    } catch (_) {
-      return true;
-    }
   }
 
   /// Whether this publish will be held rather than posted now.
@@ -190,6 +158,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             .read(clipManagerProvider.notifier)
             .bakeCapturedChromaKey,
       ).renderDraft,
+      checkFlashes: ref.read(flashCheckServiceProvider).measureDraft,
       uploadManager: ref.read(uploadManagerProvider),
       authService: ref.read(authServiceProvider),
       videoEventPublisher: ref.read(videoEventPublisherProvider),
@@ -207,6 +176,15 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       onCollabVideoPublished: isCollabRoomPost
           ? ref.read(collabRoomServiceProvider).markPosted
           : null,
+      appendToSeries: ref.read(appendSeriesEpisodeProvider),
+      cutSeriesPart: SeriesPartCutter(
+        attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
+        signing: (
+          currentPubkey: () =>
+              ref.read(authServiceProvider).currentPublicKeyHex,
+          factory: ref.read(c2paCreatorBindingFactoryProvider),
+        ),
+      ).cut,
       performanceMonitor: ref.read(performanceMonitoringServiceProvider),
       isDmRestricted: () => ref.read(isDmRestrictedProvider),
       onProgressChanged: ({required String draftId, required double progress}) {
@@ -299,17 +277,51 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     );
 
     final backgroundPublishBloc = context.read<BackgroundPublishBloc>();
+    final pendingSeries = {
+      for (final draft in pendingDrafts)
+        if (draft.postsAsSeries) draft.id: draft,
+    };
 
     for (final draft in pendingDrafts) {
+      if (isSeriesPartDraft(draft)) {
+        try {
+          final parentId = draft.sourceDraftId!;
+          final parent =
+              pendingSeries[parentId] ??
+              await _draftService.getDraftById(parentId);
+          // The next cut may already have reached a relay. Keep it for its
+          // parent to retry, but surface only the parent in the publish UI.
+          final isUnresolved =
+              parent != null &&
+              parent.postsAsSeries &&
+              parent.seriesEpisodeNotAdded == null &&
+              draft.id ==
+                  seriesPartDraftId(parentId, parent.seriesPartsPublished);
+          if (!isUnresolved) await _draftService.deleteDraft(draft.id);
+        } on Object catch (error, stackTrace) {
+          // A checkpointed child can outlive its cleanup. Retry that work
+          // next launch without hiding the remaining uploads this time.
+          Log.warning(
+            'Deferring episode cleanup after a storage error',
+            name: 'VideoPublishNotifier',
+            category: LogCategory.video,
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+        continue;
+      }
+
       // Check if video file still exists before attempting resume
       // Stop-motion drafts have no rendered video until publish, so there is
       // no file to verify here — skip the existence check for them.
-      final firstClipVideo = draft.clips.isNotEmpty
-          ? draft.clips.first.video
-          : null;
-      if (!kIsWeb && firstClipVideo != null) {
+      // The series publisher checks the full timeline, a surviving cut
+      // or a pending append on Retry. Keep the failure available for
+      // dismissal even when the original recording is incomplete.
+      final video = draft.clips.firstOrNull?.video;
+      if (!draft.postsAsSeries && !kIsWeb && video != null) {
         try {
-          final videoPath = await firstClipVideo.safeFilePath();
+          final videoPath = await video.safeFilePath();
           final videoFile = File(videoPath);
           if (!videoFile.existsSync()) {
             Log.warning(
@@ -471,9 +483,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
   /// reports through may need `ref`.
   Future<void> publishVideo(
     BuildContext context,
-    DivineVideoDraft draft,
+    DivineVideoDraft requestedDraft,
   ) async {
-    final sourceDraftId = draft.sourceDraftId ?? draft.id;
+    var draft = requestedDraft;
+    // A parked series is itself the source now, even when its original
+    // session used the reusable autosave slot.
+    final sourceDraftId = draft.postsAsSeries && draft.publishStatus == .draft
+        ? draft.id
+        : draft.sourceDraftId ?? draft.id;
     if (state.publishState == .preparing ||
         _inFlightSourceDraftIds.contains(sourceDraftId)) {
       Log.warning(
@@ -487,6 +504,27 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     // Read before the first await: the failure copy below is still needed
     // once an account switch has disposed this notifier.
     final sharedPreferences = ref.read(sharedPreferencesProvider);
+
+    Iterable<String> canonicalHashtags;
+    try {
+      canonicalHashtags = draft.stickerCredits.hashtagsWith(draft.hashtags);
+    } catch (_) {
+      // Corrupt overlay history is handled by the overlay-restore gate below
+      // and by VideoPublishService (_stickerCreditsOf -> overlaysUnavailable).
+      canonicalHashtags = HashtagExtractor.normalizeVideoHashtags(
+        draft.hashtags,
+      );
+    }
+    if (exceedsDraftMetadataLimit(draft, canonicalHashtags)) {
+      final l10n = currentAppL10n(sharedPreferences);
+      final message = l10n.publishErrorMessage(
+        PublishErrorKind.metadataLimitReached,
+      );
+      setError(message);
+      _showPublishError(message);
+      return;
+    }
+
     _inFlightSourceDraftIds.add(sourceDraftId);
     state = state.copyWith(publishState: .preparing);
     final creationTracker = ref.read(creationAnalyticsTrackerProvider);
@@ -497,6 +535,33 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     CreationAnalyticsPublishAttempt? publishAttempt;
     try {
       publishAttempt = await creationTracker.publishStarted(recorderMode);
+      Log.info(
+        '📝 Starting video publish process',
+        name: 'VideoPublishNotifier',
+        category: .video,
+      );
+
+      final resumesParkedSeries =
+          draft.postsAsSeries &&
+          draft.publishStatus == PublishStatus.draft &&
+          draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+      // Library validation clears missing renders. A parked series may
+      // still have a signed cut named after that render. Preserve the
+      // original timeline and filename until the service checks the cut.
+      final reconcileRender =
+          resumesParkedSeries &&
+          (draft.hasStaleFinalRender ||
+              draft.finalRenderedClip?.hasResolvableVideoFile != true);
+      if (reconcileRender) {
+        final saved = await _draftService.getDraftById(draft.id);
+        if (saved == null ||
+            !saved.postsAsSeries ||
+            saved.publishStatus != PublishStatus.draft) {
+          throw StateError('Parked series is no longer available');
+        }
+        draft = saved;
+      }
+
       if (!context.mounted) {
         await creationTracker.publishFailed(
           publishAttempt,
@@ -504,12 +569,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
         return;
       }
-
-      Log.info(
-        '📝 Starting video publish process',
-        name: 'VideoPublishNotifier',
-        category: .video,
-      );
 
       // A render cached by an older renderer is rendered again, not published.
       DivineVideoClip? finalRenderedClip = draft.hasStaleFinalRender
@@ -535,6 +594,134 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? context.l10n.videoRecorderStopMotionAssembleFailed
           : null;
 
+      final createSeries = ref.read(createSeriesForPublishProvider);
+
+      // A 60s recording posts as a series of its parts: the one the creator
+      // picked, or a new one named after its first part (#8105). While
+      // series are off there is none to post its parts into. A reply belongs
+      // to its thread and a challenge takes one video, so neither is a series.
+      if (draft.postsAsSeries) {
+        final refusal = draft.videoReplyContext != null
+            ? 'series_reply'
+            : draft.challengeContext != null
+            ? 'series_challenge'
+            : createSeries == null
+            ? 'series_off'
+            : null;
+        if (refusal != null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesNotCreated;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: refusal,
+          );
+          return;
+        }
+        // Its episodes go out one after the other right away, so they cannot
+        // wait for a post time. Refused here, before anything renders or the
+        // screen moves on, so the creator sees why.
+        if (draft.scheduledAt != null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesScheduled;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_scheduled',
+          );
+          return;
+        }
+        final source = draft.copyWith(clearFinalRenderedClip: true);
+        final plan = finalRenderedClip == null
+            ? source.remainingSeriesPlan
+            : draft.remainingSeriesPlan;
+        if (plan.hasSliver(source.remainingSeriesPlan)) {
+          final message = currentAppL10n(sharedPreferences)
+              .videoSeriesPartTooShort;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_part_too_short',
+          );
+          return;
+        }
+        if (draft.seriesSelection == null) {
+          draft = draft.copyWith(
+            seriesSelection: NewVideoSeries.forRecording(
+              draft.title,
+              untitled: currentAppL10n(sharedPreferences).videoSeriesNewSeries,
+            ),
+            skipUpdateLastModified: true,
+          );
+        }
+      }
+
+      // A draft posted from the library can still ask for a new series. It
+      // is created before anything renders, and the draft is saved pointing
+      // at it, so a retry after it was created reuses it (#8105). While
+      // series are off it is not created, and the video goes out in none.
+      // A scheduled episode creates it now too: the video is signed now, and
+      // joins the series when it goes live.
+      if (draft.seriesSelection case final NewVideoSeries series
+          when createSeries != null) {
+        final pending = ref.read(pendingRecordingSeriesProvider);
+        final storage = _draftService;
+        final posted = draft;
+        Future<ExistingVideoSeries?> create(NewVideoSeries request) =>
+            createSeriesAtSavedAddress(
+              request: request,
+              previous: posted.pendingSeries,
+              save: (attempt) async {
+                if (!ref.mounted) return false;
+                await storage.saveDraft(
+                  posted.copyWith(
+                    // An automatic name is not a choice to save.
+                    seriesSelection: requestedDraft.seriesSelection,
+                    pendingSeries: attempt,
+                    skipUpdateLastModified: true,
+                  ),
+                );
+                return ref.mounted;
+              },
+              createSeries: createSeries,
+            );
+        final created = draft.postsAsSeries
+            ? await pending.create(
+                owner: storage.ownerPubkey,
+                draftId: draft.id,
+                firstClipId: draft.clips.firstOrNull?.id,
+                automatic: requestedDraft.seriesSelection == null,
+                request: series,
+                createSeries: create,
+              )
+            : await create(series);
+        if (created == null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesNotCreated;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_not_created',
+          );
+          return;
+        }
+        draft = draft.copyWith(
+          seriesSelection: created,
+          pendingSeries: null,
+          skipUpdateLastModified: true,
+        );
+        if (!ref.mounted) return;
+        await storage.saveDraft(draft);
+        if (draft.postsAsSeries) pending.saved(storage.ownerPubkey, draft.id);
+      }
+
       if (finalRenderedClip != null && finalRenderedClip.isStopMotion) {
         DivineVideoClip? materialized;
         try {
@@ -555,7 +742,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         finalRenderedClip = materialized;
       }
 
-      if (finalRenderedClip == null) {
+      if (finalRenderedClip == null && !reconcileRender) {
         // Always render, never publish a source clip as-is. A draft persists
         // its editing parameters through `CompleteParameters.toMap`, which
         // drops the captured layers, timed filters, tune adjustments and audio
@@ -603,7 +790,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
         final (DivineVideoClip, String?) result;
         try {
-          result = await VideoEditorRenderService.renderVideoToClip(
+          result = await _renderAskingAboutStickers(
             clips: await bakePendingCapturedChromaKeys(
               draft.clips,
               ref.read(clipManagerProvider.notifier).bakeCapturedChromaKey,
@@ -611,6 +798,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             parameters: parameters,
             editorStateHistory: draft.editorStateHistory,
             taskId: draft.id,
+            maxOutputDuration:
+                draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
           );
         } on VideoRenderFailedException catch (error) {
           // `setError` alone is invisible here: nothing on screen reads the
@@ -618,9 +807,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           // A draft whose stop-motion assembly failed has its own copy, a
           // device out of storage gets the same message an upload would
           // (#7125), a sound that could not be fetched gets the
-          // server-unreachable one, and more detached clips than the device
-          // can decode send the user to the editor to put some back: there is
-          // no timeline here (#10141).
+          // server-unreachable one, an animated sticker the user chose neither
+          // to retry nor to keep still says it is missing, and more detached
+          // clips than the device can decode send the user to the editor to put
+          // some back: there is no timeline here (#10141).
           final l10n = currentAppL10n(sharedPreferences);
           final (message, analyticsReason) = switch (error.reason) {
             VideoRenderFailureReason.stopMotionAssembly => (
@@ -635,6 +825,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             VideoRenderFailureReason.audioUnavailable => (
               l10n.publishErrorMessage(PublishErrorKind.serverUnreachable),
               'render_audio_unavailable',
+            ),
+            VideoRenderFailureReason.stickerUnavailable => (
+              l10n.videoMetadataAnimatedStickersMissingTitle,
+              'render_sticker_unavailable',
             ),
             VideoRenderFailureReason.tooManyDetachedClips => (
               l10n.publishErrorDraftTooManyDetachedClips,
@@ -665,22 +859,45 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
       }
 
-      if (shouldAttachCreatorIdentityProof(proofManifestJson)) {
-        proofManifestJson = await _refreshProofWithCreatorIdentity(
-          clip: finalRenderedClip,
-          existingProofManifestJson: proofManifestJson,
-        );
+      // A series posts only the parts cut from this render, and each of them
+      // gains an identity of its own.
+      if (!draft.postsAsSeries &&
+          finalRenderedClip != null &&
+          CreatorIdentityProof.isMissingFrom(proofManifestJson)) {
+        proofManifestJson = await ref
+            .read(creatorIdentityProofProvider)
+            .attach(
+              filePath: await finalRenderedClip.requireVideo.safeFilePath(),
+              proofManifestJson: proofManifestJson,
+            );
       }
 
+      if (resumesParkedSeries &&
+          context.mounted &&
+          context.read<BackgroundPublishBloc>().isSeriesParked(draft.id)) {
+        final message = currentAppL10n(
+          sharedPreferences,
+        ).publishErrorMessage(PublishErrorKind.interrupted);
+        setError(message);
+        _showPublishError(message);
+        await creationTracker.publishFailed(
+          publishAttempt,
+          reason: 'series_publish_settling',
+        );
+        return;
+      }
       final publishDraft = draft.copyWith(
-        id:
-            '${VideoEditorConstants.publishPrefixId}_'
-            '${DateTime.now().microsecondsSinceEpoch}',
+        id: resumesParkedSeries
+            ? draft.id
+            : '${VideoEditorConstants.publishPrefixId}_'
+                  '${DateTime.now().microsecondsSinceEpoch}',
         finalRenderedClip: finalRenderedClip,
         proofManifestJson: proofManifestJson,
         publishStatus: PublishStatus.publishing,
         clearPublishError: true,
-        sourceDraftId: draft.sourceDraftId ?? draft.id,
+        sourceDraftId: resumesParkedSeries
+            ? draft.sourceDraftId
+            : sourceDraftId,
         publishAttempts: draft.publishAttempts + 1,
       );
 
@@ -722,6 +939,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
       final publishmentProcess = publishService.publishVideo(
         draft: publishDraft,
+        seriesControl: backgroundPublishBloc,
       );
       final videoReplyContext = publishDraft.videoReplyContext;
       final isVideoReply = videoReplyContext != null;
@@ -781,7 +999,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         // Draft is already saved for background upload.
         Future.delayed(
           const Duration(milliseconds: 600),
-          () => clearAll(keepAutosavedDraft: isCollabRoomPost),
+          // A series retires only its own autosave in the publish write.
+          // By now the slot may already belong to a different recording.
+          () => clearAll(
+            keepAutosavedDraft: isCollabRoomPost || draft.postsAsSeries,
+          ),
         );
       }
 
@@ -865,6 +1087,34 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       );
     }
   }
+
+  /// Renders the draft, asking what to do each time animated stickers did not
+  /// download: try again, or go on with their still version.
+  ///
+  /// Throws as [VideoEditorRenderService.renderVideoToClip] does. The
+  /// [StickersUnavailableException] only gets through once the user dismissed
+  /// the question, or where there is no screen to ask on.
+  Future<(DivineVideoClip, String?)> _renderAskingAboutStickers({
+    required List<DivineVideoClip> clips,
+    required Map<String, dynamic> editorStateHistory,
+    required CompleteParameters? parameters,
+    required String taskId,
+    required Duration maxOutputDuration,
+  }) => renderWithStickerFallback(
+    parameters: parameters,
+    render: (parameters) => VideoEditorRenderService.renderVideoToClip(
+      clips: clips,
+      parameters: parameters,
+      editorStateHistory: editorStateHistory,
+      taskId: taskId,
+      maxOutputDuration: maxOutputDuration,
+    ),
+    choose: (missing) async {
+      final context = NavigatorKeys.root.currentContext;
+      if (context == null || !context.mounted) return null;
+      return showAnimatedStickersMissingSheet(context, missing);
+    },
+  );
 
   /// Surfaces a publish failure the user would otherwise not see — the catch
   /// path clears the `.preparing` overlay but has no on-screen consumer of the
@@ -979,98 +1229,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     messenger.showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
-  }
-
-  Future<String?> _refreshProofWithCreatorIdentity({
-    required DivineVideoClip clip,
-    String? existingProofManifestJson,
-  }) async {
-    final filePath = await clip.requireVideo.safeFilePath();
-
-    Log.info(
-      '🔐 Generating proof manifest for video',
-      name: 'VideoPublishNotifier',
-      category: LogCategory.video,
-    );
-
-    try {
-      final creatorBindingAssertion = await ref
-          .read(c2paCreatorBindingFactoryProvider)
-          .create(filePath);
-      if (creatorBindingAssertion == null) {
-        return existingProofManifestJson;
-      }
-
-      final profile = ref.read(authServiceProvider).currentProfile;
-      final claimedNip05 = profile?.nip05;
-      VerifierClaimBundle? verifierBundle;
-      final verifierRequest = _buildVerifierClaimRequest(
-        creatorBindingAssertion: creatorBindingAssertion,
-        nip05: claimedNip05,
-      );
-      if (_hasOptionalVerifierClaims(verifierRequest)) {
-        verifierBundle = await fetchOptionalVerifiedIdentity(verifierRequest);
-      }
-
-      final proofData = await NativeProofModeService.proofFile(
-        File(filePath),
-        creatorBindingAssertion: creatorBindingAssertion,
-        cawgIdentityAssertion: verifierBundle?.identityAssertionPayload,
-        verifiedIdentityBundle: verifierBundle?.toJson(),
-        // A rendered video is an edit. The render signed it against its
-        // clips; when that did not happen, signing it here as a fresh capture
-        // would vouch for footage nobody recorded (#9893), so it stays
-        // unsigned and only gains the identity metadata.
-        derivedFrom: const [],
-      );
-
-      final proofManifestJson = proofData != null
-          ? jsonEncode(proofData)
-          : null;
-      if (proofManifestJson != null) {
-        Log.info(
-          '✅ Proof manifest generated successfully',
-          name: 'VideoPublishNotifier',
-          category: LogCategory.video,
-        );
-        return proofManifestJson;
-      }
-
-      Log.warning(
-        '⚠️ Proof manifest generation returned null',
-        name: 'VideoPublishNotifier',
-        category: LogCategory.video,
-      );
-      return existingProofManifestJson;
-    } catch (error, stackTrace) {
-      Log.warning(
-        'Failed to attach creator identity proof metadata: '
-        '$error\n$stackTrace',
-        name: 'VideoPublishNotifier',
-        category: LogCategory.video,
-      );
-      return existingProofManifestJson;
-    }
-  }
-
-  VerifierClaimRequest _buildVerifierClaimRequest({
-    required NostrCreatorBindingAssertion creatorBindingAssertion,
-    String? nip05,
-    String? website,
-  }) {
-    return VerifierClaimRequest(
-      pubkey: creatorBindingAssertion.pubkey,
-      nip05: nip05,
-      website: website,
-      creatorBindingAssertionLabel: creatorBindingAssertion.assertionLabel,
-      creatorBindingPayloadJson: creatorBindingAssertion.payloadJson,
-    );
-  }
-
-  bool _hasOptionalVerifierClaims(VerifierClaimRequest request) {
-    return request.nip05 != null ||
-        request.website != null ||
-        request.socialHandles.isNotEmpty;
   }
 
   /// Resets state to initial values.

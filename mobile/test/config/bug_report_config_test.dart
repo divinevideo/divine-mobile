@@ -45,6 +45,29 @@ void main() {
     });
   });
 
+  // The ticket patterns are owned and unit-tested by unified_logger too.
+  // Replacing whole matches, this sanitizer takes the label with the value.
+  group('DM push tickets in sanitizeDiagnosticText', () {
+    final ticket = '5e' * 32;
+
+    test('redacts a ticket beside its tag, and the tag with it', () {
+      expect(
+        sanitizeDiagnosticText('tags [["p","x"],["dm_push_ticket","$ticket"]]'),
+        'tags [["p","x"],["[REDACTED]"]]',
+      );
+    });
+
+    test('redacts a ticket under a JSON "ticket" key, and the key with it, '
+        'keeping the wrap id', () {
+      final wrapId = 'ab' * 32;
+
+      expect(
+        sanitizeDiagnosticText('{"wrapId":"$wrapId","ticket":"$ticket"}'),
+        '{"wrapId":"$wrapId",[REDACTED]"}',
+      );
+    });
+  });
+
   group('redactFilesystemPaths', () {
     test('redacts a sandbox path and leaves everything else', () {
       final redacted = redactFilesystemPaths(

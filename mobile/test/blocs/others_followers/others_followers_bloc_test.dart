@@ -1,6 +1,8 @@
 // ABOUTME: Tests for OthersFollowersBloc - another user's followers list
 // ABOUTME: Tests loading from repository, error handling, and follow operations
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,7 @@ void main() {
   group('OthersFollowersBloc', () {
     late _MockFollowRepository mockFollowRepository;
     late _MockContentBlocklistRepository mockBlocklistRepository;
+    late ContentBlocklistRepository blocklist;
     const testCurrentUserPubkey =
         'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
 
@@ -34,9 +37,6 @@ void main() {
 
       // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
       when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
     });
 
@@ -94,6 +94,47 @@ void main() {
             isNot(contains(testCurrentUserPubkey)),
           );
           expect(bloc.state.followersPubkeys, [validPubkey('follower1')]);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'lists the current user again once a followed target is unblocked',
+        setUp: () async {
+          blocklist = ContentBlocklistRepository();
+          await blocklist.blockUser(validPubkey('target'));
+          await blocklist.unblockUser(validPubkey('target'));
+          when(
+            () => mockFollowRepository.isFollowing(validPubkey('target')),
+          ).thenReturn(true);
+          when(
+            () => mockFollowRepository.watchOthersFollowersCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream<CacheResult<FollowersSnapshot>>.value(
+              CacheResult.live(
+                FollowersSnapshot(
+                  pubkeys: [testCurrentUserPubkey, validPubkey('follower1')],
+                  count: 2,
+                ),
+              ),
+            ),
+          );
+        },
+        build: () => OthersFollowersBloc(
+          followRepository: mockFollowRepository,
+          contentBlocklistRepository: blocklist,
+          currentUserPubkey: testCurrentUserPubkey,
+        ),
+        act: (bloc) =>
+            bloc.add(OthersFollowersListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.isFollowingTarget, isTrue);
+          expect(
+            bloc.state.followersPubkeys,
+            equals([testCurrentUserPubkey, validPubkey('follower1')]),
+          );
         },
       );
 
@@ -282,6 +323,34 @@ void main() {
       );
 
       blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'stops refreshing when a fresh cache entry ends the stream',
+        setUp: () {
+          // A cache-first read of an entry within its TTL: the cached value
+          // is the only emission, and no network fetch follows.
+          when(
+            () => mockFollowRepository.watchOthersFollowersCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream.value(
+              CacheResult.cached(
+                FollowersSnapshot(pubkeys: [validPubkey('cached')], count: 10),
+              ),
+            ),
+          );
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(OthersFollowersListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.status, OthersFollowersStatus.success);
+          expect(bloc.state.followersPubkeys, [validPubkey('cached')]);
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
         'keeps cached data when refresh errors after cached emission',
         setUp: () {
           when(
@@ -362,7 +431,7 @@ void main() {
       );
 
       blocTest<OthersFollowersBloc, OthersFollowersState>(
-        'fetches when forceRefresh is true even if data is fresh',
+        'shows refresh progress without replacing visible followers',
         setUp: () {
           when(
             () => mockFollowRepository.watchOthersFollowersCached(
@@ -373,8 +442,8 @@ void main() {
             (_) => Stream<CacheResult<FollowersSnapshot>>.value(
               CacheResult.live(
                 FollowersSnapshot(
-                  pubkeys: [validPubkey('follower1')],
-                  count: 1,
+                  pubkeys: [validPubkey('follower1'), validPubkey('follower2')],
+                  count: 2,
                 ),
               ),
             ),
@@ -384,6 +453,7 @@ void main() {
         seed: () => OthersFollowersState(
           status: OthersFollowersStatus.success,
           followersPubkeys: [validPubkey('follower1')],
+          rawFollowersPubkeys: [validPubkey('follower1')],
           authoritativeFollowerCount: 1,
           targetPubkey: validPubkey('target'),
         ),
@@ -393,11 +463,34 @@ void main() {
             forceRefresh: true,
           ),
         ),
+        expect: () => [
+          OthersFollowersState(
+            status: OthersFollowersStatus.success,
+            followersPubkeys: [validPubkey('follower1')],
+            rawFollowersPubkeys: [validPubkey('follower1')],
+            authoritativeFollowerCount: 1,
+            targetPubkey: validPubkey('target'),
+            isRefreshing: true,
+          ),
+          OthersFollowersState(
+            status: OthersFollowersStatus.success,
+            followersPubkeys: [
+              validPubkey('follower1'),
+              validPubkey('follower2'),
+            ],
+            rawFollowersPubkeys: [
+              validPubkey('follower1'),
+              validPubkey('follower2'),
+            ],
+            authoritativeFollowerCount: 2,
+            targetPubkey: validPubkey('target'),
+          ),
+        ],
         verify: (bloc) {
           verify(
             () => mockFollowRepository.watchOthersFollowersCached(
-              any(),
-              forceRefresh: any(named: 'forceRefresh'),
+              validPubkey('target'),
+              forceRefresh: true,
             ),
           ).called(1);
           expect(bloc.state.status, OthersFollowersStatus.success);
@@ -618,6 +711,249 @@ void main() {
             targetPubkey: validPubkey('target'),
           ),
         ],
+      );
+    });
+
+    group("the viewer's own follow", () {
+      OthersFollowersState seeded({
+        bool viewerListed = false,
+        bool isFollowingTarget = false,
+      }) {
+        final raw = [
+          validPubkey('existing'),
+          if (viewerListed) testCurrentUserPubkey,
+        ];
+        return OthersFollowersState(
+          status: OthersFollowersStatus.success,
+          // A viewer who does not follow the target is hidden from the list.
+          followersPubkeys: isFollowingTarget ? raw : [validPubkey('existing')],
+          rawFollowersPubkeys: raw,
+          authoritativeFollowerCount: 500,
+          targetPubkey: validPubkey('target'),
+          isFollowingTarget: isFollowingTarget,
+        );
+      }
+
+      const follow = OthersFollowersIncrementRequested(testCurrentUserPubkey);
+      const unfollow = OthersFollowersDecrementRequested(
+        testCurrentUserPubkey,
+      );
+
+      for (final rollback in [false, true]) {
+        test(
+          'unfollow before the first snapshot, rollback $rollback',
+          () async {
+            final target = validPubkey('target');
+            final results = StreamController<CacheResult<FollowersSnapshot>>();
+            var following = true;
+            when(() => mockFollowRepository.isFollowing(target))
+                .thenAnswer((_) => following);
+            when(() => mockFollowRepository.watchOthersFollowersCached(target))
+                .thenAnswer((_) => results.stream);
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            addTearDown(results.close);
+            bloc.add(OthersFollowersListLoadRequested(target));
+            await pumpEventQueue();
+            expect(bloc.state.status, OthersFollowersStatus.loading);
+            following = false;
+            bloc.add(unfollow);
+            await pumpEventQueue();
+            if (rollback) {
+              following = true;
+              bloc.add(follow);
+              await pumpEventQueue();
+            }
+            results.add(
+              CacheResult.live(
+                FollowersSnapshot(pubkeys: [validPubkey('relay')], count: 10),
+              ),
+            );
+            await pumpEventQueue();
+            expect(bloc.state.followerCount, rollback ? 10 : 9);
+            expect(bloc.state.isFollowingTarget, rollback);
+            expect(
+              bloc.state.followersPubkeys.contains(testCurrentUserPubkey),
+              rollback,
+            );
+          },
+        );
+      }
+
+      for (final wasFollowing in [false, true]) {
+        for (final viewerListed in wasFollowing ? [false, true] : [false]) {
+          for (final fails in [false, true]) {
+            test(
+              'late merge keeps ${wasFollowing ? 'unfollow' : 'follow'} '
+              'when viewer is ${viewerListed ? 'listed' : 'absent'} '
+              'and publish ${fails ? 'fails' : 'succeeds'}',
+              () async {
+                final target = validPubkey('target');
+                final results =
+                    StreamController<CacheResult<FollowersSnapshot>>();
+                var following = wasFollowing;
+                when(() => mockFollowRepository.isFollowing(target))
+                    .thenAnswer((_) => following);
+                when(
+                  () => mockFollowRepository.watchOthersFollowersCached(target),
+                ).thenAnswer((_) => results.stream);
+                final bloc = createBloc();
+                addTearDown(bloc.close);
+                addTearDown(results.close);
+                final early = [
+                  validPubkey('existing'),
+                  if (viewerListed) testCurrentUserPubkey,
+                ];
+                void snapshot(List<String> pubkeys) => results.add(
+                  CacheResult.live(
+                    FollowersSnapshot(pubkeys: pubkeys, count: 10),
+                  ),
+                );
+
+                bloc.add(OthersFollowersListLoadRequested(target));
+                snapshot(early);
+                await pumpEventQueue();
+                expect(bloc.state.followerCount, 10);
+                following = !wasFollowing;
+                bloc.add(following ? follow : unfollow);
+                await pumpEventQueue();
+                final edited = following ? 11 : 9;
+                expect(bloc.state.followerCount, edited);
+
+                final relay = validPubkey('relay');
+                snapshot([...early, relay]);
+                await pumpEventQueue();
+                expect(bloc.state.followersPubkeys, contains(relay));
+                expect(bloc.state.followerCount, edited);
+                expect(bloc.state.isFollowingTarget, following);
+                expect(
+                  bloc.state.followersPubkeys.contains(testCurrentUserPubkey),
+                  following,
+                );
+                if (fails) {
+                  following = wasFollowing;
+                  bloc.add(following ? follow : unfollow);
+                  await pumpEventQueue();
+                  expect(bloc.state.followerCount, 10);
+                  expect(bloc.state.isFollowingTarget, wasFollowing);
+                }
+              },
+            );
+          }
+        }
+      }
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'raises the count shown by one and lists the viewer',
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc.add(follow),
+        verify: (bloc) {
+          expect(seeded().followerCount, equals(500));
+          expect(bloc.state.followerCount, equals(501));
+          expect(bloc.state.isFollowingTarget, isTrue);
+          expect(
+            bloc.state.followersPubkeys,
+            equals([validPubkey('existing'), testCurrentUserPubkey]),
+          );
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'raises the count shown by one when the fetched list already named '
+        'the viewer',
+        build: createBloc,
+        seed: () => seeded(viewerListed: true),
+        act: (bloc) => bloc.add(follow),
+        verify: (bloc) {
+          expect(seeded(viewerListed: true).followerCount, equals(499));
+          expect(bloc.state.followerCount, equals(500));
+          expect(bloc.state.authoritativeFollowerCount, equals(500));
+          expect(bloc.state.followersPubkeys, contains(testCurrentUserPubkey));
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'changes nothing when the viewer already follows the target',
+        build: createBloc,
+        seed: () => seeded(isFollowingTarget: true),
+        act: (bloc) => bloc.add(follow),
+        expect: () => <OthersFollowersState>[],
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'leaves the count shown alone while the target is blocked',
+        setUp: () {
+          when(
+            () => mockBlocklistRepository.isBlocked(validPubkey('target')),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc.add(follow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(500));
+          expect(bloc.state.isFollowingTarget, isFalse);
+          expect(bloc.state.followersPubkeys, [validPubkey('existing')]);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'is undone exactly when the follow failed',
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc
+          ..add(follow)
+          ..add(unfollow),
+        verify: (bloc) {
+          expect(bloc.state, equals(seeded()));
+          expect(bloc.state.followerCount, equals(500));
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'lowers the count shown by one when the viewer unfollows',
+        build: createBloc,
+        seed: () => seeded(viewerListed: true, isFollowingTarget: true),
+        act: (bloc) => bloc.add(unfollow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(499));
+          expect(bloc.state.isFollowingTarget, isFalse);
+          expect(bloc.state.followersPubkeys, [validPubkey('existing')]);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'lowers the count shown by one when the fetched list did not name '
+        'the viewer',
+        build: createBloc,
+        seed: () => seeded(isFollowingTarget: true),
+        act: (bloc) => bloc.add(unfollow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(499));
+          expect(bloc.state.isFollowingTarget, isFalse);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'comes back to the count it had when the unfollow failed',
+        build: createBloc,
+        seed: () => seeded(isFollowingTarget: true),
+        act: (bloc) => bloc
+          ..add(unfollow)
+          ..add(follow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(500));
+          expect(bloc.state.isFollowingTarget, isTrue);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'changes nothing when a viewer who does not follow unfollows',
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc.add(unfollow),
+        expect: () => <OthersFollowersState>[],
       );
     });
 

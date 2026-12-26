@@ -1,0 +1,29 @@
+# ABOUTME: CI workflow for the wallet_repository package.
+# ABOUTME: Runs tests, formatting, and analysis when wallet_repository changes.
+
+name: Wallet Repository CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/packages/wallet_repository/**"
+      - ".github/workflows/wallet_repository.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/packages/wallet_repository/**"
+      - ".github/workflows/wallet_repository.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
+    with:
+      min_coverage: 85
+      run_bloc_lint: true
+      working_directory: "mobile/packages/wallet_repository"
+      flutter_version: "3.50.3"

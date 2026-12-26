@@ -27,6 +27,7 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
+import '../../helpers/animated_sticker_fixture.dart';
 import '../../helpers/test_provider_overrides.dart';
 import 'collab_room_test_fixtures.dart';
 
@@ -35,7 +36,13 @@ class _MockCollabRoomPartCubit extends MockCubit<CollabRoomPartState>
 
 /// A player that only tracks play and pause.
 class _FakePlayer extends DivineVideoPlayerController {
-  _FakePlayer() : super();
+  _FakePlayer({this.requiresExplicitPlayback = false}) : super();
+
+  @override
+  final bool requiresExplicitPlayback;
+
+  @override
+  bool get isInitialized => true;
 
   final _states = StreamController<DivineVideoPlayerState>.broadcast();
   DivineVideoPlayerState _state = const DivineVideoPlayerState(
@@ -79,6 +86,21 @@ class _RenderedEditor extends VideoEditorNotifier {
 
   @override
   Future<void> cancelRenderVideo() async {}
+}
+
+class _StickerFailedEditor extends VideoEditorNotifier {
+  final attemptedFallbacks = <Set<String>>[];
+
+  @override
+  VideoEditorProviderState build() => VideoEditorProviderState(
+    renderFailed: true,
+    unavailableStickers: const [animatedTestSticker],
+  );
+
+  @override
+  Future<void> startRenderVideo() async {
+    attemptedFallbacks.add(state.stillStickers);
+  }
 }
 
 /// Clears the part session as the app does: the render goes with it.
@@ -129,6 +151,61 @@ void main() {
       registerFallbackValue(upload);
     });
 
+    Builder openPartPage() => Builder(
+      builder: (context) => TextButton(
+        onPressed: () {
+          ProviderScope.containerOf(context)
+              .read(collabRoomPartProvider.notifier)
+              .set(
+                const CollabRoomPartContext(
+                  roomId: roomId,
+                  cellAspectRatio: 9 / 32,
+                  me: sam,
+                ),
+              );
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const CollabRoomPartPage(roomId: roomId),
+            ),
+          );
+        },
+        child: const Text('Open part'),
+      ),
+    );
+
+    testWidgets('offers the still version when a part sticker is missing', (
+      tester,
+    ) async {
+      final service = _MockCollabRoomService();
+      when(() => service.watchRoom(roomId))
+          .thenAnswer((_) => Stream.value(room));
+      final editor = _StickerFailedEditor();
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            collabRoomServiceProvider.overrideWithValue(service),
+            videoEditorProvider.overrideWith(() => editor),
+          ],
+          home: openPartPage(),
+        ),
+      );
+      await tester.tap(find.text('Open part'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.videoMetadataAnimatedStickersMissingBody('Heart')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.text(l10n.videoMetadataAnimatedStickersMissingUseStill),
+      );
+      await tester.pumpAndSettle();
+
+      expect(editor.attemptedFallbacks, [
+        {animatedTestSticker.assetPath},
+      ]);
+    });
+
     testWidgets('keeps showing the part while it slides away after sending', (
       tester,
     ) async {
@@ -147,30 +224,10 @@ void main() {
             videoEditorProvider.overrideWith(() => _RenderedEditor(rendered)),
             videoPublishProvider.overrideWith(() => publish),
           ],
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () {
-                ProviderScope.containerOf(context)
-                    .read(collabRoomPartProvider.notifier)
-                    .set(
-                      const CollabRoomPartContext(
-                        roomId: roomId,
-                        cellAspectRatio: 9 / 32,
-                        me: sam,
-                      ),
-                    );
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const CollabRoomPartPage(roomId: roomId),
-                  ),
-                );
-              },
-              child: const Text('open'),
-            ),
-          ),
+          home: openPartPage(),
         ),
       );
-      await tester.tap(find.text('open'));
+      await tester.tap(find.text('Open part'));
       await tester.pumpAndSettle();
       expect(find.text(l10n.collabRoomPartSendButton), findsOneWidget);
 
@@ -325,5 +382,45 @@ void main() {
 
       expect(find.byType(DivineIcon), findsNothing);
     });
+
+    testWidgets(
+      'offers Play while ready on explicit-Play hosts and gates on foreground',
+      (tester) async {
+        final player = _FakePlayer(requiresExplicitPlayback: true)
+          .._set(PlaybackStatus.ready);
+        addTearDown(player.dispose);
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: CollabRoomPartPreviewToggle(
+              controller: player,
+              playbackEligible: false,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(DivineIcon), findsNothing);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoMetadataPlayPreviewSemanticLabel),
+        );
+        await tester.pump();
+        expect(player.state.status, PlaybackStatus.ready);
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: CollabRoomPartPreviewToggle(
+              controller: player,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(DivineIcon), findsOneWidget);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoMetadataPlayPreviewSemanticLabel),
+        );
+        await tester.pump();
+        expect(player.state.status, PlaybackStatus.playing);
+      },
+    );
   });
 }

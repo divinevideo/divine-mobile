@@ -12,6 +12,7 @@ import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:notification_repository/notification_repository.dart';
+import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/dm/conversation_list/protected_minor_inbox_gate.dart';
 import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
@@ -43,6 +45,7 @@ import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sound_requests_providers.dart';
@@ -60,6 +63,7 @@ import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:openvine/services/video_event_publisher.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/startup/app_composition_root.dart';
 import 'package:openvine/widgets/app_lifecycle_handler.dart';
@@ -130,6 +134,9 @@ class _NoopVideoPublishNotifier extends VideoPublishNotifier {
 }
 
 class _PassThroughInboxGate implements ProtectedMinorInboxGate {
+  @override
+  bool get isRestricted => false;
+
   @override
   Stream<void> get changes => const Stream<void>.empty();
 
@@ -202,6 +209,56 @@ void main() {
         expect(service!.scheduledPostsRepository, same(repository));
       },
     );
+
+    testWidgets('gives a retried publish the series append', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var appendReads = 0;
+      VideoPublishService? service;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            scheduledPostsRepositoryProvider.overrideWithValue(null),
+            layerRasterizerProvider.overrideWithValue(_MockLayerRasterizer()),
+            uploadManagerProvider.overrideWithValue(_MockUploadManager()),
+            authServiceProvider.overrideWithValue(_MockAuthService()),
+            videoEventPublisherProvider.overrideWithValue(
+              _MockVideoEventPublisher(),
+            ),
+            blossomUploadServiceProvider.overrideWithValue(
+              _MockBlossomUploadService(),
+            ),
+            draftStorageServiceProvider.overrideWithValue(
+              _MockDraftStorageService(),
+            ),
+            profileRepositoryProvider.overrideWithValue(null),
+            dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            performanceMonitoringServiceProvider.overrideWithValue(
+              _MockPerformanceMonitoringService(),
+            ),
+            appendSeriesEpisodeProvider.overrideWith((ref) {
+              appendReads++;
+              return (seriesId, episodeCoordinate) async =>
+                  SeriesEpisodeOutcome.settled;
+            }),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              service = createBackgroundPublishService(
+                ref,
+                onProgress: ({required draftId, required progress}) {},
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(service, isNotNull);
+      expect(appendReads, equals(1));
+    });
   });
 
   group(AppCompositionRoot, () {
@@ -408,6 +465,12 @@ void main() {
         final container = ProviderScope.containerOf(
           tester.element(find.byType(GeoBlockingGate)),
         );
+        final updateBloc = tester
+            .element(find.byType(GeoBlockingGate))
+            .read<AppUpdateBloc>();
+        final updateDialogListener = tester.state(
+          find.byType(UpdateDialogListener),
+        );
 
         geoChecks.single.complete(allowed);
         await tester.pump();
@@ -436,6 +499,19 @@ void main() {
         await tester.pump();
         expect(geoChecks, hasLength(2));
         expect(find.byType(AppLifecycleHandler), findsNothing);
+
+        // The update check outlives the remount: a fresh bloc would find the
+        // check already done today and drop the update it had announced.
+        expect(
+          tester.element(find.byType(GeoBlockingGate)).read<AppUpdateBloc>(),
+          same(updateBloc),
+        );
+        // A pending dialog must survive along with the bloc while geo-blocking
+        // temporarily removes the navigator during the remount.
+        expect(
+          tester.state(find.byType(UpdateDialogListener)),
+          same(updateDialogListener),
+        );
 
         // The resume lands while no AppLifecycleHandler is mounted.
         tester.binding.handleAppLifecycleStateChanged(

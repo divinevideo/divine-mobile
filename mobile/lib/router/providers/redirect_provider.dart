@@ -7,7 +7,6 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Checks if the current user has any following in cache.
@@ -65,7 +64,7 @@ final hasFollowingInCacheProvider = Provider<bool>((ref) {
 
 /// Check if we should redirect to explore because user has no following list.
 ///
-/// Returns the redirect path (/explore) or null if no redirect needed.
+/// Returns the Popular Explore tab path or null if no redirect is needed.
 /// This is a family provider that takes the current location as a parameter.
 final ProviderFamily<String?, String> checkEmptyFollowingRedirectProvider =
     Provider.family<String?, String>((ref, location) {
@@ -84,7 +83,7 @@ final ProviderFamily<String?, String> checkEmptyFollowingRedirectProvider =
       );
 
       if (!hasFollowing) {
-        final target = ExploreScreen.pathForTab('popular');
+        const target = RoutePaths.explorePopular;
         Log.debug(
           'Redirecting to $target because no following list found',
           name: 'AppRouter',

@@ -99,7 +99,9 @@ void main() {
       ).thenReturn(const Duration(seconds: 6));
       when(clipManager.holdCapturedChromaKeyBakes).thenReturn(null);
       when(clipManager.releaseCapturedChromaKeyBakes).thenReturn(null);
-      when(clipManager.startRecording).thenReturn(null);
+      when(
+        () => clipManager.startRecording(timeScale: any(named: 'timeScale')),
+      ).thenReturn(null);
       when(countdown.preload).thenAnswer((_) async {});
       when(countdown.playShortBeep).thenAnswer((_) async {});
       when(countdown.playLongBeepAndWait).thenAnswer((_) async {});

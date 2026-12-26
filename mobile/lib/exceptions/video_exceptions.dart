@@ -81,6 +81,21 @@ class PollPublishException implements Exception {
   String toString() => 'PollPublishException: $message';
 }
 
+/// A full-length (kind 34235) publish whose active account, or whose signed
+/// event, no longer matches the owner and coordinate it was started for.
+class VideoPublishIdentityException implements Exception {
+  const VideoPublishIdentityException.inactiveOwner()
+    : reason = 'The upload owner is no longer the active account.';
+
+  const VideoPublishIdentityException.signedCoordinateMismatch()
+    : reason = 'The signed event does not match the requested video.';
+
+  final String reason;
+
+  @override
+  String toString() => 'VideoPublishIdentityException: $reason';
+}
+
 /// The authoritative Divine publish surface rejected the signed-in account.
 class AccountRestrictedPublishException implements Exception {
   const AccountRestrictedPublishException({
@@ -109,4 +124,36 @@ class SoundReusePublicationException implements Exception {
   final String message;
   @override
   String toString() => 'SoundReusePublicationException: $message';
+}
+
+/// Exception thrown when the new series a post was to go out in was not
+/// confirmed as created on this device, or the editor closed while it was
+/// being created (#8105).
+///
+/// The video was not uploaded or published. A relay may still hold the
+/// series, when this device could not save it or the relay answered too late,
+/// so trying again can create a second one.
+class VideoSeriesNotCreatedException implements Exception {
+  const VideoSeriesNotCreatedException();
+
+  @override
+  String toString() => 'VideoSeriesNotCreatedException';
+}
+
+/// Exception thrown when a 60s recording, which goes out as a series, also has
+/// a post time (#8105).
+///
+/// Its episodes go out one after the other right away, so none can wait.
+/// Nothing was created, uploaded or published; clearing the post time lets it
+/// post.
+class VideoSeriesScheduledException implements Exception {
+  const VideoSeriesScheduledException();
+
+  @override
+  String toString() => 'VideoSeriesScheduledException';
+}
+
+/// The edited timeline has an episode below the minimum, before encoding.
+class VideoSeriesPartTooShortException implements Exception {
+  const VideoSeriesPartTooShortException();
 }

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -20,24 +21,44 @@ const creatorB =
 const creatorC =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 
-Event _notifyEvent(List<String> pubkeys, {int createdAt = 1710000000}) => Event(
+const seriesA = '30005:$creatorA:cooking-at-home';
+const seriesB = '30005:$creatorB:road-trip';
+
+Event _notifyEvent(
+  List<String> pubkeys, {
+  int createdAt = 1710000000,
+  List<String> series = const [],
+}) => Event(
   ownerPubkey,
   Nip51PeopleListCodec.kind,
   [
     ['d', Nip51PeopleListCodec.notifyDTag],
     ['title', 'Notify'],
     for (final p in pubkeys) ['p', p],
+    for (final a in series) ['a', a],
   ],
   '',
   createdAt: createdAt,
 );
 
-/// Shapes a `queryEventsDetailed` answer.
-({List<Event> events, bool timedOut, bool noRelays}) _readResult(
+/// Series coordinates carried on the event handed to `publishEvent`.
+List<String> _publishedSeries(Event event) => event.tags
+    .where((t) => t.length >= 2 && t[0] == 'a')
+    .map((t) => t[1])
+    .toList();
+
+/// Shapes a `readCurrentVersion` answer: [events] holds at most the one
+/// current version, and a timed-out or relay-less read fails.
+CurrentVersionRead _readResult(
   List<Event> events, {
   bool timedOut = false,
   bool noRelays = false,
-}) => (events: events, timedOut: timedOut, noRelays: noRelays);
+}) {
+  if (timedOut || noRelays) return CurrentVersionFailed(noRelay: noRelays);
+  return events.isEmpty
+      ? const CurrentVersionAbsent()
+      : CurrentVersionFound(events.single);
+}
 
 /// Member pubkeys carried on the event handed to `publishEvent`.
 List<String> _publishedMembers(Event event) => event.tags
@@ -87,10 +108,10 @@ void main() {
       bool noRelays = false,
     }) {
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
         ),
       ).thenAnswer(
         (_) async =>
@@ -119,24 +140,12 @@ void main() {
         );
       });
 
-      test('keeps the newest generation when relays return several', () async {
-        stubRead([
-          _notifyEvent([creatorA, creatorB]),
-          _notifyEvent([creatorA], createdAt: 1710000500),
-        ]);
-
-        expect(
-          await repository.readSubscriptions(ownerPubkey: ownerPubkey),
-          equals({creatorA}),
-        );
-      });
-
       test('throws rather than reporting empty when the read throws', () async {
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
           ),
         ).thenThrow(StateError('relay down'));
 
@@ -229,10 +238,10 @@ void main() {
         () async {
           var attempts = 0;
           when(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => client.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
             ),
           ).thenAnswer((_) async {
             attempts++;
@@ -258,10 +267,10 @@ void main() {
       test('shares one relay read across concurrent mounts', () async {
         var attempts = 0;
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
           ),
         ).thenAnswer((_) async {
           attempts++;
@@ -350,21 +359,10 @@ void main() {
         );
       }
 
-      test('uses all-relay settlement without the local event cache', () async {
+      test('reads the current version from every configured relay', () async {
         stubRead([
-          _notifyEvent([creatorA]),
+          _notifyEvent([creatorA, creatorC]),
         ]);
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async => _readResult([
-            _notifyEvent([creatorA, creatorC]),
-          ]),
-        );
         stubPublishSuccess();
 
         await repository.subscribe(
@@ -372,11 +370,52 @@ void main() {
           creatorPubkey: creatorB,
         );
 
+        verify(
+          () => client.readCurrentVersion(
+            kind: Nip51PeopleListCodec.kind,
+            pubkey: ownerPubkey,
+            dTag: Nip51PeopleListCodec.notifyDTag,
+          ),
+        ).called(1);
         final published =
             verify(() => client.publishEvent(captureAny())).captured.single
                 as Event;
         expect(_publishedMembers(published), [creatorA, creatorC, creatorB]);
       });
+
+      test(
+        'publishes nothing when a configured relay left the read unanswered, '
+        'even though another returned the list',
+        () async {
+          stubRead([
+            _notifyEvent([creatorA], series: [seriesB]),
+          ]);
+          await repository.readSubscriptions(ownerPubkey: ownerPubkey);
+          // What readCurrentVersion answers when one relay returned the list
+          // and another never answered, even on fresh connections.
+          when(
+            () => client.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+            ),
+          ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: false));
+          stubPublishSuccess();
+
+          final creator = await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+          final series = await repository.subscribeToSeries(
+            ownerPubkey: ownerPubkey,
+            seriesCoordinate: seriesA,
+          );
+
+          expect(creator.status, PeopleListPublishStatus.failed);
+          expect(series.status, PeopleListPublishStatus.failed);
+          verifyNever(() => client.publishEvent(any()));
+        },
+      );
 
       test('refresh waits for the complete mutation before reading', () async {
         stubRead([
@@ -388,10 +427,10 @@ void main() {
         var publishInFlight = false;
         var readDuringPublish = false;
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
           ),
         ).thenAnswer((_) async {
           readDuringPublish |= publishInFlight;
@@ -774,10 +813,10 @@ void main() {
         () async {
           var attempts = 0;
           when(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => client.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
             ),
           ).thenAnswer((_) async {
             attempts++;
@@ -939,49 +978,6 @@ void main() {
 
     group('refresh', () {
       test(
-        'picks the same tied revision whichever order relays return',
-        () async {
-          final higherId = _notifyEvent([creatorA])
-            ..id =
-                'ffffffffffffffffffffffffffffffff'
-                'ffffffffffffffffffffffffffffffff';
-          final lowerId = _notifyEvent([creatorB])
-            ..id =
-                '00000000000000000000000000000000'
-                '00000000000000000000000000000000';
-
-          // Both orders must agree, or the tie-break is still relay order in
-          // disguise: a "last one wins" rule also answers creatorB for the
-          // first order alone, so one ordering cannot tell the two apart.
-          stubRead([higherId, lowerId]);
-          final higherFirst = await repository.readSubscriptions(
-            ownerPubkey: ownerPubkey,
-          );
-
-          final reversedClient = _MockNostrClient();
-          when(
-            () => reversedClient.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-            ),
-          ).thenAnswer(
-            (_) async => _readResult([lowerId, higherId]),
-          );
-          final reversedRepository = NotifySubscriptionsRepositoryImpl(
-            nostrClient: reversedClient,
-          );
-          addTearDown(reversedRepository.dispose);
-          final lowerFirst = await reversedRepository.readSubscriptions(
-            ownerPubkey: ownerPubkey,
-          );
-
-          expect(higherFirst, equals({creatorB}));
-          expect(lowerFirst, equals(higherFirst));
-        },
-      );
-
-      test(
         'a same-second revision with a lower id replaces the snapshot',
         () async {
           stubRead([
@@ -1045,15 +1041,51 @@ void main() {
         },
       );
 
+      test(
+        'an expired higher id cannot erase the same-second winning members',
+        () async {
+          final winner = _notifyEvent([creatorA], series: [seriesA])
+            ..id =
+                '00000000000000000000000000000000'
+                '00000000000000000000000000000000';
+          stubRead([winner]);
+          expect(
+            await repository.readSubscriptions(ownerPubkey: ownerPubkey),
+            equals({creatorA}),
+          );
+
+          final expired = _notifyEvent([creatorC], series: [seriesB])
+            ..tags.add(['expiration', '1710003600'])
+            ..id =
+                'ffffffffffffffffffffffffffffffff'
+                'ffffffffffffffffffffffffffffffff';
+          stubRead([expired]);
+          stubPublishSuccess();
+          await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+
+          final published =
+              verify(() => client.publishEvent(captureAny())).captured.single
+                  as Event;
+          expect(
+            _publishedMembers(published),
+            unorderedEquals([creatorA, creatorB]),
+          );
+          expect(_publishedSeries(published), [seriesA]);
+        },
+      );
+
       test('replaces a stale snapshot and emits the new set', () async {
         var events = [
           _notifyEvent([creatorA]),
         ];
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
           ),
         ).thenAnswer((_) async => _readResult(events));
 
@@ -1086,10 +1118,10 @@ void main() {
       test('keeps the last good snapshot when the re-read fails', () async {
         var reads = 0;
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
           ),
         ).thenAnswer((_) async {
           reads++;
@@ -1113,6 +1145,172 @@ void main() {
           equals({creatorA}),
           reason: 'a failed re-read must not clear the known subscriptions',
         );
+      });
+    });
+
+    group('series subscriptions', () {
+      Event published() =>
+          verify(() => client.publishEvent(captureAny())).captured.single
+              as Event;
+
+      test('adds the series as an a tag and keeps every creator', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesB]),
+        ]);
+        stubPublishSuccess();
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.submitted, isTrue);
+        final event = published();
+        expect(_publishedSeries(event), equals([seriesB, seriesA]));
+        expect(_publishedMembers(event), equals([creatorA]));
+      });
+
+      test('mints the list with the series when none exists', () async {
+        stubRead(const []);
+        stubPublishSuccess();
+
+        await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        final event = published();
+        expect(
+          event.tags.first,
+          equals(['d', Nip51PeopleListCodec.notifyDTag]),
+        );
+        expect(_publishedSeries(event), equals([seriesA]));
+        expect(_publishedMembers(event), isEmpty);
+      });
+
+      test('removes the series and keeps the rest of the list', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesA, seriesB]),
+        ]);
+        stubPublishSuccess();
+
+        final result = await repository.unsubscribeFromSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.submitted, isTrue);
+        final event = published();
+        expect(_publishedSeries(event), equals([seriesB]));
+        expect(_publishedMembers(event), equals([creatorA]));
+      });
+
+      test('a creator bell keeps the series already in the list', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesA]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final event = published();
+        expect(_publishedSeries(event), equals([seriesA]));
+        expect(_publishedMembers(event), equals([creatorA, creatorB]));
+      });
+
+      test('is a no-op when already subscribed', () async {
+        stubRead([
+          _notifyEvent(const [], series: [seriesA]),
+        ]);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.noop));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('refuses to subscribe the owner to their own series', () async {
+        stubRead(const []);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: '30005:$ownerPubkey:my-series',
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.noop));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('refuses an empty coordinate', () async {
+        stubRead(const []);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: '',
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.noop));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('publishes nothing when the list could not be read', () async {
+        stubRead(const [], timedOut: true);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.failed));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('watchSeriesSubscriptions emits the loaded set then each '
+          'mutation', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesA]),
+        ]);
+        stubPublishSuccess();
+
+        final emitted = <Set<String>>[];
+        final subscription = repository
+            .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+            .listen(emitted.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(
+          emitted,
+          equals([
+            {seriesA},
+          ]),
+        );
+
+        await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesB,
+        );
+        await pumpEventQueue();
+
+        expect(emitted.last, equals({seriesA, seriesB}));
+      });
+
+      test('a listener after the read starts from the loaded set', () async {
+        stubRead([
+          _notifyEvent(const [], series: [seriesB]),
+        ]);
+        await repository.readSubscriptions(ownerPubkey: ownerPubkey);
+
+        final first = await repository
+            .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+            .first;
+
+        expect(first, equals({seriesB}));
       });
     });
 
@@ -1143,6 +1341,277 @@ void main() {
           reason: 'a late listener must see the loaded set, not only changes',
         );
       });
+    });
+
+    group('source lifecycle tags (#8832, #8831)', () {
+      Event notifySource(
+        List<List<String>> extra, {
+        int createdAt = 1710000000,
+      }) => Event(
+        ownerPubkey,
+        Nip51PeopleListCodec.kind,
+        [
+          ['d', Nip51PeopleListCodec.notifyDTag],
+          ['title', 'Notify'],
+          ['p', creatorA],
+          ...extra,
+        ],
+        '',
+        createdAt: createdAt,
+      );
+
+      test(
+        'a relay list whose expiration has passed counts as no list',
+        () async {
+          stubRead([
+            notifySource(const [
+              ['expiration', '1710003600'],
+            ]),
+          ]);
+          stubPublishSuccess();
+
+          await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+
+          final published =
+              verify(() => client.publishEvent(captureAny())).captured.single
+                  as Event;
+          expect(_publishedMembers(published), equals([creatorB]));
+          expect(published.tags.where((t) => t.first == 'expiration'), isEmpty);
+          expect(published.createdAt, greaterThan(1710000000));
+        },
+      );
+
+      test('keeps a pending expiration through a subscribe', () async {
+        stubRead([
+          notifySource(const [
+            ['expiration', '4102444800'],
+          ]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.single
+                as Event;
+        expect(_publishedMembers(published), equals([creatorA, creatorB]));
+        expect(
+          published.tags,
+          contains(equals(const ['expiration', '4102444800'])),
+        );
+      });
+
+      test(
+        'does not build on its own publish once that expiration passed',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          stubPublishSuccess();
+          await withClock(Clock.fixed(start), () async {
+            await repository.subscribe(
+              ownerPubkey: ownerPubkey,
+              creatorPubkey: creatorB,
+            );
+          });
+          // Past the expiry the relays stop serving the list.
+          stubRead(const []);
+
+          await withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            return repository.subscribe(
+              ownerPubkey: ownerPubkey,
+              creatorPubkey: creatorC,
+            );
+          });
+
+          final published = verify(
+            () => client.publishEvent(captureAny()),
+          ).captured.cast<Event>();
+          expect(published, hasLength(2));
+          expect(_publishedMembers(published.last), equals([creatorC]));
+          expect(
+            published.last.tags.where((t) => t.first == 'expiration'),
+            isEmpty,
+          );
+          expect(
+            published.last.createdAt,
+            greaterThan(published.first.createdAt),
+          );
+        },
+      );
+
+      test('a subscribe drops the source client tag', () async {
+        stubRead([
+          notifySource(const [
+            ['client', 'Another App'],
+          ]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.single
+                as Event;
+        expect(published.tags.where((t) => t.first == 'client'), isEmpty);
+      });
+
+      test(
+        'moves from an expired cached list to a newer one in one emission',
+        () async {
+          final start = DateTime.utc(2026);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          await withClock(Clock.fixed(start), () {
+            return repository.refresh(ownerPubkey: ownerPubkey);
+          });
+          final emitted = <Set<String>>[];
+          final subscription = withClock(
+            Clock.fixed(start),
+            () => repository
+                .watchSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add),
+          );
+          addTearDown(subscription.cancel);
+          await pumpEventQueue();
+          expect(
+            emitted,
+            equals([
+              {creatorA},
+            ]),
+          );
+
+          stubRead([
+            _notifyEvent([creatorB], createdAt: startSeconds + 1000),
+          ]);
+          await withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            return repository.refresh(ownerPubkey: ownerPubkey);
+          });
+          await pumpEventQueue();
+
+          expect(
+            emitted,
+            equals([
+              {creatorA},
+              {creatorB},
+            ]),
+          );
+        },
+      );
+
+      test('reads a cached list as empty once its expiration passes', () async {
+        final start = DateTime.utc(2027);
+        final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+        stubRead([
+          notifySource([
+            ['expiration', '${startSeconds + 600}'],
+          ], createdAt: startSeconds - 60),
+        ]);
+        final before = await withClock(
+          Clock.fixed(start),
+          () => repository.readSubscriptions(ownerPubkey: ownerPubkey),
+        );
+        expect(before, equals({creatorA}));
+
+        final after = await withClock(
+          Clock.fixed(start.add(const Duration(hours: 1))),
+          () => repository.readSubscriptions(ownerPubkey: ownerPubkey),
+        );
+
+        expect(after, isEmpty);
+      });
+
+      test(
+        'a creator watcher that starts after the cached list expired sees '
+        'it empty',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          final before = await withClock(
+            Clock.fixed(start),
+            () => repository.readSubscriptions(ownerPubkey: ownerPubkey),
+          );
+          expect(before, equals({creatorA}));
+
+          final emitted = <Set<String>>[];
+          withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            final subscription = repository
+                .watchSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add);
+            addTearDown(subscription.cancel);
+          });
+          await pumpEventQueue();
+
+          expect(emitted, equals([<String>{}]));
+        },
+      );
+
+      test(
+        'a series watcher that starts after the cached list expired sees '
+        'it empty',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            _notifyEvent(
+              [creatorA],
+              series: [seriesA],
+              createdAt: startSeconds - 60,
+            )..tags.add(['expiration', '${startSeconds + 600}']),
+          ]);
+          await withClock(Clock.fixed(start), () {
+            return repository.refresh(ownerPubkey: ownerPubkey);
+          });
+          final before = <Set<String>>[];
+          final earlyWatch = withClock(
+            Clock.fixed(start),
+            () => repository
+                .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(before.add),
+          );
+          await pumpEventQueue();
+          await earlyWatch.cancel();
+          expect(
+            before,
+            equals([
+              {seriesA},
+            ]),
+          );
+
+          final emitted = <Set<String>>[];
+          withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            final subscription = repository
+                .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add);
+            addTearDown(subscription.cancel);
+          });
+          await pumpEventQueue();
+
+          expect(emitted, equals([<String>{}]));
+        },
+      );
     });
   });
 }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
@@ -27,6 +28,7 @@ class _VideoMetadataClassicPreviewThumbnailState
   static const _hideDelay = Duration(seconds: 1);
 
   DivineVideoPlayerController? _controller;
+  StreamSubscription<DivineVideoPlayerState>? _stateSubscription;
 
   /// The player still starting for the finished video, until it plays.
   DivineVideoPlayerController? _startingPlayer;
@@ -66,6 +68,8 @@ class _VideoMetadataClassicPreviewThumbnailState
     _loadGeneration++;
     _hideTimer?.cancel();
     _iconVisible.dispose();
+    unawaited(_stateSubscription?.cancel());
+    _stateSubscription = null;
     _releaseStartingPlayer(
       'dispose the classic metadata preview still starting',
     );
@@ -74,6 +78,18 @@ class _VideoMetadataClassicPreviewThumbnailState
       _release(controller, 'dispose classic metadata preview player');
     }
     super.dispose();
+  }
+
+  void _cancelStateSubscription() {
+    final subscription = _stateSubscription;
+    _stateSubscription = null;
+    if (subscription == null) return;
+    runDetached(
+      subscription.cancel(),
+      'cancel classic metadata preview state listener',
+      logName: 'VideoMetadataClassicPreviewThumbnail',
+      category: LogCategory.video,
+    );
   }
 
   /// Plays the finished video, and only that one.
@@ -97,6 +113,7 @@ class _VideoMetadataClassicPreviewThumbnailState
     final previous = _controller;
     if (previous != null) {
       _hideTimer?.cancel();
+      _cancelStateSubscription();
       setState(() {
         _controller = null;
         _isPlayerReady = false;
@@ -144,14 +161,32 @@ class _VideoMetadataClassicPreviewThumbnailState
   Future<void> _togglePlayPause() async {
     final controller = _controller;
     if (controller == null) return;
-    if (_isPlaying) {
+    final targetPlaying = !_isPlaying;
+    if (!targetPlaying) {
       await controller.pause();
     } else {
+      if (!ref.read(playbackEligibleProvider)) return;
+      final epoch = ref.read(playbackRequestEpochProvider);
+      if (controller.state.status.isCompleted) {
+        await controller.seekTo(Duration.zero);
+        if (!mounted ||
+            !identical(controller, _controller) ||
+            !ref.read(playbackEligibleProvider) ||
+            ref.read(playbackRequestEpochProvider) != epoch) {
+          return;
+        }
+      }
       await controller.play();
+      if (!mounted ||
+          !identical(controller, _controller) ||
+          !ref.read(playbackEligibleProvider) ||
+          ref.read(playbackRequestEpochProvider) != epoch) {
+        return;
+      }
     }
     // The video was discarded meanwhile and its player released.
     if (!mounted || !identical(controller, _controller)) return;
-    setState(() => _isPlaying = !_isPlaying);
+    setState(() => _isPlaying = targetPlaying);
 
     _hideTimer?.cancel();
     if (_isPlaying) {
@@ -164,12 +199,27 @@ class _VideoMetadataClassicPreviewThumbnailState
     }
   }
 
+  void _onControllerStateChanged(
+    DivineVideoPlayerController controller,
+    DivineVideoPlayerState state,
+  ) {
+    if (!mounted || !identical(controller, _controller)) return;
+    final playing = state.isPlaying || state.isBuffering;
+    if (playing == _isPlaying) return;
+    setState(() => _isPlaying = playing);
+    if (!playing) {
+      _hideTimer?.cancel();
+      _iconVisible.value = true;
+    }
+  }
+
   Future<void> _initPlayer(String filePath, int generation) async {
     final controller = DivineVideoPlayerController(
       useTexture: true,
       debugLabel: 'metadata_classic_thumbnail',
     );
     _startingPlayer = controller;
+    var isForeground = false;
     // A load that stops early was superseded, and whatever superseded it
     // already released this player.
     try {
@@ -185,7 +235,8 @@ class _VideoMetadataClassicPreviewThumbnailState
       if (!_isCurrentLoad(generation)) return;
       await controller.setLooping(looping: true);
       if (!_isCurrentLoad(generation)) return;
-      await controller.play();
+      isForeground = ref.read(playbackEligibleProvider);
+      await controller.playAutomatically(isForeground: isForeground);
       if (!_isCurrentLoad(generation)) return;
     } catch (e, stackTrace) {
       if (!_isCurrentLoad(generation)) return;
@@ -201,10 +252,19 @@ class _VideoMetadataClassicPreviewThumbnailState
     }
 
     _startingPlayer = null;
+    _cancelStateSubscription();
+    _stateSubscription = controller.stateStream.listen(
+      (state) => _onControllerStateChanged(controller, state),
+    );
+    final startsPlaying = !controller.requiresExplicitPlayback || isForeground;
+    if (!startsPlaying) {
+      _hideTimer?.cancel();
+      _iconVisible.value = true;
+    }
     setState(() {
       _controller = controller;
       _isPlayerReady = true;
-      _isPlaying = true;
+      _isPlaying = startsPlaying;
     });
   }
 

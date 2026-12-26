@@ -145,20 +145,31 @@ class _BottomPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (showFontSelector, showEffectsPanel, showBottomPanel) = context
-        .select(
-          (VideoEditorTextBloc bloc) => (
-            bloc.state.showFontSelector,
-            bloc.state.showEffectsPanel,
-            bloc.state.showsPanel,
-          ),
-        );
+    final (
+      showFontSelector,
+      showEffectsPanel,
+      showBottomPanel,
+      styleTab,
+    ) = context.select(
+      (VideoEditorTextBloc bloc) => (
+        bloc.state.showFontSelector,
+        bloc.state.showEffectsPanel,
+        bloc.state.showsPanel,
+        bloc.state.styleTab,
+      ),
+    );
 
     // A panel shown in place of the keyboard scrolls rather than growing over
     // the text at a large text size. The keyboard spacer keeps its height:
     // the keyboard under it does not shrink.
+    final minTextAreaHeight = showEffectsPanel && styleTab == .look
+        ? max(
+            _minTextAreaHeight,
+            VideoEditorTextOverlayControls.minHeightWithLookControls(context),
+          )
+        : _minTextAreaHeight;
     final maxHeight = showBottomPanel
-        ? max(0.0, screenHeight - _minTextAreaHeight)
+        ? max(0.0, screenHeight - minTextAreaHeight)
         : screenHeight;
 
     return ConstrainedBox(
@@ -217,6 +228,12 @@ class _TextEditor extends StatelessWidget {
   final GlobalKey<TextEditorState> editorKey;
   final TextLayer? layer;
 
+  /// What new text starts with; an edited [layer] brings its own.
+  ///
+  /// The editor reads its start values once, in its first build, when the
+  /// bloc still holds the text edited before this one.
+  static const _newText = VideoEditorTextState();
+
   /// Maps [TextAlign] to [Alignment] for the input text field position.
   static Alignment _getInputAlignment(TextAlign textAlign) {
     return switch (textAlign) {
@@ -228,18 +245,8 @@ class _TextEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (
-      alignment,
-      backgroundStyle,
-      color,
-      selectedFontIndex,
-    ) = context.select(
-      (VideoEditorTextBloc bloc) => (
-        bloc.state.alignment,
-        bloc.state.backgroundStyle,
-        bloc.state.color,
-        bloc.state.selectedFontIndex,
-      ),
+    final alignment = context.select(
+      (VideoEditorTextBloc bloc) => bloc.state.alignment,
     );
 
     return MediaQuery.removeViewPadding(
@@ -282,11 +289,10 @@ class _TextEditor extends StatelessWidget {
             safeArea: const EditorSafeArea.none(),
             enableAutocorrect: false,
             resizeToAvoidBottomInset: false,
-            initialBackgroundColorMode: backgroundStyle,
-            initialTextAlign: alignment,
-            initialPrimaryColor: color,
-            defaultTextStyle:
-                VideoEditorConstants.textFonts[selectedFontIndex](),
+            initialBackgroundColorMode: _newText.backgroundStyle,
+            initialTextAlign: _newText.alignment,
+            initialPrimaryColor: _newText.color,
+            defaultTextStyle: _newText.selectedFont(),
             inputTextFieldAlign: _getInputAlignment(alignment),
             enableAutoOverflow: false,
             widgets: TextEditorWidgets(

@@ -17,18 +17,23 @@ import 'package:curated_list_repository/curated_list_repository.dart'
     show CuratedListRepository;
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:http/http.dart' show Client;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart' show getPublicKey;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nip02/contact_list.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -45,18 +50,26 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/connection_status_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart' show RsvpRepository;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_responses_repository/video_responses_repository.dart'
     show RepliesCuration;
+import 'package:videos_repository/videos_repository.dart' show VideosRepository;
 
 import '../helpers/committed_list_account.dart';
 import '../helpers/curated_list_publish_stubs.dart';
+
+import '../helpers/stub_blocklist_mute_subscription.dart';
+import '../helpers/synced_viewer.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
 
@@ -99,7 +112,23 @@ class _MockIdentityEventsDao extends Mock implements IdentityEventsDao {}
 
 class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
 
+class _MockHttpClient extends Mock implements Client {}
+
 class _MockProfileReader extends Mock implements ProfileReader {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _Counter extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void increment() => state++;
+}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _MockModerationLabelService extends Mock
+    implements ModerationLabelService {}
 
 class _TestNostrSession extends NostrSession {
   _TestNostrSession(this._readiness);
@@ -133,6 +162,7 @@ void main() {
       addTearDown(blocklistRepository.dispose);
       final client = _MockNostrClient();
       when(() => client.publicKey).thenReturn(owner);
+      stubBlocklistMuteSubscription(client);
       when(
         () => client.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
@@ -175,10 +205,8 @@ void main() {
       late BlockedCommentFilter filter;
 
       setUp(() {
-        final client = _MockNostrClient();
-        when(() => client.publicKey).thenReturn(owner);
         filter = commentBlockFilter(
-          nostrClient: client,
+          viewerPubkey: () => owner,
           blocklistRepository: blocklistRepository,
           engine: ContentPolicyEngine.defaultRules(),
         );
@@ -195,6 +223,16 @@ void main() {
       test('keeps the comments of authors nobody blocked', () {
         expect(filter(stranger, rootAuthorPubkey: owner), isFalse);
       });
+
+      test("drops a blocked author's comment while no viewer is signed in", () {
+        final signedOut = commentBlockFilter(
+          viewerPubkey: () => null,
+          blocklistRepository: blocklistRepository,
+          engine: ContentPolicyEngine.defaultRules(),
+        );
+
+        expect(signedOut(blocked, rootAuthorPubkey: owner), isTrue);
+      });
     });
   });
 
@@ -202,9 +240,7 @@ void main() {
     test('preserves independent account policy while reviewing own blocks', () {
       final owner = 'a' * 64;
       final author = 'b' * 64;
-      final client = _MockNostrClient();
       final blocks = _MockBlocklistRepository();
-      when(() => client.publicKey).thenReturn(owner);
       when(() => blocks.blockedPubkeysForAccount(owner)).thenReturn({author});
       when(() => blocks.currentState).thenReturn(
         ContentPolicyState(
@@ -216,11 +252,251 @@ void main() {
         ),
       );
       final filter = commentBlockFilter(
-        nostrClient: client,
+        viewerPubkey: () => owner,
         blocklistRepository: blocks,
         engine: ContentPolicyEngine.defaultRules(),
       );
       expect(filter(author, rootAuthorPubkey: owner), isTrue);
+    });
+  });
+
+  group('categoriesRepositoryProvider', () {
+    // A labeler's answer, by the id of the video it names.
+    ModerationLabelService labelerNaming(Map<String, String> labels) {
+      final service = _MockModerationLabelService();
+      when(() => service.getContentWarnings(any())).thenAnswer((i) {
+        final id = i.positionalArguments.single as String;
+        return [
+          if (labels[id] case final value?)
+            ModerationLabel(
+              labelValue: value,
+              labelerPubkey: syntheticTestPubkey,
+              targetEventId: id,
+            ),
+        ];
+      });
+      when(
+        () => service.getContentWarningsByAddressableId(any()),
+      ).thenReturn([]);
+      when(() => service.getContentWarningsByHash(any())).thenReturn([]);
+      when(() => service.getLabelsForPubkey(any())).thenReturn([]);
+      return service;
+    }
+
+    Future<ContentFilterService> unverifiedFilters() async {
+      SharedPreferences.setMockInitialValues({});
+      final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
+        preferences: await SharedPreferences.getInstance(),
+        currentPubkeyHex: () => pubkey,
+      );
+      await age.initialize();
+      final filters = ContentFilterService(ageVerificationService: age);
+      addTearDown(filters.dispose);
+      await filters.initialize();
+      return filters;
+    }
+
+    // The server answers with one video the creator labeled, nudity unless
+    // told otherwise, and one unlabeled.
+    Future<List<VideoEvent>> Function() categoryReader(
+      ContentFilterService filters, {
+      List<String> creatorLabels = const ['nudity'],
+      String author = syntheticTestPubkey,
+      ModerationLabelService Function(Ref ref)? labelService,
+      void Function(ProviderContainer container)? onContainer,
+    }) {
+      VideoStats stats(String id, {List<String> labels = const []}) =>
+          VideoStats(
+            id: id,
+            pubkey: author,
+            createdAt: DateTime(2026),
+            kind: 34236,
+            dTag: id,
+            title: id,
+            thumbnail: 'https://cdn.divine.video/$id.jpg',
+            videoUrl: 'https://cdn.divine.video/$id.mp4',
+            reactions: 0,
+            comments: 0,
+            reposts: 0,
+            engagementScore: 0,
+            contentWarningLabels: labels,
+          );
+      final api = _MockFunnelcakeApiClient();
+      when(
+        () => api.getVideosByCategory(
+          category: 'music',
+          before: any(named: 'before'),
+          sort: any(named: 'sort'),
+          platform: any(named: 'platform'),
+        ),
+      ).thenAnswer(
+        (_) async => [
+          stats('labeled', labels: creatorLabels),
+          stats('plain'),
+        ],
+      );
+      final blocks = _MockBlocklistRepository();
+      when(() => blocks.currentState).thenReturn(
+        const ContentPolicyState(
+          currentUserPubkey: pubkey,
+          mutedPubkeys: {},
+          blockedPubkeys: {},
+          pubkeysBlockingUs: {},
+          pubkeysMutingUs: {},
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          funnelcakeApiClientProvider.overrideWithValue(api),
+          contentFilterServiceProvider.overrideWithValue(filters),
+          moderationLabelServiceProvider.overrideWith(
+            labelService ?? (_) => labelerNaming(const {}),
+          ),
+          contentBlocklistRepositoryProvider.overrideWithValue(blocks),
+          contentPolicyEngineProvider.overrideWithValue(
+            ContentPolicyEngine.defaultRules(),
+          ),
+          nostrSessionProvider.overrideWith(
+            () => _TestNostrSession(
+              const NostrSessionReadiness.identityKnown(pubkey: pubkey),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      onContainer?.call(container);
+      final repository = container.read(categoriesRepositoryProvider);
+      return () async =>
+          (await repository.getVideosForCategory(category: 'music')).videos;
+    }
+
+    void expectLabeledWithWarning(List<VideoEvent> videos) {
+      expect(videos.map((video) => video.id), ['labeled', 'plain']);
+      expect(videos.first.warnLabels, ['nudity']);
+    }
+
+    test('leaves out a labeled video until an adult opts in', () async {
+      SharedPreferences.setMockInitialValues({});
+      final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
+        preferences: await SharedPreferences.getInstance(),
+        currentPubkeyHex: () => pubkey,
+      );
+      await age.initialize();
+      final filters = ContentFilterService(ageVerificationService: age);
+      addTearDown(filters.dispose);
+      await filters.initialize();
+      final read = categoryReader(filters);
+
+      expect((await read()).map((video) => video.id), ['plain']);
+
+      expect(await age.setAdultContentVerified(true), isTrue);
+      await filters.setPreference(
+        ContentLabel.nudity,
+        ContentFilterPreference.warn,
+      );
+      expectLabeledWithWarning(await read());
+    });
+
+    test('leaves out a video only a labeler labeled', () async {
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (_) => labelerNaming(const {'plain': 'nudity'}),
+      );
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('keeps a video the viewer made and labeled, with a '
+        'warning', () async {
+      final filters = await unverifiedFilters();
+      Future<List<VideoEvent>> readFrom(String author) => categoryReader(
+        filters,
+        creatorLabels: const ['alcohol'],
+        author: author,
+      )();
+
+      expect((await readFrom(syntheticTestPubkey)).map((v) => v.id), [
+        'plain',
+      ]);
+      final own = await readFrom(pubkey);
+      expect(own.map((video) => video.id), ['labeled', 'plain']);
+      expect(own.first.warnLabels, ['alcohol']);
+    });
+
+    test('follows a replaced label service without losing its '
+        'cache', () async {
+      late Ref labelRef;
+      var labels = const <String, String>{};
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (ref) {
+          labelRef = ref;
+          return labelerNaming(labels);
+        },
+      );
+      expect((await read()).map((video) => video.id), ['labeled', 'plain']);
+
+      // A new Nostr client replaces the service while a gallery that read the
+      // repository once stays open.
+      labels = const {'plain': 'nudity'};
+      labelRef.invalidateSelf();
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('keeps filtering for a gallery that outlives a replaced '
+        'repository', () async {
+      late ProviderContainer container;
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (_) => labelerNaming(const {'plain': 'nudity'}),
+        onContainer: (value) => container = value,
+      );
+
+      // A new environment or blocklist replaces the repository while a gallery
+      // still reads the one it started with.
+      container.invalidate(categoriesRepositoryProvider);
+      container.read(categoriesRepositoryProvider);
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('follows the choice an adult made on the website on Apple '
+        'platforms', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final viewer = await createSyncedViewer(pubkey: pubkey);
+      final read = categoryReader(viewer.filters);
+
+      expect((await read()).map((video) => video.id), ['plain']);
+
+      await viewer.receive({
+        'adult_content_verified': true,
+        'content_filter/nudity': 'warn',
+      });
+      expectLabeledWithWarning(await read());
+    });
+
+    test('leaves out a labeled video for a protected minor whatever the '
+        'account says', () async {
+      final viewer = await createSyncedViewer(
+        pubkey: pubkey,
+        protectedMinor: true,
+      );
+      await viewer.receive({
+        'adult_content_verified': true,
+        'content_filter/nudity': 'show',
+      });
+
+      expect(
+        (await categoryReader(viewer.filters)()).map((video) => video.id),
+        ['plain'],
+      );
     });
   });
 
@@ -310,6 +586,33 @@ void main() {
     });
   });
 
+  group('dmTicketHashFeedProvider', () {
+    test(
+      'hands a late subscriber the hashes emitted before it listened',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final owner = 'a' * 64;
+
+        container.read(dmTicketHashFeedProvider).add((
+          owner: owner,
+          active: {'h1'},
+          revoked: {'t1'},
+          withheld: {'pending'},
+        ));
+        final late = await container
+            .read(dmTicketHashFeedProvider)
+            .stream
+            .first;
+
+        expect(late.owner, equals(owner));
+        expect(late.active, equals({'h1'}));
+        expect(late.revoked, equals({'t1'}));
+        expect(late.withheld, {'pending'});
+      },
+    );
+  });
+
   group('latestAddressableEventsProvider', () {
     setUpAll(() {
       registerFallbackValue(<Filter>[]);
@@ -326,6 +629,7 @@ void main() {
       final client = _MockNostrClient();
       final auth = _MockAuthService();
       when(() => client.publicKey).thenReturn(owner);
+      when(client.resolvePublicKey).thenAnswer((_) async => owner);
       when(() => client.isDisposed).thenReturn(false);
       // The relay does not serve the sheet's publish back yet.
       when(
@@ -522,6 +826,118 @@ void main() {
     }
   });
 
+  group('followRepositoryProvider blocked follows (#10812)', () {
+    setUpAll(() {
+      registerFallbackValue(<Filter>[]);
+      registerFallbackValue(ContactList());
+      registerFallbackValue(Duration.zero);
+    });
+
+    test(
+      'publishes a follow whose block is only cached and drops one whose '
+      'block is pending',
+      () async {
+        final cachedOnly = testPubkeyFromSeed(1);
+        final pendingBlock = testPubkeyFromSeed(2);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(pubkey): jsonEncode([
+            cachedOnly,
+            pendingBlock,
+          ]),
+          'blocklist_active_pubkey': pubkey,
+          'blocked_users_list.$pubkey': jsonEncode([cachedOnly, pendingBlock]),
+          'pending_blocks.$pubkey': jsonEncode({pendingBlock: 1000}),
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final database = _MockAppDatabase();
+        final followersDao = _MockMyFollowersDao();
+        when(() => database.profileStatsDao).thenReturn(_MockProfileStatsDao());
+        when(() => database.myFollowersDao).thenReturn(followersDao);
+        when(
+          () => followersDao.followersOf(pubkey),
+        ).thenAnswer((_) async => []);
+        final client = _MockNostrClient();
+        when(() => client.publicKey).thenReturn(pubkey);
+        when(() => client.hasKeys).thenReturn(true);
+        when(
+          () => client.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+          ),
+        ).thenAnswer((_) => const Stream<Event>.empty());
+        when(() => client.unsubscribe(any())).thenAnswer((_) async {});
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        final published = <ContactList>[];
+        when(
+          () => client.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((call) async {
+          published.add(call.positionalArguments.first as ContactList);
+          return Event(pubkey, 3, const [], '', createdAt: 2000);
+        });
+        final personalCache = _MockPersonalEventCache();
+        when(() => personalCache.isInitialized).thenReturn(false);
+        final environment = _MockEnvironmentConfig();
+        when(() => environment.indexerRelays).thenReturn(const []);
+        final connectionStatus = _MockConnectionStatus();
+        when(() => connectionStatus.isOnline).thenReturn(true);
+        final auth = _MockAuthService();
+        when(() => auth.canPublishNostrWritesNow).thenReturn(true);
+        final blocklist = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(blocklist.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            nostrServiceProvider.overrideWithValue(client),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(pubkey: pubkey),
+              ),
+            ),
+            personalEventCacheServiceProvider.overrideWithValue(personalCache),
+            pendingActionServiceProvider.overrideWithValue(null),
+            authServiceProvider.overrideWithValue(auth),
+            connectionStatusServiceProvider.overrideWithValue(
+              connectionStatus,
+            ),
+            databaseProvider.overrideWithValue(database),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            funnelcakeApiClientProvider.overrideWithValue(
+              FunnelcakeApiClient(baseUrl: ''),
+            ),
+            currentEnvironmentProvider.overrideWith(
+              () => _TestEnvironment(environment),
+            ),
+            contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+          ],
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(followRepositoryProvider);
+        await repository.initialize();
+
+        await repository.republishContactList();
+
+        // A cached block may have been lifted on another device; only a
+        // block this device has not yet published may drop the follow.
+        expect(
+          published.single.list().map((contact) => contact.publicKey),
+          [cachedOnly],
+        );
+      },
+    );
+  });
+
   group('profileReadRepositoryProvider vanish priming (#8208)', () {
     // Builds a container wired for the REAL _buildProfileRepository. Overriding
     // profileReadRepositoryProvider itself — what every test in
@@ -534,6 +950,7 @@ void main() {
     // every descendant test (#8399).
     Future<(ProviderContainer, _MockVanishedProfilesDao)> buildContainer({
       required List<String> vanished,
+      ProfileVanishState? vanishState,
     }) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -574,6 +991,8 @@ void main() {
           funnelcakeApiClientProvider.overrideWithValue(
             FunnelcakeApiClient(baseUrl: 'https://api.divine.video'),
           ),
+          if (vanishState != null)
+            profileVanishStateProvider.overrideWithValue(vanishState),
         ],
       );
       addTearDown(container.dispose);
@@ -629,6 +1048,33 @@ void main() {
         expect(container.read(profileVanishedProvider(pubkey)), isTrue);
       },
     );
+
+    test(
+      'the read repository answers from the database erasure state',
+      () async {
+        // Another repository on the same database already loaded the erasure.
+        // This one's own DAO reports nothing, so only the shared state says it.
+        final state = ProfileVanishState();
+        final durable = _MockVanishedProfilesDao();
+        when(durable.getAllPubkeys).thenAnswer((_) async => [pubkey]);
+        await ProfileRepository(
+          nostrClient: _MockNostrClient(),
+          userProfilesDao: _MockUserProfilesDao(),
+          httpClient: _MockHttpClient(),
+          vanishedProfilesDao: durable,
+          vanishState: state,
+        ).loadVanishedPubkeys();
+        final (container, _) = await buildContainer(
+          vanished: const [],
+          vanishState: state,
+        );
+
+        expect(
+          container.read(profileReadRepositoryProvider)!.isVanished(pubkey),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('remixConsentRepositoryProvider', () {
@@ -636,6 +1082,7 @@ void main() {
       required ProfileReader? reader,
       required String relayUrl,
       List<String> connectedRelays = const [],
+      VideosRepository Function(Ref ref)? videosRepository,
     }) {
       final client = _MockNostrClient();
       when(() => client.defaultRelayUrl).thenReturn(relayUrl);
@@ -644,6 +1091,8 @@ void main() {
         overrides: [
           profileReadRepositoryProvider.overrideWithValue(reader),
           nostrServiceProvider.overrideWithValue(client),
+          if (videosRepository != null)
+            videosRepositoryProvider.overrideWith(videosRepository),
         ],
       );
       addTearDown(container.dispose);
@@ -709,6 +1158,54 @@ void main() {
         );
       },
     );
+
+    test('asks the video repository of the moment about a video, without '
+        'being replaced along with it', () async {
+      final reader = _MockProfileReader();
+      when(
+        () => reader.readRawProfileFromRelays(
+          pubkey: any(named: 'pubkey'),
+          onlyRelayUrl: any(named: 'onlyRelayUrl'),
+        ),
+      ).thenAnswer((_) async => (profile: null, conclusive: true));
+      final video = VideoEvent(
+        id: 'd' * 64,
+        pubkey: pubkey,
+        createdAt: 1778120201,
+        content: '',
+        timestamp: DateTime.utc(2026),
+      );
+      _MockVideosRepository answering({required bool allowVideoReuse}) {
+        final repository = _MockVideosRepository();
+        when(() => repository.refreshAudioReusePolicy(video)).thenAnswer(
+          (_) async => AudioReusePolicy(
+            allowAudioReuse: true,
+            allowVideoReuse: allowVideoReuse,
+          ),
+        );
+        return repository;
+      }
+
+      final filterVersion = NotifierProvider<_Counter, int>(_Counter.new);
+      final original = answering(allowVideoReuse: true);
+      final replacement = answering(allowVideoReuse: false);
+      final container = buildContainer(
+        reader: reader,
+        relayUrl: 'wss://relay.example.com',
+        videosRepository: (ref) =>
+            ref.watch(filterVersion) == 0 ? original : replacement,
+      );
+      final repository = container.read(remixConsentRepositoryProvider)!;
+      expect(await repository.consentForVideo(video), RemixConsent.allowed);
+
+      container.read(filterVersion.notifier).increment();
+
+      expect(
+        container.read(remixConsentRepositoryProvider),
+        same(repository),
+      );
+      expect(await repository.consentForVideo(video), RemixConsent.blocked);
+    });
   });
 
   group('contactListDirtyBroadcastBridgeProvider reconnect flush (#8331)', () {

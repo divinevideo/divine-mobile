@@ -22,7 +22,22 @@ const _SubscriptionRead _emptySubscriptionRead = (
   noRelays: false,
 );
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  /// What this device has saved. Nothing, unless a test puts it there.
+  List<Event> saved = const [];
+  Exception? savedError;
+  int? savedErrorKind;
+
+  @override
+  Future<List<Event>> readCachedEvents(Filter filter) async {
+    if (savedError case final error?
+        when savedErrorKind == null ||
+            filter.kinds?.contains(savedErrorKind) == true) {
+      throw error;
+    }
+    return saved.where(filter.checkEvent).toList();
+  }
+}
 
 class _MockFunnelcakeClient extends Mock implements FunnelcakeApiClient {}
 
@@ -49,6 +64,7 @@ void main() {
 
   group('BadgeRepository', () {
     late _MockNostrClient nostrClient;
+    late String viewerPubkey;
     late SharedPreferences preferences;
     late Event? Function() lastSignedEvent;
     late BadgeRepository repository;
@@ -66,12 +82,15 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       preferences = await SharedPreferences.getInstance();
       nostrClient = _MockNostrClient();
+      viewerPubkey = _pubkey(1);
       signedEvent = null;
       accountClosers = {};
       dismissalSigner = LocalNostrSigner(_eventId(101));
       lastSignedEvent = () => signedEvent;
 
-      when(() => nostrClient.queryEvents(any())).thenAnswer((_) async => []);
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((_) async => []);
       when(
         () => nostrClient.queryEventsDetailed(
           any(),
@@ -109,7 +128,7 @@ void main() {
         signer: () => dismissalSigner,
         onAccountCreated: (owner, close) => accountClosers[owner] = close,
         sharedPreferences: preferences,
-        currentPubkey: () => _pubkey(1),
+        currentPubkey: () => viewerPubkey,
         signEvent:
             ({
               required kind,
@@ -209,7 +228,10 @@ void main() {
       'a load awaiting awards cannot restore erased compatibility inputs',
       () async {
         final awards = Completer<List<Event>>();
-        when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
           final filters = call.positionalArguments.single as List<Filter>;
           return filters.first.kinds?.contains(EventKind.badgeAward) == true
               ? awards.future
@@ -243,7 +265,12 @@ void main() {
         'a dashboard load awaiting awards gives way without a StateError',
         () async {
           final awards = Completer<List<Event>>();
-          when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
             final filters = call.positionalArguments.single as List<Filter>;
             return filters.first.kinds?.contains(EventKind.badgeAward) == true
                 ? awards.future
@@ -308,7 +335,9 @@ void main() {
     test('loads decisions while awards are still pending', () async {
       final awards = Completer<List<Event>>();
       var decisionsStarted = false;
-      when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
         final filters = call.positionalArguments.single as List<Filter>;
         return filters.first.kinds?.contains(EventKind.badgeAward) == true
             ? awards.future
@@ -1137,7 +1166,9 @@ void main() {
       expect(await repository.loadSubscriptions(), {coordinate});
 
       final published = lastSignedEvent()!;
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [published],
       );
       final otherDevice = BadgeRepository(
@@ -1200,13 +1231,17 @@ void main() {
           ['a', coordinate.value],
         ],
       );
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [older, newer],
       );
       expect(await repository.loadSubscriptions(), {coordinate});
 
       await repository.setSubscription(coordinate, subscribed: true);
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [older],
       );
       expect(await repository.loadSubscriptions(), {coordinate});
@@ -1219,7 +1254,9 @@ void main() {
           ['d', 'divine.badge_subscriptions'],
         ],
       );
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [sameSecondHigherId],
       );
       expect(await repository.loadSubscriptions(), {coordinate});
@@ -1915,7 +1952,10 @@ void main() {
             final listener = repository.subscriptionChanges.listen(changes.add);
             addTearDown(listener.cancel);
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             expect(await repository.loadSubscriptions(), isNotEmpty);
             expect(await repository.loadSubscriptions(), isNotEmpty);
@@ -1947,7 +1987,10 @@ void main() {
           'eventless reads cannot forget a known signed subscription',
           () async {
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             await repository.loadSubscriptions();
             _stubPagedReads(
@@ -1981,7 +2024,10 @@ void main() {
 
         test('local edits preserve the newest observed signed list', () async {
           when(
-            () => nostrClient.queryEvents(any()),
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
           ).thenAnswer((_) async => [subscription()]);
           await repository.loadSubscriptions();
           final added = BadgeCoordinate(
@@ -2018,7 +2064,10 @@ void main() {
               ),
             );
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             await repository.loadSubscriptions();
             pending.complete(_emptySubscriptionRead);
@@ -2444,7 +2493,10 @@ void main() {
             deferRead(obsolete);
             await repository.loadSubscribedHolders();
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             await repository.loadSubscriptions();
             when(
@@ -2523,7 +2575,10 @@ void main() {
         );
 
         expect(await signedOut.loadSubscribedHolders(), isEmpty);
-        verifyNever(() => nostrClient.queryEvents(any()));
+        verifyNever(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        );
       });
 
       test('fails rather than reading a timed-out subscription list as '
@@ -3381,6 +3436,749 @@ void main() {
       },
     );
 
+    group('a profile that shows many badges', () {
+      const count = 30;
+      String coordinate(int index) => '30009:${_pubkey(3)}:badge-$index';
+      final list = _profileBadgesEvent(
+        id: _eventId(400),
+        pubkey: _pubkey(2),
+        tags: [
+          for (var i = 0; i < count; i++) ...[
+            ['a', coordinate(i)],
+            ['e', _eventId(500 + i)],
+          ],
+        ],
+      );
+      Event definition(int index, {String? name, int createdAt = 1000}) =>
+          _definitionEvent(
+            id: _eventId(600 + index + createdAt),
+            pubkey: _pubkey(3),
+            dTag: 'badge-$index',
+            name: name ?? 'Badge $index',
+            createdAt: createdAt,
+          );
+      Event award(int index, {int issuer = 3}) => _awardEvent(
+        id: _eventId(500 + index),
+        issuerPubkey: _pubkey(issuer),
+        definitionCoordinate: coordinate(index),
+        recipients: [_pubkey(2)],
+      );
+
+      /// Answers like a relay, and counts the reads.
+      int Function() answerFrom(List<Event> events) {
+        var reads = 0;
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
+          reads++;
+          final filters = call.positionalArguments.single as List<Filter>;
+          return events
+              .where((event) => filters.any((f) => f.checkEvent(event)))
+              .toList();
+        });
+        return () => reads;
+      }
+
+      test('reads them all together, in the order they are shown', () async {
+        final reads = answerFrom([
+          list,
+          for (var i = count - 1; i >= 0; i--) ...[definition(i), award(i)],
+        ]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges.map((badge) => badge.displayName), [
+          for (var i = 0; i < count; i++) 'Badge $i',
+        ]);
+        expect(badges.every((badge) => badge.award != null), isTrue);
+        // Both encodings of the list, then one read each for the definitions
+        // and the awards.
+        expect(reads(), 4);
+      });
+
+      test('uses the newest of several versions of a badge', () async {
+        answerFrom([
+          list,
+          definition(0, name: 'Renamed', createdAt: 2000),
+          definition(0, name: 'First name'),
+        ]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges.first.displayName, 'Renamed');
+      });
+
+      test('rejects a known award for another badge or recipient', () async {
+        answerFrom([
+          list,
+          for (var i = 0; i < count; i++) definition(i),
+          _awardEvent(
+            id: _eventId(500),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate(1),
+            recipients: [_pubkey(2)],
+          ),
+          _awardEvent(
+            id: _eventId(501),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate(1),
+            recipients: [_pubkey(4)],
+          ),
+          award(2),
+        ]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges.map((badge) => badge.displayName), [
+          for (var i = 2; i < count; i++) 'Badge $i',
+        ]);
+        expect(badges.first.award?.event.id, _eventId(502));
+      });
+
+      test('rejects a present but malformed award event', () async {
+        final malformed = _awardEvent(
+          id: _eventId(500),
+          issuerPubkey: _pubkey(3),
+          definitionCoordinate: coordinate(0),
+          recipients: [],
+        );
+        answerFrom([list, definition(0), malformed]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges.map((badge) => badge.definitionCoordinate), [
+          for (var i = 1; i < count; i++) coordinate(i),
+        ]);
+      });
+
+      test('leaves out only the badges their issuer did not award', () async {
+        answerFrom([
+          list,
+          for (var i = 0; i < count; i++) ...[
+            definition(i),
+            award(i, issuer: i == 4 ? 5 : 3),
+          ],
+        ]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges, hasLength(count - 1));
+        expect(
+          badges.map((badge) => badge.displayName),
+          isNot(contains('Badge 4')),
+        );
+      });
+    });
+
+    group('watchAcceptedBadgesForProfile', () {
+      void answerFromRelaysOnly(List<Event> events) =>
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
+            final filters = call.positionalArguments.single as List<Filter>;
+            return events
+                .where((event) => filters.any((f) => f.checkEvent(event)))
+                .toList();
+          });
+      final coordinate = '30009:${_pubkey(3)}:daily-diviner';
+      final unsaved = '30009:${_pubkey(3)}:not-saved';
+      final list = _profileBadgesEvent(
+        id: _eventId(14),
+        pubkey: _pubkey(2),
+        tags: [
+          ['a', coordinate],
+          ['e', _eventId(15)],
+          ['a', unsaved],
+          ['e', _eventId(16)],
+        ],
+      );
+      final definition = _definitionEvent(
+        pubkey: _pubkey(3),
+        dTag: 'daily-diviner',
+        name: 'Diviner of the Day',
+      );
+
+      test('shows saved badges before the relays answer', () async {
+        nostrClient.saved = [list, definition];
+        final relay = Completer<List<Event>>();
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((_) => relay.future);
+
+        final first = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .first;
+
+        // The second one has no name or picture on this device yet.
+        expect(first.map((badge) => badge.displayName), ['Diviner of the Day']);
+      });
+
+      test('then shows what the relays hold', () async {
+        nostrClient.saved = [list, definition];
+        _stubQueries(nostrClient, {
+          'profileCurrent:${_pubkey(2)}': [list],
+        });
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        expect(answers.map((badges) => badges.length), [1, 2]);
+      });
+
+      test('keeps a saved name the relays come back without', () async {
+        nostrClient.saved = [list, definition];
+        // The relays hold the list but miss the definition's read.
+        answerFromRelaysOnly([list]);
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        final saved = answers.last.firstWhere(
+          (badge) => badge.definitionCoordinate == coordinate,
+        );
+        expect(saved.definition?.name, 'Diviner of the Day');
+      });
+
+      test(
+        'keeps saved award details when relays only have the list',
+        () async {
+          final award = _awardEvent(
+            id: _eventId(15),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate,
+            recipients: [_pubkey(2), _pubkey(4)],
+          );
+          nostrClient.saved = [list, definition, award];
+          answerFromRelaysOnly([list]);
+
+          final answers = await repository
+              .watchAcceptedBadgesForProfile(_pubkey(2))
+              .toList();
+
+          expect(answers.first.single.recipientPubkeys, [
+            _pubkey(2),
+            _pubkey(4),
+          ]);
+          expect(answers.last.first.recipientPubkeys, [_pubkey(2), _pubkey(4)]);
+        },
+      );
+
+      test(
+        'does not restore a rejected saved award on a short relay read',
+        () async {
+          final award = _awardEvent(
+            id: _eventId(15),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate,
+            recipients: [_pubkey(4)],
+          );
+          nostrClient.saved = [list, definition, award];
+          answerFromRelaysOnly([list]);
+
+          final answers = await repository
+              .watchAcceptedBadgesForProfile(_pubkey(2))
+              .toList();
+
+          expect(answers.last.single.definitionCoordinate, unsaved);
+        },
+      );
+
+      test('keeps a saved name on your own profile too', () async {
+        final ownList = _profileBadgesEvent(
+          id: _eventId(17),
+          pubkey: _pubkey(1),
+          tags: [
+            ['a', coordinate],
+            ['e', _eventId(15)],
+          ],
+        );
+        nostrClient.saved = [ownList, definition];
+        // The relays hold the list but miss the definition's read.
+        answerFromRelaysOnly([ownList]);
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(1))
+            .toList();
+
+        expect(answers.last.single.definition?.name, 'Diviner of the Day');
+      });
+
+      test('waits for the relays when nothing is saved', () async {
+        _stubQueries(nostrClient, {
+          'profileCurrent:${_pubkey(2)}': [list],
+        });
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        expect(answers.single, hasLength(2));
+      });
+
+      test('still asks the relays when the cache cannot be read', () async {
+        nostrClient.savedError = Exception('disk is full');
+        _stubQueries(nostrClient, {
+          'profileCurrent:${_pubkey(2)}': [list],
+        });
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        expect(answers.single, hasLength(2));
+      });
+
+      test('still asks relays when the saved definition read fails', () async {
+        nostrClient
+          ..saved = [list, definition]
+          ..savedError = Exception('cache read failed')
+          ..savedErrorKind = EventKind.badgeDefinition;
+        answerFromRelaysOnly([list, definition]);
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        expect(answers.single.first.displayName, 'Diviner of the Day');
+      });
+
+      test('shows nothing without a pubkey', () async {
+        expect(await repository.watchAcceptedBadgesForProfile('').toList(), [
+          isEmpty,
+        ]);
+      });
+    });
+
+    group('watchAcceptedBadgesForProfile with Funnelcake', () {
+      late _MockFunnelcakeClient api;
+      late BadgeRepository indexedRepository;
+
+      String coordinate(String dTag) => '30009:${_pubkey(3)}:$dTag';
+      UserBadge indexed(String dTag, {int awardId = 15, int awardedBy = 3}) =>
+          UserBadge(
+            coordinate: coordinate(dTag),
+            creatorPubkey: _pubkey(3),
+            awardEventId: _eventId(awardId),
+            awardedBy: _pubkey(awardedBy),
+            name: 'Indexed $dTag',
+            description: 'About $dTag',
+            thumb: 'https://example.com/$dTag.png',
+          );
+      Event listOf(List<String> dTags) => _profileBadgesEvent(
+        id: _eventId(14),
+        pubkey: _pubkey(2),
+        tags: [
+          for (final (index, dTag) in dTags.indexed) ...[
+            ['a', coordinate(dTag)],
+            ['e', _eventId(15 + index)],
+          ],
+        ],
+      );
+      Event definition(String dTag) => _definitionEvent(
+        pubkey: _pubkey(3),
+        dTag: dTag,
+        name: 'Signed $dTag',
+      );
+      void answerFromRelays(List<Event> events) =>
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
+            final filters = call.positionalArguments.single as List<Filter>;
+            return events
+                .where((event) => filters.any((f) => f.checkEvent(event)))
+                .toList();
+          });
+      Future<List<List<String>>> names([int pubkey = 2]) => indexedRepository
+          .watchAcceptedBadgesForProfile(_pubkey(pubkey))
+          .map((badges) => [for (final badge in badges) badge.displayName])
+          .toList();
+
+      setUp(() {
+        api = _MockFunnelcakeClient();
+        indexedRepository = BadgeRepository(
+          nostrClient: nostrClient,
+          sharedPreferences: preferences,
+          currentPubkey: () => _pubkey(1),
+          signEvent:
+              ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) async => null,
+          signer: () => dismissalSigner,
+          funnelcakeApiClient: api,
+        );
+        addTearDown(indexedRepository.dispose);
+      });
+
+      test('a read started again starts from the badges shown', () async {
+        nostrClient.saved = [
+          listOf(['daily']),
+          definition('daily'),
+        ];
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) => Completer<List<UserBadge>>().future);
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+        final shown = [
+          ProfileBadgeViewData(
+            badge: Nip58ProfileBadgeRef(
+              definitionCoordinate: coordinate('weekly'),
+              awardEventId: _eventId(30),
+            ),
+          ),
+        ];
+
+        final again = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2), showing: shown)
+            .first;
+
+        expect(again, shown);
+      });
+
+      test('a read started again keeps the name Funnelcake gave', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        answerFromRelays(const []);
+        final shown =
+            (await indexedRepository
+                    .watchAcceptedBadgesForProfile(_pubkey(2))
+                    .toList())
+                .last;
+        expect(shown.single.displayName, 'Indexed daily');
+        // Funnelcake does not answer this time, and the relays hold the list
+        // but not the badge's definition.
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) => Completer<List<UserBadge>>().future);
+        answerFromRelays([
+          listOf(['daily']),
+        ]);
+
+        final again = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2), showing: shown)
+            .take(2)
+            .last;
+
+        expect(again.single.displayName, 'Indexed daily');
+      });
+
+      test(
+        "a slow relay's older list loses to a newer one saved here",
+        () async {
+          final newer = _profileBadgesEvent(
+            id: _eventId(40),
+            pubkey: _pubkey(2),
+            createdAt: 2000,
+            tags: [
+              ['a', coordinate('daily')],
+              ['e', _eventId(15)],
+            ],
+          );
+          final older = _profileBadgesEvent(
+            id: _eventId(41),
+            pubkey: _pubkey(2),
+            tags: [
+              ['a', coordinate('weekly')],
+              ['e', _eventId(16)],
+            ],
+          );
+          nostrClient.saved = [newer, definition('daily')];
+          when(() => api.getUserBadges(_pubkey(2))).thenAnswer((_) async => []);
+          answerFromRelays([older, definition('weekly')]);
+
+          final answers = await names();
+
+          expect(answers.last, ['Signed daily']);
+        },
+      );
+
+      for (final savedKind in [EventKind.profileBadges, EventKind.badgeSet]) {
+        test('a newer saved removal (kind $savedKind) wins over the other '
+            'profile list format on the relay', () async {
+          final savedIsLegacy = savedKind == EventKind.badgeSet;
+          final removal = _profileBadgesEvent(
+            id: _eventId(40),
+            pubkey: _pubkey(2),
+            kind: savedKind,
+            createdAt: 2000,
+            tags: [
+              if (savedIsLegacy) ['d', 'profile_badges'],
+            ],
+          );
+          final older = _profileBadgesEvent(
+            id: _eventId(41),
+            pubkey: _pubkey(2),
+            kind: savedIsLegacy ? EventKind.profileBadges : EventKind.badgeSet,
+            tags: [
+              if (!savedIsLegacy) ['d', 'profile_badges'],
+              ['a', coordinate('weekly')],
+              ['e', _eventId(16)],
+            ],
+          );
+          nostrClient.saved = [removal];
+          when(() => api.getUserBadges(_pubkey(2))).thenAnswer(
+            (_) async => [indexed('weekly', awardId: 16)],
+          );
+          answerFromRelays([older, definition('weekly')]);
+
+          final answers = await names();
+
+          expect(answers.last, isEmpty);
+        });
+      }
+
+      test('leaves out a Funnelcake badge its coordinate does not tie to its '
+          'issuer', () async {
+        when(() => api.getUserBadges(_pubkey(2))).thenAnswer(
+          (_) async => [
+            UserBadge(
+              coordinate: '30009:${_pubkey(4)}:daily',
+              creatorPubkey: _pubkey(3),
+              awardEventId: _eventId(15),
+              awardedBy: _pubkey(3),
+              name: 'Borrowed',
+            ),
+            indexed('weekly'),
+          ],
+        );
+        answerFromRelays(const []);
+
+        final answers = await names();
+
+        expect(answers.last, ['Indexed weekly']);
+      });
+
+      test(
+        'keeps its badges when no relay answers, whatever is saved',
+        () async {
+          // Saved from an earlier visit, before the person accepted "weekly".
+          nostrClient.saved = [
+            listOf(['daily']),
+            definition('daily'),
+          ];
+          when(
+            () => api.getUserBadges(_pubkey(2)),
+          ).thenAnswer((_) async => [indexed('daily'), indexed('weekly')]);
+          // No relay is reached; only the cache could answer.
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
+            final useCache = call.namedArguments[#useCache] as bool? ?? true;
+            return useCache
+                ? [
+                    listOf(['daily']),
+                    definition('daily'),
+                  ]
+                : [];
+          });
+
+          final answers = await names();
+
+          expect(answers.last, ['Signed daily', 'Indexed weekly']);
+        },
+      );
+
+      test('keeps indexed badges when the relay award read fails', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        when(
+          () => nostrClient.queryEvents(
+            any(),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((call) async {
+          final filters = call.positionalArguments.single as List<Filter>;
+          if (filters.any(
+            (filter) => filter.kinds?.contains(EventKind.badgeAward) == true,
+          )) {
+            throw Exception('relay read failed');
+          }
+          return [
+            listOf(['daily']),
+            definition('daily'),
+          ].where((event) => filters.any((f) => f.checkEvent(event))).toList();
+        });
+
+        final answers = await names();
+
+        expect(answers.last, ['Indexed daily']);
+      });
+
+      test('shows its badges without waiting for the relays', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+
+        final badge =
+            (await indexedRepository
+                    .watchAcceptedBadgesForProfile(_pubkey(2))
+                    .first)
+                .single;
+
+        expect(badge.displayName, 'Indexed daily');
+        expect(badge.description, 'About daily');
+        expect(badge.imageUrl, 'https://example.com/daily.png');
+        expect(badge.issuerPubkey, _pubkey(3));
+        expect(badge.awardEventId, _eventId(15));
+      });
+
+      test('shows the relays first when they answer first', () async {
+        final answer = Completer<List<UserBadge>>();
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) => answer.future);
+        answerFromRelays([
+          listOf(['daily']),
+          definition('daily'),
+        ]);
+
+        final first = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .first;
+
+        expect(first.single.displayName, 'Signed daily');
+      });
+
+      test('adds what only the relays know, moving no badge', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('second'), indexed('first')]);
+        answerFromRelays([
+          listOf(['first', 'second', 'third']),
+          definition('third'),
+          _awardEvent(
+            id: _eventId(15),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate('first'),
+            recipients: [_pubkey(2), _pubkey(4)],
+          ),
+        ]);
+
+        final answers = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        // The relays have no definition for the first two, so the index keeps
+        // naming them.
+        expect(
+          [
+            for (final badges in answers)
+              [for (final badge in badges) badge.displayName],
+          ],
+          [
+            ['Indexed second', 'Indexed first'],
+            ['Indexed second', 'Indexed first', 'Signed third'],
+          ],
+        );
+        expect(answers.last[1].recipientPubkeys, [_pubkey(2), _pubkey(4)]);
+      });
+
+      test('drops a badge its owner no longer shows', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily'), indexed('removed')]);
+        answerFromRelays([
+          listOf(['daily']),
+          definition('daily'),
+        ]);
+
+        expect((await names()).last, ['Signed daily']);
+      });
+
+      test('keeps its badges when the relays hold no list', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+
+        expect((await names()).last, ['Indexed daily']);
+      });
+
+      test('keeps its badges when the relays fail', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((_) async => throw Exception('no relay'));
+
+        expect((await names()).last, ['Indexed daily']);
+      });
+
+      for (final error in [
+        const FunnelcakeNotConfiguredException(),
+        const FunnelcakeException('down'),
+      ]) {
+        test('uses the relays after $error', () async {
+          when(
+            () => api.getUserBadges(_pubkey(2)),
+          ).thenAnswer((_) async => throw error);
+          answerFromRelays([
+            listOf(['daily']),
+            definition('daily'),
+          ]);
+
+          expect((await names()).last, ['Signed daily']);
+        });
+      }
+
+      test('shows a badge awarded twice once', () async {
+        when(() => api.getUserBadges(_pubkey(2))).thenAnswer(
+          (_) async => [indexed('daily'), indexed('daily', awardId: 16)],
+        );
+
+        expect((await names()).last, ['Indexed daily']);
+      });
+
+      test('leaves out an award the badge creator did not sign', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily', awardedBy: 5)]);
+
+        expect((await names()).last, isEmpty);
+      });
+
+      test("reads the viewer's own badges from the relays only", () async {
+        await names(1);
+
+        verifyNever(() => api.getUserBadges(any()));
+      });
+    });
+
     group('profile badge replacement reads', () {
       final coordinate = '30009:${_pubkey(2)}:new-badge';
       final retainedCoordinate = '30009:${_pubkey(3)}:retained-badge';
@@ -3470,10 +4268,10 @@ void main() {
                   ? repository.removeAward(target)
                   : repository.acceptAward(target),
               throwsA(
-                isA<ProfileBadgesWriteRefusedException>().having(
+                isA<BadgeWriteRefusedException>().having(
                   (error) => error.toString(),
                   'toString',
-                  'ProfileBadgesWriteRefusedException: Could not confirm the '
+                  'BadgeWriteRefusedException: Could not confirm the '
                       'latest profile badges from relays',
                 ),
               ),
@@ -3699,7 +4497,10 @@ void main() {
           readCount++;
           return (events: <Event>[], timedOut: false, noRelays: false);
         });
-        when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
           final filters = call.positionalArguments.single as List<Filter>;
           if (filters.first.kinds!.contains(EventKind.profileBadges)) {
             readCount++;
@@ -3741,7 +4542,7 @@ void main() {
         stubRead(timedOut: true);
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
         stubRead();
 
@@ -3770,7 +4571,7 @@ void main() {
 
         final first = expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
         final second = repository.acceptAward(award(retainedCoordinate, 123));
         await pumpEventQueue();
@@ -3878,7 +4679,7 @@ void main() {
 
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
 
         verifyNever(() => nostrClient.publishEventAwaitOk(any()));
@@ -3908,7 +4709,7 @@ void main() {
 
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
       });
 
@@ -3955,13 +4756,18 @@ void main() {
             );
           });
           // Hold the cached display read too, so a write built on it is caught.
-          when(() => nostrClient.queryEvents(any())).thenAnswer((_) async {
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async {
             if (!readStarted.isCompleted) readStarted.complete();
             return readFinished.future;
           });
           final mutation = expectLater(
             repository.acceptAward(award(coordinate, 122)),
-            throwsA(isA<ProfileBadgesWriteRefusedException>()),
+            throwsA(isA<BadgeWriteRefusedException>()),
           );
           await readStarted.future;
           owner = _pubkey(4);
@@ -4195,7 +5001,7 @@ void main() {
 
         await expectLater(
           repository.acceptAward(award(nextCoordinate, 132)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
 
         expect(attempts, isEmpty);
@@ -4209,13 +5015,13 @@ void main() {
           ),
         );
 
-        ProfileBadgesWriteRefusedException? refusal;
+        BadgeWriteRefusedException? refusal;
         for (var attempt = 0; attempt < 200 && refusal == null; attempt++) {
           try {
             await repository.acceptAward(award(firstCoordinate, 130));
           } on BadgePublishException {
             // Rejected everywhere; the next attempt has to stamp later.
-          } on ProfileBadgesWriteRefusedException catch (error) {
+          } on BadgeWriteRefusedException catch (error) {
             refusal = error;
           }
         }
@@ -4484,7 +5290,9 @@ void main() {
         relayEvents.add(event);
         return _acceptedPublishOutcome(event);
       });
-      when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
         final filters = call.positionalArguments.single as List<Filter>;
         return filters.first.kinds?.contains(EventKind.badgeAward) == true
             ? [award]
@@ -4932,6 +5740,31 @@ void main() {
     );
 
     test(
+      'loads a dashboard roster with a single batch of recipient profiles',
+      () async {
+        final recipients = List.generate(50, (i) => _pubkey(i + 2));
+        final calls = _stubQueries(nostrClient, {
+          'issued': [
+            _awardEvent(
+              id: _eventId(32),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: '30009:${_pubkey(1)}:community',
+              recipients: recipients,
+            ),
+          ],
+        });
+        final dashboard = await repository.loadDashboard();
+        expect(
+          dashboard.issued.single.recipients.map((r) => r.pubkey),
+          recipients,
+        );
+        expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileCurrent:${recipients.first}'], isNull);
+      },
+    );
+
+    test(
       'loadDashboard shares the own profile badges lookup between halves',
       () async {
         final awardedAward = _awardEvent(
@@ -4960,6 +5793,51 @@ void main() {
       },
     );
 
+    test(
+      'dashboard shares a pending own profile with a partially overlapping batch',
+      () async {
+        final coordinate = '30009:${_pubkey(1)}:community';
+        final award = _awardEvent(
+          id: _eventId(201),
+          issuerPubkey: _pubkey(1),
+          definitionCoordinate: coordinate,
+          recipients: [_pubkey(1), _pubkey(2), _pubkey(3)],
+        );
+        Event profile(int n) => _profileBadgesEvent(
+          id: _eventId(210 + n),
+          pubkey: _pubkey(n),
+          tags: [
+            ['a', coordinate],
+            ['e', award.id],
+          ],
+        );
+        final counts = _stubQueries(nostrClient, {
+          'awarded': [award],
+          'issued': [award],
+          'profileCurrent:${_pubkey(1)}': [profile(1)],
+          'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [
+            profile(2),
+            profile(3),
+          ],
+        });
+        final dashboard = await repository.loadDashboard();
+        expect(dashboard.awarded.single.isAccepted, isTrue);
+        expect(dashboard.issued.single.recipients.map((r) => r.isAccepted), [
+          true,
+          true,
+          true,
+        ]);
+        expect(counts['profileCurrent:${_pubkey(1)}'], 1);
+        expect(counts['profileLegacy:${_pubkey(1)}'], 1);
+        expect(counts['profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}'], 1);
+        expect(counts['profileLegacyBatch:${_pubkey(2)},${_pubkey(3)}'], 1);
+        expect(
+          counts.keys.where((k) => k.contains('${_pubkey(1)},${_pubkey(2)}')),
+          isEmpty,
+        );
+      },
+    );
+
     test('loadAwardedBadges rethrows when a definition query fails', () async {
       final coordinate = '30009:${_pubkey(2)}:daily-diviner';
       final award = _awardEvent(
@@ -4982,7 +5860,7 @@ void main() {
     });
 
     test(
-      'loadIssuedBadges preserves recipient order under concurrency',
+      'loadIssuedBadges preserves recipient order after batched acceptance reads',
       () async {
         final coordinate = '30009:${_pubkey(1)}:creator-badge';
         final award = _awardEvent(
@@ -5003,11 +5881,7 @@ void main() {
           nostrClient,
           {
             'issued': [award],
-            'profileCurrent:${_pubkey(3)}': [acceptance],
-          },
-          delaysByQueryKey: {
-            'profileCurrent:${_pubkey(2)}': const Duration(milliseconds: 40),
-            'profileCurrent:${_pubkey(3)}': const Duration(milliseconds: 1),
+            'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [acceptance],
           },
         );
 
@@ -5467,8 +6341,8 @@ void main() {
       },
     );
 
-    test('acceptAward throws a StateError without a current pubkey', () async {
-      // A WORKING signer is injected so the only possible StateError source is
+    test('acceptAward refuses work without a current pubkey', () async {
+      // A working signer is injected so the only possible failure source is
       // the missing-pubkey guard. If that guard were removed the signer would
       // succeed and this test would fail — so it can fail for the right reason
       // rather than being satisfied by an unrelated null-signer StateError.
@@ -5504,10 +6378,10 @@ void main() {
           BadgeAwardViewData(award: Nip58BadgeParser.parseAward(award)!),
         ),
         throwsA(
-          isA<StateError>().having(
-            (error) => error.message,
-            'message',
-            'Cannot load badges without a current pubkey',
+          isA<BadgeAccountUnavailableException>().having(
+            (error) => error.toString(),
+            'diagnostic',
+            contains('Cannot load badges without a current pubkey'),
           ),
         ),
       );
@@ -5567,6 +6441,147 @@ void main() {
         ]);
       },
     );
+
+    group('loadCoordinatesAwardedTo', () {
+      final ownCoordinate = '30009:${_pubkey(1)}:scene-stealer';
+
+      test(
+        'returns the badges the user awarded to that one recipient',
+        () async {
+          final callCounts = _stubQueries(nostrClient, {
+            'issuedTo:${_pubkey(2)}': [
+              _signed(
+                _awardEvent(
+                  id: _eventId(70),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: ownCoordinate,
+                  recipients: [_pubkey(2)],
+                ),
+              ),
+              // A relay that ignores the `p` filter.
+              _signed(
+                _awardEvent(
+                  id: _eventId(71),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: '30009:${_pubkey(1)}:night-owl',
+                  recipients: [_pubkey(3)],
+                ),
+              ),
+              // A relay that ignores the `authors` filter.
+              _signed(
+                _awardEvent(
+                  id: _eventId(72),
+                  issuerPubkey: _pubkey(3),
+                  definitionCoordinate: '30009:${_pubkey(3)}:copycat',
+                  recipients: [_pubkey(2)],
+                ),
+              ),
+              // Signed by the user for a badge someone else issued.
+              _signed(
+                _awardEvent(
+                  id: _eventId(73),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: '30009:${_pubkey(3)}:borrowed',
+                  recipients: [_pubkey(2)],
+                ),
+              ),
+              // Claims the user as author but carries no valid signature.
+              _awardEvent(
+                id: _eventId(75),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: '30009:${_pubkey(1)}:forged',
+                recipients: [_pubkey(2)],
+              ),
+              // Not a parsable award.
+              _event(
+                id: _eventId(74),
+                pubkey: _pubkey(1),
+                kind: EventKind.badgeAward,
+              ),
+            ],
+          });
+
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (call) async => QueryResult(
+              events: await nostrClient.queryEvents(
+                call.positionalArguments.single as List<Filter>,
+              ),
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final coordinates = await repository.loadCoordinatesAwardedTo(
+            _pubkey(2),
+          );
+
+          expect(coordinates, {ownCoordinate});
+          expect(callCounts, {'issuedTo:${_pubkey(2)}': 1});
+          verify(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              maxCollectedEvents: 100,
+            ),
+          ).called(1);
+        },
+      );
+
+      for (final (label, result) in [
+        (
+          'did not finish',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.settledEarly,
+          ),
+        ),
+        (
+          'missed a readable relay',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            unsentNetworkRelayCount: 1,
+          ),
+        ),
+        (
+          'left a relay unanswered',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            unansweredRelayCount: 1,
+          ),
+        ),
+        (
+          'may have been capped',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            possiblyCapped: true,
+            hasCapEvidence: true,
+          ),
+        ),
+      ]) {
+        test('throws when the read $label', () async {
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer((_) async => result);
+
+          await expectLater(
+            repository.loadCoordinatesAwardedTo(_pubkey(2)),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        });
+      }
+    });
 
     group('loadCreatedBadges', () {
       test(
@@ -5685,6 +6700,7 @@ void main() {
 
         expect(created.single.awardCount, 2);
         expect(created.single.recipientCount, 2);
+        expect(created.single.recipientPubkeys, {_pubkey(2), _pubkey(3)});
       });
 
       test('reports no awards for a definition nobody received', () async {
@@ -5704,6 +6720,7 @@ void main() {
 
         expect(created.single.awardCount, 0);
         expect(created.single.recipientCount, 0);
+        expect(created.single.recipientPubkeys, isEmpty);
         expect(created.single.imageUrl, 'https://media.divine.video/scene.png');
       });
 
@@ -5725,7 +6742,7 @@ void main() {
         expect(created.single.imageUrl, 'https://media.divine.video/thumb.png');
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -5742,7 +6759,7 @@ void main() {
 
         await expectLater(
           anonymous.loadCreatedBadges(),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
     });
@@ -5824,6 +6841,31 @@ void main() {
         );
       });
 
+      test('the badge page shows it accepted right after accepting', () async {
+        _stubQueries(nostrClient, {
+          'awardsFor:$coordinate': [award],
+          'profileCurrent:${_pubkey(1)}': [
+            _signed(
+              _profileBadgesEvent(
+                id: _eventId(71),
+                pubkey: _pubkey(1),
+                tags: const [],
+                createdAt: 500,
+              ),
+            ),
+          ],
+        });
+
+        await repository.acceptAward(
+          BadgeAwardViewData(award: Nip58BadgeParser.parseAward(award)!),
+        );
+        final detail = await repository.loadViewerDetail(
+          BadgeCoordinate(pubkey: _pubkey(2), identifier: 'daily-diviner'),
+        );
+
+        expect(detail.viewerAward?.isAccepted, isTrue);
+      });
+
       test('a genuinely newer list from another device still wins', () async {
         _stubQueries(nostrClient, {
           'awarded': [award],
@@ -5872,6 +6914,8 @@ void main() {
         identifier: 'scene-stealer',
       );
 
+      setUp(() => _stubFullAnswers(nostrClient));
+
       /// The relay keeps answering with the pre-edit definition, which is the
       /// window the badge used to keep its old name in.
       void stubStaleDefinition() {
@@ -5901,19 +6945,30 @@ void main() {
         });
       }
 
-      Future<void> publishEdit() => repository.saveDefinition(
-        const BadgeDefinitionDraft(
-          identifier: 'scene-stealer',
-          name: 'New Name',
-          imageUrl: _artworkUrl,
-        ),
-      );
+      Future<void> publishEdit() {
+        final opened = _signed(
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Old Name',
+            createdAt: 500,
+          ),
+        );
+        _stubCurrentVersion(nostrClient, opened);
+        return repository.updateDefinition(
+          opened: Nip58BadgeParser.parseDefinition(opened)!,
+          draft: const BadgeDefinitionDraft(
+            name: 'New Name',
+            imageUrl: _artworkUrl,
+          ),
+        );
+      }
 
       test('the detail page shows the edited name right away', () async {
         stubStaleDefinition();
         await publishEdit();
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.definition?.name, 'New Name');
       });
@@ -5928,7 +6983,14 @@ void main() {
       });
 
       test('a brand-new badge appears before the relay serves it', () async {
-        await publishEdit();
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
+            name: 'New Name',
+            imageUrl: _artworkUrl,
+          ),
+        );
 
         expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
       });
@@ -5950,7 +7012,7 @@ void main() {
               ),
             ],
           });
-          final detail = await repository.loadBadgeDetail(coordinate);
+          final detail = await repository.loadViewerDetail(coordinate);
           expect(detail.definition?.event.id, published.id);
         },
       );
@@ -5961,7 +7023,7 @@ void main() {
           await publishEdit();
           lastSignedEvent()!.content = 'changed after signing';
           stubStaleDefinition();
-          final detail = await repository.loadBadgeDetail(coordinate);
+          final detail = await repository.loadViewerDetail(coordinate);
           expect(detail.definition?.name, 'Old Name');
         },
       );
@@ -5976,14 +7038,13 @@ void main() {
                 pubkey: _pubkey(1),
                 dTag: 'scene-stealer',
                 name: 'Newer Elsewhere',
-                // The signer stamps the published event with createdAt 1000.
-                createdAt: 4000,
+                createdAt: lastSignedEvent()!.createdAt + 1,
               ),
             ),
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.definition?.name, 'Newer Elsewhere');
       });
@@ -6053,7 +7114,7 @@ void main() {
         );
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -6070,7 +7131,7 @@ void main() {
 
         await expectLater(
           anonymous.unhideAward('30009:${_pubkey(2)}:daily-diviner'),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
     });
@@ -6100,7 +7161,151 @@ void main() {
       expect(dashboard.hidden.single.awardEventId, _eventId(88));
     });
 
+    group('hasCreatedBadges', () {
+      Event definition() => _definitionEvent(
+        id: _eventId(94),
+        pubkey: _pubkey(1),
+        dTag: 'scene-stealer',
+        name: 'Scene Stealer',
+      );
+
+      test('is true once the user has published a badge', () async {
+        _stubQueries(nostrClient, {
+          'created:${_pubkey(1)}': [definition()],
+        });
+
+        expect(repository.isKnownBadgeCreator, isFalse);
+        expect(await repository.hasCreatedBadges(), isTrue);
+        expect(repository.isKnownBadgeCreator, isTrue);
+      });
+
+      test('knows from a badge saved on this device', () async {
+        nostrClient.saved = [definition()];
+
+        expect(await repository.hasCreatedBadges(), isTrue);
+        verifyNever(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        );
+      });
+
+      test('asks the relays when the cache cannot be read', () async {
+        nostrClient.savedError = Exception('disk is full');
+        _stubQueries(nostrClient, {
+          'created:${_pubkey(1)}': [definition()],
+        });
+
+        expect(await repository.hasCreatedBadges(), isTrue);
+      });
+
+      test('remembers a yes without reading again', () async {
+        _stubQueries(nostrClient, {
+          'created:${_pubkey(1)}': [definition()],
+        });
+        expect(await repository.hasCreatedBadges(), isTrue);
+
+        _stubQueries(nostrClient, {});
+
+        expect(await repository.hasCreatedBadges(), isTrue);
+      });
+
+      test(
+        'keeps a yes that a later read found while this one waited',
+        () async {
+          // The first read was sent before the relays connected.
+          final early = Completer<List<Event>>();
+          var reads = 0;
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) => ++reads == 1 ? early.future : Future.value([definition()]),
+          );
+
+          final first = repository.hasCreatedBadges();
+          await pumpEventQueue();
+          expect(await repository.hasCreatedBadges(), isTrue);
+          early.complete(const []);
+
+          expect(await first, isTrue);
+        },
+      );
+
+      test('reads again after a no', () async {
+        expect(await repository.hasCreatedBadges(), isFalse);
+        expect(repository.isKnownBadgeCreator, isFalse);
+
+        _stubQueries(nostrClient, {
+          'created:${_pubkey(1)}': [definition()],
+        });
+
+        expect(await repository.hasCreatedBadges(), isTrue);
+      });
+
+      test('knows about a badge the moment it is published here', () async {
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
+            name: 'Scene Stealer',
+            imageUrl: _artworkUrl,
+          ),
+        );
+
+        expect(repository.isKnownBadgeCreator, isTrue);
+      });
+
+      test('forgets a yes when a badge is deleted', () async {
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
+            name: 'Scene Stealer',
+            imageUrl: _artworkUrl,
+          ),
+        );
+
+        await repository.deleteBadge(
+          BadgeCoordinate(pubkey: _pubkey(1), identifier: 'scene-stealer'),
+        );
+
+        expect(repository.isKnownBadgeCreator, isFalse);
+        expect(await repository.hasCreatedBadges(), isFalse);
+      });
+
+      test('does not carry a yes over to another account', () async {
+        var account = _pubkey(1);
+        final switching = BadgeRepository(
+          nostrClient: nostrClient,
+          signer: () => dismissalSigner,
+          sharedPreferences: preferences,
+          currentPubkey: () => account,
+          signEvent:
+              ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) async => null,
+        );
+        addTearDown(switching.dispose);
+        _stubQueries(nostrClient, {
+          'created:${_pubkey(1)}': [definition()],
+        });
+        expect(await switching.hasCreatedBadges(), isTrue);
+
+        account = _pubkey(2);
+
+        expect(switching.isKnownBadgeCreator, isFalse);
+        expect(await switching.hasCreatedBadges(), isFalse);
+      });
+    });
+
     group('loadCreatedIdentifiers', () {
+      setUp(() => _stubFullAnswers(nostrClient));
+
       test('collapses replaced definitions to one identifier', () async {
         _stubQueries(nostrClient, {
           'created:${_pubkey(1)}': [
@@ -6136,7 +7341,149 @@ void main() {
         expect(await repository.loadCreatedIdentifiers(), isEmpty);
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('frees the identifier of a badge published here once no relay has '
+          'served it for five minutes', () async {
+        final published = DateTime.utc(2026, 12, 22, 12);
+        _stubCurrentVersion(nostrClient);
+        await withClock(
+          Clock.fixed(published),
+          () => repository.createDefinition(
+            identifier: 'scene-stealer',
+            draft: const BadgeDefinitionDraft(
+              name: 'Scene Stealer',
+              imageUrl: _artworkUrl,
+            ),
+          ),
+        );
+
+        Future<Set<String>> identifiersAfter(Duration wait) => withClock(
+          Clock.fixed(published.add(wait)),
+          repository.loadCreatedIdentifiers,
+        );
+
+        expect(await identifiersAfter(const Duration(minutes: 4)), {
+          'scene-stealer',
+        });
+        expect(await identifiersAfter(const Duration(minutes: 6)), isEmpty);
+      });
+
+      test('frees the identifier of a saved badge once no relay has served it '
+          'for five minutes', () async {
+        const createdAt = 2000;
+        nostrClient.saved = [
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Scene Stealer',
+            createdAt: createdAt,
+          ),
+        ];
+        // No relay serves it, so only a read that may use the cache finds it.
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
+          final useCache = call.namedArguments[#useCache] as bool? ?? true;
+          return useCache ? nostrClient.saved : const [];
+        });
+
+        Future<Set<String>> identifiersAfter(Duration wait) => withClock(
+          Clock.fixed(NostrTimestamp.toDateTime(createdAt).add(wait)),
+          repository.loadCreatedIdentifiers,
+        );
+
+        expect(await identifiersAfter(const Duration(minutes: 4)), {
+          'scene-stealer',
+        });
+        expect(await identifiersAfter(const Duration(minutes: 6)), isEmpty);
+      });
+
+      test('keeps the identifier of an older saved badge while a relay has '
+          'not answered', () async {
+        nostrClient.saved = [
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Scene Stealer',
+          ),
+        ];
+        when(
+          () => nostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.deadline),
+        );
+
+        expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+      });
+
+      test('frees the identifier of an older saved badge when a slow relay '
+          'does not hold it either', () async {
+        nostrClient.saved = [
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Scene Stealer',
+          ),
+        ];
+        // A read that does not wait for every relay ends before the slow one
+        // has answered.
+        when(
+          () => nostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((call) async {
+          final waits = call.namedArguments[#requireAllRelaysSettled] as bool;
+          return QueryResult(
+            events: const [],
+            endedBy: waits ? QueryEnd.complete : QueryEnd.settledEarly,
+          );
+        });
+
+        expect(await repository.loadCreatedIdentifiers(), isEmpty);
+      });
+
+      test('leaves out a badge another account published here', () async {
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
+            name: 'Scene Stealer',
+            imageUrl: _artworkUrl,
+          ),
+        );
+        expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+
+        viewerPubkey = _pubkey(2);
+
+        expect(await repository.loadCreatedIdentifiers(), isEmpty);
+      });
+
+      test(
+        'lists what the relays hold when saved badges cannot be read',
+        () async {
+          nostrClient.savedError = Exception('disk full');
+          _stubQueries(nostrClient, {
+            'created:${_pubkey(1)}': [
+              _definitionEvent(
+                pubkey: _pubkey(1),
+                dTag: 'scene-stealer',
+                name: 'Scene Stealer',
+              ),
+            ],
+          });
+
+          expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+        },
+      );
+
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -6153,18 +7500,18 @@ void main() {
 
         await expectLater(
           anonymous.loadCreatedIdentifiers(),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
     });
 
-    group('loadBadgeDetail', () {
+    group('loadViewerDetail', () {
       final coordinate = BadgeCoordinate(
         pubkey: _pubkey(2),
         identifier: 'scene-stealer',
       );
 
-      test('resolves definition, awardees, and viewer acceptance', () async {
+      test("resolves the definition and the visitor's own award", () async {
         _stubQueries(nostrClient, {
           'definition:${coordinate.value}': [
             _signed(
@@ -6195,43 +7542,222 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.definition?.name, 'Scene Stealer');
         expect(detail.isOwner, isFalse);
-        expect(detail.recipients.map((r) => r.pubkey), [
-          _pubkey(1),
-          _pubkey(3),
-        ]);
+        expect(detail.recipients.map((r) => r.pubkey), [_pubkey(1)]);
         expect(detail.recipients.first.isAccepted, isTrue);
         expect(detail.recipients.first.awardEventId, _eventId(70));
-        expect(detail.recipients.last.isAccepted, isFalse);
         expect(detail.viewerAward?.awardEventId, _eventId(70));
         expect(detail.viewerAward?.isAccepted, isTrue);
+      });
+
+      test('a visitor only reads their own award and acceptance', () async {
+        final calls = _stubQueries(nostrClient, {
+          'awardsFor:${coordinate.value}': [
+            _awardEvent(
+              id: _eventId(70),
+              issuerPubkey: coordinate.pubkey,
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(1), _pubkey(3)],
+            ),
+          ],
+          'profileCurrent:${_pubkey(1)}': [
+            _profileBadgesEvent(
+              id: _eventId(71),
+              pubkey: _pubkey(1),
+              tags: [
+                ['a', coordinate.value],
+                ['e', _eventId(70)],
+              ],
+            ),
+          ],
+        });
+
+        final detail = await repository.loadViewerDetail(coordinate);
+        expect(detail.viewerAward?.awardEventId, _eventId(70));
+        expect(detail.viewerAward?.isAccepted, isTrue);
+        expect(detail.recipients.single.isAccepted, isTrue);
+        expect(detail.recipients.map((r) => r.pubkey), [_pubkey(1)]);
+        expect(calls.keys.where((key) => key.startsWith('profileCurrent')), [
+          'profileCurrent:${_pubkey(1)}',
+        ]);
+        final filters = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((filters) => filters);
+        final awards = filters.singleWhere(
+          (filter) => filter.kinds?.contains(EventKind.badgeAward) ?? false,
+        );
+        expect(awards.p, [_pubkey(1)]);
+      });
+
+      for (final owner in [false, true]) {
+        test(
+          'detail profile reads use the configured public relay, issuer $owner',
+          () async {
+            const relay = 'wss://relay.example.test';
+            if (owner) viewerPubkey = coordinate.pubkey;
+            final configured = BadgeRepository(
+              nostrClient: nostrClient,
+              signer: () => dismissalSigner,
+              sharedPreferences: preferences,
+              currentPubkey: () => viewerPubkey,
+              definitionRelayUrl: relay,
+              signEvent:
+                  ({
+                    required kind,
+                    required content,
+                    required tags,
+                    createdAt,
+                  }) async => null,
+            );
+            addTearDown(configured.dispose);
+            _stubQueries(nostrClient, {
+              'awardsFor:${coordinate.value}': [
+                _awardEvent(
+                  id: _eventId(70),
+                  issuerPubkey: coordinate.pubkey,
+                  definitionCoordinate: coordinate.value,
+                  recipients: [viewerPubkey],
+                ),
+              ],
+              'profileCurrent:$viewerPubkey': [
+                _profileBadgesEvent(
+                  id: _eventId(71),
+                  pubkey: viewerPubkey,
+                  tags: [
+                    ['a', coordinate.value],
+                    ['e', _eventId(70)],
+                  ],
+                ),
+              ],
+            });
+            final detail = await configured.loadViewerDetail(coordinate);
+            expect(detail.viewerAward?.isAccepted, isTrue);
+            final captured = verify(
+              () => nostrClient.queryEvents(
+                captureAny(),
+                tempRelays: captureAny(named: 'tempRelays'),
+              ),
+            ).captured;
+            final profileKinds = <int>[];
+            for (var i = 0; i < captured.length; i += 2) {
+              final filters = captured[i] as List<Filter>;
+              final kinds = filters.expand((f) => f.kinds ?? <int>[]).toList();
+              if (kinds.contains(EventKind.profileBadges) ||
+                  kinds.contains(EventKind.badgeSet)) {
+                profileKinds.addAll(kinds);
+                expect(captured[i + 1], [relay]);
+              }
+            }
+            expect(profileKinds, [EventKind.profileBadges, EventKind.badgeSet]);
+          },
+        );
+      }
+
+      test('batches both profile badge kinds for the issuer roster', () async {
+        final own = BadgeCoordinate(
+          pubkey: _pubkey(1),
+          identifier: 'community',
+        );
+        final recipients = [_pubkey(2), _pubkey(3)];
+        final calls = _stubQueries(nostrClient, {
+          'awardsFor:${own.value}': [
+            _awardEvent(
+              id: _eventId(70),
+              issuerPubkey: own.pubkey,
+              definitionCoordinate: own.value,
+              recipients: recipients,
+            ),
+          ],
+        });
+        final detail = await repository.loadViewerDetail(own);
+        expect(detail.isOwner, isTrue);
+        expect(detail.recipients.map((r) => r.pubkey), recipients);
+        expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+        final awardRead = verify(() => nostrClient.queryEvents(captureAny()))
+            .captured
+            .cast<List<Filter>>()
+            .expand((filters) => filters)
+            .singleWhere(
+              (f) => f.kinds?.contains(EventKind.badgeAward) ?? false,
+            );
+        expect(awardRead.p, isNull);
+      });
+
+      test('reads each profile badge list kind as its own query', () async {
+        // NostrClient answers only single-filter queries from its local cache,
+        // so a combined read would lose acceptance when the relays are silent.
+        final own = BadgeCoordinate(
+          pubkey: _pubkey(1),
+          identifier: 'community',
+        );
+        final award = _awardEvent(
+          id: _eventId(70),
+          issuerPubkey: own.pubkey,
+          definitionCoordinate: own.value,
+          recipients: [_pubkey(2), _pubkey(3)],
+        );
+        final tags = [
+          ['a', own.value],
+          ['e', award.id],
+        ];
+        _stubQueries(nostrClient, {
+          'awardsFor:${own.value}': [award],
+          'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [
+            _profileBadgesEvent(
+              id: _eventId(71),
+              pubkey: _pubkey(2),
+              tags: tags,
+            ),
+          ],
+          'profileLegacyBatch:${_pubkey(2)},${_pubkey(3)}': [
+            _profileBadgesEvent(
+              id: _eventId(72),
+              pubkey: _pubkey(3),
+              kind: EventKind.badgeSet,
+              tags: [
+                ['d', 'profile_badges'],
+                ...tags,
+              ],
+            ),
+          ],
+        });
+
+        final detail = await repository.loadViewerDetail(own);
+
+        expect(detail.recipients.map((r) => r.isAccepted), [true, true]);
+        final reads = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>();
+        expect(reads, everyElement(hasLength(1)));
       });
 
       test('marks the viewer among the recipients', () async {
         // The confirmation copy differs for your own award, and the UI should
         // not have to look up the signed-in pubkey to find that out.
+        viewerPubkey = coordinate.pubkey;
         _stubQueries(nostrClient, {
           'awardsFor:${coordinate.value}': [
             _awardEvent(
               id: _eventId(79),
-              issuerPubkey: _pubkey(2),
+              issuerPubkey: coordinate.pubkey,
               definitionCoordinate: coordinate.value,
-              recipients: [_pubkey(1), _pubkey(3)],
+              recipients: [coordinate.pubkey, _pubkey(3)],
             ),
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(
           {
             for (final recipient in detail.recipients)
               recipient.pubkey: recipient.isViewer,
           },
-          {_pubkey(1): true, _pubkey(3): false},
+          {coordinate.pubkey: true, _pubkey(3): false},
         );
       });
 
@@ -6273,7 +7799,7 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.viewerAward?.awardEventId, _eventId(71));
         expect(detail.viewerAward?.isAccepted, isTrue);
@@ -6295,7 +7821,7 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(ownCoordinate);
+        final detail = await repository.loadViewerDetail(ownCoordinate);
 
         expect(detail.isOwner, isTrue);
         expect(detail.definition, isNull);
@@ -6311,19 +7837,19 @@ void main() {
                 id: _eventId(73),
                 issuerPubkey: _pubkey(2),
                 definitionCoordinate: coordinate.value,
-                recipients: [_pubkey(3)],
+                recipients: [_pubkey(1)],
               ),
               _awardEvent(
                 id: _eventId(74),
                 issuerPubkey: _pubkey(2),
                 definitionCoordinate: coordinate.value,
-                recipients: [_pubkey(3)],
+                recipients: [_pubkey(1)],
                 createdAt: 5000,
               ),
             ],
           });
 
-          final detail = await repository.loadBadgeDetail(coordinate);
+          final detail = await repository.loadViewerDetail(coordinate);
 
           expect(detail.recipients.single.awardEventId, _eventId(74));
         },
@@ -6341,49 +7867,54 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.recipients, isEmpty);
       });
 
-      test('caps acceptance checks but always includes the viewer', () async {
-        _stubQueries(nostrClient, {
-          'awardsFor:${coordinate.value}': [
-            _awardEvent(
-              id: _eventId(76),
-              issuerPubkey: _pubkey(2),
-              definitionCoordinate: coordinate.value,
-              recipients: [_pubkey(3), _pubkey(4), _pubkey(1)],
-            ),
-          ],
-          'profileCurrent:${_pubkey(1)}': [
-            _profileBadgesEvent(
-              id: _eventId(77),
-              pubkey: _pubkey(1),
-              tags: [
-                ['a', coordinate.value],
-                ['e', _eventId(76)],
-              ],
-            ),
-          ],
-        });
-
-        final detail = await repository.loadBadgeDetail(
-          coordinate,
-          recipientCheckLimit: 1,
-        );
-
-        // Everyone is listed. Acceptance is resolved for the first one and
-        // for the viewer; the one in between is left unknown rather than
-        // reported as waiting.
-        expect(detail.recipients.map((r) => r.pubkey), [
-          _pubkey(3),
-          _pubkey(4),
-          _pubkey(1),
-        ]);
-        expect(detail.recipients.map((r) => r.isAccepted), [false, null, true]);
-        expect(detail.viewerAward?.isAccepted, isTrue);
-      });
+      test(
+        'caps issuer acceptance checks but always includes the issuer',
+        () async {
+          viewerPubkey = coordinate.pubkey;
+          final recipients = [
+            for (var n = 3; n < 55; n++) _pubkey(n),
+            viewerPubkey,
+          ];
+          _stubQueries(nostrClient, {
+            'awardsFor:${coordinate.value}': [
+              _awardEvent(
+                id: _eventId(76),
+                issuerPubkey: coordinate.pubkey,
+                definitionCoordinate: coordinate.value,
+                recipients: recipients,
+              ),
+            ],
+            'profileCurrentBatch:${[...recipients.take(50), viewerPubkey].join(',')}':
+                [
+                  _profileBadgesEvent(
+                    id: _eventId(77),
+                    pubkey: viewerPubkey,
+                    tags: [
+                      ['a', coordinate.value],
+                      ['e', _eventId(76)],
+                    ],
+                  ),
+                ],
+          });
+          final detail = await repository.loadViewerDetail(coordinate);
+          expect(detail.recipients.map((r) => r.pubkey), recipients);
+          expect(
+            detail.recipients.take(50).every((r) => r.isAccepted == false),
+            isTrue,
+          );
+          expect(detail.recipients.skip(50).take(2).map((r) => r.isAccepted), [
+            null,
+            null,
+          ]);
+          expect(detail.recipients.last.isAccepted, isTrue);
+          expect(detail.viewerAward?.isAccepted, isTrue);
+        },
+      );
 
       test('reports no viewer award when signed out', () async {
         final anonymous = BadgeRepository(
@@ -6410,11 +7941,15 @@ void main() {
           ],
         });
 
-        final detail = await anonymous.loadBadgeDetail(coordinate);
-
-        expect(detail.isOwner, isFalse);
-        expect(detail.viewerAward, isNull);
-        expect(detail.recipients, hasLength(1));
+        final guestPage = await anonymous.loadViewerDetail(coordinate);
+        expect(guestPage.recipients, isEmpty);
+        expect(guestPage.viewerAward, isNull);
+        final guestFilters = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((filters) => filters);
+        expect(guestFilters.expand((filter) => filter.kinds ?? <int>[]), [
+          EventKind.badgeDefinition,
+        ]);
       });
     });
 
@@ -6636,211 +8171,14 @@ void main() {
           final claimants = await repository.loadClaimantPubkeys(coordinate);
 
           expect(claimants, isEmpty);
-          verify(() => nostrClient.queryEvents(any())).called(1);
+          verify(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).called(1);
         },
       );
-    });
-
-    group('saveDefinition', () {
-      test('publishes entered fields as a kind 30009 definition', () async {
-        final fields = {'name': ' Scene Stealer '};
-        final definition = await repository.saveDefinition(
-          BadgeDefinitionDraft(
-            identifier: ' scene-stealer ',
-            name: fields['name']!,
-            description: ' Steals the scroll. ',
-            imageUrl: 'https://media.divine.video/scene.png',
-            thumbnailUrl: 'https://media.divine.video/scene-thumb.png',
-          ),
-        );
-
-        final event = lastSignedEvent()!;
-        expect(event.kind, EventKind.badgeDefinition);
-        expect(event.tags, [
-          ['d', 'scene-stealer'],
-          ['name', 'Scene Stealer'],
-          ['description', 'Steals the scroll.'],
-          ['image', 'https://media.divine.video/scene.png'],
-          ['thumb', 'https://media.divine.video/scene-thumb.png'],
-        ]);
-        expect(definition.dTag, 'scene-stealer');
-        expect(definition.coordinate, '30009:${_pubkey(1)}:scene-stealer');
-      });
-
-      test('omits the thumbnail and description tags when unset', () async {
-        await repository.saveDefinition(
-          const BadgeDefinitionDraft(
-            identifier: 'scene-stealer',
-            name: 'Scene Stealer',
-            imageUrl: _artworkUrl,
-          ),
-        );
-
-        // An empty description tag parses back as '' rather than null, which
-        // reads downstream as "has a description" and renders a blank line.
-        expect(lastSignedEvent()!.tags, [
-          ['d', 'scene-stealer'],
-          ['name', 'Scene Stealer'],
-          ['image', _artworkUrl],
-        ]);
-      });
-
-      test('rejects a draft without artwork', () async {
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: '  ',
-            ),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      });
-
-      test('rejects a draft without an identifier', () async {
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: '  ',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      });
-
-      test('rejects a draft without a name', () async {
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: '  ',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      });
-
-      test('throws a StateError without a current pubkey', () async {
-        final anonymous = BadgeRepository(
-          nostrClient: nostrClient,
-          signer: () => dismissalSigner,
-          sharedPreferences: preferences,
-          currentPubkey: () => null,
-          signEvent:
-              ({
-                required kind,
-                required content,
-                required tags,
-                createdAt,
-              }) async => null,
-        );
-
-        await expectLater(
-          anonymous.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<StateError>()),
-        );
-      });
-
-      test('throws a BadgeSigningException when signing fails', () async {
-        final unsigned = BadgeRepository(
-          nostrClient: nostrClient,
-          signer: () => dismissalSigner,
-          sharedPreferences: preferences,
-          currentPubkey: () => _pubkey(1),
-          signEvent:
-              ({
-                required kind,
-                required content,
-                required tags,
-                createdAt,
-              }) async => null,
-        );
-
-        await expectLater(
-          unsigned.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(
-            isA<BadgeSigningException>().having(
-              (error) => error.message,
-              'message',
-              'Could not sign badge definition event',
-            ),
-          ),
-        );
-      });
-
-      test(
-        'throws a StateError when the signed event is not a definition',
-        () async {
-          final stripped = BadgeRepository(
-            nostrClient: nostrClient,
-            signer: () => dismissalSigner,
-            sharedPreferences: preferences,
-            currentPubkey: () => _pubkey(1),
-            signEvent:
-                ({
-                  required kind,
-                  required content,
-                  required tags,
-                  createdAt,
-                }) async =>
-                    _event(id: _eventId(80), pubkey: _pubkey(1), kind: kind),
-          );
-
-          await expectLater(
-            stripped.saveDefinition(
-              const BadgeDefinitionDraft(
-                identifier: 'scene-stealer',
-                name: 'Scene Stealer',
-                imageUrl: _artworkUrl,
-              ),
-            ),
-            throwsA(
-              isA<StateError>().having(
-                (error) => error.message,
-                'message',
-                'Signed badge definition event is not parseable',
-              ),
-            ),
-          );
-        },
-      );
-
-      test('throws a BadgePublishException when no relay accepts', () async {
-        when(() => nostrClient.publishEventAwaitOk(any())).thenAnswer((
-          invocation,
-        ) async {
-          return _rejectedPublishOutcome(
-            invocation.positionalArguments.single as Event,
-          );
-        });
-
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<BadgePublishException>()),
-        );
-      });
     });
 
     group('awardBadge', () {
@@ -6895,7 +8233,7 @@ void main() {
         );
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -6915,7 +8253,7 @@ void main() {
             coordinate: coordinate,
             recipientPubkeys: [_pubkey(2)],
           ),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
@@ -7307,7 +8645,7 @@ void main() {
               coordinate: coordinate,
               recipientPubkey: _pubkey(1),
             ),
-            throwsA(isA<ProfileBadgesWriteRefusedException>()),
+            throwsA(isA<BadgeWriteRefusedException>()),
           );
 
           final published = verify(
@@ -7429,7 +8767,7 @@ void main() {
         expect(lastSignedEvent(), isNull);
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -7449,7 +8787,7 @@ void main() {
             coordinate: coordinate,
             recipientPubkey: _pubkey(2),
           ),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
@@ -7574,7 +8912,7 @@ void main() {
         expect(lastSignedEvent(), isNull);
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -7591,7 +8929,7 @@ void main() {
 
         await expectLater(
           anonymous.deleteBadge(coordinate),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
@@ -7763,20 +9101,15 @@ void _stubPagedReads(
 Map<String, int> _stubQueries(
   _MockNostrClient nostrClient,
   Map<String, List<Event>> eventsByQueryKey, {
-  Map<String, Duration> delaysByQueryKey = const {},
   Map<String, Exception> errorsByQueryKey = const {},
 }) {
   final callCounts = <String, int>{};
-  when(() => nostrClient.queryEvents(any())).thenAnswer((invocation) async {
+  Future<List<Event>> answer(Invocation invocation) async {
     final filters = invocation.positionalArguments.single as List<Filter>;
     final events = <Event>[];
     for (final filter in filters) {
       final key = _queryKey(filter);
       callCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
-      final delay = delaysByQueryKey[key];
-      if (delay != null) {
-        await Future<void>.delayed(delay);
-      }
       final error = errorsByQueryKey[key];
       if (error != null) {
         throw error;
@@ -7784,21 +9117,71 @@ Map<String, int> _stubQueries(
       events.addAll(eventsByQueryKey[key] ?? const <Event>[]);
     }
     return events;
-  });
+  }
+
+  when(
+    () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+  ).thenAnswer(answer);
+  when(
+    () => nostrClient.queryEvents(any(), tempRelays: any(named: 'tempRelays')),
+  ).thenAnswer(answer);
+  Future<QueryResult> read(Invocation call) async => QueryResult(
+    events: await nostrClient.queryEvents(
+      call.positionalArguments.single as List<Filter>,
+      tempRelays: call.namedArguments[#tempRelays] as List<String>?,
+    ),
+    endedBy: QueryEnd.complete,
+  );
   when(
     () => nostrClient.readEvents(
       any(),
       maxCollectedEvents: any(named: 'maxCollectedEvents'),
     ),
+  ).thenAnswer(read);
+  when(
+    () => nostrClient.readEvents(
+      any(),
+      tempRelays: any(named: 'tempRelays'),
+      maxCollectedEvents: any(named: 'maxCollectedEvents'),
+    ),
+  ).thenAnswer(read);
+  return callCounts;
+}
+
+/// Has every relay answer [NostrClient.readEvents] in full, with what
+/// [NostrClient.queryEvents] is stubbed to return.
+void _stubFullAnswers(NostrClient nostrClient) {
+  when(
+    () => nostrClient.readEvents(
+      any(),
+      useCache: any(named: 'useCache'),
+      requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+    ),
   ).thenAnswer(
     (call) async => QueryResult(
       events: await nostrClient.queryEvents(
         call.positionalArguments.single as List<Filter>,
+        useCache: call.namedArguments[#useCache] as bool,
       ),
       endedBy: QueryEnd.complete,
     ),
   );
-  return callCounts;
+}
+
+/// Has every relay answer a strict read: with [event], or with nothing.
+void _stubCurrentVersion(NostrClient nostrClient, [Event? event]) {
+  when(
+    () => nostrClient.readCurrentVersion(
+      kind: any(named: 'kind'),
+      pubkey: any(named: 'pubkey'),
+      dTag: any(named: 'dTag'),
+      extraRelays: any(named: 'extraRelays'),
+    ),
+  ).thenAnswer(
+    (_) async => event == null
+        ? const CurrentVersionAbsent()
+        : CurrentVersionFound(event),
+  );
 }
 
 String _queryKey(Filter filter) {
@@ -7820,6 +9203,11 @@ String _queryKey(Filter filter) {
       filter.authors?.isNotEmpty == true &&
       filter.d == null) {
     return 'created:${filter.authors!.single}';
+  }
+  if (filter.kinds?.contains(EventKind.badgeAward) == true &&
+      filter.authors?.isNotEmpty == true &&
+      filter.p?.isNotEmpty == true) {
+    return 'issuedTo:${filter.p!.single}';
   }
   if (filter.kinds?.contains(EventKind.badgeAward) == true &&
       filter.p?.contains(_pubkey(1)) == true) {
@@ -7845,7 +9233,7 @@ String _queryKey(Filter filter) {
   if (filter.kinds?.contains(EventKind.badgeDefinition) == true &&
       filter.authors?.isNotEmpty == true &&
       filter.d?.isNotEmpty == true) {
-    return 'definition:${EventKind.badgeDefinition}:${filter.authors!.single}:${filter.d!.single}';
+    return 'definition:${EventKind.badgeDefinition}:${filter.authors!.join(',')}:${filter.d!.join(',')}';
   }
   return 'unknown';
 }

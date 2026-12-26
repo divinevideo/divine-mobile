@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show AudioEvent, EqualizerSettings;
@@ -398,6 +399,105 @@ void main() {
             throwsUnsupportedError,
           );
         },
+      );
+    });
+
+    group(ClipEditorSeriesCutsChanged, () {
+      test(
+        'continuing a restored minute does not autosave or echo empty cuts',
+        () async {
+          const saved = [Duration(seconds: 4)];
+          var session = saved;
+          final autosaves = <List<Duration>>[];
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          // Mirror the two immediate session listeners and the write back in
+          // VideoEditorScreen, including ClipManager.setSeriesCuts' guard.
+          bloc
+            ..add(
+              const ClipEditorMaxOutputDurationChanged(
+                VideoEditorConstants.seriesMaxDuration,
+              ),
+            )
+            ..add(ClipEditorSeriesCutsChanged(session));
+          final subscription = bloc.seriesCutsChanges.listen((cuts) {
+            if (listEquals(session, cuts)) return;
+            session = cuts;
+            autosaves.add(cuts);
+            // Bound the feedback if an old value starts bouncing back.
+            if (autosaves.length < 4) {
+              bloc.add(ClipEditorSeriesCutsChanged(session));
+            }
+          });
+          addTearDown(subscription.cancel);
+          bloc.add(ClipEditorInitialized(twoClips));
+          await pumpEventQueue();
+          expect(autosaves, isEmpty);
+          expect(bloc.state.seriesCuts, saved);
+
+          // A real edit and its undo must still reach the draft once each.
+          bloc.add(const ClipEditorSeriesCutsEdited([]));
+          await pumpEventQueue();
+          bloc.add(const ClipEditorSeriesCutsChanged(saved));
+          await pumpEventQueue();
+          expect(autosaves, [<Duration>[], saved]);
+        },
+      );
+
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts without counting them as an edit',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorSeriesCutsChanged([Duration(seconds: 4)]),
+        ),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 0),
+        ],
+      );
+    });
+
+    group(ClipEditorSeriesCutsEdited, () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts and counts each edit, so it goes into the history',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 4)]))
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 5)])),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 1),
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 5),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 2),
+        ],
+      );
+    });
+
+    group('ClipEditorMaxOutputDurationChanged', () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps where the export of a 60s recording stops',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorMaxOutputDurationChanged(
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+        expect: () => [
+          isA<ClipEditorState>().having(
+            (s) => s.maxOutputDuration,
+            'maxOutputDuration',
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ],
       );
     });
 
@@ -2284,6 +2384,76 @@ void main() {
         },
       );
 
+      // A cached direction the clip arrived with (received or restored) was
+      // never rendered from its file, so a later toggle must not swap it in.
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'caches only the file it reversed and the render, not a forward file '
+        'the clip came with',
+        build: () => buildBloc(reverseClip: _fakeReverseClip),
+        seed: () => ClipEditorState(
+          clips: [
+            _createClipWithFile(
+              trimStart: Duration.zero,
+              trimEnd: Duration.zero,
+            ).copyWith(forwardVideoPath: '/elsewhere/forward.mp4'),
+          ],
+        ),
+        act: (bloc) => bloc.add(
+          const ClipEditorClipReverseRequested(clipId: 'clip-local'),
+        ),
+        skip: 1,
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.clips.first.reversed, 'reversed', isTrue)
+              .having(
+                (s) => s.clips.first.forwardVideoPath,
+                'forwardVideoPath',
+                '/path/clip-local.mp4',
+              )
+              .having(
+                (s) => s.clips.first.reversedVideoPath,
+                'reversedVideoPath',
+                '/reversed/clip-local_clip-local.mp4',
+              ),
+        ],
+      );
+
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'caches only the file it reversed and the render, not a reversed file '
+        'the clip came with',
+        build: () => buildBloc(reverseClip: _fakeReverseClip),
+        seed: () => ClipEditorState(
+          clips: [
+            _createClipWithFile(
+              trimStart: Duration.zero,
+              trimEnd: Duration.zero,
+            ).copyWith(
+              video: EditorVideo.file('/path/clip-local-reversed.mp4'),
+              reversed: true,
+              reversedVideoPath: '/elsewhere/reversed.mp4',
+            ),
+          ],
+        ),
+        act: (bloc) => bloc.add(
+          const ClipEditorClipReverseRequested(clipId: 'clip-local'),
+        ),
+        skip: 1,
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.clips.first.reversed, 'reversed', isFalse)
+              .having(
+                (s) => s.clips.first.forwardVideoPath,
+                'forwardVideoPath',
+                '/reversed/clip-local_clip-local.mp4',
+              )
+              .having(
+                (s) => s.clips.first.reversedVideoPath,
+                'reversedVideoPath',
+                '/path/clip-local-reversed.mp4',
+              ),
+        ],
+      );
+
       // Splitting a reversed clip accumulates sourceStartOffset in
       // reversed-file coordinates and clears both cache paths, so
       // un-reversing goes through the render path. The fresh forward mirror
@@ -2969,23 +3139,30 @@ void main() {
         ],
       );
 
-      test('queues the still it replaced for cleanup', () async {
+      test('queues an earlier turn of the still for cleanup, but keeps the '
+          'photo the new one is an edit of', () async {
         final queued = <String>[];
+        var writes = 0;
         final bloc = buildBloc(
-          writeStopMotionFrame: (_) async => 'transformed.jpg',
+          writeStopMotionFrame: (_) async => 'transformed-${++writes}.jpg',
           deferFileCleanup: (paths) => queued.addAll(paths.whereType<String>()),
         )..emit(ClipEditorState(clips: [_createStopMotionClip()]));
 
-        bloc.add(
-          ClipEditorStopMotionFrameTransformed(
-            clipId: 'sm',
-            frameIndex: 1,
-            imageBytes: bytes,
-          ),
-        );
-        await pumpEventQueue();
+        for (var turn = 0; turn < 2; turn++) {
+          bloc.add(
+            ClipEditorStopMotionFrameTransformed(
+              clipId: 'sm',
+              frameIndex: 1,
+              imageBytes: bytes,
+            ),
+          );
+          await pumpEventQueue();
+        }
 
-        expect(queued, ['sm-1.jpg']);
+        expect(queued, ['transformed-1.jpg']);
+        expect(bloc.state.clips.single.stopMotionFrames![1].derivedFrom, [
+          const C2paEditSource(path: 'sm-1.jpg', kind: C2paSourceKind.image),
+        ]);
         await bloc.close();
       });
 

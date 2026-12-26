@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -523,6 +524,32 @@ void main() {
       await tester.pump(const Duration(seconds: 31));
       debugDefaultTargetPlatformOverride = null;
     });
+
+    testWidgets('pauses playback while the Mac sleeps', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final container = await _pumpHandler(tester);
+      expect(container.read(playbackEligibleProvider), isTrue);
+
+      Future<void> hostForeground({required bool foreground}) async {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'divine_video_player',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('onHostPlaybackForegroundChanged', foreground),
+          ),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
+      // A sleep reports no Flutter lifecycle change, only the native signal.
+      await hostForeground(foreground: false);
+      expect(container.read(playbackEligibleProvider), isFalse);
+
+      await hostForeground(foreground: true);
+      expect(container.read(playbackEligibleProvider), isTrue);
+      await tester.pump(const Duration(seconds: 31));
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 
   group('desktop window focus outside macOS', () {
@@ -819,6 +846,35 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
     }
+
+    testWidgets('suspends idle relay sockets only after extended background', (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final nostrClient = await pumpWithClient(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppLifecycleHandler)),
+      );
+      expect(container.read(nostrServiceProvider), same(nostrClient));
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 29));
+      verifyNever(nostrClient.suspendIdleRelayConnections);
+      await tester.pump(const Duration(seconds: 1));
+      verify(nostrClient.suspendIdleRelayConnections).called(1);
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      verifyInOrder([
+        nostrClient.resumeIdleRelayConnections,
+        nostrClient.forceReconnectAll,
+      ]);
+    });
 
     testWidgets('reconnects when a hidden window comes back without '
         'pausing', (tester) async {

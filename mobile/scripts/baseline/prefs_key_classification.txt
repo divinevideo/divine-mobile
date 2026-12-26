@@ -20,7 +20,6 @@ backup_created_at
 blocklist_active_pubkey # scoping key: every other key in content_blocklist_repository derives its on-disk name from this one
 blossom_server_url
 camera_grid_lines_enabled
-camera_last_used_lens
 camera_last_used_stabilization
 clip_library
 collaborator_invite_states_v1
@@ -51,7 +50,6 @@ nostr_app_grants_v1
 nostr_key_version
 nostr_keypair # signing material; owned by nostr_key_manager, not this sweep
 nostr_signature_verification_policy
-pending_unblocks
 protected_minor_override
 push_preferences # swept by NotificationPreferencesStore.clearPreferences; method-based cleanup is outside this detector
 screenshot_initial_route

@@ -22,7 +22,7 @@ These are decoder characterization inputs, not output from a physical webcam.
 The explicit native entrypoint is outside normal unit-test discovery because
 platform-neutral Dart jobs do not install the native runtime; it runs in
 `Divine Camera CI` (`Linux Capture Ownership`) with `libmpv2` installed, and
-can also be run locally on Linux with `libmpv2` and Flutter 3.47.9:
+can also be run locally on Linux with `libmpv2` and Flutter 3.50.3:
 
 ```sh
 flutter test --no-pub \

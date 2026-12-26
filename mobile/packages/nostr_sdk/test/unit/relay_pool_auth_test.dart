@@ -48,6 +48,7 @@ class _AuthFakeRelay extends Relay {
   bool failSends = false;
   bool? lastQueueIfFailed;
   DateTime? lastDeadline;
+  Future<bool> Function(List<dynamic> message)? onSend;
 
   @override
   Future<bool> doConnect() async {
@@ -70,6 +71,9 @@ class _AuthFakeRelay extends Relay {
     sentMessages.add(message);
     lastQueueIfFailed = queueIfFailed;
     lastDeadline = deadline;
+    if (onSend != null) {
+      return onSend!(message);
+    }
     return !failSends;
   }
 
@@ -266,6 +270,140 @@ void main() {
         expect(sentMessagesOfType(relay, 'REQ'), hasLength(1));
         expect(relay.lastQueueIfFailed, isFalse);
         expect(relay.lastDeadline, isNotNull);
+      },
+    );
+
+    test(
+      'discards an auth-required query when read policy denies it mid-send',
+      () async {
+        relay.relayStatus.alwaysAuth = true;
+        var allowed = true;
+        final scope = ReadScope(canRead: () => allowed);
+        final subscription = Subscription(
+          [
+            Filter(kinds: [EventKind.metadata]).toJson(),
+          ],
+          (_) {},
+          readScope: scope,
+        );
+        relay.onSend = (message) async {
+          if (message.first == 'REQ') {
+            allowed = false;
+            return false;
+          }
+          return true;
+        };
+
+        final result = await nostr.relayPool.relayDoQuery(
+          relay,
+          subscription,
+          false,
+        );
+
+        expect(result, isFalse);
+        expect(relay.checkQuery(subscription.id), isFalse);
+        expect(sentMessagesOfType(relay, 'CLOSE'), isEmpty);
+      },
+    );
+
+    test(
+      'closes and discards a query when read policy flips during send',
+      () async {
+        var allowed = true;
+        final scope = ReadScope(canRead: () => allowed);
+        final subscription = Subscription(
+          [
+            Filter(kinds: [EventKind.metadata]).toJson(),
+          ],
+          (_) {},
+          readScope: scope,
+        );
+        relay.onSend = (message) async {
+          if (message.first == 'REQ') {
+            allowed = false;
+          }
+          return true;
+        };
+
+        final result = await nostr.relayPool.relayDoQuery(
+          relay,
+          subscription,
+          false,
+        );
+
+        expect(result, isFalse);
+        expect(relay.checkQuery(subscription.id), isFalse);
+        expect(sentMessagesOfType(relay, 'CLOSE'), [
+          ['CLOSE', subscription.id],
+        ]);
+      },
+    );
+
+    test(
+      'skips and discards a revoked scoped query on post-AUTH replay',
+      () async {
+        relay.relayStatus.alwaysAuth = true;
+        var allowed = true;
+        final scope = ReadScope(canRead: () => allowed);
+        final subscription = Subscription(
+          [
+            Filter(kinds: [EventKind.metadata]).toJson(),
+          ],
+          (_) {},
+          readScope: scope,
+        );
+
+        expect(
+          await nostr.relayPool.relayDoQuery(relay, subscription, false),
+          isTrue,
+        );
+        expect(sentMessagesOfType(relay, 'REQ'), hasLength(1));
+
+        allowed = false;
+        await relay.deliver(['AUTH', challenge]);
+        final authEventId = sentAuthEventId(relay);
+        await relay.deliver(['OK', authEventId, true, '']);
+
+        expect(sentMessagesOfType(relay, 'REQ'), hasLength(1));
+        expect(relay.checkQuery(subscription.id), isFalse);
+      },
+    );
+
+    test(
+      'does not dial a temp relay when a ReadScope policy denies the query',
+      () async {
+        final createdTempRelays = <String>[];
+        final scopedNostr = Nostr(_NullKeySigner(), const [], (url) {
+          createdTempRelays.add(url);
+          return _AuthFakeRelay(url);
+        });
+        final scope = ReadScope(canRead: () => false);
+
+        final poolResult = await scope.run(
+          () => scopedNostr.relayPool.query(
+            [
+              Filter(kinds: [EventKind.metadata]).toJson(),
+            ],
+            (_) {},
+            tempRelays: const ['wss://temp-denied.example'],
+            relayTypes: const [RelayType.temp],
+          ),
+        );
+        expect(poolResult.sentTo, isEmpty);
+        expect(createdTempRelays, isEmpty);
+
+        final readResult = await scope.run(
+          () => scopedNostr.readEvents(
+            [
+              Filter(kinds: [EventKind.metadata]).toJson(),
+            ],
+            tempRelays: const ['wss://temp-denied-nostr.example'],
+            relayTypes: const [RelayType.temp],
+          ),
+        );
+        expect(readResult.events, isEmpty);
+        expect(readResult.endedBy, QueryEnd.deadline);
+        expect(createdTempRelays, isEmpty);
       },
     );
 

@@ -34,7 +34,7 @@ class TempRenderPattern {
 
 /// Shared temp-render filename patterns.
 abstract final class TempRenderPatterns {
-  /// Watermarked gallery-save render.
+  /// Watermarked render for a gallery save or a share.
   static const watermarkedVideo = TempRenderPattern(
     prefix: 'watermarked_',
     extension: '.mp4',
@@ -135,11 +135,17 @@ abstract final class TempRenderDirectories {
   /// the app being killed mid-recording.
   static const soundRecordings = 'sound_recordings';
 
+  /// Copies of videos shared to Instagram Stories on Android, in the folder
+  /// `InstagramStoryShareFileProvider` serves. `InstagramStorySharePlugin`
+  /// deletes expired copies when the engine attaches and before each share.
+  static const instagramStoryShare = 'instagram_story_share';
+
   /// Every directory name that is safe to count and clear wholesale.
   static const List<String> all = [
     speedClips,
     ...playerScratch,
     soundRecordings,
+    instagramStoryShare,
   ];
 }
 

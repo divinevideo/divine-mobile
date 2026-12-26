@@ -69,6 +69,7 @@ void main() {
     bool? playbackTelemetrySupported,
     bool? surfaceActivitySupported,
     int? textureId,
+    bool? requiresExplicitPlayback,
   }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -96,11 +97,13 @@ void main() {
                   );
               if (playbackTelemetrySupported != null ||
                   surfaceActivitySupported != null ||
-                  textureId != null) {
+                  textureId != null ||
+                  requiresExplicitPlayback != null) {
                 return {
                   'playbackTelemetrySupported': ?playbackTelemetrySupported,
                   'surfaceActivitySupported': ?surfaceActivitySupported,
                   'textureId': ?textureId,
+                  'requiresExplicitPlayback': ?requiresExplicitPlayback,
                 };
               }
             }
@@ -110,6 +113,209 @@ void main() {
 
     await controller.initialize();
   }
+
+  group('DivineVideoPlayerController Mac host policy', () {
+    for (final advertised in [false, true]) {
+      test(
+        'reads explicit playback requirement from native host: $advertised',
+        () async {
+          await initController(requiresExplicitPlayback: advertised);
+          expect(controller.requiresExplicitPlayback, advertised);
+          await controller.dispose();
+        },
+      );
+    }
+  });
+
+  group('explicit playback operations', () {
+    Future<void> sleepAndWake() async {
+      const codec = StandardMethodCodec();
+      for (final foreground in [false, true]) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'divine_video_player',
+              codec.encodeMethodCall(
+                MethodCall('onHostPlaybackForegroundChanged', foreground),
+              ),
+              (_) {},
+            );
+      }
+    }
+
+    Future<void> duringSiblingPause(Future<void> Function() interrupt) async {
+      await initController(requiresExplicitPlayback: true);
+      addTearDown(controller.dispose);
+      final sibling = DivineVideoPlayerController();
+      addTearDown(sibling.dispose);
+      await sibling.initialize();
+      final pauseReceived = Completer<void>();
+      final pauseGate = Completer<void>();
+      final channel = MethodChannel(
+        'divine_video_player/player_${sibling.playerId}',
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'pause' && !pauseReceived.isCompleted) {
+                pauseReceived.complete();
+                await pauseGate.future;
+              }
+              return null;
+            });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final play = controller.play();
+      await pauseReceived.future;
+      await interrupt();
+      pauseGate.complete();
+      await play;
+    }
+
+    final interruptions = <String, Future<void> Function()>{
+      'sleep': sleepAndWake,
+      'pause': () => controller.pause(),
+      'stop': () => controller.stop(),
+      'speed zero': () => controller.setPlaybackSpeed(0),
+      'source replacement': () => controller.setSource(
+        const VideoClip.file('/replacement.mp4'),
+      ),
+    };
+    for (final entry in interruptions.entries) {
+      test(
+        '${entry.key} during sibling pause cancels a pending Play',
+        () async {
+          await duringSiblingPause(entry.value);
+          expect(playerCalls.where((call) => call.method == 'play'), isEmpty);
+
+          await controller.play();
+          expect(
+            playerCalls.where((call) => call.method == 'play'),
+            hasLength(1),
+          );
+        },
+      );
+    }
+
+    test('volume and nonzero speed during sibling pause keep Play', () async {
+      await duringSiblingPause(() async {
+        await controller.setVolume(0);
+        await controller.setPlaybackSpeed(1.25);
+      });
+      expect(playerCalls.where((call) => call.method == 'play'), hasLength(1));
+    });
+
+    test('a fresh Play during sibling pause supersedes the first', () async {
+      await duringSiblingPause(() async {
+        await controller.play();
+        expect(
+          playerCalls.where((call) => call.method == 'play'),
+          hasLength(1),
+        );
+      });
+      expect(playerCalls.where((call) => call.method == 'play'), hasLength(1));
+    });
+
+    for (final requiredPlay in [false, true]) {
+      test('autoplay respects native host policy: $requiredPlay', () async {
+        await initController(requiresExplicitPlayback: requiredPlay);
+        // Unfocused/backgrounded Mac hosts skip automatic playback rather than
+        // starting or deferring it; non-Mac hosts still call play().
+        await controller.playAutomatically(isForeground: false);
+        expect(
+          playerCalls.where((call) => call.method == 'play').length,
+          requiredPlay ? 0 : 1,
+        );
+        // Foregrounded hosts autoplay on both Mac and non-Mac.
+        await controller.playAutomatically();
+        expect(
+          playerCalls.where((call) => call.method == 'play').length,
+          requiredPlay ? 1 : 2,
+        );
+        await controller.play();
+        expect(
+          playerCalls.where((call) => call.method == 'play').length,
+          requiredPlay ? 2 : 3,
+        );
+        await controller.dispose();
+      });
+    }
+    test(
+      'editor compositions can retain automatic foreground playback',
+      () async {
+        controller = DivineVideoPlayerController(allowAutomaticPlayback: true);
+        await initController(requiresExplicitPlayback: true);
+        expect(controller.requiresExplicitPlayback, isFalse);
+        expect(
+          (globalCalls.firstWhere((call) => call.method == 'create').arguments
+              as Map)['allowAutomaticPlayback'],
+          isTrue,
+        );
+        await controller.playAutomatically();
+        expect(
+          playerCalls.where((call) => call.method == 'play'),
+          hasLength(1),
+        );
+        await controller.dispose();
+      },
+    );
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+      TargetPlatform.iOS,
+    ]) {
+      for (final hostOnMac in [false, true]) {
+        test('queries Mac hosting for $platform ($hostOnMac)', () async {
+          final previous = debugDefaultTargetPlatformOverride;
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+          const channel = MethodChannel('divine_video_player');
+          final messenger =
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                ..setMockMethodCallHandler(channel, (call) async => hostOnMac);
+          addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+          expect(
+            await DivineVideoPlayerController.requiresExplicitPlaybackOnHost(),
+            platform == TargetPlatform.macOS ||
+                (platform == TargetPlatform.iOS && hostOnMac),
+          );
+        });
+      }
+    }
+    test(
+      'defaults to false on iOS when host policy method is missing or null',
+      () async {
+        final previous = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+        const channel = MethodChannel('divine_video_player');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              ..setMockMethodCallHandler(channel, null);
+        expect(
+          await DivineVideoPlayerController.requiresExplicitPlaybackOnHost(),
+          isFalse,
+        );
+        messenger.setMockMethodCallHandler(channel, (_) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        expect(
+          await DivineVideoPlayerController.requiresExplicitPlaybackOnHost(),
+          isFalse,
+        );
+      },
+    );
+    test(
+      'forwards native sleep and wake without requiring a Flutter transition',
+      () async {
+        final epoch = DivineVideoPlayerController.hostPlaybackEpoch;
+        final events = DivineVideoPlayerController.hostForegroundChanges
+            .take(2)
+            .toList();
+        await sleepAndWake();
+        expect(await events, [false, true]);
+        expect(DivineVideoPlayerController.hostPlaybackEpoch, epoch + 1);
+      },
+    );
+  });
 
   group('DivineVideoPlayerController playbackTelemetry', () {
     for (final (advertised, supported) in [
@@ -820,6 +1026,99 @@ void main() {
         ]);
 
         expect(playerCalls, isEmpty);
+      });
+    });
+
+    group('reportShownSize', () {
+      List<MethodCall> shownSizeCalls() => playerCalls
+          .where((call) => call.method == 'setFrameEffectsShownSize')
+          .toList();
+
+      setUp(() async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        controller = DivineVideoPlayerController(useTexture: true);
+        await initController(textureId: 5);
+      });
+
+      test('sends the size a texture shows at on iOS and macOS', () async {
+        controller.reportShownSize(#view, const Size(540, 960));
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        controller.reportShownSize(#view, const Size(270, 480));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls().map((call) => call.arguments), [
+          {'width': 540.0, 'height': 960.0},
+          {'width': 270.0, 'height': 480.0},
+        ]);
+      });
+
+      test('sends the largest size any widget shows the video at', () async {
+        controller
+          ..reportShownSize(#wide, const Size(300, 100))
+          ..reportShownSize(#tall, const Size(100, 400));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls().last.arguments, {
+          'width': 300.0,
+          'height': 400.0,
+        });
+      });
+
+      test('does not send an unchanged size again', () async {
+        controller
+          ..reportShownSize(#view, const Size(540, 960))
+          ..reportShownSize(#view, const Size(540, 960))
+          ..reportShownSize(#other, const Size(100, 100));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), hasLength(1));
+      });
+
+      test('forgets the size of a widget that stops showing it', () async {
+        controller
+          ..reportShownSize(#view, const Size(540, 960))
+          ..reportShownSize(#view, null);
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), hasLength(2));
+        expect(shownSizeCalls().last.arguments, isNull);
+      });
+
+      test('sends nothing on other platforms', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        controller.reportShownSize(#view, const Size(540, 960));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), isEmpty);
+      });
+
+      test('sends nothing for a player without a texture', () async {
+        await controller.dispose();
+        controller = DivineVideoPlayerController();
+        await initController();
+        addTearDown(controller.dispose);
+
+        controller.reportShownSize(#view, const Size(540, 960));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), isEmpty);
+      });
+
+      test('sends nothing before initialize or after dispose', () async {
+        final uninitialized = DivineVideoPlayerController(useTexture: true);
+        addTearDown(uninitialized.dispose);
+        // Sending would read the channel initialize sets up, and throw.
+        expect(
+          () => uninitialized.reportShownSize(#view, const Size(1, 1)),
+          returnsNormally,
+        );
+
+        await controller.dispose();
+        controller.reportShownSize(#view, const Size(540, 960));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), isEmpty);
       });
     });
 
@@ -1606,7 +1905,7 @@ class _ControllerFakeLinuxBackend implements LinuxVideoPlayerBackend {
   late void Function(DivineVideoPlayerState state) _onStateChanged;
 
   @override
-  Widget buildView() => const SizedBox.shrink();
+  Widget buildView({bool stretchToBox = false}) => const SizedBox.shrink();
 
   @override
   Future<void> dispose() async {

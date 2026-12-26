@@ -205,6 +205,7 @@ class DivineAuthEmailVerification extends DivineAuthState {
     required this.email,
     required this.deviceCode,
     required this.verifier,
+    this.attemptId,
   });
 
   /// Email address that needs verification
@@ -215,9 +216,10 @@ class DivineAuthEmailVerification extends DivineAuthState {
 
   /// PKCE verifier for code exchange
   final String verifier;
+  final String? attemptId;
 
   @override
-  List<Object?> get props => [email, deviceCode, verifier];
+  List<Object?> get props => [email, deviceCode, verifier, attemptId];
 }
 
 /// State after successful authentication

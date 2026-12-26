@@ -45,11 +45,8 @@ void main() {
 
     /// An [AuthService] with an account signed in, plus that account's pubkey.
     ///
-    /// The export refuses to spend a token it cannot attribute to a signed-in
-    /// account, so every test past the no-client case needs one. It arrives by
-    /// key import rather than a Divine Login round trip because neither
-    /// `exportKeycastNsec` nor the token gate branches on
-    /// [AuthenticationSource] — only on which pubkey is signed in.
+    /// Importing a key establishes the active owner for the export token
+    /// lookup and lets tests supply its stored session directly.
     Future<(AuthService, String)> signedInAuthService({
       bool withOAuthClient = true,
     }) async {
@@ -71,11 +68,15 @@ void main() {
       return (authService, pubkeyHex);
     }
 
-    KeycastSession session({String? owner, String? token}) {
+    KeycastSession session({
+      String? owner,
+      String? token,
+      bool expired = false,
+    }) {
       return KeycastSession(
         bunkerUrl: 'https://bunker.example.com',
         accessToken: token,
-        expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        expiresAt: DateTime.now().add(Duration(hours: expired ? -1 : 1)),
         userPubkey: owner,
       );
     }
@@ -92,24 +93,25 @@ void main() {
       expect(result.failure, ExportKeyFailure.needsSignIn);
     });
 
-    test('needs sign-in when there is no session after a refresh', () async {
-      final (authService, pubkeyHex) = await signedInAuthService();
-      when(() => mockOAuthClient.getSession()).thenAnswer((_) async => null);
-      when(
-        () => mockOAuthClient.refreshSession(userPubkey: pubkeyHex),
-      ).thenAnswer((_) async => null);
+    test('needs sign-in when an imported key has no stored session', () async {
+      final (authService, _) = await signedInAuthService();
+      when(mockOAuthClient.getStoredSession).thenAnswer((_) async => null);
 
       final result = await authService.exportKeycastNsec(testPassword);
 
       expect(result.failure, ExportKeyFailure.needsSignIn);
-      // No password is sent anywhere without a credential to send it with.
+      verifyNever(
+        () => mockOAuthClient.refreshSession(
+          userPubkey: any(named: 'userPubkey'),
+        ),
+      );
       verifyNever(() => mockOAuthClient.exportKey(any(), any()));
     });
 
     test('needs sign-in when the session carries no access token', () async {
       final (authService, pubkeyHex) = await signedInAuthService();
       when(
-        () => mockOAuthClient.getSession(),
+        mockOAuthClient.getStoredSession,
       ).thenAnswer((_) async => session(owner: pubkeyHex));
 
       final result = await authService.exportKeycastNsec(testPassword);
@@ -120,7 +122,7 @@ void main() {
 
     test('returns the key using the stored session token', () async {
       final (authService, pubkeyHex) = await signedInAuthService();
-      when(() => mockOAuthClient.getSession()).thenAnswer(
+      when(mockOAuthClient.getStoredSession).thenAnswer(
         (_) async => session(owner: pubkeyHex, token: testAccessToken),
       );
       when(
@@ -150,7 +152,13 @@ void main() {
       "refreshes an expired session in the signed-in account's name",
       () async {
         final (authService, pubkeyHex) = await signedInAuthService();
-        when(() => mockOAuthClient.getSession()).thenAnswer((_) async => null);
+        when(mockOAuthClient.getStoredSession).thenAnswer(
+          (_) async => session(
+            owner: pubkeyHex,
+            token: 'expired-access-token',
+            expired: true,
+          ),
+        );
         when(
           () => mockOAuthClient.refreshSession(userPubkey: pubkeyHex),
         ).thenAnswer(
@@ -175,7 +183,7 @@ void main() {
     test('refuses a session that carries no owner', () async {
       final (authService, _) = await signedInAuthService();
       when(
-        () => mockOAuthClient.getSession(),
+        mockOAuthClient.getStoredSession,
       ).thenAnswer((_) async => session(token: testAccessToken));
 
       final result = await authService.exportKeycastNsec(testPassword);
@@ -186,7 +194,7 @@ void main() {
 
     test('refuses a session bound to a different account', () async {
       final (authService, _) = await signedInAuthService();
-      when(() => mockOAuthClient.getSession()).thenAnswer(
+      when(mockOAuthClient.getStoredSession).thenAnswer(
         (_) async => session(owner: otherAccountPubkey, token: testAccessToken),
       );
 
@@ -200,7 +208,7 @@ void main() {
       'passes a refusal through unchanged rather than reshaping it',
       () async {
         final (authService, pubkeyHex) = await signedInAuthService();
-        when(() => mockOAuthClient.getSession()).thenAnswer(
+        when(mockOAuthClient.getStoredSession).thenAnswer(
           (_) async => session(owner: pubkeyHex, token: testAccessToken),
         );
         when(
@@ -225,7 +233,7 @@ void main() {
 
     test('reports a thrown client error as a network failure', () async {
       final (authService, pubkeyHex) = await signedInAuthService();
-      when(() => mockOAuthClient.getSession()).thenAnswer(
+      when(mockOAuthClient.getStoredSession).thenAnswer(
         (_) async => session(owner: pubkeyHex, token: testAccessToken),
       );
       when(
@@ -236,6 +244,9 @@ void main() {
 
       expect(result.success, isFalse);
       expect(result.failure, ExportKeyFailure.network);
+      verify(
+        () => mockOAuthClient.exportKey(testAccessToken, testPassword),
+      ).called(1);
     });
   });
 }

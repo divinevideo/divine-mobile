@@ -173,10 +173,10 @@ ExcludeSemantics(
 
 ## Touch Targets
 
-Minimum touch target size is **48x48 dp**. Use `ConstrainedBox` or Material's built-in sizing:
+Standalone controls — buttons, icon buttons, toggles, chips, list rows, and any other standalone tap target — require an effective hit area of at least **48x48 dp** (Divine's standard minimum; see [Compact standalone rows and buttons](#compact-standalone-rows-and-buttons) for the only compact-layout fallback). Use `ConstrainedBox` or Material's built-in sizing when the layout box itself can be 48x48 dp:
 
 ```dart
-// Good — guaranteed minimum size
+// Good — guaranteed minimum size for a control
 ConstrainedBox(
   constraints: const BoxConstraints(
     minWidth: 48,
@@ -188,6 +188,46 @@ ConstrainedBox(
   ),
 )
 ```
+
+### Inline text links are exempt
+
+A text link inside a sentence or block of running text — or one whose height is constrained by the line height of non-target text around it — keeps its natural size. A link inside a legal notice (like `AuthTermsNotice`) or a licence link inside a credit line is an inline link, not a control. For web context, WCAG 2.2 AA success criterion 2.5.8 (Target Size, Minimum) sets a 24x24 CSS px baseline with exceptions including inline targets and spacing, while WCAG 2.2 AAA success criterion 2.5.5 (Target Size, Enhanced) sets 44x44 CSS px and exempts only targets in a sentence or block of text.
+
+Do not enlarge an inline text link's layout to reach 48 dp: no `ConstrainedBox(minHeight: 48)`, `SizedBox`, or extra `Padding` around it. That breaks the surrounding text layout, and neither Divine's policy nor WCAG 2.2 AA (SC 2.5.8) asks for it. If you want a bigger hit area, it must not change the layout; otherwise leave the inline link at its natural size.
+
+```dart
+// Good — inline text link keeps the surrounding sentence's line height
+Text.rich(
+  TextSpan(
+    style: VineTheme.bodySmallFont(color: colors.secondaryText),
+    children: [
+      TextSpan(text: context.l10n.authTermsPrefix),
+      TextSpan(
+        text: context.l10n.authTermsOfService,
+        style: linkStyle,
+        recognizer: _termsRecognizer,
+      ),
+    ],
+  ),
+)
+
+// Bad — forces an inline text link to 48 dp tall and pushes surrounding text apart
+ConstrainedBox(
+  constraints: const BoxConstraints(minHeight: 48),
+  child: GestureDetector(
+    onTap: _openTerms,
+    child: Text(context.l10n.authTermsOfService, style: linkStyle),
+  ),
+)
+```
+
+### Compact standalone rows and buttons
+
+A standalone row button — such as a tappable `Row` combining an avatar and byline (`ListAuthorByline`) or a compact badge button beside a display name — is **not** an inline text link. It is a standalone tap target, so Divine's **48x48 dp** effective hit area minimum still applies.
+
+When a compact standalone control cannot grow its layout box to 48x48 dp without pushing neighbours apart, expand its hit area invisibly so it overhangs adjacent non-interactive space rather than adding visible padding (see `_Overhang` in `mobile/lib/widgets/profile/profile_header_identity.dart`).
+
+**Compact exception:** If invisible expansion genuinely cannot reach 48x48 dp without overlapping an adjacent interactive target, keep the effective hit area as large as non-overlapping space permits and never below Divine's **24x24 dp** hard floor (a Divine dp floor defined independently of WCAG 2.2 AA SC 2.5.8's 24x24 CSS px web criterion, which includes spacing and other exceptions).
 
 ---
 
@@ -317,3 +357,6 @@ When writing or reviewing code, flag these accessibility issues.
 - **Related widgets that could be grouped with `MergeSemantics`** — cleaner screen reader experience
 - **Custom layout without `OrdinalSortKey`** where reading order doesn't match visual order
 - **Animation without `disableAnimations` check** — reduced-motion preference ignored
+
+### Do Not Flag
+- **An inline text link in running text smaller than 48x48 dp** — links inside a sentence or constrained by surrounding non-target line height are exempt from the control minimum (see [Touch Targets](#touch-targets)); do not ask for, or add, a `ConstrainedBox(minHeight: 48)` around one. Standalone rows and buttons are not inline links: require a **48x48 dp** effective hit area (expanding invisibly via an overhang such as `_Overhang` when visual spacing must stay compact), and allow a smaller effective hit area down to Divine's **24x24 dp** hard floor only when invisible expansion cannot reach 48x48 dp without overlapping an adjacent interactive target

@@ -25,12 +25,15 @@ import 'package:openvine/screens/blossom_settings_screen.dart';
 import 'package:openvine/screens/key_management_screen.dart';
 import 'package:openvine/screens/relay_diagnostic_screen.dart';
 import 'package:openvine/screens/relay_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/widgets/delete_account_action.dart';
 import 'package:openvine/widgets/delete_account_dialog.dart';
 import 'package:openvine/widgets/modal_progress_overlay.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class NostrSettingsScreen extends ConsumerWidget {
@@ -61,62 +64,72 @@ class NostrSettingsScreen extends ConsumerWidget {
             ? () => context.safePop(fallback: RoutePaths.settingsConnections)
             : () => context.safePop(fallback: RoutePaths.settings),
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  context.l10n.nostrSettingsIntro,
-                  style: VineTheme.bodyMediumFont(
-                    color: context.vineColors.mutedText,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SettingsSearchList(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    context.l10n.nostrSettingsIntro,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.mutedText,
+                    ),
                   ),
                 ),
-              ),
 
-              // Network section
-              DivineSectionHeader(context.l10n.nostrSettingsSectionNetwork),
-              if (showAdvancedRelaySettings) ...[
+                // Network section
+                DivineSectionHeader(context.l10n.nostrSettingsSectionNetwork),
+                if (showAdvancedRelaySettings) ...[
+                  DivineListTile(
+                    leading: Icon(
+                      Icons.hub,
+                      size: DivineIcon.scaleSize(context, 24),
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    title: SettingsSearchItem.nostrSettingsRelays.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.nostrSettingsRelaysSubtitle,
+                    onTap: () => context.push(RelaySettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    leading: Icon(
+                      Icons.troubleshoot,
+                      size: DivineIcon.scaleSize(context, 24),
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    title: SettingsSearchItem.nostrSettingsRelayDiagnostics
+                        .title(
+                          context.l10n,
+                        ),
+                    subtitle:
+                        context.l10n.nostrSettingsRelayDiagnosticsSubtitle,
+                    onTap: () => context.push(RelayDiagnosticScreen.path),
+                  ),
+                ],
                 DivineListTile(
                   leading: Icon(
-                    Icons.hub,
+                    Icons.cloud_upload,
                     size: DivineIcon.scaleSize(context, 24),
-                    color: context.vineColors.accentPositive,
+                    color: context.vineColors.onSurfaceVariant,
                   ),
-                  title: context.l10n.nostrSettingsRelays,
-                  subtitle: context.l10n.nostrSettingsRelaysSubtitle,
-                  onTap: () => context.push(RelaySettingsScreen.path),
-                ),
-                DivineListTile(
-                  leading: Icon(
-                    Icons.troubleshoot,
-                    size: DivineIcon.scaleSize(context, 24),
-                    color: context.vineColors.accentPositive,
+                  title: SettingsSearchItem.nostrSettingsMediaServers.title(
+                    context.l10n,
                   ),
-                  title: context.l10n.nostrSettingsRelayDiagnostics,
-                  subtitle: context.l10n.nostrSettingsRelayDiagnosticsSubtitle,
-                  onTap: () => context.push(RelayDiagnosticScreen.path),
+                  subtitle: context.l10n.nostrSettingsMediaServersSubtitle,
+                  onTap: () => context.push(BlossomSettingsScreen.path),
                 ),
+                const _SignatureVerificationTile(),
+                // Attribution tags the signed-in account's events.
+                if (isAuthenticated) const _ClientAttributionToggle(),
+                if (!networkOnly) const NostrAccountSettingsSection(),
               ],
-              DivineListTile(
-                leading: Icon(
-                  Icons.cloud_upload,
-                  size: DivineIcon.scaleSize(context, 24),
-                  color: context.vineColors.accentPositive,
-                ),
-                title: context.l10n.nostrSettingsMediaServers,
-                subtitle: context.l10n.nostrSettingsMediaServersSubtitle,
-                onTap: () => context.push(BlossomSettingsScreen.path),
-              ),
-              const _SignatureVerificationTile(),
-              // Attribution tags the signed-in account's events.
-              if (isAuthenticated) const _ClientAttributionToggle(),
-              if (!networkOnly) const NostrAccountSettingsSection(),
-            ],
+            ),
           ),
         ),
       ),
@@ -138,38 +151,52 @@ class NostrAccountSettingsSection extends ConsumerWidget {
         DivineSectionHeader(context.l10n.nostrSettingsSectionAccount),
         DivineListTile(
           icon: DivineIconName.key,
-          title: context.l10n.nostrSettingsKeyManagement,
+          title: SettingsSearchItem.nostrSettingsKeyManagement.title(
+            context.l10n,
+          ),
           subtitle: context.l10n.nostrSettingsKeyManagementSubtitle,
           semanticIdentifier: SemanticIds.settingsKeyManagementRow,
           onTap: () => context.push(KeyManagementScreen.path),
         ),
         DivineListTile(
           icon: DivineIconName.globe,
-          title: context.l10n.nostrSettingsNip05Address,
+          title: SettingsSearchItem.nostrSettingsNip05Address.title(
+            context.l10n,
+          ),
           subtitle: context.l10n.nostrSettingsNip05AddressSubtitle,
           onTap: () => const Nip05SettingsRouteData().push<void>(context),
         ),
-        DivineListTile(
-          icon: DivineIconName.downloadSimple,
-          title: context.l10n.nostrSettingsMoveAccount,
-          subtitle: context.l10n.nostrSettingsMoveAccountSubtitle,
-          semanticIdentifier: SemanticIds.settingsMoveAccountRow,
-          onTap: () =>
-              openExternalLink(context, AppConstants.accountPortabilityUrl),
+        SettingsSearchTarget(
+          id: SettingsSearchItem.nostrSettingsMoveAccount.name,
+          child: DivineListTile(
+            icon: DivineIconName.downloadSimple,
+            title: SettingsSearchItem.nostrSettingsMoveAccount.title(
+              context.l10n,
+            ),
+            subtitle: context.l10n.nostrSettingsMoveAccountSubtitle,
+            semanticIdentifier: SemanticIds.settingsMoveAccountRow,
+            onTap: () =>
+                openExternalLink(context, AppConstants.accountPortabilityUrl),
+          ),
         ),
         _RemoveKeysTile(ref: ref),
         DivineSectionHeader(context.l10n.nostrSettingsSectionDangerZone),
-        DivineListTile(
-          icon: DivineIconName.trash,
-          title: context.l10n.nostrSettingsDeleteAccount,
-          subtitle: context.l10n.nostrSettingsDeleteAccountSubtitle,
-          iconColor: VineTheme.error,
-          titleColor: VineTheme.error,
-          trailingColor: VineTheme.error,
-          onTap: () => startAccountDeletionFlow(
-            context: context,
-            ref: ref,
-            screenName: 'SettingsScreen',
+        SettingsSearchTarget(
+          id: SettingsSearchItem.nostrSettingsDeleteAccount.name,
+          child: DivineListTile(
+            icon: DivineIconName.trash,
+            title: SettingsSearchItem.nostrSettingsDeleteAccount.title(
+              context.l10n,
+            ),
+            subtitle: context.l10n.nostrSettingsDeleteAccountSubtitle,
+            iconColor: VineTheme.error,
+            titleColor: VineTheme.error,
+            trailingColor: VineTheme.error,
+            onTap: () => startAccountDeletionFlow(
+              context: context,
+              ref: ref,
+              screenName: 'SettingsScreen',
+            ),
           ),
         ),
       ],
@@ -184,18 +211,21 @@ class _RemoveKeysTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DivineListTile(
-      leading: Icon(
-        Icons.key_off,
-        size: DivineIcon.scaleSize(context, 24),
-        color: VineTheme.warning,
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.nostrSettingsRemoveKeys.name,
+      child: DivineListTile(
+        leading: Icon(
+          Icons.key_off,
+          size: DivineIcon.scaleSize(context, 24),
+          color: VineTheme.warning,
+        ),
+        title: SettingsSearchItem.nostrSettingsRemoveKeys.title(context.l10n),
+        subtitle: context.l10n.nostrSettingsRemoveKeysSubtitle,
+        semanticIdentifier: SemanticIds.settingsRemoveKeysRow,
+        onTap: () => _handleRemoveLocalAccount(context, ref),
+        trailingColor: VineTheme.warning,
+        titleColor: VineTheme.warning,
       ),
-      title: context.l10n.nostrSettingsRemoveKeys,
-      subtitle: context.l10n.nostrSettingsRemoveKeysSubtitle,
-      semanticIdentifier: SemanticIds.settingsRemoveKeysRow,
-      onTap: () => _handleRemoveLocalAccount(context, ref),
-      trailingColor: VineTheme.warning,
-      titleColor: VineTheme.warning,
     );
   }
 
@@ -263,17 +293,22 @@ class _ClientAttributionToggle extends ConsumerWidget {
     final enabledAsync = ref.watch(nip89ClientTagEnabledProvider);
     final enabled = enabledAsync.value ?? true;
 
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.globe,
-      title: context.l10n.nostrSettingsClientAttribution,
-      subtitle: context.l10n.nostrSettingsClientAttributionSubtitle,
-      value: enabled,
-      onChanged: enabledAsync.isLoading
-          ? null
-          : (value) async {
-              await Nip89ClientTag.setEnabled(enabled: value);
-              ref.invalidate(nip89ClientTagEnabledProvider);
-            },
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.nostrSettingsClientAttribution.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.globe,
+        title: SettingsSearchItem.nostrSettingsClientAttribution.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.nostrSettingsClientAttributionSubtitle,
+        value: enabled,
+        onChanged: enabledAsync.isLoading
+            ? null
+            : (value) async {
+                await Nip89ClientTag.setEnabled(enabled: value);
+                ref.invalidate(nip89ClientTagEnabledProvider);
+              },
+      ),
     );
   }
 }
@@ -287,8 +322,9 @@ class _SignatureVerificationTile extends ConsumerWidget {
 
     return DivineListTile(
       icon: DivineIconName.shieldCheck,
-      iconColor: context.vineColors.accentPositive,
-      title: context.l10n.nostrSettingsSignatureVerification,
+      title: SettingsSearchItem.nostrSettingsSignatureVerification.title(
+        context.l10n,
+      ),
       subtitle: signatureVerificationPolicySubtitle(context, policy),
       onTap: () =>
           const SignatureVerificationPolicyRouteData().push<void>(context),

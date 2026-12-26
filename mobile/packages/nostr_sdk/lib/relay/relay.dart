@@ -2,6 +2,7 @@
 // ABOUTME: Manages subscriptions, queries, COUNT queries, and pending messages.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:developer';
 
 import 'package:meta/meta.dart';
@@ -9,6 +10,7 @@ import 'package:meta/meta.dart';
 import '../count_response.dart';
 import '../subscription.dart';
 import 'client_connected.dart';
+import 'read_scope.dart';
 import 'relay_diagnostics.dart';
 import 'relay_info.dart';
 import 'relay_info_util.dart';
@@ -22,6 +24,24 @@ typedef SavedPublish = ({List<dynamic> message, DateTime deadline});
 typedef SavedPublishes = Map<String, SavedPublish>;
 
 enum WriteAccess { readOnly, writeOnly, readWrite, nothing }
+
+/// The original EVENT frame and its synchronous write permission. Saved
+/// publishes, AUTH retries, and socket replacements keep this object until
+/// settlement. JSON encoding includes only its list elements.
+class GuardedPublishFrame extends UnmodifiableListView<dynamic> {
+  GuardedPublishFrame(super.source, this._canPublish);
+
+  final bool Function() _canPublish;
+
+  bool canPublish() {
+    try {
+      return _canPublish();
+    } on Object {
+      // A discarded owner or an unreadable policy cannot authorize a write.
+      return false;
+    }
+  }
+}
 
 abstract class Relay {
   final String url;
@@ -94,8 +114,15 @@ abstract class Relay {
   /// Supplying [onReplayFailure] waits for saved REQs to be replayed and
   /// reports the ID of each request that could not be sent.
   Future<bool> connect({void Function(String id)? onReplayFailure}) async {
+    _connectionWorkInFlight++;
     try {
-      relayStatus.authed = false;
+      // NIP-42 state belongs to one socket, and is forgotten before the next
+      // one can be challenged: see [RelayStatus.alwaysAuth]. When [doConnect]
+      // reuses the live socket instead, its writes go out unparked and are
+      // kept for a replay should the relay turn out to want AUTH.
+      relayStatus
+        ..authed = false
+        ..alwaysAuth = false;
       var result = await doConnect();
       if (result) {
         if (connectionIsFresh) markSocketOpened();
@@ -119,6 +146,8 @@ abstract class Relay {
       log("connect fail");
       disconnect();
       return false;
+    } finally {
+      _settleConnectionWork();
     }
   }
 
@@ -143,6 +172,27 @@ abstract class Relay {
   /// connection override this; the default falls back to the mirror.
   bool get isSocketConnecting =>
       relayStatus.connected == ClientConnected.connecting;
+
+  int _connectionWorkInFlight = 0;
+
+  /// Whether the relay is opening a socket or replaying its saved frames.
+  /// The status mirror also covers the interval before the connection's state
+  /// listener begins replay on an automatic reconnect.
+  bool get hasConnectionWork =>
+      _connectionWorkInFlight > 0 ||
+      isSocketConnecting ||
+      relayStatus.connected == ClientConnected.connecting;
+
+  /// Called after the relay's connection attempt and saved-frame replay settle.
+  void Function()? onConnectionWorkSettled;
+
+  /// Called synchronously when a fresh socket starts, before saved REQ replay.
+  void Function()? onSubscriptionReplayStart;
+
+  void _settleConnectionWork() {
+    _connectionWorkInFlight--;
+    if (_connectionWorkInFlight == 0) onConnectionWorkSettled?.call();
+  }
 
   /// Identifies the socket this relay is currently on.
   ///
@@ -170,19 +220,25 @@ abstract class Relay {
     String? source,
     void Function(String id)? onReplayFailure,
   }) async {
-    final isFresh = connectionIsFresh;
-    if (isFresh) {
-      _connectionGeneration = ++_lastConnectionGeneration;
-      _supportsCount = null;
+    _connectionWorkInFlight++;
+    try {
+      final isFresh = connectionIsFresh;
+      if (isFresh) {
+        _connectionGeneration = ++_lastConnectionGeneration;
+        onSubscriptionReplayStart?.call();
+        _supportsCount = null;
+      }
+      final saved = isFresh
+          ? [..._subscriptions.values, ..._queries.values]
+          : const <Subscription>[];
+      await _flushPendingMessages(source, {
+        for (final s in saved) s.id,
+      }, dropQueuedCloses: isFresh);
+      if (isFresh) await _resendSavedPublishes(source);
+      await _reissueSavedRequests(source, saved, onReplayFailure);
+    } finally {
+      _settleConnectionWork();
     }
-    final saved = isFresh
-        ? [..._subscriptions.values, ..._queries.values]
-        : const <Subscription>[];
-    await _flushPendingMessages(source, {
-      for (final s in saved) s.id,
-    }, dropQueuedCloses: isFresh);
-    if (isFresh) await _resendSavedPublishes(source);
-    await _reissueSavedRequests(source, saved, onReplayFailure);
   }
 
   /// Sends every publish this relay is still holding (see [savePublish]) on
@@ -218,7 +274,7 @@ abstract class Relay {
         continue;
       }
       try {
-        final sent = await send(
+        final sent = await sendFrame(
           publish.message,
           queueIfFailed: false,
           skipReconnect: true,
@@ -275,26 +331,68 @@ abstract class Relay {
     }
     final messagesToSend = List<List<dynamic>>.from(pendingMessages);
     pendingMessages.clear();
+    final priorSentEventIds = <String>{};
+
+    void requeueFailed(
+      List<dynamic> message, {
+      required String? eventId,
+      required bool recorded,
+    }) {
+      final reclaimed = !recorded || takeSentFrame(eventId!) != null;
+      if (!reclaimed) {
+        priorSentEventIds.add(eventId);
+        return;
+      }
+      if (_hasPendingAuthedEvent(eventId)) {
+        if (eventId != null) priorSentEventIds.add(eventId);
+        return;
+      }
+      if (eventId != null && priorSentEventIds.any(_hasPendingAuthedEvent)) {
+        var insertAt = 0;
+        while (insertAt < pendingAuthedMessages.length) {
+          final id = _extractEventId(pendingAuthedMessages[insertAt]);
+          if (id == null || !priorSentEventIds.contains(id)) break;
+          insertAt++;
+        }
+        pendingAuthedMessages.insert(insertAt, message);
+        priorSentEventIds.add(eventId);
+        return;
+      }
+      pendingMessages.add(message);
+    }
 
     for (var message in messagesToSend) {
+      if (_isRevokedFrame(message)) continue;
       if (_isReqNaming(message, reissuedIds)) continue;
       if (dropQueuedCloses && _isClose(message)) continue;
+      final eventId = _extractEventId(message);
+      final recorded = !relayStatus.authed && eventId != null;
+      if (recorded) recordSentFrame(message);
       try {
-        final result = await send(
+        final result = await sendFrame(
           message,
           queueIfFailed: false,
           skipReconnect: true,
         );
         if (!result) {
-          pendingMessages.add(message);
+          if (_isRevokedFrame(message)) {
+            if (recorded) takeSentFrame(eventId);
+            continue;
+          }
+          requeueFailed(message, eventId: eventId, recorded: recorded);
           log("message send fail onConnected");
         } else {
+          if (eventId != null) priorSentEventIds.add(eventId);
           log(
             '[Relay] onConnected[${source ?? "unknown"}]: sent pending message type=${message.isNotEmpty ? message[0] : "unknown"}',
           );
         }
       } catch (e) {
-        pendingMessages.add(message);
+        if (_isRevokedFrame(message)) {
+          if (recorded) takeSentFrame(eventId);
+          continue;
+        }
+        requeueFailed(message, eventId: eventId, recorded: recorded);
         log("message send exception onConnected");
         log('$e');
       }
@@ -303,6 +401,14 @@ abstract class Relay {
       '[Relay] onConnected[${source ?? "unknown"}]: ${relayStatus.addr} - replay complete, remaining pending messages=${pendingMessages.length}',
     );
   }
+
+  bool _hasPendingAuthedEvent(String? eventId) =>
+      eventId != null &&
+      pendingAuthedMessages.any((frame) => _extractEventId(frame) == eventId);
+
+  bool _isRevokedFrame(List<dynamic> message) =>
+      (message is GuardedPublishFrame && !message.canPublish()) ||
+      (message is ScopedReadRequest && !message.scope.canRead);
 
   bool _isReqNaming(List<dynamic> message, Set<String> ids) =>
       message.length > 1 && message[0] == 'REQ' && ids.contains(message[1]);
@@ -332,8 +438,33 @@ abstract class Relay {
       '[Relay] onConnected[${source ?? "unknown"}]: ${relayStatus.addr} - re-issuing ${saved.length} saved REQs',
     );
     for (final subscription in saved) {
+      final stillQuery = identical(_queries[subscription.id], subscription);
+      final stillSubscription = identical(
+        _subscriptions[subscription.id],
+        subscription,
+      );
+      if (!stillSubscription && !stillQuery) {
+        continue;
+      }
+      if (subscription.readScope?.canRead == false) {
+        if (stillQuery) discardQuery(subscription.id);
+        continue;
+      }
       try {
         final sent = await send(subscription.toJson(), skipReconnect: true);
+        if (subscription.readScope?.canRead == false) {
+          if (identical(_queries[subscription.id], subscription)) {
+            discardQuery(subscription.id);
+          }
+          if (sent) {
+            await send(
+              ['CLOSE', subscription.id],
+              skipReconnect: true,
+              queueIfFailed: false,
+            );
+          }
+          continue;
+        }
         if (sent) continue;
         log('Saved relay request ${subscription.id} was not sent');
         diagnose(
@@ -342,6 +473,12 @@ abstract class Relay {
           'Saved relay request ${subscription.id} was not sent',
         );
       } catch (e, stackTrace) {
+        if (subscription.readScope?.canRead == false) {
+          if (identical(_queries[subscription.id], subscription)) {
+            discardQuery(subscription.id);
+          }
+          continue;
+        }
         diagnose(
           RelayDiagnosticSite.subscriptionReplay,
           RelayDiagnosticLevel.error,
@@ -363,11 +500,12 @@ abstract class Relay {
   /// Retains an already-written EVENT frame so it can be replayed if the relay
   /// turns out to want NIP-42 first.
   ///
-  /// [RelayStatus.alwaysAuth] only flips once a challenge has landed, so the
-  /// very first publish on a connection cannot be parked in
-  /// [pendingAuthedMessages] — it has to go out to provoke the challenge. A
-  /// fire-and-forget caller keeps no handle on that frame, so without a copy
-  /// here the post-AUTH flush has nothing to replay and the event is gone.
+  /// [RelayStatus.alwaysAuth] only flips once a challenge has landed on the
+  /// current socket, so the very first publish on a connection cannot be
+  /// parked in [pendingAuthedMessages] — it has to go out to provoke the
+  /// challenge. A fire-and-forget caller keeps no handle on that frame, so
+  /// without a copy here the post-AUTH flush has nothing to replay and the
+  /// event is gone.
   ///
   /// Bounded by [_maxSentFramesForAuthRetry], evicting oldest-first: this holds
   /// frames the relay has not answered, and a peer that stays silent must not
@@ -392,6 +530,10 @@ abstract class Relay {
     return _sentFramesForAuthRetry.remove(eventId);
   }
 
+  /// Whether this relay is holding any unacknowledged EVENT frames for
+  /// post-NIP-42 replay.
+  bool get hasSentFramesForAuthRetry => _sentFramesForAuthRetry.isNotEmpty;
+
   /// Returns all retained frames and clears the map.
   List<List<dynamic>> drainSentFramesForAuthRetry() {
     final frames = _sentFramesForAuthRetry.values.toList();
@@ -413,6 +555,31 @@ abstract class Relay {
       return event['id'] as String;
     }
     return null;
+  }
+
+  /// True only if this transport can check a guarded frame synchronously at
+  /// its socket write. An isolate worker cannot read the owning app's lease.
+  bool get supportsGuardedPublish => false;
+
+  Future<bool> sendFrame(
+    List<dynamic> message, {
+    bool queueIfFailed = true,
+    bool skipReconnect = false,
+    DateTime? deadline,
+  }) {
+    if (message is GuardedPublishFrame &&
+        (!supportsGuardedPublish || !message.canPublish())) {
+      return Future.value(false);
+    }
+    if (message is ScopedReadRequest && !message.scope.canRead) {
+      return Future.value(false);
+    }
+    return send(
+      message,
+      queueIfFailed: queueIfFailed,
+      skipReconnect: skipReconnect,
+      deadline: deadline,
+    );
   }
 
   /// Sends [message] to this relay.
@@ -536,6 +703,7 @@ abstract class Relay {
     // all subscription should be close
     var sub = _queries.remove(id);
     if (sub != null) {
+      _discardQueuedReq(id);
       await send(["CLOSE", id]);
       return true;
     }
@@ -639,7 +807,10 @@ abstract class Relay {
     pendingMessages.add(request);
   }
 
-  /// Check if a COUNT query exists for this ID
+  /// Whether this relay still owes a response to a one-shot COUNT.
+  bool get holdsCountQueries => _countQueries.isNotEmpty;
+
+  /// Check if a COUNT query exists for this ID.
   bool hasCountQuery(String id) {
     return _countQueries.containsKey(id);
   }

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/detached_clip_thumbnails/detached_clip_thumbnails_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
@@ -31,6 +32,16 @@ class _MockTimelineOverlayBloc
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
     implements VideoEditorMainBloc {}
+
+class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
+    implements ClipEditorBloc {}
+
+/// The timeline sits below the clip editor, which a sound's tile reads.
+ClipEditorBloc _idleClipBloc() {
+  final bloc = _MockClipEditorBloc();
+  when(() => bloc.state).thenReturn(const ClipEditorState());
+  return bloc;
+}
 
 void main() {
   group(TimelineOverlayStrips, () {
@@ -58,6 +69,7 @@ void main() {
             providers: [
               BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
               BlocProvider<VideoEditorMainBloc>.value(value: main ?? mainBloc),
+              BlocProvider<ClipEditorBloc>.value(value: _idleClipBloc()),
             ],
             child: TimelineOverlayStrips(
               totalWidth: 600,

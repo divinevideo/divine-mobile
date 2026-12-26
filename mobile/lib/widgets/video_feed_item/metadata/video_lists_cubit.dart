@@ -15,12 +15,17 @@ import 'package:unified_logger/unified_logger.dart';
 class VideoListsState extends Equatable {
   const VideoListsState({
     this.lists = const [],
+    this.covers = const {},
     this.isComplete = true,
     this.isLoading = true,
   });
 
   /// The public lists that hold the video, the most recently updated first.
   final List<CuratedList> lists;
+
+  /// Each row's cover video, keyed by [curatedListCoverKey], so the row can
+  /// check community warnings.
+  final Map<String, VideoEvent> covers;
 
   /// Whether [lists] are all of them; see [ListsHoldingVideo.isComplete].
   final bool isComplete;
@@ -29,14 +34,14 @@ class VideoListsState extends Equatable {
   final bool isLoading;
 
   @override
-  List<Object?> get props => [lists, isComplete, isLoading];
+  List<Object?> get props => [lists, covers, isComplete, isLoading];
 }
 
 /// Reads the public lists that hold [video], through
 /// [CuratedListRepository.fetchPublicListsHolding], as it is created.
 ///
-/// The lists arrive first as they are, then with the thumbnail of their first
-/// video resolved for the first [thumbnailCount] of them, or for all when it
+/// The lists arrive first as they are, then with their covers
+/// resolved for the first [thumbnailCount] of them, or for all when it
 /// is null. A read the repository cannot answer gives no lists, so the sheet
 /// section stays hidden rather than showing an error.
 class VideoListsCubit extends Cubit<VideoListsState>
@@ -69,13 +74,11 @@ class VideoListsCubit extends Cubit<VideoListsState>
 
       final count = _thumbnailCount ?? lists.length;
       final shown = lists.take(count).toList();
-      final withThumbnails = await _repository.resolveListThumbnails(
-        shown,
-        maxThumbnails: 1,
-      );
+      final resultWithCovers = await _repository.resolveListCovers(shown);
       emitIfOpen(
         VideoListsState(
-          lists: [...withThumbnails, ...lists.skip(shown.length)],
+          lists: [...resultWithCovers.lists, ...lists.skip(shown.length)],
+          covers: resultWithCovers.covers,
           isComplete: result.isComplete,
           isLoading: false,
         ),

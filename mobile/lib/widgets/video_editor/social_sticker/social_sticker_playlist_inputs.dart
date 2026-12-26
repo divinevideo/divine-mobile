@@ -264,6 +264,7 @@ class _PlaylistRow extends StatelessWidget {
         type: .transparency,
         child: ListPickerRow(
           media: DivineListMedia.videos(
+            placeholderSeed: list.id,
             thumbnailUrls: thumbnailUrls,
             videoCount: list.videoEventIds.length,
             pending: thumbnailsPending,

@@ -18,6 +18,7 @@ import 'package:openvine/features/app/startup/startup_coordinator.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
+import 'package:openvine/observability/app_hang_monitor.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
@@ -47,6 +48,7 @@ import 'package:openvine/startup/app_composition_root.dart';
 import 'package:openvine/startup/app_side_effects.dart';
 import 'package:openvine/startup/divine_material_app.dart';
 import 'package:openvine/startup/startup_splash_release_controller.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -131,13 +133,12 @@ MemoryTelemetryService createAppMemoryTelemetryService({
 /// start with media downloads suspended.
 ///
 /// #6222 tears in-flight downloads down on the `paused` transition, because on
-/// Apple platforms a live NSURLSession callback trampolining into a suspended
-/// isolate aborts the process in the `cupertino_http` FFI layer. A process
+/// Apple platforms `cupertino_http` before 3.1.0 aborted the process when an
+/// NSURLSession callback arrived after its isolate was gone. A process
 /// launched straight into the background — silent push, background upload
-/// completion — never gets that transition, because it was never resumed. Its
-/// downloads therefore ran until iOS suspended it mid-request, which is the
-/// remaining crash. Reading the state we start in covers what a transition
-/// cannot.
+/// completion — never gets that transition, because it was never resumed, so
+/// its downloads would run until iOS suspended it mid-request. Reading the
+/// state we start in covers what a transition cannot.
 ///
 /// `null` means the engine has not reported a state yet, which is the normal
 /// case on a foreground launch. Suspending there would risk latching downloads
@@ -174,7 +175,12 @@ class _DivineAppState extends ConsumerState<DivineApp>
   QuickActionsCoordinator? _quickActionsCoordinator;
   late final StartupSplashReleaseController _splashReleaseController;
   late final MemoryPressureHandler _memoryPressureHandler;
+  late final _hangMonitor = AppHangMonitor(
+    currentScreen: () =>
+        ref.read(supportRouteTrailProvider.notifier).snapshot.currentScreen,
+  );
   late final MemoryTelemetryService _memoryTelemetry;
+  late final MemoryCrashKeys _memoryCrashKeys;
   late final PlaybackMemoryTelemetryService _playbackMemoryTelemetry;
   final _memoryObserverClock = Stopwatch()..start();
   int _memoryPressureEvents = 0;
@@ -183,9 +189,11 @@ class _DivineAppState extends ConsumerState<DivineApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final crashReporter = ref.read(crashReportingServiceProvider);
+    _memoryCrashKeys = MemoryCrashKeys(crashReporter);
     _playbackMemoryTelemetry = PlaybackMemoryTelemetryService(
       readNative: NativePlaybackDiagnostics.read,
-      reporter: ref.read(crashReportingServiceProvider),
+      reporter: crashReporter,
       log: (message) => Log.info(
         message,
         name: 'MemoryTelemetry',
@@ -203,6 +211,9 @@ class _DivineAppState extends ConsumerState<DivineApp>
     )) {
       openVineMediaCache.cancelInFlightDownloads();
       openVineImageCache.cancelInFlightDownloads();
+      if (offersAnimatedStickers) {
+        openVineStickerCache.cancelInFlightDownloads();
+      }
     }
     _memoryPressureHandler = MemoryPressureHandler(
       onPressureObserved: (eventCount) {
@@ -285,8 +296,13 @@ class _DivineAppState extends ConsumerState<DivineApp>
         _initializeDeepLinkServices();
         _initializeQuickActions();
         _initializeBackgroundServices();
-        _sampleMemory('startup');
-        _memoryTelemetry.start();
+        _memoryTelemetry.setForeground(
+          !shouldSuspendDownloadsAtLaunch(
+            WidgetsBinding.instance.lifecycleState,
+          ),
+          trigger: 'startup',
+        );
+        _watchForHangs(WidgetsBinding.instance.lifecycleState);
       }
     });
   }
@@ -294,6 +310,7 @@ class _DivineAppState extends ConsumerState<DivineApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _hangMonitor.dispose();
     _memoryTelemetry.stop();
     _playbackMemoryTelemetry.dispose();
     _memoryObserverClock.stop();
@@ -354,26 +371,41 @@ class _DivineAppState extends ConsumerState<DivineApp>
     super.didChangeAppLifecycleState(state);
     _playbackMemoryTelemetry.onLifecycleChanged(state.name);
     // Tear down in-flight media downloads before the OS suspends the app.
-    // On Apple platforms cupertino_http delivers NSURLSession callbacks
-    // through a Dart FFI trampoline that aborts if the isolate is suspended
-    // mid-request. Cancellation also latches a suspension so prefetch loops
-    // cannot re-arm fresh native requests in the same window; the latch is
-    // lifted on resume, when downloads work again.
+    // On Apple platforms cupertino_http before 3.1.0 aborted the process when
+    // an NSURLSession callback arrived after its isolate was gone. Cancellation
+    // also latches a suspension so prefetch loops cannot re-arm fresh native
+    // requests in the same window; the latch is lifted on resume, when
+    // downloads work again.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       openVineMediaCache.cancelInFlightDownloads();
       openVineImageCache.cancelInFlightDownloads();
+      if (offersAnimatedStickers) {
+        openVineStickerCache.cancelInFlightDownloads();
+      }
     } else if (state == AppLifecycleState.resumed) {
       openVineMediaCache.resumeDownloads();
       openVineImageCache.resumeDownloads();
+      if (offersAnimatedStickers) openVineStickerCache.resumeDownloads();
     }
     resizeMediaCachesOnResume(
       state,
       refreshIfStale: () =>
           ref.read(mediaCacheBudgetServiceProvider).refreshIfStale(),
     );
-    _sampleMemory('lifecycle');
+    if (_backgroundInitDone) _watchForHangs(state);
+    if (_backgroundInitDone && state != AppLifecycleState.inactive) {
+      _memoryTelemetry.setForeground(state == AppLifecycleState.resumed);
+    }
+  }
+
+  /// Not on the web, where the browser holds back the timers itself.
+  void _watchForHangs(AppLifecycleState? state) {
+    if (kIsWeb) return;
+    _hangMonitor.setForeground(
+      state == null || state == AppLifecycleState.resumed,
+    );
   }
 
   void _sampleMemory(String trigger) {
@@ -405,26 +437,28 @@ class _DivineAppState extends ConsumerState<DivineApp>
       name: 'MemoryTelemetry',
       category: LogCategory.system,
     );
-    final crashReporting = ref.read(crashReportingServiceProvider);
-    unawaited(crashReporting.setCustomKey('mem_rss_mb', rssMb));
-    unawaited(crashReporting.setCustomKey('mem_peak_mb', peakMb));
+    unawaited(_memoryCrashKeys.setIfChanged('mem_rss_mb', rssMb));
+    unawaited(_memoryCrashKeys.setIfChanged('mem_peak_mb', peakMb));
     unawaited(
-      crashReporting.setCustomKey('img_cache_peak_mb', peakImageCacheMb),
+      _memoryCrashKeys.setIfChanged('img_cache_peak_mb', peakImageCacheMb),
     );
     unawaited(
-      crashReporting.setCustomKey(
+      _memoryCrashKeys.setIfChanged(
         'img_cache_live',
         snapshot.imageCacheLiveCount,
       ),
     );
     unawaited(
-      crashReporting.setCustomKey('mem_pressure_events', _memoryPressureEvents),
+      _memoryCrashKeys.setIfChanged(
+        'mem_pressure_events',
+        _memoryPressureEvents,
+      ),
     );
     unawaited(
-      crashReporting.setCustomKey('vc_native', snapshot.nativeControllers),
+      _memoryCrashKeys.setIfChanged('vc_native', snapshot.nativeControllers),
     );
     unawaited(
-      crashReporting.setCustomKey('ingest_queue_depth', snapshot.queueDepth),
+      _memoryCrashKeys.setIfChanged('ingest_queue_depth', snapshot.queueDepth),
     );
   }
 
@@ -558,7 +592,7 @@ class _DivineAppState extends ConsumerState<DivineApp>
   /// Initialize opportunistic foreground-idle warmups owned by the app shell.
   void _initializeBackgroundServices() {
     ref.read(foregroundIdleWarmupSchedulerProvider).start();
-    ref.read(retiredEventCacheCleanupSchedulerProvider).start();
+    startCacheCleanupForApp(ref);
 
     // Block/mute list sync is handled by blocklistSyncBridgeProvider
     // (watched in AppShell) which reacts to auth state changes and

@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
+import 'package:openvine/widgets/video_metadata/video_series_not_created_snack_bar.dart';
+import 'package:openvine/widgets/video_metadata/video_series_scheduled_snack_bar.dart';
 
 /// Bottom bar with "Save for Later" and "Post" buttons for video metadata.
 ///
@@ -16,10 +20,41 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
   const VideoMetadataClassicBottomBar({super.key});
 
   Future<void> _onPost(BuildContext context, WidgetRef ref) async {
-    await saveToGallery(context, ref);
+    // Retry is offered by a snack bar that can outlive this screen.
     if (!context.mounted) return;
+    final notifier = ref.read(videoEditorProvider.notifier);
+    if (ref.read(videoEditorProvider).isPosting) return;
+    final isCurrent = notifier.currentDraftGuard();
+    notifier.setPosting(value: true);
+    try {
+      // A new series is created before the gallery copy, so a retry after
+      // it failed does not copy the video twice.
+      await notifier.createRequestedSeries();
+      if (!context.mounted || !isCurrent()) return;
+      await saveToGallery(context, ref);
+      if (!context.mounted || !isCurrent()) return;
 
-    await ref.read(videoEditorProvider.notifier).postVideo(context);
+      await notifier.postVideo(context);
+    } on VideoSeriesPartTooShortException {
+      if (!context.mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.videoSeriesPartTooShort,
+          error: true,
+        ),
+      );
+    } on VideoSeriesScheduledException {
+      if (!context.mounted || !isCurrent()) return;
+      showVideoSeriesScheduledSnackBar(context);
+    } on VideoSeriesNotCreatedException {
+      if (!context.mounted || !isCurrent()) return;
+      showVideoSeriesNotCreatedSnackBar(
+        context,
+        onRetry: () => _onPost(context, ref),
+      );
+    } finally {
+      if (isCurrent()) notifier.setPosting(value: false);
+    }
   }
 
   @override
@@ -47,26 +82,41 @@ class _PostButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(clipManagerProvider);
     final isValidToPost = ref.watch(
-      videoEditorProvider.select((s) => s.isValidToPost),
+      videoEditorProvider.select((s) => s.isValidToPostFor(timeline)),
     );
+    final isPosting = ref.watch(
+      videoEditorProvider.select((s) => s.isPosting),
+    );
+    final l10n = context.l10n;
+    final String hint;
+    if (isPosting) {
+      hint = l10n.videoMetadataPostingVideoHint;
+    } else if (!isValidToPost) {
+      hint = l10n.videoMetadataFormNotReadyHint;
+    } else {
+      hint = l10n.videoMetadataPublishVideoHint;
+    }
 
     // Fade buttons when form is invalid
+    final enabled = isValidToPost && !isPosting;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: isValidToPost ? 1 : 0.32,
       child: Semantics(
         identifier: 'post_button',
-        label: context.l10n.videoMetadataPostSemanticLabel,
-        hint: context.l10n.videoMetadataPublishVideoHint,
+        label: l10n.videoMetadataPostSemanticLabel,
+        hint: hint,
         button: true,
-        enabled: isValidToPost,
+        enabled: enabled,
         excludeSemantics: true,
-        onTap: isValidToPost ? onTap : null,
+        onTap: enabled ? onTap : null,
         child: DivineButton(
-          onPressed: isValidToPost ? onTap : null,
+          onPressed: enabled ? onTap : null,
           expanded: true,
-          label: context.l10n.videoMetadataClassicDoneButton,
+          isLoading: isPosting,
+          label: l10n.videoMetadataClassicDoneButton,
         ),
       ),
     );
