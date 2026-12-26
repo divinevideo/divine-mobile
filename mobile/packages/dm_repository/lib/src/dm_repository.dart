@@ -15551,7 +15551,8 @@ class DmRepository {
     required String? ownerPubkey,
   }) async {
     final owner = ownerPubkey;
-    if (owner == null) {
+    if (owner == null ||
+        (_syncState == null && _accountStateRepository == null)) {
       return _conversationsDao.applyReadCursor(
         id,
         cursor,
