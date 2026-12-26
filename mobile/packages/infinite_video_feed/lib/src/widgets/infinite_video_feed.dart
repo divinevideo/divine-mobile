@@ -1663,10 +1663,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       ..observePlayback(controller, reportsStalls: _reportsStalls);
   }
 
-  /// Whether the player reports a wait for data as buffering. AVPlayer keeps
-  /// its rate while it waits, so iOS and macOS report such a wait as playing.
+  /// Whether the player reports a wait for data as buffering. On iOS and macOS
+  /// that includes a streamed clip whose picture fell behind a running clock,
+  /// which AVPlayer itself does not wait for.
   static bool get _reportsStalls =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb &&
+      {
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }.contains(defaultTargetPlatform);
 
   Future<void> _updatePlayerWindow(int index) async {
     final generation = ++_playerWindowGeneration;

@@ -11,6 +11,13 @@ const _playing = DivineVideoPlayerState(
   status: PlaybackStatus.playing,
   isFirstFrameRendered: true,
 );
+
+/// A later report of a player that was [_playing], whose position moved.
+const _playingOn = DivineVideoPlayerState(
+  status: PlaybackStatus.playing,
+  position: Duration(milliseconds: 200),
+  isFirstFrameRendered: true,
+);
 const _buffering = DivineVideoPlayerState(
   status: PlaybackStatus.buffering,
   isFirstFrameRendered: true,
@@ -212,6 +219,7 @@ void main() {
             ..complete(loadedFromCache: true)
             ..observePlayback(controller, reportsStalls: true);
           push(async, controller, _playing);
+          push(async, controller, _playingOn);
           async.elapse(const Duration(milliseconds: 1000));
           push(async, controller, _buffering);
           async.elapse(const Duration(milliseconds: 300));
@@ -249,6 +257,7 @@ void main() {
                 ..complete(loadedFromCache: false)
                 ..observePlayback(controller, reportsStalls: true);
           push(async, controller, _playing);
+          push(async, controller, _playingOn);
           async.elapse(const Duration(milliseconds: 200));
           push(async, controller, _buffering);
           async.elapse(const Duration(milliseconds: 700));
@@ -286,6 +295,7 @@ void main() {
           push(async, first, _buffering);
           async.elapse(const Duration(milliseconds: 600));
           push(async, first, _playing);
+          push(async, first, _playingOn);
           async.elapse(const Duration(milliseconds: 400));
           push(async, first, _paused);
           async.elapse(const Duration(seconds: 2));
@@ -305,6 +315,79 @@ void main() {
           expect(metric.stalled, Duration.zero);
           expect(metric.watched, const Duration(milliseconds: 500));
           expect(metric.active, const Duration(milliseconds: 3100));
+        });
+      });
+
+      group('a playing report whose position has not moved', () {
+        DivineVideoPlayerState at(PlaybackStatus status, int positionMs) =>
+            DivineVideoPlayerState(
+              status: status,
+              position: Duration(milliseconds: positionMs),
+              isFirstFrameRendered: true,
+            );
+
+        test('leaves the wait after it part of the start-up', () {
+          fakeAsync((async) {
+            final controller = FakeController()
+              ..pushState(at(PlaybackStatus.paused, 33));
+            final timer =
+                FeedFirstFrameMetrics.start(
+                    videoId: 'synthetic',
+                    index: 1,
+                  )
+                  ..complete(loadedFromCache: false)
+                  ..observePlayback(controller, reportsStalls: true);
+            // A preloaded clip on iOS that has its first frame but too little
+            // data to play.
+            push(async, controller, at(PlaybackStatus.playing, 33));
+            push(async, controller, at(PlaybackStatus.buffering, 33));
+            async.elapse(const Duration(milliseconds: 3700));
+            push(async, controller, at(PlaybackStatus.playing, 33));
+            push(async, controller, at(PlaybackStatus.playing, 70));
+            async.elapse(const Duration(milliseconds: 1700));
+            push(async, controller, at(PlaybackStatus.buffering, 1812));
+            async.elapse(const Duration(milliseconds: 400));
+
+            final metric = timer.end(
+              FeedPlaybackSessionEnd.swipe,
+              loadedFromCache: false,
+            )!;
+
+            expect(metric.stallCount, 1);
+            expect(metric.stalled, const Duration(milliseconds: 400));
+            expect(metric.watched, const Duration(milliseconds: 1700));
+          });
+        });
+
+        test('leaves loading the next source part of the start-up', () {
+          fakeAsync((async) {
+            final controller = FakeController();
+            final timer =
+                FeedFirstFrameMetrics.start(
+                    videoId: 'synthetic',
+                    index: 1,
+                  )
+                  ..complete(loadedFromCache: false)
+                  ..observePlayback(controller, reportsStalls: true);
+            push(async, controller, at(PlaybackStatus.playing, 0));
+            async.elapse(const Duration(seconds: 3));
+            // The next source starts later in its file than the first did.
+            push(async, controller, at(PlaybackStatus.buffering, 33));
+            async.elapse(const Duration(seconds: 1));
+            push(async, controller, at(PlaybackStatus.playing, 33));
+            push(async, controller, at(PlaybackStatus.buffering, 33));
+            async.elapse(const Duration(milliseconds: 200));
+            push(async, controller, at(PlaybackStatus.playing, 33));
+            push(async, controller, at(PlaybackStatus.playing, 70));
+
+            final metric = timer.end(
+              FeedPlaybackSessionEnd.swipe,
+              loadedFromCache: false,
+            )!;
+
+            expect(metric.stallCount, 0);
+            expect(metric.stalled, Duration.zero);
+          });
         });
       });
 
@@ -463,6 +546,7 @@ void main() {
                 ..complete(loadedFromCache: false)
                 ..observePlayback(controller, reportsStalls: true);
           push(async, controller, _playing);
+          push(async, controller, _playingOn);
           async.elapse(const Duration(milliseconds: 300));
           push(async, controller, _buffering);
           async.elapse(const Duration(milliseconds: 200));
