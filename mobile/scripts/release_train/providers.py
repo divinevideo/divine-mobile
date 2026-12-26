@@ -1,4 +1,7 @@
-"""Small explicit store clients. Never retry a mutation after an ambiguous response."""
+"""Small explicit store clients. Never retry a mutation after an ambiguous response.
+
+Opening a Google Play edit is the one exception: see Play.edit.
+"""
 
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ from release_train.coordinator import (
 
 APP_ID = "6747959501"
 PACKAGE = "co.openvine.app"
+PLAY_EDIT_RETRY_DELAYS = (5, 15, 30)
 
 
 class ProviderError(RuntimeError):
@@ -186,8 +190,9 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             ) from None
         if "CHANGES_ALREADY_IN_REVIEW" in reasons:
             raise DeferredReview("CHANGES_ALREADY_IN_REVIEW", diagnostic=diagnostic) from None
-        if status == 410 and diagnostic is None:
-            # Expired artifacts can return an empty or non-JSON error body.
+        if (status == 410 or status >= 500) and diagnostic is None:
+            # Expired artifacts and gateway errors can return an empty or
+            # non-JSON error body.
             diagnostic = {"code": status}
         if status == 404:
             raise NotFound("Provider resource not found (HTTP 404)", diagnostic=diagnostic) from None
@@ -341,8 +346,9 @@ def verify_bundle(path, digest):
 
 
 class Play:
-    def __init__(self, token, request=request_json):
+    def __init__(self, token, request=request_json, sleep=time.sleep):
         self.request = request
+        self.sleep = sleep
         self.headers = {"Authorization": "Bearer " + token}
         self.base = (
             "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
@@ -465,6 +471,18 @@ class Play:
         return report
 
     def edit(self):
+        """Open an edit, waiting out short Google outages (HTTP 5xx).
+
+        Retrying is safe here alone: an open edit is a private draft, and a new
+        one invalidates any edit a lost response left behind.
+        """
+        for delay in PLAY_EDIT_RETRY_DELAYS:
+            try:
+                return self.call("POST", "/edits", {})["id"]
+            except ProviderError as error:
+                if (error.diagnostic or {}).get("code", 0) < 500:
+                    raise
+            self.sleep(delay)
         return self.call("POST", "/edits", {})["id"]
 
     def commit(self, edit, *, changes_not_sent_for_review=False):

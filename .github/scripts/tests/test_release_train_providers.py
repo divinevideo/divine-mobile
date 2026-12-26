@@ -372,6 +372,83 @@ class LocalizedNotesTest(unittest.TestCase):
         self.assertTrue(all(c[0] == 'GET' for c in http.calls))
 
 
+class PlayEditRetryTest(unittest.TestCase):
+    def transport(self, failures, *, fail_on='/edits'):
+        """Fail matching requests with each (status, body), then succeed."""
+        calls = self.calls = []
+        failures = list(failures)
+
+        class GoogleTransport:
+            def open(self, request, timeout):
+                url = request.full_url
+                calls.append(url)
+                if url.partition('?')[0].endswith(fail_on) and failures:
+                    status, body = failures.pop(0)
+                    raise urllib.error.HTTPError(url, status, 'error', {}, io.BytesIO(body))
+                response = {'versionCode': 123} if '/bundles?' in url else {'id': 'edit'}
+                return io.BytesIO(json.dumps(response).encode())
+
+        return patch('release_train.providers.urllib.request.build_opener',
+                     return_value=GoogleTransport())
+
+    def upload(self):
+        self.waits = []
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / 'signed.aab'
+            artifact.write_bytes(b'original signed artifact')
+            digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            Play('token', sleep=self.waits.append).upload(artifact, 123, digest, notes=play_notes())
+
+    def opened(self):
+        return sum(url.endswith('/edits') for url in self.calls)
+
+    def test_upload_survives_a_short_google_outage(self):
+        unavailable = json.dumps({'error': {
+            'code': 503, 'status': 'UNAVAILABLE',
+            'message': 'The service is currently unavailable.',
+        }}).encode()
+        # A gateway error carries an HTML body instead of Google's JSON error.
+        with self.transport([(503, unavailable), (502, b'<html>Bad Gateway</html>')]):
+            self.upload()
+        self.assertEqual(self.waits, [5, 15])
+        self.assertEqual(self.opened(), 3)
+        self.assertEqual(sum('/bundles?' in url for url in self.calls), 1)
+        self.assertIn(':commit?', self.calls[-1])
+
+    def test_lasting_outage_still_fails_before_any_upload(self):
+        with (
+            self.transport([(503, b'')] * 10),
+            self.assertRaisesRegex(ProviderError, r'Google Play edit failed.*HTTP 503') as failure,
+        ):
+            self.upload()
+        self.assertEqual(failure.exception.diagnostic, {'code': 503})
+        self.assertEqual(self.waits, [5, 15, 30])
+        self.assertEqual(self.opened(), 4)
+        self.assertEqual(len(self.calls), 4)
+
+    def test_refused_edit_is_not_retried(self):
+        for status in (400, 401, 403, 429):
+            with (
+                self.subTest(status=status),
+                self.transport([(status, b'')]),
+                self.assertRaisesRegex(ProviderError, f'HTTP {status}'),
+            ):
+                self.upload()
+            self.assertEqual(self.waits, [])
+            self.assertEqual(self.opened(), 1)
+
+    def test_outage_after_the_edit_opened_is_never_retried(self):
+        for step in ('/bundles', '/tracks/internal', ':commit'):
+            with (
+                self.subTest(step=step),
+                self.transport([(503, b'')], fail_on=step),
+                self.assertRaisesRegex(ProviderError, 'HTTP 503'),
+            ):
+                self.upload()
+            self.assertEqual(self.waits, [])
+            self.assertEqual(sum(url.partition('?')[0].endswith(step) for url in self.calls), 1)
+
+
 class PlayUploadTransportTest(unittest.TestCase):
     def test_slow_bundle_upload_can_finish_after_one_minute(self):
         calls = []
