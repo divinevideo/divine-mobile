@@ -14,13 +14,18 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/desktop_ci.yaml"
+  schedule:
+    # Full 3-OS verification on main daily, even when merges touch non-desktop paths.
+    - cron: "47 7 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Include event_name so a non-desktop push to main never cancels the daily
+  # scheduled full 3-OS matrix run on refs/heads/main.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,6 +49,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HAS_DESKTOP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:desktop') }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
         run: bash mobile/scripts/ci/detect_desktop_ci_scope.sh
 
   build:

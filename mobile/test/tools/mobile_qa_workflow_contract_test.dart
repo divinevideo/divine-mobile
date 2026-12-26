@@ -1,4 +1,4 @@
-// ABOUTME: Pins event routing and alerting for selective post-merge and daily mobile QA.
+// ABOUTME: Pins event routing and alerting for pull-request and daily mobile QA.
 // ABOUTME: Parses the workflow so each clause is asserted where it lives.
 
 import 'dart:io';
@@ -52,9 +52,8 @@ void main() {
         );
 
     group('triggers', () {
-      test('runs on pushes to main only', () {
-        final push = triggers['push'] as Map<dynamic, dynamic>;
-        expect((push['branches'] as List).cast<String>(), equals(['main']));
+      test('does not run on pushes to main', () {
+        expect(triggers.containsKey('push'), isFalse);
       });
 
       test('runs on pull requests to main', () {
@@ -86,33 +85,37 @@ void main() {
       });
     });
 
-    group('post-merge classification', () {
-      test('classifies a merge with the shared mobile detector', () {
-        final step = stepById('mobile-scope');
-        expect(step['if'] as String, contains("github.event_name == 'push'"));
-        expect(step['run'] as String, contains('detect_mobile_ci_scope.sh'));
+    group('concurrency and scope wiring', () {
+      test('does not classify main-branch pushes', () {
+        final stepIds = (changes['steps'] as List)
+            .cast<Map<dynamic, dynamic>>()
+            .map((step) => step['id'])
+            .whereType<String>()
+            .toSet();
+        expect(stepIds, isNot(contains('mobile-scope')));
       });
 
-      test('compares github.event.before against github.sha', () {
-        final env = stepById('mobile-scope')['env'] as Map<dynamic, dynamic>;
-        expect(env['PUSH_BEFORE_SHA'], equals(r'${{ github.event.before }}'));
-        expect(env['PUSH_AFTER_SHA'], equals(r'${{ github.sha }}'));
-      });
+      test(
+        'resolves scope from PR detection or scheduled/manual full runs',
+        () {
+          final env = stepById('resolved')['env'] as Map<dynamic, dynamic>;
+          for (final key in ['FOCUSED', 'APP']) {
+            final value = env[key] as String;
+            expect(value, contains('steps.scope.outputs.'), reason: key);
+            expect(value, contains('steps.full-scope.outputs.'), reason: key);
+            expect(value, isNot(contains('mobile-scope')), reason: key);
+          }
+        },
+      );
 
-      test('feeds the mobile service scope into both suite groups', () {
-        final env = stepById('resolved')['env'] as Map<dynamic, dynamic>;
-        for (final key in ['FOCUSED', 'APP']) {
-          expect(
-            env[key] as String,
-            contains('steps.mobile-scope.outputs.service'),
-            reason: key,
-          );
-        }
-      });
-
-      test('gives each merge its own concurrency group', () {
+      test('collapses superseded runs per event and ref', () {
         final concurrency = workflow['concurrency'] as Map<dynamic, dynamic>;
-        expect(concurrency['group'] as String, contains('github.sha'));
+        expect(
+          concurrency['group'],
+          equals(
+            r'${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}',
+          ),
+        );
         expect(concurrency['cancel-in-progress'], isTrue);
       });
     });

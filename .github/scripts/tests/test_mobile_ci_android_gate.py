@@ -241,10 +241,17 @@ class MobileCiTriggerTest(unittest.TestCase):
                     "needs.static-checks.result == 'success'",
                     self.jobs[job]["if"],
                 )
-        self.assertEqual(
-            ["changes", "format", "analyze", "vgv-tag-gate"],
-            self.jobs["static-checks"]["needs"],
+        self.assertEqual("changes", self.jobs["static-checks"]["needs"])
+        for removed in ("format", "analyze", "vgv-tag-gate"):
+            with self.subTest(removed=removed):
+                self.assertNotIn(removed, self.jobs)
+                self.assertNotIn(removed, self.jobs["mobile-ci"]["needs"])
+        step_runs = "\n".join(
+            step.get("run", "") for step in self.jobs["static-checks"]["steps"]
         )
+        self.assertIn("skip_very_good_optimization", step_runs)
+        self.assertIn("dart format", step_runs)
+        self.assertIn("flutter analyze", step_runs)
 
     def test_test_shards_fail_fast_in_the_merge_queue_only(self) -> None:
         self.assertEqual(
