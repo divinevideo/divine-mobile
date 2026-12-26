@@ -5273,7 +5273,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'کسی ویڈیو پر آواز استعمال کریں پر ٹیپ کریں تاکہ وہ یہاں محفوظ ہو جائے۔';
+      'کسی ویڈیو کی آواز کھولیں اور اسے یہاں رکھنے کے لیے محفوظ کریں پر ٹیپ کریں۔';
 
   @override
   String get soundsAddSound => 'ساؤنڈ شامل کریں';

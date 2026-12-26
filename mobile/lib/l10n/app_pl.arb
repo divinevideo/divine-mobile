@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Usunięto z Dźwięków",
   "soundsSaveFailed": "Nie udało się zapisać tego dźwięku. Spróbuj ponownie.",
   "soundsRemoveFailed": "Nie udało się usunąć tego dźwięku. Spróbuj ponownie.",
-  "soundsSavedEmptyDescription": "Stuknij Użyj dźwięku w wideo, aby zapisać go tutaj.",
+  "soundsSavedEmptyDescription": "Otwórz dźwięk z wideo i stuknij Zapisz, aby zachować go tutaj.",
   "soundsSavedEmptyTitle": "Brak zapisanych dźwięków",
   "soundsSavedToLibrary": "Zapisano w Dźwiękach",
   "videoEditorAudioCategoryMySounds": "Moje dźwięki",

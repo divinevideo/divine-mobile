@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Aus Sounds entfernt",
   "soundsSaveFailed": "Der Sound konnte nicht gespeichert werden. Versuch es erneut.",
   "soundsRemoveFailed": "Der Sound konnte nicht entfernt werden. Versuch es erneut.",
-  "soundsSavedEmptyDescription": "Tippe in einem Video auf Sound verwenden, um ihn hier zu speichern.",
+  "soundsSavedEmptyDescription": "Öffne den Sound eines Videos und tippe auf Speichern, um ihn hier zu behalten.",
   "soundsSavedEmptyTitle": "Noch keine gespeicherten Sounds",
   "soundsSavedToLibrary": "In Sounds gespeichert",
   "videoEditorAudioCategoryMySounds": "Meine Sounds",

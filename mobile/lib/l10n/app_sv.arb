@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Borttaget från Ljud",
   "soundsSaveFailed": "Kunde inte spara det ljudet. Försök igen.",
   "soundsRemoveFailed": "Kunde inte ta bort det ljudet. Försök igen.",
-  "soundsSavedEmptyDescription": "Tryck på Använd ljud i en video för att spara det här.",
+  "soundsSavedEmptyDescription": "Öppna ljudet i en video och tryck på Spara för att ha det här.",
   "soundsSavedEmptyTitle": "Inga sparade ljud ännu",
   "soundsSavedToLibrary": "Sparat i Ljud",
   "videoEditorAudioCategoryMySounds": "Mina ljud",

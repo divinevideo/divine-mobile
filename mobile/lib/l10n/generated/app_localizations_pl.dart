@@ -5416,7 +5416,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Stuknij Użyj dźwięku w wideo, aby zapisać go tutaj.';
+      'Otwórz dźwięk z wideo i stuknij Zapisz, aby zachować go tutaj.';
 
   @override
   String get soundsAddSound => 'Dodaj dźwięk';

@@ -5218,7 +5218,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Chạm Dùng âm thanh trên một video để lưu nó vào đây.';
+      'Mở âm thanh của một video rồi chạm Lưu để giữ nó ở đây.';
 
   @override
   String get soundsAddSound => 'Thêm âm thanh';

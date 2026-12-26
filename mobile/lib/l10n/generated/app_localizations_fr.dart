@@ -5354,7 +5354,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Touche Utiliser le son sur une vidéo pour l\'enregistrer ici.';
+      'Ouvre le son d\'une vidéo et touche Enregistrer pour le garder ici.';
 
   @override
   String get soundsAddSound => 'Ajouter un son';

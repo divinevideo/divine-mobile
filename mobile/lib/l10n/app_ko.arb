@@ -4412,7 +4412,7 @@
   "soundsRemovedFromLibrary": "사운드에서 제거됨",
   "soundsSaveFailed": "해당 사운드를 저장하지 못했어요. 다시 시도해 주세요.",
   "soundsRemoveFailed": "해당 사운드를 삭제하지 못했어요. 다시 시도해 주세요.",
-  "soundsSavedEmptyDescription": "동영상에서 사운드 사용을 탭하여 여기에 저장하세요.",
+  "soundsSavedEmptyDescription": "동영상의 사운드를 열고 저장을 탭하면 여기에 보관돼요.",
   "soundsSavedEmptyTitle": "저장된 사운드가 아직 없음",
   "soundsSavedToLibrary": "사운드에 저장됨",
   "videoEditorAudioCategoryMySounds": "내 사운드",

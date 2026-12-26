@@ -5284,7 +5284,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Tik op Sound gebruiken in een video om die hier op te slaan.';
+      'Open het geluid van een video en tik op Opslaan om het hier te bewaren.';
 
   @override
   String get soundsAddSound => 'Sound toevoegen';

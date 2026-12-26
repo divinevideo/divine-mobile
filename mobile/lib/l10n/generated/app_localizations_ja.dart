@@ -4956,7 +4956,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get soundsSavedEmptyTitle => '保存されたサウンドはまだありません';
 
   @override
-  String get soundsSavedEmptyDescription => '動画でサウンドを使用をタップして、ここに保存します。';
+  String get soundsSavedEmptyDescription => '動画のサウンドを開いて「保存」をタップすると、ここに保存されます。';
 
   @override
   String get soundsAddSound => 'サウンドを追加';

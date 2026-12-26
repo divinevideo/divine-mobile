@@ -2346,7 +2346,7 @@
   "soundsAddSilent": "这个声音里听不到任何内容，因此无法添加。",
   "soundsImportAccountChanged": "你切换了账号，因此这个声音没有被添加。",
   "soundsSavedEmptyTitle": "还没有保存的声音",
-  "soundsSavedEmptyDescription": "在视频上点“使用这个声音”，就会保存在这里。",
+  "soundsSavedEmptyDescription": "打开视频里的声音，点“保存”，就会保存在这里。",
   "soundsRemoveSavedSound": "移除声音",
   "savedSoundSaveAction": "保存",
   "savedSoundPausePreviewAction": "暂停试听",

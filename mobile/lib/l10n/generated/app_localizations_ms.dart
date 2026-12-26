@@ -5250,7 +5250,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Ketik Guna Bunyi pada video untuk menyimpannya di sini.';
+      'Buka bunyi pada video dan ketik Simpan untuk menyimpannya di sini.';
 
   @override
   String get soundsAddSound => 'Tambah bunyi';

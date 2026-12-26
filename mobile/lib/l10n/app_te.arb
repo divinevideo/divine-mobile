@@ -2700,7 +2700,7 @@
   "soundsAddSilent": "ఈ సౌండ్‌లో ఏమీ వినిపించదు, కాబట్టి దీన్ని జోడించడం సాధ్యం కాదు.",
   "soundsImportAccountChanged": "మీరు ఖాతా మార్చారు, కాబట్టి ఈ సౌండ్ జోడించబడలేదు.",
   "soundsSavedEmptyTitle": "ఇంకా సేవ్ చేయబడిన శబ్దాలు లేవు",
-  "soundsSavedEmptyDescription": "వీడియోను ఇక్కడ సేవ్ చేయడానికి సౌండ్ ఉపయోగించండి నొక్కండి.",
+  "soundsSavedEmptyDescription": "వీడియోలోని సౌండ్‌ను తెరిచి, దాన్ని ఇక్కడ ఉంచడానికి సేవ్ చేయండి నొక్కండి.",
   "soundsRemoveSavedSound": "ధ్వనిని తీసివేయండి",
   "savedSoundSaveAction": "సేవ్ చేయండి",
   "@savedSoundSaveAction": {

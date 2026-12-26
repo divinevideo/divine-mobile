@@ -4971,7 +4971,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get soundsSavedEmptyTitle => '저장된 사운드가 아직 없음';
 
   @override
-  String get soundsSavedEmptyDescription => '동영상에서 사운드 사용을 탭하여 여기에 저장하세요.';
+  String get soundsSavedEmptyDescription => '동영상의 사운드를 열고 저장을 탭하면 여기에 보관돼요.';
 
   @override
   String get soundsAddSound => '사운드 추가';

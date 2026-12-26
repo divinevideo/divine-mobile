@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "أُزيل من الأصوات",
   "soundsSaveFailed": "تعذّر حفظ هذا الصوت. حاول مرة أخرى.",
   "soundsRemoveFailed": "تعذّرت إزالة هذا الصوت. حاول مرة أخرى.",
-  "soundsSavedEmptyDescription": "اضغط على استخدام الصوت في فيديو لحفظه هنا.",
+  "soundsSavedEmptyDescription": "لإبقاء صوت هنا، افتح صوت الفيديو ثم اضغط على حفظ.",
   "soundsSavedEmptyTitle": "لا توجد أصوات محفوظة بعد",
   "soundsSavedToLibrary": "حُفظ في الأصوات",
   "videoEditorAudioCategoryMySounds": "أصواتي",

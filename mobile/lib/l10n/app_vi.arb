@@ -2346,7 +2346,7 @@
   "soundsAddSilent": "Âm thanh này không có tiếng gì để nghe, nên không thể thêm.",
   "soundsImportAccountChanged": "Bạn đã đổi tài khoản nên âm thanh này chưa được thêm.",
   "soundsSavedEmptyTitle": "Chưa có âm thanh đã lưu",
-  "soundsSavedEmptyDescription": "Chạm Dùng âm thanh trên một video để lưu nó vào đây.",
+  "soundsSavedEmptyDescription": "Mở âm thanh của một video rồi chạm Lưu để giữ nó ở đây.",
   "soundsRemoveSavedSound": "Xóa âm thanh",
   "savedSoundSaveAction": "Lưu",
   "savedSoundPausePreviewAction": "Tạm dừng nghe thử",

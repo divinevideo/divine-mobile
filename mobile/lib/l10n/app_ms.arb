@@ -2346,7 +2346,7 @@
   "soundsAddSilent": "Tiada apa-apa yang kedengaran dalam bunyi ini, jadi ia tidak boleh ditambah.",
   "soundsImportAccountChanged": "Anda telah menukar akaun, jadi bunyi ini tidak ditambah.",
   "soundsSavedEmptyTitle": "Belum ada bunyi disimpan",
-  "soundsSavedEmptyDescription": "Ketik Guna Bunyi pada video untuk menyimpannya di sini.",
+  "soundsSavedEmptyDescription": "Buka bunyi pada video dan ketik Simpan untuk menyimpannya di sini.",
   "soundsRemoveSavedSound": "Alih keluar bunyi",
   "savedSoundSaveAction": "Simpan",
   "savedSoundPausePreviewAction": "Jeda pratonton",

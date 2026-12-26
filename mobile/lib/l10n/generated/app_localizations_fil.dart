@@ -5294,7 +5294,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'I-tap ang Use Sound sa isang video para i-save ito dito.';
+      'Buksan ang sound ng isang video at i-tap ang I-save para mapunta ito dito.';
 
   @override
   String get soundsAddSound => 'Magdagdag ng sound';

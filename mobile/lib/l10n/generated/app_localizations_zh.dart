@@ -4921,7 +4921,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get soundsSavedEmptyTitle => '还没有保存的声音';
 
   @override
-  String get soundsSavedEmptyDescription => '在视频上点“使用这个声音”，就会保存在这里。';
+  String get soundsSavedEmptyDescription => '打开视频里的声音，点“保存”，就会保存在这里。';
 
   @override
   String get soundsAddSound => '添加声音';

@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "サウンドから削除しました",
   "soundsSaveFailed": "そのサウンドを保存できませんでした。もう一度お試しください。",
   "soundsRemoveFailed": "そのサウンドを削除できませんでした。もう一度お試しください。",
-  "soundsSavedEmptyDescription": "動画でサウンドを使用をタップして、ここに保存します。",
+  "soundsSavedEmptyDescription": "動画のサウンドを開いて「保存」をタップすると、ここに保存されます。",
   "soundsSavedEmptyTitle": "保存されたサウンドはまだありません",
   "soundsSavedToLibrary": "サウンドに保存しました",
   "videoEditorAudioCategoryMySounds": "マイサウンド",
