@@ -30484,7 +30484,7 @@ abstract class AppLocalizations {
   /// **'Public test rooms'**
   String get messagesPublicTestRooms;
 
-  /// Warning shown above the room list and inside every room: these test rooms are public, so anyone with access can read what is sent.
+  /// Warning shown above the room list until the person closes it: these test rooms are public, so anyone with access can read what is sent.
   ///
   /// In en, this message translates to:
   /// **'These test rooms are public. Anyone with access can read your messages.'**

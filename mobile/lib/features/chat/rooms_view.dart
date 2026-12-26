@@ -17,10 +17,14 @@ class RoomsView extends StatelessWidget {
     this.channelIdFor,
     this.onRetry,
     this.isTest = true,
+    this.onNoticeDismissed,
     super.key,
   });
 
   final bool isTest;
+
+  /// Closes the public-room notice. Null once it was closed, which hides it.
+  final VoidCallback? onNoticeDismissed;
   final List<ChatCommunity> communities;
   final Map<String, RoomActivitySummary> activity;
   final String Function(String communityId, String channelId)? channelIdFor;
@@ -40,6 +44,8 @@ class RoomsView extends StatelessWidget {
           key: const PageStorageKey('messages-rooms'),
           padding: const EdgeInsets.only(bottom: 24),
           children: [
+            if (onNoticeDismissed case final onDismissed?)
+              PublicRoomNotice(isTest: isTest, onDismissed: onDismissed),
             for (final community in communities) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
@@ -79,7 +85,6 @@ class RoomsView extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 child: Text(context.l10n.messagesNoRooms),
               ),
-            PublicRoomNotice(isTest: isTest),
           ],
         ),
       ),

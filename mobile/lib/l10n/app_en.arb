@@ -16287,7 +16287,7 @@
     "description": "Heading above the room list in Messages while rooms are an internal public test."
   },
   "@messagesPublicTestDisclosure": {
-    "description": "Warning shown above the room list and inside every room: these test rooms are public, so anyone with access can read what is sent."
+    "description": "Warning shown above the room list until the person closes it: these test rooms are public, so anyone with access can read what is sent."
   },
   "@messagesNoRooms": {
     "description": "Empty state of the room list in Messages when there is no room to show."
