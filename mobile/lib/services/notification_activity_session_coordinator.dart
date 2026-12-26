@@ -100,6 +100,10 @@ class NotificationActivitySessionCoordinator {
     _heartbeat?.cancel();
     _heartbeat = null;
     if (foreground) {
+      // App is active in the foreground again; release any held background
+      // execution window immediately rather than waiting for an in-flight
+      // superseded request to finish.
+      _releaseBackgroundTask();
       if (_visit == _maximumSequence) return;
       _visit++;
     } else {

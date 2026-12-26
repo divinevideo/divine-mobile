@@ -1275,10 +1275,15 @@ enum InstagramStoryShareChannel {
 /// Requests short-lived `UIApplication` background execution windows keyed by
 /// monotonic opaque tokens so Dart can finish critical lifecycle HTTP requests
 /// (such as reporting background notification presence) before iOS suspends the
-/// isolate. Each granted task is ended at most once — either when Dart calls
-/// `end` or when iOS invokes the expiration handler, whichever happens first.
-final class BackgroundTaskChannel: @unchecked Sendable {
+/// isolate. Also listens synchronously to `didEnterBackgroundNotification` to
+/// hold a brief bridge task across the `main -> Dart -> main` method-channel
+/// handoff (preventing immediate suspension on screen lock). Every granted task
+/// is ended at most once — either when Dart calls `end`, when the bridge hands
+/// off/expires, or when iOS invokes the expiration handler.
+final class BackgroundTaskChannel {
   static let channelName = "divine/background_task"
+  static let transitionBridgeTaskName = "divine.background_transition"
+  static let defaultBridgeTimeout: TimeInterval = 2.0
 
   enum Method {
     static let begin = "begin"
@@ -1291,9 +1296,9 @@ final class BackgroundTaskChannel: @unchecked Sendable {
   }
 
   typealias BeginTask =
-    @Sendable (_ name: String?, _ expirationHandler: @escaping @Sendable () -> Void)
+    (_ name: String?, _ expirationHandler: @escaping () -> Void)
     -> UIBackgroundTaskIdentifier
-  typealias EndTask = @Sendable (_ identifier: UIBackgroundTaskIdentifier) -> Void
+  typealias EndTask = (_ identifier: UIBackgroundTaskIdentifier) -> Void
 
   // Process-lifetime, like the channel. Holds no engine reference.
   private static var shared: BackgroundTaskChannel?
@@ -1301,10 +1306,15 @@ final class BackgroundTaskChannel: @unchecked Sendable {
   private let lock = NSLock()
   private let beginTask: BeginTask
   private let endTask: EndTask
+  private let notificationCenter: NotificationCenter
+  private let bridgeTimeout: TimeInterval
   private var nextToken = 1
   private var activeTasks: [Int: UIBackgroundTaskIdentifier] = [:]
   private var pendingTokens: Set<Int> = []
   private var expiredSynchronouslyTokens: Set<Int> = []
+  private var bridgeToken: Int?
+  private var bridgeExpiryWorkItem: DispatchWorkItem?
+  private var observers: [NSObjectProtocol] = []
 
   init(
     beginTask: @escaping BeginTask = { name, handler in
@@ -1312,10 +1322,23 @@ final class BackgroundTaskChannel: @unchecked Sendable {
     },
     endTask: @escaping EndTask = { identifier in
       UIApplication.shared.endBackgroundTask(identifier)
-    }
+    },
+    notificationCenter: NotificationCenter = .default,
+    bridgeTimeout: TimeInterval = defaultBridgeTimeout,
+    observeLifecycle: Bool = true
   ) {
     self.beginTask = beginTask
     self.endTask = endTask
+    self.notificationCenter = notificationCenter
+    self.bridgeTimeout = bridgeTimeout
+    if observeLifecycle {
+      installLifecycleObservers()
+    }
+  }
+
+  deinit {
+    removeLifecycleObservers()
+    endAll()
   }
 
   static func setup(
@@ -1325,12 +1348,21 @@ final class BackgroundTaskChannel: @unchecked Sendable {
     },
     endTask: @escaping EndTask = { identifier in
       UIApplication.shared.endBackgroundTask(identifier)
-    }
+    },
+    notificationCenter: NotificationCenter = .default,
+    bridgeTimeout: TimeInterval = defaultBridgeTimeout,
+    observeLifecycle: Bool = true
   ) {
-    let instance = BackgroundTaskChannel(beginTask: beginTask, endTask: endTask)
+    let instance = BackgroundTaskChannel(
+      beginTask: beginTask,
+      endTask: endTask,
+      notificationCenter: notificationCenter,
+      bridgeTimeout: bridgeTimeout,
+      observeLifecycle: observeLifecycle
+    )
     let previous = shared
     shared = instance
-    previous?.endAll()
+    previous?.teardown()
     FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         instance.handle(call, result: result)
@@ -1340,6 +1372,116 @@ final class BackgroundTaskChannel: @unchecked Sendable {
   /// Begins a background task and returns a monotonic opaque token, or `nil`
   /// when iOS declines to grant background execution time (`.invalid`).
   func begin(name: String?) -> Int? {
+    let token = beginTrackedTask(name: name)
+    // Dart now owns an explicit task (or iOS declined one); end any short
+    // lifecycle bridge task after the new task is already active so there is
+    // no unprotected gap between them.
+    endBridgeTask()
+    return token
+  }
+
+  /// Ends the background task for `token` if it is still active. Idempotent.
+  func end(token: Int) {
+    lock.lock()
+    let taskId = activeTasks.removeValue(forKey: token)
+    if bridgeToken == token {
+      bridgeToken = nil
+      bridgeExpiryWorkItem?.cancel()
+      bridgeExpiryWorkItem = nil
+    }
+    lock.unlock()
+    if let taskId {
+      endTask(taskId)
+    }
+  }
+
+  /// Removes notification observers and ends every active background task.
+  func teardown() {
+    removeLifecycleObservers()
+    endAll()
+  }
+
+  /// Ends every currently active background task.
+  func endAll() {
+    lock.lock()
+    let remaining = activeTasks
+    activeTasks.removeAll()
+    pendingTokens.removeAll()
+    expiredSynchronouslyTokens.removeAll()
+    bridgeToken = nil
+    let workItem = bridgeExpiryWorkItem
+    bridgeExpiryWorkItem = nil
+    lock.unlock()
+    workItem?.cancel()
+    for taskId in remaining.values {
+      endTask(taskId)
+    }
+  }
+
+  private func installLifecycleObservers() {
+    let enterBackground = notificationCenter.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification,
+      object: nil,
+      queue: nil
+    ) { [weak self] _ in
+      self?.beginBridgeTask()
+    }
+    let enterForeground = notificationCenter.addObserver(
+      forName: UIApplication.willEnterForegroundNotification,
+      object: nil,
+      queue: nil
+    ) { [weak self] _ in
+      self?.endBridgeTask()
+    }
+    observers = [enterBackground, enterForeground]
+  }
+
+  private func removeLifecycleObservers() {
+    for observer in observers {
+      notificationCenter.removeObserver(observer)
+    }
+    observers.removeAll()
+  }
+
+  private func beginBridgeTask() {
+    let newToken = beginTrackedTask(name: Self.transitionBridgeTaskName)
+    guard let newToken else { return }
+
+    let workItem = DispatchWorkItem { [weak self] in
+      self?.end(token: newToken)
+    }
+    lock.lock()
+    let previousToken = bridgeToken
+    let previousWorkItem = bridgeExpiryWorkItem
+    bridgeToken = newToken
+    bridgeExpiryWorkItem = workItem
+    lock.unlock()
+
+    previousWorkItem?.cancel()
+    if let previousToken {
+      end(token: previousToken)
+    }
+    DispatchQueue.main.asyncAfter(
+      deadline: .now() + bridgeTimeout,
+      execute: workItem
+    )
+  }
+
+  private func endBridgeTask() {
+    lock.lock()
+    let token = bridgeToken
+    let workItem = bridgeExpiryWorkItem
+    bridgeToken = nil
+    bridgeExpiryWorkItem = nil
+    lock.unlock()
+
+    workItem?.cancel()
+    if let token {
+      end(token: token)
+    }
+  }
+
+  private func beginTrackedTask(name: String?) -> Int? {
     lock.lock()
     let token = nextToken
     nextToken += 1
@@ -1370,32 +1512,14 @@ final class BackgroundTaskChannel: @unchecked Sendable {
     return token
   }
 
-  /// Ends the background task for `token` if it is still active. Idempotent.
-  func end(token: Int) {
-    lock.lock()
-    let taskId = activeTasks.removeValue(forKey: token)
-    lock.unlock()
-    if let taskId {
-      endTask(taskId)
-    }
-  }
-
-  /// Ends every currently active background task.
-  func endAll() {
-    lock.lock()
-    let remaining = activeTasks
-    activeTasks.removeAll()
-    pendingTokens.removeAll()
-    expiredSynchronouslyTokens.removeAll()
-    lock.unlock()
-    for taskId in remaining.values {
-      endTask(taskId)
-    }
-  }
-
   private func expire(token: Int) {
     lock.lock()
     if let taskId = activeTasks.removeValue(forKey: token) {
+      if bridgeToken == token {
+        bridgeToken = nil
+        bridgeExpiryWorkItem?.cancel()
+        bridgeExpiryWorkItem = nil
+      }
       lock.unlock()
       endTask(taskId)
     } else if pendingTokens.contains(token) {

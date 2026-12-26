@@ -711,7 +711,10 @@ void main() {
 
             // User immediately returns to the app while background POST is in flight.
             coordinator.setForeground(true);
+            async.flushMicrotasks();
             expect(backgroundIsCurrent(), isFalse);
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
 
             // Late background failure arrives after foreground transition.
             backgroundSend.completeError(const FunnelcakeTimeoutException());

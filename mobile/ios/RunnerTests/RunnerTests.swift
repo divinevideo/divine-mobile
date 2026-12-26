@@ -13317,8 +13317,9 @@ final class MainThreadWatchdogTests: XCTestCase {
 }
 
 /// Native coverage for `BackgroundTaskChannel` — verifies acquire/release,
-/// expiration idempotency, reused UIKit identifiers, and `.invalid` handling
-/// without invoking `UIApplication.shared`.
+/// expiration idempotency, reused UIKit identifiers, `.invalid` handling, and
+/// synchronous `didEnterBackgroundNotification` handoff without invoking
+/// `UIApplication.shared`.
 final class BackgroundTaskChannelTests: XCTestCase {
   private static let codec = FlutterStandardMethodCodec.sharedInstance()
 
@@ -13353,7 +13354,8 @@ final class BackgroundTaskChannelTests: XCTestCase {
       },
       endTask: { id in
         endedIds.append(id)
-      }
+      },
+      observeLifecycle: false
     )
 
     let token = try XCTUnwrap(
@@ -13368,7 +13370,7 @@ final class BackgroundTaskChannelTests: XCTestCase {
 
   func testExpirationHandlerEndsTaskAndMakesLaterEndIdempotent() throws {
     let messenger = FakeBinaryMessenger()
-    var expirationHandlers: [@Sendable () -> Void] = []
+    var expirationHandlers: [() -> Void] = []
     var endedIds: [UIBackgroundTaskIdentifier] = []
 
     BackgroundTaskChannel.setup(
@@ -13379,7 +13381,8 @@ final class BackgroundTaskChannelTests: XCTestCase {
       },
       endTask: { id in
         endedIds.append(id)
-      }
+      },
+      observeLifecycle: false
     )
 
     let token = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "test"]) as? Int)
@@ -13395,7 +13398,7 @@ final class BackgroundTaskChannelTests: XCTestCase {
 
   func testLateEndOfExpiredTokenDoesNotEndNewerTaskReusingSameUiKitId() throws {
     let messenger = FakeBinaryMessenger()
-    var expirationHandlers: [@Sendable () -> Void] = []
+    var expirationHandlers: [() -> Void] = []
     var endedIds: [UIBackgroundTaskIdentifier] = []
 
     BackgroundTaskChannel.setup(
@@ -13407,7 +13410,8 @@ final class BackgroundTaskChannelTests: XCTestCase {
       },
       endTask: { id in
         endedIds.append(id)
-      }
+      },
+      observeLifecycle: false
     )
 
     let token1 = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "first"]) as? Int)
@@ -13435,7 +13439,8 @@ final class BackgroundTaskChannelTests: XCTestCase {
     BackgroundTaskChannel.setup(
       messenger: messenger,
       beginTask: { _, _ in .invalid },
-      endTask: { id in endedIds.append(id) }
+      endTask: { id in endedIds.append(id) },
+      observeLifecycle: false
     )
 
     let token = try invoke(on: messenger, "begin", ["name": "declined"])
@@ -13453,7 +13458,8 @@ final class BackgroundTaskChannelTests: XCTestCase {
         handler()
         return UIBackgroundTaskIdentifier(rawValue: 88)
       },
-      endTask: { id in endedIds.append(id) }
+      endTask: { id in endedIds.append(id) },
+      observeLifecycle: false
     )
 
     let token = try invoke(on: messenger, "begin", ["name": "immediate_expiry"])
@@ -13466,10 +13472,99 @@ final class BackgroundTaskChannelTests: XCTestCase {
     BackgroundTaskChannel.setup(
       messenger: messenger,
       beginTask: { _, _ in .invalid },
-      endTask: { _ in }
+      endTask: { _ in },
+      observeLifecycle: false
     )
 
     let error = try XCTUnwrap(try invoke(on: messenger, "end", [:]) as? FlutterError)
     XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+  }
+
+  func testDidEnterBackgroundBridgeHandsOffSeamlesslyToDartBegin() throws {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    var events: [String] = []
+    var nextRawId = 10
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { name, _ in
+        let rawId = nextRawId
+        nextRawId += 1
+        events.append("begin:\(name ?? "nil"):\(rawId)")
+        return UIBackgroundTaskIdentifier(rawValue: rawId)
+      },
+      endTask: { id in
+        events.append("end:\(id.rawValue)")
+      },
+      notificationCenter: center,
+      bridgeTimeout: 10.0,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    XCTAssertEqual(events, ["begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10"])
+
+    let token = try XCTUnwrap(
+      try invoke(on: messenger, "begin", ["name": "notification_activity_background"]) as? Int
+    )
+    // Dart's task (11) must be active BEFORE the bridge task (10) ends.
+    XCTAssertEqual(events, [
+      "begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10",
+      "begin:notification_activity_background:11",
+      "end:10",
+    ])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(events, [
+      "begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10",
+      "begin:notification_activity_background:11",
+      "end:10",
+      "end:11",
+    ])
+  }
+
+  func testWillEnterForegroundEndsUnclaimedBridgeTask() {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in UIBackgroundTaskIdentifier(rawValue: 55) },
+      endTask: { id in endedIds.append(id) },
+      notificationCenter: center,
+      bridgeTimeout: 10.0,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    XCTAssertTrue(endedIds.isEmpty)
+
+    center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 55)])
+  }
+
+  func testUnclaimedBridgeTaskExpiresAfterBridgeTimeout() {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    let ended = expectation(description: "bridge task ended after cap timeout")
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in UIBackgroundTaskIdentifier(rawValue: 66) },
+      endTask: { id in
+        endedIds.append(id)
+        ended.fulfill()
+      },
+      notificationCenter: center,
+      bridgeTimeout: 0.05,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    wait(for: [ended], timeout: 1.0)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 66)])
   }
 }
