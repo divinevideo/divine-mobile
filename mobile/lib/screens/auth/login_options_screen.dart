@@ -50,7 +50,7 @@ class LoginOptionsScreen extends ConsumerWidget {
     super.key,
   });
 
-  /// Opens the Nostr sign-in methods from the dedicated Welcome action.
+  /// Shows only Nostr methods for a direct Nostr sign-in link.
   final bool nostrOnly;
 
   /// Optional email to prefill from create-account recovery.

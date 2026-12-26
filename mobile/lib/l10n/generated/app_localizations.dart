@@ -6830,7 +6830,7 @@ abstract class AppLocalizations {
   /// **'Continue with Google'**
   String get authContinueWithGoogle;
 
-  /// Welcome button and sign-in heading for people using an existing Nostr identity
+  /// Sign-in heading for people using an existing Nostr identity
   ///
   /// In en, this message translates to:
   /// **'Continue with Nostr'**
