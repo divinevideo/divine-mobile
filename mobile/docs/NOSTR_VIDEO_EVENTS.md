@@ -465,8 +465,8 @@ with its `audience` and no `style` (see above). Nostr cannot stop anyone from
 publishing an answer, so the Divine player holds to it:
 
 - It shows the sticker to whoever may answer straight away, and to everyone
-  else only once someone who may has answered. Until the video plays and that
-  is read, it shows nothing.
+  else only once someone who may has answered. Until that is read, it shows
+  nothing.
 - It counts and shows only the answers of whoever may answer, and from those
   read only: the count is then a floor.
 - Only whoever may answer gets the Add yours button. Anyone else sees the
