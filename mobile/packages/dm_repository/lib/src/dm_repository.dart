@@ -5648,6 +5648,7 @@ class DmRepository {
             dmProtocol: isSentByMe
                 ? (existing?.dmProtocol ?? 'nip17')
                 : 'nip17',
+            ignoreOwnMessages: isRemovalProtectedParticipants(participants),
           );
           await _applyQueuedReadCursor(
             conversationId,
@@ -6576,6 +6577,7 @@ class DmRepository {
               isSentByMe || (existing?.currentUserHasSent ?? false),
           ownerPubkey: ownerPubkey,
           dmProtocol: existing?.dmProtocol ?? 'nip04',
+          ignoreOwnMessages: isRemovalProtectedParticipants(participants),
         );
         await _applyQueuedReadCursor(conversationId, ownerPubkey: ownerPubkey);
         await _settleNoticeThread(
@@ -15549,9 +15551,7 @@ class DmRepository {
     required String? ownerPubkey,
   }) async {
     final owner = ownerPubkey;
-    if (owner == null ||
-        ((_syncState?.readCursors(owner).isEmpty ?? true) &&
-            _accountStateRepository == null)) {
+    if (owner == null) {
       return _conversationsDao.applyReadCursor(
         id,
         cursor,
@@ -15567,11 +15567,12 @@ class DmRepository {
         : _participantTupleKey(row.participantPubkeys);
     final isNoticeThread = _isNoticeThread(row);
     if (tuple != null) {
+      final retainedCursor = _syncState?.readCursors(owner)[tuple];
       // A chat with only the user's own messages retains IDs but no cursor.
-      final retained = _syncState?.readCursors(owner)[tuple] ?? 0;
+      final retained = retainedCursor ?? 0;
       Set<String>? known;
-      if (retained == cursor) {
-        known = _syncState?.readBoundaryMessageIds(owner, tuple);
+      if (_syncState != null && retained == cursor) {
+        known = _syncState.readBoundaryMessageIds(owner, tuple);
       }
       final state = _accountStateRepository;
       if (known == null && state != null && state.pubkey == owner) {
@@ -15596,7 +15597,7 @@ class DmRepository {
       }
       // Older journals cannot reconstruct IDs. Preserve an existing unread
       // exception at their equal cursor rather than undoing a restoration.
-      if (retained == cursor &&
+      if (retainedCursor == cursor &&
           row != null &&
           !row.isRead &&
           row.lastReadTimestamp == cursor &&

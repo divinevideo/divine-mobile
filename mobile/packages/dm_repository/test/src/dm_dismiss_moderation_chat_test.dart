@@ -1104,6 +1104,37 @@ void main() {
 
           expect((await rowOf(_moderation)).isDismissed, isTrue);
         });
+
+        test('without account state sync, opening a chat with only your own '
+            'report marks it read and a late older report leaves it '
+            'dismissed', () async {
+          await repository.stopListening();
+          repository = buildRepository(syncState: syncState);
+          await repository.startListening();
+
+          await receive(notice.$2);
+          await receive(report.$2);
+          await receive(
+            message(
+              _moderation,
+              at: 210,
+              kind: EventKind.eventDeletion,
+              tags: [
+                ['e', notice.$2.id],
+              ],
+            ),
+          );
+          expect((await rowOf(_moderation)).isRead, isFalse);
+
+          await repository.markConversationAsRead(idFor(_moderation));
+          expect((await rowOf(_moderation)).isRead, isTrue);
+          await dismiss();
+          expect((await rowOf(_moderation)).isDismissed, isTrue);
+
+          await receive(message(_owner, at: 150, tags: reportTags));
+
+          expect((await rowOf(_moderation)).isDismissed, isTrue);
+        });
       });
     });
   });
