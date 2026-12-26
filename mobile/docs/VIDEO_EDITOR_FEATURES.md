@@ -1,7 +1,7 @@
 # Video Editor Features
 
 Status: Current
-Validated against: `main` at `1ddf4eb0461599fe17c2f6b85cb76406ed49500d` on 2026-11-09.
+Validated against: `main` at `1ddf4eb0461599fe17c2f6b85cb76406ed49500d` on 2026-11-09; the recorder modes at `cec3245c75` on 2026-12-26.
 
 What a creator can do in the video editor today, grouped by area, with the limits that apply. Use it to answer "can the editor already do X?" before filing or building a feature, and update it in the same pull request that adds, removes, or changes an editor capability.
 
@@ -13,7 +13,7 @@ None of the editor tools sit behind a feature flag.
 
 These shape what the editor offers, and explain several things it deliberately does not do:
 
-- **6.3 seconds maximum.** `VideoEditorConstants.maxDuration`. The timeline shades everything past it and the export truncates to it.
+- **6.3 seconds maximum.** `VideoEditorConstants.maxDuration`. The timeline shades everything past it and the export truncates to it. The one exception is a 60s Series recording, which may run up to 60 s (`VideoEditorConstants.seriesMaxDuration`) and is posted as episodes of at most 6.3 s each.
 - **Camera-first.** Only footage recorded with the Divine camera gets in. The clip library can bring clips back from the device gallery (Android and iOS) and add clips friends send in direct messages, but each one first passes an on-device C2PA check that its history leads back to Divine camera recordings; any other video or photo from the camera roll stays out. The recorder's Upload mode only explains why (ProofMode verification of camera-captured content). Both photo picks in the editor, a color mask backdrop and the still that fills a detached clip's gap, open the camera, not the gallery.
 - **No generative or ML effects.** The color mask (shown to creators as "Color mask", formerly "Green screen") is a true chroma key, not background segmentation; the name is settled, and the decision to stay a chroma key was confirmed when issue [#8543](https://github.com/divinevideo/divine-mobile/issues/8543) closed on 2026-10-19. Stabilize measures camera shake with classical motion analysis, not an ML model.
 - **Two aspect ratios,** square and 9:16, chosen when recording. The editor has no control to change it.
@@ -24,9 +24,10 @@ Recorder modes ([`VideoRecorderMode`](../lib/models/video_recorder/video_recorde
 
 | Mode | Opens the editor | Notes |
 |---|---|---|
-| Capture | Yes | Default mode. The sound chip picks a sound to record against: it plays during each take, can only change while there are no clips, and the clips open muted with the sound as its own track. The color mask button on the control rail swaps the background live while recording; each take is keyed right after recording. The mask is only offered on devices whose renderer can draw the live key. |
+| Capture | Yes | Default mode. The sound chip picks a sound to record against: it plays during each take, can only change while there are no clips, and the clips open muted with the sound as its own track. The color mask button on the control rail swaps the background live while recording; each take is keyed right after recording. The mask is only offered on devices whose renderer can draw the live key. A second camera can film along on phones that support it, and arrives as a picture-in-picture layer. Slow motion (½, ¼ or ⅛ speed, as far as the camera offers it) arrives as an ordinary, slower clip without sound. A filter, contrast, saturation and sharpness set on the camera arrive as a filter and an Adjust set that can still be changed. The camera controls are described in [`CAMERA_ARCHITECTURE.md`](CAMERA_ARCHITECTURE.md#camera-controls). |
 | Stop Motion | Yes | Output must be at least 1 s. |
 | Together | Yes, for your own part | Up to four people each film their own cell of a split-screen layout, with the gap between the cells and its colour as the host sets them. The host can instead have the parts play one after another, full frame, in seat order, and picks how long each part runs; every recorder stops there. The editor shows your cell's crop, brings the room's call back on its own so you can talk while editing (with a mute button), and sends the finished part back to the room; the part plays and uploads while you look at it, so Send only hands it in. The host puts the parts together and posts with everyone as collaborators; from then on everyone in the room can play the posted video from the room. |
+| 60s Series | Yes | Films like Capture, without slow motion, for up to 60 s across all clips. The post goes out as a series whose episodes are cut every 6 s; in the editor the cuts can be moved, added at the playhead and removed, with every episode between 0.5 s and 6.3 s long. It goes out right away, so it cannot be scheduled. Not offered for a challenge or a video reply. Behind `FF_SIXTY_SECOND_SERIES`, off by default. |
 | Classic | No | Square by default, has a recording limit, goes straight to the post screen and renders in the background. |
 | Upload | No | Explainer screen only. |
 
