@@ -1595,6 +1595,38 @@ void main() {
             expect(shown?.single.isClassicVine, isTrue);
           });
         }
+
+        test('is not shown for a moment when the list is read again and the '
+            'viewer hides those', () async {
+          storeList(ownList);
+          when(() => funnelcake.getVideosByIds(any())).thenAnswer(
+            (_) async => [
+              answer(vine, labels: [ContentLabel.flashingLights.value]),
+            ],
+          );
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(
+                ContentLabel.flashingLights,
+                ContentFilterPreference.hide,
+              );
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEvent(VideoEvent.fromNostrEvent(vine));
+          expect(await open(), isEmpty);
+          final shown = <List<String>>[];
+          final recording = container.listen(curated, (_, next) {
+            if (next.isLoading) return;
+            shown.add([for (final video in next.requireValue) video.id]);
+          });
+          addTearDown(recording.close);
+
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          expect(shown, isNotEmpty);
+          expect(shown, everyElement(isEmpty));
+        });
       });
 
       test('loaded with its label is not read again on the page of a public '
