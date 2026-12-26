@@ -762,6 +762,117 @@ void main() {
 
         expect(tester.getBottomLeft(find.byType(TabBarView)).dy, keyboardTop);
       });
+
+      group('closing', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        /// Opens the picker, searches for Beta Song and picks it, which
+        /// leaves the keyboard up.
+        Future<void> pickSearchedSound(
+          WidgetTester tester, {
+          AudioPlaybackService? audioService,
+          ValueSetter<AudioEvent?>? onPicked,
+        }) async {
+          await tester.pumpWidget(
+            buildWidget(
+              trendingSoundsAsync: AsyncValue.data(testSounds),
+              audioService: audioService ?? _stubbedAudioService(),
+              routed: true,
+              onPicked: onPicked ?? (_) {},
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.exploreTabNew));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, 'beta');
+          await tester.pumpAndSettle(const Duration(milliseconds: 400));
+          await tester.tap(find.text('Beta Song'));
+          await tester.pumpAndSettle();
+          expect(tester.testTextInput.isVisible, isTrue);
+        }
+
+        /// Leaves the keyboard up with no field behind it, as iOS can after
+        /// an app switch: it reports the connection closed, so Flutter stops
+        /// managing a keyboard that is still on screen.
+        Future<void> strandKeyboard(WidgetTester tester) async {
+          tester.testTextInput.closeConnection();
+          await tester.pump();
+          expect(tester.testTextInput.isVisible, isTrue);
+        }
+
+        Finder useButton() => find.bySemanticsIdentifier(
+          SemanticIds.audioSelectionDoneButton,
+        );
+
+        testWidgets('takes the keyboard down as soon as a sound is used', (
+          tester,
+        ) async {
+          // Still stopping the preview, so nothing has closed the picker.
+          final audioService = _stubbedAudioService();
+          when(
+            audioService.stop,
+          ).thenAnswer((_) => Completer<void>().future);
+          await pickSearchedSound(tester, audioService: audioService);
+
+          await tester.tap(useButton());
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AudioSelectionBottomSheet), findsOneWidget);
+          expect(tester.testTextInput.isVisible, isFalse);
+          // Else coming back from the segment screen would raise it again.
+          expect(
+            tester
+                .widget<EditableText>(find.byType(EditableText).first)
+                .focusNode
+                .hasFocus,
+            isFalse,
+          );
+        });
+
+        testWidgets('takes a stranded keyboard down when a sound is used', (
+          tester,
+        ) async {
+          final picked = <AudioEvent?>[];
+          await pickSearchedSound(tester, onPicked: picked.add);
+          await strandKeyboard(tester);
+
+          await tester.tap(useButton());
+          await tester.pumpAndSettle();
+
+          expect(picked.map((sound) => sound?.id), ['sound-2']);
+          expect(tester.testTextInput.isVisible, isFalse);
+        });
+
+        testWidgets('takes a stranded keyboard down when the picker is left '
+            'without a sound', (tester) async {
+          final picked = <AudioEvent?>[];
+          await pickSearchedSound(tester, onPicked: picked.add);
+          await strandKeyboard(tester);
+
+          tester.element(find.byType(AudioSelectionBottomSheet)).pop();
+          await tester.pumpAndSettle();
+
+          expect(picked, [null]);
+          expect(tester.testTextInput.isVisible, isFalse);
+        });
+
+        testWidgets("takes a stranded keyboard down when a sound's page "
+            'opens', (tester) async {
+          await pickSearchedSound(tester);
+          await strandKeyboard(tester);
+
+          await tester.tap(
+            find.descendant(
+              of: find.byType(AudioEditorSelectionOverlay),
+              matching: find.text('Beta Song'),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Use on sound page'), findsOneWidget);
+          expect(tester.testTextInput.isVisible, isFalse);
+        });
+      });
     });
 
     group('Reuse counts', () {

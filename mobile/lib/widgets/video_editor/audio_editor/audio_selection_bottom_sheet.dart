@@ -42,11 +42,13 @@ import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/screens/video_editor/video_audio_editor_timing_screen.dart';
 import 'package:openvine/services/local_audio_import_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/dismiss_keyboard.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/audio/sound_list_tile.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/private_key_search_warning.dart';
 import 'package:openvine/widgets/search_clear_button.dart';
+import 'package:openvine/widgets/unfocus_on_sheet_dismiss.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_category_bar.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_editor_selection_overlay.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_kind_filter_pill.dart';
@@ -846,7 +848,7 @@ class _AudioSelectionBottomSheetState
     _showsDetails = true;
     // Coming back would otherwise focus the search again and raise the
     // keyboard over the list.
-    FocusManager.instance.primaryFocus?.unfocus();
+    dismissKeyboard();
     try {
       await _audioService.pause();
       if (!mounted) return;
@@ -992,6 +994,9 @@ class _AudioSelectionBottomSheetState
   }
 
   Future<void> _handleDoneSelection() async {
+    // Before the segment screen a long sound opens: the keyboard would cover
+    // it, or come back with the search's focus once that screen closes.
+    dismissKeyboard();
     await _audioService.stop();
     if (!mounted) return;
 
@@ -1378,17 +1383,21 @@ class _AudioSelectionBottomSheetState
       categories: categories,
       onSelect: _selectCategory,
     );
-    final searchInput = _PickerSearchInput(
-      controller: _searchController,
-      onChanged: _onSearchChanged,
-      // The kind narrows every list as the search does, so it sits in the
-      // search field.
-      suffix: AudioKindFilterPill(
-        selected: _kind,
-        onChanged: (kind) {
-          setState(() => _kind = kind);
-          _syncSearch();
-        },
+    // However the picker closes, the keyboard goes with it: iOS can otherwise
+    // leave it stranded over the editor.
+    final searchInput = UnfocusOnSheetDismiss(
+      child: _PickerSearchInput(
+        controller: _searchController,
+        onChanged: _onSearchChanged,
+        // The kind narrows every list as the search does, so it sits in the
+        // search field.
+        suffix: AudioKindFilterPill(
+          selected: _kind,
+          onChanged: (kind) {
+            setState(() => _kind = kind);
+            _syncSearch();
+          },
+        ),
       ),
     );
     // A kind narrows a list the way a search does, so an empty result

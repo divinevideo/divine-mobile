@@ -11,5 +11,4 @@ export 'comments_empty_state.dart';
 export 'comments_list.dart';
 export 'new_comments_pill.dart';
 export 'pending_video_reply_tile.dart';
-export 'unfocus_on_sheet_dismiss.dart';
 export 'video_comment_player.dart';
