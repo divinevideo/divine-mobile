@@ -652,6 +652,82 @@ void main() {
       );
     });
 
+    group('getConversationsByIds', () {
+      Future<void> insert(String id, {required String owner}) =>
+          dao.upsertConversation(
+            id: id,
+            participantPubkeys: '["a","b"]',
+            isGroup: false,
+            createdAt: 1700000000,
+            ownerPubkey: owner,
+          );
+
+      test('returns only the asked rows this account owns', () async {
+        await insert('asked', owner: 'owner_a');
+        await insert('other', owner: 'owner_a');
+        await insert('foreign', owner: 'owner_b');
+
+        final rows = await dao.getConversationsByIds([
+          'asked',
+          'foreign',
+          'missing',
+        ], ownerPubkey: 'owner_a');
+
+        expect(rows.keys, ['asked']);
+        expect(rows['asked']!.ownerPubkey, 'owner_a');
+      });
+
+      test('finds every row when one statement cannot name them all', () async {
+        final ids = [for (var i = 0; i < 900; i++) 'conv_$i'];
+        await dao.runInTransaction(() async {
+          for (final id in ids) {
+            await insert(id, owner: 'owner_a');
+          }
+        });
+
+        final rows = await dao.getConversationsByIds(
+          ids,
+          ownerPubkey: 'owner_a',
+        );
+
+        expect(rows.keys, unorderedEquals(ids));
+      });
+    });
+
+    group('getDismissedConversations', () {
+      test('returns only what this account put aside', () async {
+        for (final (id, owner) in [
+          ('kept', 'owner_a'),
+          ('aside', 'owner_a'),
+          ('foreign', 'owner_b'),
+        ]) {
+          await dao.upsertConversation(
+            id: id,
+            participantPubkeys: '["a","b"]',
+            isGroup: false,
+            createdAt: 1700000000,
+            ownerPubkey: owner,
+          );
+        }
+        await dao.setDismissed(
+          'aside',
+          ownerPubkey: 'owner_a',
+          dismissed: true,
+        );
+        await dao.setDismissed(
+          'foreign',
+          ownerPubkey: 'owner_b',
+          dismissed: true,
+        );
+
+        final rows = await dao.getDismissedConversations(
+          ownerPubkey: 'owner_a',
+        );
+
+        expect(rows.map((row) => row.id), ['aside']);
+      });
+    });
+
     group('getAllConversations', () {
       test(
         'returns conversations sorted by lastMessageTimestamp desc',

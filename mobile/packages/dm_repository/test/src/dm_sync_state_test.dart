@@ -44,6 +44,36 @@ void main() {
       state = DmSyncState(prefs);
     });
 
+    group('read journal parsing', () {
+      test('parses the journal once however often it is read', () async {
+        await state.rememberReadCursors(pkA, {'tuple': 100});
+        final stored = DmSyncState(await SharedPreferences.getInstance());
+
+        final cursors = stored.readCursors(pkA);
+
+        expect(cursors, {'tuple': 100});
+        expect(stored.readCursors(pkA), same(cursors));
+      });
+
+      test('reads what another instance wrote since', () async {
+        final other = DmSyncState(await SharedPreferences.getInstance());
+        await state.rememberReadCursors(pkA, {'tuple': 100});
+        expect(state.readCursors(pkA), {'tuple': 100});
+
+        await other.rememberReadCursors(pkA, {'tuple': 200});
+
+        expect(state.readCursors(pkA), {'tuple': 200});
+      });
+
+      test('keeps the conversation read last at the end', () async {
+        await state.rememberReadCursors(pkA, {'first': 100, 'second': 200});
+
+        await state.rememberReadCursors(pkA, {'first': 100});
+
+        expect(state.readCursors(pkA).keys, ['second', 'first']);
+      });
+    });
+
     group('rememberReadCursors (repeated corruption)', () {
       test(
         'damaged history and repeat recovery preserve every source',

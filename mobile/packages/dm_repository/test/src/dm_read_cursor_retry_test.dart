@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -140,6 +141,23 @@ class _OverlapDao extends ConversationsDao {
     );
   }
 
+  /// Conversation loads that grow with the whole inbox.
+  int fullReads = 0;
+
+  @override
+  Future<List<ConversationRow>> getAllConversations({
+    int? limit,
+    int? offset,
+    String? ownerPubkey,
+  }) {
+    fullReads++;
+    return super.getAllConversations(
+      limit: limit,
+      offset: offset,
+      ownerPubkey: ownerPubkey,
+    );
+  }
+
   bool holdNextCapture = false;
   final captureEntered = Completer<void>();
   final captureRelease = Completer<void>();
@@ -183,17 +201,12 @@ class _OverlapDao extends ConversationsDao {
     zoneValues: {_transactionZone: true},
   );
 
+  /// The conversation read of an account-wide dismissal reconciliation.
   @override
-  Future<List<ConversationRow>> getAllConversations({
-    int? limit,
-    int? offset,
-    String? ownerPubkey,
+  Future<List<ConversationRow>> getDismissedConversations({
+    required String ownerPubkey,
   }) {
-    final result = super.getAllConversations(
-      limit: limit,
-      offset: offset,
-      ownerPubkey: ownerPubkey,
-    );
+    final result = super.getDismissedConversations(ownerPubkey: ownerPubkey);
     if (holdNextLegacyQuery) {
       holdNextLegacyQuery = false;
       return () async {
@@ -362,6 +375,7 @@ void main() {
         required String wrapId,
         required String rumorId,
         required int readAt,
+        Map<String, int> alsoRead = const {},
       }) async {
         rumorByWrapId[wrapId] = Event.fromJson({
           'id': rumorId,
@@ -374,7 +388,7 @@ void main() {
           ],
           'content': jsonEncode({
             'v': 1,
-            'read': {participants.join(','): readAt},
+            'read': {participants.join(','): readAt, ...alsoRead},
           }),
           'sig': '',
         });
@@ -1153,6 +1167,119 @@ void main() {
           expect(row.isRead, isTrue);
         },
       );
+
+      test(
+        'a marker that moves nothing does not write any conversation',
+        () async {
+          // Every marker this device publishes comes back to it. Rewriting
+          // each conversation it names made the inbox reload once per chat.
+          await ingestConversation(messageAt: _baseCreatedAt + 50);
+          await deliverReadMarker(
+            wrapId: 'c' * 64,
+            rumorId: 'd' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+          expect((await conversation())!.lastReadTimestamp, isNotNull);
+          var writes = 0;
+          final updates = db
+              .tableUpdates(TableUpdateQuery.onTable(db.conversations))
+              .listen((_) => writes++);
+          addTearDown(updates.cancel);
+
+          await deliverReadMarker(
+            wrapId: '1' * 64,
+            rumorId: '2' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+          expect(writes, 0);
+
+          // Control: a marker that does move the cursor is still written.
+          await deliverReadMarker(
+            wrapId: '3' * 64,
+            rumorId: '4' * 64,
+            readAt: _baseCreatedAt + 200,
+          );
+          expect(writes, greaterThan(0));
+          expect(
+            (await conversation())!.lastReadTimestamp,
+            _baseCreatedAt + 200,
+          );
+        },
+      );
+
+      test(
+        'a marker naming hundreds of conversations applies to all',
+        () async {
+          final peers = [
+            for (var i = 0; i < 250; i++) i.toRadixString(16).padLeft(64, '0'),
+          ];
+          String tuple(String peer) => ([_owner, peer]..sort()).join(',');
+          for (final peer in peers) {
+            await conversationsDao.upsertConversation(
+              id: DmRepository.computeConversationId([_owner, peer]),
+              participantPubkeys: jsonEncode([_owner, peer]),
+              isGroup: false,
+              createdAt: _baseCreatedAt,
+              lastMessageTimestamp: _baseCreatedAt + 50,
+              isRead: false,
+              ownerPubkey: _owner,
+            );
+          }
+          final read = conversationsDao
+              .watchAllConversations(ownerPubkey: _owner)
+              .firstWhere((rows) => rows.every((row) => row.isRead));
+
+          await deliverReadMarker(
+            wrapId: 'c' * 64,
+            rumorId: 'd' * 64,
+            readAt: _baseCreatedAt + 100,
+            alsoRead: {
+              for (final peer in peers) tuple(peer): _baseCreatedAt + 100,
+            },
+          );
+
+          expect(await read, hasLength(peers.length));
+        },
+      );
+
+      test(
+        'a marker still separates a message a synced dismissal did not know',
+        () async {
+          await ingestConversation(messageAt: _baseCreatedAt + 100);
+          await deliverReadMarker(
+            wrapId: 'c' * 64,
+            rumorId: 'd' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+          await accountState.setValue(participants.join(','), {
+            'through': _baseCreatedAt + 100,
+            'known': ['1' * 64],
+          });
+          await settle();
+          expect((await conversation())!.isRead, isTrue);
+
+          await deliverReadMarker(
+            wrapId: '3' * 64,
+            rumorId: '4' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+
+          expect((await conversation())!.isRead, isFalse);
+        },
+      );
+
+      test('reading one chat does not load the whole inbox', () async {
+        await ingestConversation(messageAt: _baseCreatedAt + 50);
+        conversationsDao.fullReads = 0;
+
+        expect(
+          await repository.markConversationAsRead(conversationId),
+          isTrue,
+        );
+
+        expect(conversationsDao.fullReads, 0);
+        expect((await conversation())!.isRead, isTrue);
+      });
     },
   );
 }

@@ -1,0 +1,70 @@
+// ABOUTME: The read marker fits what NIP-44 encrypts twice, keeping the
+// ABOUTME: conversations read last.
+
+import 'dart:convert';
+
+import 'package:dm_repository/src/dm_read_marker.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/nostr.dart';
+import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+
+String _tuple(int n) => '${'a' * 64},${n.toRadixString(16).padLeft(64, 'b')}';
+
+Map<String, dynamic> _read(String content) =>
+    (jsonDecode(content) as Map<String, dynamic>)['read']
+        as Map<String, dynamic>;
+
+void main() {
+  group(DmReadMarker, () {
+    test('carries every conversation that fits, in order', () {
+      final cursors = {for (var i = 0; i < 50; i++) _tuple(i): 1700000000 + i};
+
+      final content = DmReadMarker.encode(cursors);
+
+      expect(jsonDecode(content), {'v': 1, 'read': cursors});
+      expect(_read(content).keys, orderedEquals(cursors.keys));
+    });
+
+    test('keeps the last conversations when they do not all fit', () {
+      final cursors = {
+        for (var i = 0; i < 5000; i++) _tuple(i): 1700000000 + i,
+      };
+
+      final kept = _read(DmReadMarker.encode(cursors));
+
+      expect(kept.length, inInclusiveRange(200, 4999));
+      expect(
+        kept.keys,
+        orderedEquals(cursors.keys.skip(cursors.length - kept.length)),
+      );
+    });
+
+    test('a full marker can still be gift-wrapped', () async {
+      final key = '5' * 64;
+      final owner = getPublicKey(key);
+      final nostr = Nostr(
+        LocalNostrSigner(key),
+        [],
+        (url) => throw StateError('no relay is used'),
+      );
+      await nostr.refreshPublicKey();
+      final content = DmReadMarker.encode({
+        for (var i = 0; i < 5000; i++) _tuple(i): 1700000000 + i,
+      });
+
+      final wrap = await GiftWrapUtil.getGiftWrapEvent(
+        nostr,
+        Event(owner, EventKind.appSpecificData, const [
+          ['d', 'divine/dm-read/v1'],
+        ], content),
+        owner,
+      );
+
+      expect(wrap, isNotNull);
+    });
+  });
+}

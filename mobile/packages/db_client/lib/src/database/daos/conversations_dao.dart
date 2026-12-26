@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
 import 'package:models/models.dart';
@@ -25,6 +26,9 @@ typedef ConversationPreviewMetadata = ({
 class ConversationsDao extends DatabaseAccessor<AppDatabase>
     with _$ConversationsDaoMixin {
   ConversationsDao(super.attachedDatabase);
+
+  /// Ids bound per statement, well below SQLite's variable limit.
+  static const _idBatchSize = 400;
 
   /// What a conversation's preview holds for [row]: a text message's own
   /// words, or a file message's [DmFilePreview.token], which the inbox turns
@@ -416,6 +420,34 @@ END
         ))
         .getSingleOrNull();
   }
+
+  /// The stored rows among [ids], keyed by id. A missing id has no entry.
+  Future<Map<String, ConversationRow>> getConversationsByIds(
+    Iterable<String> ids, {
+    required String ownerPubkey,
+  }) async {
+    final rows = <String, ConversationRow>{};
+    for (final batch in ids.toList().slices(_idBatchSize)) {
+      final found =
+          await (select(conversations)..where(
+                (t) => t.id.isIn(batch) & _visibleToOwner(t, ownerPubkey),
+              ))
+              .get();
+      for (final row in found) {
+        rows[row.id] = row;
+      }
+    }
+    return rows;
+  }
+
+  /// Every conversation [ownerPubkey] put aside.
+  Future<List<ConversationRow>> getDismissedConversations({
+    required String ownerPubkey,
+  }) =>
+      (select(conversations)..where(
+            (t) => t.isDismissed.equals(true) & _visibleToOwner(t, ownerPubkey),
+          ))
+          .get();
 
   /// Refreshes the stored group name without changing the inbox preview.
   Future<void> updateSubject({
