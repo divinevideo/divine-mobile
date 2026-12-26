@@ -214,6 +214,31 @@ void main() {
       });
     });
 
+    group('a video stored with an undecided answer', () {
+      test('is asked about again when resent once "verified only" is on, and '
+          'shown once verified', () async {
+        final event = _revision(1000);
+        const present = ProofVerificationSummary(status: 'present', version: 1);
+        setting.on = false;
+        build({event.id: _verified});
+        service.addVideoEvent(
+          VideoEvent.fromNostrEvent(event).copyWith(proofSummary: present),
+        );
+        expect(shown(), equals([event.id]));
+
+        setting.on = true;
+        expect(policy.decide(service.getVideos(feed).single).visible, isNull);
+        service.handleEventForTesting(event, feed);
+        await pumpEventQueue();
+
+        expect(requests, hasLength(1));
+        expect(
+          policy.decide(service.getVideos(feed).single).visible,
+          isNotNull,
+        );
+      });
+    });
+
     group('an edit', () {
       test('leaves the copy it replaces shown while it waits', () async {
         final older = _revision(1000);
@@ -253,10 +278,11 @@ void main() {
         build({older.id: _verified, newer.id: _verified});
 
         service
-          ..handleEventForTesting(older, feed)
-          ..handleEventForTesting(newer, feed);
+          ..handleEventForTesting(newer, feed)
+          ..handleEventForTesting(older, feed);
         await pumpEventQueue();
 
+        expect(requests.single, equals([newer.id, older.id]));
         expect(shown(), equals([newer.id]));
       });
     });

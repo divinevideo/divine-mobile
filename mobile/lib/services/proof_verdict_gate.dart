@@ -96,11 +96,13 @@ class ProofVerdictGate {
   bool get waitsForVerdicts => !_disposed && _verifiedOnly();
 
   /// Whether [video] has to wait for its verdict before "verified only" can
-  /// accept it.
+  /// accept it. An undecided answer it carries counts as none, so a copy
+  /// stored with one is asked about again, at most once per [undecidedTtl].
   bool awaitsVerdict(VideoEvent video) =>
       waitsForVerdicts &&
       video.id.isNotEmpty &&
-      video.proofSummary == null &&
+      (video.proofSummary?.verdict ?? ProofVerdict.undecided) ==
+          ProofVerdict.undecided &&
       !video.countsAsArchiveVine &&
       _remembered(video.id) == null;
 

@@ -66,6 +66,15 @@ void main() {
         );
       });
 
+      test('is true for a video carrying an undecided answer', () {
+        const present = ProofVerificationSummary(status: 'present', version: 1);
+
+        expect(
+          gate.awaitsVerdict(_video(1).copyWith(proofSummary: present)),
+          isTrue,
+        );
+      });
+
       test('is false for an archive Vine, which the preference exempts', () {
         expect(
           gate.awaitsVerdict(_video(1).copyWith(isVerifiedArchive: true)),
