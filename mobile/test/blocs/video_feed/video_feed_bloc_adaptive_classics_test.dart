@@ -110,7 +110,10 @@ void main() {
         () => curatedListRepository.hasCompleteSubscriptionSnapshot,
       ).thenReturn(true);
       when(
-        () => videosRepository.applyContentPreferences(any()),
+        () => videosRepository.applyContentPreferences(
+          any(),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
       ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       when(
         () => videosRepository.getClassicVideos(
@@ -210,6 +213,46 @@ void main() {
           expect(bloc.state.videos, hasLength(4));
         },
       );
+    });
+
+    group('$VideoFeedBlocklistChanged', () {
+      test('drops the clips of an account the viewer blocks', () async {
+        final blocked = _video(21);
+        final bloc = VideoFeedBloc(
+          videosRepository: videosRepository,
+          followRepository: followRepository,
+          curatedListRepository: curatedListRepository,
+          classicSession: ClassicFeedSession(
+            loadPage: (_) async => HomeFeedResult(
+              videos: [_video(20), blocked, _video(22)],
+              hasMore: false,
+            ),
+          ),
+          adaptiveClassicsEnabledStream: gate.stream,
+        );
+        addTearDown(bloc.close);
+        gate.add(true);
+        bloc.add(
+          const VideoFeedStarted(mode: FeedMode.classic, forceMode: true),
+        );
+        await pumpEventQueue();
+        expect(bloc.state.videos, [_video(20), blocked, _video(22)]);
+
+        when(
+          () => videosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+          ),
+        ).thenAnswer(
+          (call) => (call.positionalArguments.single as List<VideoEvent>)
+              .where((video) => video.pubkey != blocked.pubkey)
+              .toList(),
+        );
+        bloc.add(VideoFeedBlocklistChanged(blockedPubkey: blocked.pubkey));
+        await pumpEventQueue();
+
+        expect(bloc.state.videos, [_video(20), _video(22)]);
+      });
     });
 
     test(

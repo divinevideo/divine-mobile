@@ -10,6 +10,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -82,6 +84,12 @@ void main() {
     late List<List<Filter>> queryFilters;
     late List<Event> queryResults;
 
+    VideoEventService build(VideoVisibilityPolicy policy) => VideoEventService(
+      client,
+      crashReporter: const SilentCrashReporter(),
+      visibilityPolicy: policy,
+    );
+
     setUp(() {
       client = _MockNostrClient();
       streams = {
@@ -121,10 +129,7 @@ void main() {
         queryFilters.add(invocation.positionalArguments.first as List<Filter>);
         return (events: queryResults, timedOut: false, noRelays: false);
       });
-      service = VideoEventService(
-        client,
-        crashReporter: const SilentCrashReporter(),
-      );
+      service = build(const VideoVisibilityPolicy());
     });
 
     tearDown(() async {
@@ -238,6 +243,47 @@ void main() {
       expect(queryFilters.single.single.ids, [_originalId]);
       expect(service.discoveryVideos, isEmpty);
     });
+
+    for (final (name, lookups, policy) in [
+      (
+        'a repost whose own labels are hidden',
+        0,
+        VideoVisibilityPolicy(
+          isRepostHiddenByLabels: (repost) => repost.id == _repostId,
+        ),
+      ),
+      (
+        'a repost by an account that is hidden from feeds',
+        0,
+        VideoVisibilityPolicy(
+          isAuthorBlocked: (pubkey) => pubkey == _reposterPubkey,
+        ),
+      ),
+      (
+        'a repost of a video that is hidden',
+        1,
+        VideoVisibilityPolicy(
+          resolveLabels: (video) =>
+              (hide: video.id == _originalId, warnLabels: const []),
+        ),
+      ),
+    ]) {
+      test('leaves out $name', () async {
+        service.dispose();
+        service = build(policy);
+        queryResults = [_originalEvent()];
+        await service.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+          includeReposts: true,
+        );
+
+        streams[SubscriptionType.discovery]!.add(_repostEvent());
+        await pumpEventQueue();
+
+        expect(queryFilters, hasLength(lookups));
+        expect(service.discoveryVideos, isEmpty);
+      });
+    }
 
     test(
       'resolves an a-tag addressable repost from another feed cache',

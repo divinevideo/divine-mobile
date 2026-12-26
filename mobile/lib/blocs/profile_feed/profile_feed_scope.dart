@@ -35,8 +35,8 @@ final profileFeedRetryTriggersProvider = Provider<Stream<void>>((ref) {
 
 /// Provides a [ProfileFeedCubit] for [userIdHex], keyed so it is recreated when
 /// any identity-flippable dependency changes (content, Divine-host or
-/// camera-verified filter version → fresh repo cache; repo/service/blocklist
-/// instance swaps on account switch). Blocklist-version changes do NOT recreate
+/// camera-verified filter version → fresh repo cache; repo/service instance
+/// swaps on account switch). Blocklist-version changes do NOT recreate
 /// the cubit (that would drop optimistic state); instead they are forwarded as
 /// a [ProfileFeedFiltersChanged] event so the feed re-filters in place (#4782).
 ///
@@ -70,7 +70,6 @@ class ProfileFeedScope extends ConsumerWidget {
     final blocklistVersion = ref.watch(blocklistVersionProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     final videoEventService = ref.watch(videoEventServiceProvider);
-    final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final profilePinsRepository = ref.watch(profilePinsRepositoryProvider);
     final retryTriggers = ref.watch(profileFeedRetryTriggersProvider);
     final enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
@@ -95,7 +94,6 @@ class ProfileFeedScope extends ConsumerWidget {
         divineHostFilterVersion,
         videosRepository,
         videoEventService,
-        blocklistRepository,
         profilePinsRepository,
         retryTriggers,
       )),
@@ -103,7 +101,6 @@ class ProfileFeedScope extends ConsumerWidget {
         authorPubkey: userIdHex,
         videosRepository: videosRepository,
         videoEventService: videoEventService,
-        blocklistRepository: blocklistRepository,
         profilePinsRepository: profilePinsRepository,
         enrichVideos: (videos) => enrichVideosWithNostrTags(
           videos,

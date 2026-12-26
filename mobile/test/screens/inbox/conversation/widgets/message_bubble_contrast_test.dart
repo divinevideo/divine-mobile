@@ -13,6 +13,7 @@ import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../../../helpers/contrast.dart';
+import '../../../../helpers/stub_video_visibility.dart';
 import '../../../../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -143,6 +144,7 @@ void main() {
         setUp(() {
           VineThemeColors.debugFallbackCount = 0;
           videosRepository = _MockVideosRepository();
+          stubVideoVisibility(videosRepository);
           when(
             () => videosRepository.fetchVideoWithStatsForRouteId(
               any(),
@@ -159,7 +161,6 @@ void main() {
         ) async {
           await tester.pumpWidget(
             testMaterialApp(
-              mockVideoEventService: VisibleTestVideoEventService(),
               theme: theme,
               home: Scaffold(body: SingleChildScrollView(child: bubble)),
               mockNostrService: createMockNostrService(),

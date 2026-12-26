@@ -1,3 +1,6 @@
+// ABOUTME: Pins what creator, trusted and server labels do to a video under the
+// ABOUTME: viewer's settings, whichever feed path the video came by.
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,15 +11,17 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
-import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
+
+import '../helpers/test_video_visibility_policy.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -69,11 +74,23 @@ void main() {
       '2222222222222222222222222222222222222222222222222222222222222222';
   late _MockNostrClient mockNostrClient;
   late _MockAuthService mockAuthService;
-  late VideoEventService videoEventService;
+  late VideoVisibilityPolicy policy;
+  late String? viewer;
   late ModerationLabelService moderationLabelService;
   late ContentFilterService contentFilterService;
   late AgeVerificationService ageVerificationService;
   var isProtectedMinor = false;
+
+  /// The [videos] the settings show, with the labels their warnings name.
+  List<VideoEvent> filterVideoList(
+    List<VideoEvent> videos, {
+    bool includeFeedShape = true,
+  }) => [
+    for (final video in videos)
+      ?policy
+          .decideBySettings(video, includeFeedShape: includeFeedShape)
+          .visible,
+  ];
 
   Future<void> seedModerationLabels(List<List<String>> tags) async {
     when(
@@ -119,9 +136,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     mockNostrClient = _MockNostrClient();
     mockAuthService = _MockAuthService();
-    when(() => mockNostrClient.publicKey).thenReturn(
-      '1111111111111111111111111111111111111111111111111111111111111111',
-    );
+    viewer = '1111111111111111111111111111111111111111111111111111111111111111';
     // The moderation labeler opens a live tail after its backfill (#8255).
     when(
       () => mockNostrClient.subscribe(
@@ -153,12 +168,11 @@ void main() {
       sharedPreferences: prefs,
     );
 
-    videoEventService = VideoEventService(
-      mockNostrClient,
-      crashReporter: const SilentCrashReporter(),
+    policy = testVideoVisibilityPolicy(
+      contentFilterService: contentFilterService,
+      moderationLabelService: moderationLabelService,
+      viewerPubkey: () => viewer,
     );
-    videoEventService.setContentFilterService(contentFilterService);
-    videoEventService.setModerationLabelService(moderationLabelService);
   });
 
   group('owner hosting preference', () {
@@ -168,17 +182,18 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final hosting = DivineHostFilterService(prefs);
         addTearDown(hosting.dispose);
-        videoEventService.setDivineHostFilterService(hosting);
+        policy = testVideoVisibilityPolicy(
+          divineHostFilterService: hosting,
+          viewerPubkey: () => viewer,
+        );
         final video = _createVideo(id: 'own-off-host').copyWith(
           videoUrl: 'https://example.com/video.mp4',
         );
-        expect(videoEventService.filterVideoList([video]), [video]);
-        expect(videoEventService.isHiddenByHostingPreference(video), isFalse);
-        videoEventService.setCurrentUserPubkeyProvider(() => otherPubkey);
-        expect(videoEventService.filterVideoList([video]), isEmpty);
-        expect(videoEventService.isHiddenByHostingPreference(video), isTrue);
-        videoEventService.setCurrentUserPubkeyProvider(() => null);
-        expect(videoEventService.filterVideoList([video]), isEmpty);
+        expect(filterVideoList([video]), [video]);
+        viewer = otherPubkey;
+        expect(filterVideoList([video]), isEmpty);
+        viewer = null;
+        expect(filterVideoList([video]), isEmpty);
       },
     );
 
@@ -190,17 +205,21 @@ void main() {
         final provenance = VideoProvenanceFilterService(prefs);
         addTearDown(hosting.dispose);
         addTearDown(provenance.dispose);
-        videoEventService.setDivineHostFilterService(hosting);
-        videoEventService.setProvenanceFilterService(provenance);
+        policy = testVideoVisibilityPolicy(
+          contentFilterService: contentFilterService,
+          divineHostFilterService: hosting,
+          provenanceFilterService: provenance,
+          viewerPubkey: () => viewer,
+        );
         final video = _createVideo(id: 'own-off-host').copyWith(
           videoUrl: 'https://example.com/video.mp4',
         );
         await provenance.setShowVerifiedOnly(true);
-        expect(videoEventService.filterVideoList([video]), isEmpty);
+        expect(filterVideoList([video]), isEmpty);
         await provenance.setShowVerifiedOnly(false);
-        expect(videoEventService.filterVideoList([video]), [video]);
+        expect(filterVideoList([video]), [video]);
         expect(
-          videoEventService.filterVideoList([
+          filterVideoList([
             video.copyWith(moderationLabels: ['nudity']),
           ]),
           isEmpty,
@@ -209,7 +228,7 @@ void main() {
     );
   });
 
-  group('VideoEventService content filter integration', () {
+  group('trusted labels', () {
     test('hides videos labeled via trusted kind-1985 event labels', () async {
       await seedModerationLabels([
         ['L', 'content-warning'],
@@ -217,13 +236,13 @@ void main() {
         ['e', 'video-1'],
       ]);
 
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(id: 'video-1'),
       ]);
 
       expect(result, isEmpty);
       expect(
-        videoEventService.filterVideoList([
+        filterVideoList([
           _createVideo(id: 'video-1'),
         ], includeFeedShape: false),
         isEmpty,
@@ -239,14 +258,14 @@ void main() {
           ['x', 'sha-flashing-lights'],
         ]);
 
-        final result = videoEventService.filterVideoList([
+        final result = filterVideoList([
           _createVideo(id: 'video-2', sha256: 'sha-flashing-lights'),
         ]);
 
         expect(result, hasLength(1));
         expect(result.single.contentWarningLabels, isEmpty);
         expect(result.single.warnLabels, equals(['flashing-lights']));
-        final profileResult = videoEventService.filterVideoList([
+        final profileResult = filterVideoList([
           _createVideo(id: 'video-2', sha256: 'sha-flashing-lights'),
         ], includeFeedShape: false);
         expect(profileResult.single.warnLabels, ['flashing-lights']);
@@ -260,7 +279,7 @@ void main() {
         ['a', '34236:creator_pubkey_hex:replaceable-video-d-tag'],
       ]);
 
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'video-3',
           pubkey: 'creator_pubkey_hex',
@@ -295,7 +314,7 @@ void main() {
       // flashing-lights is a warn category, not age-gated: the creator's
       // self-label must keep the video visible (behind the overlay), not
       // make it disappear. This is the reported behaviour in #5062.
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'video-flashing',
           contentWarningLabels: const ['flashing-lights'],
@@ -311,7 +330,7 @@ void main() {
       expect(ageVerificationService.isAdultContentVerified, isFalse);
 
       for (final label in nonAdultAgeRestrictedLabels) {
-        final result = videoEventService.filterVideoList([
+        final result = filterVideoList([
           _createVideo(
             id: 'video-${label.value}',
             pubkey: otherPubkey,
@@ -331,7 +350,7 @@ void main() {
 
     test('adult owner keeps a warning preference behind the overlay', () async {
       await ageVerificationService.setAdultContentVerified(true);
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'owner-profanity',
           contentWarningLabels: const ['profanity'],
@@ -342,13 +361,11 @@ void main() {
       expect(result.single.warnLabels, equals(['profanity']));
     });
 
-    test('relay ingest warns for an adult owner profanity preference', () async {
+    test('adult owner keeps their repost with a warning preference', () async {
       await ageVerificationService.setAdultContentVerified(true);
-      videoEventService.setCurrentUserPubkeyProvider(
-        () =>
-            'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-      );
-      final result = videoEventService.getFilterAction(
+      viewer =
+          'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+      final hidden = policy.isRepostHiddenByLabels(
         _FakeLabelEvent(
           pubkey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
           tags: const [
@@ -357,17 +374,17 @@ void main() {
         ),
       );
 
-      expect(result.$1, ContentFilterPreference.warn);
-      expect(result.$2, ['profanity']);
+      expect(hidden, isFalse);
     });
 
-    test('relay ingest warns for an adult owner drugs preference', () async {
+    test('adult owner keeps their repost when they chose a drugs '
+        'warning', () async {
       await ageVerificationService.setAdultContentVerified(true);
       await contentFilterService.setPreference(
         ContentLabel.drugs,
         ContentFilterPreference.warn,
       );
-      final result = videoEventService.getFilterAction(
+      final hidden = policy.isRepostHiddenByLabels(
         _FakeLabelEvent(
           pubkey: '1111111111111111111111111111111111111111111111111111111111111111',
           tags: const [
@@ -376,46 +393,11 @@ void main() {
         ),
       );
 
-      expect(result.$1, ContentFilterPreference.warn);
-      expect(result.$2, ['drugs']);
+      expect(hidden, isFalse);
     });
 
-    test(
-      'keeps a video with a known trusted warning during relay ingestion',
-      () async {
-        final event = Event(
-          otherPubkey,
-          34236,
-          const [
-            ['d', 'trusted-warning'],
-            ['url', 'https://media.divine.video/trusted-warning.mp4'],
-            ['content-warning', 'flashing images'],
-          ],
-          '',
-          createdAt: 1700000000,
-        )..id = 'a' * 64;
-        await seedModerationLabels([
-          ['L', 'content-warning'],
-          ['l', 'flashing-lights', 'content-warning'],
-          ['e', event.id],
-        ]);
-        final parsed = VideoEvent.fromNostrEvent(event);
-        expect(
-          videoEventService.filterVideoList([parsed]).single.warnLabels,
-          equals(['flashing-lights']),
-        );
-
-        const subscription = SubscriptionType.homeFeed;
-        videoEventService.handleEventForTesting(event, subscription);
-
-        final videos = videoEventService.getVideos(subscription);
-        expect(videos.map((video) => video.id), equals([event.id]));
-        expect(videos.single.warnLabels, equals(['flashing-lights']));
-      },
-    );
-
     test('non-owner remains hidden by an age-restricted self-label', () {
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'other-profanity',
           pubkey: otherPubkey,
@@ -431,13 +413,13 @@ void main() {
       expect(ageVerificationService.isAdultContentVerified, isFalse);
 
       for (final label in legacyOwnerWarningLabels) {
-        final ownerResult = videoEventService.filterVideoList([
+        final ownerResult = filterVideoList([
           _createVideo(
             id: 'owner-${label.value}',
             contentWarningLabels: [label.value],
           ),
         ]);
-        final otherResult = videoEventService.filterVideoList([
+        final otherResult = filterVideoList([
           _createVideo(
             id: 'other-${label.value}',
             pubkey: otherPubkey,
@@ -451,29 +433,28 @@ void main() {
       }
     });
 
-    test('relay ingest warns an unattested owner for the four legacy '
-        'age-restricted self-labels and hides them for other authors', () {
+    test('unattested owner keeps their repost with the four legacy '
+        'age-restricted self-labels while other reposters stay hidden', () {
       expect(ageVerificationService.isAdultContentVerified, isFalse);
 
       for (final label in legacyOwnerWarningLabels) {
         final tags = [
           ['content-warning', label.value],
         ];
-        final ownerResult = videoEventService.getFilterAction(
+        final ownerHidden = policy.isRepostHiddenByLabels(
           _FakeLabelEvent(pubkey: ownerPubkey, tags: tags),
         );
-        final otherResult = videoEventService.getFilterAction(
+        final otherHidden = policy.isRepostHiddenByLabels(
           _FakeLabelEvent(pubkey: otherPubkey, tags: tags),
         );
 
-        expect(ownerResult.$1, ContentFilterPreference.warn);
-        expect(ownerResult.$2, [label.value]);
-        expect(otherResult.$1, ContentFilterPreference.hide);
+        expect(ownerHidden, isFalse, reason: label.value);
+        expect(otherHidden, isTrue, reason: label.value);
       }
     });
 
     test('owner keeps a non-age-restricted self-label behind the overlay', () {
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'owner-violence',
           contentWarningLabels: const ['violence'],
@@ -488,7 +469,7 @@ void main() {
         'self-attestation', () {
       expect(ageVerificationService.isAdultContentVerified, isFalse);
 
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'owner-nudity',
           contentWarningLabels: const ['nudity'],
@@ -499,7 +480,7 @@ void main() {
     });
 
     test('protected-minor ownership cannot bypass any age-restricted label '
-        'during relay ingest or list filtering', () async {
+        'on a video or a repost', () async {
       await ageVerificationService.setAdultContentVerified(true);
       for (final label in ContentFilterService.ageRestrictedCategories) {
         await contentFilterService.setPreference(
@@ -511,7 +492,7 @@ void main() {
       expect(ageVerificationService.isAdultContentVerified, isFalse);
 
       for (final label in ContentFilterService.ageRestrictedCategories) {
-        final relayResult = videoEventService.getFilterAction(
+        final repostHidden = policy.isRepostHiddenByLabels(
           _FakeLabelEvent(
             pubkey: '1111111111111111111111111111111111111111111111111111111111111111',
             tags: [
@@ -519,9 +500,9 @@ void main() {
             ],
           ),
         );
-        expect(relayResult.$1, ContentFilterPreference.hide);
+        expect(repostHidden, isTrue, reason: label.value);
         expect(
-          videoEventService.filterVideoList([
+          filterVideoList([
             _createVideo(
               id: 'protected-owner-${label.value}',
               contentWarningLabels: [label.value],
@@ -541,7 +522,7 @@ void main() {
           ContentLabel.drugs,
           preference,
         );
-        final result = videoEventService.filterVideoList([
+        final result = filterVideoList([
           _createVideo(
             id: 'classified-drug-use',
             pubkey: otherPubkey,
@@ -565,9 +546,9 @@ void main() {
         id: 'protected-classified-drug-use',
         moderationLabels: const ['recreational-drug'],
       );
-      expect(videoEventService.filterVideoList([classified]), hasLength(1));
+      expect(filterVideoList([classified]), hasLength(1));
       isProtectedMinor = true;
-      expect(videoEventService.filterVideoList([classified]), isEmpty);
+      expect(filterVideoList([classified]), isEmpty);
     });
 
     test('server drug-use hide still wins over a creator warning', () async {
@@ -577,7 +558,7 @@ void main() {
         ContentFilterPreference.hide,
       );
       expect(
-        videoEventService.filterVideoList([
+        filterVideoList([
           _createVideo(
             id: 'creator-and-classified-drug-use',
             contentWarningLabels: const ['violence'],
@@ -589,7 +570,7 @@ void main() {
     });
 
     test('owner remains hidden by a Funnelcake moderation label', () {
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'owner-moderated',
           moderationLabels: const ['violence'],
@@ -600,7 +581,7 @@ void main() {
     });
 
     test('moderation hide wins over an owner self-label warning', () {
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(
           id: 'owner-self-and-moderated',
           contentWarningLabels: const ['violence'],
@@ -618,7 +599,7 @@ void main() {
         ['e', 'owner-trusted-moderation'],
       ]);
 
-      final result = videoEventService.filterVideoList([
+      final result = filterVideoList([
         _createVideo(id: 'owner-trusted-moderation'),
       ]);
 
@@ -634,7 +615,7 @@ void main() {
           label,
           ContentFilterPreference.warn,
         );
-        final result = videoEventService.filterVideoList([
+        final result = filterVideoList([
           _createVideo(
             id: 'video-${label.value}-verified',
             pubkey: otherPubkey,

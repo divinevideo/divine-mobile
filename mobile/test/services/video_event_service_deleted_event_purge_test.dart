@@ -15,6 +15,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:path/path.dart' as p;
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 /// Emits events on demand so a deletion can be delivered after the video.
 class _StreamingNostrService implements NostrClient {
@@ -142,6 +144,7 @@ void main() {
       service = VideoEventService(
         nostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
         eventRouter: eventRouter,
       );
     });

@@ -11,27 +11,24 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_resolver.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockPersonalEventCacheService extends Mock
     implements PersonalEventCacheService {}
 
-class _FakeVideoEvent extends Fake implements VideoEvent {}
-
 void main() {
-  setUpAll(() {
-    registerFallbackValue(_FakeVideoEvent());
-  });
-
   group('VideoEventResolver', () {
     const ownerPubkey = 'owner-pubkey';
     const otherPubkey = 'other-pubkey';
+    const blockedPubkey = 'blocked-pubkey';
     const eventId = 'video-event-id-1';
 
     late _MockVideoEventService videoService;
     late _MockPersonalEventCacheService cache;
     late StreamController<Event> relayController;
+    late Set<String> hiddenIds;
     String? viewerPubkey;
 
     VideoEventResolver build({
@@ -39,6 +36,10 @@ void main() {
     }) {
       return VideoEventResolver(
         videoEventService: videoService,
+        visibilityPolicy: VideoVisibilityPolicy(
+          isAuthorBlocked: (pubkey) => pubkey == blockedPubkey,
+          isSourceHidden: (video) => hiddenIds.contains(video.id),
+        ),
         personalEventCache: cache,
         subscribe: subscribe ?? (_) => relayController.stream,
         viewerPubkeyHex: () => viewerPubkey,
@@ -49,11 +50,11 @@ void main() {
       videoService = _MockVideoEventService();
       cache = _MockPersonalEventCacheService();
       relayController = StreamController<Event>.broadcast();
+      hiddenIds = {};
       viewerPubkey = null;
 
-      // Default stubs: nothing found, nothing hidden.
+      // Default stubs: nothing found.
       when(() => videoService.getVideoEventById(any())).thenReturn(null);
-      when(() => videoService.shouldHideVideo(any())).thenReturn(false);
       when(() => cache.getEventById(any())).thenReturn(null);
     });
 
@@ -136,11 +137,11 @@ void main() {
     });
 
     test(
-      'owner bypass returns video even when shouldHideVideo is true',
+      'owner bypass returns a video the source settings hide',
       () async {
         final video = _videoEvent(id: eventId, pubkey: ownerPubkey);
         when(() => videoService.getVideoEventById(eventId)).thenReturn(video);
-        when(() => videoService.shouldHideVideo(video)).thenReturn(true);
+        hiddenIds.add(eventId);
         viewerPubkey = ownerPubkey;
 
         final resolver = build(subscribe: (_) => const Stream.empty());
@@ -156,7 +157,7 @@ void main() {
     test('without bypass, hidden video resolves to null', () async {
       final video = _videoEvent(id: eventId, pubkey: ownerPubkey);
       when(() => videoService.getVideoEventById(eventId)).thenReturn(video);
-      when(() => videoService.shouldHideVideo(video)).thenReturn(true);
+      hiddenIds.add(eventId);
       viewerPubkey = ownerPubkey;
 
       final resolver = build(subscribe: (_) => const Stream.empty());
@@ -165,10 +166,19 @@ void main() {
       expect(result, isNull);
     });
 
+    test('returns null for a video by a blocked author', () async {
+      final video = _videoEvent(id: eventId, pubkey: blockedPubkey);
+      when(() => videoService.getVideoEventById(eventId)).thenReturn(video);
+
+      final resolver = build(subscribe: (_) => const Stream.empty());
+
+      expect(await resolver.resolveById(eventId), isNull);
+    });
+
     test('bypass does not apply when viewer is not the author', () async {
       final video = _videoEvent(id: eventId, pubkey: ownerPubkey);
       when(() => videoService.getVideoEventById(eventId)).thenReturn(video);
-      when(() => videoService.shouldHideVideo(video)).thenReturn(true);
+      hiddenIds.add(eventId);
       viewerPubkey = otherPubkey;
 
       final resolver = build(subscribe: (_) => const Stream.empty());

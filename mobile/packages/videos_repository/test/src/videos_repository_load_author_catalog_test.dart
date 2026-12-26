@@ -9,6 +9,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
@@ -22,36 +24,49 @@ const _other =
 const _newest = 1704067200;
 
 /// The author's video number [index], the newest being 0.
-VideoStats _stats(int index, {String pubkey = _author, String? title}) =>
-    VideoStats(
-      id: 'id-$index',
-      pubkey: pubkey,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(
-        (_newest - index) * 1000,
-      ),
-      kind: EventKind.videoVertical,
-      dTag: 'd-$index',
-      title: title ?? 'Video $index',
-      thumbnail: 'https://example.com/$index.jpg',
-      videoUrl: 'https://example.com/$index.mp4',
-      reactions: 0,
-      comments: 0,
-      reposts: 0,
-      engagementScore: 0,
-    );
+VideoStats _stats(
+  int index, {
+  String pubkey = _author,
+  String? title,
+  Map<String, String> rawTags = const {},
+}) => VideoStats(
+  id: 'id-$index',
+  pubkey: pubkey,
+  createdAt: DateTime.fromMillisecondsSinceEpoch(
+    (_newest - index) * 1000,
+  ),
+  kind: EventKind.videoVertical,
+  dTag: 'd-$index',
+  title: title ?? 'Video $index',
+  thumbnail: 'https://example.com/$index.jpg',
+  videoUrl: 'https://example.com/$index.mp4',
+  reactions: 0,
+  comments: 0,
+  reposts: 0,
+  engagementScore: 0,
+  rawTags: rawTags,
+);
 
-Event _event(String dTag, {required int createdAt, String title = 'Stored'}) =>
-    Event(
-      _author,
-      EventKind.videoVertical,
-      [
-        ['d', dTag],
-        ['title', title],
-        ['imeta', 'url https://example.com/$dTag.mp4', 'm video/mp4'],
-      ],
-      '',
-      createdAt: createdAt,
-    );
+/// The tags of a reply its creator kept out of feeds.
+const Map<String, String> _threadOnlyTags = {'E': _other, 'e': _other};
+
+Event _event(
+  String dTag, {
+  required int createdAt,
+  String title = 'Stored',
+  Map<String, String> tags = const {},
+}) => Event(
+  _author,
+  EventKind.videoVertical,
+  [
+    ['d', dTag],
+    ['title', title],
+    ['imeta', 'url https://example.com/$dTag.mp4', 'm video/mp4'],
+    for (final MapEntry(:key, :value) in tags.entries) [key, value],
+  ],
+  '',
+  createdAt: createdAt,
+);
 
 void main() {
   group('VideosRepository.loadAuthorCatalog', () {
@@ -71,8 +86,10 @@ void main() {
       nostrClient: _MockNostrClient(),
       funnelcakeApiClient: withApi ? funnelcake : null,
       localStorage: storage,
-      blockFilter: blockFilter,
-      contentFilter: contentFilter,
+      visibilityPolicy: testVisibilityPolicy(
+        blocks: blockFilter,
+        hides: contentFilter,
+      ),
     );
 
     void stubStored(List<Event> events) => when(
@@ -202,6 +219,27 @@ void main() {
 
       expect(steps.single.map((video) => video.id), ['id-0']);
     });
+
+    test(
+      'keeps replies that stay in their thread, as the profile does',
+      () async {
+        stubStored([
+          _event('stored', createdAt: _newest - 50, tags: _threadOnlyTags),
+        ]);
+        stubApi(
+          (_) => VideosByAuthorResponse(
+            videos: [_stats(0, rawTags: _threadOnlyTags)],
+          ),
+        );
+
+        final steps = await repository().loadAuthorCatalog(_author).toList();
+
+        expect(steps.map((step) => step.map((video) => video.title)), [
+          ['Stored'],
+          ['Video 0', 'Stored'],
+        ]);
+      },
+    );
 
     test('drops the stored copy of a video whose API copy the content filter '
         'hides', () async {

@@ -7,10 +7,9 @@ import 'package:openvine/services/effective_content_labels.dart';
 
 /// Decides whether the viewer's source preferences hide a video.
 ///
-/// Lives outside `VideoEventService` so the feed policy and the repository
-/// content filter share one definition. They previously each spelled the
-/// hosting rule out separately, which is how they came to disagree with the
-/// "Not Divine" badge about the same video.
+/// `createVideoVisibilityPolicy` asks it for every feed, and
+/// `videoVisibilityProvider` to explain a hidden video, so the two cannot
+/// disagree about the same video.
 class VideoSourceVisibilityPolicy {
   const VideoSourceVisibilityPolicy._();
 

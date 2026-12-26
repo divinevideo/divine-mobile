@@ -26,6 +26,7 @@ import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
@@ -39,11 +40,13 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sound_service/sound_service.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/synced_viewer.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
+import '../helpers/test_video_visibility_policy.dart';
 
 class _MockAudioPlaybackService extends Mock implements AudioPlaybackService {}
 
@@ -66,9 +69,6 @@ class _NoopVideoEventService extends Fake implements VideoEventService {
 
   @override
   VideoEvent? getVideoById(String videoId) => null;
-
-  @override
-  bool shouldHideVideo(VideoEvent video) => false;
 
   @override
   bool isVideoEventKnownDeleted(VideoEvent video) => false;
@@ -176,13 +176,17 @@ Widget createTestWidget({
   String? viewerPubkey,
   TextScaler textScaler = TextScaler.noScaling,
   VideoEventService? videoEventService,
+  VideoVisibilityPolicy? visibilityPolicy,
 }) {
   final mockAuth = createMockAuthService();
   when(() => mockAuth.currentPublicKeyHex).thenReturn(viewerPubkey);
   return ProviderScope(
     overrides: [
       authServiceProvider.overrideWithValue(mockAuth),
-      ..._screenTestOverrides(videoEventService: videoEventService),
+      ..._screenTestOverrides(
+        videoEventService: videoEventService,
+        visibilityPolicy: visibilityPolicy,
+      ),
       ...?overrides,
     ],
     child: MaterialApp(
@@ -215,22 +219,35 @@ Finder _roundedPanelAround(Finder child) => find.ancestor(
   ),
 );
 
+/// The repository the grid asks which videos to show.
+Override _videosRepositoryOverride(
+  VideoEventService videoEventService, {
+  VideoVisibilityPolicy? visibilityPolicy,
+}) => videosRepositoryProvider.overrideWithValue(
+  VideosRepository(
+    nostrClient: _MockNostrClient(),
+    visibilityPolicy: visibilityPolicy ?? testVideoVisibilityPolicy(),
+    deletedFilter: videoEventService.isVideoEventKnownDeleted,
+  ),
+);
+
 /// Reuse terms read from the sound itself, no vanished accounts, and no
 /// subscribed-list cache: the credit bylines would otherwise open the local
 /// database, and the video grid the relay client.
 List<Override> _screenTestOverrides({
   VideoEventService? videoEventService,
+  VideoVisibilityPolicy? visibilityPolicy,
   bool Function(AudioEvent sound)? grants,
 }) {
   final grantsReuse = grants ?? (sound) => sound.allowsReuse;
+  final videoEvents = videoEventService ?? _NoopVideoEventService();
   return [
     vanishedProfilePubkeysProvider.overrideWith(
       (ref) => Stream.value(const <String>{}),
     ),
     subscribedListVideoCacheProvider.overrideWithValue(null),
-    videoEventServiceProvider.overrideWithValue(
-      videoEventService ?? _NoopVideoEventService(),
-    ),
+    videoEventServiceProvider.overrideWithValue(videoEvents),
+    _videosRepositoryOverride(videoEvents, visibilityPolicy: visibilityPolicy),
     audioReuseConsentProvider.overrideWith(
       (ref, sound) async => grantsReuse(sound),
     ),
@@ -2218,9 +2235,6 @@ void main() {
             ).thenReturn(video);
           }
           when(
-            () => mockVideoEventService.shouldHideVideo(any()),
-          ).thenReturn(false);
-          when(
             () => mockVideoEventService.isVideoEventKnownDeleted(any()),
           ).thenReturn(false);
           when(
@@ -2241,13 +2255,13 @@ void main() {
             createTestWidget(
               child: SoundDetailScreen(sound: testSound),
               videoEventService: mockVideoEventService,
+              visibilityPolicy: testVideoVisibilityPolicy(
+                contentFilterService: filters,
+                moderationLabelService: labelService,
+              ),
               overrides: [
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 contentFilterServiceProvider.overrideWithValue(filters),
-                if (labelService != null)
-                  moderationLabelServiceProvider.overrideWithValue(
-                    labelService,
-                  ),
                 nostrServiceProvider.overrideWithValue(mockNostrClient),
                 soundUsageCountProvider(
                   testSound.id,
@@ -2369,6 +2383,115 @@ void main() {
             TargetPlatform.macOS,
           }),
         );
+      });
+
+      group('with a video that feeds leave out', () {
+        final testSound = createTestAudioEvent(id: 'sound1');
+        final video = createTestVideoEvent(
+          id: 'video1',
+          title: 'Used the sound',
+        );
+
+        setUp(() {
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockVideoEventService.deletionTombstonesChanged,
+          ).thenAnswer((_) => const Stream.empty());
+        });
+
+        Future<void> openSoundOf(
+          WidgetTester tester,
+          VideoEvent video, {
+          VideoVisibilityPolicy? visibilityPolicy,
+        }) async {
+          when(
+            () => mockVideoEventService.getVideoById(video.id),
+          ).thenReturn(video);
+          SharedPreferences.setMockInitialValues({});
+          final sharedPreferences = await SharedPreferences.getInstance();
+          await tester.pumpWidget(
+            createTestWidget(
+              child: SoundDetailScreen(sound: testSound),
+              videoEventService: mockVideoEventService,
+              visibilityPolicy: visibilityPolicy,
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                nostrServiceProvider.overrideWithValue(mockNostrClient),
+                soundUsageCountProvider(
+                  testSound.id,
+                ).overrideWith((ref) async => 1),
+                videosUsingSoundProvider(
+                  testSound.id,
+                ).overrideWith((ref) async => [video.id]),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('leaves it out too once it has expired', (tester) async {
+          await openSoundOf(tester, video.copyWith(expirationTimestamp: 1));
+
+          expect(find.text('Used the sound'), findsNothing);
+        });
+
+        testWidgets('leaves it out too once this device found it gone', (
+          tester,
+        ) async {
+          await openSoundOf(
+            tester,
+            video,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isUnavailable: (id) => id == video.id,
+            ),
+          );
+
+          expect(find.text('Used the sound'), findsNothing);
+        });
+
+        testWidgets('shows a reply its author kept in the comment thread', (
+          tester,
+        ) async {
+          final reply = video.copyWith(
+            eventKind: NIP71VideoKinds.addressableShortVideo,
+            rawTags: {'E': 'commented_video', 'e': 'commented_video'},
+          );
+
+          await openSoundOf(tester, reply);
+
+          expect(find.text('Used the sound'), findsOneWidget);
+        });
+
+        testWidgets('shows a portrait video under square-only feeds', (
+          tester,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final shape = FeedAspectRatioPreferenceService(
+            await SharedPreferences.getInstance(),
+          );
+          addTearDown(shape.dispose);
+          await shape.setPreference(FeedAspectRatioPreference.squareOnly);
+          final portrait = video.copyWith(dimensions: '720x1280');
+          expect(shape.shouldHideVideo(portrait), isTrue);
+
+          await openSoundOf(
+            tester,
+            portrait,
+            visibilityPolicy: testVideoVisibilityPolicy(
+              feedAspectRatioPreferenceService: shape,
+            ),
+          );
+
+          expect(find.text('Used the sound'), findsOneWidget);
+        });
       });
 
       testWidgets('labels no grid of videos using the sound', (tester) async {
@@ -2505,8 +2628,6 @@ void main() {
           when(() => mockVideoEventService.getVideoById(video.id))
               .thenReturn(video);
         }
-        when(() => mockVideoEventService.shouldHideVideo(any()))
-            .thenReturn(false);
         when(() => mockVideoEventService.isVideoEventKnownDeleted(any()))
             .thenReturn(false);
         when(() => mockVideoEventService.removedVideoIds)
@@ -3073,8 +3194,6 @@ void main() {
 
             when(() => mockVideoEventService.getVideoById(video.id))
                 .thenReturn(video);
-            when(() => mockVideoEventService.shouldHideVideo(any()))
-                .thenReturn(false);
             when(() => mockVideoEventService.isVideoEventKnownDeleted(any()))
                 .thenReturn(false);
             when(() => mockVideoEventService.removedVideoIds)
@@ -3256,6 +3375,7 @@ void main() {
                 videoEventServiceProvider.overrideWithValue(
                   mockVideoEventService,
                 ),
+                _videosRepositoryOverride(mockVideoEventService),
                 authServiceProvider.overrideWithValue(mockAuth),
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 audioReuseTermsProvider.overrideWith((ref, _) async => false),
@@ -3309,9 +3429,6 @@ void main() {
           when(
             () => mockVideoEventService.getVideoById(video.id),
           ).thenReturn(video);
-          when(() => mockVideoEventService.shouldHideVideo(any())).thenReturn(
-            false,
-          );
           when(
             () => mockVideoEventService.isVideoEventKnownDeleted(any()),
           ).thenReturn(false);
@@ -3519,9 +3636,6 @@ void main() {
           () => mockVideoEventService.getVideoById(video.id),
         ).thenReturn(video);
         when(
-          () => mockVideoEventService.shouldHideVideo(any()),
-        ).thenAnswer((_) => setting.showVerifiedOnly);
-        when(
           () => mockVideoEventService.isVideoEventKnownDeleted(any()),
         ).thenReturn(false);
         when(
@@ -3535,6 +3649,9 @@ void main() {
           createTestWidget(
             child: SoundDetailScreen(sound: testSound),
             videoEventService: mockVideoEventService,
+            visibilityPolicy: testVideoVisibilityPolicy(
+              provenanceFilterService: setting,
+            ),
             overrides: [
               sharedPreferencesProvider.overrideWithValue(sharedPreferences),
               videoProvenanceFilterServiceProvider.overrideWithValue(setting),
@@ -3576,9 +3693,6 @@ void main() {
         when(
           () => mockVideoEventService.getVideoById(video.id),
         ).thenReturn(video);
-        when(() => mockVideoEventService.shouldHideVideo(any())).thenReturn(
-          false,
-        );
         when(
           () => mockVideoEventService.removedVideoIds,
         ).thenAnswer((_) => removedIds.stream);

@@ -9,6 +9,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockApiClient extends Mock implements FunnelcakeApiClient {}
@@ -130,8 +132,10 @@ void main() {
         nostrClient: nostr,
         funnelcakeApiClient: api,
         localStorage: local,
-        contentFilter: (video) =>
-            video.proofSummary?.verdict == ProofVerdict.rejected,
+        visibilityPolicy: testVisibilityPolicy(
+          hides: (video) =>
+              video.proofSummary?.verdict == ProofVerdict.rejected,
+        ),
       );
       final emissions = <List<VideoEvent>>[];
       repository.searchVideos(query: 'test-loop').listen(emissions.add);
