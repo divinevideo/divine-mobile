@@ -47,8 +47,7 @@ Future<bool> _maybePopRoute(GoRouter router) async {
   final infoBeforePop = router.routeInformationProvider.value;
 
   final bool handled;
-  if (configBeforePop.matches.isEmpty ||
-      !_allActiveShellNavigatorsMounted(configBeforePop)) {
+  if (!allActiveShellNavigatorsMounted(configBeforePop)) {
     handled = await rootNavigator.maybePop();
   } else {
     handled = await delegate.popRoute();
@@ -65,12 +64,15 @@ Future<bool> _maybePopRoute(GoRouter router) async {
 }
 
 /// Whether every visible [ShellRouteMatch] along the active match chain has a
-/// mounted [NavigatorState].
+/// mounted [NavigatorState]. `false` when there are no matches.
 ///
 /// `GoRouterDelegate._findCurrentNavigators` force-unwraps
 /// `walker.navigatorKey.currentState!`; checking first avoids a null-check
-/// crash if a back press lands while a shell branch is unmounted.
-bool _allActiveShellNavigatorsMounted(RouteMatchList configuration) {
+/// crash if a back press lands while a shell branch is unmounted. That includes
+/// the gap after an accepted navigation to a shell, before its first frame, when
+/// the outgoing screen still takes taps (#12558).
+bool allActiveShellNavigatorsMounted(RouteMatchList configuration) {
+  if (configuration.matches.isEmpty) return false;
   RouteMatchBase walker = configuration.matches.last;
   while (walker is ShellRouteMatch) {
     final state = walker.navigatorKey.currentState;
