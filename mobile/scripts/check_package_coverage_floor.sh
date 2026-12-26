@@ -250,7 +250,7 @@ if [ -n "$lowered" ]; then
   printf '%s\n' "$lowered" | sed 's/^/  /'
   echo "  -> Floors are a monotonic ratchet — they may only rise. Restore each"
   echo "     floor to at least its origin/main value in the workflow and baseline."
-  echo "     (If origin/main legitimately lowered a floor, bring the branch up to"
+  echo "     (If origin/main raised a floor since you branched, bring the branch up to"
   echo "     date rather than re-running UPDATE_BASELINE on a stale checkout.)"
   exit 1
 fi

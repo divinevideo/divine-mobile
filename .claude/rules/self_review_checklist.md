@@ -332,7 +332,8 @@ Then:
 - [ ] **Rebased onto fresh `origin/main`** before publishing or final
   handoff, and whenever GitHub reports merge conflicts
   (`git fetch origin && git rebase origin/main`), then pushed with
-  `--force-with-lease` — only if every commit on the branch is yours. With
+  `--force-with-lease=<branch>:<remote SHA noted before the rebase>` — only if
+  every commit on the branch is yours. With
   commits you did not write on it, merge `origin/main` in to resolve conflicts
   or a stale base, and push without force. During PR review, if GitHub reports
   no merge conflicts and the push only addresses review feedback, push normally

@@ -189,10 +189,18 @@ branch onto it:
 
 ```bash
 git fetch origin
+git rev-parse origin/<branch>   # published branch: note this SHA
+git merge-base --is-ancestor origin/<branch> HEAD   # must succeed
 git rebase origin/main
 # resolve any conflicts, re-run tests, then:
-git push --force-with-lease
+git push --force-with-lease=<branch>:<noted-sha>
 ```
+
+Name the SHA in the lease. A bare `--force-with-lease` trusts the
+remote-tracking ref, which a fetch in any other worktree moves, so it can
+overwrite a commit that a reviewer pushed while you were rebasing. If the
+lease fails, look at what was pushed: the branch now carries someone else's
+commits. A branch that was never published needs only a normal push.
 
 Rebasing before those boundary moments surfaces conflicts and broken
 assumptions while you still have full context — instead of after CI fails
@@ -234,9 +242,9 @@ reaches `main`. Shorebird patch lines take neither a rebase nor a merge from
   exception below) without first bringing it up to date as described above:
   rebased if every commit is yours, otherwise with `main` merged in when
   there are conflicts or a stale base.
-- `git push --force` without `--lease`. `--force-with-lease` is
-  mandatory on rebased feature branches so a concurrent push from a
-  different machine isn't silently overwritten.
+- `git push --force`, and `--force-with-lease` without the SHA you noted
+  before the rebase. The named lease is mandatory on rebased published
+  branches so a concurrent push isn't silently overwritten.
 - Rebasing or force-pushing a branch that carries commits you did not write.
 - Merging `main` into a branch whose commits are all yours instead of
   rebasing — produces noisy "Merge branch 'main' into..." commits and a
@@ -272,7 +280,7 @@ story is one click; CI runs against the right base.
 git checkout -b feature-a-and-b origin/main
 # ... commit Feature A ...
 # ... commit Feature B ...
-git push --force-with-lease
+git push -u origin feature-a-and-b
 gh pr create --base main
 ```
 
