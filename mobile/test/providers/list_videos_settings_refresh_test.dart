@@ -445,8 +445,8 @@ void main() {
       expect(subscription.read().value, isEmpty);
     });
 
-    test('a public list does not pass an edit by the "could not check" the '
-        'pool took over from the revision before', () async {
+    test('a public list hides an edit that Funnelcake has not checked, though '
+        'it could not check the revision before', () async {
       Event revision(int createdAt, String title) => Event(
         _author,
         NIP71VideoKinds.addressableShortVideo,
@@ -517,7 +517,9 @@ void main() {
       addTearDown(private.close);
       await pumpEventQueue();
 
-      expect(private.read().value?.map((video) => video.id), [vine.id]);
+      final shown = private.read().value;
+      expect(shown?.map((video) => video.id), [vine.id]);
+      expect(shown?.single.countsAsArchiveVine, isTrue);
     });
 
     group('while the reposter of a newer revision is blocked', () {
@@ -1962,8 +1964,8 @@ void main() {
 
       group('named by its id, while the pool has a relay copy of a later '
           'edit,', () {
-        // Funnelcake marks the exact event it archived, so no copy of an edit
-        // carries the mark.
+        // Funnelcake marks the exact event it archived, so neither the relays
+        // nor Funnelcake return an edit with the mark.
         Event edit({String file = 'classic'}) => Event(
           _author,
           vine.kind,
@@ -2065,6 +2067,40 @@ void main() {
         }
       });
 
+      test('named by its address stays on the page of a public list read again '
+          'when Funnelcake answers with an edit of the same file', () async {
+        final edit = Event(
+          _author,
+          vine.kind,
+          [
+            ...vine.tags,
+            ['title', 'Edited'],
+          ],
+          '',
+          createdAt: vine.createdAt + 1,
+        );
+        var found = answer(vine);
+        when(
+          () => funnelcake.getVideosByCoordinates(any()),
+        ).thenAnswer((_) async => [found]);
+        storeList(ownList.copyWith(videoEventIds: [coordinate]));
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
+        expect((await open())?.map((video) => video.id), [vine.id]);
+
+        found = answer(edit, archived: false);
+        // Signing in does this, and empties the pool.
+        container.invalidate(videoEventServiceProvider);
+        await pumpEventQueue();
+        container.invalidate(curated);
+        await pumpEventQueue();
+
+        final shown = container.read(curated).value;
+        expect(shown?.map((video) => video.id), [vine.id]);
+        expect(shown?.single.isClassicVine, isTrue);
+      });
+
       test('is not shown on the page of a public list read after it expired, '
           'though Funnelcake leaves the expiry out', () async {
         storeList(ownList);
@@ -2124,6 +2160,56 @@ void main() {
           expect(shown.last, [vine.id]);
         });
       }
+
+      test('is not read again when its list is renamed', () async {
+        storeList(ownList);
+        final emissions = <AsyncValue<List<VideoEvent>>>[];
+        final recording = container.listen(
+          curated,
+          (_, next) => emissions.add(next),
+        );
+        addTearDown(recording.close);
+        await pumpEventQueue();
+        expect(recording.read().value, hasLength(1));
+        emissions.clear();
+
+        final renamed = ownList.copyWith(name: 'Older Vines');
+        storeList(renamed);
+        (container.read(curatedListsStateProvider.notifier) as _StoredLists)
+            .saved([renamed]);
+        await pumpEventQueue();
+
+        expect(emissions, isEmpty);
+      });
+
+      test('leaves some of its videos unsettled again while they are read '
+          'once more because the list is saved public', () async {
+        storeList(privateList);
+        final ids = [vine.id];
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, ids),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        bool isSettled() =>
+            container.read(videoEventsByIdsSettledProvider(ids));
+        await pumpEventQueue();
+        expect(isSettled(), isTrue);
+
+        final answered = Completer<List<VideoStats>>();
+        when(
+          () => funnelcake.getVideosByIds(ids),
+        ).thenAnswer((_) => answered.future);
+        storeList(ownList);
+        (container.read(curatedListsStateProvider.notifier) as _StoredLists)
+            .saved([ownList]);
+        await pumpEventQueue();
+        expect(isSettled(), isFalse);
+
+        answered.complete([answer(vine)]);
+        await pumpEventQueue();
+        expect(isSettled(), isTrue);
+      });
 
       test('loaded with its label is not read again on the page of a public '
           'list', () async {

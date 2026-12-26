@@ -117,9 +117,12 @@ class _LiveDeps {
           .read(contentBlocklistRepositoryProvider)
           .shouldFilterFromFeeds(pubkey);
 
-  void settleVideoEventsByIds(List<String> videoIds) {
+  /// See [VideoEventsByIdsSettled].
+  void markVideoEventsByIds(List<String> videoIds, {required bool settled}) {
     if (_torndown) return;
-    _ref.read(videoEventsByIdsSettledProvider(videoIds).notifier).settle();
+    _ref
+        .read(videoEventsByIdsSettledProvider(videoIds).notifier)
+        .mark(settled: settled);
   }
 }
 
@@ -194,9 +197,8 @@ VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
 /// rejection wins over an acceptance, whichever copy was met first.
 ///
 /// So an undated rejection wins over every acceptance and an undated
-/// acceptance over no rejection. Of two equal verdicts the one that would
-/// still win is kept, so the answer does not depend on which copies were met
-/// first.
+/// acceptance over no rejection. Of two equal verdicts the harder one to
+/// overturn is kept, so the order the copies were met in does not matter.
 ProofVerificationSummary? _laterProof(
   ProofVerificationSummary? own,
   ProofVerificationSummary? other,
@@ -522,13 +524,16 @@ Stream<List<VideoEvent>> _videoEventsByIds(
   required String logName,
   bool relayOnly = false,
 }) async* {
+  // Saving a stored list public or private starts its read over too, which
+  // the flag does not see by itself.
+  live.markVideoEventsByIds(videoIds, settled: false);
   yield* _listVideos(
     videoRefs: videoIds,
     live: live,
     logName: logName,
     relayOnly: relayOnly,
   );
-  live.settleVideoEventsByIds(videoIds);
+  live.markVideoEventsByIds(videoIds, settled: true);
 }
 
 /// The videos of some items of the stored list [listId], as [_listVideos]
@@ -570,7 +575,7 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
     return false;
   }
 
-  void settle() => state = true;
+  void mark({required bool settled}) => state = settled;
 }
 
 /// The videos [videoRefs] names (64-hex event ids and `kind:pubkey:d-tag`
@@ -817,7 +822,10 @@ Stream<List<VideoEvent>> _listVideos({
     // The tile is judged again with the newer revision known, as any older
     // revision is, so an edit that keeps the file and lacks only the archive
     // mark does not take it off.
-    if (!isNewerVideoRevision(video, shown) || stillVisible(shown) != null) {
+    if (!isNewerVideoRevision(video, shown)) return false;
+    if (stillVisible(shown) != null) {
+      // Funnelcake just answered for this video, so the read has found it.
+      unconfirmed.remove(shown.feedDedupKey);
       return false;
     }
     tiles.remove(video.feedDedupKey);
@@ -866,8 +874,8 @@ Stream<List<VideoEvent>> _listVideos({
     if (pooled != null && live.isAuthorBlocked(pooled.pubkey)) continue;
     refsToRead.add(ref);
     if (pooled != null && address != null) {
-      // Where only a blocked reposter hides it, an older revision shows until
-      // the read finds the newer one without them.
+      // Where only a blocked reposter hides it, or only the archive mark it
+      // lacks while it keeps the file, an older revision shows meanwhile.
       final older = live
           .revisionsOf(pooled)
           .where((older) => isNewerVideoRevision(pooled!, older))

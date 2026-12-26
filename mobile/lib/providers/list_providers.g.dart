@@ -907,7 +907,7 @@ final class VideoEventsByIdsSettledProvider
 }
 
 String _$videoEventsByIdsSettledHash() =>
-    r'ac0b36d0980329e83c9bf2026acf8649077c57b1';
+    r'aa82525dcf6639d143e7d6c4ee2296843c11e88f';
 
 /// Whether [videoEventsByIds] has finished reading these ids, so a video it
 /// has not shown is not coming. The stream itself cannot tell: a read that
