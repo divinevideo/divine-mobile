@@ -37,6 +37,9 @@ class ProofVerdictsUnavailable implements Exception {
 ///
 /// A request that fails is not an answer: its videos stay waiting and are
 /// asked about again after [retryDelay], doubling up to [maxRetryDelay].
+/// Missing or undecided (`present` / `unknown`) answers expire after
+/// [undecidedTtl] so a later resend or resubscribe can check again once the
+/// backend finishes judging the video.
 class ProofVerdictGate {
   /// Creates a gate that asks [lookUpVerdicts] about videos while
   /// [verifiedOnly] is on, gathering the ones that arrive within [batchWindow]
@@ -46,14 +49,21 @@ class ProofVerdictGate {
     required bool Function() verifiedOnly,
     this.batchWindow = const Duration(milliseconds: 300),
     this.retryDelay = const Duration(seconds: 15),
+    this.undecidedTtl = const Duration(minutes: 2),
+    DateTime Function()? now,
   }) : _lookUpVerdicts = lookUpVerdicts,
-       _verifiedOnly = verifiedOnly;
+       _verifiedOnly = verifiedOnly,
+       _now = now ?? DateTime.now;
 
   /// How long the gate gathers videos before it asks about them.
   final Duration batchWindow;
 
   /// How long the gate waits before asking again after a failed request.
   final Duration retryDelay;
+
+  /// How long a missing or undecided answer is remembered before a later
+  /// arrival asks the backend again.
+  final Duration undecidedTtl;
 
   /// The longest wait between retries.
   static const Duration maxRetryDelay = Duration(minutes: 5);
@@ -69,11 +79,13 @@ class ProofVerdictGate {
 
   final ProofVerdictLookup _lookUpVerdicts;
   final bool Function() _verifiedOnly;
+  final DateTime Function() _now;
   // Map literals keep insertion order, so the first id is the oldest.
   final _waiting = <String, List<_HeldVideo>>{};
   final _asking = <String, List<_HeldVideo>>{};
-  // A null value: the backend has no verdict for that video.
-  final _verdicts = <String, ProofVerificationSummary?>{};
+  // A null verdict means the backend had no answer yet; undecided entries
+  // carry an expiry so a later resend can ask again.
+  final _verdicts = <String, _RememberedVerdict>{};
   Timer? _timer;
   var _failures = 0;
   var _disposed = false;
@@ -88,13 +100,13 @@ class ProofVerdictGate {
       video.id.isNotEmpty &&
       video.proofSummary == null &&
       !video.countsAsArchiveVine &&
-      !_verdicts.containsKey(video.id);
+      _remembered(video.id) == null;
 
   /// [video] with the verdict the backend gave an earlier copy of it, if any.
   /// Asks about nothing.
   VideoEvent withKnownVerdict(VideoEvent video) {
     if (video.proofSummary != null) return video;
-    final verdict = _verdicts[video.id];
+    final verdict = _remembered(video.id)?.verdict;
     return verdict == null ? video : video.copyWith(proofSummary: verdict);
   }
 
@@ -187,14 +199,35 @@ class ProofVerdictGate {
     _schedule(batchWindow);
   }
 
+  _RememberedVerdict? _remembered(String id) {
+    final entry = _verdicts[id];
+    if (entry == null) return null;
+    final expiresAt = entry.expiresAt;
+    if (expiresAt != null && !_now().isBefore(expiresAt)) {
+      _verdicts.remove(id);
+      return null;
+    }
+    return entry;
+  }
+
   void _remember(String id, ProofVerificationSummary? verdict) {
+    final isFinal =
+        verdict != null && verdict.verdict != ProofVerdict.undecided;
     _verdicts
       ..remove(id)
-      ..[id] = verdict;
+      ..[id] = (
+        verdict: verdict,
+        expiresAt: isFinal ? null : _now().add(undecidedTtl),
+      );
     if (_verdicts.length > maxRememberedIds) {
       _verdicts.remove(_verdicts.keys.first);
     }
   }
 }
+
+typedef _RememberedVerdict = ({
+  ProofVerificationSummary? verdict,
+  DateTime? expiresAt,
+});
 
 typedef _HeldVideo = (VideoEvent video, void Function(VideoEvent) onAnswered);

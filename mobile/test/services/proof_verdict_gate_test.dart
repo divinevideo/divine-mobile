@@ -154,6 +154,101 @@ void main() {
         });
       });
 
+      test('asks again after undecidedTtl for an unanswered video', () {
+        fakeAsync((async) {
+          var currentTime = DateTime.utc(2026);
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            now: () => currentTime,
+            lookUpVerdicts: (ids) async {
+              requests.add(ids);
+              return {for (final id in ids) id: ?answers[id]};
+            },
+          );
+          final video = _video(1);
+          final released = <VideoEvent>[];
+
+          gate.hold(video, released.add);
+          async.elapse(gate.batchWindow);
+          expect(released.single.proofSummary, isNull);
+          expect(gate.awaitsVerdict(video), isFalse);
+
+          currentTime = currentTime.add(gate.undecidedTtl);
+          expect(gate.awaitsVerdict(video), isTrue);
+
+          answers[video.id] = _verified;
+          expect(gate.hold(video, released.add), isTrue);
+          async.elapse(gate.batchWindow);
+
+          expect(released.last.proofSummary, equals(_verified));
+          currentTime = currentTime.add(const Duration(hours: 1));
+          expect(gate.awaitsVerdict(video), isFalse);
+          expect(gate.withKnownVerdict(video).proofSummary, equals(_verified));
+        });
+      });
+
+      test('asks again after undecidedTtl for a present verdict', () {
+        fakeAsync((async) {
+          var currentTime = DateTime.utc(2026);
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            now: () => currentTime,
+            lookUpVerdicts: (ids) async {
+              requests.add(ids);
+              return {for (final id in ids) id: ?answers[id]};
+            },
+          );
+          final video = _video(1);
+          const present = ProofVerificationSummary(
+            status: 'present',
+            version: 1,
+          );
+          answers[video.id] = present;
+          final released = <VideoEvent>[];
+
+          gate.hold(video, released.add);
+          async.elapse(gate.batchWindow);
+          expect(released.single.proofSummary, equals(present));
+          expect(gate.awaitsVerdict(video), isFalse);
+
+          currentTime = currentTime.add(gate.undecidedTtl);
+          expect(gate.awaitsVerdict(video), isTrue);
+          expect(gate.withKnownVerdict(video).proofSummary, isNull);
+
+          answers[video.id] = _verified;
+          expect(gate.hold(video, released.add), isTrue);
+          async.elapse(gate.batchWindow);
+          expect(released.last.proofSummary, equals(_verified));
+        });
+      });
+
+      test('keeps rejected verdicts past undecidedTtl', () {
+        fakeAsync((async) {
+          var currentTime = DateTime.utc(2026);
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            now: () => currentTime,
+            lookUpVerdicts: (ids) async {
+              requests.add(ids);
+              return {for (final id in ids) id: ?answers[id]};
+            },
+          );
+          final video = _video(1);
+          const rejected = ProofVerificationSummary(
+            status: 'invalid',
+            version: 1,
+          );
+          answers[video.id] = rejected;
+
+          gate.hold(video, (_) {});
+          async.elapse(gate.batchWindow);
+
+          currentTime = currentTime.add(const Duration(hours: 1));
+          expect(gate.awaitsVerdict(video), isFalse);
+          expect(gate.withKnownVerdict(video).proofSummary, equals(rejected));
+        });
+      });
+
       test('hands the other videos back when one holder fails', () {
         fakeAsync((async) {
           final released = <VideoEvent>[];
