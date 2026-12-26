@@ -2165,6 +2165,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
         try {
           final videoEvent = VideoEvent.fromNostrEvent(event);
+          // A deleted revision must not replace the older one still standing.
+          if (isVideoEventKnownDeleted(videoEvent)) return;
           final visible = _visible(videoEvent, subscriptionType);
 
           // Debug: Special logging for Classic Vines content

@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' hide NIP71VideoKinds;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -373,6 +374,51 @@ void main() {
 
         expect(service.getVideos(feed), isEmpty);
       });
+    });
+
+    group('keeps the older revision when the newer one was deleted', () {
+      const newerAt = 1790000001;
+
+      for (final (name, policy) in [
+        ('and is visible', const VideoVisibilityPolicy()),
+        (
+          'and is hidden',
+          VideoVisibilityPolicy(
+            resolveLabels: (video) =>
+                (hide: video.createdAt == newerAt, warnLabels: const []),
+          ),
+        ),
+      ]) {
+        test(name, () async {
+          final service = serviceWith(policy);
+          await service.subscribeToUserVideos(_author);
+          final older = _video();
+          final newer = _video(createdAt: newerAt);
+          await deliver(older);
+          await deliver(
+            Event(
+              _author,
+              EventKind.eventDeletion,
+              [
+                ['e', newer.id],
+              ],
+              '',
+              createdAt: newerAt + 1,
+            ),
+          );
+
+          await deliver(newer);
+
+          expect(
+            service.authorVideos(_author).map((video) => video.id),
+            equals([older.id]),
+          );
+          expect(
+            service.getVideos(SubscriptionType.profile).map((v) => v.id),
+            equals([older.id]),
+          );
+        });
+      }
     });
 
     group('missing from the feed', () {
