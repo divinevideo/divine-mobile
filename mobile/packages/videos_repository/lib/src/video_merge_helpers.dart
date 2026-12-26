@@ -135,7 +135,8 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
 ///
 /// Keep server-derived feed metadata when swapping in the signed revision.
 /// Proof and archive status describe the media, so carry them only when its
-/// digest (or its URL on legacy events without a digest) is unchanged.
+/// digest (or its URL on legacy events without a digest) is unchanged. The
+/// archive's "could not check" is carried within one event only.
 VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   final preserveTimestamp =
       existing.publishedAt == null && republished.publishedAt == null;
@@ -182,7 +183,9 @@ VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
     isVerifiedArchive: sameMedia
         ? republished.isVerifiedArchive || existing.isVerifiedArchive
         : null,
-    isArchiveVerificationUnknown: sameMedia
+    // "Could not check" counts with the event's own `platform` tag, which an
+    // edit can change, so it stays with the event it was said of.
+    isArchiveVerificationUnknown: republished.id == existing.id
         ? republished.isArchiveVerificationUnknown ||
               existing.isArchiveVerificationUnknown
         : null,

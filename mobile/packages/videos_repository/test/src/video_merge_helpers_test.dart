@@ -397,6 +397,28 @@ void main() {
       expect(merged.countsAsArchiveVine, isTrue);
     });
 
+    test('keeps "could not check" with the event it was said of', () {
+      final existing = video(
+        id: 'old',
+        createdAt: 1000,
+      ).copyWith(sha256: 'a' * 64, isArchiveVerificationUnknown: true);
+
+      expect(
+        mergeRepublishedVideo(
+          existing,
+          video(id: 'new', createdAt: 2000).copyWith(sha256: existing.sha256),
+        ).isArchiveVerificationUnknown,
+        isFalse,
+      );
+      expect(
+        mergeRepublishedVideo(
+          existing,
+          existing.copyWith(isArchiveVerificationUnknown: false),
+        ).isArchiveVerificationUnknown,
+        isTrue,
+      );
+    });
+
     test('does not carry archive verification to a different digest', () {
       final existing = video(id: 'old', createdAt: 1000).copyWith(
         sha256: 'a' * 64,

@@ -442,6 +442,47 @@ void main() {
       expect(subscription.read().value, isEmpty);
     });
 
+    test('a public list does not pass an edit by the "could not check" the '
+        'pool took over from the revision before', () async {
+      Event revision(int createdAt, String title) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'unchecked'],
+          ['url', 'https://media.divine.video/unchecked.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+          ['title', title],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final edit = revision(1787236270, 'Edited');
+      when(() => nostr.readEvents(any())).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      final service = container.read(videoEventServiceProvider)
+        ..addVideoEvent(
+          VideoEvent.fromNostrEvent(
+            revision(1787236269, 'Original'),
+          ).copyWith(isArchiveVerificationUnknown: true),
+        )
+        // As saving an edit of its title does.
+        ..updateVideoEvent(VideoEvent.fromNostrEvent(edit));
+      expect(service.getVideoEventById(edit.id), isNotNull);
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final subscription = container.listen(
+        videoEventsByIdsProvider([edit.id]),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value, isEmpty);
+    });
+
     test('a private list keeps a pooled Vine from after the Vine years that '
         'Funnelcake could not check', () async {
       final vine = Event(
