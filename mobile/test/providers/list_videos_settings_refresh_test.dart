@@ -58,7 +58,8 @@ class _StoredLists extends CuratedListsState {
   void saved(List<CuratedList> lists) => state = AsyncData(lists);
 }
 
-/// Adds warnings of a trusted labeler that name an event by its id.
+/// Adds warnings of a trusted labeler that name an event by its id, or a file by
+/// its hash.
 class _TrustedLabels extends ModerationLabelService {
   _TrustedLabels({
     required super.accountPreferences,
@@ -67,15 +68,21 @@ class _TrustedLabels extends ModerationLabelService {
     required super.sharedPreferences,
   }) : super(canQueryRelays: () => false);
 
-  final byEvent = <String, String>{};
+  final byTarget = <String, String>{};
 
   @override
-  List<ModerationLabel> getContentWarnings(String eventId) => [
-    if (byEvent[eventId] case final value?)
+  List<ModerationLabel> getContentWarnings(String eventId) => _naming(eventId);
+
+  @override
+  List<ModerationLabel> getContentWarningsByHash(String sha256) =>
+      _naming(sha256);
+
+  List<ModerationLabel> _naming(String target) => [
+    if (byTarget[target] case final value?)
       ModerationLabel(
         labelerPubkey: testPubkeyFromSeed(4),
         labelValue: value,
-        targetEventId: eventId,
+        targetEventId: target,
       ),
   ];
 }
@@ -2365,7 +2372,7 @@ void main() {
                 .setPreference(warning, ContentFilterPreference.warn);
             final edited = edit();
             container.read(moderationLabelServiceProvider);
-            trustedLabels.byEvent[edited.id] = warning.value;
+            trustedLabels.byTarget[edited.id] = warning.value;
 
             final shown = await openWith(edited);
 
@@ -2374,56 +2381,116 @@ void main() {
           },
         );
 
-        test("stays when a trusted labeler's warning on it names no category, "
-            'its creator names one the viewer allows and the edit has '
-            'none', () async {
-          await container
-              .read(contentFilterServiceProvider)
-              .setPreference(
-                ContentLabel.spoiler,
-                ContentFilterPreference.show,
+        for (final isOnFile in [false, true]) {
+          test("stays when a trusted labeler's warning on its "
+              "${isOnFile ? 'file' : 'id'} names no category, its creator "
+              'names one the viewer allows and the edit has none', () async {
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(
+                  ContentLabel.spoiler,
+                  ContentFilterPreference.show,
+                );
+            final digest = 'd' * 64;
+            final original = Event(
+              _author,
+              vine.kind,
+              [
+                ...vine.tags,
+                ['x', digest],
+                ['content-warning', ContentLabel.spoiler.value],
+              ],
+              '',
+              createdAt: vine.createdAt,
+            );
+            container.read(moderationLabelServiceProvider);
+            trustedLabels.byTarget[isOnFile ? digest : original.id] =
+                'flashing images';
+            storeList(ownList.copyWith(videoEventIds: [original.id]));
+            when(
+              () => funnelcake.getVideosByIds(any()),
+            ).thenAnswer((_) async => const []);
+            final service = container.read(videoEventServiceProvider)
+              ..addVideoEventForTesting(
+                VideoEvent.fromNostrEvent(original),
+                SubscriptionType.discovery,
               );
-          final original = Event(
+            expect(service.discoveryVideos.single.sha256, digest);
+            service.handleEventForTesting(
+              edit(file: 'other'),
+              SubscriptionType.profile,
+            );
+
+            expect((await open())?.map((video) => video.id), [original.id]);
+          });
+        }
+
+        test('stays on the page of a public list, when only camera-verified '
+            'videos show, after an edit that keeps its file and one with '
+            'another file that is verified', () async {
+          Event withFile(Event event, String digest) => Event(
             _author,
-            vine.kind,
+            event.kind,
             [
-              ...vine.tags,
-              ['content-warning', ContentLabel.spoiler.value],
+              ...event.tags,
+              ['x', digest * 64],
             ],
             '',
-            createdAt: vine.createdAt,
+            createdAt: event.createdAt,
           );
-          container.read(moderationLabelServiceProvider);
-          trustedLabels.byEvent[original.id] = 'flashing images';
-          storeList(ownList.copyWith(videoEventIds: [original.id]));
+          final original = withFile(vine, 'a');
+          final verified = edit(file: 'other', at: vine.createdAt + 2);
           when(
             () => funnelcake.getVideosByIds(any()),
           ).thenAnswer((_) async => const []);
           container.read(videoEventServiceProvider)
             ..addVideoEventForTesting(
-              VideoEvent.fromNostrEvent(original),
+              VideoEvent.fromNostrEvent(original).copyWith(
+                isVerifiedArchive: true,
+              ),
               SubscriptionType.discovery,
             )
-            ..handleEventForTesting(edit(), SubscriptionType.profile);
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(withFile(verified, 'b')).copyWith(
+                proofSummary: const ProofVerificationSummary(
+                  status: 'verified',
+                  version: 1,
+                ),
+              ),
+              SubscriptionType.profile,
+            );
 
-          expect((await open())?.map((video) => video.id), [original.id]);
+          final shown = await openWith(
+            withFile(edit(), 'a'),
+            list: ownList.copyWith(videoEventIds: [original.id]),
+          );
+
+          expect(shown?.map((video) => video.id), [original.id]);
         });
 
-        for (final (preference, isShown) in [
-          (ContentFilterPreference.warn, true),
-          (ContentFilterPreference.hide, false),
+        for (final (preference, isShown, isKnown) in [
+          (ContentFilterPreference.warn, true, true),
+          (ContentFilterPreference.warn, true, false),
+          (ContentFilterPreference.hide, false, true),
+          (ContentFilterPreference.hide, false, false),
         ]) {
           test(
             'leaves the edit ${isShown ? 'its warning' : 'hidden'} in a list '
             'that names it, when Funnelcake answers for it without the '
-            'warning',
+            'warning, ${isKnown ? 'after' : 'without'} opening another list',
             () async {
               const warning = ContentLabel.flashingLights;
               await container
                   .read(contentFilterServiceProvider)
                   .setPreference(warning, preference);
               final warned = edit(warning: warning.value);
-              await openWith(warned);
+              if (isKnown) {
+                await openWith(warned);
+              } else {
+                container
+                    .read(videoEventServiceProvider)
+                    .handleEventForTesting(warned, SubscriptionType.profile);
+              }
               when(
                 () => funnelcake.getVideosByIds([warned.id]),
               ).thenAnswer((_) async => [answer(warned)]);

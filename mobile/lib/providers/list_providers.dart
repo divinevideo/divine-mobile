@@ -856,16 +856,18 @@ Stream<List<VideoEvent>> _listVideos({
 
   // [shown] with the viewer's warnings for what the creator says of the video
   // in its newest edit, or null when the viewer hides that. The edit is judged
-  // on its own, with its own id and file: a trusted labeler can name either,
-  // and a warning that names no category counts as nudity only beside none that
-  // does.
+  // on its own, with its own id, file and time: a trusted labeler can name the
+  // id or the file, and a warning that names no category counts as nudity only
+  // beside none that does.
   VideoEvent? withEditWarnings(VideoEvent shown) {
     final edit = live.newestEditOf(shown, isDeleted: isDeleted);
     if (edit == null) return shown;
     final edited = visible(
       shown.copyWith(
         id: edit.id,
-        sha256: edit.sha256,
+        // Null would keep the file of [shown].
+        sha256: edit.sha256 ?? '',
+        eventCreatedAt: edit.nostrCreatedAt,
         contentWarningLabels: edit.contentWarningLabels,
         hashtags: edit.hashtags,
       ),
@@ -878,7 +880,10 @@ Stream<List<VideoEvent>> _listVideos({
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null || isDeleted(copy)) return null;
     live.remember(copy);
-    if (videoEventService.newerRevisionOf(copy) case final edit?) {
+    // Asked from just before [copy], so that the service's own copy of the same
+    // event counts too: it has the warnings that a Funnelcake copy lacks.
+    final justBefore = copy.copyWith(eventCreatedAt: copy.nostrCreatedAt - 1);
+    if (videoEventService.newerRevisionOf(justBefore) case final edit?) {
       live.rememberHiddenEdit(edit);
     }
     // An edit its creator deleted replaces nothing.
