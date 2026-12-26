@@ -15181,7 +15181,8 @@ class DmRepository {
   /// moderation notice that arrives while the menu is open is never put aside
   /// unseen (#12038).
   ///
-  /// Returns false for such an unread conversation, and when the session ended
+  /// Returns false for such an unread conversation, when a message that arrived
+  /// meanwhile keeps the conversation in view, and when the session ended
   /// first.
   Future<bool> setConversationDismissed(
     String conversationId, {
@@ -15255,7 +15256,7 @@ class DmRepository {
         ),
       );
       if (!lease.isCurrent) return false;
-      await lease.write(
+      final changed = await lease.write(
         () => _conversationsDao.applySyncedDismissal(
           conversationId,
           ownerPubkey: owner,
@@ -15265,6 +15266,8 @@ class DmRepository {
           ignoreOwnMessages: isNoticeThread,
         ),
       );
+      if (dismissed) _scheduleReadMarkerPublish();
+      return changed;
     } else {
       final changed = await lease.write(
         () => _conversationsDao.setDismissed(
@@ -15576,14 +15579,15 @@ class DmRepository {
         known = _syncState.readBoundaryMessageIds(owner, tuple);
       }
       final state = _accountStateRepository;
-      if (known == null && state != null && state.pubkey == owner) {
+      if (state != null && state.pubkey == owner) {
         final value = state.value(tuple);
         if (value is Map &&
             value['through'] == cursor &&
             value['known'] is List) {
           final ids = value['known'] as List;
           if (ids.every((id) => id is String)) {
-            known = ids.cast<String>().toSet();
+            // The two phones may have read different messages up to here.
+            known = {...?known, ...ids.cast<String>()};
           }
         }
       }

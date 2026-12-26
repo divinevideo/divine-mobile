@@ -119,7 +119,7 @@ class _OverlapDao extends ConversationsDao {
   final dismissalRelease = Completer<void>();
 
   @override
-  Future<void> applySyncedDismissal(
+  Future<bool> applySyncedDismissal(
     String id, {
     required String ownerPubkey,
     required bool dismissed,
@@ -132,7 +132,7 @@ class _OverlapDao extends ConversationsDao {
       dismissalEntered.complete();
       await dismissalRelease.future;
     }
-    await super.applySyncedDismissal(
+    return super.applySyncedDismissal(
       id,
       ownerPubkey: ownerPubkey,
       dismissed: dismissed,

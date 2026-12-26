@@ -32,6 +32,29 @@ class _LateArrivalDao extends ConversationsDao {
 
   Future<void> Function()? arrival;
 
+  /// Runs after the unread check, just before the dismissal is stored.
+  Future<void> Function()? lastMinuteArrival;
+
+  @override
+  Future<bool> applySyncedDismissal(
+    String id, {
+    required String ownerPubkey,
+    required bool dismissed,
+    int boundaryTimestamp = 0,
+    Set<String> knownMessageIds = const {},
+    bool ignoreOwnMessages = false,
+  }) async {
+    await lastMinuteArrival?.call();
+    return super.applySyncedDismissal(
+      id,
+      ownerPubkey: ownerPubkey,
+      dismissed: dismissed,
+      boundaryTimestamp: boundaryTimestamp,
+      knownMessageIds: knownMessageIds,
+      ignoreOwnMessages: ignoreOwnMessages,
+    );
+  }
+
   @override
   Future<({int timestamp, Set<String> knownMessageIds})?>
   captureDismissalBoundary(
@@ -339,6 +362,33 @@ void main() {
         },
       );
     }
+
+    test('a notice that lands after the unread check keeps the chat in view, '
+        'and the dismissal says it did not happen', () async {
+      await storeMessage(
+        _moderation,
+        id: 'first',
+        sender: _moderation,
+        at: 100,
+      );
+      await repository.markConversationAsRead(idFor(_moderation));
+      conversations.lastMinuteArrival = () => storeMessage(
+        _moderation,
+        id: 'late',
+        sender: _moderation,
+        at: 200,
+      );
+
+      final changed = await repository.setConversationDismissed(
+        idFor(_moderation),
+        dismissed: true,
+      );
+
+      expect(changed, isFalse);
+      final row = await rowOf(_moderation);
+      expect(row.isDismissed, isFalse);
+      expect(row.isRead, isFalse);
+    });
 
     test('a report that lands during the dismissal of a chat without messages '
         'does not cover an earlier notice', () async {
@@ -866,22 +916,25 @@ void main() {
           return content == null ? null : markerWith(content!);
         }
 
-        /// Dismisses the chat here, then checks it on a phone that has
-        /// [stored] and gets [arriving] and what this phone published in any
-        /// order.
+        /// Dismisses the chat here unless [dismisses] is false, then checks it
+        /// on a phone that has [stored], opened there if [isStoredRead], and
+        /// gets [arriving] and what this phone published in any order.
         Future<void> expectOnOtherPhone({
           required List<Event> arriving,
           required bool isInView,
           List<Event> stored = const [],
+          bool isStoredRead = false,
+          bool dismisses = true,
         }) async {
-          await dismiss();
+          if (dismisses) await dismiss();
           final dismissal = accountState.value(key);
-          expect(dismissal, isNotNull);
+          expect(dismissal, dismisses ? isNotNull : isNull);
           final marker = await publishReadMarker();
           final arrivals = {
             for (final event in arriving)
               'message at ${event.createdAt}': () => receive(event),
-            'dismissal': () => accountState.setValue(key, dismissal),
+            if (dismisses)
+              'dismissal': () => accountState.setValue(key, dismissal),
             if (marker != null) 'read marker': () => receive(marker),
           };
           for (final order in ordersOf(arrivals.keys.toList())) {
@@ -890,6 +943,9 @@ void main() {
             await repository.startListening();
             for (final event in stored) {
               await receive(event);
+            }
+            if (isStoredRead) {
+              await repository.markConversationAsRead(idFor(_moderation));
             }
             for (final arrival in order) {
               await arrivals[arrival]!();
@@ -917,6 +973,22 @@ void main() {
           );
         });
 
+        test('two notices from the same second are read and away on a phone '
+            'that had opened only the first', () async {
+          final second = message(_moderation, at: 100, id: '5');
+          await receive(notice.$2);
+          await receive(second);
+          await repository.markConversationAsRead(idFor(_moderation));
+          await send(report.$2);
+
+          await expectOnOtherPhone(
+            stored: [notice.$2],
+            isStoredRead: true,
+            arriving: [second, report.$2],
+            isInView: false,
+          );
+        });
+
         for (final (name, read) in [
           (
             'opening the chat',
@@ -927,18 +999,22 @@ void main() {
             (String id) => repository.markConversationsAsRead([id]),
           ),
         ]) {
-          test('a notice only the other phone has stays unread there after a '
-              'report and $name', () async {
-            await receive(notice.$2);
-            await send(report.$2);
-            await read(idFor(_moderation));
+          for (final dismisses in [true, false]) {
+            test('a notice only the other phone has stays unread there after a '
+                'report and $name'
+                '${dismisses ? '' : ', without a dismissal'}', () async {
+              await receive(notice.$2);
+              await send(report.$2);
+              await read(idFor(_moderation));
 
-            await expectOnOtherPhone(
-              stored: [notice.$2],
-              arriving: [unseen, report.$2],
-              isInView: true,
-            );
-          });
+              await expectOnOtherPhone(
+                stored: [notice.$2],
+                arriving: [unseen, report.$2],
+                isInView: true,
+                dismisses: dismisses,
+              );
+            });
+          }
 
           test("$name reads a friend's chat up to your own last "
               'message', () async {

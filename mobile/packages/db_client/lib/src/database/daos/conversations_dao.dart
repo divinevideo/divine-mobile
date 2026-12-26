@@ -675,7 +675,9 @@ END
   /// [ignoreOwnMessages] must match the [captureDismissalBoundary] call the
   /// boundary comes from: a listed message then counts as dismissed even when
   /// it is later than the boundary.
-  Future<void> applySyncedDismissal(
+  ///
+  /// Returns false when a message beyond the boundary kept [id] in view.
+  Future<bool> applySyncedDismissal(
     String id, {
     required String ownerPubkey,
     required bool dismissed,
@@ -689,7 +691,7 @@ END
             (t) => t.id.equals(id) & _visibleToOwner(t, ownerPubkey),
           ))
           .write(const ConversationsCompanion(isDismissed: Value(false)));
-      return;
+      return true;
     }
     final row = await getConversation(id, ownerPubkey: ownerPubkey);
     final candidates = await _messagesSince(
@@ -719,7 +721,7 @@ END
             (t) => t.id.equals(id) & _visibleToOwner(t, ownerPubkey),
           ))
           .write(const ConversationsCompanion(isDismissed: Value(false)));
-      return;
+      return false;
     }
     await into(attachedDatabase.conversationDismissals).insertOnConflictUpdate(
       ConversationDismissalsCompanion.insert(
@@ -739,6 +741,7 @@ END
             isRead: Value(true),
           ),
         );
+    return true;
   });
 
   Future<int> _clearDismissal(String id, String ownerPubkey) =>
