@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/connection_status_service.dart';
@@ -18,14 +20,16 @@ void main() {
   group(FeedRetryScheduler, () {
     late _FakeConnectionStatusService connectionService;
     late List<SubscriptionType> resubscribed;
+    late List<Set<String>?> resubscribedIds;
     late List<SubscriptionType> relayNotReady;
-    late Future<void> Function(SubscriptionType) resubscribe;
+    late Future<void> Function(SubscriptionType, Set<String>?) resubscribe;
 
     FeedRetryScheduler build() => FeedRetryScheduler(
       connectionService: connectionService,
-      resubscribe: (type) {
+      resubscribe: (type, requestIds) {
         resubscribed.add(type);
-        return resubscribe(type);
+        resubscribedIds.add(requestIds);
+        return resubscribe(type, requestIds);
       },
       onRelayNotReady: relayNotReady.add,
     );
@@ -33,50 +37,44 @@ void main() {
     setUp(() {
       connectionService = _FakeConnectionStatusService();
       resubscribed = [];
+      resubscribedIds = [];
       relayNotReady = [];
-      resubscribe = (_) async {};
+      resubscribe = (_, _) async {};
     });
 
     tearDown(() => connectionService.dispose());
 
     group('recordFeedLoadTimeout', () {
+      bool timeOut(FeedRetryScheduler scheduler, String requestId) =>
+          scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag, requestId);
+
       test('allows a retry until the budget is spent', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
 
         expect(
           [
-            for (var i = 0; i < 5; i++)
-              scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+            for (var i = 0; i < 5; i++) timeOut(scheduler, 'discovery'),
           ],
           [true, true, true, false, false],
         );
       });
 
-      test('counts each feed type on its own budget', () {
+      test('counts each request on its own budget', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
 
         for (var i = 0; i < 4; i++) {
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery);
+          timeOut(scheduler, 'cats');
         }
+        expect(timeOut(scheduler, 'dogs'), isTrue);
 
+        scheduler.clearTimeoutBudget('dogs');
         expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag),
-          isTrue,
-          reason: 'a hashtag feed is not charged for the discovery feed',
+          timeOut(scheduler, 'cats'),
+          isFalse,
+          reason: 'an answer to one hashtag says nothing about another',
         );
-      });
-
-      test('charges loads that wait for the same retry once', () {
-        final scheduler = build();
-        addTearDown(scheduler.dispose);
-        bool timeOut() =>
-            scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag);
-
-        expect([timeOut(), timeOut()], [true, true]);
-        scheduler.scheduleWhenOnline(SubscriptionType.hashtag);
-        expect([timeOut(), timeOut(), timeOut()], [true, true, true]);
       });
 
       test('a served feed starts over with a full budget', () {
@@ -84,40 +82,36 @@ void main() {
         addTearDown(scheduler.dispose);
 
         for (var i = 0; i < 4; i++) {
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery);
+          timeOut(scheduler, 'discovery');
         }
         expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+          timeOut(scheduler, 'discovery'),
           isFalse,
         );
 
-        scheduler.recordFeedServed(SubscriptionType.discovery);
+        scheduler.clearTimeoutBudget('discovery');
 
         expect(
           [
-            for (var i = 0; i < 4; i++)
-              scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+            for (var i = 0; i < 4; i++) timeOut(scheduler, 'discovery'),
           ],
           [true, true, true, false],
         );
       });
 
-      test('clearTimeoutBudget re-arms a type that had given up', () {
+      test('a request asked for afresh starts over after giving up', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
 
         for (var i = 0; i < 4; i++) {
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery);
+          timeOut(scheduler, 'discovery');
         }
-        expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
-          isFalse,
-        );
+        expect(timeOut(scheduler, 'discovery'), isFalse);
 
-        scheduler.clearTimeoutBudget(SubscriptionType.discovery);
+        scheduler.startOver('discovery');
 
         expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+          timeOut(scheduler, 'discovery'),
           isTrue,
           reason:
               'an explicit subscribe must start over; otherwise navigate-back '
@@ -140,6 +134,195 @@ void main() {
             ..flushMicrotasks();
 
           expect(resubscribed, [SubscriptionType.profile]);
+        });
+      });
+
+      test('re-issues only the requests that need it', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'dogs');
+          fake
+            ..elapse(const Duration(seconds: 10))
+            ..flushMicrotasks();
+
+          expect(resubscribedIds, [
+            {'cats'},
+            {'dogs'},
+          ]);
+        });
+      });
+
+      test('re-issues the whole feed when one failure asked for that', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag)
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats');
+          fake
+            ..elapse(const Duration(seconds: 10))
+            ..flushMicrotasks();
+
+          expect(resubscribedIds, [null]);
+        });
+      });
+
+      test('still re-issues a request that failed while another one was on '
+          'its way', () {
+        fakeAsync((fake) {
+          final reissued = Completer<void>();
+          resubscribe = (_, _) => reissued.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'cats',
+          );
+          fake.elapse(const Duration(seconds: 10));
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'dogs',
+          );
+          reissued.complete();
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [
+            {'cats'},
+            {'dogs'},
+          ]);
+        });
+      });
+
+      test('does not send a request again while another one is still on its '
+          'way', () {
+        fakeAsync((fake) {
+          final dogsSent = Completer<void>();
+          resubscribe = (_, ids) =>
+              ids!.contains('dogs') ? dogsSent.future : Future.value();
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'dogs');
+          fake.elapse(const Duration(minutes: 1));
+
+          expect(resubscribedIds, [
+            {'cats'},
+            {'dogs'},
+          ]);
+
+          dogsSent.completeError(StateError('connection failed'));
+          fake.elapse(const Duration(seconds: 10));
+          expect(
+            resubscribedIds.skip(2),
+            [
+              {'dogs'},
+            ],
+            reason: 'only the one that failed is still wanted',
+          );
+        });
+      });
+
+      test('sends the whole feed only once nothing of it is on its way', () {
+        fakeAsync((fake) {
+          final catsSent = Completer<void>();
+          resubscribe = (_, ids) =>
+              ids == null ? Future.value() : catsSent.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'cats',
+          );
+          fake.elapse(const Duration(seconds: 10));
+          scheduler.scheduleWhenOnline(SubscriptionType.hashtag);
+          fake.elapse(const Duration(minutes: 1));
+          expect(resubscribedIds, [
+            {'cats'},
+          ]);
+
+          catsSent.complete();
+          fake.elapse(const Duration(minutes: 1));
+          expect(resubscribedIds, [
+            {'cats'},
+            null,
+          ]);
+        });
+      });
+
+      test('gives each request attempts of its own', () {
+        fakeAsync((fake) {
+          resubscribe = (_, _) async => throw StateError('connection failed');
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'cats',
+          );
+          fake.elapse(const Duration(seconds: 25));
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'dogs',
+          );
+          fake.elapse(const Duration(minutes: 5));
+
+          int sent(String id) =>
+              resubscribedIds.where((ids) => ids!.contains(id)).length;
+          expect((sent('cats'), sent('dogs')), (3, 3));
+        });
+      });
+
+      test('re-issues the whole feed when a later failure asked for that', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag);
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [null]);
+        });
+      });
+
+      test('leaves out a request that was asked for afresh meanwhile', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'dogs')
+            ..startOver('cats');
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [
+            {'dogs'},
+          ]);
+        });
+      });
+
+      test('keeps re-issuing the whole feed when one request starts over', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag)
+            ..startOver('cats');
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [null]);
         });
       });
 
@@ -171,7 +354,7 @@ void main() {
 
       test('hands the cycle over when the pool goes offline mid-cycle', () {
         fakeAsync((fake) {
-          resubscribe = (_) async => throw StateError('no relay');
+          resubscribe = (_, _) async => throw StateError('no relay');
           final scheduler = build();
           addTearDown(scheduler.dispose);
 
@@ -197,7 +380,7 @@ void main() {
 
       test('stops after maxAttempts when every re-issue fails', () {
         fakeAsync((fake) {
-          resubscribe = (_) async => throw StateError('no relay');
+          resubscribe = (_, _) async => throw StateError('no relay');
           final scheduler = build();
           addTearDown(scheduler.dispose);
 
@@ -212,7 +395,7 @@ void main() {
 
       test('hands a relay-not-ready failure to the relay-ready retry', () {
         fakeAsync((fake) {
-          resubscribe = (_) async =>
+          resubscribe = (_, _) async =>
               throw const RelayNotReadyException('no relay');
           final scheduler = build();
           addTearDown(scheduler.dispose);
@@ -246,6 +429,172 @@ void main() {
       });
     });
 
+    group('retryAfterReconnect', () {
+      test('replaces the retries that were waiting', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.profile, requestId: 'alice')
+            ..retryAfterReconnect(SubscriptionType.hashtag);
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribed, [
+            SubscriptionType.hashtag,
+            SubscriptionType.profile,
+          ]);
+          expect(resubscribedIds, [
+            null,
+            {'alice'},
+          ]);
+        });
+      });
+
+      test('keeps counting the timeouts of a relay that stays silent', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          bool timeOut() => scheduler.recordFeedLoadTimeout(
+            SubscriptionType.hashtag,
+            'cats',
+          );
+          expect([for (var i = 0; i < 3; i++) timeOut()], everyElement(isTrue));
+
+          scheduler.retryAfterReconnect(SubscriptionType.hashtag);
+          fake.flushMicrotasks();
+
+          expect(timeOut(), isFalse);
+        });
+      });
+
+      test('still retries a request that fails while another one is on its '
+          'way', () {
+        fakeAsync((fake) {
+          final dogsSent = Completer<void>();
+          resubscribe = (_, ids) =>
+              ids == null ? dogsSent.future : Future.value();
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.retryAfterReconnect(SubscriptionType.hashtag);
+          fake.elapse(const Duration(seconds: 30));
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'cats',
+          );
+          fake.elapse(const Duration(seconds: 5));
+          dogsSent.complete();
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [
+            null,
+            {'cats'},
+          ]);
+        });
+      });
+
+      test('sends the whole feed again when it broke off meanwhile', () {
+        fakeAsync((fake) {
+          final sent = Completer<void>();
+          resubscribe = (_, _) =>
+              sent.isCompleted ? Future.value() : sent.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..retryAfterReconnect(SubscriptionType.hashtag)
+            ..scheduleWhenOnline(SubscriptionType.hashtag);
+          fake.elapse(const Duration(seconds: 15));
+          expect(resubscribedIds, [null]);
+
+          sent.complete();
+          fake.elapse(const Duration(minutes: 5));
+          expect(resubscribedIds, [null, null]);
+        });
+      });
+
+      test('ends the pause of a request that was refused before', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+          resubscribe = (_, _) async => scheduler.recordSent('cats');
+          var reopened = 0;
+          void refuse() => scheduler.retryAfterRefusal(
+            SubscriptionType.hashtag,
+            'cats',
+            reasonCategory: 'error',
+            reopen: () async => reopened++,
+          );
+
+          refuse();
+          fake.elapse(const Duration(seconds: 1));
+          scheduler.retryAfterReconnect(SubscriptionType.hashtag);
+          fake.elapse(const Duration(seconds: 10));
+          expect(reopened, 0);
+
+          refuse();
+          fake.elapse(const Duration(seconds: 3));
+          expect(reopened, 0, reason: 'the pause still doubles');
+          fake.elapse(const Duration(seconds: 1));
+          expect(reopened, 1);
+        });
+      });
+
+      test('keeps the pause of a request that is refused again meanwhile', () {
+        fakeAsync((fake) {
+          final dogsSent = Completer<void>();
+          resubscribe = (_, _) => dogsSent.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+          var reopened = 0;
+
+          scheduler
+            ..retryAfterReconnect(SubscriptionType.hashtag)
+            ..retryAfterRefusal(
+              SubscriptionType.hashtag,
+              'cats',
+              reasonCategory: 'error',
+              reopen: () async => reopened++,
+            );
+          dogsSent.complete();
+          fake.elapse(const Duration(seconds: 2));
+
+          expect(reopened, 1);
+        });
+      });
+
+      test('tries again when the request cannot be sent', () {
+        fakeAsync((fake) {
+          resubscribe = (_, _) async => throw StateError('connection failed');
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.retryAfterReconnect(SubscriptionType.profile);
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribed, hasLength(3));
+        });
+      });
+
+      test('waits for a relay again when none is left', () {
+        fakeAsync((fake) {
+          resubscribe = (_, _) async =>
+              throw const RelayNotReadyException('no relay');
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.retryAfterReconnect(SubscriptionType.profile);
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(relayNotReady, [SubscriptionType.profile]);
+          expect(resubscribed, hasLength(1));
+        });
+      });
+    });
+
     group('retryAfterRefusal', () {
       late List<String> reopened;
 
@@ -262,7 +611,9 @@ void main() {
         reasonCategory: 'error',
         reopen: () {
           reopened.add(subscriptionId);
-          return reopen?.call() ?? Future.value();
+          if (reopen != null) return reopen();
+          scheduler.recordSent(subscriptionId);
+          return Future.value();
         },
       );
 
@@ -286,6 +637,28 @@ void main() {
           refuse(scheduler, 'cats');
           fake.elapse(const Duration(seconds: 2));
           expect(reopened, hasLength(3), reason: 'the pause started over');
+        });
+      });
+
+      test('does not start over after a while without a relay', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          refuse(
+            scheduler,
+            'cats',
+            reopen: () async => throw const RelayNotReadyException('no relay'),
+          );
+          fake.elapse(const Duration(minutes: 5));
+          expect(relayNotReady, [SubscriptionType.hashtag]);
+
+          scheduler.recordSent('cats');
+          refuse(scheduler, 'cats');
+          fake.elapse(const Duration(seconds: 3));
+          expect(reopened, hasLength(1), reason: 'the pause doubled');
+          fake.elapse(const Duration(seconds: 1));
+          expect(reopened, hasLength(2));
         });
       });
 

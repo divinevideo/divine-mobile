@@ -12,6 +12,8 @@ import 'package:iap_repository/src/exceptions.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:models/models.dart';
 
 /// The store product IDs Divine treats as supporter tiers, each with the
@@ -36,6 +38,19 @@ const Map<String, SupporterBillingPeriod> supporterProducts =
 /// The product ids in [supporterProducts], in display order.
 @visibleForTesting
 Set<String> get supporterProductIds => supporterProducts.keys.toSet();
+
+/// The store product IDs Divine sells Divine Confirmation under.
+///
+/// Until a store puts the product on sale it reports it as not found, and the
+/// purchase screen shows it as unavailable.
+///
+/// Kept apart from [supporterProducts] so the Supporter screen never lists
+/// it as a plan; [InAppPurchaseValidator.fetchConfirmationProducts] asks for
+/// these alone. Unlike the supporter plans, the billing period comes from
+/// the store's own product details.
+const Set<String> confirmationProductIds = <String>{
+  'divine.confirmation.annual',
+};
 
 /// The error StoreKit raises, instead of opening checkout, while the same
 /// product still has an unfinished transaction.
@@ -73,8 +88,8 @@ class InAppPurchaseValidator implements EntitlementValidator {
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   final StreamController<SupporterEntitlement> _entitlementController =
       StreamController<SupporterEntitlement>.broadcast();
-  final StreamController<EntitlementLifecycle> _lifecycleController =
-      StreamController<EntitlementLifecycle>.broadcast();
+  final StreamController<EntitlementLifecycleChange> _lifecycleController =
+      StreamController<EntitlementLifecycleChange>.broadcast();
   final StreamController<SupporterPurchaseProof> _proofController =
       StreamController<SupporterPurchaseProof>.broadcast();
 
@@ -131,7 +146,10 @@ class InAppPurchaseValidator implements EntitlementValidator {
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
         if (context != null && !context.silent) {
-          _lifecycleController.add(EntitlementLifecycle.confirming);
+          _lifecycleController.add((
+            lifecycle: EntitlementLifecycle.confirming,
+            productId: purchase.productID,
+          ));
         }
         final proof = _proofFromPurchase(purchase, context);
         _unacknowledgedPurchases[proof.attemptId] = purchase;
@@ -163,7 +181,10 @@ class InAppPurchaseValidator implements EntitlementValidator {
           _pendingPurchases[purchase.productID] = pending;
         }
         if (context != null && !context.silent) {
-          _lifecycleController.add(EntitlementLifecycle.pending);
+          _lifecycleController.add((
+            lifecycle: EntitlementLifecycle.pending,
+            productId: purchase.productID,
+          ));
         }
     }
   }
@@ -212,14 +233,20 @@ class InAppPurchaseValidator implements EntitlementValidator {
   Future<bool> get isAvailable => _store.isAvailable();
 
   @override
-  Future<List<SupporterTier>> fetchProducts() async {
+  Future<List<SupporterTier>> fetchProducts() => _fetchTiers(_productIds);
+
+  @override
+  Future<List<SupporterTier>> fetchConfirmationProducts() =>
+      _fetchTiers(confirmationProductIds);
+
+  Future<List<SupporterTier>> _fetchTiers(Set<String> productIds) async {
     if (!await _store.isAvailable()) {
       throw const StoreUnavailableException();
     }
-    if (_productIds.isEmpty) return const <SupporterTier>[];
-    final response = await _store.queryProductDetails(_productIds);
+    if (productIds.isEmpty) return const <SupporterTier>[];
+    final response = await _store.queryProductDetails(productIds);
     if (response.error != null) throw const StoreUnavailableException();
-    final displayOrder = _productIds.toList();
+    final displayOrder = productIds.toList();
     // Play can return several offers for the same product. Expose a single
     // tier per product and retain its offer identity for checkout.
     final seenProductIds = <String>{};
@@ -260,7 +287,11 @@ class InAppPurchaseValidator implements EntitlementValidator {
       },
       currencyCode: renewal?.priceCurrencyCode ?? product.currencyCode,
       description: product.description,
-      billingPeriod: supporterProducts[product.id],
+      billingPeriod:
+          supporterProducts[product.id] ??
+          (confirmationProductIds.contains(product.id)
+              ? _storeBillingPeriod(product, renewal)
+              : null),
       playOffer: offer == null
           ? null
           : SupporterPlayOffer(
@@ -290,6 +321,37 @@ class InAppPurchaseValidator implements EntitlementValidator {
         tier.price == quote.price;
   }
 
+  /// The renewal period the store reports for [product], or null when it
+  /// reports none Divine can name, so the label shows no period rather than
+  /// a guess. On Google Play that is the period of [renewal], the phase the
+  /// tier's price comes from. StoreKit 1 product details carry none here: the
+  /// app never re-enables StoreKit 1 over the plugin's StoreKit 2 default.
+  SupporterBillingPeriod? _storeBillingPeriod(
+    ProductDetails product,
+    PricingPhaseWrapper? renewal,
+  ) {
+    return switch (product) {
+      AppStoreProduct2Details(:final sk2Product) => switch (sk2Product
+          .subscription
+          ?.subscriptionPeriod) {
+        SK2SubscriptionPeriod(
+          value: 1,
+          unit: SK2SubscriptionPeriodUnit.month,
+        ) =>
+          SupporterBillingPeriod.monthly,
+        SK2SubscriptionPeriod(value: 1, unit: SK2SubscriptionPeriodUnit.year) =>
+          SupporterBillingPeriod.annual,
+        _ => null,
+      },
+      GooglePlayProductDetails() => switch (renewal?.billingPeriod) {
+        'P1M' => SupporterBillingPeriod.monthly,
+        'P1Y' => SupporterBillingPeriod.annual,
+        _ => null,
+      },
+      _ => null,
+    };
+  }
+
   /// Google Play appends the app name to a product's title ("Divine Supporter
   /// (Divine)"); its `name` is the plan alone. StoreKit titles carry no suffix.
   String _planName(ProductDetails product) =>
@@ -303,6 +365,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) async {
     assert(
       quotedTier == null || quotedTier.productId == productId,
@@ -314,7 +377,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     _ensureListening();
 
     final completer = Completer<SupporterEntitlement>();
-    _pendingPurchases[productId] = _PendingPurchase(
+    final attempt = _pendingPurchases[productId] = _PendingPurchase(
       completer: completer,
       capturedPubkey: capturedPubkey,
       attemptId: attemptId ?? 'store-${DateTime.now().microsecondsSinceEpoch}',
@@ -341,6 +404,16 @@ class InAppPurchaseValidator implements EntitlementValidator {
         throw products.isEmpty
             ? const StoreProductNotFoundException()
             : const StoreOfferChangedException();
+      }
+      if (canOpenStore != null && !canOpenStore()) {
+        // A newer attempt may have taken this one's place while it waited.
+        if (identical(_pendingPurchases[productId], attempt)) {
+          _pendingPurchases.remove(productId);
+        }
+        throw const PurchaseFailedException(
+          'cancelled',
+          'The checkout ended before the store opened.',
+        );
       }
 
       initiated = await _store.buyNonConsumable(
@@ -440,7 +513,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
   }
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges =>
+  Stream<EntitlementLifecycleChange> get lifecycleChanges =>
       _lifecycleController.stream;
 
   @override

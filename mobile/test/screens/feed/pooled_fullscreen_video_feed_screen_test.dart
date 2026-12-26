@@ -10,8 +10,6 @@ import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:content_blocklist_repository/content_blocklist_repository.dart';
-import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController;
@@ -89,6 +87,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/recording_consumption_analytics.dart';
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 import '../../test_data/video_test_data.dart';
@@ -400,24 +399,27 @@ void main() {
       InfiniteVideoFeed.debugIsSupportedOverride = null;
     });
 
-    List<VideoEvent> createTestVideos({int count = 3}) {
+    List<VideoEvent> createTestVideos({
+      int count = 3,
+      String host = 'example.com',
+    }) {
       return [
         createTestVideoEvent(
           id: testVideoId1,
           pubkey: testPubkey,
-          videoUrl: 'https://example.com/video1.mp4',
+          videoUrl: 'https://$host/video1.mp4',
         ),
         if (count > 1)
           createTestVideoEvent(
             id: testVideoId2,
             pubkey: testPubkey,
-            videoUrl: 'https://example.com/video2.mp4',
+            videoUrl: 'https://$host/video2.mp4',
           ),
         if (count > 2)
           createTestVideoEvent(
             id: testVideoId3,
             pubkey: testPubkey,
-            videoUrl: 'https://example.com/video3.mp4',
+            videoUrl: 'https://$host/video3.mp4',
           ),
       ];
     }
@@ -1078,8 +1080,8 @@ void main() {
           (tester) async {
             final videos = createTestVideos(count: 2);
             var loadMoreCalls = 0;
-            final videoService = createMockVideoEventService();
-            when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+            final repository = _MockDiscoveryVideosRepository();
+            stubVideoVisibility(repository);
             await tester.pumpWidget(
               BlocProvider<VideoVolumeCubit>.value(
                 value: videoVolumeCubit,
@@ -1088,7 +1090,7 @@ void main() {
                   mockNip05VerificationService: mockNip05VerificationService,
                   additionalOverrides: [
                     pendingActionServiceProvider.overrideWithValue(null),
-                    videoEventServiceProvider.overrideWithValue(videoService),
+                    videosRepositoryProvider.overrideWithValue(repository),
                   ],
                   home: Theme(
                     data: VineTheme.theme.copyWith(platform: platform),
@@ -1136,8 +1138,8 @@ void main() {
         required VideoEvent video,
         required bool staticFeed,
       }) async {
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(repository);
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1146,7 +1148,7 @@ void main() {
               mockNip05VerificationService: mockNip05VerificationService,
               additionalOverrides: [
                 pendingActionServiceProvider.overrideWithValue(null),
-                videoEventServiceProvider.overrideWithValue(videoService),
+                videosRepositoryProvider.overrideWithValue(repository),
               ],
               home: PooledFullscreenVideoFeedScreen(
                 source: SingleVideoViewSource(video),
@@ -1237,8 +1239,8 @@ void main() {
     });
 
     testWidgets('traces its frames as the fullscreen feed', (tester) async {
-      final videoService = createMockVideoEventService();
-      when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+      final repository = _MockDiscoveryVideosRepository();
+      stubVideoVisibility(repository);
       await tester.pumpWidget(
         BlocProvider<VideoVolumeCubit>.value(
           value: videoVolumeCubit,
@@ -1247,7 +1249,7 @@ void main() {
             mockNip05VerificationService: mockNip05VerificationService,
             additionalOverrides: [
               pendingActionServiceProvider.overrideWithValue(null),
-              videoEventServiceProvider.overrideWithValue(videoService),
+              videosRepositoryProvider.overrideWithValue(repository),
             ],
             home: PooledFullscreenVideoFeedScreen(
               source: SingleVideoViewSource(createTestVideos(count: 1).single),
@@ -1307,6 +1309,12 @@ void main() {
           );
           final recommendation = Completer<HomeFeedResult>();
           final repository = _MockDiscoveryVideosRepository();
+          stubVideoVisibility(
+            repository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isSourceHidden: (video) => video == hidden,
+            ),
+          );
           Future<HomeFeedResult> discovery() =>
               repository.getVideoDiscoveryPage(
                 userPubkey: _rankedViewer,
@@ -1326,10 +1334,6 @@ void main() {
           ).thenAnswer(
             (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
           );
-          final videoService = createMockVideoEventService();
-          when(() => videoService.shouldHideVideo(any())).thenAnswer(
-            (call) => call.positionalArguments.single == hidden,
-          );
           await tester.pumpWidget(
             BlocProvider<VideoVolumeCubit>.value(
               value: videoVolumeCubit,
@@ -1348,7 +1352,6 @@ void main() {
                   ),
                   pendingActionServiceProvider.overrideWithValue(null),
                   videosRepositoryProvider.overrideWithValue(repository),
-                  videoEventServiceProvider.overrideWithValue(videoService),
                 ],
                 home: PooledFullscreenVideoFeedScreen(
                   source: const PopularViewSource(),
@@ -1413,13 +1416,14 @@ void main() {
         required bool chosen,
         bool blocked = false,
       }) async {
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(true);
-        final blocklist = _MockOverrideBlocklist();
-        when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(blocked);
-        when(
-          () => blocklist.currentState,
-        ).thenReturn(ContentPolicyState.empty());
+        final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(
+          repository,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isAuthorBlocked: (_) => blocked,
+            isSourceHidden: (_) => true,
+          ),
+        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1428,10 +1432,7 @@ void main() {
               mockNip05VerificationService: mockNip05VerificationService,
               additionalOverrides: [
                 pendingActionServiceProvider.overrideWithValue(null),
-                contentBlocklistRepositoryProvider.overrideWithValue(
-                  blocklist,
-                ),
-                videoEventServiceProvider.overrideWithValue(videoService),
+                videosRepositoryProvider.overrideWithValue(repository),
               ],
               home: PooledFullscreenVideoFeedScreen(
                 source: SingleVideoViewSource(opened),
@@ -1466,6 +1467,44 @@ void main() {
       testWidgets('stays out when its author is blocked', (tester) async {
         expect(await playable(tester, chosen: true, blocked: true), isEmpty);
       });
+    });
+
+    testWidgets('series playback leaves out a deleted episode', (tester) async {
+      final episodes = createTestVideos(count: 2);
+      final repository = _MockDiscoveryVideosRepository();
+      stubVideoVisibility(
+        repository,
+        deletedFilter: (video) => video.id == episodes.first.id,
+      );
+      await tester.pumpWidget(
+        BlocProvider<VideoVolumeCubit>.value(
+          value: videoVolumeCubit,
+          child: testMaterialApp(
+            mockProfileRepository: mockProfileRepository,
+            mockNip05VerificationService: mockNip05VerificationService,
+            additionalOverrides: [
+              pendingActionServiceProvider.overrideWithValue(null),
+              videosRepositoryProvider.overrideWithValue(repository),
+            ],
+            home: PooledFullscreenVideoFeedScreen(
+              source: VideoListViewSource(episodes),
+              feedRepository: StaticFeedRepository(),
+              initialIndex: 1,
+              replaceInPlaceOnAdvance: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final videos = tester
+          .element(find.byType(FullscreenFeedContent))
+          .read<FullscreenFeedBloc>()
+          .state
+          .videos;
+      expect(videos, [episodes.last]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     group('ranked playback gates', () {
@@ -1509,6 +1548,7 @@ void main() {
         final nativePlayer = _NativePlayerHarness(tester)..install();
         addTearDown(nativePlayer.dispose);
         final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(repository);
         when(
           discoveryRequest(repository),
         ).thenAnswer(
@@ -1524,8 +1564,6 @@ void main() {
         ).thenAnswer(
           (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
         );
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1540,7 +1578,6 @@ void main() {
                 ),
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
-                videoEventServiceProvider.overrideWithValue(videoService),
               ],
               home: PooledFullscreenVideoFeedScreen(
                 source: source,
@@ -1778,16 +1815,7 @@ void main() {
             viewerCountry: any(named: 'viewerCountry'),
           ),
         ).thenAnswer((_) async => const HomeFeedResult(videos: []));
-        when(() => repository.removedVideoIds)
-            .thenAnswer((_) => const Stream.empty());
-        when(() => repository.applyContentPreferences(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
+        stubVideoVisibility(repository);
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1804,7 +1832,6 @@ void main() {
                 ),
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
-                videoEventServiceProvider.overrideWithValue(videoService),
                 consumptionAnalyticsTrackerProvider.overrideWithValue(
                   ConsumptionAnalyticsTracker(analytics: () => analytics),
                 ),
@@ -1888,17 +1915,7 @@ void main() {
           viewers.add(call.namedArguments[#userPubkey] as String?);
           return const HomeFeedResult(videos: [], hasMore: false);
         });
-        when(
-          () => repository.removedVideoIds,
-        ).thenAnswer((_) => const Stream.empty());
-        when(() => repository.applyContentPreferences(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
+        stubVideoVisibility(repository);
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1909,7 +1926,6 @@ void main() {
                 adaptiveClassicsEnabledProvider.overrideWithValue(true),
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
-                videoEventServiceProvider.overrideWithValue(videoService),
                 nostrSessionProvider.overrideWith(_KnownViewerSession.new),
               ],
               home: PooledFullscreenVideoFeedScreen(
@@ -1934,16 +1950,105 @@ void main() {
       },
     );
 
+    group('clips behind a selected classic', () {
+      Future<void> openFirst(
+        WidgetTester tester,
+        List<VideoEvent> clips,
+        VideosRepository repository,
+      ) async {
+        final nativePlayer = _NativePlayerHarness(tester)..install();
+        addTearDown(nativePlayer.dispose);
+        when(
+          () => repository.getClassicRecommendations(
+            request: any(named: 'request'),
+            userPubkey: any(named: 'userPubkey'),
+            isCurrent: any(named: 'isCurrent'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(
+            videos: clips.skip(1).toList(),
+            hasMore: false,
+            recommendationPageCount: 1,
+          ),
+        );
+        // The disk prefetcher reaches for the clip after the playing one; keep
+        // it off the shared disk cache.
+        final mediaCache = createMockMediaCacheManager();
+        when(
+          () => mediaCache.cacheFileCancellable(
+            any(),
+            key: any(named: 'key'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer(
+          (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
+        );
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              mockMediaCacheManager: mediaCache,
+              additionalOverrides: [
+                adaptiveClassicsEnabledProvider.overrideWithValue(true),
+                pendingActionServiceProvider.overrideWithValue(null),
+                videosRepositoryProvider.overrideWithValue(repository),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: ClassicVinesViewSource(anchor: clips.first),
+                feedRepository: StaticFeedRepository(),
+                initialIndex: 0,
+                trafficSource: ViewTrafficSource.discoveryClassic,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('leave out a deleted one', (tester) async {
+        final clips = createTestVideos();
+        final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(
+          repository,
+          deletedFilter: (video) => video.id == clips[1].id,
+        );
+
+        await openFirst(tester, clips, repository);
+
+        expect(nativeFeed(tester).videos, [clips[0], clips[2]]);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('keep the playing one when it is found gone', (tester) async {
+        final clips = createTestVideos();
+        final gone = <String>{};
+        final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(
+          repository,
+          visibilityPolicy: VideoVisibilityPolicy(isUnavailable: gone.contains),
+        );
+        await openFirst(tester, clips, repository);
+
+        gone.add(clips[1].id);
+        nativeFeed(tester).onActiveVideoChanged?.call(clips[1], 1);
+        await tester.pump();
+        await tester.pump();
+
+        expect(nativeFeed(tester).videos, clips);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+    });
+
     group('account gate changes on an open Classics route', () {
       List<Override> gateOverrides({
         required bool eligible,
         required VideosRepository repository,
       }) {
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         return [
           _eligibilityProvider.overrideWith(
             () => _Eligibility(initial: eligible),
@@ -1953,18 +2058,12 @@ void main() {
           ),
           pendingActionServiceProvider.overrideWithValue(null),
           videosRepositoryProvider.overrideWithValue(repository),
-          videoEventServiceProvider.overrideWithValue(videoService),
         ];
       }
 
       _MockDiscoveryVideosRepository classicsRepository() {
         final repository = _MockDiscoveryVideosRepository();
-        when(
-          () => repository.removedVideoIds,
-        ).thenAnswer((_) => const Stream.empty());
-        when(() => repository.applyContentPreferences(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
+        stubVideoVisibility(repository);
         return repository;
       }
 
@@ -2191,9 +2290,13 @@ void main() {
       (tester) async {
         final nativePlayer = _NativePlayerHarness(tester)..install();
         addTearDown(nativePlayer.dispose);
-        final videos = createTestVideos(count: 2);
+        final videos = createTestVideos(
+          count: 2,
+          host: 'media.divine.video',
+        );
         final page = Completer<HomeFeedResult>();
         final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(repository);
         when(
           () => repository.getVideoDiscoveryPage(
             userPubkey: any(named: 'userPubkey'),
@@ -2202,14 +2305,6 @@ void main() {
             viewerCountry: any(named: 'viewerCountry'),
           ),
         ).thenAnswer((_) => page.future);
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(
-          () => videoService.isHiddenByHostingPreference(any()),
-        ).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -2219,7 +2314,6 @@ void main() {
               additionalOverrides: [
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
-                videoEventServiceProvider.overrideWithValue(videoService),
               ],
               home: VideoDetailScreen(
                 videoId: videos.first.id,
@@ -2249,9 +2343,13 @@ void main() {
       (tester) async {
         final nativePlayer = _NativePlayerHarness(tester)..install();
         addTearDown(nativePlayer.dispose);
-        final videos = createTestVideos(count: 2);
+        final videos = createTestVideos(
+          count: 2,
+          host: 'media.divine.video',
+        );
         final page = Completer<HomeFeedResult>();
         final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(repository);
         var lookups = 0;
         when(
           () => repository.lookupVideoForRouteId(
@@ -2272,14 +2370,6 @@ void main() {
             viewerCountry: any(named: 'viewerCountry'),
           ),
         ).thenAnswer((_) => page.future);
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(
-          () => videoService.isHiddenByHostingPreference(any()),
-        ).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -2289,7 +2379,6 @@ void main() {
               additionalOverrides: [
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
-                videoEventServiceProvider.overrideWithValue(videoService),
               ],
               home: VideoDetailScreen(
                 videoId: videos.first.id,
@@ -2322,9 +2411,13 @@ void main() {
       (tester) async {
         final nativePlayer = _NativePlayerHarness(tester)..install();
         addTearDown(nativePlayer.dispose);
-        final videos = createTestVideos(count: 2);
+        final videos = createTestVideos(
+          count: 2,
+          host: 'media.divine.video',
+        );
         final requestedFor = <String?>[];
         final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(repository);
         when(
           () => repository.getVideoDiscoveryPage(
             userPubkey: any(named: 'userPubkey'),
@@ -2336,14 +2429,6 @@ void main() {
           requestedFor.add(call.namedArguments[#userPubkey] as String?);
           return HomeFeedResult(videos: videos, hasMore: false);
         });
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(
-          () => videoService.isHiddenByHostingPreference(any()),
-        ).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         String? viewerPubkey;
         final authStates = StreamController<AuthState>.broadcast();
         addTearDown(authStates.close);
@@ -2360,7 +2445,6 @@ void main() {
               additionalOverrides: [
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
-                videoEventServiceProvider.overrideWithValue(videoService),
               ],
               home: VideoDetailScreen(
                 videoId: videos.first.id,
@@ -5238,9 +5322,8 @@ void main() {
                 .thenAnswer((_) async {});
             final oldService = createMockVideoEventService();
             final newService = createMockVideoEventService();
-            for (final service in [oldService, newService]) {
-              when(() => service.shouldHideVideo(any())).thenReturn(false);
-            }
+            final repository = _MockDiscoveryVideosRepository();
+            stubVideoVisibility(repository);
             var currentService = oldService;
             await tester.pumpWidget(
               BlocProvider<VideoVolumeCubit>.value(
@@ -5249,6 +5332,7 @@ void main() {
                   mockProfileRepository: mockProfileRepository,
                   mockNip05VerificationService: mockNip05VerificationService,
                   additionalOverrides: [
+                    videosRepositoryProvider.overrideWithValue(repository),
                     videoEventServiceProvider.overrideWith(
                       (ref) => currentService,
                     ),
@@ -5329,9 +5413,8 @@ void main() {
           ).thenAnswer((_) => const Stream<String>.empty());
           when(() => tracker.brokenVideoIds).thenReturn(const []);
           final videoEventService = createMockVideoEventService();
-          when(
-            () => videoEventService.shouldHideVideo(any()),
-          ).thenReturn(false);
+          final repository = _MockDiscoveryVideosRepository();
+          stubVideoVisibility(repository);
 
           await tester.pumpWidget(
             // The volume cubit lives above the app's navigator; the pushed
@@ -5343,6 +5426,7 @@ void main() {
                 mockNip05VerificationService: mockNip05VerificationService,
                 mockVideoEventService: videoEventService,
                 additionalOverrides: [
+                  videosRepositoryProvider.overrideWithValue(repository),
                   brokenVideoTrackerProvider.overrideWith(
                     (ref) async => tracker,
                   ),
@@ -5433,9 +5517,8 @@ void main() {
           ).thenAnswer((_) => const Stream<String>.empty());
           when(() => tracker.brokenVideoIds).thenReturn(const []);
           final videoEventService = createMockVideoEventService();
-          when(
-            () => videoEventService.shouldHideVideo(any()),
-          ).thenReturn(false);
+          final repository = _MockDiscoveryVideosRepository();
+          stubVideoVisibility(repository);
 
           await tester.pumpWidget(
             BlocProvider<VideoVolumeCubit>.value(
@@ -5445,6 +5528,7 @@ void main() {
                 mockNip05VerificationService: mockNip05VerificationService,
                 mockVideoEventService: videoEventService,
                 additionalOverrides: [
+                  videosRepositoryProvider.overrideWithValue(repository),
                   brokenVideoTrackerProvider.overrideWith(
                     (ref) async => tracker,
                   ),
@@ -5525,9 +5609,8 @@ void main() {
             () => tracker.markVideoBroken(any(), any()),
           ).thenAnswer((_) async {});
           final videoEventService = createMockVideoEventService();
-          when(
-            () => videoEventService.shouldHideVideo(any()),
-          ).thenReturn(false);
+          final repository = _MockDiscoveryVideosRepository();
+          stubVideoVisibility(repository);
 
           await tester.pumpWidget(
             BlocProvider<VideoVolumeCubit>.value(
@@ -5537,6 +5620,7 @@ void main() {
                 mockNip05VerificationService: mockNip05VerificationService,
                 mockVideoEventService: videoEventService,
                 additionalOverrides: [
+                  videosRepositoryProvider.overrideWithValue(repository),
                   brokenVideoTrackerProvider.overrideWith(
                     (ref) async => tracker,
                   ),
@@ -5613,6 +5697,3 @@ class _SessionedConsumptionAnalytics extends RecordingConsumptionAnalytics {
   @override
   String get productAnalyticsSessionId => sessionId;
 }
-
-class _MockOverrideBlocklist extends Mock
-    implements ContentBlocklistRepository {}

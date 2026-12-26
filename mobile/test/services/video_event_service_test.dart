@@ -10,10 +10,9 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
-import 'package:openvine/services/age_verification_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/video_event_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -50,6 +49,7 @@ void main() {
     service = VideoEventService(
       nostrClient,
       crashReporter: const SilentCrashReporter(),
+      visibilityPolicy: const VideoVisibilityPolicy(),
     );
   });
 
@@ -146,42 +146,6 @@ void main() {
           ['hashtag'],
           reason: 'only the video carrying the tag belongs on its route',
         );
-      },
-    );
-
-    test(
-      'filtering removes hidden videos and preserves accepted feed order',
-      () async {
-        // filterVideoList's hide/warn decision only runs with a real
-        // ContentFilterService attached; unset, it's a no-op passthrough.
-        SharedPreferences.setMockInitialValues({});
-        final contentFilterService = ContentFilterService(
-          ageVerificationService: AgeVerificationService(
-            hasProtectedMinorClearance: () => true,
-            preferences: await SharedPreferences.getInstance(),
-          ),
-        );
-        await contentFilterService.initialize();
-        service.setContentFilterService(contentFilterService);
-
-        final videos = [
-          _video('newest', createdAt: 300),
-          _video(
-            'hidden',
-            createdAt: 250,
-            contentWarningLabels: const ['violence'],
-          ),
-          _video('middle', createdAt: 200),
-          _video('oldest', createdAt: 100),
-        ];
-
-        final filtered = service.filterVideoList(videos);
-
-        expect(filtered.map((video) => video.id), [
-          'newest',
-          'middle',
-          'oldest',
-        ]);
       },
     );
 

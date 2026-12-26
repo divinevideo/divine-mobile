@@ -32,6 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_responses_repository/video_responses_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -154,7 +155,6 @@ void main() {
       when(
         () => events.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
-      when(() => events.shouldHideVideo(any())).thenReturn(false);
 
       final auth = createMockAuthService(
         authState: AuthState.authenticated,
@@ -168,8 +168,7 @@ void main() {
       when(() => pins.readCached(creator)).thenAnswer((_) async => null);
       when(() => pins.fetch(creator)).thenAnswer((_) async => const []);
       when(() => events.authorVideos(creator)).thenReturn(const []);
-      when(() => events.filterVideoList(any(), includeFeedShape: false))
-          .thenReturn(const []);
+      stubVideoVisibility(videosRepository);
       when(() => events.addVideoUpdateListener(any())).thenReturn(() {});
       when(() => events.subscribeToUserVideos(creator))
           .thenAnswer((_) async {});

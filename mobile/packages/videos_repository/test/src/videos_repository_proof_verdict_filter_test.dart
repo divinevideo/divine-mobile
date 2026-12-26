@@ -9,6 +9,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
@@ -81,7 +83,9 @@ void main() {
       repository = VideosRepository(
         nostrClient: nostr,
         funnelcakeApiClient: api,
-        contentFilter: (video) => !video.hasAcceptedProof,
+        visibilityPolicy: testVisibilityPolicy(
+          hides: (video) => !video.hasAcceptedProof,
+        ),
       );
     });
 

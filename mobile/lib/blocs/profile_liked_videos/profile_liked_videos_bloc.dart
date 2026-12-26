@@ -102,7 +102,7 @@ class ProfileLikedVideosBloc
 
   /// The pubkey of the user whose likes to display.
   /// If null or same as current user, uses LikesRepository sync.
-  /// If different, fetches likes directly from Nostr relays.
+  /// If different, fetches public likes via the index with relay fallback.
   final String? _targetUserPubkey;
 
   /// Whether we're viewing another user's profile (not our own).
@@ -375,8 +375,13 @@ class ProfileLikedVideosBloc
         .map((id) => byId[id])
         .whereType<VideoEvent>()
         .toList();
+    // Retained videos bypass _fetchVideos. A public refresh can replace
+    // the window while a blocklist change is still resolving its old IDs.
+    // Apply the current policy to the merged window before caching it.
     return (
-      videos: videos,
+      videos: _isOtherUserProfile
+          ? _blocklistRepository.filterContent(videos, (video) => video.pubkey)
+          : videos,
       nextPageOffset: windowIds.length,
       hasMoreContent: windowIds.length < freshIds.length,
     );
@@ -624,7 +629,8 @@ class ProfileLikedVideosBloc
     }
 
     final offset = state.nextPageOffset;
-    final totalCount = state.likedEventIds.length;
+    final itemIds = state.likedEventIds;
+    final totalCount = itemIds.length;
 
     // No more IDs to consume
     if (offset >= totalCount) {
@@ -641,14 +647,35 @@ class ProfileLikedVideosBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
+    // Refresh can change the IDs while metadata is pending. Both stale
+    // results and stale errors must release the spinner. The grid cannot
+    // request another page on refresh while that spinner is active, so
+    // carry the outstanding request over to the new offset once.
+    bool discardSupersededPage() {
+      if (isClosed || emit.isDone) return true;
+      if (!_isOtherUserProfile || listEquals(itemIds, state.likedEventIds)) {
+        return false;
+      }
+      emit(state.copyWith(isLoadingMore: false));
+      // Removal can empty the viewport and still leave a pending page.
+      // An authoritative empty list, including a denial, has no IDs left.
+      if (state.hasMoreContent &&
+          state.nextPageOffset < state.likedEventIds.length) {
+        add(event);
+      }
+      return true;
+    }
+
     try {
       // Fill a full page through sparse IDs, deduping against what's shown.
       final page = await _fetchVideoPage(
-        state.likedEventIds,
+        itemIds,
         startOffset: offset,
         excludeVideoIds: state.videos.map((v) => v.id).toSet(),
         cacheFirstBatch: true,
       );
+
+      if (discardSupersededPage()) return;
 
       Log.info(
         'ProfileLikedVideosBloc: Loaded ${page.videos.length} more videos',
@@ -680,6 +707,7 @@ class ProfileLikedVideosBloc
         ),
       );
     } catch (e) {
+      if (discardSupersededPage()) return;
       Log.error(
         'ProfileLikedVideosBloc: Failed to load more videos - $e',
         name: 'ProfileLikedVideosBloc',
@@ -705,7 +733,7 @@ class ProfileLikedVideosBloc
     }
 
     final windowIds = state.likedEventIds.take(state.nextPageOffset).toList();
-    final List<VideoEvent> videos;
+    List<VideoEvent> videos;
     try {
       videos = await _fetchVideos(windowIds);
     } catch (e, stackTrace) {
@@ -719,6 +747,28 @@ class ProfileLikedVideosBloc
       return;
     }
     if (isClosed) return;
+    if (_isOtherUserProfile) {
+      final currentIds = state.likedEventIds
+          .take(state.nextPageOffset)
+          .toList();
+      if (!listEquals(windowIds, currentIds)) {
+        // Keep videos added by concurrent pagination and restore newly
+        // unblocked rows only if they still belong to the current window.
+        final byId = {
+          for (final video in videos) video.id: video,
+          for (final video in state.videos) video.id: video,
+        };
+        final current = currentIds
+            .map((id) => byId[id])
+            .whereType<VideoEvent>()
+            .where((video) => !_deletedVideoFilter(video))
+            .toList();
+        videos = _blocklistRepository.filterContent(
+          current,
+          (video) => video.pubkey,
+        );
+      }
+    }
 
     if (listEquals(
       videos.map((v) => v.id).toList(),

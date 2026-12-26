@@ -2552,6 +2552,58 @@ void main() {
         },
       );
 
+      group('of a row that leaves its tags out', () {
+        VideoEvent eventFrom(int? expirationAt) => VideoStats.fromJson({
+          'id': 'test-id',
+          'pubkey': 'test-pubkey',
+          'created_at': 1700000000,
+          'kind': 34236,
+          'd_tag': 'video-1',
+          'video_url': 'https://example.com/video.mp4',
+          'expiration_at': expirationAt,
+        }).toVideoEvent();
+
+        test('reads the expiry the row states', () {
+          final event = eventFrom(1700000001);
+
+          expect(event.expirationTimestamp, equals(1700000001));
+          expect(event.isExpired, isTrue);
+        });
+
+        // As the expiration tag "0" does, on the same event from a relay.
+        test('reads an expiry of zero as long past', () {
+          final event = eventFrom(0);
+
+          expect(event.expirationTimestamp, equals(0));
+          expect(event.isExpired, isTrue);
+        });
+
+        test('sets no expiry when the row states none', () {
+          final event = eventFrom(null);
+
+          expect(event.expirationTimestamp, isNull);
+          expect(event.isExpired, isFalse);
+        });
+      });
+
+      test('prefers the expiration tag to the expiry the row states', () {
+        final event = VideoStats.fromJson(const {
+          'id': 'test-id',
+          'pubkey': 'test-pubkey',
+          'created_at': 1700000000,
+          'kind': 34236,
+          'd_tag': 'video-1',
+          'video_url': 'https://example.com/video.mp4',
+          'expiration_at': 1700000001,
+          'tags': [
+            ['d', 'video-1'],
+            ['expiration', '1700000002'],
+          ],
+        }).toVideoEvent();
+
+        expect(event.expirationTimestamp, equals(1700000002));
+      });
+
       test('maps API engagement stats to live count fields', () {
         final stats = VideoStats(
           id: 'test-id',

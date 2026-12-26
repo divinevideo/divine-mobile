@@ -257,6 +257,57 @@ void main() {
     });
   });
 
+  group('hasSameMedia', () {
+    VideoEvent video({String? sha256, String? videoUrl}) => VideoEvent(
+      id: 'event',
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      sha256: sha256,
+      videoUrl: videoUrl,
+    );
+
+    test('goes by the digest when the video has one', () {
+      final edit = video(sha256: 'file', videoUrl: 'https://a.example/1.mp4');
+
+      expect(
+        hasSameMedia(
+          edit,
+          video(sha256: 'file', videoUrl: 'https://b.example/2.mp4'),
+        ),
+        isTrue,
+      );
+      expect(
+        hasSameMedia(
+          edit,
+          video(sha256: 'other', videoUrl: 'https://a.example/1.mp4'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('goes by the URL when the video has no digest', () {
+      final legacy = video(videoUrl: 'https://a.example/1.mp4');
+
+      expect(
+        hasSameMedia(
+          legacy,
+          video(sha256: 'file', videoUrl: 'https://a.example/1.mp4'),
+        ),
+        isTrue,
+      );
+      expect(
+        hasSameMedia(legacy, video(videoUrl: 'https://a.example/2.mp4')),
+        isFalse,
+      );
+    });
+
+    test('does not match two videos that name no file', () {
+      expect(hasSameMedia(video(), video()), isFalse);
+    });
+  });
+
   group('mergeRepublishedVideo', () {
     VideoEvent video({
       required String id,

@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' hide AspectRatio;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/badges/explore_badges_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -53,11 +52,6 @@ class _MockBadgeRepository extends Mock implements BadgeRepository {
 
   @override
   Future<List<Nip58BadgeDefinition>> loadFederatedDiscovery() async => const [];
-}
-
-class _PreviewVideoService extends MockVideoEventService {
-  @override
-  bool shouldHideVideo(VideoEvent video) => false;
 }
 
 void main() {
@@ -949,7 +943,6 @@ void main() {
             addTearDown(router.dispose);
             await tester.pumpWidget(
               testProviderScope(
-                mockVideoEventService: _PreviewVideoService(),
                 child: MaterialApp.router(
                   routerConfig: router,
                   localizationsDelegates: appLocalizationsDelegates,
@@ -1003,9 +996,12 @@ void main() {
       ) async {
         final repository = VideosRepository(
           nostrClient: createMockNostrService(),
-          warningLabelsResolver: (video) =>
-              video.title == 'Needs a warning' ? const ['violence'] : const [],
-          contentFilter: (video) => video.moderationLabels.contains('violence'),
+          visibilityPolicy: VideoVisibilityPolicy(
+            resolveLabels: (video) => (
+              hide: video.moderationLabels.contains('violence'),
+              warnLabels: [if (video.title == 'Needs a warning') 'violence'],
+            ),
+          ),
         );
         when(() => cubit.state).thenReturn(
           ExploreBadgesState(
@@ -1043,7 +1039,6 @@ void main() {
 
         await tester.pumpWidget(
           testMaterialApp(
-            mockVideoEventService: _PreviewVideoService(),
             additionalOverrides: [
               videosRepositoryProvider.overrideWithValue(repository),
             ],
@@ -1074,7 +1069,12 @@ void main() {
       ) async {
         final repository = VideosRepository(
           nostrClient: createMockNostrService(),
-          contentFilter: (video) => video.moderationLabels.contains('violence'),
+          visibilityPolicy: VideoVisibilityPolicy(
+            resolveLabels: (video) => (
+              hide: video.moderationLabels.contains('violence'),
+              warnLabels: const [],
+            ),
+          ),
         );
         when(() => cubit.state).thenReturn(
           ExploreBadgesState(
@@ -1104,7 +1104,6 @@ void main() {
 
         await tester.pumpWidget(
           testMaterialApp(
-            mockVideoEventService: _PreviewVideoService(),
             additionalOverrides: [
               videosRepositoryProvider.overrideWithValue(repository),
             ],

@@ -374,10 +374,14 @@ Before you may claim this, prove it. Two checks, both required:
 2. **`main` itself is red, at its own HEAD.** Not inferred — read it:
 
    ```bash
-   gh run list --branch main --workflow "Mobile CI" --limit 5 \
+   gh run list --workflow "Mobile CI" --event merge_group --limit 5 \
      --json conclusion,headSha,createdAt
    gh run view <failing-run-id> --log-failed | grep -iE "error •"
    ```
+
+   Mobile CI does not run on push. The queue fast-forwards main to the
+   group head it tested, so a main commit's run is the merge-queue run
+   whose `headSha` equals it; `--branch main` finds none.
 
    The errors on `main`'s run must be the *same* errors as on your
    branch. Different errors mean you have two problems, one of them

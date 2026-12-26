@@ -13,6 +13,13 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+/// A checkout [SupporterRepository.purchase] opened, compared by identity.
+class _Checkout {
+  _Checkout(this.productId);
+
+  final String productId;
+}
+
 /// Persists and surfaces the current [SupporterEntitlement].
 ///
 /// Wraps an [EntitlementValidator] (StoreKit/Play Billing in production) and
@@ -96,11 +103,17 @@ class SupporterRepository {
       StreamController<SupporterEntitlement>.broadcast();
   final StreamController<SupporterEntitlement> _settledPurchases =
       StreamController<SupporterEntitlement>.broadcast();
+  final StreamController<String> _claimedRestores =
+      StreamController<String>.broadcast();
 
   /// Identifies the checkout [purchase] opened, so only that checkout's claim
   /// settles it. A restore or an earlier checkout whose claim is still in
-  /// flight must not end a checkout the user started afterwards.
-  Object? _openCheckout;
+  /// flight must not end a checkout the user started afterwards, and neither
+  /// must a purchase of another product.
+  _Checkout? _openCheckout;
+
+  /// Number of foreground claim requests currently in flight per product ID.
+  final Map<String, int> _inFlightClaims = <String, int>{};
 
   /// The current entitlement (hydrated from cache on construction, refreshed by
   /// the validator stream as purchases arrive).
@@ -126,6 +139,20 @@ class SupporterRepository {
             _prefs.getString(key) == _pubkey,
       );
 
+  /// Whether a foreground claim for [productId] is currently in flight.
+  bool hasClaimInFlight(String productId) =>
+      (_inFlightClaims[productId] ?? 0) > 0;
+
+  /// Whether this account started a purchase of one of [productIds] that was
+  /// never claimed, so the user may have paid without getting it.
+  ///
+  /// Background recovery can't finish it: only a restore the user asks for may
+  /// claim a purchase for the first time. It may also be a checkout that never
+  /// charged anything, since the store doesn't always say which.
+  bool hasUnfinishedPurchase(Set<String> productIds) => productIds.any(
+    (id) => _prefs.getString('$_pendingOwnerPrefix$id') == _pubkey,
+  );
+
   /// A stream of entitlement updates. Emits the current value to new
   /// listeners.
   Stream<SupporterEntitlement> get changes => _controller.stream;
@@ -142,15 +169,25 @@ class SupporterRepository {
   /// none of them can end a checkout the user is watching.
   Stream<SupporterEntitlement> get settledPurchases => _settledPurchases.stream;
 
+  /// The product ID of each purchase Divine accepted for this account that the
+  /// user asked for but that isn't the open checkout's: one they restored, or
+  /// an earlier one the store approved late. Background recovery and renewals
+  /// don't emit here.
+  Stream<String> get claimedRestores => _claimedRestores.stream;
+
   /// The underlying validator, exposed so the UI/cubit can drive purchases and
   /// restores through the same store connection this repository owns.
   EntitlementValidator get validator => _validator;
 
   /// Starts a purchase with the current full pubkey captured in the attempt.
   /// The store result is proof only; it cannot activate support.
+  ///
+  /// [canOpenStore] is asked right before the store's sheet opens, as in
+  /// [EntitlementValidator.purchase].
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,
+    bool Function()? canOpenStore,
   }) async {
     if (!hasServerClient) {
       Log.warning(
@@ -176,7 +213,7 @@ class SupporterRepository {
       );
     }
     await _rememberOwner(pendingKey);
-    final checkout = _openCheckout = Object();
+    final checkout = _openCheckout = _Checkout(productId);
 
     Log.info(
       'Starting supporter purchase for ${pubkeyForLogs(_pubkey)} '
@@ -190,6 +227,7 @@ class SupporterRepository {
         quotedTier: quotedTier,
         capturedPubkey: _pubkey,
         attemptId: 'supporter-${DateTime.now().microsecondsSinceEpoch}',
+        canOpenStore: canOpenStore,
       );
     } on EntitlementException catch (error) {
       _closeCheckout(checkout);
@@ -204,6 +242,8 @@ class SupporterRepository {
       );
       if (_endedWithoutStorePurchase(error) &&
           pendingOwner == null &&
+          // A newer checkout for the product relies on the same marker.
+          _openCheckout?.productId != productId &&
           _prefs.getString(pendingKey) == _pubkey) {
         await _prefs.remove(pendingKey);
       }
@@ -214,7 +254,7 @@ class SupporterRepository {
     }
   }
 
-  void _closeCheckout(Object checkout) {
+  void _closeCheckout(_Checkout checkout) {
     if (identical(_openCheckout, checkout)) _openCheckout = null;
   }
 
@@ -437,8 +477,10 @@ class SupporterRepository {
   }
 
   Future<void> _confirmPurchase(SupporterPurchaseProof proof) async {
-    // Bind the claim to the checkout open when its proof arrived.
-    final checkout = !proof.silent && proof.capturedPubkey == _pubkey
+    // Bind the claim to the checkout open when its proof arrived, if it is for
+    // the same product: a late approval of another one isn't its purchase.
+    final userStarted = !proof.silent && proof.capturedPubkey == _pubkey;
+    final checkout = userStarted && _openCheckout?.productId == proof.productId
         ? _openCheckout
         : null;
     final proofOwnerKey = '$_proofOwnerPrefix${proof.attemptId}';
@@ -498,6 +540,22 @@ class SupporterRepository {
       return;
     }
 
+    var claimTracked = !background;
+    if (claimTracked) {
+      _inFlightClaims[proof.productId] =
+          (_inFlightClaims[proof.productId] ?? 0) + 1;
+    }
+    void releaseInFlightClaim() {
+      if (!claimTracked) return;
+      claimTracked = false;
+      final remaining = (_inFlightClaims[proof.productId] ?? 1) - 1;
+      if (remaining <= 0) {
+        _inFlightClaims.remove(proof.productId);
+      } else {
+        _inFlightClaims[proof.productId] = remaining;
+      }
+    }
+
     try {
       // Legacy restores acquire local ownership only after server acceptance.
       if (owner != null) await _rememberOwner(proofOwnerKey);
@@ -513,6 +571,9 @@ class SupporterRepository {
       );
       await _rememberOwner(proofOwnerKey);
       _handleSnapshot(snapshot);
+      // Clear the in-flight marker before emitting the terminal claim event so
+      // a subsequent buy cannot start waiting after the event has fired.
+      releaseInFlightClaim();
       // A checkout's claim is terminal even when it granted nothing: the
       // Worker verified the purchase and its canonical state is not active.
       // Report the resolved entitlement on the claim-only stream so callers can
@@ -521,6 +582,8 @@ class SupporterRepository {
       if (checkout != null && identical(checkout, _openCheckout)) {
         _openCheckout = null;
         if (!_settledPurchases.isClosed) _settledPurchases.add(_current);
+      } else if (userStarted && !_claimedRestores.isClosed) {
+        _claimedRestores.add(proof.productId);
       }
       await _validator.completePurchase(proof);
       if (_prefs.getString(pendingKey) == _pubkey) {
@@ -548,6 +611,8 @@ class SupporterRepository {
       if (!background) _handleValidatorError(error, stackTrace);
       // Keep the purchase unacknowledged so the store can redeliver it after
       // the Worker or signer becomes available.
+    } finally {
+      releaseInFlightClaim();
     }
   }
 
@@ -610,6 +675,12 @@ class SupporterRepository {
     runDetached(
       _settledPurchases.close(),
       'close the settled-purchase stream',
+      logName: 'SupporterRepository',
+      category: LogCategory.system,
+    );
+    runDetached(
+      _claimedRestores.close(),
+      'close the claimed-restore stream',
       logName: 'SupporterRepository',
       category: LogCategory.system,
     );

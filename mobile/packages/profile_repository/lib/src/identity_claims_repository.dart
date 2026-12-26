@@ -200,6 +200,10 @@ typedef _IdentitySource = ({int createdAt, String id});
 /// Wall-clock seconds, the unit Nostr `created_at` is expressed in.
 int _nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+/// What a Confirmation access check found, and whether the verifier was asked
+/// at all: a signer that can't sign without prompting leaves nothing to send.
+typedef _ConfirmationAnswer = ({ConfirmationAccess access, bool asked});
+
 /// Composes [VerifierClient] with NIP-39 `i` tag parsing off identity
 /// events (kind 10011, with kind-0 tags as the legacy fallback) and a
 /// persistent verified-claims cache.
@@ -220,7 +224,8 @@ class IdentityClaimsRepository {
   /// [signPassively] signs without asking the user, for checks that run on
   /// their own when a screen opens ([confirmationAccess]): it must never
   /// launch an external signer or a bunker prompt. Without it those checks
-  /// answer as unknown.
+  /// answer as unknown, except that a check the user asked for can fall back
+  /// to [signEvent].
   IdentityClaimsRepository({
     required VerifierClient verifierClient,
     IdentityVerificationsDao? identityVerificationsDao,
@@ -240,8 +245,8 @@ class IdentityClaimsRepository {
   /// predate it, and are carried forward on the first write.
   static const int identityEventKind = 10011;
 
-  /// NIP-98 HTTP auth event kind, used to prove ownership when asking the
-  /// verifier to drop a cached OAuth verification.
+  /// NIP-98 HTTP auth event kind, for the Confirmation access check when it
+  /// may prompt.
   static const int _nip98EventKind = 27235;
 
   /// How long [confirmationAccess] waits for the passive signer. A local key
@@ -304,12 +309,12 @@ class IdentityClaimsRepository {
 
   /// The [confirmationAccess] check in flight, shared so screens asking at
   /// the same time sign and send one request between them.
-  Future<ConfirmationAccess>? _confirmationAccessInFlight;
+  Future<_ConfirmationAnswer>? _confirmationAccessInFlight;
 
   /// The newest [confirmationAccess] check, kept after it finishes. A check a
   /// newer one overtook answers with this one, so its callers get the newest
   /// answer even when that answer is unknown and so was not remembered.
-  Future<ConfirmationAccess>? _latestConfirmationAccess;
+  Future<_ConfirmationAnswer>? _latestConfirmationAccess;
 
   /// Parses NIP-39 identity claims out of the given identity-event tag
   /// list (kind 10011, or kind 0 for pre-migration profiles).
@@ -766,11 +771,12 @@ class IdentityClaimsRepository {
   /// the current tags are returned unchanged — re-publishing an identical
   /// event would only churn relays.
   ///
-  /// An OAuth-linked claim also asks the verifier to drop its cached OAuth
-  /// verification, so re-linking asks the provider again instead of passing
-  /// on a 24-hour-old login. That call is best-effort: the tag is already
-  /// gone, which is what the user asked for, and a verifier that refuses the
-  /// revoke must not turn a completed unlink into an error.
+  /// An OAuth-linked claim also asks the verifier to drop its sign-in record,
+  /// so the link stops counting there too and re-linking asks the provider
+  /// again. The list just published is the proof, so nothing else is signed.
+  /// That call is best-effort: the tag is already gone, which is what the
+  /// user asked for, and a verifier that refuses the revoke must not turn a
+  /// completed unlink into an error.
   ///
   /// Throws the same exceptions as [publishClaim].
   Future<List<List<String>>> removeClaim(IdentityClaim claim) async {
@@ -781,40 +787,36 @@ class IdentityClaimsRepository {
         if (_tagIdentityKeyOrNull(tag) != key) tag,
     ];
     if (next.length == base.tags.length) return identityTagsOf(base.tags);
-    final published = await _publishIdentityEvent(
+    final list = await _signIdentityEvent(
       claim.pubkey,
       content: base.content,
       after: base.source,
       tags: next,
     );
+    final published = await _publishSignedIdentityEvent(
+      claim.pubkey,
+      list,
+      next,
+    );
     (_lastRemovedKeys[claim.pubkey] ??= <String>{}).add(key);
-    await _revokeOAuthLink(claim);
+    await _revokeOAuthLink(claim, list);
     return published;
   }
 
-  /// Drops the verifier's cached OAuth verification for [claim].
+  /// Drops the verifier's sign-in record for [claim], with [list], the
+  /// published kind 10011 that no longer holds it, as the proof.
   ///
   /// No-op unless the claim was actually OAuth-linked. Never throws.
-  Future<void> _revokeOAuthLink(IdentityClaim claim) async {
+  Future<void> _revokeOAuthLink(IdentityClaim claim, Event list) async {
     if (claim.proof != IdentityClaim.oauthProof) return;
     if (!VerifierPlatform.oauthPlatforms.contains(claim.platform)) return;
 
     try {
-      final url = _verifierClient.oauthRevokeUrl;
-      final event = await _writeDeps().sign(
-        kind: _nip98EventKind,
-        content: '',
-        tags: [
-          ['u', url],
-          ['method', 'POST'],
-        ],
-      );
-      if (event == null) return;
       await _verifierClient.revokeOAuth(
         platform: claim.platform,
         identity: claim.identity,
         pubkey: claim.pubkey,
-        nip98Event: event.toJson(),
+        list: list.toJson(),
       );
     } on Object catch (e) {
       Log.warning(
@@ -834,29 +836,37 @@ class IdentityClaimsRepository {
   /// [refresh] asks again, for a re-check after a purchase or a refusal.
   /// An [ConfirmationAccess.unknown] answer is a blip, not a fact, so it is
   /// returned but not remembered: the next call asks again.
+  /// The exception is a check that couldn't ask at all, because the signer
+  /// can't sign without prompting: it says nothing against a
+  /// [ConfirmationAccess.has] still remembered, such as one the user just
+  /// approved a signature for, so that answer stands for the rest of its five
+  /// minutes.
   /// Callers of a check a newer one overtook get the newest check's answer.
   ///
-  /// Signs only through the passive signer, so it never prompts the user.
+  /// Signs only through the passive signer, so it never prompts the user,
+  /// unless [allowPrompt] is set. That is for a check the user asked for,
+  /// such as tapping buy: a bunker or external signer can't sign without
+  /// asking, so without it their answer is always unknown. The passive signer
+  /// is still tried first, and the user is asked only when it declines, for as
+  /// long as their signer waits. It always asks the verifier again, and keeps
+  /// its own answer when a newer check comes back unknown or couldn't ask.
   ///
-  /// Never throws: no passive signer, a declined signature, a signer that
+  /// Never throws: no signer, a declined signature, a passive signer that
   /// does not answer within 15 seconds, an unreachable verifier or one
   /// without the endpoint is [ConfirmationAccess.unknown], which callers
   /// treat like [ConfirmationAccess.has].
-  Future<ConfirmationAccess> confirmationAccess({bool refresh = false}) {
-    if (!refresh) {
+  Future<ConfirmationAccess> confirmationAccess({
+    bool refresh = false,
+    bool allowPrompt = false,
+  }) {
+    if (!refresh && !allowPrompt) {
       final inFlight = _confirmationAccessInFlight;
-      if (inFlight != null) return inFlight;
-      final last = _lastConfirmationAccess;
-      final at = _lastConfirmationAccessAt;
-      if (last != null && at != null) {
-        final lifetime = last == ConfirmationAccess.has
-            ? _hasLifetime
-            : _hasNotLifetime;
-        if (clock.now().difference(at) < lifetime) return Future.value(last);
-      }
+      if (inFlight != null) return inFlight.then((answer) => answer.access);
+      final remembered = _rememberedConfirmationAccess;
+      if (remembered != null) return Future.value(remembered);
     }
-    late final Future<ConfirmationAccess> check;
-    check = _askConfirmationAccess().then((access) {
+    late final Future<_ConfirmationAnswer> check;
+    check = _askConfirmationAccess(allowPrompt: allowPrompt).then((answer) {
       final latest = _latestConfirmationAccess;
       if (latest != null && !identical(latest, check)) {
         // A newer check overtook this one, usually a refresh, or a plain
@@ -864,58 +874,106 @@ class IdentityClaimsRepository {
         // so its callers follow the newest check instead, whether it is
         // still running or already finished, and this answer is not
         // remembered.
-        return latest;
+        if (!allowPrompt) return latest;
+        return latest.then((newer) {
+          if (newer.asked && newer.access != ConfirmationAccess.unknown) {
+            return newer;
+          }
+          // This answer stands, so it is the one to remember, unless a third
+          // check has started since. A declined prompt is no answer.
+          if (answer.access != ConfirmationAccess.unknown &&
+              identical(latest, _latestConfirmationAccess)) {
+            _rememberConfirmationAccess(answer.access);
+          }
+          return answer;
+        });
       }
-      _lastConfirmationAccess = access == ConfirmationAccess.unknown
-          ? null
-          : access;
-      _lastConfirmationAccessAt = clock.now();
       _confirmationAccessInFlight = null;
-      return access;
+      if (!answer.asked &&
+          !allowPrompt &&
+          _rememberedConfirmationAccess == ConfirmationAccess.has) {
+        return (access: ConfirmationAccess.has, asked: false);
+      }
+      _rememberConfirmationAccess(answer.access);
+      return answer;
     });
-    return _confirmationAccessInFlight = _latestConfirmationAccess = check;
+    _confirmationAccessInFlight = _latestConfirmationAccess = check;
+    return check.then((answer) => answer.access);
   }
 
-  Future<ConfirmationAccess> _askConfirmationAccess() async {
-    final sign = _signPassively;
-    if (sign == null) return ConfirmationAccess.unknown;
+  void _rememberConfirmationAccess(ConfirmationAccess access) {
+    _lastConfirmationAccess = access == ConfirmationAccess.unknown
+        ? null
+        : access;
+    _lastConfirmationAccessAt = clock.now();
+  }
+
+  /// The last definite answer, while it may still be reused.
+  ConfirmationAccess? get _rememberedConfirmationAccess {
+    final last = _lastConfirmationAccess;
+    final at = _lastConfirmationAccessAt;
+    if (last == null || at == null) return null;
+    final lifetime = last == ConfirmationAccess.has
+        ? _hasLifetime
+        : _hasNotLifetime;
+    return clock.now().difference(at) < lifetime ? last : null;
+  }
+
+  Future<_ConfirmationAnswer> _askConfirmationAccess({
+    required bool allowPrompt,
+  }) async {
+    final signPassively = _signPassively;
+    final signWithPrompt = allowPrompt ? _signEvent : null;
+    const notAsked = (access: ConfirmationAccess.unknown, asked: false);
+    if (signPassively == null && signWithPrompt == null) return notAsked;
+    var asked = false;
     try {
-      final event = await sign(
+      final tags = [
+        ['u', _verifierClient.confirmationAccessUrl],
+        ['method', 'GET'],
+      ];
+      var event = await signPassively
+          ?.call(content: '', tags: tags)
+          .timeout(_passiveSignTimeout);
+      // No timeout on a prompt: the user is reading it.
+      event ??= await signWithPrompt?.call(
+        kind: _nip98EventKind,
         content: '',
-        tags: [
-          ['u', _verifierClient.confirmationAccessUrl],
-          ['method', 'GET'],
-        ],
-      ).timeout(_passiveSignTimeout);
+        tags: tags,
+      );
       if (event == null) {
         Log.warning(
           'Confirmation access check skipped: the signer declined',
           name: 'IdentityClaimsRepository',
         );
-        return ConfirmationAccess.unknown;
+        return notAsked;
       }
+      asked = true;
       final access = await _verifierClient.fetchConfirmationAccess(
         nip98Event: event.toJson(),
       );
-      return switch (access) {
-        true => ConfirmationAccess.has,
-        false => ConfirmationAccess.hasNot,
-        null => ConfirmationAccess.unknown,
-      };
+      return (
+        access: switch (access) {
+          true => ConfirmationAccess.has,
+          false => ConfirmationAccess.hasNot,
+          null => ConfirmationAccess.unknown,
+        },
+        asked: true,
+      );
     } on VerifierApiException catch (e) {
       Log.warning(
         'Confirmation access check refused by the verifier: '
         'HTTP ${e.statusCode}',
         name: 'IdentityClaimsRepository',
       );
-      return ConfirmationAccess.unknown;
+      return (access: ConfirmationAccess.unknown, asked: asked);
     } on Object catch (e) {
       // Only the type: a signer's message can name the account.
       Log.warning(
         'Confirmation access check failed: ${e.runtimeType}',
         name: 'IdentityClaimsRepository',
       );
-      return ConfirmationAccess.unknown;
+      return (access: ConfirmationAccess.unknown, asked: asked);
     }
   }
 
@@ -1280,22 +1338,6 @@ class IdentityClaimsRepository {
       result.events.where((e) => e.kind == kind).toList(),
     );
     return (event: event, conclusive: !result.timedOut && !result.noRelays);
-  }
-
-  /// Signs and publishes a kind-10011 event carrying [tags].
-  Future<List<List<String>>> _publishIdentityEvent(
-    String pubkey, {
-    required List<List<String>> tags,
-    required String content,
-    required _IdentitySource? after,
-  }) async {
-    final event = await _signIdentityEvent(
-      pubkey,
-      tags: tags,
-      content: content,
-      after: after,
-    );
-    return _publishSignedIdentityEvent(pubkey, event, tags);
   }
 
   /// Signs a kind-10011 event carrying [tags], without publishing it.

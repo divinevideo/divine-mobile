@@ -7,7 +7,6 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
-import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
@@ -64,7 +63,6 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     required String authorPubkey,
     required VideosRepository videosRepository,
     required VideoEventService videoEventService,
-    required ContentBlocklistRepository blocklistRepository,
     required ProfilePinsRepository profilePinsRepository,
     required EnrichVideos enrichVideos,
     Stream<void> retryTriggers = const Stream<void>.empty(),
@@ -72,7 +70,6 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   }) : _authorPubkey = authorPubkey,
        _videosRepository = videosRepository,
        _videoEventService = videoEventService,
-       _blocklistRepository = blocklistRepository,
        _pinsRepository = profilePinsRepository,
        _enrichVideos = enrichVideos,
        _loadTelemetry = loadTelemetry,
@@ -138,7 +135,6 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   final String _authorPubkey;
   final VideosRepository _videosRepository;
   final VideoEventService _videoEventService;
-  final ContentBlocklistRepository _blocklistRepository;
   final ProfilePinsRepository _pinsRepository;
   final EnrichVideos _enrichVideos;
 
@@ -590,11 +586,20 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       } on Object catch (error, stackTrace) {
         if (isClosed) return;
         addError(error, stackTrace);
+        // The list this page belonged to is gone, and so is its failure.
+        if (state.nextBefore != before || _refreshes != refreshes) {
+          if (state.hasLoadMoreError) return;
+          continue;
+        }
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
       // A refresh or another page has changed the list meanwhile.
-      if (state.nextBefore != before || _refreshes != refreshes) continue;
+      if (state.nextBefore != before || _refreshes != refreshes) {
+        // The page the list goes on with has failed, and waits for a retry.
+        if (state.hasLoadMoreError) return;
+        continue;
+      }
 
       if (pageVideos.isEmpty) {
         if (_isAdvancingRestPage(result, before)) {
@@ -637,11 +642,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ) async {
     if (!state.hasMoreContent) return;
     emit(state.copyWith(isLoadingMore: true, hasLoadMoreError: false));
+    final before = state.nextBefore;
+    final refreshes = _refreshes;
 
     try {
-      if (state.nextBefore != null) {
-        final before = state.nextBefore;
-        final refreshes = _refreshes;
+      if (before != null) {
         final result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
           before: before,
@@ -736,7 +741,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
-      emit(state.copyWith(isLoadingMore: false, hasLoadMoreError: true));
+      emit(
+        state.copyWith(
+          isLoadingMore: false,
+          // The failure of a page of a list replaced since says nothing, also
+          // not that the page after it did not fail.
+          hasLoadMoreError:
+              (state.nextBefore == before && _refreshes == refreshes) ||
+              state.hasLoadMoreError,
+        ),
+      );
     }
   }
 
@@ -1472,15 +1486,21 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   // Source helpers (ported from the provider)
   // ---------------------------------------------------------------------------
 
+  /// The author's videos read from relays, to merge with the server's.
+  ///
+  /// An expired one stays until the merge, where it replaces the older copy a
+  /// server may still return; [_applyFeedFilters] then leaves it out.
   List<VideoEvent> _relayVideosSnapshot() {
-    var videos = _videoEventService
-        .authorVideos(_authorPubkey)
-        .where((v) => !v.isRepost)
-        .toList();
-    videos = _metadataCache.apply(videos);
-    return _withoutTombstones(
-      _videoEventService.filterVideoList(videos, includeFeedShape: false),
+    final videos = _metadataCache.apply(
+      _videoEventService
+          .authorVideos(_authorPubkey)
+          .where((v) => !v.isRepost)
+          .toList(),
     );
+    return [
+      ..._filterVisible(videos),
+      ..._withoutTombstones(videos.where((v) => v.isExpired).toList()),
+    ];
   }
 
   /// Every emit derives the displayed sequence through here, so the pinned
@@ -1493,28 +1513,25 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       base: filtered,
       pinnedCoordinates: _pinnedCoordinates,
       resolved: {
-        for (final video in _withoutTombstones(
-          _filterVisible(_resolvedPinnedVideos.values.toList()),
+        for (final video in _filterVisible(
+          _resolvedPinnedVideos.values.toList(),
         ))
           video.divineAddress!: video,
       },
     );
   }
 
-  /// Rechecks expiry and viewer preferences for both the feed window and
-  /// held pins. REST author pages have no per-viewer block applied (#4782).
+  /// The videos the viewer may see now, for both the feed window and held pins:
+  /// [VideosRepository.getAuthorFeed] returns its pages unfiltered (#4782).
+  ///
+  /// A profile shows its author's videos in any shape, and the replies they
+  /// kept in a comment thread.
   List<VideoEvent> _filterVisible(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
-    final candidates = videos
-        .where(
-          (video) =>
-              !video.isExpired &&
-              !_blocklistRepository.shouldFilterFromFeeds(video.pubkey),
-        )
-        .toList();
-    return _videoEventService.filterVideoList(
-      candidates,
+    return _videosRepository.applyContentPreferences(
+      videos,
       includeFeedShape: false,
+      includeReplyOnly: true,
     );
   }
 

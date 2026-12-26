@@ -225,6 +225,9 @@ class MainActivity : FlutterFragmentActivity() {
         // Hands a video to Instagram's story composer.
         flutterEngine.plugins.add(InstagramStorySharePlugin())
 
+        // Samples the main thread while it is blocked, for the hang log.
+        flutterEngine.plugins.add(MainThreadWatchdogPlugin())
+
         // Installs an update from Google Play without leaving the app.
         playAppUpdatePlugin = PlayAppUpdatePlugin().also { flutterEngine.plugins.add(it) }
 

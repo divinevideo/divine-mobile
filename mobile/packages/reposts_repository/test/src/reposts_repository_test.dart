@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:test/test.dart';
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class MockNostrClient extends Mock implements NostrClient {}
 
@@ -1909,6 +1912,64 @@ void main() {
     });
 
     group('fetchUserReposts', () {
+      test('reads public reposts from the index before relays', () async {
+        final api = _MockFunnelcakeApiClient();
+        final repo = RepostsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        final event = MockEvent();
+        when(() => event.createdAt).thenReturn(100);
+        when(() => event.content).thenReturn('+');
+        when(() => event.tags).thenReturn([
+          ['a', '34236:author:item'],
+        ]);
+        when(
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reposts,
+            limit: 500,
+          ),
+        ).thenAnswer((_) async => ProfileActivityPage(events: [event, event]));
+        expect(await repo.fetchUserReposts('author'), ['34236:author:item']);
+        when(
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reposts,
+            limit: 500,
+          ),
+        ).thenAnswer((_) async => const ProfileActivityPage(events: []));
+        expect(await repo.fetchUserReposts('author'), isEmpty);
+        verifyNever(() => mockNostrClient.readEvents(any()));
+      });
+
+      test('falls back when the index cannot serve reposts', () async {
+        final api = _MockFunnelcakeApiClient();
+        final repo = RepostsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        when(
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reposts,
+            limit: 500,
+          ),
+        ).thenThrow(const FunnelcakeException('unavailable'));
+        when(
+          () => mockNostrClient.readEvents(any()),
+        ).thenAnswer((_) async => _answered([]));
+        expect(await repo.fetchUserReposts('author'), isEmpty);
+        verifyInOrder([
+          () => api.getProfileActivity(
+            'author',
+            ProfileActivity.reposts,
+            limit: 500,
+          ),
+          () => mockNostrClient.readEvents(any()),
+        ]);
+      });
+
       test('fetches reposts for any user pubkey', () async {
         const otherUserPubkey =
             'other_user_pubkey_64_chars_'

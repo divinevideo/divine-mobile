@@ -1076,7 +1076,7 @@ class StoreSubmissionOwnershipInvariantTest(unittest.TestCase):
             "external": "IN_BETA_TESTING" if public else "READY_FOR_BETA_SUBMISSION",
         }
 
-    def test_unresolved_issues_for_older_ready_for_review_version_blocks_cleanly_in_plan_tick(self):
+    def test_unresolved_issues_for_later_ready_for_review_version_blocks_cleanly_in_plan_tick(self):
         older_build = self._prod_build(
             build_id="mb1040", number=1040, version="1.0.44", sha=SHA_OLD
         )
@@ -1086,7 +1086,7 @@ class StoreSubmissionOwnershipInvariantTest(unittest.TestCase):
         versions = [
             {
                 "id": "mv-old",
-                "version": "1.0.44",
+                "version": "1.0.48",
                 "state": "READY_FOR_REVIEW",
                 "build_id": "mb1040",
             }
@@ -1154,7 +1154,7 @@ class StoreSubmissionOwnershipInvariantTest(unittest.TestCase):
         versions = [
             {
                 "id": "mv-old",
-                "version": "1.0.44",
+                "version": "1.0.48",
                 "state": "READY_FOR_REVIEW",
                 "build_id": "mb1040",
             }
@@ -1306,7 +1306,7 @@ class StoreSubmissionOwnershipInvariantTest(unittest.TestCase):
         versions = [
             {
                 "id": "mv-old",
-                "version": "1.0.44",
+                "version": "1.0.48",
                 "state": "READY_FOR_REVIEW",
                 "build_id": "mb1040",
             }

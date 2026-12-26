@@ -1550,6 +1550,152 @@ void main() {
       });
 
       blocTest<ProfileRepostedVideosBloc, ProfileRepostedVideosState>(
+        'continues after removal of the last visible video during pagination',
+        build: () => createBloc(targetUserPubkey: otherUserPubkey),
+        seed: () => ProfileRepostedVideosState(
+          status: ProfileRepostedVideosStatus.success,
+          repostedAddressableIds: [
+            createAddressableId(currentUserPubkey, 'a'),
+            createAddressableId(currentUserPubkey, 'b'),
+          ],
+          videos: [
+            createTestVideo(id: 'a', pubkey: currentUserPubkey, vineId: 'a'),
+          ],
+          nextPageOffset: 1,
+        ),
+        act: (bloc) async {
+          final pending = Completer<List<VideoEvent>>();
+          when(
+            () => mockVideosRepository.getVideosForList([
+              createAddressableId(currentUserPubkey, 'b'),
+            ]),
+          ).thenAnswer((_) => pending.future);
+          bloc.add(const ProfileRepostedVideosLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => s.isLoadingMore);
+          bloc.add(const ProfileRepostedVideosVideoRemoved('a'));
+          await bloc.stream.firstWhere((s) => s.videos.isEmpty);
+          pending.complete([
+            createTestVideo(id: 'b', pubkey: currentUserPubkey, vineId: 'b'),
+          ]);
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((v) => v.id), ['b']);
+          expect(bloc.state.nextPageOffset, 1);
+          expect(bloc.state.hasMoreContent, isFalse);
+        },
+      );
+
+      for (final failed in [false, true]) {
+        blocTest<ProfileRepostedVideosBloc, ProfileRepostedVideosState>(
+          'continues a superseded page from the refreshed offset (error = $failed)',
+          build: () => createBloc(targetUserPubkey: otherUserPubkey),
+          seed: () => ProfileRepostedVideosState(
+            status: ProfileRepostedVideosStatus.success,
+            repostedAddressableIds: [
+              createAddressableId(currentUserPubkey, 'first'),
+              createAddressableId(currentUserPubkey, 'old'),
+            ],
+            videos: [
+              createTestVideo(
+                id: 'first',
+                pubkey: currentUserPubkey,
+                vineId: 'first',
+              ),
+            ],
+            nextPageOffset: 1,
+          ),
+          act: (bloc) async {
+            final pending = Completer<List<VideoEvent>>();
+            final refreshedIds = [
+              createAddressableId(currentUserPubkey, 'first'),
+              for (var i = 1; i < ProfileTabPagination.pageSize; i++)
+                createAddressableId(currentUserPubkey, 'new-$i'),
+              createAddressableId(currentUserPubkey, 'last'),
+            ];
+            when(() => mockRepostsRepository.fetchUserReposts(otherUserPubkey))
+                .thenAnswer((_) async => refreshedIds);
+            when(
+              () => mockVideosRepository.getVideosForList(any()),
+            ).thenAnswer((call) async {
+              final ids = call.positionalArguments.first as List<String>;
+              if (ids.contains(createAddressableId(currentUserPubkey, 'old'))) {
+                return pending.future;
+              }
+              final id = ids.contains(refreshedIds.last) ? 'last' : 'new-1';
+              return [
+                createTestVideo(id: id, pubkey: currentUserPubkey, vineId: id),
+              ];
+            });
+            bloc.add(const ProfileRepostedVideosLoadMoreRequested());
+            await bloc.stream.firstWhere((s) => s.isLoadingMore);
+            final sync = Completer<void>();
+            bloc.add(ProfileRepostedVideosSyncRequested(completer: sync));
+            await sync.future;
+            expect(bloc.state.hasMoreContent, isTrue);
+            expect(bloc.state.nextPageOffset, ProfileTabPagination.pageSize);
+            if (failed) {
+              pending.completeError(StateError('superseded'));
+            } else {
+              pending.complete([
+                createTestVideo(
+                  id: 'old',
+                  pubkey: currentUserPubkey,
+                  vineId: 'old',
+                ),
+              ]);
+            }
+            await pumpEventQueue();
+          },
+          verify: (bloc) {
+            expect(bloc.state.videos.map((v) => v.id), [
+              'first',
+              'new-1',
+              'last',
+            ]);
+            expect(bloc.state.hasMoreContent, isFalse);
+            expect(bloc.state.isLoadingMore, isFalse);
+          },
+        );
+      }
+
+      blocTest<ProfileRepostedVideosBloc, ProfileRepostedVideosState>(
+        'discards an older page after a public refresh removes all activity',
+        build: () => createBloc(targetUserPubkey: otherUserPubkey),
+        seed: () => ProfileRepostedVideosState(
+          status: ProfileRepostedVideosStatus.success,
+          repostedAddressableIds: [
+            createAddressableId(currentUserPubkey, 'd1'),
+            createAddressableId(currentUserPubkey, 'd2'),
+          ],
+          videos: [
+            createTestVideo(id: 'e1', pubkey: currentUserPubkey, vineId: 'd1'),
+          ],
+          nextPageOffset: 1,
+        ),
+        act: (bloc) async {
+          final page = Completer<List<VideoEvent>>();
+          when(() => mockVideosRepository.getVideosForList(any()))
+              .thenAnswer((_) => page.future);
+          bloc.add(const ProfileRepostedVideosLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => s.isLoadingMore);
+          final refreshed = Completer<void>();
+          bloc.add(ProfileRepostedVideosSyncRequested(completer: refreshed));
+          await refreshed.future;
+          expect(bloc.state.videos, isEmpty);
+          page.complete([
+            createTestVideo(id: 'e2', pubkey: currentUserPubkey, vineId: 'd2'),
+          ]);
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos, isEmpty);
+          expect(bloc.state.repostedAddressableIds, isEmpty);
+          expect(bloc.state.nextPageOffset, 0);
+          expect(bloc.state.isLoadingMore, isFalse);
+        },
+      );
+
+      blocTest<ProfileRepostedVideosBloc, ProfileRepostedVideosState>(
         'fetches reposts via repository.fetchUserReposts for other user',
         build: () => createBloc(targetUserPubkey: otherUserPubkey),
         act: (bloc) => bloc.add(const ProfileRepostedVideosSyncRequested()),

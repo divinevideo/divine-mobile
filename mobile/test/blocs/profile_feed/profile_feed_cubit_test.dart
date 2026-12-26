@@ -13,12 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
-import 'package:nostr_client/nostr_client.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
+import 'package:nostr_sdk/nostr_sdk.dart' show EventKind, ReadScope;
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:openvine/constants/app_constants.dart';
-import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/repositories/profile_pins_repository.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
@@ -29,9 +27,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/screen_load_recorder.dart';
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_pubkeys.dart';
-
-class _MockNostrClient extends Mock implements NostrClient {}
+import '../../helpers/test_video_visibility_policy.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -58,7 +56,7 @@ class _ExpiringPinnedVideo extends VideoEvent {
   final bool Function() _hasExpired;
 
   @override
-  bool get isExpired => _hasExpired();
+  int? get expirationTimestamp => _hasExpired() ? 0 : null;
 }
 
 /// In-memory [CacheDao] so the cubit's [CacheSync] reads/writes are isolated
@@ -161,9 +159,7 @@ AuthorFeedResult _result(
 class _Harness {
   _Harness() {
     when(() => ves.authorVideos(any())).thenReturn(const <VideoEvent>[]);
-    when(
-      () => ves.filterVideoList(any(), includeFeedShape: false),
-    ).thenAnswer((i) => i.positionalArguments[0] as List<VideoEvent>);
+    policy = testVideoVisibilityPolicy(blocklistRepository: blocklist);
     when(() => ves.isVideoEventKnownDeleted(any())).thenReturn(false);
     when(() => ves.subscribeToUserVideos(any())).thenAnswer((_) async {});
     when(
@@ -197,11 +193,38 @@ class _Harness {
   final pins = _MockProfilePinsRepository();
   final retryTriggers = StreamController<void>.broadcast();
 
+  /// The real rules [repo] filters by. A test turns a setting on by replacing
+  /// them.
+  VideoVisibilityPolicy get policy => _policy;
+  late VideoVisibilityPolicy _policy;
+  set policy(VideoVisibilityPolicy policy) {
+    _policy = policy;
+    stubVideoVisibility(
+      repo,
+      visibilityPolicy: policy,
+      deletedFilter: ves.isVideoEventKnownDeleted,
+    );
+  }
+
   void Function()? onChanged;
   void Function(VideoEvent)? onUpdate;
 
   List<VideoEvent> enrichInput = const [];
   Future<List<VideoEvent>> Function(List<VideoEvent>)? enrichOverride;
+
+  /// Has [repo] let through only the videos [shows] accepts.
+  void showOnly(bool Function(VideoEvent) shows) {
+    when(
+      () => repo.applyContentPreferences(
+        any(),
+        includeFeedShape: any(named: 'includeFeedShape'),
+        includeReplyOnly: any(named: 'includeReplyOnly'),
+      ),
+    ).thenAnswer(
+      (i) =>
+          (i.positionalArguments[0] as List<VideoEvent>).where(shows).toList(),
+    );
+  }
 
   Future<List<VideoEvent>> _noopEnrich(List<VideoEvent> videos) async {
     enrichInput = videos;
@@ -247,7 +270,6 @@ class _Harness {
         authorPubkey: _author,
         videosRepository: repo,
         videoEventService: ves,
-        blocklistRepository: blocklist,
         profilePinsRepository: pins,
         enrichVideos: enrichOverride ?? _noopEnrich,
         retryTriggers: retryTriggers.stream,
@@ -322,27 +344,31 @@ void main() {
       final hosting = DivineHostFilterService(
         await SharedPreferences.getInstance(),
       );
-      final client = _MockNostrClient();
-      when(() => client.publicKey).thenReturn(_author);
-      final service = VideoEventService(
-        client,
-        crashReporter: const SilentCrashReporter(),
-      )..setDivineHostFilterService(hosting);
-      addTearDown(service.dispose);
       addTearDown(hosting.dispose);
+      h.policy = testVideoVisibilityPolicy(
+        divineHostFilterService: hosting,
+        viewerPubkey: () => _author,
+      );
       final video = _video('own-external');
-      when(() => h.ves.filterVideoList(any(), includeFeedShape: false))
-          .thenAnswer(
-            (i) => service.filterVideoList(
-              i.positionalArguments[0] as List<VideoEvent>,
-              includeFeedShape: false,
-            ),
-          );
       h.stubAuthorFeed(_result([video], hasMore: false));
       final cubit = h.build();
       addTearDown(cubit.close);
       await pumpEventQueue();
       expect(cubit.state.videos, [video]);
+    });
+
+    test('keeps a reply its creator kept in its thread', () async {
+      final reply = _video(
+        'reply',
+        eventKind: EventKind.videoVertical,
+      ).copyWith(rawTags: {'E': 'e' * 64, 'e': 'e' * 64});
+      // A feed leaves the reply to its thread.
+      expect(h.policy.decide(reply).visible, isNull);
+
+      final cubit = await buildReady(_result([reply], hasMore: false));
+      addTearDown(cubit.close);
+
+      expect(cubit.state.videos.map((v) => v.id), ['reply']);
     });
 
     for (final source in ['REST', 'relay', 'pin']) {
@@ -352,31 +378,17 @@ void main() {
           await SharedPreferences.getInstance(),
         );
         await preference.setPreference(FeedAspectRatioPreference.squareOnly);
-        final service = VideoEventService(
-          _MockNostrClient(),
-          crashReporter: const SilentCrashReporter(),
-        )..setFeedAspectRatioPreferenceService(preference);
-        addTearDown(service.dispose);
         addTearDown(preference.dispose);
+        h.policy = testVideoVisibilityPolicy(
+          feedAspectRatioPreferenceService: preference,
+        );
         final portrait = _video(
           'portrait',
           dTag: 'portrait',
           dimensions: '720x1280',
         );
-        // A feed caller drops the portrait video under this preference.
-        expect(service.filterVideoList([portrait]), isEmpty);
-        // Forward the flag the cubit passes, so the real preference decides.
-        when(
-          () => h.ves.filterVideoList(
-            any(),
-            includeFeedShape: any(named: 'includeFeedShape'),
-          ),
-        ).thenAnswer(
-          (i) => service.filterVideoList(
-            i.positionalArguments[0] as List<VideoEvent>,
-            includeFeedShape: i.namedArguments[#includeFeedShape] as bool,
-          ),
-        );
+        // A feed drops the portrait video under this preference.
+        expect(h.policy.decide(portrait).visible, isNull);
         h.stubAuthorFeed(
           _result(source == 'REST' ? [portrait] : [], hasMore: false),
         );
@@ -534,21 +546,9 @@ void main() {
         final provenance = VideoProvenanceFilterService(
           await SharedPreferences.getInstance(),
         );
-        final client = _MockNostrClient();
-        when(() => client.publicKey).thenReturn('');
-        final service = VideoEventService(
-          client,
-          crashReporter: const SilentCrashReporter(),
-        )..setProvenanceFilterService(provenance);
-        addTearDown(service.dispose);
         addTearDown(provenance.dispose);
-        when(
-          () => h.ves.filterVideoList(any(), includeFeedShape: false),
-        ).thenAnswer(
-          (i) => service.filterVideoList(
-            i.positionalArguments[0] as List<VideoEvent>,
-            includeFeedShape: false,
-          ),
+        h.policy = testVideoVisibilityPolicy(
+          provenanceFilterService: provenance,
         );
         // Only the API marks an archived Vine; its relay copy is held first.
         final fromRelay = _video('vine', dTag: 'vine');
@@ -941,10 +941,25 @@ void main() {
 
       test('videos a filter change reveals clear the failure', () async {
         when(() => h.ves.authorVideos(_author)).thenReturn([_video('x')]);
-        when(() => h.blocklist.shouldFilterFromFeeds(_author)).thenReturn(true);
-        h.stubAuthorFeedThrows(Exception('unreachable'));
+        final answer = Completer<AuthorFeedResult>();
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            before: any(named: 'before'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) => answer.future);
         final cubit = h.build();
         addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['x']);
+
+        // The viewer blocks the author before the load fails.
+        when(() => h.blocklist.shouldFilterFromFeeds(_author)).thenReturn(true);
+        cubit.add(const ProfileFeedFiltersChanged());
+        await pumpEventQueue();
+        answer.completeError(Exception('unreachable'));
         await pumpEventQueue();
         expect(cubit.state.status, ProfileFeedStatus.failure);
 
@@ -1739,13 +1754,7 @@ void main() {
 
         test('leave no gap when they were filling the first page', () async {
           // So few videos show that the first page is filled from later ones.
-          when(
-            () => h.ves.filterVideoList(any(), includeFeedShape: false),
-          ).thenAnswer(
-            (i) => (i.positionalArguments[0] as List<VideoEvent>)
-                .where((v) => (5000 - v.createdAt) % 10 == 0)
-                .toList(),
-          );
+          h.showOnly((v) => (5000 - v.createdAt) % 10 == 0);
           final held = holdPages({4903});
           final cubit = h.build();
           addTearDown(cubit.close);
@@ -1763,16 +1772,44 @@ void main() {
           ]);
         });
 
+        test('do not fail the refreshed list when they fail', () async {
+          final held = holdPages({4903});
+          final cubit = await refreshWhileLoadingThirdPage();
+          addTearDown(cubit.close);
+
+          held[4903]!.completeError(Exception('offline'));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, everything.take(50));
+          expect(cubit.state.isLoadingMore, isFalse);
+          expect(cubit.state.hasLoadMoreError, isFalse);
+        });
+
+        test('go on filling the first page when they fail', () async {
+          // So few videos show that the first page is filled from later ones.
+          h.showOnly((v) => (5000 - v.createdAt) % 10 == 0);
+          final held = holdPages({4903});
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4903);
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4952);
+
+          held[4903]!.completeError(Exception('offline'));
+          await pumpEventQueue(times: 200);
+
+          expect(cubit.state.hasLoadMoreError, isFalse);
+          expect(cubit.state.videos.take(20).map((v) => v.id), [
+            for (var i = 0; i < 200; i += 10) 'v$i',
+          ]);
+        });
+
         test('bring no deleted video back when they were filling the first '
             'page', () async {
           // So few videos show that the first page is filled from later ones.
-          when(
-            () => h.ves.filterVideoList(any(), includeFeedShape: false),
-          ).thenAnswer(
-            (i) => (i.positionalArguments[0] as List<VideoEvent>)
-                .where((v) => (5000 - v.createdAt) % 10 == 0)
-                .toList(),
-          );
+          h.showOnly((v) => (5000 - v.createdAt) % 10 == 0);
           final held = holdPages({4952});
           final cubit = h.build();
           addTearDown(cubit.close);
@@ -1869,6 +1906,95 @@ void main() {
           expect(cubit.state.hasMoreContent, isTrue);
           expect(cubit.state.isLoadingMore, isFalse);
         });
+      });
+
+      group('while the first page is being filled from the same position', () {
+        late Map<int?, List<Completer<AuthorFeedResult>>> requests;
+
+        Future<ProfileFeedCubit> askTwiceForSecondPage() async {
+          // So few videos show that the first page is filled from later ones.
+          h.showOnly((v) => (5000 - v.createdAt) % 10 == 0);
+          requests = {};
+          when(
+            () => h.repo.getAuthorFeed(
+              authorPubkey: any(named: 'authorPubkey'),
+              before: any(named: 'before'),
+              relaySeed: any(named: 'relaySeed'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((i) {
+            final before = i.namedArguments[#before] as int?;
+            final request = Completer<AuthorFeedResult>();
+            requests.putIfAbsent(before, () => []).add(request);
+            if (before == null) request.complete(page(null));
+            return request.future;
+          });
+          final cubit = h.build();
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(requests[4952], hasLength(2));
+          return cubit;
+        }
+
+        test('its failure does not clear that of the page after it', () async {
+          final cubit = await askTwiceForSecondPage();
+          addTearDown(cubit.close);
+          final [filling, loadingMore] = requests[4952]!;
+          filling.complete(page(4952));
+          await pumpEventQueue();
+          requests[4903]!.single.completeError(Exception('offline'));
+          await pumpEventQueue();
+          expect(cubit.state.hasLoadMoreError, isTrue);
+
+          loadingMore.completeError(Exception('offline'));
+          await pumpEventQueue();
+
+          expect(cubit.state.isLoadingMore, isFalse);
+          expect(cubit.state.hasLoadMoreError, isTrue);
+        });
+
+        test('its failure does not fail a list the filling moved on', () async {
+          final cubit = await askTwiceForSecondPage();
+          addTearDown(cubit.close);
+          final [filling, loadingMore] = requests[4952]!;
+          filling.complete(page(4952));
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4903);
+
+          loadingMore.completeError(Exception('offline'));
+          await pumpEventQueue();
+
+          expect(cubit.state.isLoadingMore, isFalse);
+          expect(cubit.state.hasLoadMoreError, isFalse);
+          // The filling still waits for the page after; end it there.
+          requests[4903]!.single.completeError(Exception('offline'));
+          await pumpEventQueue();
+        });
+
+        for (final fails in [true, false]) {
+          test('the filling does not repeat a page that failed, once its own '
+              '${fails ? 'fails' : 'arrives'}', () async {
+            final cubit = await askTwiceForSecondPage();
+            addTearDown(cubit.close);
+            final [filling, loadingMore] = requests[4952]!;
+            loadingMore.complete(page(4952));
+            await pumpEventQueue();
+            cubit.add(const ProfileFeedLoadMoreRequested());
+            await pumpEventQueue();
+            requests[4903]!.single.completeError(Exception('offline'));
+            await pumpEventQueue();
+            expect(cubit.state.hasLoadMoreError, isTrue);
+
+            fails
+                ? filling.completeError(Exception('offline'))
+                : filling.complete(page(4952));
+            await pumpEventQueue();
+
+            expect(requests[4903], hasLength(1));
+            expect(cubit.state.hasLoadMoreError, isTrue);
+          });
+        }
       });
 
       group('for a restored list', () {
@@ -2174,6 +2300,72 @@ void main() {
         clock.flushMicrotasks();
 
         expect(cubit.state.videos.single.seriesCoordinate, equals(series));
+        unawaited(cubit.close());
+        clock.flushMicrotasks();
+      });
+    });
+
+    test('leaves out a video served over plain HTTP', () {
+      fakeAsync((clock) {
+        final kept = _video('kept');
+        final insecure = _video(
+          'insecure',
+        ).copyWith(videoUrl: 'http://example.com/insecure.mp4');
+
+        final cubit = buildReadyWithClock(_result([insecure, kept]), clock);
+
+        expect(cubit.state.videos, [kept]);
+        unawaited(cubit.close());
+        clock.flushMicrotasks();
+      });
+    });
+
+    test('an expired edit does not bring back the copy it replaced', () {
+      fakeAsync((clock) {
+        final original = _video('original', vineId: 'clip', signedAt: 1000);
+        final cubit = buildReadyWithClock(_result([original]), clock);
+        expect(cubit.state.videos, [original]);
+
+        // The server still returns the copy from before the edit.
+        when(() => h.ves.authorVideos(_author)).thenReturn([
+          original.copyWith(
+            id: 'edit',
+            eventCreatedAt: 2000,
+            expirationTimestamp: 3000,
+          ),
+        ]);
+        h.onChanged!();
+        clock.elapse(ProfileFeedCubit.relaySnapshotAudit);
+        clock.flushMicrotasks();
+
+        expect(cubit.state.videos, isEmpty);
+        unawaited(cubit.close());
+        clock.flushMicrotasks();
+      });
+    });
+
+    test('a deleted expired edit leaves the server copy in place', () {
+      fakeAsync((clock) {
+        final original = _video('original', vineId: 'clip', signedAt: 1000);
+        final edit = original.copyWith(
+          id: 'edit',
+          eventCreatedAt: 2000,
+          expirationTimestamp: 3000,
+        );
+        final cubit = buildReadyWithClock(_result([original]), clock);
+
+        when(() => h.ves.isVideoEventKnownDeleted(edit)).thenReturn(true);
+        when(
+          () => h.ves.authorVideos(_author),
+        ).thenReturn([edit, _video('newer', createdAt: 9000)]);
+        h.onChanged!();
+        clock.elapse(ProfileFeedCubit.relaySnapshotAudit);
+        clock.flushMicrotasks();
+
+        expect(
+          cubit.state.videos.map((video) => video.id),
+          equals(['newer', 'original']),
+        );
         unawaited(cubit.close());
         clock.flushMicrotasks();
       });
@@ -2784,13 +2976,7 @@ void main() {
 
         /// Stands in for turning on "Only show camera-verified videos".
         Future<void> showOnlyCameraVerified(ProfileFeedCubit cubit) async {
-          when(
-            () => h.ves.filterVideoList(any(), includeFeedShape: false),
-          ).thenAnswer(
-            (i) => (i.positionalArguments[0] as List<VideoEvent>)
-                .where((v) => v.isVerifiedArchive)
-                .toList(),
-          );
+          h.showOnly((v) => v.isVerifiedArchive);
           cubit.add(const ProfileFeedFiltersChanged());
           await pumpEventQueue();
         }

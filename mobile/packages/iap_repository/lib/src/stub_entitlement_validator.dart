@@ -26,11 +26,16 @@ class StubEntitlementValidator implements EntitlementValidator {
       Future.value(const <SupporterTier>[]);
 
   @override
+  Future<List<SupporterTier>> fetchConfirmationProducts() =>
+      Future.value(const <SupporterTier>[]);
+
+  @override
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) => Future.error(const StoreUnavailableException());
 
   @override
@@ -44,7 +49,8 @@ class StubEntitlementValidator implements EntitlementValidator {
   Stream<SupporterEntitlement> get entitlementChanges => _controller.stream;
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges => const Stream.empty();
+  Stream<EntitlementLifecycleChange> get lifecycleChanges =>
+      const Stream.empty();
 
   @override
   Stream<SupporterPurchaseProof> get purchaseProofChanges =>

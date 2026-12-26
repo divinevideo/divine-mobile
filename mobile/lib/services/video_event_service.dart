@@ -7,7 +7,7 @@
 /// 1. Subscription Management - Creating/cancelling subscriptions for 4 feed types
 /// 2. Event Reception & Routing - Real-time event streaming from Nostr relay
 /// 3. Event Processing - Converting Nostr events to VideoEvent objects
-/// 4. Filtering - Blocklist, hashtags, URL validation
+/// 4. Filtering - Hashtags and deletions; VideoVisibilityPolicy judges the rest
 /// 5. Caching - Managing one event list per subscription type
 /// 6. Sorting - Engagement-based, chronological
 /// 7. Retry & Recovery - Connection error detection, automatic retry
@@ -17,7 +17,8 @@ library;
 
 import 'dart:async';
 
-import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart'
+    show BlocklistChange;
 import 'package:flutter/widgets.dart';
 import 'package:likes_repository/likes_repository.dart';
 import 'package:models/models.dart' hide NIP71VideoKinds;
@@ -33,34 +34,24 @@ import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/author_video_buckets.dart';
 import 'package:openvine/services/author_video_history_loader.dart';
-import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/connection_status_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
-import 'package:openvine/services/divine_host_filter_service.dart';
-import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/event_router.dart';
-import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/feed_load_trace.dart';
 import 'package:openvine/services/feed_retry_scheduler.dart';
 import 'package:openvine/services/feed_viewers.dart';
-import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/open_feed_requests.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/repost_resolver.dart';
-import 'package:openvine/services/video_block_policy.dart';
 import 'package:openvine/services/video_deletion_tombstones.dart';
 import 'package:openvine/services/video_event_subscription_id.dart';
 import 'package:openvine/services/video_filter_builder.dart';
-import 'package:openvine/services/video_provenance_filter_service.dart';
-import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/log_tag_sanitizer.dart';
-import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:video_event_cache/video_event_cache.dart';
 import 'package:videos_repository/videos_repository.dart'
-    show isNewerVideoRevision, mergeRepublishedVideo;
+    show VideoVisibilityPolicy, isNewerVideoRevision, mergeRepublishedVideo;
 
 /// Subscription types for different video feed categories
 enum SubscriptionType {
@@ -73,15 +64,21 @@ enum SubscriptionType {
 /// Service for handling video events (NIP-71 kinds 22, 34236) with separate lists per subscription type
 /// REFACTORED: Multiple event lists per subscription type with proper REQ filtering
 class VideoEventService extends ChangeNotifier implements VideoEventCache {
+  /// Lets the videos [visibilityPolicy] shows into the feeds, and announces
+  /// the loaded videos of an account that [blocklistChanges] adds to a list on
+  /// [removedVideoIds].
   VideoEventService(
     this._nostrService, {
     required CrashReporter crashReporter,
+    required VideoVisibilityPolicy visibilityPolicy,
+    Stream<BlocklistChange>? blocklistChanges,
     ProfileRepository? profileRepository,
     EventRouter? eventRouter,
     VideoFilterBuilder? videoFilterBuilder,
     PerformanceTraceMonitor? performanceMonitor,
     ConnectionStatusService? connectionService,
   }) : _crashReporter = crashReporter,
+       _visibilityPolicy = visibilityPolicy,
        _profileRepository = profileRepository,
        _eventRouter = eventRouter,
        _videoFilterBuilder = videoFilterBuilder,
@@ -90,6 +87,20 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor() {
     _initializeRepostResolver();
+    _blocklistChangesSubscription = blocklistChanges?.listen(
+      (change) {
+        if (change.isAddition) _sweepAuthor(change.pubkey);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        Log.error(
+          'VideoEventService: blocklist changes stream error - $error',
+          name: 'VideoEventService',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+      },
+    );
   }
   final NostrClient _nostrService;
   late final RepostResolver _repostResolver;
@@ -209,16 +220,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   static const int _eventDeletionKind = 5;
 
-  // Optional services for enhanced functionality
-  ContentBlocklistRepository? _blocklistRepository;
-  StreamSubscription<BlocklistChange>? _blocklistChangesSubscription;
+  final VideoVisibilityPolicy _visibilityPolicy;
+  late final StreamSubscription<BlocklistChange>? _blocklistChangesSubscription;
   LikesRepository? _likesRepository;
-  ContentFilterService? _contentFilterService;
-  ModerationLabelService? _moderationLabelService;
-  DivineHostFilterService? _divineHostFilterService;
-  VideoProvenanceFilterService? _provenanceFilterService;
-  FeedAspectRatioPreferenceService? _feedAspectRatioPreferenceService;
-  BrokenVideoTracker? _brokenVideoTracker;
   late String? Function() _currentUserPubkey = () => _nostrService.publicKey;
 
   final CrashReporter _crashReporter;
@@ -227,13 +231,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   void setCurrentUserPubkeyProvider(String? Function() provider) {
     _currentUserPubkey = provider;
   }
-
-  // Side-channel observers that fire for every video that flows through the
-  // service after filtering — both REST-loaded batches via [filterVideoList]
-  // and WebSocket-driven additions via [_addVideoToSubscription].
-  // Composition-root concerns (e.g. badge caches) wire themselves here
-  // without coupling this service to any specific consumer.
-  final List<void Function(Iterable<VideoEvent> videos)> _videoObservers = [];
 
   // Like count batching - accumulates video IDs and fetches counts in batches
   // to prevent ANR issues from too many concurrent relay requests
@@ -273,83 +270,14 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     }
   }
 
-  /// Register an observer that receives every batch of videos flowing
-  /// through the service after filtering — both REST-loaded results from
-  /// [filterVideoList] and individual WebSocket-driven additions from
-  /// [_addVideoToSubscription].
-  ///
-  /// Designed for cross-cutting concerns that must learn from any video
-  /// surface (e.g. the OG Viner badge cache) without coupling this service
-  /// to a specific consumer.
-  ///
-  /// Returns a disposer that unregisters the observer.
-  VoidCallback addVideoObserver(
-    void Function(Iterable<VideoEvent> videos) observer,
-  ) {
-    _videoObservers.add(observer);
-    return () => _videoObservers.remove(observer);
-  }
-
-  void _notifyVideoObservers(Iterable<VideoEvent> videos) {
-    if (_videoObservers.isEmpty) return;
-    for (final observer in _videoObservers) {
-      try {
-        observer(videos);
-      } catch (e) {
-        Log.error(
-          'Error in video observer: $e',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-      }
-    }
-  }
-
-  /// Set the blocklist service for content filtering
-  void setBlocklistRepository(ContentBlocklistRepository blocklistRepository) {
-    _blocklistRepository = blocklistRepository;
-
-    // Subscribe to per-pubkey blocklist changes so a block / mute
-    // immediately propagates as `removedVideoIds` emissions for every
-    // video by the affected author. Mirrors the deletion bus contract:
-    // subscribers (FullscreenFeedBloc) drop the ids from their visible
-    // state without waiting for a route change or app restart.
-    //
-    // Cancel any prior subscription if `setBlocklistRepository` is
-    // called again — keeps the active subscription bound to the
-    // currently-attached repository.
-    unawaited(_blocklistChangesSubscription?.cancel());
-    _blocklistChangesSubscription = blocklistRepository.changes.listen(
-      (change) {
-        if (!change.isAddition) return;
-        _sweepAuthor(change.pubkey);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        Log.error(
-          'VideoEventService: blocklist changes stream error - $error',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-          error: error,
-          stackTrace: stackTrace,
-        );
-      },
-    );
-
-    Log.debug(
-      'Blocklist service attached to VideoEventService',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
   /// Emit `removedVideoIds` for every cached video authored by [pubkey].
   ///
   /// Used in response to block / mute events. Unlike
   /// [removeVideoCompletely], this does NOT add ids to
-  /// [_knownDeletedVideoIds] — block / mute are reversible and the
-  /// existing filters (via [shouldHideVideo] / [filterVideoList]) already
-  /// guarantee that an unblocked author's videos can come back on the next
-  /// refresh. We only need the fullscreen surface to drop them right now.
+  /// [_knownDeletedVideoIds] — block / mute are reversible, and every page
+  /// judges the videos it shows, so an unblocked author's videos can come
+  /// back on the next refresh. We only need the fullscreen surface to drop
+  /// them right now.
   void _sweepAuthor(String pubkey) {
     if (_removedVideoIdsController.isClosed) return;
 
@@ -399,288 +327,47 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     );
   }
 
-  /// Set the content filter service for per-category Show/Warn/Hide filtering
-  void setContentFilterService(ContentFilterService contentFilterService) {
-    _contentFilterService = contentFilterService;
-    Log.debug(
-      'Content filter service attached to VideoEventService',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
-  /// Set the trusted moderation label service for kind-1985 label lookups.
-  void setModerationLabelService(
-    ModerationLabelService moderationLabelService,
-  ) {
-    _moderationLabelService = moderationLabelService;
-    Log.debug(
-      'Moderation label service attached to VideoEventService',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
-  /// Set the Divine-hosted-only filter service.
-  void setDivineHostFilterService(DivineHostFilterService service) {
-    _divineHostFilterService = service;
-    Log.debug(
-      'Divine host filter service attached to VideoEventService',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
-  /// Set the capture-verified-only filter service.
-  void setProvenanceFilterService(VideoProvenanceFilterService service) {
-    _provenanceFilterService = service;
-  }
-
-  /// Set the feed aspect-ratio preference service.
-  void setFeedAspectRatioPreferenceService(
-    FeedAspectRatioPreferenceService service,
-  ) {
-    _feedAspectRatioPreferenceService = service;
-    Log.debug(
-      'Feed aspect-ratio preference service attached to VideoEventService',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
-  /// Set the broken-video tracker used to filter videos confirmed unavailable.
-  /// Marked entries are persisted by the tracker, so this keeps unavailable
-  /// videos out of every list surface (home, profile, hashtag, grids) across
-  /// app restarts. See #5237 / #6251.
-  void setBrokenVideoTracker(BrokenVideoTracker tracker) {
-    _brokenVideoTracker = tracker;
-    Log.debug(
-      'Broken video tracker attached to VideoEventService',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
-  bool get shouldFilterNonDivineVideos =>
-      _divineHostFilterService?.showDivineHostedOnly ?? false;
-
-  /// Whether the hosting preference hides this video from the current viewer.
-  bool isHiddenByHostingPreference(VideoEvent video) =>
-      VideoSourceVisibilityPolicy.isHiddenByHostingPreference(
-        video,
-        divineHostedOnly: shouldFilterNonDivineVideos,
-        viewerPubkey: shouldFilterNonDivineVideos ? _currentUserPubkey() : null,
-      );
-
-  /// Returns true when shared feed policy hides this video.
-  bool shouldHideVideo(VideoEvent video) =>
-      VideoBlockPolicy.isHiddenByBlocklist(video, _blocklistRepository) ||
-      VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
-        video,
-        divineHostedOnly: shouldFilterNonDivineVideos,
-        verifiedOnly: _provenanceFilterService?.showVerifiedOnly ?? false,
-        viewerPubkey: shouldFilterNonDivineVideos ? _currentUserPubkey() : null,
-      );
-
-  bool _shouldHideForFeedShapePreference(VideoEvent video) =>
-      _feedAspectRatioPreferenceService?.shouldHideVideo(video) ?? false;
-
-  /// Returns true if adult content should be filtered from feeds
-  bool get shouldFilterAdultContent =>
-      _contentFilterService?.adultPlaybackPreference ==
-      ContentFilterPreference.hide;
-
-  /// Check if an event should be filtered based on adult content settings
-  /// Returns true if the event should be filtered OUT (not shown)
-  bool shouldFilterEvent(Event event) {
-    // If not hiding adult content, don't filter anything
-    if (!shouldFilterAdultContent) {
-      return false;
-    }
-
-    // Check for content-warning tag (indicates adult/sensitive content)
-    for (final tag in event.tags) {
-      if (tag.isNotEmpty && tag[0] == 'content-warning') {
-        Log.debug(
-          'Filtering event with content-warning tag',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return true;
-      }
-    }
-
-    // Check for NSFW or adult hashtags
-    for (final tag in event.tags) {
-      if (tag.length >= 2 && tag[0] == 't') {
-        final hashtag = tag[1].toLowerCase();
-        if (hashtag == 'nsfw' || hashtag == 'adult') {
-          Log.debug(
-            'Filtering event with NSFW/adult hashtag',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          return true;
-        }
-      }
-    }
-
-    // Check for NIP-32 content-warning namespace tag ['L', 'content-warning']
-    for (final tag in event.tags) {
-      if (tag.length >= 2 && tag[0] == 'L' && tag[1] == 'content-warning') {
-        Log.debug(
-          'Filtering event with NIP-32 content-warning label',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /// Determine the filter action from labels carried on the raw event.
+  /// [video] as the [subscriptionType] feed may show it, or null when hidden.
   ///
-  /// Returns:
-  /// - [ContentFilterPreference.hide] → filter from feed entirely
-  /// - [ContentFilterPreference.warn] → keep in feed but show blur overlay
-  /// - [ContentFilterPreference.show] → display normally
-  ///
-  /// Also returns the list of matched label values that triggered the action.
-  (ContentFilterPreference, List<String>) getFilterAction(Event event) {
-    final contentFilterService = _contentFilterService;
-    if (contentFilterService == null) {
-      // Fall back to legacy binary filtering
-      if (shouldFilterEvent(event)) {
-        return (ContentFilterPreference.hide, <String>[]);
-      }
-      return (ContentFilterPreference.show, <String>[]);
-    }
-
-    final labels = <String>{};
-    for (final tag in event.tags) {
-      final label = normalizeModerationLabelValue(
-        creatorContentWarningForTag(tag),
-      );
-      if (label != null) labels.add(label);
-      if (tag case ['t', final hashtag, ...]) {
-        final normalized = hashtag.trim().toLowerCase();
-        if (normalized == 'nsfw' || normalized == 'adult') labels.add('nudity');
-      }
-    }
-    if (labels.isEmpty) return (ContentFilterPreference.show, <String>[]);
-
-    final creatorLabels = labels.toList();
-    final decision = resolveEffectiveContentFilterDecision(
-      sources: (creator: creatorLabels, trusted: const <String>[]),
-      moderationLabels: const <String>[],
-      contentFilterService: contentFilterService,
-      isOwner: contentOwnerMatches(event.pubkey, _currentUserPubkey()),
-    );
-    return (
-      decision.preference,
-      decision.preference == ContentFilterPreference.warn
-          ? decision.warnLabels
-          : creatorLabels,
-    );
-  }
-
-  /// Filter a list of [VideoEvent]s based on the user's content filter
-  /// preferences. Videos matching "hide" labels are removed from the list.
-  /// Videos matching "warn" labels are kept (the UI shows an overlay).
-  ///
-  /// [contentWarningLabels] (author self-labels from NIP-32/NIP-36) trigger
-  /// both "hide" and "warn" behaviour.
-  ///
-  /// [moderationLabels] (ML-generated from Funnelcake) only trigger "hide"
-  /// filtering — never "warn" blur overlays — because ML classifiers are
-  /// noisy and would otherwise block autoplay on ordinary videos.
-  ///
-  /// Profiles opt out of feed shape with [includeFeedShape], retaining all
-  /// other visibility and content policies.
-  List<VideoEvent> filterVideoList(
-    List<VideoEvent> videos, {
-    bool includeFeedShape = true,
-  }) {
-    final service = _contentFilterService;
-    final tracker = _brokenVideoTracker;
-    final baseVideos = videos
-        .where(
-          (video) =>
-              !shouldHideVideo(video) &&
-              (!includeFeedShape ||
-                  !_shouldHideForFeedShapePreference(video)) &&
-              !(tracker?.isVideoBroken(video.id) ?? false),
-        )
-        .toList();
-    if (service == null) {
-      _notifyVideoObservers(baseVideos);
-      return baseVideos;
-    }
-
-    final result = [
-      for (final video in baseVideos)
-        ?_applyVideoContentPreferences(video, service),
-    ];
-    _notifyVideoObservers(result);
-    return result;
-  }
-
-  VideoEvent? _applyVideoContentPreferences(
+  /// Keeps thread-only replies and videos of any shape: a profile shows both,
+  /// and each page that hides them judges its own videos. With
+  /// [includeLabelled], a video that only its content labels hide stays too.
+  VideoEvent? _visible(
     VideoEvent video,
-    ContentFilterService service,
-  ) {
-    final decision = resolveEffectiveContentFilterDecision(
-      sources: resolveEffectiveContentLabelSources(
-        video,
-        moderationLabelService: _moderationLabelService,
-      ),
-      moderationLabels: video.moderationLabels,
-      contentFilterService: service,
-      isOwner: contentOwnerMatches(video.pubkey, _currentUserPubkey()),
+    SubscriptionType subscriptionType, {
+    bool includeLabelled = false,
+  }) {
+    final (:visible, :hiddenBy) = _visibilityPolicy.decide(
+      video,
+      includeReplyOnly: true,
+      includeFeedShape: false,
     );
-    return applyContentFilterDecision(video, decision);
-  }
-
-  VideoEvent? _prepareSubscriptionVideo(Event event) {
-    final service = _contentFilterService;
-    if (service == null && shouldFilterEvent(event)) return null;
-    final video = VideoEvent.fromNostrEvent(event);
-    return service == null
-        ? video
-        : _applyVideoContentPreferences(video, service);
-  }
-
-  /// Reapplies the age-restricted content filters to existing video lists
-  /// after the viewer withdraws their age confirmation.
-  int filterAdultContentFromExistingVideos() {
-    final service = _contentFilterService;
-    // On Apple, withdrawing the in-app confirmation only changes the mature
-    // categories. The generic NSFW playback policy cannot tell which videos
-    // their labels hide.
-    final useCategoryFilters = usesWebOnlyNsfwControls && service != null;
-    if (!useCategoryFilters && !shouldFilterAdultContent) {
-      return 0;
+    if (includeLabelled && hiddenBy == .contentLabel) return video;
+    if (hiddenBy != null) {
+      Log.verbose(
+        'Keeping video ${video.id} out of $subscriptionType: ${hiddenBy.name}',
+        name: 'VideoEventService',
+        category: LogCategory.video,
+      );
     }
+    return visible;
+  }
 
+  /// Drops the loaded videos whose content labels hide them, after the viewer
+  /// withdraws their age confirmation, and returns how many went.
+  int filterAdultContentFromExistingVideos() {
     int totalRemoved = 0;
 
-    // Iterate through all subscription types and filter each list
-    for (final subscriptionType in SubscriptionType.values) {
-      final eventList = _eventLists[subscriptionType];
-      if (eventList == null || eventList.isEmpty) continue;
-
+    for (final MapEntry(key: subscriptionType, value: eventList)
+        in _eventLists.entries) {
       final beforeCount = eventList.length;
       eventList.removeWhere((video) {
-        final isFiltered = useCategoryFilters
-            ? _applyVideoContentPreferences(video, service) == null
-            : hasLegacyAdultContentWarning(video);
+        final isHidden = _visibilityPolicy.isHiddenByLabels(video);
         // Not seen any more, so it can return after a new confirmation.
-        if (isFiltered) {
+        if (isHidden) {
           _seenEventIds[subscriptionType]!.remove(video.id.toLowerCase());
         }
-        return isFiltered;
+        return isHidden;
       });
       final removedFromList = beforeCount - eventList.length;
 
@@ -780,7 +467,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     for (final eventList in _eventLists.values) {
       try {
         final video = eventList.firstWhere((v) => v.id == eventId);
-        if (shouldHideVideo(video)) {
+        if (_visibilityPolicy.isBlockedOrSourceHidden(video)) {
           return null;
         }
         return video;
@@ -954,9 +641,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
 
   void _notifyDeletionTombstonesChanged() {
-    if (!_deletionTombstonesChangedController.isClosed) {
-      _deletionTombstonesChangedController.add(null);
-    }
+    _replaceableVideoEvents.removeWhere(
+      (_, revision) => isVideoEventKnownDeleted(revision.$1),
+    );
+    if (_deletionTombstonesChangedController.isClosed) return;
+    _deletionTombstonesChangedController.add(null);
   }
 
   /// Check whether this concrete video or its addressable identity has been
@@ -1517,13 +1206,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _isLoading = true;
     _error = null;
 
-    // Explicit subscribe paths re-arm the consecutive-timeout budget. The
-    // auto-retry cycle passes scheduleOnlineRetry: false so it keeps counting
-    // toward the give-up ceiling instead of resetting itself every attempt.
-    if (scheduleOnlineRetry) {
-      _retryScheduler.clearTimeoutBudget(subscriptionType);
-    }
-
     if (!_nostrService.isInitialized) {
       finishSetup('not_ready');
       _isLoading = false;
@@ -1565,6 +1247,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           sortBy: sortBy,
           nip50Sort: nip50Sort,
         );
+        _retryScheduler.startOver(id);
         _openRequests[subscriptionType]?.markUnanswered(id);
         _scheduleRetryWhenRelayReady(subscriptionType);
       }
@@ -1588,6 +1271,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         category: LogCategory.video,
       );
       finishSetup('duplicate');
+      final id = _subscriptionParams[subscriptionType]?['id'] as String?;
+      if (id != null) _retryScheduler.clearTimeoutBudget(id);
       _isLoading = false;
       return;
     }
@@ -1607,6 +1292,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
+      // An automatic retry keeps the budget of the request it repeats.
+      if (scheduleOnlineRetry) {
+        _retryScheduler.startOver(_activeSubscriptions[subscriptionType]!);
+      }
       setup.startPhase('cancel_ms');
       try {
         await _cancelSubscription(subscriptionType);
@@ -1826,10 +1515,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           sortBy: sortBy,
           nip50Sort: nip50Sort,
         );
-
-        if (scheduleOnlineRetry) {
-          _retryScheduler.clearRefusalRetry(subscriptionId);
-        }
+        // Not for an automatic retry, which would never be given up on.
+        if (scheduleOnlineRetry) _retryScheduler.startOver(subscriptionId);
 
         // Check if we already have this exact subscription — registered
         // or still being set up by a concurrent call (the setup below
@@ -1893,11 +1580,57 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           category: LogCategory.video,
         );
 
-        // Set up timeout to detect feed loading failures (30 seconds).
-        // Tracked on the service so replace/cancel can kill it — a local-only
-        // Timer kept firing after the user left and could unmap a later live
-        // sub of the same type, then auto-retry with stale/null filters.
+        // A request sent again must not inherit the deadline of the one it
+        // replaces, which could unmap it and retry with stale filters.
         _cancelFeedLoadTimeout(subscriptionId);
+
+        // Phase 3.3: Cache-first strategy - load cached events BEFORE relay subscription
+        // This provides instant UI feedback while relay fetches fresh data
+        // Now FAST with proper database indexes on kind, created_at, and composite indexes!
+        final List<Event> cachedEvents = await _loadCachedEvents(
+          kinds: NIP71VideoKinds.getAllVideoKinds(),
+          authors: authors,
+          hashtags: lowercaseHashtags,
+          until: until,
+          limit: limit,
+          sortBy: sortBy,
+        ).startPhaseAfter(pendingTrace, 'cache_ingest_ms');
+
+        // Disposed while the cache read was in flight, so dispose has already
+        // closed this load's trace. Carrying on would notify a dead
+        // ChangeNotifier and wire a relay subscription the teardown sweep has
+        // already passed, leaving nothing to cancel it.
+        if (_isDisposed) {
+          _completeAbandonedFeedLoadTrace(subscriptionId, 'disposed');
+          _pendingSubscriptionIds.remove(subscriptionId);
+          return;
+        }
+
+        // The feed was left during the cache read, which closed this trace.
+        // A newer load may hold the same claim by now, so leave it alone.
+        if (!identical(_pendingFeedLoadTraces[subscriptionId], pendingTrace)) {
+          return;
+        }
+
+        // Process cached events immediately (same flow as relay events, minus
+        // the write-back — they were just read out of the store).
+        for (final event in cachedEvents) {
+          _handleNewVideoEvent(event, subscriptionType, persist: false);
+        }
+
+        // Notify UI with cached results for instant display
+        if (cachedEvents.isNotEmpty) {
+          notifyListeners();
+          Log.info(
+            '💾 Cache-first: UI updated with ${cachedEvents.length} cached events for instant display',
+            name: 'VideoEventService',
+            category: LogCategory.video,
+          );
+          completeFeedLoadTrace('cache', eventTotal: cachedEvents.length);
+        }
+
+        // The relays get 30 seconds from here to answer. Started before the
+        // cache read, the deadline could pass while nothing was asked yet.
         late final Timer feedLoadingTimeout;
         feedLoadingTimeout = Timer(const Duration(seconds: 30), () {
           if (_isDisposed) return;
@@ -1961,57 +1694,18 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             // re-evaluates the feed.
             notifyListeners();
 
-            if (_retryScheduler.recordFeedLoadTimeout(subscriptionType)) {
-              _retryScheduler.scheduleWhenOnline(subscriptionType);
+            if (_retryScheduler.recordFeedLoadTimeout(
+              subscriptionType,
+              subscriptionId,
+            )) {
+              _retryScheduler.scheduleWhenOnline(
+                subscriptionType,
+                requestId: subscriptionId,
+              );
             }
           }
         });
         _feedLoadTimeouts[subscriptionId] = feedLoadingTimeout;
-
-        // Phase 3.3: Cache-first strategy - load cached events BEFORE relay subscription
-        // This provides instant UI feedback while relay fetches fresh data
-        // Now FAST with proper database indexes on kind, created_at, and composite indexes!
-        final List<Event> cachedEvents = await _loadCachedEvents(
-          kinds: NIP71VideoKinds.getAllVideoKinds(),
-          authors: authors,
-          hashtags: lowercaseHashtags,
-          until: until,
-          limit: limit,
-          sortBy: sortBy,
-        ).startPhaseAfter(pendingTrace, 'cache_ingest_ms');
-
-        // Disposed while the cache read was in flight, so dispose has already
-        // closed this load's trace. Carrying on would notify a dead
-        // ChangeNotifier and wire a relay subscription the teardown sweep has
-        // already passed, leaving nothing to cancel it.
-        if (_isDisposed) {
-          _completeAbandonedFeedLoadTrace(subscriptionId, 'disposed');
-          _pendingSubscriptionIds.remove(subscriptionId);
-          return;
-        }
-
-        // The feed was left during the cache read, which closed this trace.
-        // A newer load may hold the same claim by now, so leave it alone.
-        if (!identical(_pendingFeedLoadTraces[subscriptionId], pendingTrace)) {
-          return;
-        }
-
-        // Process cached events immediately (same flow as relay events, minus
-        // the write-back — they were just read out of the store).
-        for (final event in cachedEvents) {
-          _handleNewVideoEvent(event, subscriptionType, persist: false);
-        }
-
-        // Notify UI with cached results for instant display
-        if (cachedEvents.isNotEmpty) {
-          notifyListeners();
-          Log.info(
-            '💾 Cache-first: UI updated with ${cachedEvents.length} cached events for instant display',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          completeFeedLoadTrace('cache', eventTotal: cachedEvents.length);
-        }
 
         pendingTrace.startPhase('relay_wait_ms');
         final eventStream = _nostrService.subscribe(
@@ -2063,6 +1757,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             notifyListeners();
           },
         );
+
+        _retryScheduler.recordSent(subscriptionId);
 
         _hydrateCachedProfilesInBackground(
           cachedEvents,
@@ -2299,13 +1995,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           category: LogCategory.video,
         );
 
-        // Remove old event from event list
+        // Not seen any more: it may return once the new version is deleted.
+        _seenEventIds[subscriptionType]?.remove(oldVideoEvent.id.toLowerCase());
         final eventList = _eventLists[subscriptionType];
         if (eventList != null) {
           eventList.removeWhere((e) => e.id == oldVideoEvent.id);
+          // A hidden new version is never added, so nothing else redraws.
+          _scheduleFrameUpdate();
         }
 
-        // Update tracking with new event
         _replaceableVideoEvents[replaceKey] = (
           videoEvent,
           originalEvent.createdAt,
@@ -2443,7 +2141,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       }
 
       // Check if content is blocked
-      if (_blocklistRepository?.shouldFilterFromFeeds(event.pubkey) == true) {
+      if (_visibilityPolicy.isAuthorBlocked(event.pubkey)) {
         Log.verbose(
           'Filtering blocked content from ${pubkeyForLogs(event.pubkey)}',
           name: 'VideoEventService',
@@ -2468,12 +2166,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
 
         try {
-          final videoEvent = _prepareSubscriptionVideo(event);
-          if (videoEvent == null) return;
-
-          if (shouldHideVideo(videoEvent)) {
-            return;
-          }
+          final videoEvent = VideoEvent.fromNostrEvent(event);
+          // A deleted revision must not replace the older one still standing.
+          if (isVideoEventKnownDeleted(videoEvent)) return;
+          final visible = _visible(videoEvent, subscriptionType);
 
           // Debug: Special logging for Classic Vines content
           if (videoEvent.pubkey == AppConstants.classicVinesPubkey) {
@@ -2503,24 +2199,20 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             return;
           }
 
-          // Only add events with video URLs
-          if (videoEvent.hasVideo) {
-            _addVideoToSubscription(videoEvent, subscriptionType);
-
-            // Keep only the most recent events to prevent memory issues
-            final list = _eventLists[subscriptionType] ?? [];
-            if (list.length > 500) {
-              list.removeRange(500, list.length);
+          // Not sooner: a hidden revision has just replaced the older one.
+          if (visible == null) {
+            if (_authorBuckets.removeOlderByVine(videoEvent)) {
+              _scheduleFrameUpdate();
             }
-          } else {
-            // Log.warning(
-            //     '🎬 FILTER: ⏩ Skipping video event without video URL (hasVideo=false)',
-            //     name: 'VideoEventService',
-            //     category: LogCategory.video);
-            // Log.warning(
-            //     '🎬 FILTER: Event details - title: ${videoEvent.title}, content: ${event.content}, tags: ${event.tags}',
-            //     name: 'VideoEventService',
-            //     category: LogCategory.video);
+            return;
+          }
+
+          _addVideoToSubscription(visible, subscriptionType);
+
+          // Keep only the most recent events to prevent memory issues
+          final list = _eventLists[subscriptionType] ?? [];
+          if (list.length > 500) {
+            list.removeRange(500, list.length);
           }
         } catch (e, stackTrace) {
           Log.error(
@@ -2570,7 +2262,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           );
         }
       } else if (event.kind == 16 &&
-          getFilterAction(event).$1 != ContentFilterPreference.hide) {
+          !_visibilityPolicy.isRepostHiddenByLabels(event)) {
         _runDetached(
           _handleRepostEvent(event, subscriptionType),
           'resolve a live repost event',
@@ -2603,7 +2295,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       return;
     }
 
-    _addVideoToSubscription(video, subscriptionType);
+    _addIfVisible(video, subscriptionType);
   }
 
   /// Whether [video] carries one of the hashtags [subscriptionType] filters on.
@@ -2696,6 +2388,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         final isRepostByAuthor =
             video.isRepost && video.reposterPubkey == pubkey;
         if (!isOriginalByAuthor && !isRepostByAuthor) continue;
+        if (_hasHiddenNewerRevision(video)) continue;
 
         backfillCandidates.add(video);
       }
@@ -2762,7 +2455,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   /// Cancels request [id]; one still being set up then stops by itself.
   void _endRequest(String id) {
-    _retryScheduler.clearRefusalRetry(id);
+    _retryScheduler.startOver(id);
     _cancelFeedLoadTimeout(id);
     _pendingSubscriptionIds.remove(id);
     _completeAbandonedFeedLoadTrace(id, 'cancelled');
@@ -3004,9 +2697,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// This avoids jarring UX where temporary relay changes (e.g., indexer
   /// queries for profile fallback) would wipe the user's feed.
   ///
-  /// Hashtag subscriptions are cancelled but not auto-resubscribed; user
-  /// navigation will trigger fresh ones. Only a hashtag that every relay
-  /// refused is asked for again, by the retry it is waiting for.
+  /// Hashtag subscriptions are cancelled, and only those without an answer yet
+  /// are asked for again. User navigation will trigger the others afresh.
   Future<void> resetAndResubscribeAll() async {
     if (_isDisposed) return;
 
@@ -3031,7 +2723,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         : null;
 
     // Cancel all subscriptions
-    await unsubscribeFromVideoFeed();
+    final cancelled = unsubscribeFromVideoFeed();
+    // Not after the feeds below: one that finds no relay throws, and a hashtag
+    // opened meanwhile already asks the new relays.
+    if (_openRequests[SubscriptionType.hashtag]!.unanswered.isNotEmpty) {
+      _retryScheduler.retryAfterReconnect(SubscriptionType.hashtag);
+    }
+    await cancelled;
 
     // IMPORTANT: Do NOT clear existing event lists - existing events are still
     // valid and should be preserved. New events from the updated relay set will
@@ -3094,7 +2792,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return null;
   }
 
-  /// Get video events with specific hashtags
+  /// Get video events with specific hashtags, whichever feed holds them.
+  /// An older revision stays out while a newer one is hidden.
   List<VideoEvent> getVideoEventsByHashtags(List<String> hashtags) {
     final result = <VideoEvent>[];
     final seenIds = <String>{};
@@ -3137,7 +2836,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
 
         // Check if event has any of the requested hashtags (case-insensitive)
-        if (hashtagsLower.any(eventHashtagsLower.contains)) {
+        if (hashtagsLower.any(eventHashtagsLower.contains) &&
+            !_hasHiddenNewerRevision(event)) {
           // Use normalized ID for case-insensitive deduplication
           final normalizedEventId = event.id.toLowerCase();
           if (!seenIds.contains(normalizedEventId)) {
@@ -3305,28 +3005,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       category: LogCategory.video,
     );
 
-    for (final type in pendingTypes) {
-      unawaited(
-        _resubscribeWithStoredParams(type)
-            .then((_) {
-              Log.info(
-                'Successfully resubscribed to ${type.name} feed after relay reconnect',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-            })
-            .catchError((Object e) {
-              Log.error(
-                'Relay-ready retry for ${type.name} failed: $e',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-              if (e is RelayNotReadyException) {
-                _scheduleRetryWhenRelayReady(type);
-              }
-            }),
-      );
-    }
+    pendingTypes.forEach(_retryScheduler.retryAfterReconnect);
   }
 
   void _cancelRelayReadyRetrySubscription() {
@@ -3339,10 +3018,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   List<Map<String, dynamic>> _wantedRequests(SubscriptionType type) =>
       _openRequests[type]?.unanswered ?? [?_subscriptionParams[type]];
 
-  Future<void> _resubscribeWithStoredParams(SubscriptionType type) =>
-      Future.wait([
-        for (final params in _wantedRequests(type)) _resubscribe(type, params),
-      ]);
+  Future<void> _resubscribeWithStoredParams(
+    SubscriptionType type, [
+    Set<String>? ids,
+  ]) => Future.wait([
+    for (final params in _wantedRequests(type))
+      if (ids?.contains(params['id']) ?? true) _resubscribe(type, params),
+  ]);
 
   /// Sends request [id] again after every relay refused it, unless it was left
   /// or something else sent it since.
@@ -3382,7 +3064,20 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return;
   }
 
-  /// Add video to specific subscription list
+  void _addIfVisible(
+    VideoEvent video,
+    SubscriptionType subscriptionType, {
+    bool includeLabelled = false,
+  }) {
+    final visible = _visible(
+      video,
+      subscriptionType,
+      includeLabelled: includeLabelled,
+    );
+    if (visible != null) _addVideoToSubscription(visible, subscriptionType);
+  }
+
+  /// Add a video that [_visible] lets through to a specific subscription list
   void _addVideoToSubscription(
     VideoEvent videoEvent,
     SubscriptionType subscriptionType,
@@ -3395,57 +3090,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         category: LogCategory.video,
       );
       return; // Don't resurrect deleted videos
-    }
-
-    // Filter out videos confirmed unavailable so they don't resurface on any
-    // list surface after being skipped in the player. See #5237 / #6251.
-    if (_brokenVideoTracker?.isVideoBroken(videoEvent.id) == true) {
-      Log.debug(
-        'Filtering out confirmed-unavailable video ${videoEvent.id} from $subscriptionType feed',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    // NIP-40: Filter out expired events
-    if (videoEvent.isExpired) {
-      Log.debug(
-        'Filtering out expired video ${videoEvent.id} from $subscriptionType feed (expired: ${videoEvent.expirationTimestamp})',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return; // Don't add expired events per NIP-40
-    }
-
-    // Filter blocked users (centralized check for all subscription types)
-    if (_blocklistRepository?.shouldFilterFromFeeds(videoEvent.pubkey) ==
-        true) {
-      Log.verbose(
-        'Filtering blocked content from ${pubkeyForLogs(videoEvent.pubkey)} in $subscriptionType',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return; // Don't show content from blocked users
-    }
-
-    if (shouldHideVideo(videoEvent)) {
-      Log.verbose(
-        'Filtering hidden video ${videoEvent.id} from $subscriptionType',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    // CRITICAL: Validate that video has an accessible URL before adding to feed
-    if (!_hasValidVideoUrl(videoEvent)) {
-      Log.warning(
-        'Rejecting $subscriptionType video ${videoEvent.id} - no valid video URL (url: ${videoEvent.videoUrl})',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return; // Don't add videos without valid URLs
     }
 
     final eventList = _eventLists[subscriptionType];
@@ -3592,8 +3236,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     //     '✅ Added $subscriptionType video: ${videoEvent.title ?? videoEvent.id} (total: ${eventList.length})',
     //     name: 'VideoEventService',
     //     category: LogCategory.video);
-
-    _notifyVideoObservers([videoEvent]);
 
     // Schedule frame-based UI update for progressive loading
     _scheduleFrameUpdate();
@@ -3795,7 +3437,28 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// Add a video to the author's bucket for profile feeds.
   /// Returns true if the video was added (new), false if it was a duplicate or update.
   bool _addToAuthorBucket(VideoEvent videoEvent, String authorHex) =>
+      !_hasHiddenNewerRevision(videoEvent) &&
       _authorBuckets.addOrUpdateByVine(videoEvent, authorPubkey: authorHex);
+
+  /// The newest revision of [video] that a relay sent to any feed, hidden or
+  /// not, or null when none is newer than [video].
+  VideoEvent? newerRevisionOf(VideoEvent video) {
+    final address = '${video.referenceKind}:${video.pubkey}:${video.stableId}';
+    VideoEvent? newest;
+    for (final type in SubscriptionType.values) {
+      final known = _replaceableVideoEvents['$type:$address']?.$1;
+      if (known != null && isNewerVideoRevision(known, newest ?? video)) {
+        newest = known;
+      }
+    }
+    return newest;
+  }
+
+  /// Whether the newest revision of [video] is hidden.
+  bool _hasHiddenNewerRevision(VideoEvent video) {
+    final newest = newerRevisionOf(video);
+    return newest != null && _visible(newest, .profile) == null;
+  }
 
   /// Check if the given subscription parameters match the current active subscription for this type
   bool _isDuplicateSubscription(
@@ -3836,7 +3499,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   void _recordFeedAnswered(SubscriptionType type, String subscriptionId) {
     _cancelFeedLoadTimeout(subscriptionId);
     _openRequests[type]?.markAnswered(subscriptionId);
-    _retryScheduler.recordFeedServed(type);
+    _retryScheduler.clearTimeoutBudget(subscriptionId);
   }
 
   /// Closes the feed-load trace of a subscription that is being torn down
@@ -3898,13 +3561,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       _activeSubscriptions.remove(subscriptionType);
       _subscriptionParams.remove(subscriptionType);
 
-      // NOTE: We intentionally DO NOT clear the event list here
-      // Reason: Force refresh with same parameters should preserve existing videos
-      // The deduplication system (_seenEventIds) prevents duplicates automatically
-      // Clearing would cause UI to show empty feed until new events arrive
-      // If we truly need a fresh list (e.g., switching feeds), create a new SubscriptionType
+      // The event list stays, so a refresh does not empty the feed on screen.
 
-      // Clear hashtag filter
       _activeHashtagFilters.remove(subscriptionType);
 
       // Proceed immediately; rely on relay/stream guarantees instead of sleeps
@@ -4179,10 +3837,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _retryScheduler.dispose();
     _cancelRelayReadyRetrySubscription();
     _likeCountBatchTimer?.cancel();
-    final blocklistChangesSubscription = _blocklistChangesSubscription;
-    if (blocklistChangesSubscription != null) {
+    if (_blocklistChangesSubscription?.cancel() case final cancellation?) {
       _runDetached(
-        blocklistChangesSubscription.cancel(),
+        cancellation,
         'cancel the blocklist subscription during disposal',
       );
     }
@@ -4211,10 +3868,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
 
   /// Add a video event to the cache (for external services like CurationRepository)
+  ///
+  /// Keeps one that its content labels hide: an open list judges the older
+  /// revisions of a video by the newest one here.
   @override
-  void addVideoEvent(VideoEvent videoEvent) {
-    _addVideoToSubscription(videoEvent, SubscriptionType.discovery);
-  }
+  void addVideoEvent(VideoEvent videoEvent) =>
+      _addIfVisible(videoEvent, .discovery, includeLabelled: true);
 
   /// Update a video event (for addressable events with the same kind/pubkey/d-tag).
   ///
@@ -4298,53 +3957,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _notifyVideoUpdated(updatedVideo);
   }
 
-  /// Validate that a video event has a valid, accessible URL
-  bool _hasValidVideoUrl(VideoEvent videoEvent) {
-    final videoUrl = videoEvent.videoUrl;
-
-    // Must have a video URL
-    if (videoUrl == null || videoUrl.isEmpty) {
-      return false;
-    }
-
-    // Must be a valid HTTP/HTTPS URL
-    try {
-      final uri = Uri.parse(videoUrl);
-      if (!['http', 'https'].contains(uri.scheme.toLowerCase())) {
-        return false;
-      }
-
-      // Must have a valid host
-      if (uri.host.isEmpty) {
-        return false;
-      }
-
-      // Reject known broken domains
-      if (videoUrl.contains('apt.openvine.co')) {
-        Log.debug(
-          'Rejecting broken apt.openvine.co URL: $videoUrl',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return false;
-      }
-
-      return true;
-    } catch (e) {
-      Log.debug(
-        'Invalid video URL format: $videoUrl - $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return false;
-    }
-  }
-
   // TEST-ONLY METHODS - Do not use in production code
 
   /// Add video event for testing purposes only
   void addVideoEventForTesting(VideoEvent event, SubscriptionType type) {
-    _addVideoToSubscription(event, type);
+    _addIfVisible(event, type, includeLabelled: true);
   }
 
   /// Inject multiple test videos into discovery feed for testing

@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:analytics/analytics.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,6 +19,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/minor_dm_approval.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/thirty_days_quest_providers.dart';
@@ -315,6 +317,46 @@ void main() {
         await tester.pump();
 
         expect(find.byType(ConversationView), findsOneWidget);
+      });
+
+      testWidgets('reports the load time once the messages arrive', (
+        tester,
+      ) async {
+        final messages = StreamController<List<DmMessage>>();
+        addTearDown(messages.close);
+        when(
+          () => mockDmRepository.watchMessages(any()),
+        ).thenAnswer((_) => messages.stream);
+        final history = PageLoadHistory();
+        final analytics = ScreenAnalyticsService(
+          history: history,
+          sink: const NoOpAnalyticsEventSink(),
+        )..startScreenLoad(ConversationPage.routeName);
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: const ConversationPage(
+              conversationId: testConversationId,
+              participantPubkeys: [otherPubkey],
+            ),
+            mockAuthService: mockAuthService,
+            additionalOverrides: [
+              screenAnalyticsServiceProvider.overrideWithValue(analytics),
+              isDmRestrictedProvider.overrideWithValue(false),
+              dmRepositoryProvider.overrideWithValue(mockDmRepository),
+              fetchUserProfileProvider(
+                otherPubkey,
+              ).overrideWith((ref) async => null),
+            ],
+          ),
+        );
+        await tester.pump();
+        expect(history.records, isEmpty);
+
+        messages.add(const []);
+        await tester.pump();
+        await tester.pump();
+
+        expect(history.records.single.dataLoadedMs, isNotNull);
       });
 
       testWidgets('a send keeps running and shows again after the page is '

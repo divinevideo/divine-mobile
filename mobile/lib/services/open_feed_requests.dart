@@ -22,8 +22,8 @@ class OpenFeedRequests {
   /// The parameters of every wanted request.
   List<Map<String, dynamic>> get wanted => [..._paramsById.values];
 
-  /// The parameters of every wanted request that still needs an answer, which
-  /// is what a retry asks for.
+  /// The parameters of every wanted request that still needs an answer. A retry
+  /// asks for all of them, or only for those that failed.
   List<Map<String, dynamic>> get unanswered => [
     for (final MapEntry(key: id, value: params) in _paramsById.entries)
       if (_unanswered.contains(id)) params,

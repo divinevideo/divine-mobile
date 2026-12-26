@@ -36,6 +36,7 @@ class ProfileCommentsBloc
       transformer: sequential(),
     );
     on<ProfileCommentsLoadMoreRequested>(_onLoadMoreRequested);
+    on<_CheckAuthorDeletions>(_checkAuthorDeletions);
   }
 
   final CommentsRepository _commentsRepository;
@@ -67,6 +68,7 @@ class ProfileCommentsBloc
     emit(
       state.copyWith(
         status: ProfileCommentsStatus.loading,
+        isLoadingMore: false,
         unansweredPages: 0,
       ),
     );
@@ -86,11 +88,15 @@ class ProfileCommentsBloc
           textComments: textComments,
           hasMoreContent: page.hasMore,
           paginationCursor: page.relaysAnswered ? page.nextCursor : null,
+          activityCursor: page.activityCursor,
           unansweredPages: page.relaysAnswered ? 0 : 1,
           firstTryCursor: page.relaysAnswered ? null : page.nextCursor,
           answeringRelays: page.answeringRelays,
         ),
       );
+      if (page.requiresDeletionCheck && !isClosed) {
+        add(_CheckAuthorDeletions(page.comments));
+      }
     } catch (e, stackTrace) {
       // Closing ended the read.
       if (_reads.isEnded) return;
@@ -113,16 +119,30 @@ class ProfileCommentsBloc
 
     final generation = _syncGeneration;
     final cursor = state.paginationCursor;
+    final activityCursor = state.activityCursor;
     // Whether a refresh replaced the list this page was asked for.
     bool isStale() => generation != _syncGeneration;
 
     try {
       // `until` is inclusive: without this, every page returns the comment at
-      // the cursor again and the list never ends.
+      // the cursor again and the list never ends. The index cursor takes
+      // precedence when there is one, so same-second comments survive.
       final before = cursor?.subtract(const Duration(seconds: 1));
 
-      final page = await _loadPage(before: before);
-      if (isStale()) return;
+      final page = await _loadPage(
+        before: before,
+        activityCursor: activityCursor,
+      );
+      if (isStale() || emit.isDone) return;
+      if (page.visibilityDenied) {
+        emit(
+          const ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            hasMoreContent: false,
+          ),
+        );
+        return;
+      }
       final comments = page.comments;
 
       final newVideoReplies = comments.where((c) => c.hasVideo).toList();
@@ -155,9 +175,13 @@ class ProfileCommentsBloc
             uniqueTextComments,
           ),
           hasMoreContent: page.hasMore,
+          // A page with nothing left to ask for ends the list, so it drops the
+          // cursor; any other page keeps its place when it found no cursor.
           paginationCursor: isAskedAgain
               ? state.paginationCursor
-              : _cursorAfter(page) ?? state.paginationCursor,
+              : _cursorAfter(page) ??
+                    (page.hasMore ? state.paginationCursor : null),
+          activityCursor: isAskedAgain ? activityCursor : page.activityCursor,
           unansweredPages: unansweredPages,
           firstTryCursor: isAskedAgain ? page.nextCursor : null,
           answeringRelays: {
@@ -169,11 +193,14 @@ class ProfileCommentsBloc
           },
         ),
       );
+      if (page.requiresDeletionCheck && !isClosed) {
+        add(_CheckAuthorDeletions(page.comments));
+      }
     } catch (e, stackTrace) {
       // Closing ended the read.
       if (_reads.isEnded) return;
       addError(e, stackTrace);
-      if (isStale()) return;
+      if (isStale() || emit.isDone) return;
       final deletedIds = e is LoadCommentsByAuthorFailedException
           ? e.deletedCommentIds
           : const <String>{};
@@ -209,13 +236,40 @@ class ProfileCommentsBloc
     }
   }
 
-  Future<AuthorCommentsPage> _loadPage({DateTime? before}) => _reads.run(
+  Future<AuthorCommentsPage> _loadPage({
+    DateTime? before,
+    String? activityCursor,
+  }) => _reads.run(
     () => _commentsRepository.loadCommentsByAuthor(
       authorPubkey: _targetUserPubkey,
       before: before,
+      activityCursor: activityCursor,
       includeVideoReplies: true,
     ),
   );
+
+  // The index can lag an author deletion. Check after publishing the page so
+  // relay latency does not block first paint or refresh completion. Checks can
+  // finish out of order, so filter the current lists instead of restoring the
+  // page that started the read. Closing ends the check's relay read too.
+  Future<void> _checkAuthorDeletions(
+    _CheckAuthorDeletions event,
+    Emitter<ProfileCommentsState> emit,
+  ) async {
+    final deleted = await _reads.run(
+      () => _commentsRepository.findAuthorDeletedComments(event.comments),
+    );
+    if (deleted.isEmpty || emit.isDone) return;
+    bool keep(Comment comment) =>
+        comment.authorPubkey != _targetUserPubkey ||
+        !deleted.contains(comment.id);
+    emit(
+      state.copyWith(
+        videoReplies: state.videoReplies.where(keep).toList(),
+        textComments: state.textComments.where(keep).toList(),
+      ),
+    );
+  }
 
   @override
   Future<void> close() {

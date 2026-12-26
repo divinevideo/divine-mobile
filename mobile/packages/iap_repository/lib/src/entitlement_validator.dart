@@ -13,6 +13,12 @@ enum EntitlementLifecycle {
   confirming,
 }
 
+/// A lifecycle state, and the product whose purchase reached it.
+typedef EntitlementLifecycleChange = ({
+  EntitlementLifecycle lifecycle,
+  String productId,
+});
+
 /// The private store evidence needed to ask the canonical Worker to verify a
 /// purchase. This object is never suitable for public profile or analytics
 /// data.
@@ -89,11 +95,23 @@ abstract class EntitlementValidator {
   /// fails the query.
   Future<List<SupporterTier>> fetchProducts();
 
+  /// Fetch Divine Confirmation from the store, apart from the supporter
+  /// tiers.
+  ///
+  /// Returns an empty list when the store is available but has no
+  /// Confirmation product. Throws StoreUnavailableException as
+  /// [fetchProducts] does.
+  Future<List<SupporterTier>> fetchConfirmationProducts();
+
   /// Begin a purchase for [productId]. Resolves when the store returns a
   /// terminal result. A successful result is still inactive until the
   /// canonical Worker verifies the emitted proof. Pass [quotedTier], the tier
   /// of [productId] on screen, to start checkout only while the store still
   /// sells the plan at that price and offer.
+  ///
+  /// [canOpenStore] is asked last, right before the store's sheet opens. If it
+  /// says no, because the user left or the checkout ended meanwhile, nothing
+  /// opens and the purchase fails as `cancelled`.
   ///
   /// Throws StoreUnavailableException, StoreProductNotFoundException,
   /// StoreOfferChangedException, PurchaseFailedException, or
@@ -104,6 +122,7 @@ abstract class EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   });
 
   /// Restore previous supporter purchases tied to this store account.
@@ -132,7 +151,7 @@ abstract class EntitlementValidator {
 
   /// Emits when a purchase is waiting on the store or on entitlement
   /// confirmation. A lifecycle event never replaces the last entitlement.
-  Stream<EntitlementLifecycle> get lifecycleChanges;
+  Stream<EntitlementLifecycleChange> get lifecycleChanges;
 
   /// Release store listeners and resources.
   void dispose();

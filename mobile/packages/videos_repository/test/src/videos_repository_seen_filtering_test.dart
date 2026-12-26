@@ -15,6 +15,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class MockNostrClient extends Mock implements NostrClient {}
 
 class MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
@@ -152,7 +154,9 @@ void main() {
           when(() => mockNostr.publicKey).thenReturn(viewer);
           final repository = VideosRepository(
             nostrClient: mockNostr,
-            blockFilter: (author) => author == 'c' * 64,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: (author) => author == 'c' * 64,
+            ),
             seenVideoLookup: enabled
                 ? SeenVideoLookup(
                     initialize: () async {
@@ -2050,7 +2054,9 @@ void main() {
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
           );
 
           await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
@@ -2134,7 +2140,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2178,7 +2186,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2254,7 +2264,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2350,7 +2362,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2394,7 +2408,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2450,7 +2466,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),

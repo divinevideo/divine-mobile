@@ -11,7 +11,6 @@ import 'package:openvine/blocs/watch_history/watch_history_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -74,9 +73,7 @@ class _BlocklistListener extends ConsumerWidget {
     ref.listen<int>(blocklistVersionProvider, (previous, next) {
       if (previous == next) return;
       runDetached(
-        context.read<WatchHistoryCubit>().applyBlocklist(
-          isBlocked: ref.read(blockedVideoFilterProvider),
-        ),
+        context.read<WatchHistoryCubit>().applyBlocklist(),
         'apply blocklist to watch history',
         logName: 'WatchHistoryScreen',
         category: LogCategory.ui,

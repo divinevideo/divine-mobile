@@ -86,7 +86,7 @@ ProofVerificationSummary? mergeProofSummary(
   final own = primary.proofSummary;
   final other = secondary.proofSummary;
   if (primary.id != secondary.id) {
-    return own ?? (_hasSameMedia(primary, secondary) ? other : null);
+    return own ?? (hasSameMedia(primary, secondary) ? other : null);
   }
   if (own == null || other == null) return own ?? other;
   final ownCheck = own.checkedAt;
@@ -115,7 +115,7 @@ VideoEvent mergeArchiveAnswer(VideoEvent primary, VideoEvent secondary) {
 
 /// Whether both events name the same file: by digest, or by URL when [video]
 /// is a legacy event without a digest.
-bool _hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
+bool hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
     ? video.sha256 == other.sha256
     : video.videoUrl != null && video.videoUrl == other.videoUrl;
 
@@ -139,7 +139,7 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
 VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   final preserveTimestamp =
       existing.publishedAt == null && republished.publishedAt == null;
-  final sameMedia = _hasSameMedia(republished, existing);
+  final sameMedia = hasSameMedia(republished, existing);
   final captionRef = republished.textTrackRef;
   final captionUrl = Uri.tryParse(captionRef ?? '');
   // An unchanged content-addressed file can still use the indexed fallback.

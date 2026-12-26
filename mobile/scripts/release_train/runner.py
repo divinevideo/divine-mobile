@@ -39,6 +39,7 @@ from release_train.coordinator import (
     observe,
     open_beta_rejections,
     plan_tick,
+    store_ownership_issue_key,
     version_ack_key,
 )
 from release_train.ledger import (
@@ -71,6 +72,7 @@ from release_train.android_distribution import (
     CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, VERIFIED_UPLOAD_SUFFIX, abandoned,
     confirm_catch_up_upload,
 )
+from release_train.stalls import REMIND_EVERY, find_stalls, stall_issue, stall_status
 from release_train.store_review import (
     STORE_ACTIONS,
     STORE_REVIEW_MODES,
@@ -724,7 +726,57 @@ REJECTION_ISSUE_LABEL = "release-train-rejection"
 REJECTION_ISSUE_AUTHOR = "github-actions[bot]"
 
 
-def rejection_issue(platform, build, marker):
+def issue_platform(key):
+    """Return the platform a tracked blocker key belongs to, or None."""
+    return next(
+        (part for part in re.split("[:-]", key) if part in {"ios", "macos", "android"}), None
+    )
+
+
+def blocker_cleared(key, snapshot):
+    """Whether a complete provider read shows that `key` no longer applies.
+
+    The planner can stop before it checks the App Store listing or the review
+    details, so those two are judged on the store's own answer.
+    """
+    if key == "apple-review-info":
+        return any(
+            (snapshot.get(p) or {}).get("beta_review_info") is True for p in APPLE_PLATFORMS
+        )
+    platform = issue_platform(key)
+    data = snapshot.get(platform)
+    if not data or data.get("error"):
+        return False
+    if platform == "android":
+        return bool(data.get("lifecycle_complete"))
+    if key.startswith(f"{platform}-review-ownership"):
+        return key != store_ownership_issue_key(
+            platform, data.get("versions"), data.get("review_submissions")
+        )
+    return True
+
+
+def review_info_complete(attributes):
+    """Whether a reviewer can sign in and find what to check. Values are never logged."""
+    return attributes.get("demoAccountRequired") is True and all(
+        (attributes.get(field) or "").strip()
+        for field in ("demoAccountName", "demoAccountPassword", "notes")
+    )
+
+
+def review_info_issue(_platform, reason, marker):
+    title = "fix(release): add the reviewer sign-in and notes before the next TestFlight review"
+    body = f"""{marker}
+The Store release train is holding public TestFlight builds. {reason}.
+
+Fill in the TestFlight **Test Information** review details in [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight/test-info), or through the App Store Connect API (`betaAppReviewDetails`). Never put the sign-in details in this public issue.
+
+The next tick sends the build once they are there, and closes this issue.
+"""
+    return title, body
+
+
+def rejection_issue(platform, build, marker, streak=1):
     name = {"ios": "iOS", "macos": "macOS"}[platform]
     number = build.get("number", "?")
     label = f"{build.get('version', '?')} ({number})"
@@ -738,17 +790,23 @@ def rejection_issue(platform, build, marker):
         if sha
         else ""
     )
+    repeated = (
+        f"\n**This is rejection {streak} in a row for {name}.** Earlier builds did not fix the "
+        "cause. Read Apple's reason and check that the fix is in the next build.\n"
+        if streak > 1
+        else ""
+    )
     title = f"fix({platform}): Apple rejected {name} TestFlight build {label}"
     body = f"""{marker}
 Apple's TestFlight beta review rejected Divine {label} for {name}{source}.
-
+{repeated}
 **Find the reason.** Open the build in [App Store Connect TestFlight](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight), or the App Review message linked from Apple's "was not approved for beta testing" email. Keep Apple's wording out of this public issue.
 
 **Fix it on `main`.** While `RELEASE_TRAIN_{platform.upper()}` is `testflight` or `app-store`, the release train sends the next build from new source to beta review, at most {TESTFLIGHT_DAILY_LIMIT} public TestFlight releases per rolling day. Once Apple passes any {name} build newer than {number}, this rejection stops holding App Store submission on its own.{rebuilds}
 
 **If Apple got it wrong,** reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md), then run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to clear this rejection's hold without waiting for a newer build.
 
-Close this issue once the fix has shipped.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -783,7 +841,7 @@ Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstor
 
 After resolving the cause, run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to resume App Store submissions.
 
-Close this issue once the fix has shipped.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -800,7 +858,7 @@ Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstor
 
 Once reconciled in App Store Connect, the next Store release train tick will resume {name} App Store submissions automatically (unless the run summary asks for an explicit acknowledgement).
 
-Close this issue once {name} App Store submissions resume.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -819,7 +877,7 @@ Google Play reported `NOT_APPROVED` for the Android `{track}` release ({summary}
 
 **Direct distribution continues.** While Google Play is blocked, the release train stops Google Play uploads and promotions but continues building and shipping CI-verified APKs to GitHub Releases and Zapstore.
 
-Close this issue once Google Play accepts an updated release.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -843,7 +901,7 @@ The Store release train observed {count} consecutive failed scheduled {name} bui
 
 Inspect the Codemagic build log above to find the failing step and land a fix on `main`. The release train will resume shipping {name} builds once a newer commit builds cleanly.
 
-Close this issue once scheduled {name} builds succeed again.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -866,14 +924,14 @@ Restore ledger access and check for a conflicting record. Run the current Store 
 
 Inspect the rejected bundle. Once the train shows the upload hold, run it with `acknowledge` set to `android-upload:{number}` and `dry_run` off. The rejected build remains excluded.
 
-Close this issue once the hold is cleared and the channel is healthy.
+The release train closes this issue once it no longer sees this blocker.
 """
     body = f"""{marker}
 The Store release train placed a hold on queue `{scope}` for `{hold_key}`.
 {build_line}
 Inspect the failing job or provider state, resolve the underlying cause, and then dispatch the Store release train workflow with `acknowledge` set to `{hold_key}` and `dry_run` off to clear the hold.
 
-Close this issue once the hold is cleared and the channel is healthy.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -1388,6 +1446,7 @@ class Runtime:
                     "version": attrs["versionString"],
                     "state": attrs.get("appVersionState") or attrs.get("appStoreState"),
                     "build_id": build["id"] if build else None,
+                    "build_number": int(build["attributes"]["version"]) if build else None,
                 }
             )
         states = {
@@ -1428,7 +1487,16 @@ class Runtime:
             "submissions": submitted,
             "group_valid": True,
             "review_submissions": reviews,
+            "beta_review_info": self.beta_review_info(),
         }
+
+    def beta_review_info(self):
+        """Whether TestFlight reviewers can sign in; None when Apple did not say."""
+        try:
+            detail = self.apple.call("GET", f"/apps/{APP_ID}/betaAppReviewDetail")["data"]
+            return review_info_complete(detail["attributes"])
+        except (ProviderError, KeyError, TypeError, AttributeError):
+            return None
 
     def play_snapshot(self):
         tracks, errors = self.play.release_statuses()
@@ -1827,6 +1895,7 @@ class Runtime:
     def track_issue(self, platform, key, title, body, state):
         """File one marker-deduplicated issue per release blocker; best effort."""
         issues = state.setdefault("rejection_issues", {})
+        self.active_issue_keys = getattr(self, "active_issue_keys", set()) | {key}
         if key not in issues:
             marker = f"<!-- release-train:{key} -->"
             try:
@@ -1848,6 +1917,7 @@ class Runtime:
                         {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
                     )
                     issues[key] = created["number"]
+                    state.setdefault("unassigned_issues", []).append(key)
             except ProviderError as error:
                 return rejection_issue_failure(platform, key, str(error))
             except Exception as error:
@@ -1857,9 +1927,66 @@ class Runtime:
                 return rejection_issue_failure(
                     platform, key, f"unexpected {type(error).__name__}: {error}"
                 )
+        self.follow_up(key, state)
         return f"{platform}: {key} is tracked in issue #{issues[key]}"
 
-    def track_rejection(self, platform, build, state):
+    def follow_up(self, key, state):
+        """Assign a new issue and reopen one whose blocker came back; best effort."""
+        path = f"/issues/{state['rejection_issues'][key]}"
+        owner = getattr(self, "env", {}).get("RELEASE_TRAIN_OWNER")
+        # Assigned separately, so a bad owner setting cannot stop filing or reopening.
+        for pending, method, target, body in (
+            ("closed_issues", "PATCH", path, {"state": "open"}),
+            ("unassigned_issues", "POST", path + "/assignees", {"assignees": [owner]}),
+        ):
+            if key not in state.get(pending, []) or (pending == "unassigned_issues" and not owner):
+                continue
+            try:
+                self.gh.call(method, target, body)
+                state[pending].remove(key)
+            except Exception as error:
+                print(f"::warning::Could not update {path} for {key} ({type(error).__name__})")
+
+    def close_cleared_issues(self, snapshot, state):
+        """Close issues whose blocker a complete provider read no longer shows."""
+        active = getattr(self, "active_issue_keys", set())
+        closed = state.setdefault("closed_issues", [])
+        for key, number in state.get("rejection_issues", {}).items():
+            if key in active or key in closed or not blocker_cleared(key, snapshot):
+                continue
+            try:
+                if self.gh.call("GET", f"/issues/{number}")["state"] == "open":
+                    self.gh.call(
+                        "PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "completed"}
+                    )
+                    self.gh.call(
+                        "POST", f"/issues/{number}/comments",
+                        {"body": "The release train no longer sees this blocker, so it closed this issue."},
+                    )
+                closed.append(key)
+            except Exception as error:
+                print(f"::warning::Could not close issue #{number} for {key} ({type(error).__name__})")
+
+    def track_stall(self, stall, blockers, state):
+        """File one issue per stall, then comment on a schedule until it ends."""
+        key = stall["key"]
+        title, body = stall_issue(stall, blockers, f"<!-- release-train:{key} -->")
+        note = self.track_issue(stall["platform"], key, title, body, state)
+        reminders = state.setdefault("stall_reminders", {})
+        reminded = reminders.setdefault(key, stall["now"])
+        number = state["rejection_issues"].get(key)
+        if number is not None and stall["now"] - reminded >= REMIND_EVERY:
+            try:
+                self.gh.call(
+                    "POST", f"/issues/{number}/comments", {"body": stall_status(stall, blockers)}
+                )
+                reminders[key] = stall["now"]
+                self.gh.call("PATCH", f"/issues/{number}", {"state": "open"})
+            except Exception as error:
+                print(f"::warning::Could not send the reminder for {key} ({type(error).__name__})")
+        return f"{stall['platform']}: {stall['name']} stalled for {stall['days']} days; {note}"
+
+    def track_rejection(self, platform, build, state, streak=1):
         """Open one issue per open beta rejection so the cause gets fixed.
 
         Returns the run-summary line for it. Filing is best effort: a GitHub
@@ -1867,24 +1994,27 @@ class Runtime:
         """
         key = f"{platform}-build:{build['id']}"
         marker = f"<!-- release-train:{key} -->"
-        title, body = rejection_issue(platform, build, marker)
+        title, body = rejection_issue(platform, build, marker, streak)
         return self.track_issue(platform, key, title, body, state)
 
-    def audit_observations(self, snapshot, state, *, store_ownership_blockers=None):
+    def audit_observations(
+        self, snapshot, state, *, store_ownership_blockers=None, stalls=(), blockers=()
+    ):
         """Record store outcomes as deployments; returns run-summary lines."""
         notes = []
+        self.active_issue_keys = set()
         acknowledged_items = current_acknowledgements(snapshot, state)
         for platform in APPLE_PLATFORMS:
             apple_data = snapshot.get(platform, {})
-            open_ids = {
-                b["id"]
-                for b in open_beta_rejections(
-                    apple_data.get("builds", []), acknowledged_items, platform
-                )
-            }
+            open_rejections = sorted(
+                open_beta_rejections(apple_data.get("builds", []), acknowledged_items, platform),
+                key=lambda b: b["number"],
+            )
+            open_ids = [b["id"] for b in open_rejections]
             for build in apple_data.get("builds", []):
                 if build["id"] in open_ids:
-                    notes.append(self.track_rejection(platform, build, state))
+                    streak = open_ids.index(build["id"]) + 1
+                    notes.append(self.track_rejection(platform, build, state, streak))
                 if not build.get("sha"):
                     continue
                 if build.get("valid") and build.get("internal_available"):
@@ -2024,10 +2154,18 @@ class Runtime:
                 if not snapshot.get(platform):
                     continue
                 key = blocker["key"]
-                title, body = store_ownership_issue(
+                describe = (
+                    review_info_issue
+                    if blocker.get("kind") == "review-info"
+                    else store_ownership_issue
+                )
+                title, body = describe(
                     platform, blocker["reason"], f"<!-- release-train:{key} -->"
                 )
                 notes.append(self.track_issue(platform, key, title, body, state))
+            for stall in stalls:
+                notes.append(self.track_stall(stall, blockers, state))
+            self.close_cleared_issues(snapshot, state)
         return notes
 
     def release_bundle(self, platform, source, snapshot, retained=None):
@@ -2805,13 +2943,12 @@ def main(env=os.environ):
         for platform in ["ios", "macos", "android"]:
             if levels[platform] in {"off", "dry-run"}:
                 audit_snapshot[platform] = {}
-        ownership_blockers = plan.get("store_ownership_blockers") or []
-        rejection_notes = (
-            runtime.audit_observations(
-                audit_snapshot, state, store_ownership_blockers=ownership_blockers
-            )
-            if ownership_blockers
-            else runtime.audit_observations(audit_snapshot, state)
+        rejection_notes = runtime.audit_observations(
+            audit_snapshot,
+            state,
+            store_ownership_blockers=plan.get("store_ownership_blockers"),
+            stalls=find_stalls(snapshot, state, levels),
+            blockers=[*plan["errors"], *plan["reasons"]],
         )
         runtime.store.save(state)
         execute_plan(plan, state, snapshot, runtime.store, runtime)

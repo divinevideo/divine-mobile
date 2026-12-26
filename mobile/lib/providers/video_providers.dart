@@ -45,6 +45,7 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
+import 'package:openvine/services/app_video_visibility_policy.dart';
 import 'package:openvine/services/audio_reuse_consent_resolver.dart';
 import 'package:openvine/services/auth_service.dart'
     show AuthService, AuthState;
@@ -64,7 +65,6 @@ import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/feed_unavailability_gate.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
-import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/published_event_local_echo.dart';
 import 'package:openvine/services/seen_videos_service.dart';
@@ -80,7 +80,6 @@ import 'package:openvine/services/video_metadata_update_service.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/services/video_sharing_service.dart';
-import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/utils/video_update_stream.dart';
@@ -186,9 +185,7 @@ SubscriptionManager subscriptionManager(Ref ref) {
 /// Video event service: the keystone that owns relay subscriptions and the
 /// in-memory video-event set every feed reads from.
 ///
-/// Composes the blocklist, moderation labels, the content/NSFW filter, and
-/// the hosting and provenance filters; reattaches [brokenVideoTrackerProvider]
-/// through a `ref.listen` rather than capturing one at build time.
+/// [videoVisibilityPolicyProvider] decides which videos it lets in.
 ///
 /// `keepAlive` is load-bearing, not an optimisation: it keeps the service and
 /// its relay subscriptions alive while no consumer is listening.
@@ -200,7 +197,6 @@ SubscriptionManager subscriptionManager(Ref ref) {
 @Riverpod(keepAlive: true)
 VideoEventService videoEventService(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
-  final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final profileRepository = ref.watch(profileRepositoryProvider);
   final videoFilterBuilder = ref.watch(videoFilterBuilderProvider);
   final db = ref.watch(databaseProvider);
@@ -214,20 +210,14 @@ VideoEventService videoEventService(Ref ref) {
   ref.onDispose(eventRouter.dispose);
 
   final likesRepository = ref.watch(likesRepositoryProvider);
-  final moderationLabelService = ref.watch(moderationLabelServiceProvider);
-  final divineHostFilterService = ref.watch(divineHostFilterServiceProvider);
-  final provenanceFilterService = ref.watch(
-    videoProvenanceFilterServiceProvider,
-  );
-  final feedAspectRatioPreference = ref.watch(
-    feedAspectRatioPreferenceServiceProvider,
-  );
   final prefs = ref.watch(sharedPreferencesProvider);
   final authService = ref.watch(authServiceProvider);
 
   final service = VideoEventService(
     nostrService,
     crashReporter: ref.read(crashReportingServiceProvider),
+    visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
+    blocklistChanges: ref.watch(contentBlocklistRepositoryProvider).changes,
     profileRepository: profileRepository,
     eventRouter: eventRouter,
     videoFilterBuilder: videoFilterBuilder,
@@ -260,44 +250,8 @@ VideoEventService videoEventService(Ref ref) {
             deletion.deletedAt.millisecondsSinceEpoch ~/ 1000,
     },
   );
-  service.setBlocklistRepository(blocklistRepository);
   service.setLikesRepository(likesRepository);
-  service.setContentFilterService(ref.watch(contentFilterServiceProvider));
   service.setCurrentUserPubkeyProvider(() => _signedInViewer(ref, authService));
-  service.setModerationLabelService(moderationLabelService);
-  service.setDivineHostFilterService(divineHostFilterService);
-  service.setProvenanceFilterService(provenanceFilterService);
-  service.setFeedAspectRatioPreferenceService(feedAspectRatioPreference);
-
-  // Attach the scoped broken-video tracker so videos confirmed unavailable stay
-  // filtered out of every list surface across restarts. `fireImmediately`
-  // attaches the initial async tracker once it hydrates; later auth transitions
-  // rebuild the tracker under a different pubkey scope and reattach it here.
-  // See #5237 / #6251.
-  ref.listen(brokenVideoTrackerProvider, (_, next) {
-    next.whenData(service.setBrokenVideoTracker);
-    if (next.hasError) {
-      Log.error(
-        'Failed to attach broken video tracker to VideoEventService: '
-        '${next.error}',
-        name: 'VideoEventService',
-        category: LogCategory.system,
-        error: next.error,
-        stackTrace: next.stackTrace,
-      );
-    }
-  }, fireImmediately: true);
-
-  // Teach the OG Viner badge cache from every video that flows through the
-  // service. The cache filters internally (only videos funnelcake marks
-  // `isVerifiedArchive` contribute pubkeys), so it's safe to feed it every
-  // batch: popular, new, classics, profile, hashtag. Search results never pass
-  // through filterVideoList, so the search results page teaches the cache.
-  final ogVinerCache = ref.read(ogVinerCacheServiceProvider);
-  final disposeObserver = service.addVideoObserver(
-    (videos) => unawaited(ogVinerCache.learnFromVideos(videos)),
-  );
-  ref.onDispose(disposeObserver);
 
   return service;
 }
@@ -883,6 +837,7 @@ VideoEventResolver videoEventResolver(Ref ref) {
 
   return VideoEventResolver(
     videoEventService: videoEventService,
+    visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
     personalEventCache: personalEventCache,
     subscribe: nostrService.subscribe,
     viewerPubkeyHex: () => authService.currentPublicKeyHex,
@@ -928,16 +883,16 @@ VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
 /// Broken video tracker service for filtering non-functional videos.
 ///
 /// `keepAlive: true` so this stays the single instance per identity —
-/// [videoEventServiceProvider] attaches it to `VideoEventService` for
-/// `filterVideoList`, and [deadMediaFeedGuardProvider] must mark broken
-/// videos on that *same* instance. Without `keepAlive`, this autodisposes
-/// once its initial watchers drop, so a later read can rebuild a fresh
-/// tracker that `VideoEventService` never sees — the home feed would then
-/// mark an item broken without it ever being filtered. See #5953 review.
+/// [videoVisibilityPolicyProvider] hides the videos it marks, and
+/// [deadMediaFeedGuardProvider] must mark broken videos on that *same*
+/// instance. Without `keepAlive`, this autodisposes once its initial watchers
+/// drop, so a later read can rebuild a fresh tracker the policy never sees —
+/// the home feed would then mark an item broken without it ever being
+/// filtered. See #5953 review.
 ///
 /// It does rebuild on every auth transition, by design: the marks are stored
 /// per pubkey so one account's prunes cannot hide videos from another. That is
-/// safe only because [videoEventServiceProvider] reattaches the new tracker
+/// safe only because [videoVisibilityPolicyProvider] reattaches the new tracker
 /// through a `ref.listen` rather than capturing one at build time.
 @Riverpod(keepAlive: true)
 Future<BrokenVideoTracker> brokenVideoTracker(Ref ref) async {
@@ -952,8 +907,8 @@ Future<BrokenVideoTracker> brokenVideoTracker(Ref ref) async {
 /// Guard that HEAD-confirms a feed item's media is 404 and verifies moderation
 /// says the blob is `blocked` before marking it broken. A canonical API 404
 /// is session-only and does not persist. Reuses the singleton
-/// [brokenVideoTrackerProvider] so a mark here is visible to every surface's
-/// `filterVideoList`. See #5953 / #6251.
+/// [brokenVideoTrackerProvider] so a mark here reaches every surface through
+/// [videoVisibilityPolicyProvider]. See #5953 / #6251.
 ///
 /// `keepAlive: true` for the same reason as [brokenVideoTrackerProvider]: the
 /// fullscreen feed reads this imperatively from a BLoC callback, and an
@@ -988,7 +943,7 @@ Future<DeadMediaFeedGuard> deadMediaFeedGuard(Ref ref) async {
 /// captured once in `BlocProvider.create` keeps reading the current identity's
 /// state — without the bloc holding a `WidgetRef`, which throws once the
 /// launching screen is unmounted (#9341). Same reattach shape as
-/// [videoEventServiceProvider]'s tracker listener.
+/// [videoVisibilityPolicyProvider]'s tracker listener.
 @Riverpod(keepAlive: true)
 FeedUnavailabilityGate feedUnavailabilityGate(Ref ref) {
   final gate = FeedUnavailabilityGate();
@@ -1030,6 +985,45 @@ String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
     ? ref.read(nostrSessionProvider).signedInPubkey
     : authService.currentPublicKeyHex;
 
+/// Decides which videos the viewer sees, for videos from relays and from the
+/// REST API alike.
+///
+/// Reads the blocks, settings and labels at each call, so a change applies to
+/// the next video without a rebuild. [videosRepositoryProvider] still watches
+/// the version providers, to drop the pages it filtered under old settings.
+final videoVisibilityPolicyProvider = Provider<VideoVisibilityPolicy>((ref) {
+  final authService = ref.watch(authServiceProvider);
+  // Listened to, because the tracker loads after the first feeds and an auth
+  // transition replaces it. See #5237 / #6251.
+  BrokenVideoTracker? brokenVideoTracker;
+  ref.listen(brokenVideoTrackerProvider, (_, next) {
+    next.whenData((tracker) => brokenVideoTracker = tracker);
+    if (next.hasError) {
+      Log.error(
+        'Failed to attach broken video tracker to the visibility policy: '
+        '${next.error}',
+        name: 'VideoVisibilityPolicy',
+        category: LogCategory.system,
+        error: next.error,
+        stackTrace: next.stackTrace,
+      );
+    }
+  }, fireImmediately: true);
+
+  return createVideoVisibilityPolicy(
+    blocklistRepository: ref.watch(contentBlocklistRepositoryProvider),
+    contentFilterService: ref.watch(contentFilterServiceProvider),
+    moderationLabelService: ref.watch(moderationLabelServiceProvider),
+    divineHostFilterService: ref.watch(divineHostFilterServiceProvider),
+    provenanceFilterService: ref.watch(videoProvenanceFilterServiceProvider),
+    feedAspectRatioPreferenceService: ref.watch(
+      feedAspectRatioPreferenceServiceProvider,
+    ),
+    brokenVideoTracker: () => brokenVideoTracker,
+    viewerPubkey: () => _signedInViewer(ref, authService),
+  );
+});
+
 /// Provider for VideosRepository instance
 ///
 /// Creates a VideosRepository for loading video feeds with pagination.
@@ -1044,8 +1038,7 @@ String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
 /// - VideoLocalStorage for cache-first lookups and caching results
-/// - ContentBlocklistRepository for filtering blocked/muted users
-/// - ContentFilterService for filtering NSFW content based on user preferences
+/// - [videoVisibilityPolicyProvider] for which videos the viewer sees
 /// - FunnelcakeApiClient for trending/popular video sorting
 @Riverpod(keepAlive: true)
 VideosRepository videosRepository(Ref ref) {
@@ -1060,8 +1053,6 @@ VideosRepository videosRepository(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
   final authService = ref.watch(authServiceProvider);
   final localStorage = ref.watch(videoLocalStorageProvider);
-  final contentFilterService = ref.watch(contentFilterServiceProvider);
-  final moderationLabelService = ref.watch(moderationLabelServiceProvider);
   final funnelcakeClient = ref.watch(funnelcakeApiClientProvider);
   final seenVideosService = ref.watch(seenVideosServiceProvider);
   final clientSeenFilteringEnabled = () {
@@ -1075,42 +1066,25 @@ VideosRepository videosRepository(Ref ref) {
       return true;
     }
   }();
-  final divineHostFilterService = ref.watch(divineHostFilterServiceProvider);
-  final provenanceFilterService = ref.watch(
-    videoProvenanceFilterServiceProvider,
-  );
-  final feedAspectRatioPreference = ref.watch(
-    feedAspectRatioPreferenceServiceProvider,
-  );
   final videoEventService = ref.watch(videoEventServiceProvider);
-
-  final nsfwFilter = createNsfwFilter(
-    contentFilterService,
-    moderationLabelService: moderationLabelService,
-    viewerPubkey: () => _signedInViewer(ref, authService),
-  );
+  final ogVinerCache = ref.read(ogVinerCacheServiceProvider);
 
   final repository = VideosRepository(
     nostrClient: nostrClient,
     localStorage: localStorage,
-    blockFilter: createBlockedAuthorFilter(ref),
+    visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
     deletedFilter: videoEventService.isVideoEventKnownDeleted,
+    // The API can still list the version before an edit a relay already sent.
+    newerRevisionOf: videoEventService.newerRevisionOf,
+    // Search results, the home feed and classics playback show videos straight
+    // from a read, so their screens teach the badge cache.
+    onVisibleVideos: (videos) => runProviderDetached(
+      ogVinerCache.learnFromVideos(videos),
+      'learn OG Viners from visible videos',
+      logName: 'VideosRepository',
+    ),
     removedVideoIds: videoEventService.removedVideoIds,
     replacedVideos: videoUpdatesOf(videoEventService),
-    contentFilter: (video) =>
-        nsfwFilter(video) ||
-        VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
-          video,
-          divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
-          verifiedOnly: provenanceFilterService.showVerifiedOnly,
-          viewerPubkey: _signedInViewer(ref, authService),
-        ),
-    feedShapeFilter: feedAspectRatioPreference.shouldHideVideo,
-    warningLabelsResolver: createNsfwWarnLabels(
-      contentFilterService,
-      moderationLabelService: moderationLabelService,
-      viewerPubkey: () => _signedInViewer(ref, authService),
-    ),
     funnelcakeApiClient: funnelcakeClient,
     // The build switch is fixed for the process; the account gate is read per
     // request so resolving protected-minor status never rebuilds this
@@ -1373,6 +1347,7 @@ RepostsRepository repostsRepository(Ref ref) {
 
   final repository = RepostsRepository(
     nostrClient: nostrClient,
+    funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     localStorage: localStorage,
     blockFilter: createBlockedAuthorFilter(ref),
     errorReporter: (error, stackTrace, {required site}) {

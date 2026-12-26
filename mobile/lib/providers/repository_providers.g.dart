@@ -277,7 +277,7 @@ final class CuratedListThumbnailFilterProvider
 }
 
 String _$curatedListThumbnailFilterHash() =>
-    r'c5b5b18384ba0750ca64df3993868bb42570195a';
+    r'027b2b198970e66c9fbaeeddffda3717309145ce';
 
 /// Settles persisted preview policy before consumers start metadata hydration.
 ///
@@ -1404,7 +1404,7 @@ final class CommentsRepositoryProvider
 }
 
 String _$commentsRepositoryHash() =>
-    r'e886aa28298f3a70098a06ebd38b6a9ebaed7e5a';
+    r'd3d57aa20f0a1af5786a5de410591ad560cb4efa';
 
 /// Provider for [CommentModerationRepository]: the moderation video owners
 /// publish for the comments on their videos (NIP-78 kind 30078).

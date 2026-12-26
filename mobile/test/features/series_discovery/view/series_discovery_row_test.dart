@@ -255,7 +255,12 @@ void main() {
         final repository = VideosRepository(
           nostrClient: client,
           funnelcakeApiClient: api,
-          contentFilter: (video) => video.moderationLabels.contains('nudity'),
+          visibilityPolicy: VideoVisibilityPolicy(
+            resolveLabels: (video) => (
+              hide: video.moderationLabels.contains('nudity'),
+              warnLabels: const [],
+            ),
+          ),
         );
         await tester.pumpWidget(
           buildCoveredRow(

@@ -9,6 +9,8 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -51,6 +53,7 @@ void main() {
       videoEventService = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
       );
     });
 
@@ -152,12 +155,14 @@ void main() {
     late _FakeConnectionStatusService connectionService;
     late List<List<Filter>> subscribeCalls;
     late List<void Function()> eoseCallbacks;
+    late List<StreamController<Event>> relayStreams;
 
     setUp(() {
       mockNostrService = _MockNostrClient();
       connectionService = _FakeConnectionStatusService();
       subscribeCalls = [];
       eoseCallbacks = [];
+      relayStreams = [];
 
       when(() => mockNostrService.isInitialized).thenReturn(true);
       when(() => mockNostrService.connectedRelayCount).thenReturn(1);
@@ -172,12 +177,14 @@ void main() {
         // Never emits and never EOSEs: the relay that swallowed the REQ.
         final controller = StreamController<Event>(onCancel: () async {});
         addTearDown(controller.close);
+        relayStreams.add(controller);
         return controller.stream;
       });
 
       service = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
         connectionService: connectionService,
       );
     });
@@ -186,6 +193,16 @@ void main() {
       service.dispose();
       connectionService.dispose();
     });
+
+    void openProfile({bool force = false}) => unawaited(
+      service
+          .subscribeToVideoFeed(
+            subscriptionType: SubscriptionType.profile,
+            authors: [author],
+            force: force,
+          )
+          .catchError((Object _) {}, test: (e) => e is RelayNotReadyException),
+    );
 
     test('re-issues the timed-out feed with its original filters', () {
       fakeAsync((fake) {
@@ -306,6 +323,81 @@ void main() {
           subscribeCalls.length - servedCalls,
           4,
           reason: 'the second load plus a full three retries',
+        );
+      });
+    });
+
+    test('an answered load that breaks off gets the whole retry budget', () {
+      fakeAsync((fake) {
+        openProfile();
+        fake.elapse(const Duration(seconds: 41));
+        expect(subscribeCalls, hasLength(2));
+
+        // Nobody opens the feed again, so only the answer can restore it.
+        eoseCallbacks.last();
+        relayStreams.last.addError(Exception('connection lost'));
+        subscribeCalls.clear();
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(
+          subscribeCalls,
+          hasLength(4),
+          reason: 'the re-issued load plus a full three retries',
+        );
+      });
+    });
+
+    test('opening the feed again while its last try is loading restores the '
+        'retry budget', () {
+      fakeAsync((fake) {
+        openProfile();
+        // The fourth load, which is the last one a silent relay is allowed.
+        fake.elapse(const Duration(seconds: 121));
+        expect(subscribeCalls, hasLength(4));
+
+        openProfile();
+        fake.flushMicrotasks();
+        expect(subscribeCalls, hasLength(4), reason: 'the open load is reused');
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(subscribeCalls, hasLength(7));
+      });
+    });
+
+    test('refreshing a given-up feed without a relay restores the retry '
+        'budget', () {
+      fakeAsync((fake) {
+        final relayStatuses =
+            StreamController<Map<String, RelayConnectionStatus>>.broadcast();
+        addTearDown(relayStatuses.close);
+        when(
+          () => mockNostrService.relayStatusStream,
+        ).thenAnswer((_) => relayStatuses.stream);
+        when(
+          mockNostrService.retryDisconnectedRelays,
+        ).thenAnswer((_) async {});
+
+        openProfile();
+        fake.elapse(const Duration(minutes: 5));
+        expect(subscribeCalls, hasLength(4));
+
+        connectionService.online = false;
+        openProfile(force: true);
+        fake.flushMicrotasks();
+        expect(subscribeCalls, hasLength(4));
+
+        connectionService.online = true;
+        relayStatuses.add({
+          'wss://relay.divine.video': RelayConnectionStatus.connected(
+            'wss://relay.divine.video',
+          ),
+        });
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(
+          subscribeCalls,
+          hasLength(8),
+          reason: 'the refresh plus a full three retries',
         );
       });
     });

@@ -24,6 +24,7 @@ import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 class HashtagFeedScreen extends ConsumerStatefulWidget {
   const HashtagFeedScreen({
@@ -144,27 +145,20 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
     }
   }
 
-  /// Applies the shared feed filters, including blocked/muted authors and
-  /// reposters, and drops videos deleted or expired since their page loaded.
+  /// Leaves out what this platform can't play and what the viewer may not see.
   ///
-  /// The REST source is already parse-gated by the repository, so this
+  /// The REST source is already filtered by the repository, so this
   /// seam mainly covers the WebSocket source and hides a just-blocked
   /// account immediately (the [blocklistVersionProvider] watch in [build]
   /// re-runs it). Unblocked authors, and videos a changed setting shows again,
   /// reappear via the refetches in [build]. See #4782, #948, #12472.
   List<VideoEvent> _applyFeedFilters(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
-    final videoEventService = ref.read(videoEventServiceProvider);
-    return videoEventService.filterVideoList(
-      videos
-          .where(
-            (v) =>
-                v.isSupportedOnCurrentPlatform &&
-                !v.isExpired &&
-                !videoEventService.isVideoEventKnownDeleted(v),
-          )
-          .toList(),
-    );
+    return ref
+        .read(videosRepositoryProvider)
+        .applyContentPreferences(
+          videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+        );
   }
 
   /// Combine and sort videos from Funnelcake and WebSocket sources.
@@ -205,9 +199,19 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
     // Sort additional videos by local popularity
     additionalVideos.sort(VideoEvent.compareByLoopsThenTime);
 
+    // Funnelcake's hashtag list has no tags, so only the WebSocket copy can
+    // tell that a video is a reply kept in its thread. No other rule counts
+    // here: a WebSocket copy can be a repost, and lacks what the server knows.
+    final threadReplies = webSocketVideos
+        .where(VideoVisibilityPolicy.isThreadOnlyReply)
+        .toSet();
+
     // Return Funnelcake videos (already sorted by API) + additional WebSocket
     // videos, with blocked/muted authors removed from both sources.
-    return _applyFeedFilters([...rankedVideos, ...additionalVideos]);
+    return _applyFeedFilters([
+      ...rankedVideos.where((video) => !threadReplies.contains(video)),
+      ...additionalVideos,
+    ]);
   }
 
   /// Navigate to fullscreen video feed through the hashtag [ViewSource].

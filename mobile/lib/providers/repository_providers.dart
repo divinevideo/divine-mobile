@@ -702,17 +702,18 @@ CuratedListVideoFilter curatedListThumbnailFilter(Ref ref) {
   ref.watch(videoProvenanceFilterVersionProvider);
   ref.watch(adultContentVerificationVersionProvider);
   ref.watch(videoDeletionVersionProvider);
-  final videoService = ref.watch(videoEventServiceProvider);
   final videos = ref.watch(videosRepositoryProvider);
   var disposed = false;
   ref.onDispose(() => disposed = true);
   return (video) {
-    if (disposed || videoService.shouldHideVideo(video)) return true;
-    // Feed shape controls feed discovery, not the videos inside an opened list.
-    // Reuse every safety gate while matching that list's permitted previews.
+    if (disposed) return true;
+    // Feed shape and thread-only replies are left out of feed discovery, not
+    // out of an opened list. Reuse every safety gate while matching that
+    // list's permitted previews.
     final permitted = videos.applyContentPreferences(
       [video],
       includeFeedShape: false,
+      includeReplyOnly: true,
     );
     // Cards carry plain URLs and cannot show the playback warning overlay.
     return permitted.isEmpty || permitted.single.warnLabels.isNotEmpty;
@@ -1826,16 +1827,19 @@ CommentsRepository commentsRepository(Ref ref) {
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final authService = ref.watch(authServiceProvider);
 
+  // Read per call. A replaced repository's Ref can no longer read the
+  // session, but an open comments surface may still read through it,
+  // so it falls back to the auth service's live identity.
+  String? viewerPubkey() => ref.mounted
+      ? ref.read(nostrSessionProvider).signedInPubkey
+      : authService.currentPublicKeyHex;
+
   final repository = CommentsRepository(
     nostrClient: nostrClient,
     funnelcakeApiClient: funnelcakeClient,
+    viewerPubkey: viewerPubkey,
     blockFilter: commentBlockFilter(
-      // Read per comment. A replaced repository's Ref can no longer read the
-      // session, but an open comments surface may still filter through it,
-      // so it falls back to the auth service's live identity.
-      viewerPubkey: () => ref.mounted
-          ? ref.read(nostrSessionProvider).signedInPubkey
-          : authService.currentPublicKeyHex,
+      viewerPubkey: viewerPubkey,
       blocklistRepository: blocklistRepository,
       engine: ref.watch(contentPolicyEngineProvider),
     ),

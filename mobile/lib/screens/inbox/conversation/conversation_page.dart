@@ -14,6 +14,7 @@ import 'package:openvine/blocs/dm/conversation/conversation_refile_cubit.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -302,12 +303,21 @@ class _ConversationBlocScope extends ConsumerWidget {
           ),
         ),
       ],
-      child: _FollowRefiledMessages(
-        child: ConversationView(
-          conversationId: conversationId,
-          participantPubkeys: participantPubkeys,
-          subject: subject,
-          messageId: messageId,
+      child: BlocListener<ConversationBloc, ConversationState>(
+        listenWhen: (previous, current) =>
+            previous.status != current.status &&
+            current.status == ConversationStatus.loaded,
+        // Tells a chat that is slow to load from an app that hangs.
+        listener: (_, _) => ref
+            .read(screenAnalyticsServiceProvider)
+            .markDataLoaded(ConversationPage.routeName),
+        child: _FollowRefiledMessages(
+          child: ConversationView(
+            conversationId: conversationId,
+            participantPubkeys: participantPubkeys,
+            subject: subject,
+            messageId: messageId,
+          ),
         ),
       ),
     );
