@@ -2391,17 +2391,17 @@
   "@metadataVerificationInfoTitle": {
     "description": "Title of the bottom sheet explaining the four ProofMode/C2PA verification checks shown in the video metadata sheet."
   },
-  "metadataVerificationInfoIntro": "The check marks show which proof signals are available. A check mark alone doesn't mean a proof has been verified.",
+  "metadataVerificationInfoIntro": "We mark each part of the proof that passes its check.",
   "@metadataVerificationInfoIntro": {
-    "description": "Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them."
+    "description": "Intro paragraph of the verification explainer sheet. A tick marks a component check that passed."
   },
   "metadataVerificationInfoDeviceAttestation": "A valid device attestation can show that the real Divine app handled this file. It doesn't show how the footage was filmed.",
   "@metadataVerificationInfoDeviceAttestation": {
-    "description": "Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera."
+    "description": "Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. Do not imply that the video was filmed with a camera."
   },
   "metadataVerificationInfoPgpSignature": "A valid PGP signature helps establish that the finished video hasn't changed since it was signed.",
   "@metadataVerificationInfoPgpSignature": {
-    "description": "Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature."
+    "description": "Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A check mark means the signature passed validation."
   },
   "metadataVerificationInfoC2paCredentials": "An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.",
   "@metadataVerificationInfoC2paCredentials": {
@@ -2411,15 +2411,33 @@
   "@metadataVerificationInfoProofManifest": {
     "description": "Explanation of the proof manifest signal. The published record includes the file hash and any available proofs. Timestamp and capture context are not guaranteed to be present."
   },
-  "metadataVerificationInfoFootnote": "A missing check doesn't make a video fake. It means that proof is missing.",
+  "metadataVerificationInfoFootnote": "A missing check mark means we couldn’t confirm that part. It doesn’t mean the video is fake.",
   "@metadataVerificationInfoFootnote": {
-    "description": "Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals."
+    "description": "Closing caveat of the verification explainer sheet. An unconfirmed component does not establish forgery."
   },
   "metadataVerificationInfoLearnMore": "Learn more at {url}",
   "@metadataVerificationInfoLearnMore": {
     "description": "Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.",
     "placeholders": {
       "url": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataVerificationCheckPassedSemanticsLabel": "{check}: passed",
+  "@metadataVerificationCheckPassedSemanticsLabel": {
+    "description": "Screen reader label of a verification check row whose check passed. The row shows the check's name and a tick. {check} is the check's visible name, e.g. 'Device attestation'.",
+    "placeholders": {
+      "check": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataVerificationCheckUnconfirmedSemanticsLabel": "{check}: not confirmed",
+  "@metadataVerificationCheckUnconfirmedSemanticsLabel": {
+    "description": "Screen reader label of a verification check row we could not confirm. The row shows the check's name and a cross. It does not mean the video is fake. {check} is the check's visible name, e.g. 'PGP signature'.",
+    "placeholders": {
+      "check": {
         "type": "String"
       }
     }
@@ -15708,11 +15726,11 @@
     }
   },
   "videoDetailHiddenByContentFilterBody": "Your content filters are hiding this one.",
-  "videoDetailHiddenByProvenanceFilterBody": "This one has no capture chain back to a camera, and you're set to only show camera-verified videos.",
+  "videoDetailHiddenByProvenanceFilterBody": "We haven't verified that this one came from a camera, and you're set to only show camera-verified videos.",
   "videoDetailHiddenShowAnyway": "Show it anyway",
   "videoDetailHiddenOpenSettings": "Change setting",
   "safetySettingsShowVerifiedOnly": "Only show camera-verified videos",
-  "safetySettingsShowVerifiedOnlySubtitle": "Hide videos without a capture chain back to a camera. Vine archive videos are always shown.",
+  "safetySettingsShowVerifiedOnlySubtitle": "Hide videos whose camera proof we haven't verified. Vine archive videos are always shown.",
   "accountStatusTitle": "Account status",
   "@accountStatusTitle": {
     "description": "Title of the account status screen, and of the settings row that opens it."

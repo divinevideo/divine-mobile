@@ -2808,7 +2808,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'تُظهر علامات الصح أيّ إشارات الإثبات متوفرة. وجود علامة صح وحدها لا يعني أن الإثبات قد جرى التحقق منه.';
+      'تعني علامة الصح أن هذا الجزء من الدليل اجتاز الفحص.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2828,11 +2828,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'غياب فحص لا يجعل الفيديو مزيفًا. بل يعني أن ذلك الإثبات غير متوفر.';
+      'غياب العلامة يعني أننا لم نتمكن من تأكيد هذا الجزء. ولا يعني أن الفيديو مزيف.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'اعرف المزيد على $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: نجح التحقق';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: لم يتم التأكيد';
   }
 
   @override
@@ -17711,7 +17721,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17725,7 +17735,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

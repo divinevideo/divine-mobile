@@ -88,6 +88,16 @@ ProofVerificationSummary? mergeProofSummary(
   if (primary.id != secondary.id) {
     return own ?? (hasSameMedia(primary, secondary) ? other : null);
   }
+  return laterProofSummary(own, other);
+}
+
+/// Of two backend answers about one event's proof, the later check: [other]
+/// replaces [own] only when it was checked after it, or [own] carries no
+/// check time. Either alone wins.
+ProofVerificationSummary? laterProofSummary(
+  ProofVerificationSummary? own,
+  ProofVerificationSummary? other,
+) {
   if (own == null || other == null) return own ?? other;
   final ownCheck = own.checkedAt;
   final otherCheck = other.checkedAt;

@@ -206,6 +206,7 @@ class NewVideosFeed extends _$NewVideosFeed {
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
 
     var activeVideos = currentState.videos;
+    var pagesWithNothingNew = 0;
     try {
       final videosRepository = _videosRepository;
       while (true) {
@@ -268,12 +269,21 @@ class NewVideosFeed extends _$NewVideosFeed {
         // A page with nothing new to show (capped, filtered or already
         // shown) must not strand the viewer at the end of the window. Commit
         // any removals or metadata updates before fetching the next page so
-        // a competing failed refresh cannot restore a refused row.
+        // a competing failed refresh cannot restore a refused row. A run of
+        // such pages ends the feed, as the repository's own walk does.
         if (filteredNew.isEmpty && hasMore && progressed) {
-          state = AsyncData(
-            currentState.copyWith(videos: allVideos, isLoadingMore: true),
+          if (++pagesWithNothingNew < maxSeenOnlyFeedPages) {
+            state = AsyncData(
+              currentState.copyWith(videos: allVideos, isLoadingMore: true),
+            );
+            continue;
+          }
+          Log.info(
+            'NewVideosFeed: stopped after $maxSeenOnlyFeedPages pages with '
+            'nothing new to show',
+            name: 'NewVideosFeedProvider',
+            category: LogCategory.video,
           );
-          continue;
         }
 
         state = AsyncData(

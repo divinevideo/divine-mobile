@@ -766,7 +766,7 @@ class _SoundCoverCache {
       final refusals = _refusedAmong(unknown);
       final covers = <String, SoundCover?>{};
       final sources = <String, VideoEvent>{};
-      final notServed = _takeServedSources(unknown, covers, sources);
+      final notServed = await _takeServedSources(unknown, covers, sources);
       if (notServed.isNotEmpty) {
         try {
           final fromRelays = await _sourceVideoCovers(_videos, notServed);
@@ -800,16 +800,23 @@ class _SoundCoverCache {
   /// return it, and one Funnelcake shows the public none of is gone for
   /// everyone: neither is looked up on the relays, where it would only come
   /// back.
-  Set<String> _takeServedSources(
+  Future<Set<String>> _takeServedSources(
     Set<String> references,
     Map<String, SoundCover?> covers,
     Map<String, VideoEvent> sources,
-  ) {
+  ) async {
     final served = _sounds.sourceVideosFromIndex(references);
+    final events = served.values.nonNulls.toList();
+    final visibleById = {
+      if (events.isNotEmpty)
+        for (final video in await _videos.visibleVideosFromEvents(
+          events,
+          includeFeedShape: false,
+        ))
+          video.id: video,
+    };
     for (final MapEntry(key: reference, value: event) in served.entries) {
-      final video = event == null
-          ? null
-          : _videos.visibleVideoFromEvent(event, includeFeedShape: false);
+      final video = event == null ? null : visibleById[event.id];
       covers[reference] = video == null
           ? null
           : SoundCover.fromSourceVideo(video);

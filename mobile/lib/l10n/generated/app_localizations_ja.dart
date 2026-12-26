@@ -2590,7 +2590,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'チェックマークは、どの証明があるかを示しています。チェックマークだけでは、その証明が検証済みであるとは限りません。';
+      'チェックマークは、証明のその部分が検証に合格したことを示します。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2610,11 +2610,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'チェックがないからといって、動画が偽物であるわけではありません。その証明がないという意味です。';
+      'マークがない場合は、その部分を確認できなかったということです。動画が偽物だという意味ではありません。';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return '詳しくは $url をご覧ください';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check：確認済み';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check：未確認';
   }
 
   @override
@@ -16842,7 +16852,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -16856,7 +16866,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

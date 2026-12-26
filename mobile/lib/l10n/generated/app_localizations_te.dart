@@ -2827,7 +2827,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.';
+      'టిక్ గుర్తు అంటే రుజువులోని ఆ భాగం తనిఖీలో ఉత్తీర్ణమైందని అర్థం.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2847,11 +2847,21 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.';
+      'టిక్ గుర్తు లేకపోతే ఆ భాగాన్ని మేము నిర్ధారించలేకపోయాం. అంతమాత్రాన వీడియో నకిలీ అని కాదు.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'ఇక్కడ మరింత తెలుసుకోండి $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: ఉత్తీర్ణమైంది';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: నిర్ధారించబడలేదు';
   }
 
   @override
@@ -18030,7 +18040,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'దీనిలో కెమెరాకు తిరిగి క్యాప్చర్ చైన్ లేదు మరియు మీరు కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపించడానికి సెట్ చేసారు.';
+      'ఇది కెమెరా నుండి వచ్చిందని మేము ధృవీకరించలేదు, మరియు మీరు కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపించడానికి సెట్ చేసారు.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'దీన్ని ఏమైనప్పటికీ చూపించు';
@@ -18044,7 +18054,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'కెమెరాకు తిరిగి క్యాప్చర్ చైన్ లేకుండా వీడియోలను దాచండి. Vine ఆర్కైవ్ వీడియోలు ఎల్లప్పుడూ చూపబడతాయి.';
+      'కెమెరా రుజువును మేము ధృవీకరించని వీడియోలను దాచండి. Vine ఆర్కైవ్ వీడియోలు ఎల్లప్పుడూ చూపబడతాయి.';
 
   @override
   String get accountStatusTitle => 'ఖాతా స్థితి';

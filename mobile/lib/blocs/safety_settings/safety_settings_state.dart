@@ -54,7 +54,8 @@ class SafetySettingsState extends Equatable {
   final bool isPeopleIFollowEnabled;
   final bool showDivineHostedOnly;
 
-  /// Whether to hide videos with no capture chain (archive exempt).
+  /// Whether to hide videos the backend has not verified as human-made,
+  /// including ones it has not checked yet (archive exempt).
   final bool showVerifiedOnly;
 
   /// Whether video DM previews from trusted senders stay blurred until the

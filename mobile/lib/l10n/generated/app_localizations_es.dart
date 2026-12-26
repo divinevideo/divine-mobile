@@ -2814,7 +2814,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Las marcas de verificación indican qué pruebas están disponibles. Una marca por sí sola no significa que se haya verificado la prueba.';
+      'Una marca indica que esa parte de la prueba pasó la verificación.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2834,11 +2834,21 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Que falte una comprobación no hace falso un video. Significa que falta esa prueba.';
+      'Si falta una marca, no pudimos confirmar esa parte. Eso no significa que el video sea falso.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Más información en $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: comprobación superada';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: comprobación sin confirmar';
   }
 
   @override
@@ -17857,7 +17867,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17871,7 +17881,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

@@ -41,6 +41,7 @@ import 'package:openvine/services/feed_retry_scheduler.dart';
 import 'package:openvine/services/feed_viewers.dart';
 import 'package:openvine/services/open_feed_requests.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/repost_resolver.dart';
 import 'package:openvine/services/video_deletion_tombstones.dart';
 import 'package:openvine/services/video_event_subscription_id.dart';
@@ -66,7 +67,7 @@ enum SubscriptionType {
 class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// Lets the videos [visibilityPolicy] shows into the feeds, and announces
   /// the loaded videos of an account that [blocklistChanges] adds to a list on
-  /// [removedVideoIds].
+  /// [removedVideoIds]. [proofVerdicts] holds a relay video until its verdict.
   VideoEventService(
     this._nostrService, {
     required CrashReporter crashReporter,
@@ -77,8 +78,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     VideoFilterBuilder? videoFilterBuilder,
     PerformanceTraceMonitor? performanceMonitor,
     ConnectionStatusService? connectionService,
+    ProofVerdictGate? proofVerdicts,
   }) : _crashReporter = crashReporter,
        _visibilityPolicy = visibilityPolicy,
+       _proofVerdicts = proofVerdicts,
        _profileRepository = profileRepository,
        _eventRouter = eventRouter,
        _videoFilterBuilder = videoFilterBuilder,
@@ -221,6 +224,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   static const int _eventDeletionKind = 5;
 
   final VideoVisibilityPolicy _visibilityPolicy;
+  final ProofVerdictGate? _proofVerdicts;
   late final StreamSubscription<BlocklistChange>? _blocklistChangesSubscription;
   LikesRepository? _likesRepository;
   late String? Function() _currentUserPubkey = () => _nostrService.publicKey;
@@ -1893,9 +1897,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         category: LogCategory.video,
       );
 
-      // Add default video if feed is empty to ensure new users have content
-      _ensureDefaultContent();
-
       Log.debug(
         'Subscription status: active=${_subscriptions.length} direct subscriptions',
         name: 'VideoEventService',
@@ -2169,6 +2170,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           final videoEvent = VideoEvent.fromNostrEvent(event);
           // A deleted revision must not replace the older one still standing.
           if (isVideoEventKnownDeleted(videoEvent)) return;
+          // Its verdict decides, so the copy an edit replaces stays meanwhile.
+          // Handled again once answered, as if the relay had just sent it.
+          if (_heldForVerdict(
+            videoEvent,
+            (_) =>
+                _handleNewVideoEvent(event, subscriptionType, persist: false),
+          )) {
+            return;
+          }
           final visible = _visible(videoEvent, subscriptionType);
 
           // Debug: Special logging for Classic Vines content
@@ -2226,36 +2236,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             category: LogCategory.video,
           );
           Log.verbose(
-            'Event details:',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.verbose(
-            '  - ID: ${event.id}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.verbose(
-            '  - Kind: ${event.kind}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.verbose(
-            '  - Pubkey: ${pubkeyForLogs(event.pubkey)}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.verbose(
-            '  - Content: ${event.content}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.verbose(
-            '  - Created at: ${event.createdAt}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.verbose(
+            'Event details:\n'
+            '  - ID: ${event.id}\n'
+            '  - Kind: ${event.kind}\n'
+            '  - Pubkey: ${pubkeyForLogs(event.pubkey)}\n'
+            '  - Content: ${event.content}\n'
+            '  - Created at: ${event.createdAt}\n'
             '  - Tags: ${_formatEventTagsForLog(event.tags)}',
             name: 'VideoEventService',
             category: LogCategory.video,
@@ -2284,8 +2270,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   ) async {
     final video = await _repostResolver.resolve(event);
     if (video == null) return;
+    if (_heldForVerdict(video, (v) => _addRepost(v, subscriptionType))) return;
+    _addRepost(video, subscriptionType);
+  }
 
-    // Check hashtag filter
+  void _addRepost(VideoEvent video, SubscriptionType subscriptionType) {
     if (!_passesHashtagFilter(video, subscriptionType)) {
       Log.debug(
         '⏩ Skipping repost without required hashtags: ${_activeHashtagFilters[subscriptionType]}',
@@ -3052,17 +3041,14 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     scheduleOnlineRetry: false,
   );
 
-  /// Ensure default content is available for new users
-  void _ensureDefaultContent() {
-    // DISABLED: Default video system disabled due to loading issues
-    // The default video was not loading properly and causing user experience issues
-    Log.warning(
-      'Default video system is disabled - users will see real content only',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-    return;
-  }
+  /// Whether [video], from a feed's relay subscription, waits for the proof
+  /// verdict "verified only" needs. [then] receives it once the backend
+  /// answers, with the verdict attached when there is one.
+  bool _heldForVerdict(VideoEvent video, void Function(VideoEvent) then) =>
+      _proofVerdicts?.hold(video, (answered) {
+        if (!_isDisposed) then(answered);
+      }) ??
+      false;
 
   void _addIfVisible(
     VideoEvent video,
@@ -3079,9 +3065,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   /// Add a video that [_visible] lets through to a specific subscription list
   void _addVideoToSubscription(
-    VideoEvent videoEvent,
+    VideoEvent visible,
     SubscriptionType subscriptionType,
   ) {
+    final videoEvent = _proofVerdicts?.withKnownVerdict(visible) ?? visible;
     // CRITICAL: Filter out known deleted videos so none of them comes back.
     if (isVideoEventKnownDeleted(videoEvent)) {
       Log.debug(

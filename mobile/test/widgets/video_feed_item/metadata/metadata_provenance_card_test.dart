@@ -78,6 +78,34 @@ void main() {
       expect(find.text(l10n.desktopProvenanceHowWeVerify), findsOneWidget);
     });
 
+    testWidgets('checks only components the backend confirmed', (tester) async {
+      await pumpCard(
+        tester,
+        _video(
+          const {
+            'c2pa_manifest_id': 'urn:c2pa:1',
+            'pgp_fingerprint': 'claimed',
+            'proofmode': '{"pgpSignature":"claimed"}',
+          },
+          const ProofVerificationSummary(
+            status: 'verified',
+            version: 1,
+            checks: {
+              'device_attestation_valid': true,
+              'pgp_signature_present': true,
+              'c2pa_manifest_present': true,
+              'proofmode_present': true,
+            },
+          ),
+        ),
+      );
+
+      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(isChecked(tester, l10n.metadataPgpSignature), isFalse);
+      expect(isChecked(tester, l10n.metadataC2paCredentials), isFalse);
+      expect(isChecked(tester, l10n.metadataProofManifest), isFalse);
+    });
+
     testWidgets("does not call a video verified on its publisher's word", (
       tester,
     ) async {
@@ -89,9 +117,8 @@ void main() {
         }),
       );
 
-      // What the video carries is still listed.
-      expect(find.text(l10n.metadataBadgeHumanMade), findsOneWidget);
-      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(find.text(l10n.metadataBadgeHumanMade), findsNothing);
+      expect(find.text(l10n.metadataDeviceAttestation), findsNothing);
       expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
       expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
@@ -106,7 +133,7 @@ void main() {
         ),
       );
 
-      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(find.text(l10n.metadataDeviceAttestation), findsNothing);
       expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
       expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
@@ -134,7 +161,7 @@ void main() {
         }),
       );
 
-      expect(isChecked(tester, l10n.metadataC2paCredentials), isTrue);
+      expect(find.text(l10n.metadataC2paCredentials), findsNothing);
       expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
       expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
@@ -168,7 +195,13 @@ void main() {
     });
 
     testWidgets('is only as tall as what it says', (tester) async {
-      await pumpCard(tester, _video({'verification': 'verified_mobile'}));
+      await pumpCard(
+        tester,
+        _video(
+          const {},
+          _summary(status: 'verified', level: 'verified_mobile'),
+        ),
+      );
 
       final card = tester.getRect(find.byType(MetadataProvenanceCard));
       final link = tester.getRect(find.text(l10n.desktopProvenanceHowWeVerify));

@@ -2815,7 +2815,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'As marcas de verificação indicam quais provas estão disponíveis. Uma marca por si só não significa que a prova foi verificada.';
+      'Uma marca indica que essa parte da prova passou na verificação.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2835,11 +2835,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'A falta de uma verificação não torna um vídeo falso. Significa que essa prova está ausente.';
+      'Se faltar uma marca, não conseguimos confirmar essa parte. Isso não significa que o vídeo seja falso.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Saiba mais em $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: verificação aprovada';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: verificação não confirmada';
   }
 
   @override
@@ -17833,7 +17843,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17847,7 +17857,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

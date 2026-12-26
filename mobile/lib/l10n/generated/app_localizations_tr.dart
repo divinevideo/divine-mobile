@@ -2717,7 +2717,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Onay işaretleri hangi kanıtların mevcut olduğunu gösterir. Tek başına bir onay işareti, kanıtın doğrulandığı anlamına gelmez.';
+      'Onay işareti, kanıtın o bölümünün kontrolden geçtiğini gösterir.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2737,11 +2737,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eksik bir kontrol videoyu sahte yapmaz. Bu, o kanıtın eksik olduğu anlamına gelir.';
+      'İşaret yoksa o bölümü doğrulayamadık demektir. Bu, videonun sahte olduğu anlamına gelmez.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Daha fazla bilgi: $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: doğrulandı';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: doğrulanamadı';
   }
 
   @override
@@ -17557,7 +17567,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17571,7 +17581,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

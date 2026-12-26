@@ -1,0 +1,357 @@
+// ABOUTME: Tests that the gate holds relay videos until their proof verdict
+// ABOUTME: arrives, remembers each answer, and hands back what it holds.
+
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
+
+import '../helpers/test_pubkeys.dart';
+
+const _verified = ProofVerificationSummary(
+  status: 'verified',
+  level: 'verified_mobile',
+  version: 1,
+);
+
+VideoEvent _video(int n) => VideoEvent(
+  id: n.toRadixString(16).padLeft(64, '0'),
+  pubkey: testPubkeyFromSeed(1),
+  createdAt: 1704067200,
+  content: '',
+  timestamp: DateTime.utc(2024),
+);
+
+void main() {
+  group(ProofVerdictGate, () {
+    late List<List<String>> requests;
+    late Map<String, ProofVerificationSummary> answers;
+    late bool verifiedOnly;
+    late ProofVerdictGate gate;
+
+    setUp(() {
+      requests = [];
+      answers = {};
+      verifiedOnly = true;
+      gate = ProofVerdictGate(
+        verifiedOnly: () => verifiedOnly,
+        lookUpVerdicts: (ids) async {
+          requests.add(ids);
+          return {
+            for (final id in ids) id: ?answers[id],
+          };
+        },
+      );
+    });
+
+    tearDown(() => gate.dispose());
+
+    group('awaitsVerdict', () {
+      test('is true for a relay video without a verdict', () {
+        expect(gate.awaitsVerdict(_video(1)), isTrue);
+      });
+
+      test('is false while "verified only" is off', () {
+        verifiedOnly = false;
+
+        expect(gate.awaitsVerdict(_video(1)), isFalse);
+      });
+
+      test('is false for a video that has a verdict', () {
+        expect(
+          gate.awaitsVerdict(_video(1).copyWith(proofSummary: _verified)),
+          isFalse,
+        );
+      });
+
+      test('is false for an archive Vine, which the preference exempts', () {
+        expect(
+          gate.awaitsVerdict(_video(1).copyWith(isVerifiedArchive: true)),
+          isFalse,
+        );
+      });
+
+      test('is false after the gate is disposed', () {
+        gate.dispose();
+
+        expect(gate.awaitsVerdict(_video(1)), isFalse);
+      });
+    });
+
+    group('withKnownVerdict', () {
+      test('gives a later copy the verdict an earlier one got', () {
+        fakeAsync((async) {
+          final video = _video(1);
+          answers[video.id] = _verified;
+
+          gate.hold(video, (_) {});
+          async.elapse(gate.batchWindow);
+
+          expect(gate.withKnownVerdict(video).proofSummary, equals(_verified));
+          expect(gate.awaitsVerdict(video), isFalse);
+        });
+      });
+
+      test('leaves a video the backend has not answered about unchanged', () {
+        fakeAsync((async) {
+          final video = _video(1);
+
+          expect(gate.withKnownVerdict(video), same(video));
+          async.elapse(gate.batchWindow);
+
+          expect(requests, isEmpty);
+        });
+      });
+
+      test('keeps the verdict a video already carries', () {
+        fakeAsync((async) {
+          final video = _video(1);
+          answers[video.id] = _verified;
+          gate.hold(video, (_) {});
+          async.elapse(gate.batchWindow);
+          const rejected = ProofVerificationSummary(
+            status: 'invalid',
+            version: 1,
+          );
+
+          expect(
+            gate
+                .withKnownVerdict(video.copyWith(proofSummary: rejected))
+                .proofSummary,
+            equals(rejected),
+          );
+        });
+      });
+    });
+
+    group('hold', () {
+      test('hands a video back with the verdict the backend sent', () {
+        fakeAsync((async) {
+          final video = _video(1);
+          answers[video.id] = _verified;
+          final released = <VideoEvent>[];
+
+          expect(gate.hold(video, released.add), isTrue);
+          expect(released, isEmpty);
+          async.elapse(gate.batchWindow);
+
+          expect(released.single.proofSummary, equals(_verified));
+        });
+      });
+
+      test('hands an unanswered video back as it was, and only once', () {
+        fakeAsync((async) {
+          final video = _video(1);
+          final released = <VideoEvent>[];
+
+          gate.hold(video, released.add);
+          async.elapse(gate.batchWindow);
+
+          expect(released.single.proofSummary, isNull);
+          expect(gate.hold(video, released.add), isFalse);
+        });
+      });
+
+      test('hands the other videos back when one holder fails', () {
+        fakeAsync((async) {
+          final released = <VideoEvent>[];
+
+          gate
+            ..hold(_video(1), (_) => throw StateError('holder failed'))
+            ..hold(_video(2), released.add);
+          async.elapse(gate.batchWindow);
+
+          expect(released.single.id, equals(_video(2).id));
+        });
+      });
+
+      test('does not hold a video that does not await a verdict', () {
+        verifiedOnly = false;
+
+        expect(gate.hold(_video(1), (_) => fail('released')), isFalse);
+      });
+
+      test('asks about videos arriving together in one request', () {
+        fakeAsync((async) {
+          final first = _video(1);
+          final second = _video(2);
+          final released = <VideoEvent>[];
+
+          gate
+            ..hold(first, released.add)
+            ..hold(second, released.add)
+            ..hold(first, released.add);
+          async.elapse(gate.batchWindow);
+
+          expect(
+            requests,
+            equals([
+              [first.id, second.id],
+            ]),
+          );
+          expect(released.map((video) => video.id), [
+            first.id,
+            first.id,
+            second.id,
+          ]);
+        });
+      });
+
+      test('splits a large batch into requests of at most the cap', () {
+        fakeAsync((async) {
+          const count = ProofVerdictGate.maxIdsPerRequest + 1;
+          for (var n = 0; n < count; n++) {
+            gate.hold(_video(n), (_) {});
+          }
+          async.elapse(gate.batchWindow * 2);
+
+          expect(requests.map((ids) => ids.length), [
+            ProofVerdictGate.maxIdsPerRequest,
+            1,
+          ]);
+        });
+      });
+
+      test('asks one request at a time', () {
+        fakeAsync((async) {
+          final pending = Completer<Map<String, ProofVerificationSummary>>();
+          var lookups = 0;
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            lookUpVerdicts: (_) {
+              lookups++;
+              return lookups == 1 ? pending.future : Future.value(const {});
+            },
+          );
+
+          gate.hold(_video(1), (_) {});
+          async.elapse(gate.batchWindow);
+          gate.hold(_video(2), (_) {});
+          async.elapse(gate.batchWindow * 3);
+
+          expect(lookups, equals(1));
+          pending.complete(const {});
+          async.elapse(gate.batchWindow);
+
+          expect(lookups, equals(2));
+        });
+      });
+
+      test('asks again after a failed request, waiting longer each time', () {
+        fakeAsync((async) {
+          var lookups = 0;
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            lookUpVerdicts: (ids) async {
+              lookups++;
+              if (lookups < 3) throw const ProofVerdictsUnavailable();
+              return {for (final id in ids) id: _verified};
+            },
+          );
+          final video = _video(1);
+          final released = <VideoEvent>[];
+
+          gate.hold(video, released.add);
+          async.elapse(gate.batchWindow);
+          expect(lookups, equals(1));
+          expect(gate.awaitsVerdict(video), isTrue);
+
+          async.elapse(gate.retryDelay);
+          expect(lookups, equals(2));
+          async.elapse(gate.retryDelay);
+          expect(lookups, equals(2));
+          async.elapse(gate.retryDelay);
+
+          expect(lookups, equals(3));
+          expect(released.single.proofSummary, equals(_verified));
+        });
+      });
+
+      test('waits no longer than the longest retry delay', () {
+        fakeAsync((async) {
+          var lookups = 0;
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            lookUpVerdicts: (_) async {
+              lookups++;
+              throw const ProofVerdictsUnavailable();
+            },
+          );
+
+          gate.hold(_video(1), (_) {});
+          async.elapse(const Duration(hours: 1));
+          final before = lookups;
+          async.elapse(ProofVerdictGate.maxRetryDelay);
+
+          expect(lookups, equals(before + 1));
+        });
+      });
+
+      test('drops the oldest waiting video past the cap', () {
+        fakeAsync((async) {
+          for (var n = 0; n <= ProofVerdictGate.maxWaitingIds; n++) {
+            gate.hold(_video(n), (_) {});
+          }
+          async.elapse(gate.batchWindow);
+
+          expect(requests.first.first, equals(_video(1).id));
+        });
+      });
+
+      test('can be disposed twice', () {
+        gate.dispose();
+
+        expect(gate.dispose, returnsNormally);
+      });
+
+      test('drops held videos when disposed', () {
+        fakeAsync((async) {
+          gate
+            ..hold(_video(1), (_) => fail('released after dispose'))
+            ..dispose();
+          async.elapse(gate.batchWindow);
+
+          expect(requests, isEmpty);
+        });
+      });
+
+      test('does not hand back a batch answered after dispose', () {
+        fakeAsync((async) {
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            lookUpVerdicts: (ids) async {
+              gate.dispose();
+              return const {};
+            },
+          );
+
+          gate.hold(_video(1), (_) => fail('released after dispose'));
+          async.elapse(gate.batchWindow);
+
+          expect(gate.awaitsVerdict(_video(2)), isFalse);
+        });
+      });
+
+      test('forgets the oldest answered video past the cap', () {
+        fakeAsync((async) {
+          const rounds =
+              ProofVerdictGate.maxRememberedIds ~/
+              ProofVerdictGate.maxIdsPerRequest;
+          for (var n = 0; n < ProofVerdictGate.maxRememberedIds; n++) {
+            gate.hold(_video(n), (_) {});
+          }
+          async.elapse(gate.batchWindow * (rounds + 1));
+          expect(gate.awaitsVerdict(_video(0)), isFalse);
+
+          gate.hold(_video(ProofVerdictGate.maxRememberedIds), (_) {});
+          async.elapse(gate.batchWindow);
+
+          expect(gate.awaitsVerdict(_video(0)), isTrue);
+          expect(gate.awaitsVerdict(_video(1)), isFalse);
+        });
+      });
+    });
+  });
+}

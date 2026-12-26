@@ -75,7 +75,7 @@ void main() {
       expect(hidden(divineHosted, divineHostedOnly: true), isFalse);
     });
 
-    test('provenance axis hides media with no capture chain', () {
+    test('provenance axis hides media without a verified proof', () {
       // Divine-hosted but unverified: the hosting axis alone would let this
       // through, which is why the two axes are independent.
       expect(hidden(divineHosted, verifiedOnly: true), isTrue);

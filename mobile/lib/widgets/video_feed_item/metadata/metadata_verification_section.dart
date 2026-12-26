@@ -1,6 +1,5 @@
 // ABOUTME: Verification section for the metadata expanded sheet.
-// ABOUTME: Shows a checklist of ProofMode/C2PA verification signals present
-// ABOUTME: on the video.
+// ABOUTME: Shows which ProofMode/C2PA checks the backend confirmed.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,10 +9,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_verification_info_sheet.dart';
 
-/// Verification section showing which ProofMode / C2PA signals are present.
-///
-/// Returns [SizedBox.shrink] when the video has no proof data at all, or when
-/// the backend rejected its proof.
+/// Shows component results only after the backend verifies the proof.
 class MetadataVerificationSection extends StatelessWidget {
   const MetadataVerificationSection({required this.video, super.key});
 
@@ -23,6 +19,7 @@ class MetadataVerificationSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!video.hasAcceptedProof) return const SizedBox.shrink();
 
+    final summary = video.proofSummary;
     final l10n = context.l10n;
     return Semantics(
       identifier: SemanticIds.verificationSection,
@@ -38,19 +35,19 @@ class MetadataVerificationSection extends StatelessWidget {
           children: [
             _VerificationCheckItem(
               label: l10n.metadataDeviceAttestation,
-              passed: video.hasProofModeDeviceAttestation,
+              passed: summary?.deviceAttestationValid == true,
             ),
             _VerificationCheckItem(
               label: l10n.metadataPgpSignature,
-              passed: video.hasProofModePgpFingerprint,
+              passed: summary?.pgpSignatureValid == true,
             ),
             _VerificationCheckItem(
               label: l10n.metadataC2paCredentials,
-              passed: video.hasProofModeC2paManifestId,
+              passed: summary?.c2paManifestValid == true,
             ),
             _VerificationCheckItem(
               label: l10n.metadataProofManifest,
-              passed: video.hasProofModeManifest,
+              passed: summary?.proofmodeParseOk == true,
             ),
           ],
         ),
@@ -63,7 +60,8 @@ class MetadataVerificationSection extends StatelessWidget {
 ///
 /// Label sits on the left and the status icon on the right with a
 /// `space-between` row layout, matching Figma node `15675:27860`.
-/// A green check marks a passed signal; a muted X marks a missing one.
+/// A green check marks a passed signal; a muted X marks an unconfirmed one.
+/// A screen reader hears the row as one label that says which it is.
 class _VerificationCheckItem extends StatelessWidget {
   const _VerificationCheckItem({required this.label, required this.passed});
 
@@ -72,24 +70,34 @@ class _VerificationCheckItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: VineTheme.bodyMediumFont(
-              color: passed
-                  ? context.vineColors.primaryText
-                  : context.vineColors.onSurfaceMuted,
+    final l10n = context.l10n;
+    return Semantics(
+      container: true,
+      label: passed
+          ? l10n.metadataVerificationCheckPassedSemanticsLabel(label)
+          : l10n.metadataVerificationCheckUnconfirmedSemanticsLabel(label),
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: VineTheme.bodyMediumFont(
+                color: passed
+                    ? context.vineColors.primaryText
+                    : context.vineColors.onSurfaceMuted,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        DivineIcon(
-          icon: passed ? DivineIconName.check : DivineIconName.x,
-          color: passed ? VineTheme.success : context.vineColors.onSurfaceMuted,
-        ),
-      ],
+          const SizedBox(width: 8),
+          DivineIcon(
+            icon: passed ? DivineIconName.check : DivineIconName.x,
+            color: passed
+                ? VineTheme.success
+                : context.vineColors.onSurfaceMuted,
+          ),
+        ],
+      ),
     );
   }
 }

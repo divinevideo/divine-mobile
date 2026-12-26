@@ -2752,7 +2752,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Tanda semak menunjukkan bukti yang tersedia. Tanda semak sahaja tidak bermakna bukti itu telah disahkan.';
+      'Tanda semak bermakna bahagian bukti itu lulus semakan.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2772,11 +2772,21 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Pemeriksaan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.';
+      'Jika tiada tanda semak, kami tidak dapat mengesahkan bahagian itu. Ini tidak bermakna video itu palsu.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Ketahui lebih lanjut di $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: lulus';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: tidak disahkan';
   }
 
   @override
@@ -17623,7 +17633,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17637,7 +17647,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

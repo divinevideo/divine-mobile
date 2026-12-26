@@ -27,6 +27,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
@@ -37,6 +38,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -519,11 +521,56 @@ void main() {
         );
       });
 
+      testWidgets('does not blame the provenance setting for a copy whose '
+          'verdict the backend already gave', (tester) async {
+        final video = createTestVideoEvent(
+          id: 'relay_copy',
+          videoUrl: 'https://cdn.divine.video/abc.mp4',
+        );
+        stubHidden(video);
+        final provenanceFilter = _MockVideoProvenanceFilterService();
+        when(() => provenanceFilter.showVerifiedOnly).thenReturn(true);
+        final gate = ProofVerdictGate(
+          verifiedOnly: () => true,
+          lookUpVerdicts: (ids) async => {
+            for (final id in ids)
+              id: const ProofVerificationSummary(
+                status: 'verified',
+                version: 1,
+              ),
+          },
+          batchWindow: Duration.zero,
+        );
+        addTearDown(gate.dispose);
+        await tester.runAsync(() async {
+          expect(gate.hold(video, (_) {}), isTrue);
+          await pumpEventQueue();
+        });
+        expect(gate.withKnownVerdict(video).hasAcceptedProof, isTrue);
+
+        await tester.pumpWidget(
+          buildSubject(
+            extraOverrides: [
+              videoProvenanceFilterServiceProvider.overrideWithValue(
+                provenanceFilter,
+              ),
+              proofVerdictGateProvider.overrideWithValue(gate),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoDetailHiddenByProvenanceFilterBody),
+          findsNothing,
+        );
+      });
+
       testWidgets('names the provenance setting when that is the cause', (
         tester,
       ) async {
         // Divine-hosted, so the hosting axis is satisfied — only the
-        // capture-chain preference can be responsible.
+        // camera-verified preference can be responsible.
         stubHidden(
           createTestVideoEvent(
             id: 'unverified_video',
@@ -2761,6 +2808,7 @@ void main() {
         const FunnelcakeTimeoutException('https://example.com'),
         TimeoutException('relay read timed out'),
         const RelayReadUnavailableException('no relay answered'),
+        const ProofVerdictUnavailableException(),
       ]) {
         testWidgets('recovers automatically after ${error.runtimeType}', (
           tester,

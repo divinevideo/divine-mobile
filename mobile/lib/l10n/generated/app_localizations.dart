@@ -4526,19 +4526,19 @@ abstract class AppLocalizations {
   /// **'What these checks mean'**
   String get metadataVerificationInfoTitle;
 
-  /// Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them.
+  /// Intro paragraph of the verification explainer sheet. A tick marks a component check that passed.
   ///
   /// In en, this message translates to:
-  /// **'The check marks show which proof signals are available. A check mark alone doesn\'t mean a proof has been verified.'**
+  /// **'We mark each part of the proof that passes its check.'**
   String get metadataVerificationInfoIntro;
 
-  /// Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera.
+  /// Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. Do not imply that the video was filmed with a camera.
   ///
   /// In en, this message translates to:
   /// **'A valid device attestation can show that the real Divine app handled this file. It doesn\'t show how the footage was filmed.'**
   String get metadataVerificationInfoDeviceAttestation;
 
-  /// Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature.
+  /// Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A check mark means the signature passed validation.
   ///
   /// In en, this message translates to:
   /// **'A valid PGP signature helps establish that the finished video hasn\'t changed since it was signed.'**
@@ -4556,10 +4556,10 @@ abstract class AppLocalizations {
   /// **'The ProofMode record published with the video: the file\'s fingerprint and the proofs that go with it.'**
   String get metadataVerificationInfoProofManifest;
 
-  /// Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals.
+  /// Closing caveat of the verification explainer sheet. An unconfirmed component does not establish forgery.
   ///
   /// In en, this message translates to:
-  /// **'A missing check doesn\'t make a video fake. It means that proof is missing.'**
+  /// **'A missing check mark means we couldn’t confirm that part. It doesn’t mean the video is fake.'**
   String get metadataVerificationInfoFootnote;
 
   /// Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.
@@ -4567,6 +4567,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Learn more at {url}'**
   String metadataVerificationInfoLearnMore(String url);
+
+  /// Screen reader label of a verification check row whose check passed. The row shows the check's name and a tick. {check} is the check's visible name, e.g. 'Device attestation'.
+  ///
+  /// In en, this message translates to:
+  /// **'{check}: passed'**
+  String metadataVerificationCheckPassedSemanticsLabel(String check);
+
+  /// Screen reader label of a verification check row we could not confirm. The row shows the check's name and a cross. It does not mean the video is fake. {check} is the check's visible name, e.g. 'PGP signature'.
+  ///
+  /// In en, this message translates to:
+  /// **'{check}: not confirmed'**
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check);
 
   /// No description provided for @metadataCreatorLabel.
   ///
@@ -29605,7 +29617,7 @@ abstract class AppLocalizations {
   /// No description provided for @videoDetailHiddenByProvenanceFilterBody.
   ///
   /// In en, this message translates to:
-  /// **'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.'**
+  /// **'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.'**
   String get videoDetailHiddenByProvenanceFilterBody;
 
   /// No description provided for @videoDetailHiddenShowAnyway.
@@ -29629,7 +29641,7 @@ abstract class AppLocalizations {
   /// No description provided for @safetySettingsShowVerifiedOnlySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.'**
+  /// **'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.'**
   String get safetySettingsShowVerifiedOnlySubtitle;
 
   /// Title of the account status screen, and of the settings row that opens it.

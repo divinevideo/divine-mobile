@@ -1778,6 +1778,16 @@ void main() {
           'content': '',
           'sig': 'c' * 128,
         });
+        // The repository hands it back as the video parsed from that event.
+        final sentSourceVideo = VideoEvent(
+          id: sentVideo.id,
+          pubkey: authorA,
+          createdAt: 1704067200,
+          content: '',
+          timestamp: DateTime.utc(2024),
+          addressableDTag: 'clip-a',
+          thumbnailUrl: 'https://example.com/clip-a.jpg',
+        );
 
         setUp(() => registerFallbackValue(sentVideo));
 
@@ -1791,11 +1801,13 @@ void main() {
             () => mockRepository.sourceVideosFromIndex(any()),
           ).thenReturn({verticalReference: sentVideo});
           when(
-            () => videosRepository.visibleVideoFromEvent(
-              sentVideo,
+            () => videosRepository.visibleVideosFromEvents(
+              [sentVideo],
               includeFeedShape: false,
             ),
-          ).thenReturn(sourceVideo(authorA, 'clip-a'));
+          ).thenAnswer(
+            (_) async => [sentSourceVideo],
+          );
           when(
             () => videosRepository.refreshAudioReusePolicies(any()),
           ).thenAnswer((_) {
@@ -1828,11 +1840,13 @@ void main() {
             () => mockRepository.sourceVideosFromIndex(any()),
           ).thenReturn({verticalReference: sentVideo, deletedReference: null});
           when(
-            () => videosRepository.visibleVideoFromEvent(
+            () => videosRepository.visibleVideosFromEvents(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
             ),
-          ).thenReturn(sourceVideo(authorA, 'clip-a'));
+          ).thenAnswer(
+            (_) async => [sentSourceVideo],
+          );
           stubBothSourceVideos();
 
           final covers = await container.read(
@@ -1849,8 +1863,8 @@ void main() {
             deletedReference: null,
           });
           verify(
-            () => videosRepository.visibleVideoFromEvent(
-              sentVideo,
+            () => videosRepository.visibleVideosFromEvents(
+              [sentVideo],
               includeFeedShape: false,
             ),
           ).called(1);
@@ -1874,11 +1888,11 @@ void main() {
             () => mockRepository.sourceVideosFromIndex(any()),
           ).thenReturn({verticalReference: sentVideo});
           when(
-            () => videosRepository.visibleVideoFromEvent(
+            () => videosRepository.visibleVideosFromEvents(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
             ),
-          ).thenReturn(null);
+          ).thenAnswer((_) async => const []);
 
           final covers = await container.read(
             trendingSoundCoversProvider.future,

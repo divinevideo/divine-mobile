@@ -316,6 +316,7 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
       final transient =
           error is FunnelcakeException ||
           error is RelayReadUnavailableException ||
+          error is ProofVerdictUnavailableException ||
           error is TimeoutException;
       if (transient && _scheduleRetry()) {
         if (allowRelayReadyRetry && !relayReady) _scheduleRelayReadyRetry();

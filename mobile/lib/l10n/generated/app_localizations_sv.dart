@@ -2774,7 +2774,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Bockarna visar vilka bevis som finns tillgängliga. En bock i sig betyder inte att beviset har verifierats.';
+      'En bock visar att den delen av beviset klarade kontrollen.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2794,11 +2794,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'En saknad kontroll gör inte en video falsk. Det betyder att det beviset saknas.';
+      'Om en bock saknas kunde vi inte bekräfta den delen. Det betyder inte att videon är falsk.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Läs mer på $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: kontrollen godkänd';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: kunde inte bekräftas';
   }
 
   @override
@@ -17675,7 +17685,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17689,7 +17699,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
