@@ -725,6 +725,11 @@ void main() {
             any(that: isA<BackgroundPublishRequested>()),
           ),
         ).called(1);
+        // It navigated nowhere, so nothing else would let the next post start.
+        expect(
+          container.read(videoPublishProvider).publishState,
+          VideoPublishState.idle,
+        );
 
         // The switch mounts the next account's tree first and disposes the
         // previous container after that frame.
@@ -1484,6 +1489,31 @@ void main() {
               status: PublishStatus.draft,
             ),
           ).called(1);
+
+          // The Library posts it with the same notifier.
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                navigatorKey: NavigatorKeys.root,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const Scaffold(body: SizedBox()),
+              ),
+            ),
+          );
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.idle,
+          );
+          final steps = stopAtRender([]);
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(SizedBox)),
+                minuteDraft().copyWith(seriesSelection: existing),
+              );
+          expect(steps, ['render']);
         });
 
         testWidgets(

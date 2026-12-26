@@ -439,6 +439,13 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     );
   }
 
+  /// Lets the next post start after an attempt that ended without an error to
+  /// show, such as one whose screen closed.
+  void _endPreparing() {
+    if (!ref.mounted || state.publishState != .preparing) return;
+    state = state.copyWith(publishState: .idle);
+  }
+
   /// Clears any error state.
   void clearError() {
     state = state.copyWith(publishState: .idle, errorMessage: '');
@@ -505,6 +512,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     final isCollabRoomPost = draft.collabRoomId != null;
 
     CreationAnalyticsPublishAttempt? publishAttempt;
+    var handedOff = false;
     try {
       publishAttempt = await creationTracker.publishStarted(recorderMode);
       Log.info(
@@ -930,6 +938,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           publishmentProcess: publishmentProcess,
         ),
       );
+      handedOff = true;
       var didNavigate = false;
       final postPublishExperiment = ref.read(postPublishExperimentProvider);
 
@@ -986,6 +995,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             keepAutosavedDraft: isCollabRoomPost || draft.postsAsSeries,
           ),
         );
+      } else {
+        // Nothing resets this state later, and the upload is out of its hands.
+        _endPreparing();
       }
 
       final result = await publishmentProcess;
@@ -1049,6 +1061,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       }
     } finally {
       _inFlightSourceDraftIds.remove(sourceDraftId);
+      // Once handed off, a state still preparing belongs to a later post.
+      if (!handedOff) _endPreparing();
       Log.info(
         '🏁 Publish process completed',
         name: 'VideoPublishNotifier',
