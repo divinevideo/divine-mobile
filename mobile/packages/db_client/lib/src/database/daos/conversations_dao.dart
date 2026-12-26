@@ -455,6 +455,44 @@ END
     return rows;
   }
 
+  /// For each of the conversations [ids], the ids of the messages from someone
+  /// else that are dated in the very second its read cursor stands at. One
+  /// without such messages has no entry.
+  Future<Map<String, Set<String>>> getIncomingMessageIdsAtReadCursors(
+    Iterable<String> ids, {
+    required String ownerPubkey,
+  }) async {
+    final messages = attachedDatabase.directMessages;
+    final found = <String, Set<String>>{};
+    for (final batch in ids.toList().slices(_idBatchSize)) {
+      final query =
+          selectOnly(conversations).join([
+              innerJoin(
+                messages,
+                messages.conversationId.equalsExp(conversations.id) &
+                    messages.createdAt.equalsExp(
+                      conversations.lastReadTimestamp,
+                    ),
+              ),
+            ])
+            ..addColumns([conversations.id, messages.id])
+            ..where(
+              conversations.id.isIn(batch) &
+                  _visibleToOwner(conversations, ownerPubkey) &
+                  (messages.ownerPubkey.equals(ownerPubkey) |
+                      messages.ownerPubkey.equals('') |
+                      messages.ownerPubkey.isNull()) &
+                  messages.senderPubkey.equals(ownerPubkey).not(),
+            );
+      for (final row in await query.get()) {
+        found
+            .putIfAbsent(row.read(conversations.id)!, () => {})
+            .add(row.read(messages.id)!);
+      }
+    }
+    return found;
+  }
+
   /// Every conversation [ownerPubkey] put aside.
   Future<List<ConversationRow>> getDismissedConversations({
     required String ownerPubkey,

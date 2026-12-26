@@ -15587,9 +15587,27 @@ class DmRepository {
       cursors.keys,
       ownerPubkey: ownerPubkey,
     );
+    // A message can have arrived in the second a chat was read. Where the read
+    // state says it was not among those read, the chat is not done.
+    final knownAtCursor = {
+      for (final row in rows.values)
+        row.id: ?_knownAtReadCursor(row, ownerPubkey),
+    };
+    final arrivedAtCursor = knownAtCursor.isEmpty
+        ? const <String, Set<String>>{}
+        : await _conversationsDao.getIncomingMessageIdsAtReadCursors(
+            knownAtCursor.keys,
+            ownerPubkey: ownerPubkey,
+          );
+    bool isDone(MapEntry<String, int> entry) =>
+        _isReadThrough(rows[entry.key], entry.value) &&
+        (knownAtCursor[entry.key]?.containsAll(
+              arrivedAtCursor[entry.key] ?? const {},
+            ) ??
+            true);
     final moving = [
       for (final entry in cursors.entries)
-        if (!_isReadThrough(rows[entry.key], entry.value)) entry,
+        if (!isDone(entry)) entry,
     ];
     final missing = <String, int>{};
     for (var i = 0; i < moving.length; i += _readCursorBatchSize) {
@@ -15610,7 +15628,19 @@ class DmRepository {
     return missing;
   }
 
-  /// Whether a read cursor at [cursor] has nothing left to change on [row].
+  /// The messages known to have been read here in the second the read cursor of
+  /// [row] stands at, or null where the journal does not tell.
+  Set<String>? _knownAtReadCursor(ConversationRow row, String ownerPubkey) {
+    final sync = _syncState;
+    final cursor = row.lastReadTimestamp;
+    final tuple = _participantTupleKey(row.participantPubkeys);
+    if (sync == null || cursor == null || tuple == null) return null;
+    return sync.readCursors(ownerPubkey)[tuple] == cursor
+        ? sync.readBoundaryMessageIds(ownerPubkey, tuple)
+        : null;
+  }
+
+  /// Whether [row] is read at least up to [cursor].
   ///
   /// A synced dismissal can hold a boundary that puts a message of the
   /// cursor's own second back to unread, so its conversation is never skipped.

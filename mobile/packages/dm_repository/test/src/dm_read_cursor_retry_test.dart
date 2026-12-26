@@ -1330,6 +1330,52 @@ void main() {
       );
 
       test(
+        'a marker restores an unread message that was marked read by mistake, '
+        'and otherwise leaves a conversation read here alone',
+        () async {
+          // Reading here keeps which messages of that second were read. An
+          // earlier version marked the one that came after them read.
+          await ingestConversation(messageAt: _baseCreatedAt + 100);
+          expect(
+            await repository.markConversationAsRead(conversationId),
+            isTrue,
+          );
+          var writes = 0;
+          final updates = db
+              .tableUpdates(TableUpdateQuery.onTable(db.conversations))
+              .listen((_) => writes++);
+          addTearDown(updates.cancel);
+          await deliverReadMarker(
+            wrapId: '1' * 64,
+            rumorId: '2' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+          expect(writes, 0);
+
+          await ingestMessage(
+            wrapId: '3' * 64,
+            rumorId: '4' * 64,
+            sender: _peer,
+            messageAt: _baseCreatedAt + 100,
+          );
+          await conversationsDao.applyReadCursor(
+            conversationId,
+            _baseCreatedAt + 100,
+            ownerPubkey: _owner,
+          );
+          expect((await conversation())!.isRead, isTrue);
+
+          await deliverReadMarker(
+            wrapId: '5' * 64,
+            rumorId: '6' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+
+          expect((await conversation())!.isRead, isFalse);
+        },
+      );
+
+      test(
         'a marker still separates a message a synced dismissal did not know',
         () async {
           await ingestConversation(messageAt: _baseCreatedAt + 100);
