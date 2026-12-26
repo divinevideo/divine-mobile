@@ -12,7 +12,8 @@ import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 import 'package:nostr_sdk/nostr.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
-String _tuple(int n) => '${'a' * 64},${n.toRadixString(16).padLeft(64, 'b')}';
+// The marker carries tuples without looking into them, so any hex does.
+String _tuple(int n) => '${'a' * 64},${n.toRadixString(16).padLeft(64, '0')}';
 
 Map<String, dynamic> _read(String content) =>
     (jsonDecode(content) as Map<String, dynamic>)['read']
@@ -33,6 +34,8 @@ void main() {
       final cursors = {
         for (var i = 0; i < 5000; i++) _tuple(i): 1700000000 + i,
       };
+
+      expect(cursors, hasLength(5000));
 
       final kept = _read(DmReadMarker.encode(cursors));
 

@@ -72,6 +72,16 @@ void main() {
 
         expect(state.readCursors(pkA).keys, ['second', 'first']);
       });
+
+      test('puts the newest of the conversations read together last', () async {
+        await state.rememberReadCursors(pkA, {
+          'newest': 300,
+          'middle': 200,
+          'oldest': 100,
+        });
+
+        expect(state.readCursors(pkA).keys, ['oldest', 'middle', 'newest']);
+      });
     });
 
     group('rememberReadCursors (repeated corruption)', () {

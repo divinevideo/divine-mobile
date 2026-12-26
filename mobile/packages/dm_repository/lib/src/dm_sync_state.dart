@@ -844,7 +844,8 @@ class DmSyncState {
   /// Records the exact read boundaries before changing local cache rows.
   ///
   /// Moves each recorded conversation to the end, so a marker that cannot
-  /// carry every conversation keeps the ones read last.
+  /// carry every conversation keeps the ones read last, and of those read
+  /// together the ones with the newest messages.
   Future<void> rememberReadCursors(
     String pubkey,
     Map<String, int> cursors, {
@@ -853,7 +854,9 @@ class DmSyncState {
     final journal = _readJournal(pubkey);
     final boundaries = {...?journal?.boundaryIds};
     final merged = {...?journal?.cursors};
-    for (final entry in cursors.entries) {
+    final oldestFirst = cursors.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    for (final entry in oldestFirst) {
       final previous = merged.remove(entry.key) ?? 0;
       final latest = max(entry.value, previous);
       if (latest > 0) merged[entry.key] = latest;

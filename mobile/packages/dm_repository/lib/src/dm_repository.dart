@@ -5264,7 +5264,13 @@ class DmRepository {
         // #10023.
         if (rumor.kind == EventKind.appSpecificData) {
           if (_hasReadMarkerDTag(rumor)) {
-            await _reconcileReadMarker(rumor);
+            if (!await _reconcileReadMarker(rumor)) {
+              // The session ended part way: recording the marker now would
+              // keep the next one from applying the rest, so a queued copy
+              // of it stays too.
+              persistFailed = true;
+              return;
+            }
             await _recordProcessedWrap(
               giftWrapEvent.id,
               ownerPubkey: ownerPubkey,
@@ -15515,8 +15521,11 @@ class DmRepository {
   /// messages) is stashed in [_pendingReadCursors], applied by
   /// [_applyQueuedReadCursor] once a message creates its row, and flushed
   /// again when the drain completes.
-  Future<void> _reconcileReadMarker(Event rumor) async {
-    if (!_hasReadMarkerDTag(rumor)) return;
+  ///
+  /// Returns false when the session ended before every cursor was applied, so
+  /// the marker still has to be read by the next one.
+  Future<bool> _reconcileReadMarker(Event rumor) async {
+    if (!_hasReadMarkerDTag(rumor)) return true;
     // The marker is a self-authored control message: the sender gift-wraps it
     // to their own pubkey, so the only legitimate author is the local user.
     // `rumor.pubkey` is the seal signer, authenticated by the Schnorr check in
@@ -15530,17 +15539,17 @@ class DmRepository {
         'user=${pubkeyForLogs(_userPubkey)})',
         category: LogCategory.system,
       );
-      return;
+      return true;
     }
     final Object? decoded;
     try {
       decoded = jsonDecode(rumor.content);
     } on Object {
-      return;
+      return true;
     }
-    if (decoded is! Map) return;
+    if (decoded is! Map) return true;
     final read = decoded['read'];
-    if (read is! Map) return;
+    if (read is! Map) return true;
     // The cursor only ever moves forward, so an out-of-range value can never be
     // undone: one marker published by a device with a corrupt clock would pin
     // every conversation read for good. Clamp to the local clock, the same way
@@ -15558,28 +15567,31 @@ class DmRepository {
       cursors[conversationId] = max(cursor, cursors[conversationId] ?? 0);
     }
     final owner = _ownerPubkey;
-    if (owner == null) return;
+    if (owner == null) return false;
     final generation = _resetGeneration;
     final missing = await _applyReadCursors(
       cursors,
       ownerPubkey: owner,
       isCurrent: () => _ownerPubkey == owner && _resetGeneration == generation,
     );
+    if (missing == null) return false;
     for (final entry in missing.entries) {
       _pendingReadCursors[entry.key] = max(
         entry.value,
         _pendingReadCursors[entry.key] ?? 0,
       );
     }
+    return true;
   }
 
   /// Applies [cursors], keyed by conversation id, and returns those whose
-  /// conversation is not stored yet; none once [isCurrent] turns false.
+  /// conversation is not stored yet, or null when [isCurrent] turned false
+  /// before all were applied.
   ///
   /// A marker names every conversation read on any device, and each publish
   /// comes back here, so most of its cursors move nothing. Writing them anyway
   /// made the inbox reload once per conversation.
-  Future<Map<String, int>> _applyReadCursors(
+  Future<Map<String, int>?> _applyReadCursors(
     Map<String, int> cursors, {
     required String ownerPubkey,
     required bool Function() isCurrent,
@@ -15594,7 +15606,7 @@ class DmRepository {
     ];
     final missing = <String, int>{};
     for (var i = 0; i < moving.length; i += _readCursorBatchSize) {
-      if (!isCurrent()) return const {};
+      if (!isCurrent()) return null;
       final batch = moving.skip(i).take(_readCursorBatchSize);
       // One transaction per batch, so watchers are told once for all of it.
       await _conversationsDao.runInTransaction(() async {
@@ -15608,7 +15620,7 @@ class DmRepository {
         }
       });
     }
-    return isCurrent() ? missing : const {};
+    return isCurrent() ? missing : null;
   }
 
   /// Whether a read cursor at [cursor] has nothing left to change on [row].
@@ -15624,9 +15636,11 @@ class DmRepository {
     return state == null || tuple == null || !state.contains(tuple);
   }
 
+  /// Applies a read cursor at [readAt] and returns whether its conversation is
+  /// stored, keeping a message unread that arrived in the second it was read.
   Future<bool> _applyReadCursorPreservingBoundary(
     String id,
-    int cursor, {
+    int readAt, {
     required String? ownerPubkey,
   }) async {
     final owner = ownerPubkey;
@@ -15634,7 +15648,7 @@ class DmRepository {
         (_syncState == null && _accountStateRepository == null)) {
       return _conversationsDao.applyReadCursor(
         id,
-        cursor,
+        readAt,
         ownerPubkey: ownerPubkey,
       );
     }
@@ -15642,6 +15656,9 @@ class DmRepository {
       id,
       ownerPubkey: owner,
     );
+    // The row never goes back to an older cursor, so what was known at its own
+    // decides whether anything is unread.
+    final cursor = max(readAt, row?.lastReadTimestamp ?? 0);
     final tuple = row == null
         ? null
         : _participantTupleKey(row.participantPubkeys);

@@ -12,6 +12,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr;
@@ -353,6 +354,7 @@ void main() {
           directMessagesDao: messagesDao,
           conversationsDao: conversationsDao,
           userPubkey: _owner,
+          processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
           syncState: syncState,
           accountStateRepository: accountState,
           signer: LocalNostrSigner(_privateKey),
@@ -1214,13 +1216,13 @@ void main() {
         },
       );
 
-      test(
-        'a marker naming hundreds of conversations applies to all',
-        () async {
-          final peers = [
-            for (var i = 0; i < 250; i++) i.toRadixString(16).padLeft(64, '0'),
-          ];
-          String tuple(String peer) => ([_owner, peer]..sort()).join(',');
+      group('a marker naming hundreds of conversations', () {
+        final peers = [
+          for (var i = 1; i <= 250; i++)
+            getPublicKey(i.toRadixString(16).padLeft(64, '0')),
+        ];
+
+        setUp(() async {
           for (final peer in peers) {
             await conversationsDao.upsertConversation(
               id: DmRepository.computeConversationId([_owner, peer]),
@@ -1232,20 +1234,103 @@ void main() {
               ownerPubkey: _owner,
             );
           }
-          final read = conversationsDao
-              .watchAllConversations(ownerPubkey: _owner)
-              .firstWhere((rows) => rows.every((row) => row.isRead));
+        });
+
+        Future<void> deliver() => deliverReadMarker(
+          wrapId: 'c' * 64,
+          rumorId: 'd' * 64,
+          readAt: _baseCreatedAt + 100,
+          alsoRead: {
+            for (final peer in peers)
+              ([_owner, peer]..sort()).join(','): _baseCreatedAt + 100,
+          },
+        );
+
+        Future<int> unread() async {
+          final rows = await conversationsDao.getAllConversations(
+            ownerPubkey: _owner,
+          );
+          expect(rows, hasLength(peers.length));
+          return rows.where((row) => !row.isRead).length;
+        }
+
+        Future<void> allRead() => conversationsDao
+            .watchAllConversations(ownerPubkey: _owner)
+            .firstWhere((rows) => rows.every((row) => row.isRead));
+
+        test('applies to all, telling watchers once per batch', () async {
+          var updates = 0;
+          final subscription = db
+              .tableUpdates(TableUpdateQuery.onTable(db.conversations))
+              .listen((_) => updates++);
+          addTearDown(subscription.cancel);
+          final read = allRead();
+
+          await deliver();
+          await read;
+          await pumpEventQueue();
+
+          expect(await unread(), 0);
+          expect(updates, 3);
+        });
+
+        test('is read again after a stop left some of it unapplied', () async {
+          final firstBatch = db
+              .tableUpdates(TableUpdateQuery.onTable(db.conversations))
+              .first;
+          final stop = firstBatch.then((_) => repository.stopListening());
+
+          await deliver();
+          await stop;
+          expect(await unread(), inExclusiveRange(0, peers.length));
+
+          await repository.startListening();
+          final read = allRead();
+          await deliver();
+          await read;
+
+          expect(await unread(), 0);
+        });
+      });
+
+      test(
+        'an older marker leaves a message unread that came in the second the '
+        'conversation was read',
+        () async {
+          await ingestConversation(messageAt: _baseCreatedAt + 100);
+          expect(
+            await repository.markConversationAsRead(conversationId),
+            isTrue,
+          );
+          await ingestMessage(
+            wrapId: '1' * 64,
+            rumorId: '2' * 64,
+            sender: _peer,
+            messageAt: _baseCreatedAt + 100,
+          );
+          expect((await conversation())!.isRead, isFalse);
 
           await deliverReadMarker(
-            wrapId: 'c' * 64,
-            rumorId: 'd' * 64,
-            readAt: _baseCreatedAt + 100,
-            alsoRead: {
-              for (final peer in peers) tuple(peer): _baseCreatedAt + 100,
-            },
+            wrapId: '3' * 64,
+            rumorId: '4' * 64,
+            readAt: _baseCreatedAt + 99,
           );
+          expect((await conversation())!.isRead, isFalse);
 
-          expect(await read, hasLength(peers.length));
+          await deliverReadMarker(
+            wrapId: '5' * 64,
+            rumorId: '6' * 64,
+            readAt: _baseCreatedAt + 100,
+          );
+          expect((await conversation())!.isRead, isFalse);
+
+          // Control: a later marker covers it.
+          await deliverReadMarker(
+            wrapId: '7' * 64,
+            rumorId: '8' * 64,
+            readAt: _baseCreatedAt + 101,
+          );
+          expect((await conversation())!.isRead, isTrue);
         },
       );
 
