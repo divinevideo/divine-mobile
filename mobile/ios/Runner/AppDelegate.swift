@@ -222,6 +222,12 @@ extension FlutterError: @retroactive Error {}
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
+    // Short iOS background execution window for critical lifecycle work
+    // (such as reporting background notification presence before suspension).
+    BackgroundTaskChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
     NSLog("✅ AppDelegate: Implicit Flutter engine initialized with UIScene lifecycle")
   }
 
@@ -1261,5 +1267,164 @@ enum InstagramStoryShareChannel {
 
   private static func error(_ code: String, _ message: String) -> FlutterError {
     FlutterError(code: code, message: message, details: nil)
+  }
+}
+
+/// The iOS side of `IosBackgroundTaskService`.
+///
+/// Requests short-lived `UIApplication` background execution windows keyed by
+/// monotonic opaque tokens so Dart can finish critical lifecycle HTTP requests
+/// (such as reporting background notification presence) before iOS suspends the
+/// isolate. Each granted task is ended at most once — either when Dart calls
+/// `end` or when iOS invokes the expiration handler, whichever happens first.
+final class BackgroundTaskChannel: @unchecked Sendable {
+  static let channelName = "divine/background_task"
+
+  enum Method {
+    static let begin = "begin"
+    static let end = "end"
+  }
+
+  enum Argument {
+    static let name = "name"
+    static let taskId = "taskId"
+  }
+
+  typealias BeginTask =
+    @Sendable (_ name: String?, _ expirationHandler: @escaping @Sendable () -> Void)
+    -> UIBackgroundTaskIdentifier
+  typealias EndTask = @Sendable (_ identifier: UIBackgroundTaskIdentifier) -> Void
+
+  // Process-lifetime, like the channel. Holds no engine reference.
+  private static var shared: BackgroundTaskChannel?
+
+  private let lock = NSLock()
+  private let beginTask: BeginTask
+  private let endTask: EndTask
+  private var nextToken = 1
+  private var activeTasks: [Int: UIBackgroundTaskIdentifier] = [:]
+  private var pendingTokens: Set<Int> = []
+  private var expiredSynchronouslyTokens: Set<Int> = []
+
+  init(
+    beginTask: @escaping BeginTask = { name, handler in
+      UIApplication.shared.beginBackgroundTask(withName: name, expirationHandler: handler)
+    },
+    endTask: @escaping EndTask = { identifier in
+      UIApplication.shared.endBackgroundTask(identifier)
+    }
+  ) {
+    self.beginTask = beginTask
+    self.endTask = endTask
+  }
+
+  static func setup(
+    messenger: FlutterBinaryMessenger,
+    beginTask: @escaping BeginTask = { name, handler in
+      UIApplication.shared.beginBackgroundTask(withName: name, expirationHandler: handler)
+    },
+    endTask: @escaping EndTask = { identifier in
+      UIApplication.shared.endBackgroundTask(identifier)
+    }
+  ) {
+    let instance = BackgroundTaskChannel(beginTask: beginTask, endTask: endTask)
+    let previous = shared
+    shared = instance
+    previous?.endAll()
+    FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        instance.handle(call, result: result)
+      }
+  }
+
+  /// Begins a background task and returns a monotonic opaque token, or `nil`
+  /// when iOS declines to grant background execution time (`.invalid`).
+  func begin(name: String?) -> Int? {
+    lock.lock()
+    let token = nextToken
+    nextToken += 1
+    pendingTokens.insert(token)
+    lock.unlock()
+
+    let taskId = beginTask(name) { [weak self] in
+      self?.expire(token: token)
+    }
+
+    guard taskId != .invalid else {
+      lock.lock()
+      pendingTokens.remove(token)
+      expiredSynchronouslyTokens.remove(token)
+      lock.unlock()
+      return nil
+    }
+
+    lock.lock()
+    pendingTokens.remove(token)
+    if expiredSynchronouslyTokens.remove(token) != nil {
+      lock.unlock()
+      endTask(taskId)
+      return nil
+    }
+    activeTasks[token] = taskId
+    lock.unlock()
+    return token
+  }
+
+  /// Ends the background task for `token` if it is still active. Idempotent.
+  func end(token: Int) {
+    lock.lock()
+    let taskId = activeTasks.removeValue(forKey: token)
+    lock.unlock()
+    if let taskId {
+      endTask(taskId)
+    }
+  }
+
+  /// Ends every currently active background task.
+  func endAll() {
+    lock.lock()
+    let remaining = activeTasks
+    activeTasks.removeAll()
+    pendingTokens.removeAll()
+    expiredSynchronouslyTokens.removeAll()
+    lock.unlock()
+    for taskId in remaining.values {
+      endTask(taskId)
+    }
+  }
+
+  private func expire(token: Int) {
+    lock.lock()
+    if let taskId = activeTasks.removeValue(forKey: token) {
+      lock.unlock()
+      endTask(taskId)
+    } else if pendingTokens.contains(token) {
+      expiredSynchronouslyTokens.insert(token)
+      lock.unlock()
+    } else {
+      lock.unlock()
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any]
+    switch call.method {
+    case Method.begin:
+      let name = args?[Argument.name] as? String
+      result(begin(name: name))
+    case Method.end:
+      guard let taskId = args?[Argument.taskId] as? Int else {
+        result(FlutterError(
+          code: "INVALID_ARGUMENT",
+          message: "taskId is required",
+          details: nil
+        ))
+        return
+      }
+      end(token: taskId)
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
   }
 }
