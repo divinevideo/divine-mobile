@@ -191,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 47;
+  int get schemaVersion => 48;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -518,6 +518,9 @@ class AppDatabase extends _$AppDatabase {
         // posts as a series shows, so 47 builds it again.
         await customStatement(dropDraftLibraryIndexSql);
         await customStatement(createDraftLibraryIndexSql);
+      }
+      if (from < 48 && to >= 48) {
+        await _createLegacyTableIndexes();
       }
     },
     beforeOpen: (details) async {
@@ -1385,10 +1388,6 @@ class AppDatabase extends _$AppDatabase {
           expires_at INTEGER NOT NULL
         )
       ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_nip05_expires_at
-        ON nip05_verifications (expires_at)
-      ''');
     }
 
     // Check if pending_actions table exists, create if missing
@@ -1414,22 +1413,6 @@ class AppDatabase extends _$AppDatabase {
           last_attempt_at INTEGER
         )
       ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_pending_action_status
-        ON pending_actions (status)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_pending_action_user
-        ON pending_actions (user_pubkey)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_pending_action_user_status
-        ON pending_actions (user_pubkey, status)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_pending_action_created
-        ON pending_actions (created_at)
-      ''');
     }
 
     // Check if drafts table exists, create if missing
@@ -1452,18 +1435,6 @@ class AppDatabase extends _$AppDatabase {
           data TEXT NOT NULL
         )
       ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_draft_publish_status
-        ON drafts (publish_status)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_draft_last_modified
-        ON drafts (last_modified DESC)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_draft_created_at
-        ON drafts (created_at DESC)
-      ''');
     }
 
     // Check if clips table exists, create if missing
@@ -1483,18 +1454,6 @@ class AppDatabase extends _$AppDatabase {
           data TEXT NOT NULL,
           FOREIGN KEY (draft_id) REFERENCES drafts(id) ON DELETE CASCADE
         )
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_clip_draft_id
-        ON clips (draft_id)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_clip_draft_order
-        ON clips (draft_id, order_index)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_clip_recorded_at
-        ON clips (recorded_at DESC)
       ''');
     }
 
@@ -1599,18 +1558,6 @@ class AppDatabase extends _$AppDatabase {
           thumbnail_url TEXT
         )
       ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_dm_conversation_id
-        ON direct_messages (conversation_id)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_dm_conversation_created
-        ON direct_messages (conversation_id, created_at DESC)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_dm_sender
-        ON direct_messages (sender_pubkey)
-      ''');
     }
 
     // Add Kind 15 file metadata columns to direct_messages (if missing)
@@ -1656,15 +1603,9 @@ class AppDatabase extends _$AppDatabase {
           created_at INTEGER NOT NULL
         )
       ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_conversation_last_message
-        ON conversations (last_message_timestamp DESC)
-      ''');
-      await customStatement('''
-        CREATE INDEX IF NOT EXISTS idx_conversation_is_read
-        ON conversations (is_read)
-      ''');
     }
+
+    await _createLegacyTableIndexes();
 
     // Add current_user_has_sent column to existing conversations tables.
     await _addColumnIfMissing(
@@ -2182,6 +2123,46 @@ class AppDatabase extends _$AppDatabase {
     // Populate new columns from existing JSON data blobs
     await _backfillFilePathColumns();
     await _backfillEventDTagColumn();
+  }
+
+  /// Creates the indexes the oldest tables declare.
+  ///
+  /// `createAll` skips the tables' `indexes` getters, and these used to be
+  /// created only beside a table that was missing. An install from after the
+  /// table existed never got them, so every read of one chat's messages
+  /// scanned all of them.
+  Future<void> _createLegacyTableIndexes() async {
+    for (final (name, columns) in const [
+      ('idx_nip05_expires_at', 'nip05_verifications (expires_at)'),
+      ('idx_pending_action_status', 'pending_actions (status)'),
+      ('idx_pending_action_user', 'pending_actions (user_pubkey)'),
+      (
+        'idx_pending_action_user_status',
+        'pending_actions (user_pubkey, status)',
+      ),
+      ('idx_pending_action_created', 'pending_actions (created_at)'),
+      ('idx_draft_publish_status', 'drafts (publish_status)'),
+      ('idx_draft_last_modified', 'drafts (last_modified DESC)'),
+      ('idx_draft_created_at', 'drafts (created_at DESC)'),
+      ('idx_clip_draft_id', 'clips (draft_id)'),
+      ('idx_clip_draft_order', 'clips (draft_id, order_index)'),
+      ('idx_clip_recorded_at', 'clips (recorded_at DESC)'),
+      ('idx_dm_conversation_id', 'direct_messages (conversation_id)'),
+      (
+        'idx_dm_conversation_created',
+        'direct_messages (conversation_id, created_at DESC)',
+      ),
+      ('idx_dm_sender', 'direct_messages (sender_pubkey)'),
+      (
+        'idx_conversation_last_message',
+        'conversations (last_message_timestamp DESC)',
+      ),
+      ('idx_conversation_is_read', 'conversations (is_read)'),
+    ]) {
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS $name ON $columns',
+      );
+    }
   }
 
   /// Checks damage against the version already on disk. Tables and columns
