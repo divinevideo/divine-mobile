@@ -76,19 +76,18 @@ class ConversationActionsCubit extends Cubit<ConversationActionsState> {
   /// Dismiss or restore a single conversation without removing its history.
   ///
   /// [participantPubkeys] names a conversation that is not stored yet.
+  /// Returns false when the conversation stays as it was, such as one with an
+  /// unread moderation notice.
   Future<bool> setDismissed(
     String conversationId, {
     required bool dismissed,
     List<String> participantPubkeys = const [],
   }) => _runTriage(
-    () async {
-      await _dmRepository.setConversationDismissed(
-        conversationId,
-        dismissed: dismissed,
-        participantPubkeys: participantPubkeys,
-      );
-      return true;
-    },
+    () => _dmRepository.setConversationDismissed(
+      conversationId,
+      dismissed: dismissed,
+      participantPubkeys: participantPubkeys,
+    ),
   );
 
   Future<bool> _runTriage(Future<bool> Function() action) async {
