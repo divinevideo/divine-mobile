@@ -963,7 +963,7 @@ void main() {
     group('watchMyFollowerSummary', () {
       setUp(() {
         when(() => api.isAvailable).thenReturn(true);
-        when(() => api.getFollowing(pubkey: owner, offset: 0)).thenAnswer(
+        when(() => api.getFollowing(pubkey: owner)).thenAnswer(
           (_) async => PaginatedPubkeys(pubkeys: [second]),
         );
         when(() => api.getSocialCounts(owner)).thenAnswer(
