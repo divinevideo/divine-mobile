@@ -232,6 +232,36 @@ void main() {
       await runFails;
     });
 
+    test('a failed upload stays deleted when failure reporting finishes '
+        'after account cleanup', () async {
+      final (:upload, :run, :transfer) = await startRunningUpload();
+      final runFails = expectLater(run, throwsStateError);
+      final reporting = Completer<void>();
+      final resume = Completer<void>();
+      // Hold the first reporting write after the transfer fails.
+      when(() => mockCrashReporter.setCustomKey(any(), any())).thenAnswer((_) {
+        if (!reporting.isCompleted) reporting.complete();
+        return resume.future;
+      });
+
+      transfer.complete(
+        const BlossomUploadResult(
+          success: false,
+          errorMessage: 'Upload refused',
+          failureReason: BlossomUploadFailureReason.auth,
+        ),
+      );
+      await reporting.future;
+      final box = Hive.box<PendingUpload>('pending_uploads');
+      final removed = await uploadManager.deleteAllForOwner(upload.nostrPubkey);
+      expect(removed, 1);
+      expect(box.containsKey(upload.id), isFalse);
+
+      resume.complete();
+      await runFails;
+      expect(box.containsKey(upload.id), isFalse);
+    });
+
     test('a late background cancellation cannot recreate a deleted upload', () async {
       final box = Hive.box<PendingUpload>('pending_uploads');
       final upload = PendingUpload.create(
