@@ -9415,6 +9415,149 @@ void main() {
           verifyNever(() => nostrClient.publishEventAwaitOk(any()));
         },
       );
+
+      test(
+        'revokes a freshly saved award inside the grace window when relays do '
+        'not serve it yet',
+        () async {
+          final now = DateTime.utc(2026, 12, 27, 21);
+          final freshCreatedAt =
+              now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+              1000;
+          nostrClient.saved = [
+            _awardEvent(
+              id: _eventId(3802),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(2)],
+              createdAt: freshCreatedAt,
+            ),
+          ];
+          _stubPagedReads(
+            nostrClient,
+            (_) async => const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            ),
+          );
+
+          await withClock(
+            Clock.fixed(now),
+            () => repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+          );
+
+          final published = verify(
+            () => nostrClient.publishEventAwaitOk(captureAny()),
+          ).captured.cast<Event>();
+          expect(published.single.kind, EventKind.eventDeletion);
+          expect(published.single.tags, [
+            ['e', _eventId(3802)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
+
+      test(
+        'ignores a stale saved award past the grace window when relays do not '
+        'serve it',
+        () async {
+          final now = DateTime.utc(2026, 12, 27, 21);
+          final staleCreatedAt =
+              now
+                  .subtract(const Duration(minutes: 10))
+                  .millisecondsSinceEpoch ~/
+              1000;
+          nostrClient.saved = [
+            _awardEvent(
+              id: _eventId(3803),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(2)],
+              createdAt: staleCreatedAt,
+            ),
+          ];
+          _stubPagedReads(
+            nostrClient,
+            (_) async => const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            ),
+          );
+
+          await withClock(
+            Clock.fixed(now),
+            () => repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+          );
+
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
+
+      test(
+        'reuses a freshly saved replacement award on retry without publishing '
+        'a duplicate',
+        () async {
+          final now = DateTime.utc(2026, 12, 27, 21);
+          final originalCreatedAt =
+              now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+              1000;
+          final replacementCreatedAt =
+              now
+                  .subtract(const Duration(seconds: 30))
+                  .millisecondsSinceEpoch ~/
+              1000;
+          nostrClient.saved = [
+            _awardEvent(
+              id: _eventId(3805),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(3), _pubkey(4)],
+              createdAt: replacementCreatedAt,
+            ),
+          ];
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(3804),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2), _pubkey(3), _pubkey(4)],
+                  createdAt: originalCreatedAt,
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            ),
+          );
+
+          await withClock(
+            Clock.fixed(now),
+            () => repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+          );
+
+          final published = verify(
+            () => nostrClient.publishEventAwaitOk(captureAny()),
+          ).captured.cast<Event>();
+          expect(published.single.kind, EventKind.eventDeletion);
+          expect(published.single.tags, [
+            ['e', _eventId(3804)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
     });
 
     group('deleteBadge', () {
@@ -9655,6 +9798,59 @@ void main() {
           expect(lastSignedEvent()!.tags, [
             ['a', coordinate.value],
             ['k', '${EventKind.badgeDefinition}'],
+          ]);
+        },
+      );
+
+      test(
+        'includes a freshly saved award inside the grace window when relays '
+        'do not serve it yet',
+        () async {
+          final now = DateTime.utc(2026, 12, 27, 21);
+          final freshCreatedAt =
+              now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+              1000;
+          final staleCreatedAt =
+              now
+                  .subtract(const Duration(minutes: 10))
+                  .millisecondsSinceEpoch ~/
+              1000;
+          _stubQueries(nostrClient, {'definition:${coordinate.value}': []});
+          nostrClient.saved = [
+            _awardEvent(
+              id: _eventId(4501),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(2)],
+              createdAt: freshCreatedAt,
+            ),
+            _awardEvent(
+              id: _eventId(4502),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(3)],
+              createdAt: staleCreatedAt,
+            ),
+          ];
+          _stubPagedReads(
+            nostrClient,
+            (_) async => const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            ),
+          );
+
+          await withClock(
+            Clock.fixed(now),
+            () => repository.deleteBadge(coordinate),
+          );
+
+          expect(lastSignedEvent()!.tags, [
+            ['a', coordinate.value],
+            ['e', _eventId(4501)],
+            ['k', '${EventKind.badgeDefinition}'],
+            ['k', '${EventKind.badgeAward}'],
           ]);
         },
       );

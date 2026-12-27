@@ -2819,20 +2819,29 @@ class BadgeRepository {
   Future<List<Nip58BadgeAward>> _readAllAwardsForCoordinate(
     BadgeCoordinate coordinate,
   ) async {
-    final result = await _nostrClient.readAllEvents(
-      Filter(
-        authors: [coordinate.pubkey],
-        kinds: [EventKind.badgeAward],
-        a: [coordinate.value],
-      ),
+    final filter = Filter(
+      authors: [coordinate.pubkey],
+      kinds: [EventKind.badgeAward],
+      a: [coordinate.value],
     );
+    final result = await _nostrClient.readAllEvents(filter);
     if (!result.isComplete || result.missedReadableRelay) {
       throw const BadgeReadIncompleteException(
         'Badge awards could not be fully loaded',
       );
     }
 
-    return _parseAwardsForCoordinate(coordinate, result.events);
+    // Relays can take over a minute to serve an award they accepted, while
+    // `readAllEvents` bypasses the local cache. Keep recent locally saved
+    // awards inside the grace window so an immediate revoke, retry, or badge
+    // delete still sees them, without reviving older awards deleted elsewhere.
+    final recentSaved = (await _readSavedEvents(
+      filter,
+    )).where(_mayNotBeServedYet);
+    return _parseAwardsForCoordinate(coordinate, [
+      ...result.events,
+      ...recentSaved,
+    ]);
   }
 
   static List<Nip58BadgeAward> _parseAwardsForCoordinate(
@@ -2874,8 +2883,8 @@ class BadgeRepository {
       useCache: false,
       requireAllRelaysSettled: true,
     );
-    // Only the full candidate window is intentional. A relay's smaller
-    // limit must not turn a partial answer into a confirmed claimant count.
+    // Accept cap evidence only once the merged read fills the full candidate
+    // window, so a smaller cap cannot return a short claimant count.
     if (!_isAnsweredInFull(result, allowedWindowSize: limit)) {
       throw const BadgeReadIncompleteException(
         'Badge claimants could not be completely loaded',
