@@ -26879,7 +26879,7 @@ void main() {
               .searchVideos(query: 'flutter')
               .toList();
 
-          // Should have 2 emissions: local, then API+local (relays skipped)
+          // Should have 2 emissions (local and API) without querying relays
           expect(results, hasLength(2));
           expect(results[0], hasLength(1));
           expect(results[1].first.id, equals('api-1'));
@@ -26904,9 +26904,6 @@ void main() {
         ).thenAnswer(
           (_) async => const VideoSearchResponse(videos: [], totalCount: 0),
         );
-        when(
-          () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-        ).thenAnswer((_) => const Stream.empty());
 
         final repoWithApi = VideosRepository(
           nostrClient: mockNostrClient,

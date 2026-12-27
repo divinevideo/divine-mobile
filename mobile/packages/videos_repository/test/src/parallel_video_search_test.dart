@@ -102,7 +102,7 @@ void main() {
     );
 
     test(
-      'late local results retain API precedence and close without querying relays',
+      'late local results retain API precedence without querying relays',
       () async {
         setUpSearch();
         final emissions = <List<VideoEvent>>[];
@@ -312,7 +312,8 @@ void main() {
           _id('5'),
         ]);
         verify(() => nostr.searchVideos('test-loop', limit: 50)).called(1);
-        unawaited(subscription.cancel());
+        await subscription.cancel();
+        await pumpEventQueue();
       },
     );
 
@@ -350,9 +351,9 @@ void main() {
           if (isAvailable) {
             apiResults.completeError(const FunnelcakeTimeoutException());
           }
-          async.flushMicrotasks();
-
-          async.elapse(const Duration(seconds: 14));
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 14));
           relayResults.add(_event('4'));
           async.elapse(const Duration(seconds: 14));
           expect(emissions.last.map((video) => video.id), [_id('4')]);
@@ -386,7 +387,7 @@ void main() {
     );
 
     test(
-      'consumer cancellation while API is in flight never starts relay fallback',
+      'cancelling while API is in flight never starts relay fallback',
       () async {
         setUpSearch();
         final emissions = <List<VideoEvent>>[];

@@ -6566,9 +6566,10 @@ class VideosRepository {
   /// When the API answers (even with an empty list), relays are not queried
   /// and the stream closes once the local cache and API settle. When the API
   /// is unconfigured, unavailable, or fails with an operational exception,
-  /// relays run as a fallback for up to [_relaySearchTimeout] and append
-  /// relay-only results as they arrive. Programming errors are forwarded with
-  /// their stack trace without starting relay fallback.
+  /// relays run as a fallback until all relays answer or [_relaySearchTimeout]
+  /// passes without a result, appending relay-only results as they arrive.
+  /// Programming errors are forwarded with their stack trace without starting
+  /// relay fallback.
   ///
   /// Blank queries emit nothing. Cancelling the subscription stops emissions
   /// immediately and releases any active relay subscription; outstanding
@@ -6625,6 +6626,7 @@ class VideosRepository {
     Future<void> searchRelays() async {
       final results = searchVideosOnRelays(query: trimmed, limit: limit).listen(
         (videos) {
+          if (cancelled.isCompleted) return;
           relay = videos;
           emitSnapshot();
         },
