@@ -5921,6 +5921,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesMakePublicSubtitle => '他の人もこのシリーズを見られます';
 
   @override
+  String get seriesSaveVideoAction => '1本の動画として保存';
+
+  @override
+  String get seriesSaveVideoBody => 'すべてのエピソードを続けて、1本の動画にまとめます。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '現在利用できるエピソードは$total話中$available話です。残りは動画に含まれません。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'エピソードをダウンロード中：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'エピソードをつなげています';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完了するまでDivineを開いたままにしてください。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      '一部のエピソードをダウンロードできませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get seriesSaveVideoFailed => 'シリーズを1本の動画として保存できませんでした。もう一度お試しください。';
+
+  @override
   String get seriesDeleteAction => 'シリーズを削除';
 
   @override

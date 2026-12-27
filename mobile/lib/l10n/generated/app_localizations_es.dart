@@ -6335,6 +6335,38 @@ class AppLocalizationsEs extends AppLocalizations {
       'Dejá que otras personas vean esta serie';
 
   @override
+  String get seriesSaveVideoAction => 'Guardar como un solo video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Todos tus episodios seguidos, en un solo video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Ahora solo hay $available de $total episodios disponibles. Los demás no van a estar en el video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Descargando episodios: $done de $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Uniendo tus episodios';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Dejá Divine abierto hasta que termine.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'No pudimos descargar todos los episodios. Revisá tu conexión y probá de nuevo.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'No pudimos guardar tu serie como un solo video. Probá de nuevo.';
+
+  @override
   String get seriesDeleteAction => 'Eliminar serie';
 
   @override

@@ -6215,6 +6215,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
 
   @override
+  String get seriesSaveVideoAction => 'Tek video olarak kaydet';
+
+  @override
+  String get seriesSaveVideoBody => 'Tüm bölümlerin art arda, tek bir videoda.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Şu anda $total bölümden yalnızca $available tanesi kullanılabilir. Diğerleri videoda olmayacak.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Bölümler indiriliyor: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Bölümlerin birleştiriliyor';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Bölümlerin hepsi indirilemedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Serin tek video olarak kaydedilemedi. Tekrar dene.';
+
+  @override
   String get seriesDeleteAction => 'Seriyi sil';
 
   @override

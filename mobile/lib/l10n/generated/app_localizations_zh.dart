@@ -5876,6 +5876,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesMakePublicSubtitle => '让其他人看到此系列';
 
   @override
+  String get seriesSaveVideoAction => '保存为一个视频';
+
+  @override
+  String get seriesSaveVideoBody => '你的所有剧集依次播放，合成一个视频。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '目前 $total 集中只有 $available 集可用。其余的不会出现在视频中。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return '正在下载剧集：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => '正在合并你的剧集';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完成前请保持 Divine 打开。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed => '无法下载全部剧集。请检查网络连接后重试。';
+
+  @override
+  String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
+
+  @override
   String get seriesDeleteAction => '删除系列';
 
   @override

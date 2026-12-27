@@ -6437,6 +6437,38 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Pozwól innym zobaczyć tę serię';
 
   @override
+  String get seriesSaveVideoAction => 'Zapisz jako jeden film';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Wszystkie Twoje odcinki po kolei, w jednym filmie.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Dostępne teraz odcinki: $available z $total. Pozostałych nie będzie w filmie.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Pobieranie odcinków: $done z $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Łączenie Twoich odcinków';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Nie zamykaj Divine, dopóki się nie skończy.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Nie udało się pobrać wszystkich odcinków. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Nie udało się zapisać serii jako jednego filmu. Spróbuj ponownie.';
+
+  @override
   String get seriesDeleteAction => 'Usuń serię';
 
   @override

@@ -1166,6 +1166,67 @@ void main() {
         expect(find.byType(AlertDialog), findsNothing);
       });
 
+      group('Save as one video', () {
+        final author = testPubkeyFromSeed(4);
+
+        Future<void> openMenu(
+          WidgetTester tester, {
+          required bool isSeries,
+          required int episodeCount,
+        }) async {
+          stubOwnedList();
+          when(() => mockService.getListById('owned-list')).thenReturn(
+            CuratedList(
+              id: 'owned-list',
+              name: 'Owned List',
+              pubkey: author,
+              videoEventIds: [
+                for (var part = 1; part <= episodeCount; part++)
+                  '34236:$author:part-$part',
+              ],
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              preservedTags: [
+                if (isSeries) ['series', 'true'],
+              ],
+            ),
+          );
+          await tester.pumpWidget(
+            buildSubject(listId: 'owned-list', listName: 'Owned List'),
+          );
+          await tester.pump();
+          await tester.pump();
+          await openOwnerSheet(tester);
+          expect(
+            find.text(
+              isSeries ? l10n.seriesDeleteAction : l10n.listDeleteAction,
+            ),
+            findsOneWidget,
+          );
+        }
+
+        testWidgets('opens its sheet for a series', (tester) async {
+          await openMenu(tester, isSeries: true, episodeCount: 2);
+
+          await tester.tap(find.text(l10n.seriesSaveVideoAction));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.shareSheetSaveToGallery), findsOneWidget);
+          expect(find.text(l10n.shareSheetSaveWithWatermark), findsOneWidget);
+        });
+
+        testWidgets('is not offered for a list or a single episode', (
+          tester,
+        ) async {
+          await openMenu(tester, isSeries: false, episodeCount: 2);
+          expect(find.text(l10n.seriesSaveVideoAction), findsNothing);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await openMenu(tester, isSeries: true, episodeCount: 1);
+          expect(find.text(l10n.seriesSaveVideoAction), findsNothing);
+        });
+      });
+
       testWidgets('sheet offers edit and delete; manage and share sit below', (
         tester,
       ) async {

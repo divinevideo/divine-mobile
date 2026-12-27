@@ -6328,6 +6328,37 @@ class AppLocalizationsBg extends AppLocalizations {
       'Позволи на другите да виждат тази поредица';
 
   @override
+  String get seriesSaveVideoAction => 'Запази като едно видео';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Всичките ти епизоди един след друг, в едно видео.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Налични епизоди в момента: $available от $total. Останалите няма да са във видеото.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Изтегляне на епизодите: $done от $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Епизодите ти се обединяват';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Дръж Divine отворен, докато приключи.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Не всички епизоди можаха да се изтеглят. Провери връзката си и опитай пак.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Поредицата не можа да се запази като едно видео. Опитай пак.';
+
+  @override
   String get seriesDeleteAction => 'Изтрий поредицата';
 
   @override
