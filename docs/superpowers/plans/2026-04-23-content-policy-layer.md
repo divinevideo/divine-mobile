@@ -408,11 +408,10 @@ class ContentPolicyState {
     required this.pubkeysMutingUs,
   });
 
-  /// Empty state — used pre-hydration or when no user is authenticated.
+  /// A snapshot with no identity or policy entries.
   ///
-  /// With an empty state, every rule short-circuits to Allow. This is
-  /// the documented startup window; the bootstrap sequence is responsible
-  /// for hydrating before any parse-gate call fires.
+  /// The default rules allow content against this snapshot. The parse gate
+  /// must first read local policy, even while authentication is resolving.
   factory ContentPolicyState.empty() => const ContentPolicyState(
         currentUserPubkey: null,
         mutedPubkeys: {},
@@ -1482,66 +1481,21 @@ git commit -m "feat(providers): add contentPolicyEngineProvider"
 
 ### Task 1.4: Bootstrap hydration — block state ready before first subscription
 
-The spec's "State hydration" section requires the policy state to be fully hydrated from local storage before the parse-gate accepts its first call. Today, `ContentBlocklistRepository`'s constructor already loads from `SharedPreferences` synchronously (see `_loadBlockedUsers` called from the constructor). What's missing is an explicit assertion: the `blocklistSyncBridge` (app_providers.dart:832) must not start relay subscriptions until the repository's local hydration is done.
+Follow the [state hydration contract](../specs/2026-04-23-content-policy-layer-design.md#state-hydration). Construct `ContentBlocklistRepository` with the opened preferences before starting content subscriptions or REST fetches. Pass its current snapshot to each parse-gate evaluation. Only relay updates may arrive later.
 
-Local hydration is synchronous today. This task adds a test that asserts `currentState` is populated from prefs *before* any `syncBlockListsInBackground` call, so future refactors can't regress the order.
+- [ ] **Step 1. Pin the first decision after restart**
 
-**Files:**
-- Test: `mobile/packages/content_blocklist_repository/test/src/content_blocklist_repository_hydration_test.dart` (new)
+In `mobile/packages/content_blocklist_repository/test/src/content_blocklist_repository_hydration_test.dart`, seed an active account with a persisted mute and block. Immediately after construction, evaluate the first event from each author against `currentState`. Expect `Block` without awaiting a relay, a stream emission or another event-loop turn. With empty preferences, verify the completed read yields empty sets and the first unrelated event gets `Allow`.
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 2. Check bootstrap ordering**
 
-Write `mobile/packages/content_blocklist_repository/test/src/content_blocklist_repository_hydration_test.dart`:
+Verify that no content subscription, REST fetch or parse-gate call precedes the local read. The repository test pins synchronous construction. It cannot detect an app that starts a fetch before constructing the repository.
 
-```dart
-import 'package:content_policy/content_policy.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:content_blocklist_repository/content_blocklist_repository.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-void main() {
-  group('ContentBlocklistRepository hydration', () {
-    test('currentState reflects persisted blocks before any sync call',
-        () async {
-      // Simulate an app restart with persisted state.
-      SharedPreferences.setMockInitialValues({
-        'blocked_users_list': '["persisted-pubkey-hex"]',
-      });
-      final prefs = await SharedPreferences.getInstance();
-
-      final service = ContentBlocklistRepository(prefs: prefs);
-
-      // No relay sync has happened — currentState must already include
-      // the persisted block.
-      final state = service.currentState;
-      expect(state.blockedPubkeys, contains('persisted-pubkey-hex'));
-    });
-
-    test('empty prefs yields empty state (Allow-by-default window)', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-
-      final service = ContentBlocklistRepository(prefs: prefs);
-
-      final state = service.currentState;
-      expect(state.blockedPubkeys, isEmpty);
-      expect(state.pubkeysBlockingUs, isEmpty);
-      expect(state.pubkeysMutingUs, isEmpty);
-    });
-  });
-}
-```
-
-- [ ] **Step 2: Run test to verify it fails or passes**
-
-Run: `cd mobile && flutter test packages/content_blocklist_repository/test/src/content_blocklist_repository_hydration_test.dart`
-Expected: likely PASSES already because constructor hydration exists. The value of this test is documenting the invariant — future refactors that break synchronous hydration will fail here.
-
-- [ ] **Step 3: Commit**
+- [ ] **Step 3. Run the hydration tests**
 
 ```bash
-git add mobile/packages/content_blocklist_repository/test/src/content_blocklist_repository_hydration_test.dart
-git commit -m "test(blocklist): pin synchronous prefs hydration invariant"
+cd mobile
+flutter test packages/content_blocklist_repository/test/src/content_blocklist_repository_hydration_test.dart
 ```
 
 ### Task 1.5: Parse-gate at `videos_repository` — engine behind flag

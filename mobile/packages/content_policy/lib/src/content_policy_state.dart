@@ -13,11 +13,10 @@ class ContentPolicyState {
     required this.pubkeysMutingUs,
   });
 
-  /// Empty state — used pre-hydration or when no user is authenticated.
+  /// A snapshot with no identity or policy entries.
   ///
-  /// With an empty state, every rule short-circuits to Allow. This is
-  /// the documented startup window; the bootstrap sequence is responsible
-  /// for hydrating before any parse-gate call fires.
+  /// The default rules allow content against this snapshot. The parse gate
+  /// must first read local policy, even while authentication is resolving.
   factory ContentPolicyState.empty() => const ContentPolicyState(
     currentUserPubkey: null,
     mutedPubkeys: {},
