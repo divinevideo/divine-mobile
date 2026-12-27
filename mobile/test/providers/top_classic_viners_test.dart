@@ -196,6 +196,9 @@ void main() {
         final viners = await container.read(topClassicVinersProvider.future);
 
         expect(viners.single.authorName, equals('Zach\uFFFD'));
+        verify(
+          () => mockFunnelcakeApiClient.getTopCreators(platform: 'vine'),
+        ).called(1);
       },
     );
   });

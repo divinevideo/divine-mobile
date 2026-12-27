@@ -171,6 +171,7 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
       // The user can leave the tab while the availability check is in flight.
       if (!mounted) return;
     }
+    ref.invalidate(rankedClassicVinersProvider);
     await ref.read(classicVinesFeedProvider.notifier).refresh();
   }
 

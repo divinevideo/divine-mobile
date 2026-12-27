@@ -508,14 +508,10 @@ class ClassicViner {
   final String? authorAvatar; // Profile picture URL from API
 }
 
-/// Provider for top classic Viners.
-///
-/// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
-/// endpoint first so the OG Viners carousel reflects the full archive without
-/// waiting for the video feed to load. Falls back to aggregating the loaded
-/// classic vines feed when the endpoint is unavailable or fails.
+/// Keep the archive request independent of feed updates, including when the
+/// endpoint is unavailable and the carousel is using the feed as a fallback.
 @riverpod
-Future<List<ClassicViner>> topClassicViners(Ref ref) async {
+Future<List<ClassicViner>> rankedClassicViners(Ref ref) async {
   final isAppReady = ref.watch(appReadyProvider);
   final funnelcakeAvailable =
       isAppReady &&
@@ -525,7 +521,7 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
         ),
       );
   ref.watch(blocklistVersionProvider);
-  final blocklist = ref.read(contentBlocklistRepositoryProvider);
+  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
 
   if (funnelcakeAvailable) {
     final client = ref.watch(funnelcakeApiClientProvider);
@@ -560,9 +556,8 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
             name: 'ClassicVinesProvider',
             category: LogCategory.video,
           );
-          _prefetchMissingVinerProfiles(ref, topViners);
-          return topViners;
         }
+        return topViners;
       } on Object catch (e) {
         if (!ref.mounted) return const [];
         Log.warning(
@@ -572,6 +567,19 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
         );
       }
     }
+  }
+
+  return const [];
+}
+
+/// Prefer the archive-wide ranking and aggregate the visible feed on fallback.
+@riverpod
+Future<List<ClassicViner>> topClassicViners(Ref ref) async {
+  final ranked = await ref.watch(rankedClassicVinersProvider.future);
+  if (!ref.mounted) return const [];
+  if (ranked.isNotEmpty) {
+    _prefetchMissingVinerProfiles(ref, ranked);
+    return ranked;
   }
 
   final classicVinesAsync = ref.watch(visibleClassicVinesFeedProvider);

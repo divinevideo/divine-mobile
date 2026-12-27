@@ -283,22 +283,62 @@ final class ClassicVinesAvailableProvider
 String _$classicVinesAvailableHash() =>
     r'617a64b91dcb7896bcc986e4a7af0f0db6544825';
 
-/// Provider for top classic Viners.
-///
-/// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
-/// endpoint first so the OG Viners carousel reflects the full archive without
-/// waiting for the video feed to load. Falls back to aggregating the loaded
-/// classic vines feed when the endpoint is unavailable or fails.
+/// Keep the archive request independent of feed updates, including when the
+/// endpoint is unavailable and the carousel is using the feed as a fallback.
+
+@ProviderFor(rankedClassicViners)
+final rankedClassicVinersProvider = RankedClassicVinersProvider._();
+
+/// Keep the archive request independent of feed updates, including when the
+/// endpoint is unavailable and the carousel is using the feed as a fallback.
+
+final class RankedClassicVinersProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ClassicViner>>,
+          List<ClassicViner>,
+          FutureOr<List<ClassicViner>>
+        >
+    with
+        $FutureModifier<List<ClassicViner>>,
+        $FutureProvider<List<ClassicViner>> {
+  /// Keep the archive request independent of feed updates, including when the
+  /// endpoint is unavailable and the carousel is using the feed as a fallback.
+  RankedClassicVinersProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'rankedClassicVinersProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$rankedClassicVinersHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<ClassicViner>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<ClassicViner>> create(Ref ref) {
+    return rankedClassicViners(ref);
+  }
+}
+
+String _$rankedClassicVinersHash() =>
+    r'1162ac5bc13b4812bf7c40173d5cb12fdce054ab';
+
+/// Prefer the archive-wide ranking and aggregate the visible feed on fallback.
 
 @ProviderFor(topClassicViners)
 final topClassicVinersProvider = TopClassicVinersProvider._();
 
-/// Provider for top classic Viners.
-///
-/// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
-/// endpoint first so the OG Viners carousel reflects the full archive without
-/// waiting for the video feed to load. Falls back to aggregating the loaded
-/// classic vines feed when the endpoint is unavailable or fails.
+/// Prefer the archive-wide ranking and aggregate the visible feed on fallback.
 
 final class TopClassicVinersProvider
     extends
@@ -310,12 +350,7 @@ final class TopClassicVinersProvider
     with
         $FutureModifier<List<ClassicViner>>,
         $FutureProvider<List<ClassicViner>> {
-  /// Provider for top classic Viners.
-  ///
-  /// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
-  /// endpoint first so the OG Viners carousel reflects the full archive without
-  /// waiting for the video feed to load. Falls back to aggregating the loaded
-  /// classic vines feed when the endpoint is unavailable or fails.
+  /// Prefer the archive-wide ranking and aggregate the visible feed on fallback.
   TopClassicVinersProvider._()
     : super(
         from: null,
@@ -342,4 +377,4 @@ final class TopClassicVinersProvider
   }
 }
 
-String _$topClassicVinersHash() => r'34096247583171fb218dcddbb05f2f00e1e01e88';
+String _$topClassicVinersHash() => r'abbc3ef4152d51e0806bc3b812c95da20d54ff95';
