@@ -668,6 +668,7 @@ void main() {
 // Keys intentionally allowed to fall back to English until a translation pass.
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
+  'authHostedOptions',
   // Creator review for manual crossposting.
   'tiktokReview',
   'tiktokPreviewError',

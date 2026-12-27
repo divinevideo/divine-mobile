@@ -4205,6 +4205,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authContinueWithApple => 'Tiếp tục với Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Tiếp tục với Google hoặc Apple';
 
   @override
@@ -13324,7 +13327,43 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Cao độ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Giảm tiếng ồn nền';
+  String get videoEditorVoiceEffectOriginalDescription => 'Y như lúc thu';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Cao và the thé';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Trầm và uy lực';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription =>
+      'Đều đều, như tiếng kim loại';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Vọng lại hết lần này đến lần khác';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Ngân vang như trong hội trường lớn';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Mỏng, như qua điện thoại cũ';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'To và rè';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Nghèn nghẹt và bồng bềnh';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Chậm, trầm và mơ màng';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Bớt tiếng ồn';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

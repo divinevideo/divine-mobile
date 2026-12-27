@@ -4155,6 +4155,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authContinueWithApple => 'በApple ይቀጥሉ';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'በGoogle ወይም በApple ይቀጥሉ';
 
   @override
@@ -13086,7 +13089,38 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'የድምፅ ከፍታ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'የጀርባ ጫጫታን ይቀንሱ';
+  String get videoEditorVoiceEffectOriginalDescription => 'ልክ እንደተቀረጸው';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'ከፍ ያለ እና ቀጭን';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'ዝቅ ያለ እና ኃይለኛ';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'ወጥ እና ብረታማ';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'ደጋግሞ ይመለሳል';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription => 'በትልቅ አዳራሽ እንዳለ ያስተጋባል';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription => 'ቀጭን፣ እንደ አሮጌ ስልክ';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'ከፍተኛ እና ሻካራ';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'የታፈነ እና የሚወዛወዝ';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'ዝግ ያለ፣ ወፍራም እና ህልም መሳይ';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'ያነሰ ጫጫታ';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

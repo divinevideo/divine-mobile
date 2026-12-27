@@ -4296,6 +4296,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get authContinueWithApple => 'Continuar con Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Continuar con Google o Apple';
 
   @override
@@ -13506,7 +13509,41 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Tono';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Reducir ruido de fondo';
+  String get videoEditorVoiceEffectOriginalDescription => 'Tal como se grabó';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Aguda y chillona';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Grave y poderosa';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Plana y metálica';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'Rebota una y otra vez';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Resuena como en una sala enorme';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Fina, como por un teléfono viejo';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Fuerte y rasposa';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Apagada y ondulante';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Lenta, grave y soñadora';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Menos ruido';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

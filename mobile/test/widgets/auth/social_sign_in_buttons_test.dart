@@ -61,15 +61,23 @@ void main() {
 
     setUpAll(() => registerFallbackValue(SocialProvider.google));
 
-    Future<void> pumpButtons(WidgetTester tester, {bool enabled = true}) =>
-        tester.pumpWidget(
-          _app(
-            BlocProvider<SocialSignInCubit>.value(
-              value: cubit,
-              child: SocialSignInButtons(enabled: enabled),
-            ),
+    Future<void> pumpButtons(
+      WidgetTester tester, {
+      bool enabled = true,
+      bool hosted = false,
+    }) => tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          hostedTikTokAvailableProvider.overrideWith((ref) async => hosted),
+        ],
+        child: _app(
+          BlocProvider<SocialSignInCubit>.value(
+            value: cubit,
+            child: SocialSignInButtons(enabled: enabled),
           ),
-        );
+        ),
+      ),
+    );
 
     group('renders', () {
       testWidgets('nothing when no provider is offered', (tester) async {
@@ -82,7 +90,7 @@ void main() {
         expect(find.byType(DivineButton), findsNothing);
       });
 
-      testWidgets('web opens the hosted chooser without native providers', (
+      testWidgets('opens the hosted chooser when TikTok is offered', (
         tester,
       ) async {
         when(() => cubit.state).thenReturn(
@@ -90,11 +98,23 @@ void main() {
         );
         when(() => cubit.offersHostedSignIn).thenReturn(true);
         when(cubit.signInHosted).thenAnswer((_) async {});
-        await pumpButtons(tester);
+        await pumpButtons(tester, hosted: true);
+        await tester.pumpAndSettle();
         expect(find.byType(DivineButton), findsOneWidget);
-        await tester.tap(find.text(_l10n.authContinueWithGoogleOrApple));
+        await tester.tap(find.text(_l10n.authHostedOptions));
         verify(cubit.signInHosted).called(1);
         verifyNever(() => cubit.signIn(any()));
+      });
+
+      testWidgets('keeps native providers while hosted sign-in is off', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(bothProviders);
+        when(() => cubit.offersHostedSignIn).thenReturn(true);
+        await pumpButtons(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineButton), findsNWidgets(2));
+        expect(find.text(_l10n.authHostedOptions), findsNothing);
       });
 
       testWidgets('Apple above Google', (tester) async {
@@ -121,10 +141,32 @@ void main() {
           ),
         );
 
-        await pumpButtons(tester);
+        when(() => cubit.offersHostedSignIn).thenReturn(true);
+        await pumpButtons(tester, hosted: true);
+        await tester.pump();
 
+        expect(_button(tester, _l10n.authHostedOptions).isLoading, isFalse);
+        expect(_button(tester, _l10n.authHostedOptions).onPressed, isNull);
         expect(_button(tester, _l10n.authContinueWithGoogle).isLoading, isTrue);
         expect(_button(tester, _l10n.authContinueWithApple).onPressed, isNull);
+      });
+
+      testWidgets('only the hosted button spins during hosted sign-in', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(
+          bothProviders.copyWith(status: SocialSignInStatus.inProgress),
+        );
+        when(() => cubit.offersHostedSignIn).thenReturn(true);
+        await pumpButtons(tester, hosted: true);
+        await tester.pump();
+
+        expect(_button(tester, _l10n.authHostedOptions).isLoading, isTrue);
+        expect(_button(tester, _l10n.authContinueWithApple).isLoading, isFalse);
+        expect(
+          _button(tester, _l10n.authContinueWithGoogle).isLoading,
+          isFalse,
+        );
       });
 
       testWidgets('no taps while another sign-in on the screen runs', (
@@ -206,6 +248,7 @@ void main() {
           ProviderScope(
             overrides: [
               socialSignInRepositoryProvider.overrideWithValue(repository),
+              hostedTikTokAvailableProvider.overrideWith((ref) async => false),
               authServiceProvider.overrideWithValue(
                 authService ?? _MockAuthService(),
               ),

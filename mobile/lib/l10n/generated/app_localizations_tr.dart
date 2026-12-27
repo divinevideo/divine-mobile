@@ -4186,6 +4186,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authContinueWithApple => 'Apple ile devam et';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Google veya Apple ile devam et';
 
   @override
@@ -13293,8 +13296,42 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Perde';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'Arka plan gürültüsünü azalt';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Tam kaydedildiği gibi';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'İnce ve cırtlak';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Kalın ve güçlü';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Tekdüze ve metalik';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Tekrar tekrar geri döner';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Büyük bir salondaki gibi çınlar';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Cılız, eski bir telefondaki gibi';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Gür ve cızırtılı';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'Boğuk ve dalgalı';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Yavaş, kalın ve rüya gibi';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Daha az gürültü';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
