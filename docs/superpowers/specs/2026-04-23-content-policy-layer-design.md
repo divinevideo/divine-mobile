@@ -311,7 +311,7 @@ Gating is **absence**, not a disabled state with explanation. No copy, no toolti
 Already exists (extracted per #3227). No rewrite. Adjustments:
 
 - Expose `ContentPolicyState get currentState` — synchronous snapshot.
-- Expose `Stream<ContentPolicyState> get stream` — emits on change.
+- Expose `Stream<ContentPolicyState> get stateStream` — emits on change.
 - Ensure local-storage hydration is synchronous at app bootstrap (see "State hydration").
 - Keep publishing responsibilities (kind 10000 mute publish, kind 30000 block publish, mutual-mute sync from relays) unchanged. PR #3188 already made these reliable; no change needed.
 
@@ -319,11 +319,11 @@ The `MutualMuteRule` reads from `pubkeysBlockingUs` / `pubkeysMutingUs`, which `
 
 ## State hydration
 
-**The first parse-gate decision must honor every locally saved mute and block for the active account.** Passing an empty snapshot while local data loads violates this contract.
+**The first parse-gate decision must honor the active account's locally saved mutes and blocks.** The self-reference rule still permits the user's own content. Passing an empty snapshot while local data loads violates this contract.
 
 1. Open SharedPreferences before starting content subscriptions or REST fetches.
 2. Construct `ContentBlocklistRepository`. Its constructor reads the saved account and restores its local mutes and blocks synchronously.
-3. Wire the parse gate to read `currentState` on every evaluation. The engine itself is stateless.
+3. Wire the parse gate to read `currentState` on every evaluation. The engine itself is stateless. Use `stateStream` for subsequent updates.
 4. Start content subscriptions and fetches. If the completed read found no applicable rules, the default engine can return `Allow` immediately.
 
 Relay sync runs asynchronously. Until it completes, a new mute or block known only to a relay can be missing. The gate continues to enforce the local snapshot during that time. The repository emits updated snapshots as sync proceeds, triggering cache invalidation as described below.
@@ -362,7 +362,7 @@ Four phases, each independently shippable. Feature-flagged under `content_policy
 
 - Inject the engine into the Nostr event parser and model `fromJson` parsers under the `content_policy_v2` flag.
 - When the flag is on, parse-gate applies. When off, parsers behave unchanged.
-- `ContentBlocklistRepository` exposes `currentState` / `stream`.
+- `ContentBlocklistRepository` exposes `currentState` / `stateStream`.
 - Bootstrap sequence hydrates policy state synchronously before any subscription or fetch opens.
 - Integration tests: publish events from a muted pubkey through a fake NostrClient; assert they never reach any BLoC/Provider state.
 

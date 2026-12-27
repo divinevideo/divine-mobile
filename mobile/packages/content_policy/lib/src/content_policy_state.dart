@@ -1,6 +1,6 @@
 /// Immutable snapshot of all state the policy engine needs to evaluate.
 ///
-/// Rebuilt by ContentBlocklistService whenever the underlying source
+/// Rebuilt by ContentBlocklistRepository whenever the underlying source
 /// data changes. The engine never mutates it; it is replaced wholesale.
 class ContentPolicyState {
   /// Creates a [ContentPolicyState] from the four source sets plus the
