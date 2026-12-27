@@ -109,7 +109,7 @@ class SocialSignInFailureListener extends StatelessWidget {
 /// One full-width button per provider this device offers, followed by the
 /// same gap the welcome screen leaves between its buttons. Renders nothing
 /// when no provider is offered.
-class SocialSignInButtons extends StatelessWidget {
+class SocialSignInButtons extends ConsumerWidget {
   const SocialSignInButtons({
     this.enabled = true,
     this.showTerms = false,
@@ -124,11 +124,15 @@ class SocialSignInButtons extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hosted = context.read<SocialSignInCubit>().offersHostedSignIn;
+    final hasTikTok =
+        hosted && (ref.watch(hostedTikTokAvailableProvider).value ?? false);
+    final showHosted = hosted && (kIsWeb || hasTikTok);
     return BlocBuilder<SocialSignInCubit, SocialSignInState>(
       builder: (context, state) {
         final cubit = context.read<SocialSignInCubit>();
-        if (!cubit.offersHostedSignIn && state.availableProviders.isEmpty) {
+        if (!showHosted && state.availableProviders.isEmpty) {
           return const SizedBox.shrink();
         }
         return Padding(
@@ -137,22 +141,24 @@ class SocialSignInButtons extends StatelessWidget {
             spacing: 12,
             children: [
               if (showTerms) const AuthTermsNotice(),
-              if (cubit.offersHostedSignIn)
-                DivineButton(
-                  expanded: true,
-                  type: .outline,
-                  label: context.l10n.authContinueWithGoogleOrApple,
-                  semanticIdentifier: SemanticIds.authHostedSignInButton,
-                  isLoading: state.isBusy,
-                  onPressed: enabled && !state.isBusy
-                      ? cubit.signInHosted
-                      : null,
-                ),
               for (final provider in state.availableProviders)
                 _ProviderButton(
                   provider: provider,
                   isLoading: state.isBusy && state.activeProvider == provider,
                   enabled: enabled && !state.isBusy,
+                ),
+              if (showHosted)
+                DivineButton(
+                  expanded: true,
+                  type: .outline,
+                  label: hasTikTok
+                      ? context.l10n.authHostedOptions
+                      : context.l10n.authContinueWithGoogleOrApple,
+                  semanticIdentifier: SemanticIds.authHostedSignInButton,
+                  isLoading: state.isBusy,
+                  onPressed: enabled && !state.isBusy
+                      ? cubit.signInHosted
+                      : null,
                 ),
             ],
           ),

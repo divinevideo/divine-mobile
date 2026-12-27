@@ -7004,6 +7004,12 @@ abstract class AppLocalizations {
   /// **'Continue with Apple'**
   String get authContinueWithApple;
 
+  /// Opens the Divine sign-in page in a browser to choose a linked TikTok account or another provider.
+  ///
+  /// In en, this message translates to:
+  /// **'TikTok and other sign-in options'**
+  String get authHostedOptions;
+
   /// Web button opening the hosted sign-in page where the person chooses a provider.
   ///
   /// In en, this message translates to:

@@ -4263,6 +4263,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get authContinueWithApple => 'Magpatuloy gamit ang Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple =>
       'Magpatuloy gamit ang Google o Apple';
 

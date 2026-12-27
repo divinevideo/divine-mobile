@@ -4205,6 +4205,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authContinueWithApple => 'Tiếp tục với Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Tiếp tục với Google hoặc Apple';
 
   @override

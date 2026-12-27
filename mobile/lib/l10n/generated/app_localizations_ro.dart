@@ -4369,6 +4369,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get authContinueWithApple => 'Continuă cu Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Continuă cu Google sau Apple';
 
   @override

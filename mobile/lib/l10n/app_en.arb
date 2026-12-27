@@ -3376,6 +3376,10 @@
   "@authContinueWithApple": {
     "description": "Sign in with Apple button label. Keep Apple's own wording for the locale where one exists."
   },
+  "authHostedOptions": "TikTok and other sign-in options",
+  "@authHostedOptions": {
+    "description": "Opens the Divine sign-in page in a browser to choose a linked TikTok account or another provider."
+  },
   "authContinueWithGoogleOrApple": "Continue with Google or Apple",
   "@authContinueWithGoogleOrApple": {
     "description": "Web button opening the hosted sign-in page where the person chooses a provider."
