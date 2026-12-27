@@ -2371,6 +2371,7 @@ class BadgeRepository {
 
     final latestByPubkey = await _completeProfileBadgesByPubkeyChunked(
       candidatePubkeys,
+      requireAllReadableRelays: true,
     );
 
     return Set.unmodifiable({
@@ -2825,7 +2826,7 @@ class BadgeRepository {
         a: [coordinate.value],
       ),
     );
-    if (!result.isComplete) {
+    if (!result.isComplete || result.missedReadableRelay) {
       throw const BadgeReadIncompleteException(
         'Badge awards could not be fully loaded',
       );
@@ -2953,9 +2954,14 @@ class BadgeRepository {
   _completeProfileBadgesByPubkeyChunked(
     Iterable<String> pubkeys, {
     List<String>? tempRelays,
+    bool requireAllReadableRelays = false,
     void Function()? ensureCurrent,
     Duration Function()? remainingBudget,
   }) async {
+    bool isComplete(PagedQueryResult result) =>
+        result.isComplete &&
+        (!requireAllReadableRelays || !result.missedReadableRelay);
+
     final unique = pubkeys.toSet().toList(growable: false);
     final profiles = <String, Nip58ProfileBadges?>{};
     for (
@@ -2974,7 +2980,7 @@ class BadgeRepository {
         timeout: remainingBudget?.call() ?? const Duration(minutes: 2),
       );
       ensureCurrent?.call();
-      if (!current.isComplete) {
+      if (!isComplete(current)) {
         throw const BadgeReadIncompleteException(
           'Badge holder profiles could not be fully loaded',
         );
@@ -2989,7 +2995,7 @@ class BadgeRepository {
         timeout: remainingBudget?.call() ?? const Duration(minutes: 2),
       );
       ensureCurrent?.call();
-      if (!legacy.isComplete) {
+      if (!isComplete(legacy)) {
         throw const BadgeReadIncompleteException(
           'Badge holder profiles could not be fully loaded',
         );

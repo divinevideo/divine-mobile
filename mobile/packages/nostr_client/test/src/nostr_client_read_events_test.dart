@@ -1351,6 +1351,23 @@ void main() {
       },
     );
 
+    test('preserves a missed readable relay on a settled walk', () async {
+      final nostr = _StubPagerNostr(
+        const PagedQueryResult(
+          events: [],
+          isComplete: true,
+          pages: 1,
+          missedReadableRelay: true,
+        ),
+      );
+      final client = _clientOver(nostr, connectedRelays: []);
+
+      final result = await client.readAllEvents(_textNotes());
+
+      expect(result.isComplete, isTrue);
+      expect(result.missedReadableRelay, isTrue);
+    });
+
     test('drops a public relay outside the environment', () async {
       final nostr = _StubPagerNostr(
         const PagedQueryResult(events: [], isComplete: true, pages: 1),

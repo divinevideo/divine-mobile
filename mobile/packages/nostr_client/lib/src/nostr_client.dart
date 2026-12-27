@@ -2190,7 +2190,9 @@ class NostrClient {
   /// extend nor confirm that. Every page requires full relay settlement, so
   /// [PagedQueryResult.isComplete] means the relays that took part said they
   /// had nothing older left — see `Nostr.readAllEvents` for the four cases
-  /// that can still lose events while reporting complete.
+  /// that can still lose events while reporting complete. Check
+  /// [PagedQueryResult.missedReadableRelay] when every readable relay must
+  /// participate.
   ///
   /// [timeout] bounds the whole walk, including the waits before page 1, and
   /// defaults to two minutes because the walk holds a query-pool slot for all
@@ -2300,6 +2302,7 @@ class NostrClient {
         events: _eventsMatchingAnyFilter(walked.events, [filter]),
         isComplete: walked.isComplete,
         pages: walked.pages,
+        missedReadableRelay: walked.missedReadableRelay,
         stoppedBy: walked.stoppedBy,
       );
     } finally {

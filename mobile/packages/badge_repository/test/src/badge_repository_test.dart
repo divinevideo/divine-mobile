@@ -8338,6 +8338,39 @@ void main() {
         },
       );
 
+      for (final kind in [EventKind.profileBadges, EventKind.badgeSet]) {
+        test(
+          'rejects a missed relay during profile verification of kind $kind',
+          () async {
+            final claim = _profileBadgesEvent(
+              id: _eventId(806),
+              pubkey: _pubkey(3),
+              tags: [
+                ['a', coordinate.value],
+                ['e', _eventId(70)],
+              ],
+            );
+            _stubQueries(nostrClient, {
+              'profileClaims:${coordinate.value}': [claim],
+            });
+            _stubPagedReads(nostrClient, (invocation) async {
+              final filter = invocation.positionalArguments.single as Filter;
+              return PagedQueryResult(
+                events: [if (filter.checkEvent(claim)) claim],
+                isComplete: true,
+                pages: 1,
+                missedReadableRelay: filter.kinds!.single == kind,
+              );
+            });
+
+            await expectLater(
+              repository.loadClaimantPubkeys(coordinate),
+              throwsA(isA<BadgeReadIncompleteException>()),
+            );
+          },
+        );
+      }
+
       test(
         'throws BadgeReadIncompleteException when a later candidate chunk '
         'cannot be completely verified',
@@ -9123,6 +9156,30 @@ void main() {
           throwsA(isA<BadgePublishException>()),
         );
       });
+
+      test(
+        'does not report success when a relay missed the award walk',
+        () async {
+          _stubPagedReads(
+            nostrClient,
+            (_) async => const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+              missedReadableRelay: true,
+            ),
+          );
+
+          await expectLater(
+            repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
 
       test(
         'throws BadgeReadIncompleteException without reporting success when '
