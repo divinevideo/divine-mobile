@@ -15456,6 +15456,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'حظر من يقبل الشارة لاحقًا';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'يتحقق هذا الجهاز عند عودتك ممن قبل الشارة مؤخرًا. تتم مزامنة الحظر بين الأجهزة. عند إيقاف الخيار في الأمان، يبقى الحظر الحالي.';
+
+  @override
+  String get badgeAutoBlockEnabled => 'الحظر التلقائي مفعّل لهذه الشارة.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'تم حظر من يضعون الشارة';
 
   @override

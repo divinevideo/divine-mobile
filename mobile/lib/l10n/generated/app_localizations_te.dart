@@ -15758,6 +15758,18 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle =>
+      'ఇకపై బ్యాడ్జ్‌ను స్వీకరించేవారిని బ్లాక్ చేయండి';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'మీరు తిరిగి వచ్చినప్పుడు ఈ పరికరం కొత్తగా బ్యాడ్జ్‌ను స్వీకరించిన వారిని తనిఖీ చేస్తుంది. బ్లాక్‌లు పరికరాల మధ్య సమకాలీకరించబడతాయి. భద్రతలో దీన్ని ఆపినా ప్రస్తుత బ్లాక్‌లు కొనసాగుతాయి.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'ఈ బ్యాడ్జ్‌కు ఆటోమేటిక్ బ్లాకింగ్ ఆన్ అయింది.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'బ్యాడ్జ్ హక్కుదారులు బ్లాక్ చేయబడ్డారు';
 

@@ -15599,6 +15599,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Künftige Inhaber blockieren';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Dieses Gerät prüft bei deiner Rückkehr, wer das Abzeichen neu angenommen hat. Blockierungen werden synchronisiert. Beim Ausschalten unter Sicherheit bleiben bestehende Blockierungen erhalten.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisches Blockieren ist für dieses Abzeichen aktiv.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Badge-Träger blockiert';
 
   @override

@@ -15578,6 +15578,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Bloquear quem aceitar o selo no futuro';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Este dispositivo verifica novas aceitações quando você volta. Os bloqueios são sincronizados entre dispositivos. Desativar esta opção em Segurança mantém os bloqueios atuais.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'O bloqueio automático está ativo para este selo.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Contas com o selo bloqueadas';
 
   @override

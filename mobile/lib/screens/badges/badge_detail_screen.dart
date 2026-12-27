@@ -63,14 +63,16 @@ class BadgeDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final claimantRules = ref.watch(badgeClaimantRulesProvider);
     final repository = ref.watch(badgeRepositoryProvider);
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );
     return BlocProvider(
-      key: ValueKey((repository, coordinate)),
+      key: ValueKey((repository, coordinate, claimantRules)),
       create: (_) {
         final cubit = BadgeDetailCubit(
+          claimantRules: claimantRules,
           repository: repository,
           contentBlocklistRepository: contentBlocklistRepository,
           coordinate: coordinate,
@@ -1037,6 +1039,7 @@ class _BlockClaimantsConfirmationScreen extends StatefulWidget {
 class _BlockClaimantsConfirmationScreenState
     extends State<_BlockClaimantsConfirmationScreen> {
   late Future<Set<String>> _claimantsFuture;
+  bool _includeFuture = false;
 
   @override
   void initState() {
@@ -1052,7 +1055,9 @@ class _BlockClaimantsConfirmationScreenState
           previous.actionStatus != current.actionStatus,
       listener: (context, state) {
         if (state.actionStatus == BadgeDetailActionStatus.completed) {
-          final message = l10n.badgeDetailBlockClaimantsSuccess;
+          final message = _includeFuture
+              ? l10n.badgeAutoBlockEnabled
+              : l10n.badgeDetailBlockClaimantsSuccess;
           runDetached(
             SemanticsService.sendAnnouncement(
               View.of(context),
@@ -1109,6 +1114,9 @@ class _BlockClaimantsConfirmationScreenState
             }
 
             final claimants = snapshot.data ?? const <String>{};
+            final cubit = context.read<BadgeDetailCubit>();
+            final busy = context.select((BadgeDetailCubit b) => b.state.isBusy);
+            final cancelOnly = claimants.isEmpty && !_includeFuture;
             return SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -1119,34 +1127,51 @@ class _BlockClaimantsConfirmationScreenState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 16,
-                            children: [
-                              Text(
-                                claimants.isEmpty
-                                    ? l10n.badgeDetailBlockClaimantsEmptyTitle
-                                    : l10n.badgeDetailBlockClaimantsHeading(
-                                        claimants.length,
-                                      ),
-                                textAlign: TextAlign.center,
-                                style: VineTheme.titleLargeFont(
-                                  color: context.vineColors.onSurface,
-                                ),
+                          child: Center(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 16,
+                                children: [
+                                  Text(
+                                    claimants.isEmpty
+                                        ? l10n.badgeDetailBlockClaimantsEmptyTitle
+                                        : l10n.badgeDetailBlockClaimantsHeading(
+                                            claimants.length,
+                                          ),
+                                    textAlign: TextAlign.center,
+                                    style: VineTheme.titleLargeFont(
+                                      color: context.vineColors.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    claimants.isEmpty
+                                        ? l10n.badgeDetailBlockClaimantsEmptyBody
+                                        : l10n.badgeDetailBlockClaimantsBody(
+                                            claimants.length,
+                                          ),
+                                    textAlign: TextAlign.center,
+                                    style: VineTheme.bodyMediumFont(
+                                      color:
+                                          context.vineColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  if (cubit.canEnableRule)
+                                    DivineSwitchTile(
+                                      title: l10n.badgeAutoBlockTitle,
+                                      subtitle: l10n.badgeAutoBlockHelp,
+                                      value:
+                                          cubit.ruleEnabled || _includeFuture,
+                                      onChanged: cubit.ruleEnabled || busy
+                                          ? null
+                                          : (value) => setState(
+                                              () => _includeFuture = value,
+                                            ),
+                                    ),
+                                ],
                               ),
-                              Text(
-                                claimants.isEmpty
-                                    ? l10n.badgeDetailBlockClaimantsEmptyBody
-                                    : l10n.badgeDetailBlockClaimantsBody(
-                                        claimants.length,
-                                      ),
-                                textAlign: TextAlign.center,
-                                style: VineTheme.bodyMediumFont(
-                                  color: context.vineColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                         BlocBuilder<BadgeDetailCubit, BadgeDetailState>(
@@ -1156,15 +1181,17 @@ class _BlockClaimantsConfirmationScreenState
                               spacing: 12,
                               children: [
                                 DivineButton(
-                                  label: claimants.isEmpty
+                                  label: cancelOnly
                                       ? l10n.commonCancel
+                                      : claimants.isEmpty
+                                      ? l10n.badgeAutoBlockTitle
                                       : l10n.badgeDetailBlockClaimantsConfirm(
                                           claimants.length,
                                         ),
-                                  type: claimants.isEmpty
+                                  type: cancelOnly
                                       ? DivineButtonType.secondary
                                       : DivineButtonType.error,
-                                  leadingIcon: claimants.isEmpty
+                                  leadingIcon: cancelOnly
                                       ? null
                                       : DivineIconName.prohibit,
                                   isLoading:
@@ -1172,13 +1199,16 @@ class _BlockClaimantsConfirmationScreenState
                                       BadgeDetailActionStatus.blockingClaimants,
                                   onPressed: state.isBusy
                                       ? null
-                                      : claimants.isEmpty
+                                      : cancelOnly
                                       ? () => context.safePop()
                                       : () => context
                                             .read<BadgeDetailCubit>()
-                                            .blockClaimants(claimants),
+                                            .blockClaimants(
+                                              claimants,
+                                              includeFuture: _includeFuture,
+                                            ),
                                 ),
-                                if (claimants.isNotEmpty)
+                                if (!cancelOnly)
                                   DivineButton(
                                     label: l10n.commonCancel,
                                     type: DivineButtonType.secondary,

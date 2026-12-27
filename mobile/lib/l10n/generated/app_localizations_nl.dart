@@ -15498,6 +15498,17 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Nieuwe houders blokkeren';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Dit apparaat controleert bij terugkomst wie de badge heeft geaccepteerd. Blokkades worden gesynchroniseerd tussen apparaten. Als je dit uitschakelt bij Veiligheid, blijven bestaande blokkades staan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisch blokkeren staat aan voor deze badge.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'Accounts met de badge geblokkeerd';
 

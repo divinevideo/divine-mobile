@@ -15371,6 +15371,17 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Chặn người nhận huy hiệu sau này';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Thiết bị này kiểm tra người mới nhận huy hiệu khi bạn quay lại. Danh sách chặn được đồng bộ giữa các thiết bị. Tắt tùy chọn này trong mục An toàn sẽ giữ nguyên các lượt chặn hiện có.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Đã bật tính năng tự động chặn cho huy hiệu này.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'Đã chặn những người gắn huy hiệu';
 

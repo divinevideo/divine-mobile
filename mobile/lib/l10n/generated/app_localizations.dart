@@ -26212,6 +26212,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Block 1 account} other{Block {count} accounts}}'**
   String badgeDetailBlockClaimantsConfirm(int count);
 
+  /// Opt-in switch and Safety heading for blocking future claimants of a badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Block future claimants'**
+  String get badgeAutoBlockTitle;
+
+  /// Explain that rules are local and removal keeps individual blocks.
+  ///
+  /// In en, this message translates to:
+  /// **'This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.'**
+  String get badgeAutoBlockHelp;
+
+  /// Confirmation after opting into a badge blocking rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic blocking is on for this badge.'**
+  String get badgeAutoBlockEnabled;
+
   /// No description provided for @badgeDetailBlockClaimantsSuccess.
   ///
   /// In en, this message translates to:

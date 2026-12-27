@@ -15552,6 +15552,17 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Блокирай бъдещите притежатели';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'При завръщане устройството проверява кой е приел значката наскоро. Блокиранията се синхронизират между устройствата. Изключването в Безопасност запазва текущите блокирания.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Автоматичното блокиране е включено за тази значка.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'Заявилите значката са блокирани';
 

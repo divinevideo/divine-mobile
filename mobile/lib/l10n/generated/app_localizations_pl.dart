@@ -15715,6 +15715,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Blokuj przyszłych posiadaczy';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'To urządzenie sprawdza po Twoim powrocie, kto przyjął odznakę. Blokady są synchronizowane między urządzeniami. Wyłączenie tej opcji w sekcji Bezpieczeństwo zachowuje istniejące blokady.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatyczne blokowanie jest włączone dla tej odznaki.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'Zablokowano osoby z tą odznaką';
 

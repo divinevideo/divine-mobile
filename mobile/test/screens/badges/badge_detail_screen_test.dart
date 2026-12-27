@@ -23,6 +23,7 @@ import 'package:openvine/config/badge_issuers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/widgets/badge_recipient_row.dart';
@@ -646,6 +647,47 @@ void main() {
       expect(find.text(l10n.badgesActionRemove), findsOneWidget);
       expect(find.text(l10n.badgesActionAccept), findsNothing);
     });
+
+    testWidgets(
+      'future blocking requires opt-in and confirmation even with no current claimants',
+      (tester) async {
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(definition: _definition(), isOwner: false),
+        );
+        when(() => repository.loadClaimantPubkeys(any()))
+            .thenAnswer((_) async => <String>{});
+        final rules = BadgeClaimantRules(
+          owner: _pubkey(5),
+          preferences: createMockSharedPreferences(),
+          blocks: contentBlocklistRepository,
+          isCurrent: () => true,
+          loadClaimants: repository.loadClaimantPubkeys,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            overrides: [
+              badgeClaimantRulesProvider.overrideWithValue(rules),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.badgeDetailBlockClaimantsAction));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.badgeAutoBlockHelp), findsOneWidget);
+        expect(rules.enabled, isEmpty);
+        await tester.tap(find.text(l10n.badgeAutoBlockTitle));
+        await tester.pumpAndSettle();
+        expect(rules.enabled, isEmpty);
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.badgeAutoBlockTitle),
+        );
+        await tester.pumpAndSettle();
+        expect(rules.enabled, {_coordinate});
+        expect(find.text(l10n.badgeAutoBlockEnabled), findsOneWidget);
+        verifyNever(() => contentBlocklistRepository.blockUsers(any()));
+        await rules.close();
+      },
+    );
 
     testWidgets('blocks badge claimants only after confirmation', (
       tester,

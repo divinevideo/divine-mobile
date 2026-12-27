@@ -15085,6 +15085,16 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'ወደፊት ባጁን የሚቀበሉትን አግድ';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'ሲመለሱ ይህ መሣሪያ ባጁን አዲስ የተቀበሉትን ይፈትሻል። እገዳዎች በመሣሪያዎች መካከል ይመሳሰላሉ። በደህንነት ውስጥ ቢያጠፉትም ነባር እገዳዎች ይቆያሉ።';
+
+  @override
+  String get badgeAutoBlockEnabled => 'ለዚህ ባጅ ራስሰር እገዳ በርቷል።';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'የባጅ ጠያቂዎች ታግደዋል';
 
   @override

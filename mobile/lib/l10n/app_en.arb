@@ -13532,6 +13532,18 @@
       }
     }
   },
+  "badgeAutoBlockTitle": "Block future claimants",
+  "@badgeAutoBlockTitle": {
+    "description": "Opt-in switch and Safety heading for blocking future claimants of a badge."
+  },
+  "badgeAutoBlockHelp": "This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.",
+  "@badgeAutoBlockHelp": {
+    "description": "Explain that rules are local and removal keeps individual blocks."
+  },
+  "badgeAutoBlockEnabled": "Automatic blocking is on for this badge.",
+  "@badgeAutoBlockEnabled": {
+    "description": "Confirmation after opting into a badge blocking rule."
+  },
   "badgeDetailBlockClaimantsSuccess": "Badge claimants blocked",
   "badgeDetailBlockClaimantsFailure": "Could not block badge claimants",
   "badgeDetailLoadError": "Could not load this badge",

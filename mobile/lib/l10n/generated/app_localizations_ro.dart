@@ -15719,6 +15719,17 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Blochează viitorii deținători';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Acest dispozitiv verifică cine a acceptat insigna când revii. Blocările se sincronizează între dispozitive. Dacă dezactivezi opțiunea în Siguranță, blocările existente rămân active.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Blocarea automată este activă pentru această insignă.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'Am blocat cine poartă insigna';
 

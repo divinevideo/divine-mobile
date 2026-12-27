@@ -15618,6 +15618,17 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Blocca chi accetterà il badge';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Questo dispositivo verifica le nuove accettazioni al tuo ritorno. I blocchi si sincronizzano tra i dispositivi. Se disattivi questa opzione in Sicurezza, i blocchi esistenti restano attivi.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Blocco automatico attivo per questo badge.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'Account con il badge bloccati';
 
