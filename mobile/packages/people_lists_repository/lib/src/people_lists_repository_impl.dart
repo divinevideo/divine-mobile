@@ -1,6 +1,8 @@
 // ABOUTME: NostrClient-backed implementation of PeopleListsRepository.
 // ABOUTME: Orders replacements and caches only after relay acceptance.
 
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
@@ -91,25 +93,50 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   final FollowedPeopleListsStore _followedListsStore;
   final FollowedPeopleListsWriteCoordinator _followedListsWriteCoordinator;
   final BlockedPeopleListOwnerFilter? _blockFilter;
+  final Map<String, Future<void>> _ownerOperations = {};
 
   Future<T> _serializeOwner<T>(
     String ownerPubkey,
-    Future<T> Function() operation,
-  ) => _followedListsWriteCoordinator.runOwned(
+    Future<T> Function(int generation) operation,
+  ) async {
+    final generation = _followedListsWriteCoordinator.ownedGeneration(
+      ownerPubkey,
+    );
+    final previous = _ownerOperations[ownerPubkey];
+    final completed = Completer<void>();
+    final tail = completed.future;
+    _ownerOperations[ownerPubkey] = tail;
+    try {
+      if (previous != null) await previous;
+      return await operation(generation);
+    } finally {
+      completed.complete();
+      if (identical(_ownerOperations[ownerPubkey], tail)) {
+        final _ = _ownerOperations.remove(ownerPubkey);
+      }
+    }
+  }
+
+  Future<bool> _writeOwnedCacheIfCurrent({
+    required String ownerPubkey,
+    required int generation,
+    required Future<void> Function() operation,
+  }) => _followedListsWriteCoordinator.writeOwnedIfCurrent(
     ownerPubkey: ownerPubkey,
+    generation: generation,
     operation: operation,
   );
 
   Future<PeopleListPublishResult> _serializeMutation(
     String ownerPubkey,
-    Future<PeopleListPublishResult> Function() operation, {
+    Future<PeopleListPublishResult> Function(int generation) operation, {
     String? listId,
-  }) => _serializeOwner(ownerPubkey, () async {
+  }) => _serializeOwner(ownerPubkey, (generation) async {
     if (listId != null && _isProtectedListId(listId)) {
       return _refuse(listId, 'the list is managed by an application');
     }
     try {
-      return await operation();
+      return await operation(generation);
     } on Object catch (error, stackTrace) {
       Log.error(
         'People-list change for ${pubkeyForLogs(ownerPubkey)} threw',
@@ -220,8 +247,8 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
 
   @override
   Future<void> syncOwner({required String ownerPubkey}) =>
-      _serializeOwner(ownerPubkey, () async {
-        if (!await _reconcileOwner(ownerPubkey)) {
+      _serializeOwner(ownerPubkey, (generation) async {
+        if (!await _reconcileOwner(ownerPubkey, generation: generation)) {
           throw const PublicPeopleListReadUnavailableException();
         }
       });
@@ -245,7 +272,10 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   /// bloc rolls its optimistic update back on that, and unlike a block or a
   /// follow there is no local-only meaning to preserve here: the list *is*
   /// the published artifact.
-  Future<bool> _reconcileOwner(String ownerPubkey) async {
+  Future<bool> _reconcileOwner(
+    String ownerPubkey, {
+    required int generation,
+  }) async {
     final filter = Filter(
       kinds: const [Nip51PeopleListCodec.kind],
       authors: [ownerPubkey],
@@ -277,22 +307,30 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     for (final candidate in newestByListId.values) {
       final event = candidate.event;
       final list = candidate.list;
-      // Read the record rather than the list: whether the cached row carries a
-      // publish source decides whether a relay revision may replace it.
-      final current = await _cache.readRecord(
+      final wrote = await _writeOwnedCacheIfCurrent(
         ownerPubkey: ownerPubkey,
-        listId: list.id,
+        generation: generation,
+        operation: () async {
+          // Read the record rather than the list: whether the cached row
+          // carries a publish source decides whether a relay revision may
+          // replace it.
+          final current = await _cache.readRecord(
+            ownerPubkey: ownerPubkey,
+            listId: list.id,
+          );
+          if (current != null && !_shouldReplaceCached(current, list)) {
+            return;
+          }
+          await _cache.putList(
+            ownerPubkey: ownerPubkey,
+            list: list,
+            receivedAt: receivedAt,
+            sourceTags: event.tags,
+            sourceContent: event.content,
+          );
+        },
       );
-      if (current != null && !_shouldReplaceCached(current, list)) {
-        continue;
-      }
-      await _cache.putList(
-        ownerPubkey: ownerPubkey,
-        list: list,
-        receivedAt: receivedAt,
-        sourceTags: event.tags,
-        sourceContent: event.content,
-      );
+      if (!wrote) break;
     }
     return conclusive;
   }
@@ -304,7 +342,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     String? description,
     String? imageUrl,
     Iterable<String> initialPubkeys = const [],
-  }) => _serializeMutation(ownerPubkey, () async {
+  }) => _serializeMutation(ownerPubkey, (generation) async {
     final now = DateTime.now().toUtc();
     final list = UserList(
       id: _generateListId(now),
@@ -315,7 +353,11 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       createdAt: now,
       updatedAt: now,
     );
-    return _publishListReplacement(ownerPubkey: ownerPubkey, list: list);
+    return _publishListReplacement(
+      ownerPubkey: ownerPubkey,
+      list: list,
+      generation: generation,
+    );
   });
 
   @override
@@ -324,11 +366,11 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String listId,
     required String name,
     required String description,
-  }) => _serializeMutation(ownerPubkey, () async {
+  }) => _serializeMutation(ownerPubkey, (generation) async {
     final title = name.trim();
     final summary = description.trim();
     if (title.isEmpty) return _refuse(listId, 'the title is empty');
-    if (!await _reconcileOwner(ownerPubkey)) {
+    if (!await _reconcileOwner(ownerPubkey, generation: generation)) {
       return _refuse(listId, 'the owner read was inconclusive');
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
@@ -363,6 +405,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       previous: existing,
       sourceTags: tags,
       sourceContent: record.sourceContent,
+      generation: generation,
     );
   }, listId: listId);
 
@@ -372,11 +415,11 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String listId,
     required String name,
     String? description,
-  }) => _serializeMutation(ownerPubkey, () async {
+  }) => _serializeMutation(ownerPubkey, (generation) async {
     final title = name.trim();
     final summary = description?.trim() ?? '';
     if (title.isEmpty) return _refuse(listId, 'the title is empty');
-    if (!await _reconcileOwner(ownerPubkey)) {
+    if (!await _reconcileOwner(ownerPubkey, generation: generation)) {
       return _refuse(listId, 'the owner read was inconclusive');
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
@@ -415,6 +458,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       previous: existing,
       sourceTags: payload.tags,
       sourceContent: payload.content,
+      generation: generation,
     );
   }, listId: listId);
 
@@ -425,7 +469,12 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String pubkey,
   }) => _serializeMutation(
     ownerPubkey,
-    () => _addPubkey(ownerPubkey: ownerPubkey, listId: listId, pubkey: pubkey),
+    (generation) => _addPubkey(
+      ownerPubkey: ownerPubkey,
+      listId: listId,
+      pubkey: pubkey,
+      generation: generation,
+    ),
     listId: listId,
   );
 
@@ -433,9 +482,10 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String ownerPubkey,
     required String listId,
     required String pubkey,
+    required int generation,
   }) async {
     // A replacement built on a stale cache drops members only the relay has.
-    if (!await _reconcileOwner(ownerPubkey)) {
+    if (!await _reconcileOwner(ownerPubkey, generation: generation)) {
       return _refuse(listId, 'the owner read was inconclusive');
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
@@ -467,6 +517,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       previous: existing,
       sourceTags: record.sourceTags,
       sourceContent: record.sourceContent,
+      generation: generation,
     );
   }
 
@@ -477,8 +528,12 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String pubkey,
   }) => _serializeMutation(
     ownerPubkey,
-    () =>
-        _removePubkey(ownerPubkey: ownerPubkey, listId: listId, pubkey: pubkey),
+    (generation) => _removePubkey(
+      ownerPubkey: ownerPubkey,
+      listId: listId,
+      pubkey: pubkey,
+      generation: generation,
+    ),
     listId: listId,
   );
 
@@ -486,9 +541,10 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String ownerPubkey,
     required String listId,
     required String pubkey,
+    required int generation,
   }) async {
     // A replacement built on a stale cache drops members only the relay has.
-    if (!await _reconcileOwner(ownerPubkey)) {
+    if (!await _reconcileOwner(ownerPubkey, generation: generation)) {
       return _refuse(listId, 'the owner read was inconclusive');
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
@@ -520,6 +576,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       previous: existing,
       sourceTags: record.sourceTags,
       sourceContent: record.sourceContent,
+      generation: generation,
     );
   }
 
@@ -529,18 +586,23 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     required String listId,
   }) => _serializeMutation(
     ownerPubkey,
-    () => _deleteList(ownerPubkey: ownerPubkey, listId: listId),
+    (generation) => _deleteList(
+      ownerPubkey: ownerPubkey,
+      listId: listId,
+      generation: generation,
+    ),
     listId: listId,
   );
 
   Future<PeopleListPublishResult> _deleteList({
     required String ownerPubkey,
     required String listId,
+    required int generation,
   }) async {
     // Deletion does not replace membership. Use any revisions received before
     // the deadline, but do not require every relay to answer before publishing.
     try {
-      await _reconcileOwner(ownerPubkey);
+      await _reconcileOwner(ownerPubkey, generation: generation);
     } on Object catch (error, stackTrace) {
       Log.warning(
         'Could not refresh people list $listId before deletion; '
@@ -571,12 +633,16 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       if (!outcome.acceptedByAny) {
         return const PeopleListPublishResult.failed();
       }
-      await _cache.markDeleted(
+      await _writeOwnedCacheIfCurrent(
         ownerPubkey: ownerPubkey,
-        listId: listId,
-        deletedAt: DateTime.fromMillisecondsSinceEpoch(
-          event.createdAt * 1000,
-          isUtc: true,
+        generation: generation,
+        operation: () => _cache.markDeleted(
+          ownerPubkey: ownerPubkey,
+          listId: listId,
+          deletedAt: DateTime.fromMillisecondsSinceEpoch(
+            event.createdAt * 1000,
+            isUtc: true,
+          ),
         ),
       );
       return PeopleListPublishResult.submitted(eventId: event.id);
@@ -1249,6 +1315,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   Future<PeopleListPublishResult> _publishListReplacement({
     required String ownerPubkey,
     required UserList list,
+    required int generation,
     UserList? previous,
     List<List<String>>? sourceTags,
     String? sourceContent,
@@ -1278,12 +1345,16 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       // client rebinds event.tags while applying the NIP-89 client tag, so the
       // payload never sees it. Storing the payload would pair sourceTags with
       // a nostrEventId those tags cannot hash to.
-      await _cache.putList(
+      await _writeOwnedCacheIfCurrent(
         ownerPubkey: ownerPubkey,
-        list: persisted,
-        receivedAt: DateTime.now().toUtc(),
-        sourceTags: event.tags,
-        sourceContent: event.content,
+        generation: generation,
+        operation: () => _cache.putList(
+          ownerPubkey: ownerPubkey,
+          list: persisted,
+          receivedAt: DateTime.now().toUtc(),
+          sourceTags: event.tags,
+          sourceContent: event.content,
+        ),
       );
       return PeopleListPublishResult.submitted(eventId: event.id);
     } on Object catch (error, stackTrace) {

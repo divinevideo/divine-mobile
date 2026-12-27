@@ -47,11 +47,12 @@ LocalPeopleListsCache _cleanupCache() => LocalPeopleListsCache(
   openBox: () => HiveBoxOpener.open<dynamic>(HiveBoxNames.peopleLists),
 );
 
-/// Removes the departing account's own lists without touching other viewers.
+/// Removes the departing account's own lists without touching other viewers
+/// or waiting for in-flight relay reads or external signing.
 Future<void> clearOwnedPeopleLists(
   FollowedPeopleListsWriteCoordinator writes,
   String owner,
-) => writes.runOwned(
+) => writes.clearOwned(
   ownerPubkey: owner,
   operation: () => _cleanupCache().clearOwner(ownerPubkey: owner),
 );
