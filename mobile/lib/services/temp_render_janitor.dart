@@ -40,6 +40,12 @@ abstract final class TempRenderPatterns {
     extension: '.mp4',
   );
 
+  /// A series' episodes joined into one video for a gallery save.
+  static const seriesVideo = TempRenderPattern(
+    prefix: 'series_video_',
+    extension: '.mp4',
+  );
+
   /// Multi-clip upload merge render.
   static const mergedVideo = TempRenderPattern(
     prefix: 'merged_',
@@ -100,6 +106,7 @@ abstract final class TempRenderPatterns {
   /// fraction of what it could reclaim.
   static const List<TempRenderPattern> all = [
     watermarkedVideo,
+    seriesVideo,
     mergedVideo,
     mergedAudio,
     trimmedVideo,

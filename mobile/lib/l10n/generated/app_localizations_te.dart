@@ -6405,6 +6405,37 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'ఇతరులు ఈ సిరీస్‌ను చూడనివ్వండి';
 
   @override
+  String get seriesSaveVideoAction => 'ఒకే వీడియోగా సేవ్ చేయండి';
+
+  @override
+  String get seriesSaveVideoBody => 'మీ ఎపిసోడ్‌లన్నీ వరుసగా, ఒకే వీడియోలో.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'ప్రస్తుతం $totalలో $available ఎపిసోడ్‌లు మాత్రమే అందుబాటులో ఉన్నాయి. మిగతావి వీడియోలో ఉండవు.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ఎపిసోడ్‌లు డౌన్‌లోడ్ అవుతున్నాయి: $totalలో $done';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'మీ ఎపిసోడ్‌లను కలుపుతున్నాం';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'అన్ని ఎపిసోడ్‌లను డౌన్‌లోడ్ చేయలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'మీ సిరీస్‌ను ఒకే వీడియోగా సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
 
   @override

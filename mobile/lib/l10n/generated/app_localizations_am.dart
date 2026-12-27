@@ -6072,6 +6072,36 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
 
   @override
+  String get seriesSaveVideoAction => 'እንደ አንድ ቪዲዮ አስቀምጥ';
+
+  @override
+  String get seriesSaveVideoBody => 'ሁሉም ክፍሎችዎ በተከታታይ፣ በአንድ ቪዲዮ ውስጥ።';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'አሁን የሚገኙ ክፍሎች፦ $available ከ$total። ሌሎቹ በቪዲዮው ውስጥ አይካተቱም።';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ክፍሎችን በማውረድ ላይ፦ $done ከ$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'ክፍሎችዎን በማገናኘት ላይ';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'እስኪጨርስ ድረስ Divineን ክፍት ያድርጉት።';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'ሁሉንም ክፍሎች ማውረድ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
 
   @override

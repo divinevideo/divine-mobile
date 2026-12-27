@@ -5891,6 +5891,35 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesMakePublicSubtitle => '다른 사람도 이 시리즈를 볼 수 있어요';
 
   @override
+  String get seriesSaveVideoAction => '영상 하나로 저장';
+
+  @override
+  String get seriesSaveVideoBody => '모든 에피소드를 이어서 영상 하나로 만들어요.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '지금은 에피소드 $total개 중 $available개만 이용할 수 있어요. 나머지는 영상에 들어가지 않아요.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return '에피소드 다운로드 중: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => '에피소드를 이어 붙이는 중';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '끝날 때까지 Divine을 열어 두세요.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      '에피소드를 모두 다운로드하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get seriesSaveVideoFailed => '시리즈를 영상 하나로 저장하지 못했어요. 다시 시도해 주세요.';
+
+  @override
   String get seriesDeleteAction => '시리즈 삭제';
 
   @override

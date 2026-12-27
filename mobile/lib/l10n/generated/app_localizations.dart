@@ -10370,6 +10370,54 @@ abstract class AppLocalizations {
   /// **'Let others see this series'**
   String get seriesMakePublicSubtitle;
 
+  /// Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as one video'**
+  String get seriesSaveVideoAction;
+
+  /// In the sheet that saves a series as one video, under its title, when every episode is available.
+  ///
+  /// In en, this message translates to:
+  /// **'All your episodes back to back, in one video.'**
+  String get seriesSaveVideoBody;
+
+  /// In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {available} of {total} episodes are available right now. The others won\'t be in the video.'**
+  String seriesSaveVideoMissingEpisodes(String available, String total);
+
+  /// Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading episodes: {done} of {total}'**
+  String seriesSaveVideoDownloading(String done, String total);
+
+  /// Progress title while the episodes of a series are joined into one video.
+  ///
+  /// In en, this message translates to:
+  /// **'Putting your episodes together'**
+  String get seriesSaveVideoJoining;
+
+  /// Under the progress title while a series is saved as one video, which stops when the app is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Divine open until it\'s done.'**
+  String get seriesSaveVideoKeepOpen;
+
+  /// Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download all episodes. Check your connection and try again.'**
+  String get seriesSaveVideoDownloadFailed;
+
+  /// Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your series as one video. Try again.'**
+  String get seriesSaveVideoFailed;
+
   /// Owner menu action that deletes a series.
   ///
   /// In en, this message translates to:

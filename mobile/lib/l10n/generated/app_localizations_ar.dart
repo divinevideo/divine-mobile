@@ -6231,6 +6231,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'السماح للآخرين برؤية هذه السلسلة';
 
   @override
+  String get seriesSaveVideoAction => 'حفظ كفيديو واحد';
+
+  @override
+  String get seriesSaveVideoBody => 'كل الحلقات متتالية في فيديو واحد.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'الحلقات المتاحة الآن: $available من $total. لن تظهر البقية في الفيديو.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'جارٍ تنزيل الحلقات: $done من $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'جارٍ دمج الحلقات';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'يُرجى إبقاء Divine مفتوحًا حتى الانتهاء.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تعذّر تنزيل كل الحلقات. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'تعذّر حفظ السلسلة كفيديو واحد. يُرجى إعادة المحاولة.';
+
+  @override
   String get seriesDeleteAction => 'حذف السلسلة';
 
   @override

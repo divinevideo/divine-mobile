@@ -6147,6 +6147,38 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Biar orang lain bisa lihat seri ini';
 
   @override
+  String get seriesSaveVideoAction => 'Simpan jadi satu video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Semua episodemu berurutan, dalam satu video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Saat ini hanya $available dari $total episode yang tersedia. Yang lain tidak akan ada di video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Mengunduh episode: $done dari $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Menggabungkan episodemu';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Biarkan Divine tetap terbuka sampai selesai.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Tidak bisa mengunduh semua episode. Periksa koneksimu dan coba lagi.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Tidak bisa menyimpan serimu jadi satu video. Coba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Hapus seri';
 
   @override
