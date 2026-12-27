@@ -360,8 +360,8 @@ final class _PlaybackClock {
         _playingSince = null;
       }
     }
-    // Buffering before playback first started is the start-up wait, which
-    // the first-frame milestones already describe.
+    // Buffering before playback first moved is the start-up wait, not a stall.
+    // It comes after the first frame, so only the active time includes it.
     if (reportsStalls && _started && state.isBuffering) {
       if (_stalledSince == null) {
         _stalledSince = now;
