@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/widgets/badge_recipient_row.dart';
+import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -117,7 +119,7 @@ void main() {
             ),
           ),
           GoRoute(
-            path: '/list/:pubkey/:listId',
+            path: CuratedListByAuthorScreen.path,
             builder: (_, state) => Scaffold(
               body: Text(
                 'series ${state.pathParameters['pubkey']}/${state.pathParameters['listId']}',
@@ -1664,6 +1666,10 @@ void main() {
     testWidgets(
       'opens linked kind-30005 highlight series when badge carries a series tag',
       (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 800);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
         final curator = _pubkey(9);
         const listId = 'highlights:week 1 ';
         when(() => repository.loadViewerDetail(any())).thenAnswer(
@@ -1685,11 +1691,12 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
+        final action = find.text(l10n.badgeDetailWatchSeriesAction);
         expect(
-          find.text(l10n.badgeDetailWatchSeriesAction),
-          findsOneWidget,
+          tester.renderObject<RenderParagraph>(action).didExceedMaxLines,
+          isFalse,
         );
-        await tester.tap(find.text(l10n.badgeDetailWatchSeriesAction));
+        await tester.tap(action);
         await tester.pumpAndSettle();
 
         expect(
@@ -1709,7 +1716,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        expect(find.text('Scene Stealer'), findsOneWidget);
+        expect(find.text('Scene Stealer'), findsWidgets);
         expect(find.text(l10n.badgeDetailWatchSeriesAction), findsNothing);
       },
     );

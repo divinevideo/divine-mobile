@@ -886,6 +886,7 @@ class _BadgeHero extends StatelessWidget {
               if (series != null)
                 DivineButton(
                   label: context.l10n.badgeDetailWatchSeriesAction,
+                  maxLines: 3,
                   type: DivineButtonType.secondary,
                   size: DivineButtonSize.small,
                   leadingIcon: DivineIconName.play,
