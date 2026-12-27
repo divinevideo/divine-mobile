@@ -32,6 +32,7 @@ import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/scroll.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {
@@ -292,6 +293,91 @@ void main() {
         );
       },
     );
+
+    Future<BadgeClaimantRules> enableRules(List<String> identifiers) async {
+      final rules = BadgeClaimantRules(
+        owner: testPubkeyFromSeed(1),
+        preferences: await SharedPreferences.getInstance(),
+        blocks: mockBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: (_) async => <String>{},
+      );
+      for (final identifier in identifiers) {
+        await rules.enable(
+          BadgeCoordinate(
+            pubkey: testPubkeyFromSeed(2),
+            identifier: identifier,
+          ),
+          alreadyHandled: const {},
+        );
+      }
+      return rules;
+    }
+
+    testWidgets('keeps the text of a single badge rule out of its button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final rules = await enableRules(['night-owl']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final help = find.text(l10n.badgeAutoBlockHelp);
+      await scrollUntilTappable(tester, help, 180);
+
+      expect(
+        tester.getSemantics(help),
+        isSemantics(isButton: false, hasTapAction: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('names the badge on each remove button for screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final rules = await enableRules(['night-owl', 'early-bird']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final remove = find.bySemanticsLabel(
+        '${l10n.badgesActionRemove}, early-bird',
+      );
+      await scrollUntilTappable(tester, remove, 180);
+
+      expect(
+        tester.getSemantics(remove),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(
+        find.semantics.byLabel('${l10n.badgesActionRemove}, early-bird'),
+      );
+      await tester.pumpAndSettle();
+      expect(rules.enabled.map((badge) => badge.identifier), ['night-owl']);
+      semantics.dispose();
+    });
+
+    testWidgets('lines badge rules up with the rest of the list', (
+      tester,
+    ) async {
+      final rules = await enableRules(['night-owl']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final name = find.text('night-owl');
+      await scrollUntilTappable(tester, name, 180);
+
+      final header = tester.getTopLeft(
+        find.descendant(
+          of: _sectionHeader(l10n.safetySettingsBlockedUsers),
+          matching: find.byType(Text),
+        ),
+      );
+      for (final text in [
+        find.text(l10n.badgeAutoBlockTitle),
+        find.text(l10n.badgeAutoBlockHelp),
+        name,
+      ]) {
+        expect(tester.getTopLeft(text).dx, header.dx);
+      }
+    });
 
     testWidgets('should display the blocked users section header', (
       tester,
