@@ -927,7 +927,9 @@ void main() {
       expect(needed.last, isFalse);
       final nextLaunch = AccountPreferenceStore(preferences);
       addTearDown(nextLaunch.dispose);
-      await nextLaunch.bind(FakeAccountState(_accountA));
+      await nextLaunch.bind(
+        FakeAccountState(_accountA)..answer(repository.values),
+      );
       expect(nextLaunch.needsPublishedNotificationImport, isFalse);
     });
 
@@ -938,16 +940,19 @@ void main() {
       await store.importPublishedNotifications(const {});
 
       expect(store.needsPublishedNotificationImport, isFalse);
-      expect(repository.synchronizations, isZero);
+      expect(repository.synchronizations, equals(1));
     });
 
     group('after this device changed a choice', () {
       Future<AccountPreferenceStore> launchHolding(Set<String> keys) async {
         final launched = AccountPreferenceStore(preferences);
         addTearDown(launched.dispose);
-        await launched.bind(
-          FakeAccountState(_accountA)..keysAtFirstRead = keys,
-        );
+        final synced = FakeAccountState(_accountA)
+          ..answer({
+            ...repository.values,
+            for (final key in keys) key: false,
+          });
+        await launched.bind(synced);
         return launched;
       }
 
@@ -977,7 +982,7 @@ void main() {
         await preferences.setString('current_user_pubkey_hex', _accountA);
         await store.bind(repository);
         await store.seedLegacyNotificationPreferences({follows: false});
-        expect(repository.values, equals({follows: false}));
+        expect(repository.value(follows), isFalse);
 
         final next = await launchHolding({follows});
 
@@ -1016,7 +1021,7 @@ void main() {
       });
     });
 
-    test('leaves no mark once the account is gone', () async {
+    test('does not start another sync once the account is gone', () async {
       await store.bind(repository);
       final seeding = repository.pendingWrite = Completer<void>();
       final import = store.importPublishedNotifications({likes: false});
@@ -1025,10 +1030,8 @@ void main() {
 
       await import;
 
-      final marker = AccountPreferenceStore.publishedNotificationImportKey(
-        _accountA,
-      );
-      expect(preferences.containsKey(marker), isFalse);
+      expect(store.needsPublishedNotificationImport, isFalse);
+      expect(repository.synchronizations, isZero);
     });
   });
 

@@ -1035,7 +1035,14 @@ void main() {
         await service.updatePreferences(
           const NotificationPreferences(likesEnabled: false),
         );
-        expect(repository.values, {'notifications/likesEnabled': false});
+        expect(
+          Map.fromEntries(
+            repository.values.entries.where(
+              (e) => e.key.startsWith('notifications/'),
+            ),
+          ),
+          {'notifications/likesEnabled': false},
+        );
         network.complete(false);
         await pumpEventQueue();
         service.dispose();
@@ -1521,7 +1528,11 @@ void main() {
           device.account!.answer();
           clock.flushMicrotasks();
           expect(device.sent, equals([likesOff]));
-          expect(device.account!.data, equals(storedLikesOff));
+          expect(device.account!.value('notifications/likesEnabled'), isFalse);
+          expect(
+            device.account!.contains('notifications/directMessagesEnabled'),
+            isFalse,
+          );
         });
       });
 
@@ -1535,7 +1546,12 @@ void main() {
           fetch.complete();
           clock.elapse(const Duration(minutes: 1));
           expect(device.sent, equals([const NotificationPreferences()]));
-          expect(device.account!.data, isEmpty);
+          expect(
+            device.account!.data.keys.where(
+              (key) => key.startsWith('notifications/'),
+            ),
+            isEmpty,
+          );
         });
       });
 
@@ -1559,7 +1575,11 @@ void main() {
           device.published = likesOff.copyWith(directMessagesEnabled: true);
           device.account!.answer();
           clock.flushMicrotasks();
-          expect(device.account!.data, equals(storedLikesOff));
+          expect(device.account!.value('notifications/likesEnabled'), isFalse);
+          expect(
+            device.account!.contains('notifications/directMessagesEnabled'),
+            isFalse,
+          );
           expect(device.sent, equals([likesOff]));
         });
       });
@@ -1778,6 +1798,7 @@ void main() {
 
       test('they are taken over at the next launch when a change went out '
           'without them', () {
+        late Map<String, Object?> synced;
         run((clock, device) {
           device
             ..published = null
@@ -1785,12 +1806,13 @@ void main() {
             ..account!.answer();
           clock.elapse(const Duration(seconds: 5));
           expect(device.sent, equals([repostsOff]));
+          synced = device.account!.values;
         });
 
         run((clock, device) {
           device
             ..published = likesOff
-            ..account!.answer({'notifications/repostsEnabled': false});
+            ..account!.answer(synced);
           clock.flushMicrotasks();
           expect(
             device.sent,
@@ -1803,6 +1825,37 @@ void main() {
           );
         });
       });
+
+      test(
+        'a second device recovers older choices after an early edit',
+        () async {
+          late Map<String, Object?> synced;
+          run((clock, device) {
+            device
+              ..published = null
+              ..turnOff(NotificationPreference.repostsEnabled)
+              ..account!.answer();
+            clock.flushMicrotasks();
+            expect(device.sent, isEmpty);
+            synced = device.account!.values;
+            expect(synced['notifications/repostsEnabled'], isFalse);
+          });
+
+          // A fresh installation has only the synced snapshot and push history.
+          SharedPreferences.setMockInitialValues({});
+          preferences = await SharedPreferences.getInstance();
+          run((clock, device) {
+            device
+              ..published = likesOff
+              ..account!.answer(synced);
+            clock.flushMicrotasks();
+            expect(
+              device.sent,
+              equals([repostsOff.copyWith(likesEnabled: false)]),
+            );
+          });
+        },
+      );
 
       test('a drain looks for them when no change of the account does', () {
         run((clock, device) {
@@ -1855,8 +1908,8 @@ void main() {
         fetch.complete();
         await pumpEventQueue();
         expect(
-          device.account!.data,
-          equals({'notifications/repostsEnabled': false}),
+          device.account!.value('notifications/repostsEnabled'),
+          isFalse,
         );
         expect(device.sent, equals([repostsOff]));
       });

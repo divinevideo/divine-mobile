@@ -109,13 +109,10 @@ class AccountPreferenceStore {
   static String notificationMigrationStorageKey(String pubkey) =>
       'account_notification_preferences_migrated_$pubkey';
 
-  static const publishedNotificationImportPrefix =
-      'account_notification_preferences_imported_';
-
-  /// Holds the notification choices this device added before it looked for the
-  /// ones the account published earlier. An empty list means it has looked.
-  static String publishedNotificationImportKey(String pubkey) =>
-      '$publishedNotificationImportPrefix$pubkey';
+  // Private metadata in the same encrypted snapshot as the choices. A second
+  // phone can see an early edit before the first phone finishes importing.
+  static const _importComplete = 'notificationImport/complete';
+  static const _addedPrefix = 'notificationImport/added/';
 
   static String migrationStorageKey(String pubkey) =>
       'account_preferences_migrated_$pubkey';
@@ -230,10 +227,7 @@ class AccountPreferenceStore {
       throw StateError('Account preferences are changing accounts');
     }
     if (repository != null) {
-      await Future.wait([
-        _rememberAddedNotifications(repository, values.keys),
-        repository.setValues(values),
-      ]);
+      await repository.setValues(_withImportProvenance(repository, values));
       if (_closed || generation != _generation) {
         throw StateError('Account changed during preference write');
       }
@@ -506,49 +500,41 @@ class AccountPreferenceStore {
         if (AccountPreferenceRegistry.accepts(entry.key, entry.value))
           entry.key: entry.value,
     };
-    await Future.wait([
-      _rememberAddedNotifications(repository, choices.keys),
-      repository.seed(choices),
-    ]);
+    await repository.seed(_withImportProvenance(repository, choices));
     if (_closed || generation != _generation) return;
     await _writeOwnedProjection(repository, marker, true);
     await _project(generation);
   }
 
-  /// Whether the push settings the account published before it synced them
-  /// still have to be imported: its events held no notification choice but
-  /// those this device added, and this device never looked for older ones.
+  /// An early edit or local migration can reach another device before the
+  /// older push choices. Only an independent synced choice or a completed
+  /// import establishes that those older choices are no longer needed.
   bool get needsPublishedNotificationImport {
     final repository = _repository;
     if (repository == null || !repository.hasReadAccount) return false;
-    final added = _preferences.getStringList(
-      publishedNotificationImportKey(repository.pubkey),
-    );
-    if (added != null && added.isEmpty) return false;
+    if (repository.value(_importComplete) == true) return false;
     return !repository.keysAtFirstRead.any(
       (key) =>
-          key.startsWith('notifications/') && !(added?.contains(key) ?? false),
+          key.startsWith('notifications/') &&
+          repository.value('$_addedPrefix$key') != true,
     );
   }
 
-  /// Keeps apart the notification choices among [keys] that only this device
-  /// added: once sent, the account returns them like any other. Start it
-  /// together with their write, after which they no longer look added.
-  Future<void> _rememberAddedNotifications(
+  /// Save provenance atomically with the new fields. Keep it outside the
+  /// notification namespace so the markers cannot count as choices.
+  Map<String, Object?> _withImportProvenance(
     AccountStateRepository repository,
-    Iterable<String> keys,
+    Map<String, Object?> choices,
   ) {
-    final marker = publishedNotificationImportKey(repository.pubkey);
-    final known = _preferences.getStringList(marker);
-    final added = {
-      ...?known,
-      for (final key in keys)
-        if (key.startsWith('notifications/') && !repository.contains(key)) key,
+    if (repository.hasReadAccount && !needsPublishedNotificationImport) {
+      return choices;
+    }
+    return {
+      ...choices,
+      for (final key in choices.keys)
+        if (key.startsWith('notifications/') && !repository.contains(key))
+          '$_addedPrefix$key': true,
     };
-    return (known != null && known.isEmpty) ||
-            added.length == (known?.length ?? 0)
-        ? Future<void>.value()
-        : _writeOwnedProjection(repository, marker, added.toList());
   }
 
   /// Adds the choices found in those settings, [values], to the account unless
@@ -560,18 +546,13 @@ class AccountPreferenceStore {
     if (repository == null || _closed) return;
     final generation = _generation;
     await repository.seed({
+      _importComplete: true,
       for (final entry in values.entries)
         if (AccountPreferenceRegistry.accepts(entry.key, entry.value))
           entry.key: entry.value,
     });
     if (_closed || generation != _generation) return;
-    await _writeOwnedProjection(
-      repository,
-      publishedNotificationImportKey(repository.pubkey),
-      const <String>[],
-    );
     _notifyChanges();
-    if (values.isEmpty) return;
     // The repository keeps them pending until a synchronization succeeds.
     unawaited(
       repository.synchronize().catchError((Object error) {
