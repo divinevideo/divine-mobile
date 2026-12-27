@@ -317,10 +317,12 @@ void main() {
         });
       }
 
-      test(
-        'does not expose encrypted content as name or description on a '
-        'mixed public and private list',
-        () {
+      for (final (encoding, payload) in [
+        ('NIP-44', _sealedPayload),
+        ('NIP-04', 'Y2lwaGVydGV4dA==?iv=aW5pdGlhbGl6YXRpb252ZWN0b3I='),
+      ]) {
+        test('does not expose $encoding content as name or description on a '
+            'mixed public and private list', () {
           const videoId =
               '11111111111111111111111111111111'
               '11111111111111111111111111111111';
@@ -329,7 +331,7 @@ void main() {
               ['d', 'mixed-list'],
               ['e', videoId],
             ],
-            content: _sealedPayload,
+            content: payload,
           );
 
           final list = CuratedListConverter.fromEvent(event)!;
@@ -342,8 +344,8 @@ void main() {
             CuratedListConverter.legacyPublicDescriptionSource(event),
             isEmpty,
           );
-        },
-      );
+        });
+      }
 
       test('does not expose sealed content as name or description', () {
         final event = _makeEvent(
