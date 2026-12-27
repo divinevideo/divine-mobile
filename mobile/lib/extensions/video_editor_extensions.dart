@@ -221,9 +221,15 @@ extension VideoEditorExtensions on ProImageEditorState {
   ///
   /// Does nothing when they equal the current ones, so confirming the effects
   /// editor without a change leaves no empty undo step behind.
-  void setVideoEffectEntries(List<EditorVideoEffect> effects) {
+  ///
+  /// Effects this build cannot read stay (see [videoEffectEntriesToMeta]),
+  /// unless [replacesAll] says that [effects] take the place of every one.
+  void setVideoEffectEntries(
+    List<EditorVideoEffect> effects, {
+    bool replacesAll = false,
+  }) {
     if (listEquals(effects, stateManager.videoEffectEntries)) return;
-    addHistory(meta: _metaWithVideoEffects(effects));
+    addHistory(meta: _metaWithVideoEffects(effects, replacesAll: replacesAll));
     setState(() {});
   }
 
@@ -271,9 +277,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     );
 
     if (skipUpdateHistory) {
-      stateManager.activeMeta[VideoEditorConstants.effectsStateHistoryKey] = [
-        for (final effect in effects) effect.toMap(),
-      ];
+      _setVideoEffectsInPlace(effects);
     } else {
       addHistory(meta: _metaWithVideoEffects(effects));
     }
@@ -293,21 +297,33 @@ extension VideoEditorExtensions on ProImageEditorState {
       createId: () => '${id}_${const Uuid().v4()}',
     );
     if (separated == null) return null;
-    stateManager.activeMeta[VideoEditorConstants.effectsStateHistoryKey] = [
-      for (final effect in separated) effect.toMap(),
-    ];
+    _setVideoEffectsInPlace(separated);
     setState(() {});
     return effects.firstWhere((effect) => effect.id == id).type.exclusiveGroup;
   }
 
-  Map<String, dynamic> _metaWithVideoEffects(List<EditorVideoEffect> effects) {
+  /// Writes [effects] into the current history entry, without an undo point.
+  void _setVideoEffectsInPlace(List<EditorVideoEffect> effects) {
+    final meta = stateManager.activeMeta;
+    meta[VideoEditorConstants.effectsStateHistoryKey] =
+        videoEffectEntriesToMeta(
+          effects,
+          previous: meta[VideoEditorConstants.effectsStateHistoryKey],
+        );
+  }
+
+  Map<String, dynamic> _metaWithVideoEffects(
+    List<EditorVideoEffect> effects, {
+    bool replacesAll = false,
+  }) {
     final meta = {...stateManager.activeMeta};
-    if (effects.isEmpty) {
-      meta.remove(VideoEditorConstants.effectsStateHistoryKey);
-    } else {
-      meta[VideoEditorConstants.effectsStateHistoryKey] = [
-        for (final effect in effects) effect.toMap(),
-      ];
+    final previous = meta.remove(VideoEditorConstants.effectsStateHistoryKey);
+    final entries = videoEffectEntriesToMeta(
+      effects,
+      previous: replacesAll ? null : previous,
+    );
+    if (entries.isNotEmpty) {
+      meta[VideoEditorConstants.effectsStateHistoryKey] = entries;
     }
     return meta;
   }
