@@ -3225,6 +3225,7 @@ class BadgeRepository {
       (!read.hasCapEvidence ||
           (allowedWindowSize != null &&
               read.events.length >= allowedWindowSize)) &&
+      read.authRestrictedRelays.isEmpty &&
       read.unsentNetworkRelayCount == 0 &&
       read.unansweredRelayCount == 0;
 

@@ -8466,21 +8466,45 @@ void main() {
         });
       }
 
+      List<Event> fullWindow() => [
+        for (var i = 0; i < 1000; i++)
+          _profileBadgesEvent(
+            id: _eventId(3000 + i),
+            pubkey: _pubkey(10 + i),
+            tags: [
+              ['a', coordinate.value],
+              ['e', _eventId(4000 + i)],
+            ],
+          ),
+      ];
+
+      test('rejects a restricted relay even at the candidate limit', () async {
+        when(
+          () => nostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => QueryResult(
+            events: fullWindow(),
+            endedBy: QueryEnd.complete,
+            hasCapEvidence: true,
+            authRestrictedRelays: ['wss://restricted.example'],
+          ),
+        );
+
+        await expectLater(
+          repository.loadClaimantPubkeys(coordinate),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+      });
+
       test(
         'still verifies candidates when discovery settles at the candidate '
         'limit',
         () async {
-          final claims = [
-            for (var i = 0; i < 1000; i++)
-              _profileBadgesEvent(
-                id: _eventId(3000 + i),
-                pubkey: _pubkey(10 + i),
-                tags: [
-                  ['a', coordinate.value],
-                  ['e', _eventId(4000 + i)],
-                ],
-              ),
-          ];
+          final claims = fullWindow();
           when(
             () => nostrClient.readEvents(
               any(),
