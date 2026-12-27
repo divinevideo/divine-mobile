@@ -952,6 +952,41 @@ void main() {
         });
       }
 
+      test('an auth-restricted first read retries without replacing the '
+          'account with a local edit', () {
+        withFakeClock((clock) {
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredRelays: [primary, other],
+            authRestrictedRelays: [primary],
+          );
+          final phone = device(primaryRelayUrl: primary);
+          unawaited(phone.setValue('choice', false));
+          clock.flushMicrotasks();
+          unawaited(phone.start());
+          clock.flushMicrotasks();
+          expect(reads, equals(1));
+          expect(relay, isEmpty);
+          expect(phone.hasPendingChanges, isTrue);
+
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredRelays: [primary, other],
+          );
+          clock
+            ..elapse(const Duration(seconds: 1))
+            ..flushMicrotasks();
+          expect(reads, equals(2));
+          expect(phone.hasReadAccount, isTrue);
+          expect(relay, hasLength(1));
+          expect(phone.hasPendingChanges, isFalse);
+          unawaited(phone.close());
+          clock.flushMicrotasks();
+        });
+      });
+
       test('keysAtFirstRead names what the account held, not what this device '
           'changed', () async {
         final held = await snapshot({

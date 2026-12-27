@@ -380,10 +380,13 @@ class AccountStateRepository {
       useCache: false,
       requireAllRelaysSettled: true,
     );
+    final hasAccount = _answeredInFull(read, primary);
+    // EOSE can end the query even when the primary was offline or withheld
+    // events. Keep retrying and never replace the account from that answer.
     return (
       events: read.events,
-      isComplete: read.isComplete,
-      hasAccount: _answeredInFull(read, primary),
+      isComplete: read.isComplete && hasAccount,
+      hasAccount: hasAccount,
     );
   }
 
