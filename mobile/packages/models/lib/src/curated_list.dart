@@ -13,9 +13,10 @@ enum PlayOrder {
   /// The default for a list nobody ordered by hand: newest added first.
   ///
   /// The name is the `playorder` value lists carry and says how the list is
-  /// stored (NIP-51 appends new items), not how it is shown. The app writes it
-  /// on every list and offers no choice, so it does not mean that someone
-  /// asked for the oldest first.
+  /// stored (NIP-51 appends new items), not how it is shown. The app gives it
+  /// to every new list except a series and offers no choice. A list without
+  /// the tag reads as this too, also when its author picked "oldest first" on
+  /// divine-web, which leaves the tag out for that choice.
   chronological,
 
   /// Newest added first, chosen explicitly.

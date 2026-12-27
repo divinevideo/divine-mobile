@@ -100,10 +100,11 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// The position in the list to start playback at, as a link's `play`
   /// parameter asks; null opens the grid.
   ///
-  /// It is a position in the list, not in the videos that resolved, so it
-  /// waits for that video. The screen stays on the grid rather than playing
-  /// another one when that video, or that position, does not exist, or when
-  /// the list is a series and that video is not one of its episodes.
+  /// It is a position in the list as stored, not in the order shown or in the
+  /// videos that resolved, so it waits for that video. The screen stays on the
+  /// grid rather than playing another one when that video, or that position,
+  /// does not exist, or when the list is a series and that video is not one of
+  /// its episodes.
   final int? initialListIndex;
 
   @override
@@ -1116,7 +1117,8 @@ class _ListBody extends ConsumerWidget {
   }
 }
 
-/// Fullscreen playback of the list from the video opened in its grid.
+/// Fullscreen playback of the list, from the video tapped in its grid or the
+/// one a link's position names.
 class _ListPlayback extends ConsumerWidget {
   const _ListPlayback({
     required this.videos,
@@ -1133,8 +1135,8 @@ class _ListPlayback extends ConsumerWidget {
   final int activeVideoIndex;
   final String listName;
 
-  /// The list when it is a series, which has a player of its own; null for
-  /// any other list.
+  /// The list when it is a series, which has a player of its own while
+  /// [FeatureFlag.seriesPlayer] is on; null for any other list.
   final CuratedList? series;
 
   /// Whether the player may offer to start [series] from its first episode:

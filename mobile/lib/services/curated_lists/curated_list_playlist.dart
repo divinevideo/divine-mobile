@@ -1,5 +1,5 @@
 // ABOUTME: Applies playlist ordering and removals through the curated-list
-// ABOUTME: mutation boundary, with manual validation and play order modes.
+// ABOUTME: mutation boundary, with validation of an order set by hand.
 
 part of '../curated_list_service.dart';
 
