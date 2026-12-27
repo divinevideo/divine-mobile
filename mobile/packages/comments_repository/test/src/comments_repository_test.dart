@@ -635,6 +635,46 @@ void main() {
         expect(result.comments.first.addressableId, isNull);
       });
 
+      for (final nested in [false, true]) {
+        final parent = nested ? 'comment' : 'video';
+        test('a sound leaves the $parent parent intact', () async {
+          final parentId = 'd' * 64;
+          final parentAuthor = '1' * 64;
+          final soundId = 'e' * 64;
+          final reply = _createCommentEvent(
+            id: 'f' * 64,
+            kind: EventKind.videoVertical,
+            content: 'Video reply',
+            pubkey: testUserPubkey,
+            rootEventId: testRootEventId,
+            rootAuthorPubkey: testRootAuthorPubkey,
+            rootEventKind: _testRootEventKind,
+            replyToEventId: nested ? parentId : null,
+            replyToAuthorPubkey: nested ? parentAuthor : null,
+            extraTags: [
+              ['imeta', 'url https://example.com/reply.mp4'],
+              ['e', soundId, '', 'audio'],
+            ],
+          );
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [reply],
+          );
+
+          final result = await repository.loadComments(
+            rootEventId: testRootEventId,
+            rootEventKind: _testRootEventKind,
+            includeVideoReplies: true,
+          );
+
+          final comment = result.comments.single;
+          expect(comment.replyToEventId, nested ? parentId : null);
+          expect(
+            comment.replyToAuthorPubkey,
+            nested ? parentAuthor : null,
+          );
+        });
+      }
+
       test('loads NIP-71 video reply events in the comments thread', () async {
         const rootAddressableId = '34236:$testRootAuthorPubkey:video-dtag';
         final videoReplyEvent = _createCommentEvent(

@@ -1794,7 +1794,13 @@ class CommentsRepository {
             // Root author pubkey (uppercase = root scope)
             rootAuthorPubkey ??= tagValue;
           case 'e':
-            // Parent event ID (lowercase = parent item)
+            // A video can cite a sound after its parent. The audio marker
+            // follows the event ID or its optional relay hint.
+            if (tagValue.startsWith('bundled_') ||
+                (tag.length == 3 && tag[2] == 'audio') ||
+                (tag.length >= 4 && tag[3] == 'audio')) {
+              continue;
+            }
             replyToEventId = tagValue;
             if (tag.length >= 4) {
               replyToAuthorPubkey = tag[3] as String;
