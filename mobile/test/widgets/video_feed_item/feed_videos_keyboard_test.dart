@@ -1,4 +1,4 @@
-// ABOUTME: Feed keyboard shortcuts, continuous playback, and start-paused handoff
+// ABOUTME: Feed keyboard shortcuts, continuous playback and start-paused feeds
 // ABOUTME: Exercises native playback commands through a platform-channel fixture
 
 import 'dart:async';
@@ -494,6 +494,8 @@ void main() {
           await tester.pump(const Duration(milliseconds: 350));
           await tester.pump();
           expect(harness.countCalls('play'), 1);
+          // Playing through the feed applies the volume; a direct controller
+          // play skips it.
           expect(harness.countCalls('setVolume'), volumeUpdates + 1);
           await unmount(tester);
         });

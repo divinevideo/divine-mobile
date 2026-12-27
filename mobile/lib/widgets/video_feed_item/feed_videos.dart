@@ -628,11 +628,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  /// Hands a play tap to the feed after an initial pause hold, so its stopped
-  /// playback monitors restart, and on an [explicitPlayHost], where the feed
-  /// starts its watchdog and resumes the player after a failover only once
-  /// the viewer asked. Returns whether the feed took the tap; other play
-  /// taps use their existing path.
+  /// Hands a play tap to the feed after a paused start, so its playback
+  /// monitors start, and on an [explicitPlayHost], where the feed starts its
+  /// watchdog and resumes the player after a failover only once the viewer
+  /// asked. Returns whether the feed took the tap; other play taps use their
+  /// existing path.
   bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
     final wasPaused = _isStartPaused;
     _isStartPaused = false;
