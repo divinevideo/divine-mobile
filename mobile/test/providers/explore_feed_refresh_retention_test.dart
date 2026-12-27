@@ -1035,7 +1035,7 @@ void main() {
       },
     );
 
-    test('for you discards stale cursor pages across rebuilds', () async {
+    test('for you cancels a queued cursor request on rebuild', () async {
       final geoCompleter = Completer<GeoBlockResponse>();
       final requests = <String?>[];
 
@@ -1102,11 +1102,13 @@ void main() {
       await loadMoreFuture;
       await pumpEventQueue();
 
-      expect(requests, [null, null, 'cursor-2']);
+      // The rebuild superseded the page while it was waiting for geo hints.
+      // Only the new feed may send a request with the reused cursor.
+      expect(requests, [null, null]);
 
       await container.read(forYouFeedProvider.notifier).loadMore();
 
-      expect(requests, [null, null, 'cursor-2', 'cursor-2']);
+      expect(requests, [null, null, 'cursor-2']);
 
       final loadedState = container.read(forYouFeedProvider).value;
       expect(loadedState, isNotNull);

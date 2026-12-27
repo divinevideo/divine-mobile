@@ -111,15 +111,14 @@ class ForYouFeed extends _$ForYouFeed {
       return const VideoFeedState(videos: [], hasMoreContent: false);
     }
 
-    return _fetchRecommendations();
+    return _fetchRecommendations(generation: _feedGeneration);
   }
 
   Future<VideoFeedState> _fetchRecommendations({
+    required int generation,
     bool preserveExistingOnError = false,
     bool skipCache = false,
   }) async {
-    final generation = _feedGeneration + 1;
-    _feedGeneration = generation;
     try {
       final authService = ref.read(authServiceProvider);
       final currentUserPubkey = authService.currentPublicKeyHex;
@@ -173,16 +172,21 @@ class ForYouFeed extends _$ForYouFeed {
 
   /// Load more recommendations
   Future<void> loadMore() async {
-    final currentState = await future;
+    final generation = _feedGeneration;
+    await future;
+    if (!ref.mounted || generation != _feedGeneration) return;
 
-    if (!ref.mounted ||
+    // Two scrolls can await the same snapshot. Claim the page against the
+    // current state so a late duplicate cannot roll back an appended page.
+    final currentState = state.asData?.value;
+    if (currentState == null ||
+        !currentState.hasMoreContent ||
         currentState.isLoadingMore ||
         currentState.isRefreshing) {
       return;
     }
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
-    final generation = _feedGeneration;
 
     try {
       final funnelcakeAvailable =
@@ -207,6 +211,7 @@ class ForYouFeed extends _$ForYouFeed {
         return;
       }
       final hints = await readFeedViewerPreferenceHints(ref.read);
+      if (!ref.mounted || generation != _feedGeneration) return;
       final result = await ref
           .read(videosRepositoryProvider)
           .getRecommendedVideos(
@@ -269,6 +274,7 @@ class ForYouFeed extends _$ForYouFeed {
     // A refresh that settles after the account changed would otherwise restore
     // the previous account's feed, which staleWhileRevalidate captured upfront.
     final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
+    final generation = ++_feedGeneration;
     await staleWhileRevalidate(
       // The new generation discards the pending page. Do not restore its
       // loading flag if the refresh fails.
@@ -276,10 +282,14 @@ class ForYouFeed extends _$ForYouFeed {
           state.whenData((feed) => feed.copyWith(isLoadingMore: false)),
       isMounted: () =>
           ref.mounted &&
+          generation == _feedGeneration &&
           ref.read(authServiceProvider).currentPublicKeyHex == viewer,
       setState: (s) => state = s,
-      fetchFresh: () =>
-          _fetchRecommendations(preserveExistingOnError: true, skipCache: true),
+      fetchFresh: () => _fetchRecommendations(
+        generation: generation,
+        preserveExistingOnError: true,
+        skipCache: true,
+      ),
     );
   }
 
