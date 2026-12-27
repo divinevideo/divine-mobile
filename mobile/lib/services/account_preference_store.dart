@@ -154,6 +154,9 @@ class AccountPreferenceStore {
   /// since it was bound. Until then [read] serves what this device last knew.
   bool get hasReadAccount => _repository?.hasReadAccount ?? false;
 
+  /// How often the bound account's relays have answered since it was bound.
+  int get accountReads => _repository?.accountReads ?? 0;
+
   /// Readiness of the same account state that [read] serves. A readable
   /// device projection cannot certify missing or damaged bound-account state.
   bool get hasLoadedPreferences {

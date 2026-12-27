@@ -1162,6 +1162,26 @@ void main() {
         expect(phone.hasReadAccount, isFalse);
       });
 
+      test('accountReads counts only reads that the primary relay '
+          'answered', () async {
+        const answered = QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+          answeredRelays: [primary],
+        );
+        const silent = QueryResult(events: [], endedBy: QueryEnd.deadline);
+        final phone = device(primaryRelayUrl: primary);
+        final counts = <int>[];
+
+        for (final read in [silent, answered, silent, answered]) {
+          answer = read;
+          await phone.synchronize().catchError((Object _) {});
+          counts.add(phone.accountReads);
+        }
+
+        expect(counts, equals([0, 1, 1, 2]));
+      });
+
       test('needs every relay once the user removed the primary one', () async {
         when(() => client.configuredRelays).thenReturn([other]);
         answer = const QueryResult(events: [], endedBy: QueryEnd.deadline);

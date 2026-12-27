@@ -125,6 +125,7 @@ class _UnreadDevice {
       currentPubkey: () => account?.pubkey,
       isProtectedMinor: () => isProtectedMinor,
       publishPreferences: (_, preferences) async {
+        ++attempts;
         if (accepts) sent.add(preferences);
         return accepts;
       },
@@ -138,6 +139,7 @@ class _UnreadDevice {
   final AccountPreferenceStore port;
   final queue = _MemoryPushStore();
   final sent = <NotificationPreferences>[];
+  int attempts = 0;
   late final NotificationPreferencesService service;
   FakeAccountState? account;
   bool accepts = true;
@@ -1351,8 +1353,8 @@ void main() {
       });
     });
 
-    test('a change that failed to send after the read goes out with the next '
-        'account event', () {
+    test('a change that failed to send after the read goes out once the relay '
+        'answers again', () {
       run((clock, device) {
         device.account!.answer(storedLikesOff);
         clock.flushMicrotasks();
@@ -1361,15 +1363,68 @@ void main() {
           ..turnOff(NotificationPreference.repostsEnabled);
         clock.flushMicrotasks();
         expect(device.sent, equals([likesOff]));
+        expect(device.attempts, equals(2));
+
+        // Reads that no relay answers announce the account as well.
+        for (var unanswered = 0; unanswered < 3; unanswered++) {
+          device.account!.receive({});
+          clock.flushMicrotasks();
+        }
+        expect(device.attempts, equals(2));
 
         device
           ..accepts = true
-          ..account!.receive({});
+          ..account!.answer();
         clock.flushMicrotasks();
         expect(
           device.sent,
           equals([likesOff, likesOff.copyWith(repostsEnabled: false)]),
         );
+      });
+    });
+
+    test('a change that keeps failing is not sent with every answer', () {
+      run((clock, device) {
+        device.account!.answer(storedLikesOff);
+        clock.flushMicrotasks();
+        device
+          ..accepts = false
+          ..turnOff(NotificationPreference.repostsEnabled);
+        clock.flushMicrotasks();
+        expect(device.attempts, equals(2));
+
+        for (var answers = 0; answers < 5; answers++) {
+          device.account!.answer();
+          clock.flushMicrotasks();
+        }
+        expect(device.attempts, equals(3));
+
+        // A new change is a new reason to try.
+        device.turnOff(NotificationPreference.commentsEnabled);
+        clock.flushMicrotasks();
+        device.account!.answer();
+        clock.flushMicrotasks();
+        expect(device.attempts, equals(5));
+      });
+    });
+
+    test('a change that went out in the meantime is not sent again', () {
+      run((clock, device) {
+        device.account!.answer(storedLikesOff);
+        clock.flushMicrotasks();
+        device
+          ..accepts = false
+          ..turnOff(NotificationPreference.repostsEnabled);
+        clock.flushMicrotasks();
+
+        device.accepts = true;
+        unawaited(device.service.syncDirtyPreferencesForPubkey(_account));
+        clock.flushMicrotasks();
+        expect(device.sent, hasLength(2));
+
+        device.account!.answer();
+        clock.flushMicrotasks();
+        expect(device.sent, hasLength(2));
       });
     });
 

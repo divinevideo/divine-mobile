@@ -801,6 +801,10 @@ class NotificationPreferencesService {
   ({String owner, AccountPreferenceWriteLease lease})? _released;
   ({String owner, Timer timer})? _heldChange;
 
+  /// The account whose choices did not go out, and how often its relay had
+  /// answered by then.
+  ({String owner, int reads})? _unsent;
+
   /// The account binding whose signer could not decrypt the published choices.
   AccountPreferenceWriteLease? _undecryptable;
 
@@ -972,10 +976,10 @@ class NotificationPreferencesService {
       return;
     }
     if (!maySend) return;
-    if (preferences == _lastAccountPreferences &&
-        pubkey == _lastAccountPubkey) {
-      return;
-    }
+    final isUnchanged =
+        preferences == _lastAccountPreferences && pubkey == _lastAccountPubkey;
+    if (isUnchanged && !_mayRepeat(pubkey)) return;
+    _unsent = null;
     final generation = ++_generation;
     _lastAccountPreferences = preferences;
     _lastAccountPubkey = pubkey;
@@ -991,16 +995,27 @@ class NotificationPreferencesService {
       explicit: true,
     );
     if (outcome == NotificationPreferencesSyncOutcome.stillDirty) {
-      _onUnsent(pubkey, generation);
+      _onUnsent(pubkey, repeat: !isUnchanged && generation == _generation);
     }
   }
 
-  /// Hands choices that did not go out to the retry of the app, and lets the
-  /// next event of the account, such as its first read, send them again even if
-  /// it changes none of them.
-  void _onUnsent(String pubkey, int generation) {
+  /// Whether the relay answered again since the choices of [pubkey] did not go
+  /// out.
+  bool _mayRepeat(String? pubkey) => switch (_unsent) {
+    (:final owner, :final reads) =>
+      owner == pubkey && (_accountPreferences?.accountReads ?? 0) > reads,
+    null => false,
+  };
+
+  /// Hands choices that did not go out to the retry of the app. With [repeat]
+  /// they also go out once more when the relay answers again. Only once,
+  /// because each try can prompt the user of a remote signer.
+  void _onUnsent(String pubkey, {required bool repeat}) {
     if (_disposed) return;
-    if (generation == _generation) _lastAccountPreferences = null;
+    final account = _accountPreferences;
+    if (repeat && account != null) {
+      _unsent = (owner: pubkey, reads: account.accountReads);
+    }
     _onStillDirty?.call(pubkey);
   }
 
@@ -1150,11 +1165,11 @@ class NotificationPreferencesService {
                   .then((outcome) {
                     if (outcome ==
                         NotificationPreferencesSyncOutcome.stillDirty) {
-                      _onUnsent(owner, generation);
+                      _onUnsent(owner, repeat: generation == _generation);
                     }
                   })
                   .catchError((Object error, StackTrace stack) {
-                    _onUnsent(owner, generation);
+                    _onUnsent(owner, repeat: generation == _generation);
                   }),
             );
           }
@@ -1409,6 +1424,7 @@ class NotificationPreferencesService {
       if (!published || !isCurrent()) {
         return NotificationPreferencesSyncOutcome.stillDirty;
       }
+      _unsent = null;
       // Consent publishes carry no ticket fields, so follow each with a ticket
       // publish, even an unchanged one: a reader pages back to the newest
       // ticket-bearing event, and this keeps it close. It also registers the

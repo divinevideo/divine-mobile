@@ -103,7 +103,7 @@ class AccountStateRepository {
   String? _unreadableState;
   bool _storageRestored = false;
   bool _localStateReadable = true;
-  bool _hasReadAccount = false;
+  int _accountReads = 0;
   Set<String> _keysAtFirstRead = const {};
   int _revision = 0;
   Timer? _retryTimer;
@@ -145,7 +145,11 @@ class AccountStateRepository {
   /// Until then an absent value may only be unknown to this device, so it must
   /// not be published anywhere as the user's choice. The first [changes] event
   /// that carries the read already sees this as true.
-  bool get hasReadAccount => _hasReadAccount;
+  bool get hasReadAccount => _accountReads > 0;
+
+  /// How often the relays that decide [hasReadAccount] have answered. A higher
+  /// number than before means that they can be reached again.
+  int get accountReads => _accountReads;
 
   /// The fields the account's events held when [hasReadAccount] became true,
   /// reset ones included. A field this device changed is among them once it was
@@ -338,7 +342,7 @@ class AccountStateRepository {
 
   /// A new device holds nothing locally, but its owner may still wait to learn
   /// what the account holds.
-  bool get _awaitsFirstRead => primaryRelayUrl != null && !_hasReadAccount;
+  bool get _awaitsFirstRead => primaryRelayUrl != null && !hasReadAccount;
 
   void _clearRetry() {
     _retryTimer?.cancel();
@@ -484,9 +488,11 @@ class AccountStateRepository {
       _installSources(sources);
       // A source received during decryption is durable but not yet merged.
       // Do not let listeners publish the older snapshot while it waits.
-      if (read.hasAccount && !_hasReadAccount && !_hasNewSources(decodedIds)) {
-        _hasReadAccount = true;
-        _keysAtFirstRead = Set.unmodifiable(remote.keys);
+      if (read.hasAccount && !_hasNewSources(decodedIds)) {
+        if (!hasReadAccount) {
+          _keysAtFirstRead = Set.unmodifiable(remote.keys);
+        }
+        _accountReads++;
       }
       _emit();
       publishing = Map.of(merged);
