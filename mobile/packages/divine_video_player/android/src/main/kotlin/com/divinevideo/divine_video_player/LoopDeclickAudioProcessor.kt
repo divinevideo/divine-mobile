@@ -5,6 +5,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
+import kotlin.math.abs
 
 /**
  * Fades the first and last few milliseconds of a single-clip video's audio so
@@ -60,15 +61,48 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
     var videoDurationUs: Long = DURATION_UNKNOWN
 
     /**
-     * Whether to fade at all. Configured from clip count rather than repeat
+     * Whether to fade both outer edges. Configured from clip count rather than repeat
      * mode because looping is a separate channel call that can arrive after
      * `setClips`. Off for multi-clip timelines, where a stream is one clip of
      * the video rather than the whole of it, so fading every stream would notch
-     * the audio at each cut. Off also holds nothing back, so those players keep
-     * their audio latency.
+     * the audio at each cut. Only [series] also holds back a tail.
      */
     @Volatile
     var enabled: Boolean = false
+
+    /** Whole episodes only. Editor timelines still pass straight through. */
+    @Volatile
+    var series: Boolean = false
+
+    var awaitingPreview = false
+        private set
+    private var nextStartsSilent = false
+
+    /**
+     * Inspect 5 ms of the next clip without consuming any input. A buffer
+     * containing only encoder delay says nothing about the actual sound.
+     * On retries the sink can have advanced its position, so look only once.
+     */
+    fun previewNextStream(buffer: ByteBuffer, rate: Int, channels: Int, delay: Int) {
+        if (!awaitingPreview) return
+        awaitingPreview = false
+        if (rate <= 0 || channels !in 1..8 || delay < 0) return
+        val frames = rate / 200
+        if (frames == 0 || delay > buffer.remaining() / (channels * 2) - frames) return
+        val start = buffer.position() + delay * channels * 2
+        nextStartsSilent = (0 until frames * channels).all {
+            abs(buffer.getShort(start + it * 2).toInt()) <= 65 // -54 dBFS
+        }
+    }
+
+    /** Enough level to click even if a decoder padded the final millisecond. */
+    private fun loudEnding(): Boolean {
+        val channels = inputAudioFormat.channelCount
+        val start = (tailFrames - inputAudioFormat.sampleRate / 200).coerceAtLeast(0)
+        return (start * channels until tailFrames * channels).any {
+            abs(tail[it].toInt()) >= 1639 // -26 dBFS
+        }
+    }
 
     /**
      * Media position the next stream starts at, in microseconds. Set before an
@@ -132,6 +166,7 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
         // fallback: media3 1.10 always flushes between this call and the next
         // [queueInput], and [onFlush] recomputes both fields — but a version
         // that stopped doing so would otherwise fade in mid-video.
+        awaitingPreview = series
         anchorFrames = readFrames
         nextStreamStartUs = 0
         sawInputSinceAnchor = false
@@ -142,6 +177,8 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
         // media3 1.10 — DefaultAudioSink flushes the pipeline without one — so
         // the start position comes from [nextStreamStartUs] instead. It stays
         // set: a seek flushes twice before the first frame arrives.
+        awaitingPreview = false
+        nextStartsSilent = false
         readFrames = 0
         val sampleRate = inputAudioFormat.sampleRate
         anchorFrames = if (sampleRate > 0) {
@@ -154,7 +191,7 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
         // Whatever is held back belongs to a stream that is not going to end
         // where it was about to.
         tailFrames = 0
-        tailCapacityFrames = if (enabled && sampleRate > 0) {
+        tailCapacityFrames = if ((enabled || series) && sampleRate > 0) {
             durationUsToFrames(FADE_US, sampleRate).toInt()
         } else {
             0
@@ -166,6 +203,8 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onReset() {
+        awaitingPreview = false
+        nextStartsSilent = false
         readFrames = 0
         anchorFrames = 0
         nextStreamStartUs = 0
@@ -237,11 +276,16 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
     override fun getOutput(): ByteBuffer {
         if (super.isEnded() && tailFrames > 0) {
             val channelCount = inputAudioFormat.channelCount
-            val ramp = minOf(tailFrames.toLong(), fadeFrames(inputAudioFormat.sampleRate)).toInt()
+            val rate = inputAudioFormat.sampleRate
+            // Leave the last 2 ms at zero when the decoder's audio
+            // stops slightly before the nominal end of the episode.
+            val fadeSeries = series && nextStartsSilent && tailFrames == tailCapacityFrames && loudEnding()
+            val padding = if (fadeSeries) rate / 500 else 0
+            val ramp = if (fadeSeries) tailFrames - padding else minOf(tailFrames.toLong(), fadeFrames(rate)).toInt()
             val output = replaceOutputBuffer(tailFrames * inputAudioFormat.bytesPerFrame)
             for (frame in 0 until tailFrames) {
                 // Distance from the last frame, so the last one reaches zero.
-                val remaining = tailFrames - 1 - frame
+                val remaining = (tailFrames - 1 - frame - padding).coerceAtLeast(0)
                 val gain = if (ramp <= 0 || remaining >= ramp) 1f else remaining.toFloat() / ramp
                 for (channel in 0 until channelCount) {
                     val held = tail[frame * channelCount + channel]

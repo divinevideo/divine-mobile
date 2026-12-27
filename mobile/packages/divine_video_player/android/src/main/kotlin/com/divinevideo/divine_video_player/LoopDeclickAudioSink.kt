@@ -1,8 +1,11 @@
 package com.divinevideo.divine_video_player
 
+import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import java.nio.ByteBuffer
 
 /**
  * Tells [LoopDeclickAudioProcessor] where a looping video restarts.
@@ -30,6 +33,28 @@ internal class LoopDeclickAudioSink(
     sink: AudioSink,
     private val processor: LoopDeclickAudioProcessor,
 ) : ForwardingAudioSink(sink) {
+
+    private var format: Format? = null
+
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        super.configure(audioSinkConfig)
+        format = audioSinkConfig.format
+    }
+
+    // The first buffer of the next episode triggers the drain of the last
+    // one. This is the last chance to see both sides of the cut together.
+    override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        val next = format
+        if (processor.awaitingPreview && next != null && next.pcmEncoding == C.ENCODING_PCM_16BIT) {
+            processor.previewNextStream(buffer, next.sampleRate, next.channelCount, next.encoderDelay)
+        }
+        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+    }
+
+    override fun reset() {
+        format = null
+        super.reset()
+    }
 
     override fun handleDiscontinuity() {
         processor.onStreamChanged()

@@ -983,6 +983,7 @@ internal class DivineVideoPlayerInstance(
         // Published before the playlist swap below, because that swap disables
         // the audio renderer and flushes the pipeline on the playback thread.
         declickProcessor.enabled = clipCount == 1
+        declickProcessor.series = clipCount > 1 && clipsRaw.all { it["trimToCommonTrackEnd"] == true }
         declickProcessor.videoDurationUs = LoopDeclickAudioProcessor.DURATION_UNKNOWN
         declickProcessor.nextStreamStartUs = startLocalMs * 1000L
 
