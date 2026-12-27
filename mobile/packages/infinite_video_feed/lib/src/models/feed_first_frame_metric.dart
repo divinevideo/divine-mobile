@@ -345,9 +345,9 @@ final class _PlaybackClock {
   void _apply(DivineVideoPlayerState state) {
     final now = _now();
     if (state.isPlaying) {
-      // iOS and macOS report playing as soon as playback is requested, and
-      // buffering a moment later when data is short. Playback started once the
-      // position moved from one playing report to the next.
+      // iOS and macOS can report playing before, or even while, the player
+      // waits for its first data. Playback started once the position moved
+      // from one playing report to the next.
       if (_playingPosition case final last? when state.position > last) {
         _started = true;
       }
