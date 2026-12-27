@@ -373,9 +373,7 @@ class VideoInteractionsBloc
       final hadInconclusiveCounts =
           fetchedLikeCount == null ||
           (preFetchCommentCount == null && fetchedCommentCount == null) ||
-          (preFetchRepostBaseline == null && fetchedRepostCount == null) ||
-          !wasRelayReady ||
-          !isRelayReadyNow;
+          (preFetchRepostBaseline == null && fetchedRepostCount == null);
       if (!isRelayRecovery &&
           !_hasRetriedAfterRelayReady &&
           hadInconclusiveCounts &&

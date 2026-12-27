@@ -3103,6 +3103,50 @@ void main() {
         },
       );
 
+      test('does not fetch again when every count was already known', () async {
+        final relayController = StreamController<bool>.broadcast();
+        addTearDown(relayController.close);
+        when(
+          () => mockLikesRepository.isLikedResolvingCoordinate(
+            eventId: testEventId,
+            addressableId: testAddressableId,
+          ),
+        ).thenAnswer((_) async => false);
+        when(
+          () => mockLikesRepository.getLikeCount(
+            testEventId,
+            addressableId: testAddressableId,
+          ),
+        ).thenAnswer((_) async => 6);
+
+        final bloc = VideoInteractionsBloc(
+          eventId: testEventId,
+          authorPubkey: testAuthorPubkey,
+          likesRepository: mockLikesRepository,
+          commentsRepository: mockCommentsRepository,
+          repostsRepository: mockRepostsRepository,
+          addressableId: testAddressableId,
+          consumptionAnalytics: mockConsumptionAnalytics,
+          initialCommentCount: 2,
+          initialRepostCount: 1,
+          isRelayReady: () => false,
+          relayReadyStream: () => relayController.stream,
+        )..add(const VideoInteractionsFetchRequested());
+        addTearDown(bloc.close);
+        await pumpEventQueue();
+        expect(bloc.state.likeCount, equals(6));
+
+        relayController.add(true);
+        await pumpEventQueue();
+
+        verify(
+          () => mockLikesRepository.getLikeCount(
+            testEventId,
+            addressableId: testAddressableId,
+          ),
+        ).called(1);
+      });
+
       test(
         'retries immediately when relays reconnect while the initial 0-relay '
         'fetch is still in flight',
