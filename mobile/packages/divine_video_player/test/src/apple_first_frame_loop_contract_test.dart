@@ -63,6 +63,7 @@ void main() {
           'video: sourceVideoTrack, audio: sourceAudioTrack)',
         ),
       );
+      expect(source, contains('startTime = await lapStartLoad'));
     });
 
     test('the sound loop starts where the picture does', () {
