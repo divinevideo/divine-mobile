@@ -1391,10 +1391,9 @@ void main() {
 
         expect(moderationMarkFinder(), findsOneWidget);
         expect(find.byType(VineCachedImage), findsNothing);
-        // Keep the complete square artwork inside the avatar.
         final emblem = tester.widget<DivineIcon>(moderationMarkFinder());
-        expect(emblem.fit, BoxFit.contain);
         expect(emblem.color, VineTheme.onPrimaryButton);
+        // A square avatar would crop the 3.8:1 wordmark to its middle.
         expect(
           find.byWidgetPredicate(
             (widget) =>
