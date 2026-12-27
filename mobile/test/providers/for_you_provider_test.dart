@@ -64,6 +64,54 @@ void main() {
       );
     });
 
+    group('creator preferences', () {
+      test('starts counting again with the videos a page adds', () async {
+        final harness = await _FeedHarness.start(
+          initialPreferences: {
+            'for_you_show_less:$_accountA': [_accountB],
+          },
+          recommend: (_, cursor) async => HomeFeedResult(
+            videos: [
+              _video('first', author: _accountB),
+              if (cursor != null) ...[
+                _video('second', author: _accountB),
+                _video('third', author: _accountB),
+                _video('other'),
+              ],
+            ],
+            hasMore: cursor == null,
+            paginationCursor: cursor == null ? 'p2' : null,
+          ),
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), ['first']);
+        await harness.feed.loadMore();
+        expect(await harness.feedIds(), ['first', 'second', 'other']);
+      });
+
+      test(
+        'applies only to the viewer who chose fewer recommendations',
+        () async {
+          final harness = await _FeedHarness.start(
+            initialPreferences: {
+              'for_you_show_less:$_accountA': [_accountB],
+            },
+            recommend: (_, _) async => HomeFeedResult(
+              videos: [
+                _video('first', author: _accountB),
+                _video('second', author: _accountB),
+              ],
+            ),
+          );
+          addTearDown(harness.dispose);
+          expect(await harness.feedIds(), ['first']);
+          await harness.signOut();
+          await harness.signIn(_accountB);
+          expect(await harness.feedIds(), ['first', 'second']);
+        },
+      );
+    });
+
     group('account changes', () {
       test(
         'rebuilds for the new account after a sign-out and sign-in in one '
@@ -182,8 +230,9 @@ class _FeedHarness {
   static Future<_FeedHarness> start({
     required Future<HomeFeedResult> Function(String viewer, String? cursor)
     recommend,
+    Map<String, Object> initialPreferences = const {},
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(initialPreferences);
     final prefs = await SharedPreferences.getInstance();
     final harness = _FeedHarness._(recommend);
 
@@ -293,17 +342,17 @@ HomeFeedResult _page(String viewer, {int number = 1, String? next}) {
   );
 }
 
-VideoEvent _video(String id) {
+VideoEvent _video(String id, {String? author}) {
   const createdAt = 1742169600;
   return VideoEvent(
     id: id,
-    pubkey: 'author-$id',
+    pubkey: author ?? 'author-$id',
     createdAt: createdAt,
     content: 'video $id',
     timestamp: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
     videoUrl: 'https://example.com/$id.mp4',
     thumbnailUrl: 'https://example.com/$id.jpg',
-    rawTags: const {'d': 'seed', 'x': '1', 'y': '2', 'z': '3'},
+    rawTags: {'d': author == null ? 'seed' : id, 'x': '1', 'y': '2', 'z': '3'},
     originalLoops: AppConstants.paginationBatchSize,
   );
 }

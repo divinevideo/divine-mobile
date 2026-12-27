@@ -701,6 +701,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Profiel delen mislukt. Probeer het opnieuw.';
 
   @override
+  String get profileShowLessForYou =>
+      'Minder van dit account tonen in Voor jou';
+
+  @override
+  String get profileRestoreForYou =>
+      'Dit account weer normaal tonen in Voor jou';
+
+  @override
   String get profileCopyPublicKey => 'Publieke sleutel kopiëren (npub)';
 
   @override
@@ -5935,6 +5943,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get supportContactSupport => 'Contact met support';
 
   @override
+  String get supportAppealEmailSubject => 'Bezwaar tegen accountbesluit';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Willen jullie de beslissing over mijn account herzien?\n\nMijn gebruikersnaam (optioneel)\n\nWat er is gebeurd';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Start een gesprek of bekijk eerdere berichten';
 
@@ -8103,6 +8118,13 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video\'\'s die je als concept opslaat, verschijnen hier';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Nog geen opgeslagen clips';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips van anderen die je opslaat, verschijnen hier.';
 
   @override
   String get libraryNoClipsYetTitle => 'Nog geen clips';
@@ -12065,8 +12087,34 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tekst die deze stijl al gebruikt, houdt zijn look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Opgeslagen effectstijlen';
+  String get videoEditorEffectStylesTitle => 'Effectstijlen';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Kant-en-klaar';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Homevideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stomme film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Dagdroom';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Zomeravond';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Clubnacht';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregen';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Spookuur';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Stripactie';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13972,6 +14020,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Kalligrafiegereedschap';
 
   @override
+  String get videoEditorTimelineLabel => 'Tijdlijn';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Tijdlijn tonen';
 
   @override
@@ -14968,6 +15019,19 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Publiek';
+
+  @override
+  String get videoAudienceEveryone => 'Iedereen';
+
+  @override
+  String get videoAudienceOnlyMe => 'Alleen ik';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override
@@ -15379,6 +15443,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Gemaakt door';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Bekijk de hoogtepuntenserie';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Uitgereikt aan';
 
   @override
@@ -15471,6 +15538,17 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Nieuwe houders blokkeren';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Dit apparaat controleert bij terugkomst wie de badge heeft geaccepteerd. Blokkades worden gesynchroniseerd tussen apparaten. Als je dit uitschakelt bij Veiligheid, blijven bestaande blokkades staan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisch blokkeren staat aan voor deze badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17427,6 +17505,23 @@ class AppLocalizationsNl extends AppLocalizations {
       'Post je npub op je account en plak daarna de link naar die post.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Je npub';
 
   @override
@@ -18915,6 +19010,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Nu synchroniseren';
+
+  @override
+  String get listRelayBlocked =>
+      'De relay heeft deze wijziging geweigerd. Je wijzigingen zijn op dit apparaat opgeslagen.';
 
   @override
   String get listConflictNotice =>

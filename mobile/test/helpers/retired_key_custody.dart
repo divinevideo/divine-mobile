@@ -18,7 +18,7 @@ Override retiredKeyCustody(RetiredKeyCustody custody) =>
       RetiredModerationKey(pubkeyHex: shippedRetiredKey, custody: custody),
     ]);
 
-/// Custodies that keep Divine's official name and wordmark.
+/// Custodies that keep Divine's official name and brand mark.
 const List<RetiredKeyCustody> keptCustodies = [
   RetiredKeyCustody.unrecovered,
   RetiredKeyCustody.destroyed,

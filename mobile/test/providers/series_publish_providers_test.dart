@@ -242,6 +242,11 @@ void main() {
           'a signed-out append as to retry',
         ),
         (
+          const SeriesAppendFailed(relayBlocked: true),
+          SeriesEpisodeOutcome.unavailable,
+          'a blocked revision as unavailable without a video retry',
+        ),
+        (
           const SeriesAppendFailed(),
           SeriesEpisodeOutcome.retryLater,
           'a failed append as to retry',

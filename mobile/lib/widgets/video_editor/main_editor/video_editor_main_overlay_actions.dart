@@ -10,6 +10,7 @@ import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/collab_room/view/collab_room_call_view.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/audio_editor/video_editor_audio_chip.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
@@ -147,6 +149,8 @@ class _TopActions extends ConsumerWidget {
               // editing.
               : isRoomPart
               ? const CollabRoomEditorCallButton()
+              : openSubEditor == null && !isFinishing
+              ? const _QuickAudioAction()
               : null,
         ),
         secondaryTrailing: VideoEditorTipsButton(
@@ -304,11 +308,33 @@ class _TopActions extends ConsumerWidget {
   }
 }
 
+class _QuickAudioAction extends StatelessWidget {
+  const _QuickAudioAction();
+
+  @override
+  Widget build(BuildContext context) {
+    final quick = context.select(
+      (VideoEditorMainBloc b) => b.state.isQuickEdit,
+    );
+    if (!quick) return const SizedBox.shrink();
+    final sound = context.select(
+      (TimelineOverlayBloc b) => b.state.audioTracks.lastOrNull,
+    );
+    return VideoEditorAudioChipButton(
+      selectedSound: sound,
+      onTap: VideoEditorScope.of(context).onOpenMusicLibrary,
+    );
+  }
+}
+
 class _BottomActions extends StatelessWidget {
   const _BottomActions();
 
   @override
   Widget build(BuildContext context) {
+    if (context.select((VideoEditorMainBloc b) => b.state.isQuickEdit)) {
+      return const SizedBox.shrink();
+    }
     final isTimelineHiddenByUser = context.select(
       (VideoEditorMainBloc b) => b.state.isTimelineHiddenByUser,
     );

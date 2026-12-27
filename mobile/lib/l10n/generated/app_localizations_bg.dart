@@ -708,6 +708,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да споделим профила. Опитай пак.';
 
   @override
+  String get profileShowLessForYou =>
+      'По-малко клипове от този профил в „За теб“';
+
+  @override
+  String get profileRestoreForYou => 'Възстановяване на този профил в „За теб“';
+
+  @override
   String get profileCopyPublicKey => 'Копирай публичния ключ (npub)';
 
   @override
@@ -5965,6 +5972,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get supportContactSupport => 'Свържи се с поддръжката';
 
   @override
+  String get supportAppealEmailSubject => 'Обжалване на решение за акаунт';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Моля да преразгледате решението за моя акаунт.\n\nПотребителско име (по избор)\n\nКакво се случи';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Започни разговор или прегледай минали съобщения';
 
@@ -8134,6 +8148,13 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Видеата, които запазиш като чернова, ще се появят тук';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Все още няма запазени клипове';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Тук ще се показват клиповете на други хора, които запазваш.';
 
   @override
   String get libraryNoClipsYetTitle => 'Още няма клипове';
@@ -12106,8 +12127,34 @@ class AppLocalizationsBg extends AppLocalizations {
       'Текстът, който вече използва този стил, запазва вида си.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Запазени стилове с ефекти';
+  String get videoEditorEffectStylesTitle => 'Стилове с ефекти';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Готови';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Домашно видео';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Ням филм';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Блян';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Лятна вечер';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Клубна нощ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Неонов дъжд';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Призрачна нощ';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Комиксов екшън';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14027,6 +14074,9 @@ class AppLocalizationsBg extends AppLocalizations {
       'Инструмент калиграфия';
 
   @override
+  String get videoEditorTimelineLabel => 'Времева линия';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel =>
       'Показване на времевата линия';
 
@@ -15024,6 +15074,19 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Аудитория';
+
+  @override
+  String get videoAudienceEveryone => 'Всички';
+
+  @override
+  String get videoAudienceOnlyMe => 'Само аз';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Запазва се в „Чернови“ само на това устройство. За да публикуваш, избери „Всички“.';
+
+  @override
   String get videoMetadataTitleLabel => 'Заглавие';
 
   @override
@@ -15436,6 +15499,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get badgeDetailMadeBy => 'Създаден от';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Гледай поредицата с най-добрите моменти';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Раздаден на';
 
   @override
@@ -15526,6 +15593,17 @@ class AppLocalizationsBg extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Блокирай бъдещите притежатели';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'При завръщане устройството проверява кой е приел значката наскоро. Блокиранията се синхронизират между устройствата. Изключването в Безопасност запазва текущите блокирания.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Автоматичното блокиране е включено за тази значка.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17488,6 +17566,23 @@ class AppLocalizationsBg extends AppLocalizations {
       'Публикувай своя npub в профила си и после постави линка към публикацията.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Твоят npub';
 
   @override
@@ -18979,6 +19074,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Синхронизирай сега';
+
+  @override
+  String get listRelayBlocked =>
+      'Релето отхвърли тази промяна. Редакциите ти са запазени на това устройство.';
 
   @override
   String get listConflictNotice =>

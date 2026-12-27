@@ -693,6 +693,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profileShareFailed => 'መገለጫን ማጋራት አልተሳካም። እባክህ እንደገና ሞክር።';
 
   @override
+  String get profileShowLessForYou => 'በ«ለእርስዎ» ውስጥ ከዚህ መለያ ያነሱ ቪዲዮዎችን ያሳዩ';
+
+  @override
+  String get profileRestoreForYou => 'ይህን መለያ በ«ለእርስዎ» ውስጥ እንደበፊቱ ያሳዩ';
+
+  @override
   String get profileCopyPublicKey => 'የህዝብ ቁልፍ ቅዳ (npub)';
 
   @override
@@ -5778,6 +5784,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supportContactSupport => 'ድጋፍን ያነጋግሩ';
 
   @override
+  String get supportAppealEmailSubject => 'የመለያ ይግባኝ';
+
+  @override
+  String get supportAppealEmailBody =>
+      'እባክዎ በመለያዬ ላይ የተሰጠውን ውሳኔ እንደገና ይመልከቱ።\n\nየተጠቃሚ ስሜ (አማራጭ)\n\nየተፈጠረው ነገር';
+
+  @override
   String get supportContactSupportSubtitle => 'ውይይት ይጀምሩ ወይም ያለፉ መልዕክቶችን ይመልከቱ';
 
   @override
@@ -7880,6 +7893,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => 'እንደ ረቂቅ ያስቀመጥካቸው ቪዲዮዎች እዚህ ይታያሉ';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'እስካሁን የተቀመጡ ክሊፖች የሉም';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => 'ከሌሎች ሰዎች የሚያስቀምጧቸው ክሊፖች እዚህ ይታያሉ።';
 
   @override
   String get libraryNoClipsYetTitle => 'እስካሁን ምንም ክሊፖች የሉም';
@@ -11762,7 +11781,34 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+  String get videoEditorEffectStylesTitle => 'የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'የተዘጋጁ';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'የቤት ቪዲዮ';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'ድምፅ አልባ ፊልም';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'የቀን ህልም';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'የበጋ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'የክለብ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'የኒዮን ዝናብ';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'አስፈሪ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'የኮሚክ አክሽን';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';
@@ -13610,6 +13656,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'የካሊግራፊ መሳሪያ';
 
   @override
+  String get videoEditorTimelineLabel => 'የጊዜ መስመር';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'የጊዜ መስመር አሳይ';
 
   @override
@@ -14576,6 +14625,19 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ታዳሚዎች';
+
+  @override
+  String get videoAudienceEveryone => 'ሁሉም';
+
+  @override
+  String get videoAudienceOnlyMe => 'እኔ ብቻ';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'በዚህ መሣሪያ ላይ ብቻ በረቂቆች ውስጥ ይቀመጣል። ለመለጠፍ ሁሉም የሚለውን ይምረጡ።';
+
+  @override
   String get videoMetadataTitleLabel => 'ርዕስ';
 
   @override
@@ -14974,6 +15036,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get badgeDetailMadeBy => 'የሠራው';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'የድምቀቶች ተከታታይ ቪዲዮዎችን ይመልከቱ';
+
+  @override
   String get badgeDetailRecipientsTitle => 'የተሰጠው ለ';
 
   @override
@@ -15061,6 +15126,16 @@ class AppLocalizationsAm extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'ወደፊት ባጁን የሚቀበሉትን አግድ';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'ሲመለሱ ይህ መሣሪያ ባጁን አዲስ የተቀበሉትን ይፈትሻል። እገዳዎች በመሣሪያዎች መካከል ይመሳሰላሉ። በደህንነት ውስጥ ቢያጠፉትም ነባር እገዳዎች ይቆያሉ።';
+
+  @override
+  String get badgeAutoBlockEnabled => 'ለዚህ ባጅ ራስሰር እገዳ በርቷል።';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'የባጅ ጠያቂዎች ታግደዋል';
@@ -16950,6 +17025,23 @@ class AppLocalizationsAm extends AppLocalizations {
       'npub ህን በመለያህ ላይ ለጥፍ፣ ከዚያ የዚያን ልጥፍ አገናኝ ለጥፍ።';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'የአንተ npub';
 
   @override
@@ -18396,6 +18488,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listRetrySync => 'አሁን አመሳስል';
+
+  @override
+  String get listRelayBlocked =>
+      'ሪሌው ይህን ለውጥ አልተቀበለም። ማስተካከያዎችዎ በዚህ መሣሪያ ላይ ተቀምጠዋል።';
 
   @override
   String get listConflictNotice =>

@@ -850,6 +850,22 @@ void main() {
         200,
         scrollable: scrollable,
       );
+      final tile = find.widgetWithText(
+        DivineListTile,
+        l10n.settingsBadgesTitle,
+      );
+      final medal = find.descendant(
+        of: tile,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DivineIcon && widget.icon == DivineIconName.medal,
+        ),
+      );
+      expect(medal, findsOneWidget);
+      expect(
+        tester.widget<DivineIcon>(medal).color,
+        tester.element(tile).vineColors.onSurfaceVariant,
+      );
       await tester.tap(find.text(l10n.settingsBadgesTitle));
       await tester.pumpAndSettle();
 

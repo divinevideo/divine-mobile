@@ -673,6 +673,13 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileShareFailed => 'Hindi na-share ang profile. Subukan ulit.';
 
   @override
+  String get profileShowLessForYou =>
+      'Magpakita ng mas kaunti mula sa account na ito sa Para Sa Iyo';
+
+  @override
+  String get profileRestoreForYou => 'Ibalik ang account na ito sa Para Sa Iyo';
+
+  @override
   String get profileCopyPublicKey => 'Kopyahin ang public key (npub)';
 
   @override
@@ -5945,6 +5952,13 @@ class AppLocalizationsFil extends AppLocalizations {
   String get supportContactSupport => 'Makipag-ugnayan sa Support';
 
   @override
+  String get supportAppealEmailSubject => 'Apela para sa account';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Pakisuri ulit ang desisyon tungkol sa account ko.\n\nUsername ko (opsyonal)\n\nAno ang nangyari';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Magsimula ng usapan o tingnan ang mga lumang mensahe';
 
@@ -8113,6 +8127,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Lalabas dito ang mga video na ise-save mo bilang draft';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Wala pang naka-save na clip';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Dito lalabas ang mga clip ng iba na ise-save mo.';
 
   @override
   String get libraryNoClipsYetTitle => 'Wala Pang Clip';
@@ -12099,8 +12120,34 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mananatili ang look ng text na gumagamit na ng style na ito.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Mga naka-save na effect style';
+  String get videoEditorEffectStylesTitle => 'Mga effect style';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Handa nang gamitin';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Home Video';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Silent Movie';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Daydream';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Gabi ng Tag-init';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Club Night';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon na Ulan';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Gabing Minumulto';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Comic Action';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14014,6 +14061,9 @@ class AppLocalizationsFil extends AppLocalizations {
       'Tool na kaligrapiya';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Ipakita ang timeline';
 
   @override
@@ -15018,6 +15068,19 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audience';
+
+  @override
+  String get videoAudienceEveryone => 'Lahat';
+
+  @override
+  String get videoAudienceOnlyMe => 'Ako lang';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Sa Mga Draft lang sa device na ito mase-save. Piliin ang Lahat para mag-post.';
+
+  @override
   String get videoMetadataTitleLabel => 'Pamagat';
 
   @override
@@ -15429,6 +15492,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get badgeDetailMadeBy => 'Ginawa ni';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Panoorin ang serye ng mga highlight';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Naibigay kay';
 
   @override
@@ -15520,6 +15587,17 @@ class AppLocalizationsFil extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'I-block ang mga susunod na tatanggap';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Tinitingnan ng device na ito ang mga bagong tumanggap pagbalik mo. Nagsi-sync ang mga block sa mga device. Mananatili ang mga kasalukuyang block kapag in-off ito sa Kaligtasan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Naka-on ang awtomatikong pag-block para sa badge na ito.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Na-block ang badge claimants';
@@ -17490,6 +17568,23 @@ class AppLocalizationsFil extends AppLocalizations {
       'I-post ang npub mo sa account mo, tapos i-paste ang link ng post na \'yon.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Ang npub mo';
 
   @override
@@ -18979,6 +19074,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get listRetrySync => 'I-sync ngayon';
+
+  @override
+  String get listRelayBlocked =>
+      'Tinanggihan ng relay ang pagbabagong ito. Naka-save sa device na ito ang mga edit mo.';
 
   @override
   String get listConflictNotice =>

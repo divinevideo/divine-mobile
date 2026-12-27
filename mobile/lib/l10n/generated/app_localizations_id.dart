@@ -639,6 +639,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Gagal membagikan profil. Silakan coba lagi.';
 
   @override
+  String get profileShowLessForYou =>
+      'Tampilkan lebih sedikit video akun ini di Untukmu';
+
+  @override
+  String get profileRestoreForYou =>
+      'Tampilkan lagi akun ini seperti biasa di Untukmu';
+
+  @override
   String get profileCopyPublicKey => 'Salin kunci publik (npub)';
 
   @override
@@ -5835,6 +5843,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get supportContactSupport => 'Hubungi Dukungan';
 
   @override
+  String get supportAppealEmailSubject => 'Banding akun';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Mohon tinjau kembali keputusan terkait akun saya.\n\nUsername saya (opsional)\n\nApa yang terjadi';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Mulai percakapan atau lihat pesan sebelumnya';
 
@@ -7983,6 +7998,13 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video yang kamu simpan sebagai draf akan muncul di sini';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Belum ada klip tersimpan';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Klip orang lain yang kamu simpan akan muncul di sini.';
 
   @override
   String get libraryNoClipsYetTitle => 'Belum ada klip';
@@ -11919,8 +11941,34 @@ class AppLocalizationsId extends AppLocalizations {
       'Teks yang sudah memakai gaya ini tetap mempertahankan tampilannya.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Gaya efek tersimpan';
+  String get videoEditorEffectStylesTitle => 'Gaya efek';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Siap pakai';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video Rumahan';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film Bisu';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Lamunan';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Senja Emas';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Malam Klub';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Hujan Neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Malam Berhantu';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Aksi Komik';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Simpan efek video ini';
@@ -13820,6 +13868,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Alat kaligrafi';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Tampilkan timeline';
 
   @override
@@ -14806,6 +14857,19 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audiens';
+
+  @override
+  String get videoAudienceEveryone => 'Semua orang';
+
+  @override
+  String get videoAudienceOnlyMe => 'Hanya aku';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Disimpan di Draf hanya di perangkat ini. Pilih Semua orang untuk memposting.';
+
+  @override
   String get videoMetadataTitleLabel => 'Judul';
 
   @override
@@ -15213,6 +15277,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get badgeDetailMadeBy => 'Dibuat oleh';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Tonton seri momen terbaik';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Diberikan ke';
 
   @override
@@ -15303,6 +15370,17 @@ class AppLocalizationsId extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Blokir penerima lencana berikutnya';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Saat kamu kembali, perangkat ini memeriksa siapa yang baru menerima lencana. Blokir disinkronkan antarperangkat. Menonaktifkannya di Keamanan tidak menghapus blokir yang sudah ada.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Blokir otomatis aktif untuk lencana ini.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Pengklaim lencana diblokir';
@@ -17219,6 +17297,23 @@ class AppLocalizationsId extends AppLocalizations {
       'Posting npub-mu di akunmu, lalu tempel tautan ke postingan itu.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'npub kamu';
 
   @override
@@ -18690,6 +18785,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sinkronkan sekarang';
+
+  @override
+  String get listRelayBlocked =>
+      'Relay menolak perubahan ini. Editan kamu tersimpan di perangkat ini.';
 
   @override
   String get listConflictNotice =>

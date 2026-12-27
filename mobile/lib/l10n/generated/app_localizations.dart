@@ -1204,6 +1204,18 @@ abstract class AppLocalizations {
   /// **'Failed to share profile. Please try again.'**
   String get profileShareFailed;
 
+  /// Profile menu action to see fewer recommendations from this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less from this creator in For You'**
+  String get profileShowLessForYou;
+
+  /// Undo the local For You preference and restore the usual frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this creator in For You'**
+  String get profileRestoreForYou;
+
   /// No description provided for @profileCopyPublicKey.
   ///
   /// In en, this message translates to:
@@ -9818,6 +9830,18 @@ abstract class AppLocalizations {
   /// **'Contact Support'**
   String get supportContactSupport;
 
+  /// Subject of an editable email appeal when support messages cannot open.
+  ///
+  /// In en, this message translates to:
+  /// **'Account appeal'**
+  String get supportAppealEmailSubject;
+
+  /// Account appeal email draft. The sender can fill in a username and describe what happened.
+  ///
+  /// In en, this message translates to:
+  /// **'Please review the decision on my account.\n\nMy username (optional)\n\nWhat happened'**
+  String get supportAppealEmailBody;
+
   /// No description provided for @supportContactSupportSubtitle.
   ///
   /// In en, this message translates to:
@@ -13483,6 +13507,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Videos you save as draft will appear here'**
   String get libraryNoDraftsYetSubtitle;
+
+  /// Title for the empty From others tab in My Library.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved clips yet'**
+  String get libraryNoSavedClipsTitle;
+
+  /// Explains that this tab contains only clips the viewer saves from other creators.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips you save from other people will appear here.'**
+  String get libraryNoSavedClipsSubtitle;
 
   /// No description provided for @libraryNoClipsYetTitle.
   ///
@@ -20379,31 +20415,85 @@ abstract class AppLocalizations {
   /// **'Text already using this style keeps its look.'**
   String get videoEditorTitleSavedStyleDeleteConfirmMessage;
 
-  /// Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos.
+  /// Title of the sheet of effect styles, and the tooltip and screen reader label of the button in the video effects editor that opens it. An effect style is a combination of video effects that goes on a video in one tap: some come with the app, others the user saved.
   ///
   /// In en, this message translates to:
-  /// **'Saved effect styles'**
-  String get videoEditorEffectStylesButtonSemanticLabel;
+  /// **'Effect styles'**
+  String get videoEditorEffectStylesTitle;
 
-  /// Button in the saved effect styles sheet that saves every effect of the video being edited as a new style.
+  /// Heading in the effect styles sheet over the styles that come with the app, as opposed to the ones the user saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready-made'**
+  String get videoEditorEffectStylesReadyMade;
+
+  /// Name of an effect style that comes with the app: a home video taped with an old camcorder. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Video'**
+  String get videoEditorEffectStyleHomeVideo;
+
+  /// Name of an effect style that comes with the app: a grainy, flickering silent film from the early days of cinema, in warm gray. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent Movie'**
+  String get videoEditorEffectStyleSilentMovie;
+
+  /// Name of an effect style that comes with the app: faded colors with a soft glow and discs of light. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Daydream'**
+  String get videoEditorEffectStyleDaydream;
+
+  /// Name of an effect style that comes with the app: warm late sun with fireflies. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Summer Evening'**
+  String get videoEditorEffectStyleSummerEvening;
+
+  /// Name of an effect style that comes with the app: the spots of a mirror ball and laser beams in a nightclub. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Club Night'**
+  String get videoEditorEffectStyleClubNight;
+
+  /// Name of an effect style that comes with the app: a neon city at night in the rain. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Rain'**
+  String get videoEditorEffectStyleNeonRain;
+
+  /// Name of an effect style that comes with the app: dark and sickly green, with fog and bats. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Haunted Night'**
+  String get videoEditorEffectStyleHauntedNight;
+
+  /// Name of an effect style that comes with the app: a comic panel with speed lines. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Comic Action'**
+  String get videoEditorEffectStyleComicAction;
+
+  /// Button in the effect styles sheet that saves every effect of the video being edited as a new style.
   ///
   /// In en, this message translates to:
   /// **'Save this video\'s effects'**
   String get videoEditorEffectStylesSaveCurrent;
 
-  /// Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them.
+  /// Note under the save button of the effect styles sheet, shown while the video has effects: tapping a style replaces all of them, and the editor's Undo restores them.
   ///
   /// In en, this message translates to:
   /// **'Applying a style replaces this video\'s effects. Undo brings them back.'**
   String get videoEditorEffectStylesApplyReplaces;
 
-  /// Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save.
+  /// Note under the disabled save button of the effect styles sheet, shown while the video has no effects to save.
   ///
   /// In en, this message translates to:
   /// **'Add an effect to this video first, then save the look here.'**
   String get videoEditorEffectStylesNothingToSave;
 
-  /// Empty state of the saved effect styles sheet, before any combination of effects was saved.
+  /// Note in the effect styles sheet where the saved styles will be listed, shown before any combination of effects was saved.
   ///
   /// In en, this message translates to:
   /// **'Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.'**
@@ -23787,6 +23877,12 @@ abstract class AppLocalizations {
   /// **'Calligraphy tool'**
   String get videoEditorDrawToolCalligraphySemanticLabel;
 
+  /// Quick editor button that opens the full timeline with all editing tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get videoEditorTimelineLabel;
+
   /// No description provided for @videoEditorShowTimelineSemanticLabel.
   ///
   /// In en, this message translates to:
@@ -25366,6 +25462,30 @@ abstract class AppLocalizations {
   /// **'Schedules this video for {time}'**
   String videoMetadataScheduleVideoHint(String time);
 
+  /// Heading and accessible name of the video audience selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Audience'**
+  String get videoAudienceLabel;
+
+  /// Public posting audience for a new recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get videoAudienceEveryone;
+
+  /// Device-only recording option and Library status.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get videoAudienceOnlyMe;
+
+  /// Explains device-only storage and the choice required to publish.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Drafts on this device only. Choose Everyone to post.'**
+  String get videoAudienceLocalHelp;
+
   /// No description provided for @videoMetadataTitleLabel.
   ///
   /// In en, this message translates to:
@@ -26050,6 +26170,12 @@ abstract class AppLocalizations {
   /// **'Made by'**
   String get badgeDetailMadeBy;
 
+  /// Button on a badge detail page that opens the badge's linked curated video playlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch highlight series'**
+  String get badgeDetailWatchSeriesAction;
+
   /// No description provided for @badgeDetailRecipientsTitle.
   ///
   /// In en, this message translates to:
@@ -26169,6 +26295,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Block 1 account} other{Block {count} accounts}}'**
   String badgeDetailBlockClaimantsConfirm(int count);
+
+  /// Opt-in switch and Safety heading for blocking future claimants of a badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Block future claimants'**
+  String get badgeAutoBlockTitle;
+
+  /// Explain that rules are local and removal keeps individual blocks.
+  ///
+  /// In en, this message translates to:
+  /// **'This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.'**
+  String get badgeAutoBlockHelp;
+
+  /// Confirmation after opting into a badge blocking rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic blocking is on for this badge.'**
+  String get badgeAutoBlockEnabled;
 
   /// No description provided for @badgeDetailBlockClaimantsSuccess.
   ///
@@ -29200,6 +29344,36 @@ abstract class AppLocalizations {
   /// **'Post your npub on your account, then paste the link to that post.'**
   String get verifyConnectProofExplainer;
 
+  /// Show a suggested public post with the profile link and public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview proof post'**
+  String get verifyPreviewPost;
+
+  /// Return to copying just the public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only my npub'**
+  String get verifyShowOnlyNpub;
+
+  /// Copy the previewed proof post to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy proof post'**
+  String get verifyCopyPost;
+
+  /// Confirmation after copying a proof post.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof post copied'**
+  String get verifyPostCopied;
+
+  /// Optional public verification post. Keep the full public key outside the link so sites that shorten links still show the key.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m on Divine, bringing back six-second loops made by real people.\n\n{profileUrl}\n\nMy Divine public key is {npub}'**
+  String verifyPostTemplate(String profileUrl, String npub);
+
   /// Caption above the user's own npub, shown so it can be copied into a proof post.
   ///
   /// In en, this message translates to:
@@ -31533,6 +31707,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync now'**
   String get listRetrySync;
+
+  /// A relay refused a list or series edit. The draft remains available locally without automatic retries.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay rejected this change. Your edits are saved on this device.'**
+  String get listRelayBlocked;
 
   /// Curated list conflict recovery: listConflictNotice
   ///

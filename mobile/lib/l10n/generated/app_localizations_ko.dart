@@ -615,6 +615,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileShareFailed => '프로필을 공유하지 못했어요. 다시 시도해보세요.';
 
   @override
+  String get profileShowLessForYou => '추천에서 이 계정의 영상 줄이기';
+
+  @override
+  String get profileRestoreForYou => '추천에서 이 계정의 영상 빈도 복원하기';
+
+  @override
   String get profileCopyPublicKey => '공개 키 복사 (npub)';
 
   @override
@@ -5601,6 +5607,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get supportContactSupport => '지원팀 문의';
 
   @override
+  String get supportAppealEmailSubject => '계정 이의 신청';
+
+  @override
+  String get supportAppealEmailBody =>
+      '제 계정에 대한 결정을 다시 검토해 주세요.\n\n사용자명 (선택)\n\n어떤 일이 있었는지';
+
+  @override
   String get supportContactSupportSubtitle => '대화를 시작하거나 이전 메시지를 확인해요';
 
   @override
@@ -7681,6 +7694,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '임시 저장으로 저장한 동영상이 여기에 표시됩니다';
+
+  @override
+  String get libraryNoSavedClipsTitle => '아직 저장한 클립이 없어요';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '다른 사람의 클립을 저장하면 여기에 표시돼요.';
 
   @override
   String get libraryNoClipsYetTitle => '아직 클립이 없어요';
@@ -11505,7 +11524,34 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 스타일을 이미 쓰고 있는 텍스트는 그대로 유지돼요.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '저장된 효과 스타일';
+  String get videoEditorEffectStylesTitle => '효과 스타일';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => '바로 쓰는 스타일';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => '홈 비디오';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => '무성 영화';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '백일몽';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '여름 저녁';
+
+  @override
+  String get videoEditorEffectStyleClubNight => '클럽의 밤';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => '네온 비';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => '유령의 밤';
+
+  @override
+  String get videoEditorEffectStyleComicAction => '만화 액션';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => '이 영상의 효과 저장';
@@ -13312,6 +13358,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => '캘리그래피 도구';
 
   @override
+  String get videoEditorTimelineLabel => '타임라인';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => '타임라인 표시';
 
   @override
@@ -14257,6 +14306,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '공개 범위';
+
+  @override
+  String get videoAudienceEveryone => '모두';
+
+  @override
+  String get videoAudienceOnlyMe => '나만';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      '이 기기의 임시 보관함에만 저장돼요. 게시하려면 ‘모두’를 선택하세요.';
+
+  @override
   String get videoMetadataTitleLabel => '제목';
 
   @override
@@ -14647,6 +14709,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get badgeDetailMadeBy => '만든 사람';
 
   @override
+  String get badgeDetailWatchSeriesAction => '하이라이트 시리즈 보기';
+
+  @override
   String get badgeDetailRecipientsTitle => '받은 사람';
 
   @override
@@ -14733,6 +14798,16 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => '앞으로 배지를 수락하는 사람 차단';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      '앱으로 돌아오면 이 기기에서 새로 배지를 수락한 사람을 확인합니다. 차단 내역은 기기 간에 동기화됩니다. 안전 설정에서 이 기능을 꺼도 기존 차단은 유지됩니다.';
+
+  @override
+  String get badgeAutoBlockEnabled => '이 배지의 자동 차단이 켜졌습니다.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => '배지 주장 계정을 차단했습니다';
@@ -16563,6 +16638,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get verifyConnectProofExplainer => '그 계정에 npub을 게시하고, 그 게시물 링크를 붙여넣어.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => '내 npub';
 
   @override
@@ -17980,6 +18072,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get listRetrySync => '지금 동기화';
+
+  @override
+  String get listRelayBlocked => '릴레이가 이 변경을 거부했어요. 수정한 내용은 이 기기에 저장되어 있어요.';
 
   @override
   String get listConflictNotice =>

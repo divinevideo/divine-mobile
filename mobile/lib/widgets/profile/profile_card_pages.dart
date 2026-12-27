@@ -107,6 +107,7 @@ class _MenuPage extends StatelessWidget {
             displayName: displayName,
             isFollowing: pages.state.isFollowing,
             isBlocked: pages.state.isBlocked,
+            forYouCreator: pages.state.forYouCreator,
             onAddToList: () => onAction(MoreSheetResult.addToList),
             onCopy: () => onAction(MoreSheetResult.copy),
             onUnfollow: () => onAction(MoreSheetResult.unfollow),

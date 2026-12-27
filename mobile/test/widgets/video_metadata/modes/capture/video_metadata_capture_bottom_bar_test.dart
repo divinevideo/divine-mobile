@@ -308,6 +308,47 @@ void main() {
       expect(saveAsDraftCalled, isTrue);
     });
 
+    testWidgets('Only me saves without posting or making a gallery copy', (
+      tester,
+    ) async {
+      var saveAsDraftCalled = false;
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          localOnly: true,
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onSaveAsDraft: () => saveAsDraftCalled = true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(() => mockNotifier),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+        ),
+      );
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.bySemanticsIdentifier('post_button'), findsNothing);
+      await tester.tap(find.text(l10n.uploadFailureSheetSaveToDraftsButton));
+      await tester.pumpAndSettle();
+
+      expect(saveAsDraftCalled, isTrue);
+      verifyNever(() => mockGallerySaveService.saveVideoToGallery(any()));
+    });
+
     testWidgets('Save draft stays enabled while the render is still running', (
       tester,
     ) async {

@@ -162,7 +162,7 @@ class CreatingSettingsScreen extends ConsumerWidget {
           onTap: () => context.push(CreatorAnalyticsScreen.path),
         ),
         DivineListTile(
-          icon: DivineIconName.sealCheck,
+          icon: DivineIconName.medal,
           title: SettingsSearchItem.settingsBadgesTitle.title(context.l10n),
           subtitle: context.l10n.settingsBadgesSubtitle,
           onTap: () => context.push(BadgesScreen.path),

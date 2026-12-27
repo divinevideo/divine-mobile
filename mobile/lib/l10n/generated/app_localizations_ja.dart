@@ -614,6 +614,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileShareFailed => 'プロフィールの共有がうまくいかなかった。もう一回試してみて。';
 
   @override
+  String get profileShowLessForYou => 'おすすめでこの人の動画を減らす';
+
+  @override
+  String get profileRestoreForYou => 'おすすめでこの人の動画を元の頻度に戻す';
+
+  @override
   String get profileCopyPublicKey => '公開鍵 (npub) をコピー';
 
   @override
@@ -5587,6 +5593,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supportContactSupport => 'サポートに連絡';
 
   @override
+  String get supportAppealEmailSubject => 'アカウントに関する異議申し立て';
+
+  @override
+  String get supportAppealEmailBody =>
+      '私のアカウントに関する判断を再検討してください。\n\nユーザー名（任意）\n\n経緯';
+
+  @override
   String get supportContactSupportSubtitle => '会話を始めたり、過去のメッセージを確認するよ';
 
   @override
@@ -7661,6 +7674,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '下書きとして保存した動画がここに表示されます';
+
+  @override
+  String get libraryNoSavedClipsTitle => '保存したクリップはまだありません';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '他の人のクリップを保存すると、ここに表示されます。';
 
   @override
   String get libraryNoClipsYetTitle => 'まだクリップがありません';
@@ -11492,7 +11511,34 @@ class AppLocalizationsJa extends AppLocalizations {
       'このスタイルをすでに使っているテキストの見た目は変わりません。';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '保存済みのエフェクトスタイル';
+  String get videoEditorEffectStylesTitle => 'エフェクトスタイル';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'すぐ使えるスタイル';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'ホームビデオ';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'サイレント映画';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '白昼夢';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '夏の夕暮れ';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'クラブナイト';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'ネオンの雨';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'おばけの夜';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'コミックアクション';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'この動画のエフェクトを保存';
@@ -13297,6 +13343,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'カリグラフィーツール';
 
   @override
+  String get videoEditorTimelineLabel => 'タイムライン';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'タイムラインを表示';
 
   @override
@@ -14242,6 +14291,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '公開範囲';
+
+  @override
+  String get videoAudienceEveryone => '全員';
+
+  @override
+  String get videoAudienceOnlyMe => '自分のみ';
+
+  @override
+  String get videoAudienceLocalHelp => 'この端末の下書きにのみ保存されます。投稿するには「全員」を選んでください。';
+
+  @override
   String get videoMetadataTitleLabel => 'タイトル';
 
   @override
@@ -14631,6 +14692,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgeDetailMadeBy => '作った人';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'ハイライトシリーズを見る';
+
+  @override
   String get badgeDetailRecipientsTitle => '贈った相手';
 
   @override
@@ -14717,6 +14781,16 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => '今後バッジを受け取る人をブロック';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'アプリに戻ると、この端末で新たな受け取りを確認します。ブロックは端末間で同期されます。「安全」でオフにしても既存のブロックは残ります。';
+
+  @override
+  String get badgeAutoBlockEnabled => 'このバッジの自動ブロックをオンにしました。';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'バッジ申請者をブロックしました';
@@ -16548,6 +16622,23 @@ class AppLocalizationsJa extends AppLocalizations {
       '自分の npub をそのアカウントで投稿して、その投稿のリンクを貼ってね。';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'あなたの npub';
 
   @override
@@ -17970,6 +18061,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get listRetrySync => '今すぐ同期';
+
+  @override
+  String get listRelayBlocked => 'リレーがこの変更を拒否しました。編集内容はこの端末に保存されています。';
 
   @override
   String get listConflictNotice =>

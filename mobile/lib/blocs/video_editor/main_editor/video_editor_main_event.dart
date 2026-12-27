@@ -219,6 +219,11 @@ class VideoEditorReorderingChanged extends VideoEditorMainEvent {
   List<Object?> get props => [isReordering];
 }
 
+/// Leaves quick editing for the full timeline for this editor session.
+class VideoEditorTimelineOpened extends VideoEditorMainEvent {
+  const VideoEditorTimelineOpened();
+}
+
 /// Triggered when the timeline visibility should be toggled.
 class VideoEditorTimelineVisibilityToggled extends VideoEditorMainEvent {
   const VideoEditorTimelineVisibilityToggled();

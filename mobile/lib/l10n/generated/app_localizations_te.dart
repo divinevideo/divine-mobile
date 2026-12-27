@@ -707,6 +707,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'ప్రొఫైల్‌ను భాగస్వామ్యం చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get profileShowLessForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించండి';
+
+  @override
+  String get profileRestoreForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించండి';
+
+  @override
   String get profileCopyPublicKey => 'పబ్లిక్ కీని కాపీ చేయండి (npub)';
 
   @override
@@ -6084,6 +6092,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get supportContactSupport => 'మద్దతును సంప్రదించండి';
 
   @override
+  String get supportAppealEmailSubject => 'ఖాతాపై అప్పీల్';
+
+  @override
+  String get supportAppealEmailBody =>
+      'దయచేసి నా ఖాతాకు సంబంధించిన నిర్ణయాన్ని మళ్లీ సమీక్షించండి.\n\nనా వినియోగదారు పేరు (ఐచ్ఛికం)\n\nఏం జరిగింది';
+
+  @override
   String get supportContactSupportSubtitle =>
       'సంభాషణను ప్రారంభించండి లేదా గత సందేశాలను వీక్షించండి';
 
@@ -8276,6 +8291,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'మీరు డ్రాఫ్ట్‌గా సేవ్ చేసిన వీడియోలు ఇక్కడ కనిపిస్తాయి';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'ఇంకా సేవ్ చేసిన క్లిప్‌లు లేవు';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'మీరు సేవ్ చేసిన ఇతరుల క్లిప్‌లు ఇక్కడ కనిపిస్తాయి.';
 
   @override
   String get libraryNoClipsYetTitle => 'ఇంకా క్లిప్‌లు లేవు';
@@ -12282,8 +12304,34 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ శైలిని ఇప్పటికే వాడుతున్న వచనం తన లుక్‌ను అలాగే ఉంచుకుంటుంది.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'సేవ్ చేసిన ఎఫెక్ట్ శైలులు';
+  String get videoEditorEffectStylesTitle => 'ఎఫెక్ట్ శైలులు';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'సిద్ధంగా ఉన్నవి';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'హోమ్ వీడియో';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'మూకీ సినిమా';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'పగటి కల';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'వేసవి సాయంత్రం';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'క్లబ్ నైట్';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'నియాన్ వర్షం';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'దెయ్యాల రాత్రి';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'కామిక్ యాక్షన్';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14221,6 +14269,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'కాలిగ్రఫీ సాధనం';
 
   @override
+  String get videoEditorTimelineLabel => 'కాలక్రమం';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'కాలక్రమాన్ని చూపు';
 
   @override
@@ -15225,6 +15276,19 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ప్రేక్షకులు';
+
+  @override
+  String get videoAudienceEveryone => 'అందరూ';
+
+  @override
+  String get videoAudienceOnlyMe => 'నేను మాత్రమే';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'ఈ పరికరంలో మాత్రమే డ్రాఫ్ట్‌లలో సేవ్ అవుతుంది. పోస్ట్ చేయడానికి అందరూ ఎంచుకోండి.';
+
+  @override
   String get videoMetadataTitleLabel => 'శీర్షిక';
 
   @override
@@ -15639,6 +15703,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get badgeDetailMadeBy => 'ద్వారా తయారు చేయబడింది';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'ముఖ్యమైన క్షణాల సిరీస్ చూడండి';
+
+  @override
   String get badgeDetailRecipientsTitle => 'వీరికి ప్రదానం చేయబడింది';
 
   @override
@@ -15731,6 +15798,18 @@ class AppLocalizationsTe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle =>
+      'ఇకపై బ్యాడ్జ్‌ను స్వీకరించేవారిని బ్లాక్ చేయండి';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'మీరు తిరిగి వచ్చినప్పుడు ఈ పరికరం కొత్తగా బ్యాడ్జ్‌ను స్వీకరించిన వారిని తనిఖీ చేస్తుంది. బ్లాక్‌లు పరికరాల మధ్య సమకాలీకరించబడతాయి. భద్రతలో దీన్ని ఆపినా ప్రస్తుత బ్లాక్‌లు కొనసాగుతాయి.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'ఈ బ్యాడ్జ్‌కు ఆటోమేటిక్ బ్లాకింగ్ ఆన్ అయింది.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17715,6 +17794,23 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఖాతాలో మీ npubని పోస్ట్ చేసి, ఆ పోస్ట్‌కి లింక్‌ను అతికించండి.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'మీ npub';
 
   @override
@@ -19213,6 +19309,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get listRetrySync => 'ఇప్పుడే సింక్ చేయండి';
+
+  @override
+  String get listRelayBlocked =>
+      'రిలే ఈ మార్పును తిరస్కరించింది. మీరు చేసిన సవరణలు ఈ పరికరంలో సేవ్ అయ్యాయి.';
 
   @override
   String get listConflictNotice =>

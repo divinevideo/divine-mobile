@@ -688,6 +688,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileShareFailed => 'Kunde inte dela profil. Försök igen.';
 
   @override
+  String get profileShowLessForYou =>
+      'Visa mindre från det här kontot i För dig';
+
+  @override
+  String get profileRestoreForYou =>
+      'Visa det här kontot som vanligt i För dig';
+
+  @override
   String get profileCopyPublicKey => 'Kopiera publik nyckel (npub)';
 
   @override
@@ -5906,6 +5914,13 @@ class AppLocalizationsSv extends AppLocalizations {
   String get supportContactSupport => 'Kontakta support';
 
   @override
+  String get supportAppealEmailSubject => 'Överklagande av kontobeslut';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Jag vill att ni omprövar beslutet om mitt konto.\n\nMitt användarnamn (valfritt)\n\nVad som hände';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Starta en konversation eller visa tidigare meddelanden';
 
@@ -8059,6 +8074,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Videor du sparar som utkast visas här';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Inga sparade klipp än';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Här visas klipp från andra som du sparar.';
 
   @override
   String get libraryNoClipsYetTitle => 'Inga klipp än';
@@ -12016,8 +12038,34 @@ class AppLocalizationsSv extends AppLocalizations {
       'Text som redan använder stilen behåller sin look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Sparade effektstilar';
+  String get videoEditorEffectStylesTitle => 'Effektstilar';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Färdiga';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Hemvideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stumfilm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Dagdröm';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Sommarkväll';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Klubbnatt';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregn';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Spöknatt';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Serieaction';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13928,6 +13976,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Kalligrafiverktyg';
 
   @override
+  String get videoEditorTimelineLabel => 'Tidslinje';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Visa tidslinje';
 
   @override
@@ -14919,6 +14970,19 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Målgrupp';
+
+  @override
+  String get videoAudienceEveryone => 'Alla';
+
+  @override
+  String get videoAudienceOnlyMe => 'Bara jag';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Sparas i Utkast bara på den här enheten. Välj Alla för att publicera.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override
@@ -15329,6 +15393,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get badgeDetailMadeBy => 'Skapad av';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Se serien med höjdpunkter';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Utdelad till';
 
   @override
@@ -15421,6 +15488,17 @@ class AppLocalizationsSv extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Blockera framtida innehavare';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Enheten kontrollerar vilka som har tagit emot märket när du återvänder. Blockeringar synkas mellan enheter. Befintliga blockeringar kvarstår om du stänger av detta under Säkerhet.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisk blockering är på för det här märket.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Konton med badgen blockerade';
@@ -17365,6 +17443,23 @@ class AppLocalizationsSv extends AppLocalizations {
       'Posta din npub på ditt konto och klistra sedan in länken till inlägget.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Din npub';
 
   @override
@@ -18850,6 +18945,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Synkronisera nu';
+
+  @override
+  String get listRelayBlocked =>
+      'Reläet avvisade ändringen. Dina ändringar finns sparade på den här enheten.';
 
   @override
   String get listConflictNotice =>

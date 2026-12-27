@@ -219,6 +219,9 @@ enum DivineIconName {
   listPlus('list_plus'),
   lockSimple('lock_simple'),
   logo('logo'),
+
+  /// A round medal with a notched ribbon for creator-awarded badges.
+  medal('medal'),
   menu('menu'),
   microphone('microphone'),
 
@@ -415,7 +418,6 @@ class DivineIcon extends StatelessWidget {
     required this.icon,
     this.size = 24,
     this.color,
-    this.fit = BoxFit.contain,
     super.key,
   });
 
@@ -427,14 +429,6 @@ class DivineIcon extends StatelessWidget {
 
   /// The color to apply to the icon. If null, uses the icon's original colors.
   final Color? color;
-
-  /// How the artwork is inscribed into the [size] box. Defaults to
-  /// [BoxFit.contain], which letterboxes a non-square asset.
-  ///
-  /// [BoxFit.cover] instead fills the box and crops the overflow, which is
-  /// what a wide asset like the wordmark needs when it stands in for a square
-  /// avatar.
-  final BoxFit fit;
 
   /// Upper bound on how far [size] grows with the system text scale.
   ///
@@ -468,7 +462,6 @@ class DivineIcon extends StatelessWidget {
       AssetBytesLoader(icon.vectorAssetPath, packageName: 'divine_ui'),
       width: dimension,
       height: dimension,
-      fit: fit,
       colorFilter: color != null
           ? ColorFilter.mode(color!, BlendMode.srcIn)
           : null,

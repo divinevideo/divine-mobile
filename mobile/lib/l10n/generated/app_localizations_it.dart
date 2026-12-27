@@ -708,6 +708,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile condividere il profilo. Riprova.';
 
   @override
+  String get profileShowLessForYou =>
+      'Mostra meno video di questo account in Per te';
+
+  @override
+  String get profileRestoreForYou => 'Ripristina questo account in Per te';
+
+  @override
   String get profileCopyPublicKey => 'Copia chiave pubblica (npub)';
 
   @override
@@ -5985,6 +5992,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get supportContactSupport => 'Contatta l\'assistenza';
 
   @override
+  String get supportAppealEmailSubject => 'Ricorso per il mio account';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Vi chiedo di riesaminare la decisione sul mio account.\n\nIl mio nome utente (facoltativo)\n\nCosa è successo';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Inizia una conversazione o vedi i messaggi passati';
 
@@ -8157,6 +8171,13 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'I video salvati come bozza appariranno qui';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Ancora nessuna clip salvata';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Qui appariranno le clip di altre persone che salvi.';
 
   @override
   String get libraryNoClipsYetTitle => 'Ancora nessuna clip';
@@ -12151,8 +12172,34 @@ class AppLocalizationsIt extends AppLocalizations {
       'I testi che usano già questo stile mantengono il loro look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Stili di effetti salvati';
+  String get videoEditorEffectStylesTitle => 'Stili di effetti';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Pronti all\'uso';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video di famiglia';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film muto';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Sogno a occhi aperti';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Sera d\'estate';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Notte in discoteca';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Pioggia al neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Notte stregata';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Azione a fumetti';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14075,6 +14122,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Strumento calligrafia';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Mostra timeline';
 
   @override
@@ -15085,6 +15135,19 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Pubblico';
+
+  @override
+  String get videoAudienceEveryone => 'Chiunque';
+
+  @override
+  String get videoAudienceOnlyMe => 'Solo io';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Si salva nelle bozze solo su questo dispositivo. Scegli Chiunque per pubblicare.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titolo';
 
   @override
@@ -15502,6 +15565,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get badgeDetailMadeBy => 'Creato da';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Guarda la serie dei momenti migliori';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Assegnato a';
 
   @override
@@ -15592,6 +15659,17 @@ class AppLocalizationsIt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Blocca chi accetterà il badge';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Questo dispositivo verifica le nuove accettazioni al tuo ritorno. I blocchi si sincronizzano tra i dispositivi. Se disattivi questa opzione in Sicurezza, i blocchi esistenti restano attivi.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Blocco automatico attivo per questo badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17570,6 +17648,23 @@ class AppLocalizationsIt extends AppLocalizations {
       'Pubblica il tuo npub sul tuo account, poi incolla il link a quel post.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Il tuo npub';
 
   @override
@@ -19071,6 +19166,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sincronizza ora';
+
+  @override
+  String get listRelayBlocked =>
+      'Il relay ha rifiutato questa modifica. Le tue modifiche sono salvate su questo dispositivo.';
 
   @override
   String get listConflictNotice =>

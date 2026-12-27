@@ -687,6 +687,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّرت مشاركة الملف الشخصي. يرجى المحاولة مرّة أخرى.';
 
   @override
+  String get profileShowLessForYou => 'عرض مقاطع أقل من هذا الحساب في «لك»';
+
+  @override
+  String get profileRestoreForYou => 'إعادة عرض هذا الحساب كالمعتاد في «لك»';
+
+  @override
   String get profileCopyPublicKey => 'نسخ المفتاح العام (npub)';
 
   @override
@@ -5929,6 +5935,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supportContactSupport => 'التواصل مع الدعم';
 
   @override
+  String get supportAppealEmailSubject => 'اعتراض على قرار بشأن الحساب';
+
+  @override
+  String get supportAppealEmailBody =>
+      'أرجو مراجعة القرار المتعلق بحسابي.\n\nاسم المستخدم (اختياري)\n\nما حدث';
+
+  @override
   String get supportContactSupportSubtitle =>
       'ابدأ محادثة أو اطّلع على الرسائل السابقة';
 
@@ -8091,6 +8104,13 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'ستُظهر الفيديو الذي تحفظه كمسودة هنا';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'لا توجد مقاطع محفوظة بعد';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'ستظهر هنا مقاطع الآخرين بعد حفظها في مكتبتك.';
 
   @override
   String get libraryNoClipsYetTitle => 'لا توجد مقاطع بعد';
@@ -12043,8 +12063,34 @@ class AppLocalizationsAr extends AppLocalizations {
       'النصوص التي تستخدم هذا النمط بالفعل تحتفظ بمظهرها.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'أنماط التأثيرات المحفوظة';
+  String get videoEditorEffectStylesTitle => 'أنماط التأثيرات';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'جاهزة';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'فيديو منزلي';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'فيلم صامت';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'حلم يقظة';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'أمسية صيفية';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'ليلة في النادي';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'مطر نيون';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'ليلة مسكونة';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'أكشن كوميكس';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'حفظ تأثيرات هذا الفيديو';
@@ -13929,6 +13975,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'أداة فن الخط';
 
   @override
+  String get videoEditorTimelineLabel => 'الجدول الزمني';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'إظهار الجدول الزمني';
 
   @override
@@ -14932,6 +14981,19 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'الجمهور';
+
+  @override
+  String get videoAudienceEveryone => 'الجميع';
+
+  @override
+  String get videoAudienceOnlyMe => 'أنا فقط';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'يُحفظ في المسودات على هذا الجهاز فقط. اختر «الجميع» للنشر.';
+
+  @override
   String get videoMetadataTitleLabel => 'العنوان';
 
   @override
@@ -15342,6 +15404,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get badgeDetailMadeBy => 'من صنعها';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'شاهد سلسلة أبرز اللحظات';
+
+  @override
   String get badgeDetailRecipientsTitle => 'مُنحت لـ';
 
   @override
@@ -15431,6 +15496,16 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'حظر من يقبل الشارة لاحقًا';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'يتحقق هذا الجهاز عند عودتك ممن قبل الشارة مؤخرًا. تتم مزامنة الحظر بين الأجهزة. عند إيقاف الخيار في الأمان، يبقى الحظر الحالي.';
+
+  @override
+  String get badgeAutoBlockEnabled => 'الحظر التلقائي مفعّل لهذه الشارة.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'تم حظر من يضعون الشارة';
@@ -17403,6 +17478,23 @@ class AppLocalizationsAr extends AppLocalizations {
       'انشر npub الخاص بك على حسابك، ثم الصق رابط ذلك المنشور.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'npub الخاص بك';
 
   @override
@@ -18914,6 +19006,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'زامن الآن';
+
+  @override
+  String get listRelayBlocked =>
+      'رفض خادم الترحيل هذا التغيير. حُفظت تعديلاتك على هذا الجهاز.';
 
   @override
   String get listConflictNotice =>

@@ -21,7 +21,9 @@ import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashta
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
@@ -367,8 +369,10 @@ class UserDataCleanupService {
   static const List<String> identityChangePrefixes = [
     AccountPreferenceStore.legacyImportStoragePrefix,
     ContentBlocklistRepository.moderationJournalPrefix,
+    BadgeClaimantRules.storagePrefix,
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
+    ForYouCreatorPreferences.storagePrefix,
     SeriesStartNudgeStore.storagePrefix,
     SharedPreferencesAnnouncementStore.storagePrefix,
     FunnelcakeCreatorHighlightsRepository.presentationPrefix,
@@ -570,8 +574,10 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(FindPeopleDismissalStore.storageKey(userPubkey));
+    await remove(ForYouCreatorPreferences.storageKey(userPubkey));
     await remove(SeriesStartNudgeStore.storageKey(userPubkey));
     await remove(FollowingCacheRecord.storageKey(userPubkey));
+    await remove(BadgeClaimantRules.storageKey(userPubkey));
     await remove(followingPrefetchMarkerKey(userPubkey));
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
     await remove(MessagesPreferenceService.storageKey(userPubkey));
@@ -916,8 +922,10 @@ class UserDataCleanupService {
       for (final key in [
         SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
         FindPeopleDismissalStore.storageKey(userPubkey),
+        ForYouCreatorPreferences.storageKey(userPubkey),
         SeriesStartNudgeStore.storageKey(userPubkey),
         FollowingCacheRecord.storageKey(userPubkey),
+        BadgeClaimantRules.storageKey(userPubkey),
         followingPrefetchMarkerKey(userPubkey),
         MinorAccountReviewStatusStore.storageKey(userPubkey),
       ]) {

@@ -19,6 +19,7 @@ import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/home_feed_resume_manager.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
@@ -1409,12 +1410,17 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       if (source.type == VideoFeedSourceType.newVideos) {
         var previousUntil =
             state.coordination.newVideosUntil ?? _oldestTimestamp(state.videos);
-        var previousCursor = state.paginationCursor;
+        // Match Explore Latest's budget. Advancing the cursor alone does
+        // not mean viewers are seeing anything new. Cycles can also span
+        // several pages, so remember every cursor requested by this load.
+        final requestedCursors = {state.paginationCursor};
+        var pagesRead = 0;
         while (true) {
+          pagesRead++;
           final nextUntil = _oldestTimestamp(result.videos);
           final nextCursor = result.paginationCursor;
           final progressed = nextCursor != null
-              ? nextCursor != previousCursor
+              ? requestedCursors.add(nextCursor)
               : nextUntil != null &&
                     (previousUntil == null || nextUntil < previousUntil);
           final hasMore = result.hasMore ?? result.videos.isNotEmpty;
@@ -1432,7 +1438,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
             ...playableIncoming.where((v) => existingKeys.add(v.feedDedupKey)),
           ]);
           final addedDisplayable = displayable.length > updatedExisting.length;
-          if (addedDisplayable || !hasMore || !progressed) {
+          if (addedDisplayable ||
+              !hasMore ||
+              !progressed ||
+              pagesRead >= maxSeenOnlyFeedPages) {
             emit(
               state.copyWith(
                 coordination: state.coordination.copyWith(
@@ -1451,7 +1460,6 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
             break;
           }
           previousUntil = nextUntil;
-          previousCursor = nextCursor;
           // Save the skipped page's position and any removals/replacements so
           // a failed fetch retries here without restoring refused rows or
           // jumping away from the active video.
@@ -1537,6 +1545,13 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       }
       if (source.type == VideoFeedSourceType.newVideos) {
         updatedVideos = filterNewFeedVideos(updatedVideos);
+      } else if (source.type == VideoFeedSourceType.forYou) {
+        updatedVideos = ForYouCreatorPreferences.applyToPage(
+          updatedVideos,
+          _sharedPreferences,
+          _userPubkey,
+          keepPrefix: updatedExisting.length,
+        );
       }
       final addedUniqueVideos = updatedVideos.length > updatedExisting.length;
 
@@ -2463,9 +2478,17 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         if (!canEmit()) return;
       }
 
-      final validVideos = _withoutRemovedVideos(result.videos)
+      var validVideos = _withoutRemovedVideos(result.videos)
           .where((v) => v.videoUrl != null && v.isSupportedOnCurrentPlatform)
           .toList();
+
+      if (source.type == VideoFeedSourceType.forYou) {
+        validVideos = ForYouCreatorPreferences.applyToPage(
+          validVideos,
+          _sharedPreferences,
+          _userPubkey,
+        );
+      }
 
       _lastRefreshedAt = DateTime.now();
 

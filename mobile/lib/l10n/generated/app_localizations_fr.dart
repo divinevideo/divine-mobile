@@ -712,6 +712,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get profileShareFailed => 'Échec du partage du profil. Réessaie.';
 
   @override
+  String get profileShowLessForYou =>
+      'Voir moins de vidéos de ce compte dans Pour toi';
+
+  @override
+  String get profileRestoreForYou => 'Rétablir ce compte dans Pour toi';
+
+  @override
   String get profileCopyPublicKey => 'Copier la clé publique (npub)';
 
   @override
@@ -6003,6 +6010,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get supportContactSupport => 'Contacter le support';
 
   @override
+  String get supportAppealEmailSubject =>
+      'Contestation d’une décision concernant mon compte';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Merci de réexaminer la décision concernant mon compte.\n\nMon nom d’utilisateur (facultatif)\n\nCe qui s’est passé';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Démarre une conversation ou consulte les messages passés';
 
@@ -8180,6 +8195,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Les vidéos enregistrées en brouillon apparaîtront ici';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Aucun clip sauvegardé pour le moment';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Les clips des autres que tu sauvegardes apparaîtront ici.';
 
   @override
   String get libraryNoClipsYetTitle => 'Pas encore de clips';
@@ -12188,8 +12210,34 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les textes qui utilisent déjà ce style gardent leur look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Styles d\'effets enregistrés';
+  String get videoEditorEffectStylesTitle => 'Styles d\'effets';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Prêts à l\'emploi';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Vidéo de famille';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film muet';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Rêverie';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Soir d\'été';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Nuit en club';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Pluie de néons';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Nuit hantée';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Action BD';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14116,6 +14164,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Outil calligraphie';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Afficher la timeline';
 
   @override
@@ -15128,6 +15179,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audience';
+
+  @override
+  String get videoAudienceEveryone => 'Tout le monde';
+
+  @override
+  String get videoAudienceOnlyMe => 'Moi uniquement';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Enregistré dans les brouillons sur cet appareil uniquement. Choisis « Tout le monde » pour publier.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titre';
 
   @override
@@ -15544,6 +15608,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get badgeDetailMadeBy => 'Créé par';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Voir la série des temps forts';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Décerné à';
 
   @override
@@ -15636,6 +15703,17 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Bloquer les futurs titulaires';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Cet appareil vérifie les nouvelles acceptations à votre retour. Les blocages se synchronisent entre appareils. Les blocages existants restent en place après désactivation dans Sécurité.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Le blocage automatique est activé pour ce badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Porteurs du badge bloqués';
@@ -17613,6 +17691,23 @@ class AppLocalizationsFr extends AppLocalizations {
       'Publie ton npub sur ton compte, puis colle le lien vers ce post.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Ton npub';
 
   @override
@@ -19119,6 +19214,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Synchroniser maintenant';
+
+  @override
+  String get listRelayBlocked =>
+      'Le relais a refusé cette modification. Tes modifications sont enregistrées sur cet appareil.';
 
   @override
   String get listConflictNotice =>

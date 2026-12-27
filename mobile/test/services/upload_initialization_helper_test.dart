@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/services/upload_initialization_helper.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -25,6 +26,12 @@ class MockPathProviderPlatform extends Fake
   Future<String?> getApplicationSupportPath() async {
     return '/tmp/test_app_support';
   }
+}
+
+class _FailingBoxOpens implements HiveBoxOpenObserver {
+  @override
+  Future<T> observe<T>(String boxName, Future<T> Function() open) =>
+      Future.error(StateError('storage unavailable'));
 }
 
 void main() {
@@ -182,6 +189,29 @@ void main() {
 
       expect(box2.isOpen, isTrue);
     });
+
+    test(
+      'a caller waiting for another open fails as soon as that open fails',
+      () async {
+        final originalObserver = HiveBoxOpener.observerForTesting;
+        HiveBoxOpener.observerForTesting = _FailingBoxOpens();
+        addTearDown(() => HiveBoxOpener.observerForTesting = originalObserver);
+
+        await Future.wait([
+          expectLater(
+            UploadInitializationHelper.initializeUploadsBox(),
+            throwsStateError,
+          ),
+          expectLater(
+            UploadInitializationHelper.initializeUploadsBox(),
+            throwsException,
+          ),
+        ]);
+      },
+      // The first open gives up after its retries, in under two seconds. The
+      // second used to go on waiting for 30.
+      timeout: const Timeout(Duration(seconds: 15)),
+    );
 
     test('debug state shows correct information', () async {
       final stateBefore = UploadInitializationHelper.getDebugState();

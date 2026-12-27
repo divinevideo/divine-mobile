@@ -917,7 +917,7 @@ void main() {
         expect(find.text('@aeontropy'), findsNothing);
       });
 
-      testWidgets('gives the moderation account its bundled wordmark and '
+      testWidgets('gives the moderation account its bundled brand mark and '
           'shared name', (tester) async {
         await openWith(
           tester,
