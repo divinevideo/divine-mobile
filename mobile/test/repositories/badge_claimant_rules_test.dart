@@ -161,7 +161,7 @@ void main() {
       expect(batches, isEmpty);
       await expectLater(
         store.enable(second, alreadyHandled: {}),
-        throwsStateError,
+        throwsA(isA<BadgeRuleAccountChangedException>()),
       );
     });
 

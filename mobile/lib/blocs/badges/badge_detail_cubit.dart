@@ -155,7 +155,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
         final rules = _claimantRules;
         if (rules != null && !rules.isCurrent ||
             includeFuture && rules == null) {
-          throw StateError('The account for this badge changed');
+          throw const BadgeRuleAccountChangedException();
         }
         if (pubkeys.isNotEmpty) {
           await _contentBlocklistRepository.blockUsers(pubkeys);

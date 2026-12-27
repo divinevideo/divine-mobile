@@ -9,6 +9,16 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+/// Thrown when the signed-in account changed before a badge rule was saved.
+class BadgeRuleAccountChangedException implements Exception {
+  /// Creates a [BadgeRuleAccountChangedException].
+  const BadgeRuleAccountChangedException();
+
+  @override
+  String toString() =>
+      'BadgeRuleAccountChangedException: the signed-in account changed';
+}
+
 /// A rule is local. Its matches become ordinary blocks via the same batch
 /// operation used on the badge page. Removing a rule never undoes a block.
 class BadgeClaimantRules {
@@ -86,7 +96,7 @@ class BadgeClaimantRules {
   /// snapshot captured before its outstanding network read.
   Future<void> _update(void Function(Map<BadgeCoordinate, Set<String>>) edit) {
     final write = _writes.then((_) async {
-      if (!isCurrent) throw StateError('Badge rule owner changed');
+      if (!isCurrent) throw const BadgeRuleAccountChangedException();
       final previous = Map.of(_handled);
       edit(_handled);
       final key = storageKey(owner);
