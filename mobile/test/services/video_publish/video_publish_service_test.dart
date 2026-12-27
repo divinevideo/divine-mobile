@@ -3248,7 +3248,7 @@ void main() {
         });
         when(
           () => mockUploadManager.resumeInterruptedUpload(any()),
-        ).thenReturn(null);
+        ).thenAnswer((_) async {});
         when(
           () => mockVideoEventPublisher.publishVideoEvent(
             allowVideoReuse: any(named: 'allowVideoReuse'),
@@ -3287,6 +3287,106 @@ void main() {
             onProgress: any(named: 'onProgress'),
           ),
         );
+      });
+
+      group('of an interrupted upload', () {
+        final uploading = _createPendingUpload(status: UploadStatus.uploading);
+
+        setUp(() {
+          _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+          );
+          when(
+            () => mockUploadManager.findReusableUpload(any()),
+          ).thenReturn(uploading);
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        // Without the end these tests wait for, the post waits for good.
+        Future<PublishResult> publish() => service
+            .publishVideo(draft: _createTestDraft())
+            .timeout(const Duration(seconds: 5));
+
+        test('fails when the upload ends without saving a result', () async {
+          when(() => mockUploadManager.getUpload(any())).thenReturn(uploading);
+
+          expect(await publish(), isA<PublishError>());
+          verify(
+            () => mockUploadManager.resumeInterruptedUpload(uploading.id),
+          ).called(1);
+        });
+
+        test('names full storage when the failure shows before saving it '
+            'fails', () async {
+          // Hive shows a new status while it is still writing it to disk, and
+          // takes it back when that fails.
+          final failed = _createPendingUpload(
+            status: UploadStatus.failed,
+          ).copyWith(errorMessage: 'Server is temporarily unavailable.');
+          final run = Completer<void>();
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(any()),
+          ).thenAnswer((_) => run.future);
+          var reads = 0;
+          when(() => mockUploadManager.getUpload(any())).thenAnswer((_) {
+            if (reads++ == 0) return failed;
+            if (!run.isCompleted) {
+              run.completeError(
+                const FileSystemException(
+                  'writeFrom failed',
+                  'pending_uploads.hive',
+                  OSError('No space left on device', 28),
+                ),
+              );
+            }
+            return uploading;
+          });
+
+          expect(
+            await publish(),
+            isA<PublishError>().having(
+              (error) => error.kind,
+              'kind',
+              PublishErrorKind.lowStorage,
+            ),
+          );
+        });
+
+        test('fails when the upload is deleted while it still runs', () async {
+          // Deleting the account that owns the upload does this.
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(any()),
+          ).thenAnswer((_) => Completer<void>().future);
+          var reads = 0;
+          when(
+            () => mockUploadManager.getUpload(any()),
+          ).thenAnswer((_) => reads++ == 0 ? uploading : null);
+
+          expect(await publish(), isA<PublishError>());
+          verify(
+            () => mockUploadManager.resumeInterruptedUpload(uploading.id),
+          ).called(1);
+        });
+
+        test('waits on while the server still processes the video', () async {
+          final processing = _createPendingUpload(
+            status: UploadStatus.processing,
+          );
+          final ready = _createPendingUpload(
+            status: UploadStatus.readyToPublish,
+          );
+          var reads = 0;
+          when(
+            () => mockUploadManager.getUpload(any()),
+          ).thenAnswer((_) => reads++ < 3 ? processing : ready);
+
+          expect(await publish(), isA<PublishSuccess>());
+        });
       });
     });
 
