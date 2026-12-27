@@ -54,6 +54,7 @@ class ListVideoPlayerMode extends ConsumerStatefulWidget {
     this.continuousPlaybackEnabled = false,
     this.communityWarningValidity,
     this.isEpisodeUnavailable,
+    this.onVideoShown,
     super.key,
   });
 
@@ -93,6 +94,10 @@ class ListVideoPlayerMode extends ConsumerStatefulWidget {
   /// Excludes episodes already hidden, removed or confirmed unavailable.
   final bool Function(VideoEvent)? isEpisodeUnavailable;
 
+  /// Called when playback moves on to another video than the one it was on,
+  /// so not for the one it opened with. It can run while building.
+  final ValueChanged<VideoEvent>? onVideoShown;
+
   @override
   ConsumerState<ListVideoPlayerMode> createState() =>
       _ListVideoPlayerModeState();
@@ -130,15 +135,29 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
   VideoEvent? _continueFrom;
   bool _pausedByViewer = false;
 
+  /// The [VideoEvent.feedDedupKey] of the video showing.
+  String? _shownKey;
+
   bool get _hasSelectedVideo =>
       widget.activeIndex >= 0 && widget.activeIndex < widget.videos.length;
 
   @override
   void initState() {
     super.initState();
+    if (_hasSelectedVideo) {
+      _shownKey = widget.videos[widget.activeIndex].feedDedupKey;
+    }
     _startLivePlayback();
     _watchEpisodeRemovals();
     _checkContinuousPlayback();
+  }
+
+  void _reportShown(VideoEvent video) {
+    final previous = _shownKey;
+    final current = _shownKey = video.feedDedupKey;
+    if (previous != null && previous != current) {
+      widget.onVideoShown?.call(video);
+    }
   }
 
   bool _isThumbnailWarned(VideoEvent video) =>
@@ -299,7 +318,10 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
               }),
               // A warning that arrives while it plays hands the series to the
               // page-by-page player, which goes on from the episode playing.
-              onEpisodeShown: (episode) => _continueFrom = episode,
+              onEpisodeShown: (episode) {
+                _continueFrom = episode;
+                _reportShown(episode);
+              },
               onViewerPauseChanged: (paused) => _pausedByViewer = paused,
               trafficSource: widget.trafficSource,
               bottomBarBuilder: bottomBarBuilder,
@@ -314,6 +336,7 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
               contextTitle: widget.listName,
               trafficSource: widget.trafficSource,
               onBack: widget.onExit,
+              onActiveVideoChanged: _reportShown,
               bottomBarBuilder: bottomBarBuilder,
               replaceInPlaceOnAdvance: series != null,
               autoAdvance: series != null,

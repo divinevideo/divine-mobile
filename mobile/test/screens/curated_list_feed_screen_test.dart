@@ -654,11 +654,11 @@ void main() {
               discoveredList: discovered,
               overrideVideoEvents: false,
               extraOverrides: [
-                videoEventsByIdsProvider(discovered.videoEventIds)
-                    .overrideWith((ref) {
-                      selectedVideoReads++;
-                      return Stream.value(const []);
-                    }),
+                videoEventsByIdsProvider.overrideWith((ref, ids) {
+                  expect(ids, equals(discovered.videoEventIds));
+                  selectedVideoReads++;
+                  return Stream.value(const []);
+                }),
                 curatedListVideoEventsProvider(listId).overrideWith((ref) {
                   localVideoReads++;
                   return Stream.value(const []);
@@ -2665,15 +2665,40 @@ void main() {
         );
         await tester.pump();
 
-        // Every entry is read, not only the author's own videos.
+        // Every entry is read, not only the author's own videos, and the one
+        // added last comes first.
         expect(readVideoIds, isNotEmpty);
-        expect(readVideoIds, everyElement(equals(references)));
+        expect(
+          readVideoIds,
+          everyElement(equals(references.reversed.toList())),
+        );
         expect(episodeBadges(), findsNothing);
         expect(
           gridVideoIds(tester),
           equals([noteId, part(1).id, part(3).id]),
         );
         expect(find.text(l10n.listVideoCount(4)), findsOneWidget);
+      });
+
+      testWidgets('reads a list put in order by hand in that order', (
+        tester,
+      ) async {
+        final readVideoIds = <List<String>>[];
+
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(
+              isSeries: false,
+            ).copyWith(playOrder: PlayOrder.manual),
+            readVideoIds: readVideoIds,
+          ),
+        );
+        await tester.pump();
+
+        expect(readVideoIds, isNotEmpty);
+        expect(readVideoIds, everyElement(equals(references)));
       });
 
       testWidgets('reads and counts only its episodes', (tester) async {
@@ -3156,6 +3181,204 @@ void main() {
 
         expect(find.text(l10n.listRemoveVideosButton(1)), findsOneWidget);
         expect(third, findsOneWidget);
+      });
+    });
+
+    group('returning from a video', () {
+      final videos = [
+        for (var index = 0; index < 60; index++)
+          _videoEvent(id: 'clip-$index').copyWith(title: 'Clip $index'),
+      ];
+
+      ScrollPosition gridPosition(WidgetTester tester) => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ComposableVideoGrid),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      Future<void> open(WidgetTester tester, int index) async {
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        grid.onVideoTap(grid.videos, index, () => null);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+        expect(find.byType(ComposableVideoGrid), findsNothing);
+      }
+
+      /// Scrolls the list down and opens the video at [index] from there.
+      Future<double> openFromScrolledList(
+        WidgetTester tester,
+        int index, {
+        Widget? subject,
+      }) async {
+        _usePhoneWindow(tester);
+        await tester.pumpWidget(subject ?? buildSubject(videoEvents: videos));
+        await tester.pump();
+        await tester.pump();
+        gridPosition(tester).jumpTo(1500);
+        await tester.pump();
+        final offset = gridPosition(tester).pixels;
+        expect(offset, greaterThan(1000));
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+
+        await open(tester, index);
+        return offset;
+      }
+
+      ListVideoPlayerMode player(WidgetTester tester) =>
+          tester.widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode));
+
+      /// Moves the player on to [video], then goes back to the list.
+      Future<void> watchAndGoBack(WidgetTester tester, VideoEvent video) async {
+        player(tester).onVideoShown!(video);
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+      }
+
+      testWidgets('shows the list where it was scrolled', (tester) async {
+        final offset = await openFromScrolledList(tester, 12);
+
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(gridPosition(tester).pixels, offset);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when it was further down', (
+        tester,
+      ) async {
+        await openFromScrolledList(tester, 12);
+
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched again after a second visit '
+          'ends on it', (tester) async {
+        await openFromScrolledList(tester, 12);
+        await watchAndGoBack(tester, videos[50]);
+
+        gridPosition(tester).jumpTo(0);
+        await tester.pump();
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+        await open(tester, 2);
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last episode watched of a series', (tester) async {
+        final author = testPubkeyFromSeed(4);
+        final references = [
+          for (var index = 0; index < 60; index++) '34236:$author:clip-$index',
+        ];
+        await openFromScrolledList(
+          tester,
+          12,
+          subject: buildSubject(
+            videoIds: references,
+            videoEvents: videos,
+            discoveredList: CuratedList(
+              id: 'external-list',
+              name: 'Road trip',
+              pubkey: author,
+              videoEventIds: references,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            ),
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+            ],
+          ),
+        );
+        expect(player(tester).series, isNotNull);
+
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when the saved copy of the '
+          'list loads after the player closes', (tester) async {
+        _usePhoneWindow(tester);
+        final ids = [for (final video in videos) video.id];
+        CuratedList revision(int day, List<String> videoIds) => CuratedList(
+          id: 'external-list',
+          name: 'External List',
+          videoEventIds: videoIds,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026, 1, day),
+          playOrder: PlayOrder.manual,
+        );
+        // The saved copy lacks the video asked for, so the newer one plays.
+        when(
+          () => mockService.getListById('external-list'),
+        ).thenReturn(revision(1, ids.sublist(0, 59)));
+        final savedCopyRead = Completer<void>();
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: ids,
+            discoveredList: revision(2, ids),
+            initialListIndex: 59,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              videoEventsByIdsProvider.overrideWith(
+                (ref, ids) => Stream.value(videos),
+              ),
+              curatedListVideoEventsProvider('external-list').overrideWith((
+                ref,
+              ) async* {
+                await savedCopyRead.future;
+                yield videos.sublist(0, 59);
+              }),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        player(tester).onVideoShown!(videos[50]);
+        player(tester).onExit();
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+
+        savedCopyRead.complete();
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos, hasLength(59));
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
       });
     });
 
