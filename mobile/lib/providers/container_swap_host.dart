@@ -109,6 +109,15 @@ class AccountSwitchController {
 /// Replaces the single `UncontrolledProviderScope` at the app root. The device
 /// singletons ([DeviceScope]) are shared across containers, so only the leaving
 /// account's account-scoped runtime is torn down.
+///
+/// Every container keeps a scope of its own from mount to disposal. Riverpod
+/// ties a container's refreshes to the frame only when its scope mounts, and
+/// drops queued work when that scope unmounts. Sharing one scope left the
+/// swapped-in container refreshing in the middle of a rebuild (#12311).
+///
+/// Debug builds only: Riverpod's "modify a provider while the widget tree was
+/// building" check belongs to the first scope mounted, so it can misfire while
+/// a switch is cleaning up and stays silent after it.
 class ContainerSwapHost extends StatefulWidget {
   const ContainerSwapHost({
     required this.initialContainer,
@@ -131,6 +140,9 @@ class ContainerSwapHost extends StatefulWidget {
 
 class _ContainerSwapHostState extends State<ContainerSwapHost> {
   late ProviderContainer _container;
+
+  /// Replaced containers whose cleanup is still running, oldest first.
+  final _outgoing = <ProviderContainer>[];
   int _generation = 0;
 
   @override
@@ -165,6 +177,7 @@ class _ContainerSwapHostState extends State<ContainerSwapHost> {
     final previous = _container;
     final committed = Completer<AccountContainerCommitReceipt>();
     setState(() {
+      _outgoing.add(previous);
       _container = next;
       _generation += 1;
       widget.controller._currentContainer = next;
@@ -198,6 +211,7 @@ class _ContainerSwapHostState extends State<ContainerSwapHost> {
           try {
             await beforePreviousContainerDispose?.call();
           } finally {
+            if (mounted) setState(() => _outgoing.remove(previous));
             previous.dispose();
           }
         })(),
@@ -222,9 +236,25 @@ class _ContainerSwapHostState extends State<ContainerSwapHost> {
 
   @override
   Widget build(BuildContext context) {
-    return UncontrolledProviderScope(
-      container: _container,
-      child: KeyedSubtree(key: ValueKey(_generation), child: widget.child),
+    return Stack(
+      // Nothing above the app root provides a Directionality.
+      alignment: Alignment.topLeft,
+      fit: StackFit.passthrough,
+      children: [
+        // Before the live scope, so the old app is deactivated by the time the
+        // new one claims its GlobalKeys.
+        for (final container in _outgoing)
+          UncontrolledProviderScope(
+            key: ObjectKey(container),
+            container: container,
+            child: const SizedBox.shrink(),
+          ),
+        UncontrolledProviderScope(
+          key: ObjectKey(_container),
+          container: _container,
+          child: widget.child,
+        ),
+      ],
     );
   }
 }
