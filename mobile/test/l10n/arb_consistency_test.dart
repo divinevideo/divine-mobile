@@ -686,6 +686,8 @@ const _knownUntranslatedDebt = <String>{
   'tiktokOtherBrand',
   'tiktokPromotion',
   'tiktokPartnership',
+  'tiktokBrandedVisibility',
+  'tiktokProcessing',
   'tiktokMusic',
   'tiktokPolicy',
   'tiktokAgree',

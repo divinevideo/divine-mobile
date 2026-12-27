@@ -145,7 +145,7 @@ abstract class AppLocalizations {
   /// Manual TikTok video review. PreviewError control or message.
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t load this video and TikTok account. Check the connection and video eligibility before trying again.'**
+  /// **'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.'**
   String get tiktokPreviewError;
 
   /// Manual TikTok video review. Caption control or message.
@@ -211,7 +211,7 @@ abstract class AppLocalizations {
   /// Manual TikTok video review. Disclosure control or message.
   ///
   /// In en, this message translates to:
-  /// **'Choose what this video promotes.'**
+  /// **'Choose whether you’re promoting your own brand, another brand, or both.'**
   String get tiktokDisclosure;
 
   /// Manual TikTok video review. OwnBrand control or message.
@@ -237,6 +237,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.'**
   String get tiktokPartnership;
+
+  /// Explains why private visibility and branded content cannot be combined.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded content can only be shared with Everyone or Friends.'**
+  String get tiktokBrandedVisibility;
+
+  /// Notice after submitting a TikTok crosspost for processing.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting started. TikTok may take a few minutes to process your video and show it on your profile.'**
+  String get tiktokProcessing;
 
   /// Manual TikTok video review. Music control or message.
   ///

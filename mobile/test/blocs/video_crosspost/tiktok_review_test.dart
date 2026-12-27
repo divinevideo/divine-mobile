@@ -42,6 +42,16 @@ void main() {
       () => TikTokReview.parse(id, 'two', account, source),
       throwsFormatException,
     );
+    expect(
+      () => TikTokReview.parse(id, 'one', {
+        ...account,
+        'creatorInfo': {
+          ...review.creator,
+          'privacy_level_options': ['SELF_ONLY', 'SELF_ONLY'],
+        },
+      }, source),
+      throwsFormatException,
+    );
     for (final change in [
       {'durationSeconds': 61},
       {'durationSeconds': 0},

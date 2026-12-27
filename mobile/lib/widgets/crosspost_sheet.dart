@@ -147,7 +147,11 @@ Future<void> showCrosspostSheetForEvent({
               }
               navigator.pop();
               messenger.showSnackBar(
-                DivineSnackbarContainer.snackBar(l10n.crosspostStarted),
+                DivineSnackbarContainer.snackBar(
+                  confirmation == null
+                      ? l10n.crosspostStarted
+                      : l10n.tiktokProcessing,
+                ),
               );
               runDetached(
                 _submitInBackground(

@@ -45,6 +45,7 @@ final class TikTokReview {
         duration > limit ||
         levels is! List<dynamic> ||
         levels.isEmpty ||
+        levels.toSet().length != levels.length ||
         !levels.every(privacy.contains) ||
         [
           'comment_disabled',

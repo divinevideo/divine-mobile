@@ -14,7 +14,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get tiktokPreviewError =>
-      'Couldn’t load this video and TikTok account. Check the connection and video eligibility before trying again.';
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
 
   @override
   String get tiktokCaption => 'Caption';
@@ -47,7 +47,8 @@ class AppLocalizationsTe extends AppLocalizations {
   String get tiktokCommercial => 'Disclose commercial content';
 
   @override
-  String get tiktokDisclosure => 'Choose what this video promotes.';
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
 
   @override
   String get tiktokOwnBrand => 'Your brand';
@@ -62,6 +63,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get tiktokPartnership =>
       'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
 
   @override
   String get tiktokMusic => 'Music Usage Confirmation';

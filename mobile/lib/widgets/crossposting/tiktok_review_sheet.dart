@@ -124,6 +124,9 @@ class _ReviewFormState extends State<_ReviewForm> {
       'FOLLOWER_OF_CREATOR': l.tiktokFollowers,
       'SELF_ONLY': l.tiktokOnlyMe,
     };
+    final canBrand = _visibility == null
+        ? review.privacyLevels.any(TikTokReview.brandedPrivacy.contains)
+        : TikTokReview.brandedPrivacy.contains(_visibility);
     final confirmation = review.confirm(
       text: _caption.text,
       visibility: _visibility,
@@ -187,23 +190,33 @@ class _ReviewFormState extends State<_ReviewForm> {
           ),
           if (_message != null)
             Semantics(liveRegion: true, child: Text(_message!)),
-          Text(l.tiktokVisibility),
-          Wrap(
-            spacing: 8,
-            children: [
+          DropdownButton<String>(
+            isExpanded: true,
+            value: _visibility,
+            hint: Text(l.tiktokVisibility),
+            items: [
               for (final level in review.privacyLevels)
-                ChoiceChip(
-                  label: Text(labels[level]!),
-                  selected: _visibility == level,
-                  onSelected:
-                      _other && !TikTokReview.brandedPrivacy.contains(level)
-                      ? null
-                      : (selected) => setState(() {
-                          _visibility = selected ? level : null;
-                          _agreed = false;
-                        }),
+                DropdownMenuItem<String>(
+                  value: level,
+                  enabled:
+                      !_other || TikTokReview.brandedPrivacy.contains(level),
+                  child: _other && !TikTokReview.brandedPrivacy.contains(level)
+                      ? Tooltip(
+                          message: l.tiktokBrandedVisibility,
+                          child: Text(
+                            labels[level]!,
+                            style: TextStyle(
+                              color: Theme.of(context).disabledColor,
+                            ),
+                          ),
+                        )
+                      : Text(labels[level]!),
                 ),
             ],
+            onChanged: (level) => setState(() {
+              _visibility = level;
+              _agreed = false;
+            }),
           ),
           _Check(
             l.tiktokComments,
@@ -251,14 +264,14 @@ class _ReviewFormState extends State<_ReviewForm> {
             _Check(
               l.tiktokOtherBrand,
               _other,
-              (v) => setState(() {
-                _other = v;
-                _agreed = false;
-                if (v && !TikTokReview.brandedPrivacy.contains(_visibility)) {
-                  _visibility = null;
-                }
-              }),
+              canBrand
+                  ? (v) => setState(() {
+                      _other = v;
+                      _agreed = false;
+                    })
+                  : null,
             ),
+            if (!canBrand) Text(l.tiktokBrandedVisibility),
             if (_other || _own)
               Text(_other ? l.tiktokPartnership : l.tiktokPromotion),
           ],

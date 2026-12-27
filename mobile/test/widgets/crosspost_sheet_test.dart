@@ -143,7 +143,7 @@ void main() {
             'creatorInfo': {
               'creator_username': 'creator',
               'creator_nickname': 'Creator',
-              'privacy_level_options': ['SELF_ONLY'],
+              'privacy_level_options': ['SELF_ONLY', 'PUBLIC_TO_EVERYONE'],
               'max_video_post_duration_sec': 60,
               'duet_disabled': false,
               'comment_disabled': false,
@@ -175,7 +175,33 @@ void main() {
         await tap(l10n.commonCancel);
         await tap(l10n.tiktokReview);
         expect(find.text('revised'), findsOneWidget);
-        await tap(l10n.tiktokOnlyMe);
+        final dropdown = find.byType(DropdownButton<String>);
+        DropdownButton<String> visibility() =>
+            tester.widget<DropdownButton<String>>(dropdown);
+        Future<void> choosePrivate() async {
+          await tester.ensureVisible(dropdown);
+          await tester.pumpAndSettle();
+          await tester.tap(dropdown);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.tiktokOnlyMe).last);
+          await tester.pumpAndSettle();
+        }
+
+        expect(visibility().value, isNull);
+        await tap(l10n.tiktokCommercial);
+        await tap(l10n.tiktokOtherBrand);
+        expect(visibility().items!.first.enabled, isFalse);
+        expect(visibility().items!.last.enabled, isTrue);
+        await tap(l10n.tiktokOtherBrand);
+        await choosePrivate();
+        expect(visibility().value, 'SELF_ONLY');
+        final branded = find.widgetWithText(
+          CheckboxListTile,
+          l10n.tiktokOtherBrand,
+        );
+        expect(tester.widget<CheckboxListTile>(branded).onChanged, isNull);
+        expect(find.text(l10n.tiktokBrandedVisibility), findsOneWidget);
+        await tap(l10n.tiktokCommercial);
         await tap(l10n.tiktokAgree);
         await tap(l10n.commonCancel);
         verify(() => client.reviewTikTok(eventId, target.id)).called(2);
@@ -196,11 +222,8 @@ void main() {
           ],
         );
         await tap(l10n.tiktokReview);
-        expect(
-          tester.widget<ChoiceChip>(find.byType(ChoiceChip)).selected,
-          isFalse,
-        );
-        await tap(l10n.tiktokOnlyMe);
+        expect(visibility().value, isNull);
+        await choosePrivate();
         await tap(l10n.tiktokAgree);
         await tap(l10n.tiktokPost);
         final choice =
@@ -215,6 +238,7 @@ void main() {
         expect(choice.options['confirmedCaption'], 'revised');
         expect(choice.options['privacyLevel'], 'SELF_ONLY');
         expect(sheetClosed, isTrue);
+        expect(find.text(l10n.tiktokProcessing), findsOneWidget);
       },
     );
 
