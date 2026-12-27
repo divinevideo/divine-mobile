@@ -9563,7 +9563,16 @@ void main() {
           _stubPagedReads(
             nostrClient,
             (_) async => PagedQueryResult(
-              events: awards,
+              events: [
+                ...awards,
+                awards.first,
+                _awardEvent(
+                  id: _eventId(4205),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: '30009:${_pubkey(1)}:other-badge',
+                  recipients: [_pubkey(2)],
+                ),
+              ],
               isComplete: true,
               pages: 2,
             ),
@@ -9581,8 +9590,7 @@ void main() {
               .where((tag) => tag.first == 'e')
               .map((tag) => tag[1])
               .toList();
-          expect(eTags, hasLength(205));
-          expect(eTags, contains(_eventId(4204)));
+          expect(eTags, unorderedEquals(awards.map((award) => award.id)));
         },
       );
 

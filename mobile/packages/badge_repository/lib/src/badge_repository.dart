@@ -2812,17 +2812,7 @@ class BadgeRepository {
       ),
     ], tempRelays: tempRelays);
 
-    final awards =
-        events
-            .map(Nip58BadgeParser.parseAward)
-            .whereType<Nip58BadgeAward>()
-            .where((award) => award.definitionCoordinate == coordinate.value)
-            .toList()
-          ..sort(
-            (left, right) =>
-                right.event.createdAt.compareTo(left.event.createdAt),
-          );
-    return awards;
+    return _parseAwardsForCoordinate(coordinate, events);
   }
 
   Future<List<Nip58BadgeAward>> _readAllAwardsForCoordinate(
@@ -2841,9 +2831,16 @@ class BadgeRepository {
       );
     }
 
+    return _parseAwardsForCoordinate(coordinate, result.events);
+  }
+
+  static List<Nip58BadgeAward> _parseAwardsForCoordinate(
+    BadgeCoordinate coordinate,
+    List<Event> events,
+  ) {
     final seenIds = <String>{};
     final awards =
-        result.events
+        events
             .where(
               (event) =>
                   event.pubkey == coordinate.pubkey && seenIds.add(event.id),
