@@ -1617,6 +1617,14 @@ class DmRepository {
   /// generation checks prevent its late result from entering persistence.
   Future<void>? _giftWrapProcessingLock;
 
+  /// Burst-arriving live kind-1059 gift wraps coalesced for batched dedup so a
+  /// reconnect replay of already-processed wraps runs 2 SQLite `IN` queries
+  /// instead of 2×N sequential single-row lookups.
+  final List<({Event event, _LiveCatchUp? deferWireTo, Completer<void> done})>
+  _pendingLiveGiftWraps = [];
+  Timer? _liveGiftWrapFlushTimer;
+  static const int _liveGiftWrapBatchMax = 64;
+
   /// Rooms holding a reply to a message [_roomsAwaitingOwner] does not have
   /// yet, by that message's id. Such a reply is filed as a room because its
   /// parent is unknown; the parent's arrival is the moment to look again
@@ -1921,6 +1929,7 @@ class DmRepository {
     _disposed = true;
     _notifyRowsMayExist = true;
     _eventLock = null;
+    _clearPendingLiveGiftWraps();
     unawaited(_drainRelayReadySubscription?.cancel());
     _drainRelayReadySubscription = null;
     _resetRecoveryRefusalConfirmationState();
@@ -2702,19 +2711,22 @@ class DmRepository {
       limit: limit,
     );
     if (onlyRelay == null) {
-      final result = await _nostrClient.queryEventsDetailed(
-        [filter],
-        subscriptionId: attemptId,
-        useCache: false,
-        tempRelays: tempRelays,
-        requireAllRelaysSettled: true,
-        // A relay that refuses for good (`restricted`, `blocked`, ...) beside
-        // relays that answered has said all it will: relay.damus.io refuses
-        // every DM read once it rejects AUTH. Ambiguous refusals still leave
-        // the page unanswered (#9468).
-        acceptRelayClosedWhenOthersAnswered: true,
-        timeout: DmHistoryDrainConfig.pageReadCap,
-        silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+      final result = await runWithNostrQueryPriority(
+        QueryPriority.low,
+        () => _nostrClient.queryEventsDetailed(
+          [filter],
+          subscriptionId: attemptId,
+          useCache: false,
+          tempRelays: tempRelays,
+          requireAllRelaysSettled: true,
+          // A relay that refuses for good (`restricted`, `blocked`, ...) beside
+          // relays that answered has said all it will: relay.damus.io refuses
+          // every DM read once it rejects AUTH. Ambiguous refusals still leave
+          // the page unanswered (#9468).
+          acceptRelayClosedWhenOthersAnswered: true,
+          timeout: DmHistoryDrainConfig.pageReadCap,
+          silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+        ),
       );
       return (
         events: result.events,
@@ -2728,15 +2740,18 @@ class DmRepository {
     // The debt walk and the re-query below the window keep the pool's
     // judgement of whether the relay may have stopped at its limit: a settled
     // page can still be incomplete.
-    final result = await _nostrClient.readEvents(
-      [filter],
-      subscriptionId: attemptId,
-      useCache: false,
-      tempRelays: [onlyRelay],
-      relayTypes: const [RelayType.temp],
-      requireAllRelaysSettled: true,
-      timeout: DmHistoryDrainConfig.pageReadCap,
-      silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+    final result = await runWithNostrQueryPriority(
+      QueryPriority.low,
+      () => _nostrClient.readEvents(
+        [filter],
+        subscriptionId: attemptId,
+        useCache: false,
+        tempRelays: [onlyRelay],
+        relayTypes: const [RelayType.temp],
+        requireAllRelaysSettled: true,
+        timeout: DmHistoryDrainConfig.pageReadCap,
+        silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+      ),
     );
     return (
       events: result.events,
@@ -3152,14 +3167,19 @@ class DmRepository {
       for (var page = 0; page < DmHistoryDrainConfig.maxPages; page++) {
         if (_ingestSessionEnded(pubkey, generation)) return false;
         final pageKey = pageKeyBase + page;
-        final result = await _nostrClient.readEvents(
-          [filterFor(cursor)],
-          subscriptionId: dmReadAttemptSubscriptionId(subscriptionIdFor(page)),
-          useCache: false,
-          tempRelays: tempRelays,
-          requireAllRelaysSettled: true,
-          timeout: DmHistoryDrainConfig.pageReadCap,
-          silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+        final result = await runWithNostrQueryPriority(
+          QueryPriority.low,
+          () => _nostrClient.readEvents(
+            [filterFor(cursor)],
+            subscriptionId: dmReadAttemptSubscriptionId(
+              subscriptionIdFor(page),
+            ),
+            useCache: false,
+            tempRelays: tempRelays,
+            requireAllRelaysSettled: true,
+            timeout: DmHistoryDrainConfig.pageReadCap,
+            silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+          ),
         );
         final events = result.events;
         final ambiguousRefusals = <String>{
@@ -4250,7 +4270,11 @@ class DmRepository {
   Future<void> _handleLiveEvent(_LiveCatchUp catchUp, Event event) {
     final hold = catchUp.holdsStamps;
     catchUp.arrived();
-    if (!hold) return _handleIncomingEvent(event);
+    if (!hold) {
+      return event.kind == EventKind.giftWrap
+          ? _enqueueLiveGiftWrap(event)
+          : _handleIncomingEvent(event);
+    }
     return _handleHeld(catchUp, event);
   }
 
@@ -4258,10 +4282,131 @@ class DmRepository {
   /// held stamps if this was the last held-back event still being handled.
   Future<void> _handleHeld(_LiveCatchUp catchUp, Event event) {
     catchUp.beginHandling();
-    return _handleIncomingEvent(event, deferWireTo: catchUp).whenComplete(() {
+    final future = event.kind == EventKind.giftWrap
+        ? _enqueueLiveGiftWrap(event, deferWireTo: catchUp)
+        : _handleIncomingEvent(event, deferWireTo: catchUp);
+    return future.whenComplete(() {
       catchUp.endHandling();
       _maybeCommitCatchUp(catchUp);
     });
+  }
+
+  void _clearPendingLiveGiftWraps() {
+    _liveGiftWrapFlushTimer?.cancel();
+    _liveGiftWrapFlushTimer = null;
+    if (_pendingLiveGiftWraps.isEmpty) return;
+    final dropped = List.of(_pendingLiveGiftWraps);
+    _pendingLiveGiftWraps.clear();
+    for (final item in dropped) {
+      if (!item.done.isCompleted) item.done.complete();
+    }
+  }
+
+  Future<void> _enqueueLiveGiftWrap(
+    Event event, {
+    _LiveCatchUp? deferWireTo,
+  }) {
+    final done = Completer<void>();
+    _pendingLiveGiftWraps.add((
+      event: event,
+      deferWireTo: deferWireTo,
+      done: done,
+    ));
+    // Defer to the next event-loop turn (Duration.zero) so every wrap in a
+    // single broadcast/WebSocket burst lands in the queue before dedup runs.
+    _liveGiftWrapFlushTimer ??= Timer(
+      Duration.zero,
+      _flushPendingLiveGiftWraps,
+    );
+    return done.future;
+  }
+
+  void _flushPendingLiveGiftWraps() {
+    _liveGiftWrapFlushTimer = null;
+    if (_pendingLiveGiftWraps.isEmpty) return;
+    final gen = _resetGeneration;
+    final ownerPubkey = _userPubkey;
+    unawaited(
+      _withGiftWrapProcessingLock(() async {
+        while (_pendingLiveGiftWraps.isNotEmpty) {
+          if (_disposed ||
+              _resetGeneration != gen ||
+              _userPubkey != ownerPubkey ||
+              ownerPubkey.isEmpty) {
+            _clearPendingLiveGiftWraps();
+            return;
+          }
+          final count = _pendingLiveGiftWraps.length < _liveGiftWrapBatchMax
+              ? _pendingLiveGiftWraps.length
+              : _liveGiftWrapBatchMax;
+          final batch = _pendingLiveGiftWraps.sublist(0, count);
+          _pendingLiveGiftWraps.removeRange(0, count);
+          try {
+            if (batch.length == 1) {
+              final item = batch.single;
+              await _handleGiftWrapEvent(
+                item.event,
+                deferWireTo: item.deferWireTo,
+              );
+            } else {
+              await _handleLiveGiftWrapBatch(
+                batch,
+                gen: gen,
+                ownerPubkey: ownerPubkey,
+              );
+            }
+          } finally {
+            for (final item in batch) {
+              if (!item.done.isCompleted) item.done.complete();
+            }
+          }
+        }
+      }),
+    );
+  }
+
+  Future<void> _handleLiveGiftWrapBatch(
+    List<({Event event, _LiveCatchUp? deferWireTo, Completer<void> done})>
+    batch, {
+    required int gen,
+    required String ownerPubkey,
+  }) async {
+    final ids = {for (final item in batch) item.event.id};
+    final alreadyProcessed = await _alreadyProcessedBatch(
+      ids,
+      ownerPubkey: ownerPubkey,
+    );
+    if (_disposed || _resetGeneration != gen || _userPubkey != ownerPubkey) {
+      return;
+    }
+
+    var skipped = 0;
+    for (var i = 0; i < batch.length; i++) {
+      if (_disposed || _resetGeneration != gen || _userPubkey != ownerPubkey) {
+        return;
+      }
+      final item = batch[i];
+      if (alreadyProcessed.contains(item.event.id)) {
+        skipped++;
+        await _recordWireSeen(
+          ownerPubkey,
+          item.event.createdAt,
+          deferTo: item.deferWireTo,
+        );
+        continue;
+      }
+      await _handleGiftWrapEvent(
+        item.event,
+        deferWireTo: item.deferWireTo,
+      );
+      await _maybeYieldDuringDrain(i);
+    }
+    if (skipped > 0 && _historyDrain == null) {
+      Log.debug(
+        'Skipping $skipped already-processed gift wrap(s) in live batch',
+        category: LogCategory.system,
+      );
+    }
   }
 
   /// Drops [catchUp]'s held stamps with its subscription, which ended before
@@ -6893,60 +7038,75 @@ class DmRepository {
               alsoAsked: [...lookupRelays, ?advertisedRelay],
               lookup: isRecipient ? 'Recipient' : 'Own',
             );
+      final inboxPriority = isRecipient
+          ? QueryPriority.normal
+          : QueryPriority.low;
       final queryFutures = [
         _observedLeg(
-          () => _nostrClient.queryEventsDetailed(
-            filter,
-            // A counterparty's `found` must come from a relay (#8528).
-            useCache: !requireAuthoritative && !isRecipient,
-            requireAllRelaysSettled:
-                requireAuthoritative || source == _DmRelayListSource.remote,
-            timeout: forHistory
-                ? DmHistoryDrainConfig.pageReadCap
-                : requireAuthoritative
-                ? _ownDmInboxAuthoritativeTimeout
-                : _dmInboxQueryTimeout,
-            silentRelayTimeout: forHistory
-                ? DmHistoryDrainConfig.pageSilenceBound
-                : null,
-          ),
-        ),
-        if (lookupRelays.isNotEmpty)
-          _observedLeg(
+          () => runWithNostrQueryPriority(
+            inboxPriority,
             () => _nostrClient.queryEventsDetailed(
               filter,
-              useCache: false,
-              tempRelays: lookupRelays,
-              relayTypes: const [RelayType.temp],
-              requireAllRelaysSettled: true,
-              timeout: _dmInboxDiscoveryQueryTimeout,
-            ),
-          ),
-        if (listedLeg.isNotEmpty)
-          _observedLeg(
-            () => _nostrClient.queryEventsDetailed(
-              filter,
-              useCache: false,
-              tempRelays: listedLeg,
-              relayTypes: const [RelayType.temp],
-              requireAllRelaysSettled: true,
+              // A counterparty's `found` must come from a relay (#8528).
+              useCache: !requireAuthoritative && !isRecipient,
+              requireAllRelaysSettled:
+                  requireAuthoritative || source == _DmRelayListSource.remote,
               timeout: forHistory
                   ? DmHistoryDrainConfig.pageReadCap
-                  : _ownDmInboxAuthoritativeTimeout,
+                  : requireAuthoritative
+                  ? _ownDmInboxAuthoritativeTimeout
+                  : _dmInboxQueryTimeout,
               silentRelayTimeout: forHistory
                   ? DmHistoryDrainConfig.pageSilenceBound
                   : null,
             ),
           ),
+        ),
+        if (lookupRelays.isNotEmpty)
+          _observedLeg(
+            () => runWithNostrQueryPriority(
+              inboxPriority,
+              () => _nostrClient.queryEventsDetailed(
+                filter,
+                useCache: false,
+                tempRelays: lookupRelays,
+                relayTypes: const [RelayType.temp],
+                requireAllRelaysSettled: true,
+                timeout: _dmInboxDiscoveryQueryTimeout,
+              ),
+            ),
+          ),
+        if (listedLeg.isNotEmpty)
+          _observedLeg(
+            () => runWithNostrQueryPriority(
+              inboxPriority,
+              () => _nostrClient.queryEventsDetailed(
+                filter,
+                useCache: false,
+                tempRelays: listedLeg,
+                relayTypes: const [RelayType.temp],
+                requireAllRelaysSettled: true,
+                timeout: forHistory
+                    ? DmHistoryDrainConfig.pageReadCap
+                    : _ownDmInboxAuthoritativeTimeout,
+                silentRelayTimeout: forHistory
+                    ? DmHistoryDrainConfig.pageSilenceBound
+                    : null,
+              ),
+            ),
+          ),
         if (advertisedRelay != null)
           _observedLeg(
-            () => _nostrClient.queryEventsDetailed(
-              filter,
-              useCache: false,
-              tempRelays: [advertisedRelay],
-              relayTypes: const [RelayType.temp],
-              requireAllRelaysSettled: true,
-              timeout: _ownDmInboxAuthoritativeTimeout,
+            () => runWithNostrQueryPriority(
+              inboxPriority,
+              () => _nostrClient.queryEventsDetailed(
+                filter,
+                useCache: false,
+                tempRelays: [advertisedRelay],
+                relayTypes: const [RelayType.temp],
+                requireAllRelaysSettled: true,
+                timeout: _ownDmInboxAuthoritativeTimeout,
+              ),
             ),
           ),
       ];
