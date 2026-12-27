@@ -286,6 +286,11 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       if (!ref.mounted || generation != _generation) return;
       state = AsyncData(_firstPageState(variant, page, refresh: true));
     } catch (error) {
+      Log.error(
+        'PopularVideosFeed: Error refreshing videos: $error',
+        name: 'PopularVideosFeedProvider',
+        category: LogCategory.video,
+      );
       if (!ref.mounted || generation != _generation) return;
       // A continuation may already have added rows while refresh was pending.
       // Keep its latest state and cursor together.

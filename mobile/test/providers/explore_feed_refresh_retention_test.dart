@@ -7,6 +7,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
@@ -70,6 +71,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(PopularVideosVariant.native);
+      registerFallbackValue(Duration.zero);
     });
 
     setUp(() async {
@@ -669,6 +671,322 @@ void main() {
           ['initial', 'more'],
         );
       });
+
+      test('ignores enrichment from a superseded page after refresh', () async {
+        final syntheticPubkey = 'a' * 64;
+        final syntheticEventId = 'b' * 64;
+        final enrichmentStarted = Completer<void>();
+        final enrichmentResult = Completer<List<Event>>();
+        var enrichCalls = 0;
+
+        when(
+          () => mockNostrClient.queryEvents(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) {
+          enrichCalls += 1;
+          if (enrichCalls == 1) {
+            enrichmentStarted.complete();
+            return enrichmentResult.future;
+          }
+          return Future.value(const <Event>[]);
+        });
+
+        var pageCalls = 0;
+        when(
+          () => mockVideosRepository.getPopularVideosPage(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            variant: any(named: 'variant'),
+            skipCache: any(named: 'skipCache'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((_) async {
+          pageCalls += 1;
+          if (pageCalls == 1) {
+            // Compact rawTags (< 4 entries) triggers background enrichment.
+            return _popularPage([
+              _video(
+                syntheticEventId,
+                pubkey: syntheticPubkey,
+                rawTags: const {'d': 'seed'},
+              ),
+            ]);
+          }
+          return _popularPage([
+            _video(
+              syntheticEventId,
+              pubkey: syntheticPubkey,
+              rawTags: const {
+                'd': 'seed',
+                'title': 'fresh-title',
+                'verification': 'fresh-proof',
+                'x': '1',
+              },
+            ),
+          ]);
+        });
+
+        final enrichContainer = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            appReadyProvider.overrideWithValue(true),
+            videoEventServiceProvider.overrideWithValue(mockVideoEventService),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+            videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            nostrServiceProvider.overrideWithValue(mockNostrClient),
+          ],
+        );
+        addTearDown(enrichContainer.dispose);
+        final sub = enrichContainer.listen(
+          popularVideosFeedProvider,
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+
+        await enrichContainer.read(popularVideosFeedProvider.future);
+        await enrichmentStarted.future;
+
+        await enrichContainer
+            .read(popularVideosFeedProvider.notifier)
+            .refresh();
+
+        final staleEvent = Event(
+          syntheticPubkey,
+          34236,
+          [
+            ['d', 'seed'],
+            ['title', 'stale-title'],
+            ['verification', 'stale-proof'],
+          ],
+          'stale content',
+          createdAt: 1_742_169_600,
+        )..id = syntheticEventId;
+        enrichmentResult.complete([staleEvent]);
+        await pumpEventQueue();
+
+        final current = enrichContainer
+            .read(popularVideosFeedProvider)
+            .requireValue;
+        expect(current.videos.single.rawTags['verification'], 'fresh-proof');
+      });
+    });
+
+    group('Popular with real VideosRepository API errors', () {
+      late VideosRepository realVideosRepository;
+      late List<String?> requestedCursors;
+
+      setUp(() {
+        requestedCursors = <String?>[];
+        when(() => mockFunnelcakeApiClient.isAvailable).thenReturn(true);
+        when(
+          () => mockFunnelcakeApiClient.getBulkVideoStats(any()),
+        ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+        when(
+          () => mockNostrClient.queryEvents(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => const <Event>[]);
+        realVideosRepository = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeApiClient,
+        );
+      });
+
+      test(
+        'keeps visible videos and active continuation when API refresh fails',
+        () async {
+          final page2Started = Completer<void>();
+          final page2Result = Completer<V2PopularVideosResponse>();
+          var callCount = 0;
+
+          when(
+            () => mockFunnelcakeApiClient.getV2PopularVideosPage(
+              variant: any(named: 'variant'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              before: any(named: 'before'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            requestedCursors.add(cursor);
+            callCount += 1;
+            if (callCount == 1) {
+              return V2PopularVideosResponse(
+                videos: [
+                  for (var i = 0; i < AppConstants.paginationBatchSize; i++)
+                    _videoStats('initial-$i'),
+                ],
+                hasMore: true,
+                nextCursor: 'cursor-2',
+              );
+            }
+            if (callCount == 2) {
+              page2Started.complete();
+              return page2Result.future;
+            }
+            if (cursor == null) {
+              throw const FunnelcakeException('upstream 503');
+            }
+            return V2PopularVideosResponse(
+              videos: [_videoStats('third')],
+              hasMore: false,
+            );
+          });
+
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              appReadyProvider.overrideWithValue(true),
+              videoEventServiceProvider.overrideWithValue(
+                mockVideoEventService,
+              ),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                mockBlocklistRepository,
+              ),
+              videosRepositoryProvider.overrideWithValue(realVideosRepository),
+              nostrServiceProvider.overrideWithValue(mockNostrClient),
+            ],
+          );
+          addTearDown(container.dispose);
+          final sub = container.listen(popularVideosFeedProvider, (_, _) {});
+          addTearDown(sub.close);
+
+          await container.read(popularVideosFeedProvider.future);
+          final feed = container.read(popularVideosFeedProvider.notifier);
+
+          final loading = feed.loadMore();
+          await page2Started.future;
+
+          await feed.refresh();
+
+          final afterFailedRefresh = container
+              .read(popularVideosFeedProvider)
+              .requireValue;
+          expect(
+            afterFailedRefresh.videos.length,
+            AppConstants.paginationBatchSize,
+          );
+          expect(afterFailedRefresh.error, contains('upstream 503'));
+          expect(afterFailedRefresh.isRefreshing, isFalse);
+          expect(afterFailedRefresh.isLoadingMore, isTrue);
+
+          page2Result.complete(
+            V2PopularVideosResponse(
+              videos: [
+                for (var i = 0; i < AppConstants.paginationBatchSize; i++)
+                  _videoStats('second-$i'),
+              ],
+              hasMore: true,
+              nextCursor: 'cursor-3',
+            ),
+          );
+          await loading;
+
+          final afterPage2 = container
+              .read(popularVideosFeedProvider)
+              .requireValue;
+          expect(
+            afterPage2.videos.length,
+            AppConstants.paginationBatchSize * 2,
+          );
+          expect(afterPage2.isLoadingMore, isFalse);
+          expect(afterPage2.hasMoreContent, isTrue);
+
+          await feed.loadMore();
+          expect(requestedCursors, [null, 'cursor-2', null, 'cursor-3']);
+        },
+      );
+
+      test(
+        'keeps pagination retryable when API loadMore fails',
+        () async {
+          var loadMoreAttempts = 0;
+
+          when(
+            () => mockFunnelcakeApiClient.getV2PopularVideosPage(
+              variant: any(named: 'variant'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              before: any(named: 'before'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            requestedCursors.add(cursor);
+            if (cursor == null) {
+              return V2PopularVideosResponse(
+                videos: [
+                  for (var i = 0; i < AppConstants.paginationBatchSize; i++)
+                    _videoStats('initial-$i'),
+                ],
+                hasMore: true,
+                nextCursor: 'cursor-2',
+              );
+            }
+            loadMoreAttempts += 1;
+            if (loadMoreAttempts == 1) {
+              throw const FunnelcakeException('timeout');
+            }
+            return V2PopularVideosResponse(
+              videos: [_videoStats('page-2')],
+              hasMore: false,
+            );
+          });
+
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              appReadyProvider.overrideWithValue(true),
+              videoEventServiceProvider.overrideWithValue(
+                mockVideoEventService,
+              ),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                mockBlocklistRepository,
+              ),
+              videosRepositoryProvider.overrideWithValue(realVideosRepository),
+              nostrServiceProvider.overrideWithValue(mockNostrClient),
+            ],
+          );
+          addTearDown(container.dispose);
+          final sub = container.listen(popularVideosFeedProvider, (_, _) {});
+          addTearDown(sub.close);
+
+          await container.read(popularVideosFeedProvider.future);
+          final feed = container.read(popularVideosFeedProvider.notifier);
+
+          await feed.loadMore();
+          final afterFail = container
+              .read(popularVideosFeedProvider)
+              .requireValue;
+          expect(afterFail.videos.length, AppConstants.paginationBatchSize);
+          expect(afterFail.hasMoreContent, isTrue);
+          expect(afterFail.isLoadingMore, isFalse);
+          expect(afterFail.error, contains('timeout'));
+
+          await feed.loadMore();
+          final afterRetry = container
+              .read(popularVideosFeedProvider)
+              .requireValue;
+          expect(
+            afterRetry.videos.length,
+            AppConstants.paginationBatchSize + 1,
+          );
+          expect(afterRetry.videos.last.id, 'page-2');
+          expect(afterRetry.hasMoreContent, isFalse);
+          expect(afterRetry.error, isNull);
+          expect(requestedCursors, [null, 'cursor-2', 'cursor-2']);
+        },
+      );
     });
 
     test('popular videos does not fall back to native leaderboard', () async {
