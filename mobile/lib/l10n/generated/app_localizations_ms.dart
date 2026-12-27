@@ -15407,6 +15407,17 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Sekat penerima lencana seterusnya';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Peranti ini menyemak penerima baharu apabila anda kembali. Sekatan disegerakkan antara peranti. Sekatan sedia ada kekal jika anda mematikannya dalam Keselamatan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Sekatan automatik dihidupkan untuk lencana ini.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Pemegang lencana disekat';
 
   @override

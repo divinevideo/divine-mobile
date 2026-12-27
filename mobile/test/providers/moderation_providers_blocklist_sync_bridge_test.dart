@@ -14,12 +14,15 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/stub_blocklist_mute_subscription.dart';
+
+class _MockRules extends Mock implements BadgeClaimantRules {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -170,6 +173,8 @@ void main() {
           PubkeyOnlyNostrIdentity(pubkey: incomingPubkey),
         );
 
+        final rules = _MockRules();
+        when(rules.refresh).thenAnswer((_) async {});
         final connectionStatus = ConnectionStatusService(
           offlineGrace: Duration.zero,
         );
@@ -179,6 +184,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             authServiceProvider.overrideWithValue(authService),
+            badgeClaimantRulesProvider.overrideWithValue(rules),
             connectionStatusServiceProvider.overrideWithValue(connectionStatus),
             nostrSessionProvider.overrideWith(
               () => _TestNostrSession(
@@ -216,6 +222,19 @@ void main() {
         verify(
           () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
         ).called(1);
+        verify(rules.refresh).called(3);
+
+        // Don't apply new rules against a possibly stale mute list.
+        when(
+          () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: false));
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        container.read(appForegroundProvider.notifier).setForeground(true);
+        await pumpEventQueue();
+        verify(
+          () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
+        ).called(1);
+        verifyNever(rules.refresh);
       },
     );
   });

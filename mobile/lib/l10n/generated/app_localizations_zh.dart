@@ -14536,6 +14536,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => '屏蔽今后认领此徽章的人';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      '你返回时，此设备会检查新认领徽章的人。屏蔽记录会在各设备间同步。在“安全”中关闭此功能后，现有的屏蔽仍然有效。';
+
+  @override
+  String get badgeAutoBlockEnabled => '已为此徽章开启自动屏蔽。';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => '已屏蔽佩戴该徽章的人';
 
   @override

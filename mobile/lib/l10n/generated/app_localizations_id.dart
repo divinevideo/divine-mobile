@@ -15305,6 +15305,17 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Blokir penerima lencana berikutnya';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Saat kamu kembali, perangkat ini memeriksa siapa yang baru menerima lencana. Blokir disinkronkan antarperangkat. Menonaktifkannya di Keamanan tidak menghapus blokir yang sudah ada.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Blokir otomatis aktif untuk lencana ini.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Pengklaim lencana diblokir';
 
   @override

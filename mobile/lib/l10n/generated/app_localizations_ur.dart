@@ -15410,6 +15410,16 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'آئندہ بیج قبول کرنے والوں کو بلاک کریں';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'آپ کی واپسی پر یہ آلہ نئے بیج قبول کرنے والوں کو دیکھتا ہے۔ بلاک تمام آلات پر ہم آہنگ ہوتے ہیں۔ حفاظت میں یہ اختیار بند کرنے سے موجودہ بلاک برقرار رہتے ہیں۔';
+
+  @override
+  String get badgeAutoBlockEnabled => 'اس بیج کے لیے خودکار بلاک فعال ہے۔';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess =>
       'بیج رکھنے والے بلاک کر دیے گئے';
 

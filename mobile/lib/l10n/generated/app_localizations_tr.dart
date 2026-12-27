@@ -15319,6 +15319,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Gelecekte rozeti kabul edenleri engelle';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Geri döndüğünde bu cihaz rozeti yeni kabul edenleri kontrol eder. Engeller cihazlar arasında eşitlenir. Güvenlik bölümünde bu seçeneği kapattığında mevcut engeller korunur.';
+
+  @override
+  String get badgeAutoBlockEnabled => 'Bu rozet için otomatik engelleme açık.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Rozeti taşıyanlar engellendi';
 
   @override

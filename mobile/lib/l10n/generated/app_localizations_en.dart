@@ -15486,6 +15486,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Block future claimants';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatic blocking is on for this badge.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Badge claimants blocked';
 
   @override

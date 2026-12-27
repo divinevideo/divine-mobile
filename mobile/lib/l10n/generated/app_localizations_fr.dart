@@ -15638,6 +15638,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get badgeAutoBlockTitle => 'Bloquer les futurs titulaires';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Cet appareil vérifie les nouvelles acceptations à votre retour. Les blocages se synchronisent entre appareils. Les blocages existants restent en place après désactivation dans Sécurité.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Le blocage automatique est activé pour ce badge.';
+
+  @override
   String get badgeDetailBlockClaimantsSuccess => 'Porteurs du badge bloqués';
 
   @override

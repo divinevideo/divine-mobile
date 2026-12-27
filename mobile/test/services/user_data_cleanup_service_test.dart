@@ -20,6 +20,7 @@ import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashta
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/account_preference_store.dart';
@@ -185,6 +186,48 @@ void main() {
             expect(prefs.getString('$base.$other'), 'other-state');
           }
         });
+      }
+    });
+
+    group('badge claimant rules', () {
+      for (final removing in [false, true]) {
+        test(
+          'clears the right rule history on ${removing ? 'account removal' : 'destructive sign-out'}',
+          () async {
+            final owner = testPubkeyFromSeed(307);
+            final other = testPubkeyFromSeed(308);
+            await prefs.setString(
+              BadgeClaimantRules.storageKey(owner),
+              'rules',
+            );
+            await prefs.setString(BadgeClaimantRules.storageKey(other), 'kept');
+            await service.clearUserSpecificData(isIdentityChange: true);
+            expect(
+              prefs.getString(BadgeClaimantRules.storageKey(owner)),
+              'rules',
+            );
+            if (removing) {
+              await service.deleteAccountData(
+                owner,
+                userNpub: NostrKeyUtils.encodePubKey(owner),
+                preserveActiveSession: true,
+              );
+            } else {
+              await service.clearUserSpecificData(
+                deleteUserData: true,
+                userPubkey: owner,
+              );
+            }
+            expect(
+              prefs.containsKey(BadgeClaimantRules.storageKey(owner)),
+              isFalse,
+            );
+            expect(
+              prefs.getString(BadgeClaimantRules.storageKey(other)),
+              'kept',
+            );
+          },
+        );
       }
     });
 
