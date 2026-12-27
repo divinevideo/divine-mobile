@@ -25,6 +25,7 @@ class CrosspostSubmissionQueue {
     required List<CrosspostingConnection> connections,
     void Function(VideoCrosspostState)? onUpdate,
     TikTokConfirmation? confirmation,
+    YouTubeConfirmation? youtube,
   }) async {
     if (_closed) {
       _log(eventId, 'not started: the account changed');
@@ -46,7 +47,7 @@ class CrosspostSubmissionQueue {
             if (!_closed) onUpdate(state);
           });
     try {
-      await cubit.submit(confirmation: confirmation);
+      await cubit.submit(confirmation: confirmation, youtube: youtube);
       if (!cubit.isClosed && cubit.state.hasPendingJobs) {
         await cubit.stream.firstWhere(
           (state) => state.status == VideoCrosspostStatus.finished,

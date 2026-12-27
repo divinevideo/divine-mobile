@@ -136,6 +136,60 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Crossposting is unavailable right now.'**
+  String get crosspostingUnavailable;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who can see this video on {channel}'**
+  String crosspostYouTubeChannel(String channel);
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get crosspostPrivate;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlisted'**
+  String get crosspostUnlisted;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get crosspostPublic;
+
+  /// Warn that a previous upload did not use the requested visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'This upload may use an earlier audience. Check visibility in YouTube before sharing.'**
+  String get crosspostAudienceMismatch;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account or sharing options changed. Open Crosspost again to review them.'**
+  String get crosspostReviewAgain;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your account before trying again. This video may already be posted.'**
+  String get crosspostUnknownResult;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting is paused until Divine resolves a billing issue.'**
+  String get crosspostProviderBilling;
+
   /// Manual TikTok video review. Review control or message.
   ///
   /// In en, this message translates to:

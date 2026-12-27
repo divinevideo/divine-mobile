@@ -166,6 +166,95 @@ void main() {
       verify(repository.loadSettings).called(1);
     });
 
+    testWidgets('shows disabled providers without offering a connection', (
+      tester,
+    ) async {
+      when(repository.loadSettings).thenAnswer(
+        (_) async => [
+          for (final platform in [
+            CrosspostingPlatform.tiktok,
+            CrosspostingPlatform.youtube,
+          ])
+            CrosspostingPlatformSettings(
+              platform: platform,
+              enabled: false,
+              connection: platform == CrosspostingPlatform.youtube
+                  ? const CrosspostingConnection(
+                      id: 'paused',
+                      externalAccountName: 'Linked channel',
+                      platform: CrosspostingPlatform.youtube,
+                      status: CrosspostingConnectionStatus.connected,
+                    )
+                  : null,
+              supportsAutomatic: false,
+              mode: CrosspostingMode.disabled,
+            ),
+        ],
+      );
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      expect(find.text('TikTok'), findsOneWidget);
+      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text(l10n.crosspostingUnavailable), findsNWidgets(2));
+      expect(find.text('Linked channel'), findsOneWidget);
+      expect(find.text(l10n.crosspostingDisconnect), findsOneWidget);
+      expect(find.text(l10n.crosspostingConnect), findsNothing);
+      expect(find.byType(CrosspostingBenefitCard), findsNothing);
+    });
+
+    testWidgets(
+      'lets a creator switch from an expired automatic account to a '
+      'connected replacement',
+      (tester) async {
+        when(repository.loadSettings).thenAnswer(
+          (_) async => const [
+            CrosspostingPlatformSettings(
+              platform: CrosspostingPlatform.instagram,
+              supportsAutomatic: true,
+              connection: CrosspostingConnection(
+                id: 'expired',
+                platform: CrosspostingPlatform.instagram,
+                status: CrosspostingConnectionStatus.needsReauth,
+                externalAccountName: 'old.account',
+              ),
+              activeConnection: CrosspostingConnection(
+                id: 'replacement',
+                platform: CrosspostingPlatform.instagram,
+                status: CrosspostingConnectionStatus.connected,
+                externalAccountName: 'new.account',
+              ),
+              mode: CrosspostingMode.automatic,
+            ),
+          ],
+        );
+        when(
+          () => repository.setMode(
+            CrosspostingPlatform.instagram,
+            CrosspostingMode.manual,
+          ),
+        ).thenAnswer((_) async {});
+
+        await tester.pumpWidget(buildApp());
+        await tester.pumpAndSettle();
+
+        expect(find.text('old.account'), findsOneWidget);
+        expect(find.text(l10n.crosspostingReconnect), findsOneWidget);
+        expect(find.text(l10n.crosspostingModeManual), findsOneWidget);
+
+        await tester.tap(find.text(l10n.crosspostingModeManual));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => repository.setMode(
+            CrosspostingPlatform.instagram,
+            CrosspostingMode.manual,
+          ),
+        ).called(1);
+        expect(find.text('new.account'), findsOneWidget);
+        expect(find.text(l10n.crosspostingDisconnect), findsOneWidget);
+      },
+    );
+
     testWidgets('reacts to mounted sign-out and sign-in transitions', (
       tester,
     ) async {

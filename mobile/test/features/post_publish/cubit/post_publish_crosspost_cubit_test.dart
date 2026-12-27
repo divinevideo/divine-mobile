@@ -84,6 +84,28 @@ void main() {
     });
 
     group('load', () {
+      test(
+        'ignores stale manual settings while publishing is unavailable',
+        () async {
+          when(repository.loadSettings).thenAnswer(
+            (_) async => const [
+              CrosspostingPlatformSettings(
+                platform: CrosspostingPlatform.tiktok,
+                enabled: false,
+                supportsAutomatic: false,
+                mode: CrosspostingMode.manual,
+                connection: _tiktokConnected,
+              ),
+            ],
+          );
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+          expect(cubit.state.prompt, PostPublishCrosspostPrompt.none);
+          expect(analytics.events, isEmpty);
+        },
+      );
+
       blocTest<PostPublishCrosspostCubit, PostPublishCrosspostState>(
         'suggests crossposting to connected manual-mode platforms',
         setUp: () => when(() => repository.loadSettings()).thenAnswer(

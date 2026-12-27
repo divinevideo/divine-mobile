@@ -670,6 +670,15 @@ void main() {
 const _knownUntranslatedDebt = <String>{
   'authHostedOptions',
   // Creator review for manual crossposting.
+  'crosspostingUnavailable',
+  'crosspostYouTubeChannel',
+  'crosspostPrivate',
+  'crosspostUnlisted',
+  'crosspostPublic',
+  'crosspostAudienceMismatch',
+  'crosspostReviewAgain',
+  'crosspostUnknownResult',
+  'crosspostProviderBilling',
   'tiktokReview',
   'tiktokPreviewError',
   'tiktokCaption',

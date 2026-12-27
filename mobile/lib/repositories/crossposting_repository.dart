@@ -10,18 +10,24 @@ import 'package:openvine/services/crossposting_api_client.dart';
 export 'package:openvine/services/crossposting_api_client.dart'
     show CrosspostingConnection, CrosspostingMode, CrosspostingPlatform;
 
-/// User-visible crossposting state for one enabled platform.
+/// User-visible crossposting state for one advertised platform.
 class CrosspostingPlatformSettings extends Equatable {
   const CrosspostingPlatformSettings({
     required this.platform,
     required this.supportsAutomatic,
     required this.mode,
     this.connection,
+    this.activeConnection,
+    this.enabled = true,
   });
 
   final CrosspostingPlatform platform;
   final bool supportsAutomatic;
+  final bool enabled;
   final CrosspostingConnection? connection;
+  // A mode change always targets the active account. It can differ from
+  // the one saved when automatic posting was originally enabled.
+  final CrosspostingConnection? activeConnection;
   final CrosspostingMode mode;
 
   bool get isConnected =>
@@ -33,8 +39,10 @@ class CrosspostingPlatformSettings extends Equatable {
   CrosspostingPlatformSettings copyWith({CrosspostingMode? mode}) {
     return CrosspostingPlatformSettings(
       platform: platform,
+      enabled: enabled,
       supportsAutomatic: supportsAutomatic,
-      connection: connection,
+      connection: mode == null ? connection : activeConnection ?? connection,
+      activeConnection: mode == null ? activeConnection : null,
       mode: mode ?? this.mode,
     );
   }
@@ -43,7 +51,9 @@ class CrosspostingPlatformSettings extends Equatable {
   List<Object?> get props => [
     platform,
     supportsAutomatic,
+    enabled,
     connection,
+    activeConnection,
     mode,
   ];
 }
@@ -54,8 +64,41 @@ class CrosspostingRepository {
 
   final CrosspostingApiClient _apiClient;
 
-  Future<List<CrosspostingConnection>> getConnections() =>
-      _apiClient.getConnections();
+  Future<List<CrosspostingConnection>> getConnections() async {
+    final connections = _publishingAccounts(await _apiClient.getConnections());
+    if (connections.isEmpty) return connections;
+    // Existing connections can outlive a provider being switched off.
+    final enabled = {
+      for (final info in await _apiClient.getPlatforms())
+        if (info.enabled) info.platform,
+    };
+    return connections.where((c) => enabled.contains(c.platform)).toList();
+  }
+
+  // The manual endpoint accepts platform names and targets one active account
+  // per platform, ordered by updated_at DESC, created_at DESC. The settings
+  // preference can still point at an older channel after reconnecting.
+  static List<CrosspostingConnection> _publishingAccounts(
+    List<CrosspostingConnection> connections,
+  ) {
+    final active = <CrosspostingPlatform, CrosspostingConnection>{};
+    for (final account in connections) {
+      if (!account.isConnected) continue;
+      final current = active[account.platform];
+      if (current == null ||
+          account.updatedAt > current.updatedAt ||
+          (account.updatedAt == current.updatedAt &&
+              account.createdAt > current.createdAt)) {
+        active[account.platform] = account;
+      }
+    }
+    return [
+      for (final account in connections)
+        if (!account.isConnected ||
+            identical(account, active[account.platform]))
+          account,
+    ];
+  }
 
   Future<List<CrosspostJob>> getCrossposts({required String eventId}) =>
       _apiClient.getCrossposts(eventId: eventId);
@@ -81,6 +124,7 @@ class CrosspostingRepository {
     required List<String> platforms,
     required Future<void> cancelled,
     TikTokConfirmation? confirmation,
+    YouTubeConfirmation? youtube,
   }) async {
     var isCancelled = false;
     unawaited(cancelled.then<void>((_) => isCancelled = true));
@@ -93,6 +137,7 @@ class CrosspostingRepository {
           eventId: eventId,
           platforms: destinations,
           confirmation: confirmation,
+          youtube: youtube,
           allowUserInteraction: attempt == 0,
         );
       } on CrosspostingApiException catch (error) {
@@ -130,8 +175,7 @@ class CrosspostingRepository {
 
     return [
       for (final platformInfo in platforms)
-        if (platformInfo.enabled && platformInfo.platform.isVisibleInApp)
-          _settingsFor(platformInfo, connections, preferences),
+        _settingsFor(platformInfo, connections, preferences),
     ];
   }
 
@@ -154,15 +198,31 @@ class CrosspostingRepository {
             preference?.mode == CrosspostingMode.automatic
         ? CrosspostingMode.manual
         : (preference?.mode ?? CrosspostingMode.disabled);
+    final active = _connectionFor(
+      _publishingAccounts(connections),
+      platformInfo.platform,
+      preference?.connectionId,
+    );
+    // Automatic jobs use the exact saved connection, even if it has expired.
+    final saved = mode == CrosspostingMode.automatic
+        ? connections
+              .where(
+                (c) =>
+                    c.platform == platformInfo.platform &&
+                    c.id == preference?.connectionId &&
+                    c.status != CrosspostingConnectionStatus.disconnected,
+              )
+              .firstOrNull
+        : null;
     return CrosspostingPlatformSettings(
       platform: platformInfo.platform,
+      enabled: platformInfo.enabled,
       supportsAutomatic: platformInfo.supportsAutomatic,
-      connection: _connectionFor(
-        connections,
-        platformInfo.platform,
-        preference?.connectionId,
-      ),
-      mode: mode,
+      connection: saved ?? active,
+      activeConnection: saved != null && saved != active ? active : null,
+      mode: mode == CrosspostingMode.automatic && saved == null
+          ? CrosspostingMode.disabled
+          : mode,
     );
   }
 

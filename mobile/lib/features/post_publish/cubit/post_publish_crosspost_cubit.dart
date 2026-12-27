@@ -29,7 +29,8 @@ class PostPublishCrosspostCubit extends Cubit<PostPublishCrosspostState>
   Future<void> load() async {
     final PostPublishCrosspostState next;
     try {
-      next = _stateFor(await _repository.loadSettings());
+      final entries = await _repository.loadSettings();
+      next = _stateFor(entries.where((entry) => entry.enabled).toList());
     } on Exception catch (error, stackTrace) {
       // A crosspost suggestion is optional; the confirmation stands without
       // it, so a failed load hides the prompt rather than surfacing an error.

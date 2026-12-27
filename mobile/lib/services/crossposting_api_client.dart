@@ -68,14 +68,17 @@ enum CrosspostingPlatform {
     }
     return null;
   }
-
-  /// Whether this build offers the platform at all.
-  ///
-  /// X's OAuth connect has never completed end to end while the service still
-  /// reports it enabled, so offering it would dead-end the user. Remove this
-  /// exclusion once the server-side X OAuth fix lands (#9455).
-  bool get isVisibleInApp => this != CrosspostingPlatform.x;
 }
+
+enum YouTubeAudience { private, unlisted, public }
+
+/// The exact video, connected channel and audience shown to the creator.
+typedef YouTubeConfirmation = ({
+  String eventId,
+  String connectionId,
+  String channelId,
+  YouTubeAudience audience,
+});
 
 /// Connection state of an external platform account.
 enum CrosspostingConnectionStatus {
@@ -138,6 +141,8 @@ class CrosspostingConnection extends Equatable {
     required this.status,
     this.externalAccountId,
     this.externalAccountName,
+    this.updatedAt = 0,
+    this.createdAt = 0,
   });
 
   factory CrosspostingConnection.fromJson(
@@ -150,6 +155,14 @@ class CrosspostingConnection extends Equatable {
       status: CrosspostingConnectionStatus.fromWireName(
         _optionalJsonField<String>(json, 'status'),
       ),
+      updatedAt: switch (json['updatedAt']) {
+        final int time => time,
+        _ => 0,
+      },
+      createdAt: switch (json['createdAt']) {
+        final int time => time,
+        _ => 0,
+      },
       externalAccountId: _optionalJsonField<String>(json, 'externalAccountId'),
       externalAccountName: _optionalJsonField<String>(
         json,
@@ -163,6 +176,8 @@ class CrosspostingConnection extends Equatable {
   final CrosspostingConnectionStatus status;
   final String? externalAccountId;
   final String? externalAccountName;
+  final int updatedAt;
+  final int createdAt;
 
   /// Whether the service currently considers this link usable for publishing.
   bool get isConnected => status == CrosspostingConnectionStatus.connected;
@@ -174,6 +189,8 @@ class CrosspostingConnection extends Equatable {
     status,
     externalAccountId,
     externalAccountName,
+    updatedAt,
+    createdAt,
   ];
 }
 
@@ -345,8 +362,8 @@ class CrosspostingApiClient {
 
   /// Fetches the platforms the service supports.
   ///
-  /// Only entries with `enabled: true` are candidates for display; the
-  /// caller filters. Unknown platform names are skipped.
+  /// Settings shows unavailable platforms too. Only enabled platforms can
+  /// receive a post. Unknown platform names are skipped.
   ///
   /// Throws [CrosspostingApiException] on failure.
   Future<List<CrosspostingPlatformInfo>> getPlatforms() async {
@@ -521,8 +538,19 @@ class CrosspostingApiClient {
     required String eventId,
     required List<String> platforms,
     TikTokConfirmation? confirmation,
+    YouTubeConfirmation? youtube,
     bool allowUserInteraction = true,
   }) async {
+    if (platforms.contains('youtube') != (youtube != null) ||
+        (youtube != null &&
+            (youtube.eventId != eventId ||
+                youtube.connectionId.trim().isEmpty ||
+                youtube.channelId.trim().isEmpty))) {
+      throw const CrosspostingApiException(
+        'Confirm the YouTube channel before sharing',
+        code: 'youtube_channel_changed',
+      );
+    }
     if (platforms.contains('tiktok') != (confirmation != null) ||
         (confirmation != null && confirmation.eventId != eventId)) {
       throw const CrosspostingApiException(
@@ -535,6 +563,13 @@ class CrosspostingApiClient {
       '/videos/${Uri.encodeComponent(eventId)}/crossposts',
       body: {
         'platforms': platforms,
+        if (youtube != null) ...{
+          'youtubeChannel': {
+            'connectionId': youtube.connectionId,
+            'channelId': youtube.channelId,
+          },
+          'youtubePrivacyStatus': youtube.audience.name,
+        },
         if (confirmation != null) 'tiktokPostOptions': confirmation.options,
       },
       allowEmpty: false,
