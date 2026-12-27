@@ -9,6 +9,7 @@ extension CuratedListPublication on CuratedListService {
   Future<bool> _reconcileListBeforeMutation(
     String listId,
     String? owner, {
+    required String activeLaneId,
     required bool recovering,
     required bool allowOfflineDraft,
     required bool readUncachedOwnedList,
@@ -70,6 +71,8 @@ extension CuratedListPublication on CuratedListService {
           !await _processReceivedListEvents(
             events,
             isCurrentRead: () => !cancel.isCompleted && _isCurrent(owner),
+            activeLaneId: activeLaneId,
+            cancelled: cancel.future,
           )) {
         return false;
       }
@@ -298,6 +301,7 @@ extension CuratedListPublication on CuratedListService {
               !await _processReceivedListEvents(
                 [event],
                 isCurrentRead: () => _isCurrent(operationOwner),
+                activeLaneId: _operationLaneId(listId, owner: operationOwner),
               ) ||
               !_relayEvidence.allows(retainedList)) {
             return false;

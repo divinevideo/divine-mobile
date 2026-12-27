@@ -43,6 +43,7 @@ part 'curated_lists/curated_list_draft_restore.dart';
 part 'curated_lists/curated_list_playlist.dart';
 part 'curated_lists/curated_list_publication.dart';
 part 'curated_lists/curated_list_recovery_service.dart';
+part 'curated_lists/curated_list_relay_sync.dart';
 part 'curated_lists/curated_list_series_append.dart';
 part 'curated_lists/curated_list_series_arrange.dart';
 
@@ -164,6 +165,9 @@ class CuratedListService extends ChangeNotifier {
       persistList: _persistPublication,
       isPublicationAuthorized: (target) =>
           _defaultAuthority.canPublish(target) && _relayEvidence.allows(target),
+      isAcceptedPublicationAuthorized: (target, eventId) =>
+          _defaultAuthority.canPublish(target) &&
+          _relayEvidence.allows(target, acceptedEventId: eventId),
       onPublicationAccepted: _defaultAuthority.accepted,
       onRevisionReplaced: _relayEvidence.replaced,
       persistSignedDefault: defaultSignedIntentStore == null
@@ -282,8 +286,11 @@ class CuratedListService extends ChangeNotifier {
   // Track relay sync status
   bool _hasSyncedWithRelays = false;
 
-  /// The sync [_syncWithRelays] is running, if any.
-  Future<void>? _relaySync;
+  /// The currently running relay sync pass, if any.
+  Future<void>? _inFlightRelaySync;
+
+  /// A single coalesced forced sync waiting for [_inFlightRelaySync] to finish.
+  Future<void>? _queuedForcedRelaySync;
 
   /// Stops the service while the outgoing account is quiescent.
   bool _isSuspended = false;
@@ -1503,304 +1510,14 @@ class CuratedListService extends ChangeNotifier {
   /// Runs at most once per session unless [force] is set, which is what
   /// pull-to-refresh passes: without it a list created on another device only
   /// appears after the app restarts.
-  Future<void> fetchUserListsFromRelays({bool force = false}) async {
-    if (!isReadyForMutations) return;
-    if (!isCurrentSession || !_authService.isAuthenticated) {
-      Log.warning(
-        'Cannot fetch lists from relays - user not authenticated',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      return;
-    }
-
-    if (_hasSyncedWithRelays && !force) {
-      Log.debug(
-        'Already synced with relays this session',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      return;
-    }
-
-    final userPubkey = _authService.currentPublicKeyHex;
-    if (userPubkey == null) return;
-
-    final cancel = Completer<void>();
-    _relaySyncCancels.add(cancel);
-    try {
-      final snapshot = await _relayGateway.readOwnedLists(
-        userPubkey,
-        timeout: _relaySyncTimeout,
-        cancelled: cancel.future,
-        onEventObserved: (event) {
-          if (!cancel.isCompleted && _isCurrent(userPubkey)) {
-            _defaultAuthority.beginObservation(event);
-            unawaited(_relayEvidence.observe(event));
-          }
-        },
-      );
-      final receivedEvents = snapshot.events;
-      if (cancel.isCompleted ||
-          !isReadyForMutations ||
-          !_isCurrent(userPubkey)) {
-        return;
-      }
-      // Merge recovery only for this active owner, and persist before backfill.
-      if (receivedEvents.isNotEmpty &&
-          !await _processReceivedListEvents(
-            receivedEvents,
-            isCurrentRead: () => !cancel.isCompleted,
-          )) {
-        return;
-      }
-      if (cancel.isCompleted || !_isCurrent(userPubkey)) return;
-
-      if (!snapshot.completedNormally) {
-        Log.warning(
-          'Relay sync was incomplete; partial events were merged but local '
-          'lists will not be backfilled until a complete sync',
-          name: 'CuratedListService',
-          category: LogCategory.system,
-        );
-        return;
-      }
-
-      Log.info(
-        '✅ Relay sync complete. Found ${receivedEvents.length} list events',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-
-      // After the merge, so a list the relay already holds is not republished
-      // from a stale local copy.
-      if (await _backfillUnpublishedLists() &&
-          !cancel.isCompleted &&
-          _isCurrent(userPubkey)) {
-        _hasSyncedWithRelays = true;
-      }
-    } catch (e) {
-      Log.error(
-        'Failed to fetch lists from relays (${e.runtimeType})',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-    } finally {
-      _relaySyncCancels.remove(cancel);
-    }
-  }
-
-  /// Process list events received from relays
-  Future<bool> _processReceivedListEvents(
-    List<Event> events, {
-    required bool Function() isCurrentRead,
-  }) async {
-    final currentOwner = _relayGateway.currentAuthenticatedPubkey();
-    final latest = CuratedListConverter.latestRevisions(
-      events
-          .where(
-            (event) =>
-                CuratedListConverter.extractDTag(event) != defaultListId ||
-                _defaultAuthority.authenticates(event, currentOwner),
-          )
-          .toList(),
-    );
-
-    Log.debug(
-      'Processing ${latest.length} unique lists from relays',
-      name: 'CuratedListService',
-      category: LogCategory.system,
-    );
-
-    // Process each unique list
-    for (final event in latest) {
-      if (!isCurrentRead() || !isCurrentSession) return false;
-      await _processListEvent(event, isCurrentRead: isCurrentRead);
-    }
-
-    // Reattach minimal owner recovery after relay replacement, then store it.
-    final owner = _relayGateway.currentAuthenticatedPubkey();
-    if (!isCurrentRead() || owner == null || !_isCurrent(owner)) return false;
-    for (var i = 0; i < _lists.length; i++) {
-      _lists[i] = _recovery.recover(_lists[i], owner);
-    }
-    if (!await _saveLists() || !isCurrentRead() || !_isCurrent(owner)) {
-      return false;
-    }
-    await _relayEvidence.reconciled(latest);
-    return isCurrentRead() && _isCurrent(owner);
-  }
-
-  /// Process a single list event from Nostr
-  Future<void> _processListEvent(
-    Event event, {
-    required bool Function() isCurrentRead,
-  }) async {
-    if (!isCurrentRead() || !isReadyForMutations) return;
-    _defaultAuthority.beginObservation(event);
-    try {
-      final owner = _relayGateway.currentAuthenticatedPubkey();
-      if (!await _relayEvidence.observe(event) ||
-          !isCurrentRead() ||
-          !_isCurrent(owner)) {
-        return;
-      }
-      final unsealedItemTags = await _relayGateway.unsealItemTags(
-        event,
-        canRun: () => isCurrentRead() && isCurrentSession,
-      );
-      if (!isCurrentRead() || !_isCurrent(owner)) return;
-      if (unsealedItemTags.status == UnsealItemTagsStatus.failed ||
-          (unsealedItemTags.status == UnsealItemTagsStatus.unsealed &&
-              !unsealedItemTags.hasCompleteItemSnapshot) ||
-          (unsealedItemTags.status == UnsealItemTagsStatus.notSealed &&
-              CuratedListConverter.isEncryptedItemPayload(event.content))) {
-        return;
-      }
-      _defaultAuthority.observe(event, unsealedItemTags);
-      if (!_relayEvidence.decoded(
-        event,
-        unsealedItemTags,
-        recordDecoding: false,
-      )) {
-        return;
-      }
-      if (CuratedListConverter.extractDTag(event) == defaultListId &&
-          !_defaultAuthority.hasReadableRevision(event)) {
-        return;
-      }
-      final decoded = CuratedListConverter.fromEvent(
-        event,
-        privateTags: unsealedItemTags.tags,
-        isPrivateEvent:
-            unsealedItemTags.status == UnsealItemTagsStatus.unsealed,
-      );
-      if (decoded == null ||
-          !hasValidCuratedListVisibility(
-            decoded.isPublic,
-            decoded.isCollaborative,
-          )) {
-        return;
-      }
-      final existing = getListById(decoded.authorScopedId);
-      if (existing != null &&
-          _ignoredStaleRevision(existing, decoded, event, unsealedItemTags)) {
-        return;
-      }
-      if (existing != null && existing.localEditDraft != null) {
-        final target = _inFlightListTargets[existing.authorScopedId];
-        final confirmsTarget =
-            target != null &&
-            event.isValid &&
-            event.isSigned &&
-            CuratedListRelayMerger.samePublicationValue(target, decoded);
-        // An identical accepted baseline adds no new data and must not
-        // rebuild an already-signing candidate or replace its reservation.
-        if (target != null &&
-            !confirmsTarget &&
-            existing.localEditDraft!.baseline.nostrEventId == event.id) {
-          _relayEvidence.decoded(event, unsealedItemTags);
-          return;
-        }
-        final draft = confirmsTarget
-            ? CuratedListEditDraft(
-                // This signed echo confirms the exact in-flight payload,
-                // even if the previous row still had pending edits.
-                baseline: decoded,
-                desired: target,
-              )
-            : existing.localEditDraft!;
-        final merged = CuratedListDraftReconciler.reconcile(
-          draft,
-          decoded,
-          legacyDescription:
-              decoded.isPublic && draft.desired.unresolvedDescription != null
-              ? CuratedListConverter.legacyPublicDescriptionSource(event)
-              : null,
-        );
-        if (merged == null) {
-          final retained = target == null
-              ? existing
-              : decoded.copyWith(
-                  createdAt: existing.createdAt,
-                  localEditDraft: existing.localEditDraft,
-                  pendingPlaintextEventIds: {
-                    ...existing.pendingPlaintextEventIds,
-                    if (existing.isPublic &&
-                        !decoded.isPublic &&
-                        existing.nostrEventId != null)
-                      existing.nostrEventId!,
-                  }.toList(),
-                );
-          _warnRelayConflict(existing, event);
-          _restoreList(retained.copyWith(hasRelayConflict: true));
-          return;
-        }
-        if (!_relayEvidence.decoded(event, unsealedItemTags)) return;
-        if (decoded.id == defaultListId &&
-            (!_defaultAuthority.hasReadableRevision(event) ||
-                _defaultAuthority.reserveMutation(
-                      decoded,
-                      merged.localEditDraft!.desired,
-                    ) ==
-                    null)) {
-          return;
-        }
-        _publishClock.observe(decoded);
-        _restoreList(
-          merged
-              .stageVisibilityFrom(decoded)
-              .copyWith(
-                hasRelayConflict: false,
-                createdAt: existing.createdAt,
-                pendingPlaintextEventIds: {
-                  ...existing.pendingPlaintextEventIds,
-                  if (existing.isPublic &&
-                      !decoded.isPublic &&
-                      existing.nostrEventId != null)
-                    existing.nostrEventId!,
-                }.toList(),
-              ),
-        );
-        return;
-      }
-      if (existing != null &&
-          CuratedListRelayMerger.hasConflictingPendingRevision(
-            existing,
-            decoded,
-            publicationInFlight: _inFlightListPublications.contains(
-              existing.authorScopedId,
-            ),
-          )) {
-        _warnRelayConflict(existing, event);
-        _restoreList(existing.copyWith(hasRelayConflict: true));
-        return;
-      }
-      if (!_relayEvidence.decoded(event, unsealedItemTags)) return;
-      if (existing?.hasRelayConflict == true) {
-        _restoreList(existing!.copyWith(hasRelayConflict: false));
-      }
-      CuratedListRelayMerger(
-        lists: _lists,
-        store: _cacheStore,
-        subscribedListIds: _subscribedListIds,
-        isSubscribedToList: isSubscribedToList,
-        defaultListId: defaultListId,
-        onParsedList: _publishClock.observe,
-        now: clock.now,
-      ).merge(
-        event,
-        unsealedItemTags,
-        ownerPubkey: _relayGateway.currentAuthenticatedPubkey(),
-      );
-    } catch (e) {
-      Log.error(
-        'Failed to process list event ${event.id}: $e',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-    }
-  }
+  ///
+  /// Concurrent calls coalesce behind the in-flight sync pass. When [force] is
+  /// true while a sync is already running, callers never start an overlapping
+  /// subscription; instead, all forced calls arriving during the active pass
+  /// share a single follow-up sync pass that starts once the active pass
+  /// finishes.
+  Future<void> fetchUserListsFromRelays({bool force = false}) =>
+      _fetchUserListsFromRelays(force: force);
 
   /// See [CuratedListRelayGateway.streamPublicListsFromRelays].
   Stream<List<CuratedList>> streamPublicListsFromRelays({

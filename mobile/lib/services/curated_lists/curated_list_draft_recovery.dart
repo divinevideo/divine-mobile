@@ -3,7 +3,31 @@
 
 part of '../curated_list_service.dart';
 
+final _scopedListIdPattern = RegExp('^[0-9a-fA-F]{64}:');
+
 extension _CuratedListDraftRecovery on CuratedListService {
+  /// Resolves the canonical per-list operation lane key so mutations on an
+  /// owned or unpublished local list share one lane with relay sync merges.
+  String _operationLaneId(String listId, {required String? owner}) {
+    if (listId == CuratedListService._createListOperationId) return listId;
+    final existing = getListById(listId);
+    if (existing != null) {
+      if (existing.pubkey == null &&
+          owner != null &&
+          !isSubscribedToList(existing.id)) {
+        return '$owner:${existing.id}';
+      }
+      return existing.authorScopedId;
+    }
+    if (owner != null &&
+        !listId.startsWith('$owner:') &&
+        !listId.startsWith(':') &&
+        !_scopedListIdPattern.hasMatch(listId)) {
+      return '$owner:$listId';
+    }
+    return listId;
+  }
+
   Future<T> _serializeListOperation<T>(
     String listId,
     Future<T> Function() operation, {
@@ -15,14 +39,16 @@ extension _CuratedListDraftRecovery on CuratedListService {
   }) {
     if (!isReadyForMutations) return Future.value(cancelled as T);
     final owner = _relayGateway.currentAuthenticatedPubkey();
+    final laneId = _operationLaneId(listId, owner: owner);
     return _afterDraftRestoration(
       owner,
       () => _sessionLease.runListOperation(
-        getListById(listId)?.authorScopedId ?? listId,
+        laneId,
         () async {
           if (!await _reconcileListBeforeMutation(
             listId,
             owner,
+            activeLaneId: laneId,
             recovering: recovering,
             allowOfflineDraft: allowOfflineDraft,
             readUncachedOwnedList: readUncachedOwnedList,

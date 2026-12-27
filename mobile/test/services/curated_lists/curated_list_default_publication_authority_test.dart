@@ -1169,9 +1169,17 @@ void main() {
         });
         final mutation = h.service.removeVideoFromList(_defaultId, _video);
         await entered.future;
-        await h.service.fetchUserListsFromRelays(force: true);
+        final observed = Completer<void>();
+        h.relay = (invocation) async* {
+          yield* completedOwnedListSnapshot(invocation, [baseline]);
+          if (!observed.isCompleted) observed.complete();
+        };
+        final refresh = h.service.fetchUserListsFromRelays(force: true);
+        await observed.future;
+        await pumpEventQueue();
         signing.complete(h.signed.single);
         expect(await mutation, isTrue);
+        await refresh;
         expect(h.sent, hasLength(1));
         expect(
           jsonDecode(

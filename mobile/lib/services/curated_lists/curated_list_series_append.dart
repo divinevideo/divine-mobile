@@ -142,10 +142,7 @@ extension _CuratedListSeriesAppend on CuratedListService {
 
   /// Reads the account's lists from the relays unless this session already
   /// did, joining such a read that is still running.
-  Future<void> _syncWithRelays() =>
-      _relaySync ??= fetchUserListsFromRelays().whenComplete(() {
-        _relaySync = null;
-      });
+  Future<void> _syncWithRelays() => fetchUserListsFromRelays();
 
   /// Most of the gates a failed append stops at log nothing, and the publish
   /// flow carries on past it.

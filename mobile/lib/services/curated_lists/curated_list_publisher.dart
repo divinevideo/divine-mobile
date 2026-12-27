@@ -32,6 +32,8 @@ class CuratedListPublisher {
     required CuratedListRecoveryJournal recoveryJournal,
     required bool Function() isCurrentSession,
     required CuratedListPublicationAuthorization isPublicationAuthorized,
+    bool Function(CuratedList target, String eventId)?
+    isAcceptedPublicationAuthorized,
     void Function(CuratedList target, Event event)? onPublicationAccepted,
     void Function(String eventId)? onRevisionReplaced,
     Future<bool> Function(Event event)? persistSignedDefault,
@@ -43,6 +45,7 @@ class CuratedListPublisher {
        _recovery = recoveryJournal,
        _isCurrentSession = isCurrentSession,
        _isPublicationAuthorized = isPublicationAuthorized,
+       _isAcceptedPublicationAuthorized = isAcceptedPublicationAuthorized,
        _onPublicationAccepted = onPublicationAccepted,
        _onRevisionReplaced = onRevisionReplaced,
        _persistSignedDefault = persistSignedDefault;
@@ -56,10 +59,16 @@ class CuratedListPublisher {
   final CuratedListRecoveryJournal _recovery;
   final bool Function() _isCurrentSession;
   final CuratedListPublicationAuthorization _isPublicationAuthorized;
+  final bool Function(CuratedList target, String eventId)?
+  _isAcceptedPublicationAuthorized;
   final void Function(CuratedList target, Event event)? _onPublicationAccepted;
   final void Function(String eventId)? _onRevisionReplaced;
 
   final Future<bool> Function(Event event)? _persistSignedDefault;
+
+  bool _isCommittedPublicationAuthorized(CuratedList target, String eventId) =>
+      _isAcceptedPublicationAuthorized?.call(target, eventId) ??
+      _isPublicationAuthorized(target);
 
   bool _owns(String owner) =>
       _isCurrentSession() && _gateway.currentAuthenticatedPubkey() == owner;
@@ -273,7 +282,10 @@ class CuratedListPublisher {
         }
       }
       // Only minimal captured evidence can outlive the cache's account lease.
-      if (!_owns(owner) || !_isPublicationAuthorized(target)) return false;
+      if (!_owns(owner) ||
+          !_isCommittedPublicationAuthorized(target, event.id)) {
+        return false;
+      }
       current = _findList(target.authorScopedId);
       if (current == null || current.pubkey != owner) return false;
       if (current != sending) {
@@ -287,7 +299,10 @@ class CuratedListPublisher {
           CuratedListVisibility.fromList(current) !=
           CuratedListVisibility.fromList(target);
       if (commitsPermissions) {
-        if (!_owns(owner) || !_isPublicationAuthorized(target)) return false;
+        if (!_owns(owner) ||
+            !_isCommittedPublicationAuthorized(target, event.id)) {
+          return false;
+        }
         final journal = target
             .stageVisibilityFrom(
               current,
@@ -305,7 +320,7 @@ class CuratedListPublisher {
         if (!await _persistList(current, journal) ||
             !savedAcceptance ||
             !_owns(owner) ||
-            !_isPublicationAuthorized(target)) {
+            !_isCommittedPublicationAuthorized(target, event.id)) {
           return false;
         }
         current = _findList(target.authorScopedId);
@@ -334,10 +349,10 @@ class CuratedListPublisher {
         clearPendingVisibility: true,
         pendingPlaintextEventIds: plaintextIds.toList(growable: false),
       );
-      if (!_isPublicationAuthorized(target) ||
+      if (!_isCommittedPublicationAuthorized(target, event.id) ||
           !await _persistList(current, committed) ||
           !_owns(owner) ||
-          !_isPublicationAuthorized(target)) {
+          !_isCommittedPublicationAuthorized(target, event.id)) {
         return false;
       }
       if (!await _recovery.visibilityCommitted(
@@ -346,7 +361,7 @@ class CuratedListPublisher {
             committed,
           ) ||
           !_owns(owner) ||
-          !_isPublicationAuthorized(target)) {
+          !_isCommittedPublicationAuthorized(target, event.id)) {
         return false;
       }
       // Failure of advisory redaction does not undo an accepted replacement.
