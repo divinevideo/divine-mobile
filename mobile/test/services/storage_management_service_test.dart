@@ -53,7 +53,7 @@ void main() {
 
     StorageManagementService buildService({
       Future<int> Function(File file)? fileLengthProvider,
-      Set<String> Function()? protectedPaths,
+      Future<Set<String>> Function()? protectedPaths,
       Future<Directory> Function()? applicationSupportDirectoryProvider,
       Future<Directory> Function()? applicationCacheDirectoryProvider,
       int playerCacheLimitBytes = kDefaultCacheMaxSizeBytes,
@@ -400,7 +400,7 @@ void main() {
       test('keeps temp renders referenced by pending uploads', () async {
         final active = writeFile('${temp.path}/merged_active.mp4', 100);
         final stale = writeFile('${temp.path}/merged_stale.mp4', 50);
-        service = buildService(protectedPaths: () => {active.path});
+        service = buildService(protectedPaths: () async => {active.path});
 
         expect(await service.cacheSizeBytes(), 50);
 
@@ -408,6 +408,23 @@ void main() {
 
         expect(active.existsSync(), isTrue);
         expect(stale.existsSync(), isFalse);
+        expect(await service.cacheSizeBytes(), 0);
+      });
+
+      test('keeps every temp render when the unfinished uploads cannot be '
+          'read', () async {
+        final render = writeFile('${temp.path}/merged_1.mp4', 100);
+        final speedClip = writeFile('${temp.path}/speed_clips/a.mp4', 50);
+        service = buildService(
+          protectedPaths: () async => throw Exception('storage unavailable'),
+        );
+
+        expect(await service.cacheSizeBytes(), 50);
+
+        await service.clearCaches();
+
+        expect(render.existsSync(), isTrue);
+        expect(speedClip.existsSync(), isFalse);
         expect(await service.cacheSizeBytes(), 0);
       });
 
@@ -546,7 +563,7 @@ void main() {
         );
         final thumbnail = writeFile('${docs.path}/thumb_q.jpg', 3, age: old);
         service = buildService(
-          protectedPaths: () => {
+          protectedPaths: () async => {
             '/old/container/Documents/${p.basename(upload.path)}',
             '/old/container/Documents/${p.basename(thumbnail.path)}',
           },
@@ -631,6 +648,19 @@ void main() {
         expect(nonMedia.existsSync(), isTrue);
         expect(sound.existsSync(), isTrue);
         expect((await service.documentsUsage()).orphanedFileCount, 0);
+      });
+
+      test('fails and deletes nothing when the unfinished uploads cannot be '
+          'read', () async {
+        final render = writeFile('${docs.path}/divine_1.mp4', 100, age: old);
+        service = buildService(
+          protectedPaths: () async => throw Exception('storage unavailable'),
+        );
+
+        await expectLater(service.documentsUsage(), throwsException);
+        await expectLater(service.removeOrphanedFiles(), throwsException);
+
+        expect(render.existsSync(), isTrue);
       });
 
       test(

@@ -1161,7 +1161,7 @@ class VideoPublishService {
 
     final materialized = await _draftMaterializer.materialize(
       draft: draft,
-      pendingUploads: uploadManager.pendingUploads,
+      unfinishedUploads: uploadManager.unfinishedUploadsOfAllOwners,
     );
 
     final pendingUpload = await uploadManager.startUpload(
