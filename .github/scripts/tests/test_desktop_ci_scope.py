@@ -95,7 +95,11 @@ class DesktopCiWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             wf["concurrency"],
             {
-                "group": "${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}",
+                "group": (
+                    "${{ github.workflow }}-${{ github.event_name }}"
+                    "-${{ github.ref }}-"
+                    "${{ github.event_name == 'push' && github.sha || '' }}"
+                ),
                 "cancel-in-progress": True,
             },
         )

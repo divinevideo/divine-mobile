@@ -23,9 +23,11 @@ permissions:
   contents: read
 
 concurrency:
-  # Include event_name so a non-desktop push to main never cancels the daily
-  # scheduled full 3-OS matrix run on refs/heads/main.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  # Give pushes a per-commit group so a later non-desktop push to main never
+  # cancels an earlier desktop-scoped push's macOS/Windows build. Other events
+  # collapse by event and ref, so PRs still cancel superseded runs and pushes
+  # never cancel the daily scheduled full 3-OS run on refs/heads/main.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
   cancel-in-progress: true
 
 jobs:
