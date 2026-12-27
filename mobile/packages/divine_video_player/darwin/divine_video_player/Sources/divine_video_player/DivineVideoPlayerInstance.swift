@@ -18,6 +18,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private var diagnosticDisposed = false
     private var diagnosticPendingLoads = 0
+    /// Number of times `configureQueue(with:)` built or rebuilt the player queue.
+    private(set) var debugQueueConfigurationCount = 0
+    /// Current `AVQueuePlayer.volume`, for startup unit tests.
+    var debugPlayerVolume: Float? { player?.volume }
     var playbackDiagnosticState: PlaybackDiagnosticState {
         PlaybackDiagnosticState(
             disposed: diagnosticDisposed,
@@ -2151,6 +2155,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func configureQueue(with item: AVPlayerItem) {
         guard let player else { return }
+        debugQueueConfigurationCount += 1
         cancelPendingPreroll()
         playerLooper = nil
         player.removeAllItems()

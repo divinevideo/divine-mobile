@@ -49,6 +49,14 @@ enum PlayerStartupTests {
         precondition(!(setClipsReply is FlutterError), "setClips failed: \(String(describing: setClipsReply))")
         precondition(instance.playbackDiagnosticState.hasPlayer, "player should be created")
         precondition(
+            instance.debugQueueConfigurationCount == 1,
+            "setting looping before setClips should configure the queue once, got \(instance.debugQueueConfigurationCount)"
+        )
+        precondition(
+            abs((instance.debugPlayerVolume ?? -1) - 0.25) < 0.001,
+            "pre-setClips volume should be applied to the created player, got \(String(describing: instance.debugPlayerVolume))"
+        )
+        precondition(
             instance.playbackDiagnosticState.pendingLoads == 0,
             "pendingLoads should settle to 0"
         )
@@ -79,15 +87,20 @@ enum PlayerStartupTests {
             ]
         )
         precondition(!(setClipsReply is FlutterError), "setClips failed: \(String(describing: setClipsReply))")
+        precondition(instance.debugQueueConfigurationCount == 1)
 
-        // A redundant setLooping(true) must return immediately without
-        // tearing down and rebuilding the AVPlayerLooper queue.
-        let t0 = CFAbsoluteTimeGetCurrent()
+        // A redundant setLooping(true) must be a no-op without rebuilding the
+        // AVPlayerLooper queue, while toggling to false must rebuild it once.
         _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": true])
-        let elapsedMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
         precondition(
-            elapsedMs < 10.0,
-            "redundant setLooping(true) should be a fast no-op, took \(elapsedMs)ms"
+            instance.debugQueueConfigurationCount == 1,
+            "redundant setLooping(true) rebuilt the queue (\(instance.debugQueueConfigurationCount) times)"
+        )
+
+        _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": false])
+        precondition(
+            instance.debugQueueConfigurationCount == 2,
+            "toggling looping to false should rebuild the queue once, got \(instance.debugQueueConfigurationCount)"
         )
     }
 
