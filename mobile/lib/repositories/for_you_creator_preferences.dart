@@ -13,11 +13,15 @@ class ForYouCreatorSaveException implements Exception {
   String toString() => 'ForYouCreatorSaveException: the choice was not saved';
 }
 
+/// The creators that one viewer chose to see less of in For You, on this device.
 class ForYouCreatorPreferences {
   const ForYouCreatorPreferences(this._prefs, this._viewer);
 
   final SharedPreferences _prefs;
   final String _viewer;
+
+  /// One in this many of a chosen creator's videos stays on a page.
+  static const _keepOneIn = 3;
 
   static const storagePrefix = 'for_you_show_less:';
   static String storageKey(String viewer) => '$storagePrefix$viewer';
@@ -76,9 +80,12 @@ class ForYouCreatorPreferences {
     }
   }
 
-  /// Keep the first and every third subsequent appearance per selected creator.
-  /// Count only newly appended results so pagination cannot remove a playing
-  /// video or filter a previously reduced page a second time.
+  /// Drops some videos of the creators that [viewer] chose to see less of.
+  ///
+  /// Of each page it keeps such a creator's 1st, 4th, 7th, ... video. The count
+  /// starts again on every page. The first [keepPrefix] videos were loaded
+  /// before: they stay and do not count, so loading more never removes a video
+  /// that is playing or thins out an older page twice.
   static List<VideoEvent> applyToPage(
     List<VideoEvent> videos,
     SharedPreferences? prefs,
@@ -94,7 +101,7 @@ class ForYouCreatorPreferences {
       if (creators.contains(video.pubkey)) {
         final count = counts[video.pubkey] ?? 0;
         counts[video.pubkey] = count + 1;
-        if (count % 3 != 0) continue;
+        if (count % _keepOneIn != 0) continue;
       }
       kept.add(video);
     }

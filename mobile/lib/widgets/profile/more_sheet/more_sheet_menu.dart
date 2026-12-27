@@ -1,5 +1,5 @@
 // ABOUTME: Menu widget for the More sheet with profile actions
-// ABOUTME: Copy public key, award badge, unfollow, report, and block actions
+// ABOUTME: Copy public key, award badge, unfollow, For You, report, and block
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,8 +16,8 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Menu widget for the More sheet with copy, unfollow, report, and block
-/// actions.
+/// Menu widget for the More sheet with copy, unfollow, For You, report, and
+/// block actions.
 class MoreSheetMenu extends StatelessWidget {
   /// Creates a More sheet menu.
   const MoreSheetMenu({
@@ -44,7 +44,10 @@ class MoreSheetMenu extends StatelessWidget {
   /// Whether this user is blocked.
   final bool isBlocked;
 
-  /// Only creator profile surfaces offer recommendation controls.
+  /// The account whose videos the viewer can choose to see less of in For You.
+  ///
+  /// When null, the action is hidden: only profile surfaces offer it. It is
+  /// also hidden for a blocked account, the moderation account and the viewer.
   final String? forYouCreator;
 
   /// Called when copy public key is tapped.

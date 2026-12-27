@@ -393,8 +393,9 @@ void main() {
 
     group('For You creator preferences', () {
       test('reduces repeat appearances without hiding the creator', () async {
-        final viewer = 'c' * 64;
-        final creator = 'a' * 64;
+        final viewer = testPubkeyFromSeed(1);
+        final creator = testPubkeyFromSeed(2);
+        final otherCreator = testPubkeyFromSeed(3);
         SharedPreferences.setMockInitialValues({
           'for_you_show_less:$viewer': [creator],
         });
@@ -403,7 +404,7 @@ void main() {
           for (var i = 1; i <= 6; i++)
             createTestVideo(
               i.toString() * 64,
-              pubkey: i == 2 || i == 5 ? 'b' * 64 : creator,
+              pubkey: i == 2 || i == 5 ? otherCreator : creator,
             ),
         ];
         when(

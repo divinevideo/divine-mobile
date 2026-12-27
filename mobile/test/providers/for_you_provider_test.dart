@@ -65,7 +65,7 @@ void main() {
     });
 
     group('creator preferences', () {
-      test('counts only unseen videos on the next page', () async {
+      test('starts counting again with the videos a page adds', () async {
         final harness = await _FeedHarness.start(
           initialPreferences: {
             'for_you_show_less:$_accountA': [_accountB],

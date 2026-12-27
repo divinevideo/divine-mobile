@@ -60,8 +60,8 @@ void main() {
     testWidgets('reduces and restores recommendations for just this viewer', (
       tester,
     ) async {
-      final viewer = 'a' * 64;
-      final creator = 'b' * 64;
+      final viewer = testPubkeyFromSeed(1);
+      final creator = testPubkeyFromSeed(2);
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -88,7 +88,9 @@ void main() {
       );
       expect(find.text(l10n.profileRestoreForYou), findsOneWidget);
 
-      session.update(NostrSessionReadiness.identityKnown(pubkey: 'c' * 64));
+      session.update(
+        NostrSessionReadiness.identityKnown(pubkey: testPubkeyFromSeed(3)),
+      );
       await tester.pumpAndSettle();
       expect(find.text(l10n.profileShowLessForYou), findsOneWidget);
       session.update(NostrSessionReadiness.identityKnown(pubkey: viewer));
@@ -139,7 +141,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        buildSubject(forYouCreator: 'b' * 64, isBlocked: true),
+        buildSubject(forYouCreator: testPubkeyFromSeed(2), isBlocked: true),
       );
       expect(find.text(l10n.profileShowLessForYou), findsNothing);
       expect(find.text(l10n.profileRestoreForYou), findsNothing);

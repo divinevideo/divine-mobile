@@ -10,6 +10,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/for_you_creator/for_you_creator_cubit.dart';
 import 'package:openvine/repositories/for_you_creator_preferences.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 class _Preferences extends Mock implements ForYouCreatorPreferences {}
 
 class _ErrorRecordingObserver extends BlocObserver {
@@ -24,7 +26,7 @@ class _ErrorRecordingObserver extends BlocObserver {
 
 void main() {
   group(ForYouCreatorCubit, () {
-    final creator = 'b' * 64;
+    final creator = testPubkeyFromSeed(1);
     late _Preferences preferences;
     setUp(() {
       preferences = _Preferences();

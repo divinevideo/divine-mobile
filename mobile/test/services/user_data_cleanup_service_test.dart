@@ -191,7 +191,7 @@ void main() {
 
     group('For You creator choices', () {
       test(
-        'account removal clears only its own remembered preferences',
+        'account deletion clears only its own remembered preferences',
         () async {
           final removed = testPubkeyFromSeed(301);
           final kept = testPubkeyFromSeed(302);

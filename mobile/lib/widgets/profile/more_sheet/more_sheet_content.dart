@@ -11,7 +11,7 @@ import 'package:openvine/widgets/profile/more_sheet/unblock_confirmation_view.da
 
 /// The current mode of the More sheet.
 enum MoreSheetMode {
-  /// Shows the main menu with copy, unfollow, block options.
+  /// Shows the main menu, [MoreSheetMenu].
   menu,
 
   /// Shows the block confirmation view.
@@ -91,7 +91,10 @@ class MoreSheetContent extends StatefulWidget {
   /// recipient, which a group DM or an unavailable profile cannot promise.
   final bool showAwardBadge;
 
-  /// Show creator frequency settings on profile surfaces only.
+  /// Whether to show the "Show less from this creator in For You" action.
+  ///
+  /// Other-profile only. Defaults to false, so a chat's More sheet does not
+  /// offer it.
   final bool showForYouPreference;
 
   @override

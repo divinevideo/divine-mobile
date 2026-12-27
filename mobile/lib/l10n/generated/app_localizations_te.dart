@@ -708,11 +708,11 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get profileShowLessForYou =>
-      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించు';
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించండి';
 
   @override
   String get profileRestoreForYou =>
-      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించు';
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించండి';
 
   @override
   String get profileCopyPublicKey => 'పబ్లిక్ కీని కాపీ చేయండి (npub)';
