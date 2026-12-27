@@ -472,6 +472,15 @@ class _ConnectForm extends StatelessWidget {
               color: context.vineColors.mutedText,
             ),
           ),
+        if (state.platform.key == 'instagram' && (showOAuth || upsell)) ...[
+          Text(
+            l10n.connectedProfessionalOnly,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (upsell) ...[
           DivineInfoCard(
             title: l10n.verifyConfirmationCardTitle,
@@ -505,13 +514,6 @@ class _ConnectForm extends StatelessWidget {
           ),
           const SizedBox(height: 24),
         ],
-        if (showOAuth && state.platform.key == 'instagram')
-          Text(
-            l10n.connectedProfessionalOnly,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.onSurfaceVariant,
-            ),
-          ),
         if (showOAuth) ...[
           Text(
             l10n.verifyConnectOauthExplainer(
