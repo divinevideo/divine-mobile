@@ -38,25 +38,23 @@ class _VideoInteractionsServerCountsSyncState
       return;
     }
 
-    final nextLikes = liveLikeCountSeed(widget.video);
-    final nextComments = liveCommentCountSeed(widget.video);
-    final nextReposts = liveRepostCountSeed(widget.video);
-
-    if (nextLikes == liveLikeCountSeed(oldWidget.video) &&
-        nextComments == liveCommentCountSeed(oldWidget.video) &&
-        nextReposts == liveRepostCountSeed(oldWidget.video)) {
-      return;
+    // Only a count that changed is sent. The bloc keeps the higher value, so
+    // repeating an old one would undo a comment deleted in the sheet.
+    int? changed(int? Function(VideoEvent) seedOf) {
+      final next = seedOf(widget.video);
+      return next == seedOf(oldWidget.video) ? null : next;
     }
 
-    if (nextLikes == null && nextComments == null && nextReposts == null) {
-      return;
-    }
+    final likes = changed(liveLikeCountSeed);
+    final comments = changed(liveCommentCountSeed);
+    final reposts = changed(liveRepostCountSeed);
+    if (likes == null && comments == null && reposts == null) return;
 
     context.read<VideoInteractionsBloc>().add(
       VideoInteractionsServerCountsSynced(
-        likeCount: nextLikes,
-        commentCount: nextComments,
-        repostCount: nextReposts,
+        likeCount: likes,
+        commentCount: comments,
+        repostCount: reposts,
       ),
     );
   }

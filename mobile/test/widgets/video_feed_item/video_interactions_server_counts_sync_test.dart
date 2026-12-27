@@ -91,6 +91,31 @@ void main() {
         ).called(1);
       },
     );
+
+    testWidgets('sends only the counts that changed', (tester) async {
+      final bloc = _MockVideoInteractionsBloc();
+      whenListen(
+        bloc,
+        const Stream<VideoInteractionsState>.empty(),
+        initialState: const VideoInteractionsState(),
+      );
+      final initial = _syntheticVideo(nostrLikeCount: 1, nostrCommentCount: 5);
+      Widget buildTree(VideoEvent video) =>
+          BlocProvider<VideoInteractionsBloc>.value(
+            value: bloc,
+            child: VideoInteractionsServerCountsSync(
+              video: video,
+              child: const SizedBox.shrink(),
+            ),
+          );
+
+      await tester.pumpWidget(buildTree(initial));
+      await tester.pumpWidget(buildTree(initial.copyWith(nostrLikeCount: 9)));
+
+      expect(verify(() => bloc.add(captureAny())).captured, const [
+        VideoInteractionsServerCountsSynced(likeCount: 9),
+      ]);
+    });
   });
 
   group('FullscreenFeedState.videoUpdateSignature', () {
