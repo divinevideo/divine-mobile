@@ -88,13 +88,19 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
 
   bool get offersHostedSignIn => _hostedRepository != null;
 
-  /// Keycast owns provider selection and any mailbox challenge on web.
+  /// Keycast owns provider selection and any hosted mailbox challenge.
   /// Its callback does not identify the provider or whether this was a
   /// registration, so do not attribute it to a particular native button.
   Future<void> signInHosted() async {
     final repository = _hostedRepository;
     if (repository == null || state.isBusy) return;
-    emit(state.copyWith(status: SocialSignInStatus.inProgress));
+    // A hosted attempt has no active native provider, even on a retry.
+    emit(
+      SocialSignInState(
+        availableProviders: state.availableProviders,
+        status: SocialSignInStatus.inProgress,
+      ),
+    );
     try {
       final attempt = _authService.capturePendingAuthAttempt();
       final window = _window = repository.openWindow();

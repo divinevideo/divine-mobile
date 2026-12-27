@@ -4265,6 +4265,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authContinueWithApple => 'Doorgaan met Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Doorgaan met Google of Apple';
 
   @override

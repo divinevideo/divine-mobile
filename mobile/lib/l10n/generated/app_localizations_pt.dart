@@ -4289,6 +4289,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get authContinueWithApple => 'Continuar com a Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple =>
       'Continuar com o Google ou a Apple';
 

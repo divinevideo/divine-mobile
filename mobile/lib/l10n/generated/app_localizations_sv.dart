@@ -4240,6 +4240,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get authContinueWithApple => 'Fortsätt med Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Fortsätt med Google eller Apple';
 
   @override

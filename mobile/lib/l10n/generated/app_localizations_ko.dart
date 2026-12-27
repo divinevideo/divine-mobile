@@ -4010,6 +4010,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authContinueWithApple => 'Apple로 계속하기';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
   String get authContinueWithGoogleOrApple => 'Google 또는 Apple로 계속하기';
 
   @override
