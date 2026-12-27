@@ -29200,6 +29200,36 @@ abstract class AppLocalizations {
   /// **'Post your npub on your account, then paste the link to that post.'**
   String get verifyConnectProofExplainer;
 
+  /// Show a suggested public post with the profile link and public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview proof post'**
+  String get verifyPreviewPost;
+
+  /// Return to copying just the public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only my npub'**
+  String get verifyShowOnlyNpub;
+
+  /// Copy the previewed proof post to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy proof post'**
+  String get verifyCopyPost;
+
+  /// Confirmation after copying a proof post.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof post copied'**
+  String get verifyPostCopied;
+
+  /// Optional public verification post. Keep the full public key outside the link so sites that shorten links still show the key.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m on Divine, bringing back six-second loops made by real people.\n\n{profileUrl}\n\nMy Divine public key is {npub}'**
+  String verifyPostTemplate(String profileUrl, String npub);
+
   /// Caption above the user's own npub, shown so it can be copied into a proof post.
   ///
   /// In en, this message translates to:

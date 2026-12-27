@@ -15312,6 +15312,16 @@
   "@verifyConnectProofExplainer": {
     "description": "Explains the proof-post route: publish your npub on the platform, then paste the link to that post."
   },
+  "verifyPreviewPost": "Preview proof post",
+  "@verifyPreviewPost": {"description": "Show a suggested public post with the profile link and public key."},
+  "verifyShowOnlyNpub": "Show only my npub",
+  "@verifyShowOnlyNpub": {"description": "Return to copying just the public key."},
+  "verifyCopyPost": "Copy proof post",
+  "@verifyCopyPost": {"description": "Copy the previewed proof post to the clipboard."},
+  "verifyPostCopied": "Proof post copied",
+  "@verifyPostCopied": {"description": "Confirmation after copying a proof post."},
+  "verifyPostTemplate": "I'm on Divine, bringing back six-second loops made by real people.\n\n{profileUrl}\n\nMy Divine public key is {npub}",
+  "@verifyPostTemplate": {"description": "Optional public verification post. Keep the full public key outside the link so sites that shorten links still show the key.", "placeholders": {"profileUrl": {"type": "String"}, "npub": {"type": "String"}}},
   "verifyNpubLabel": "Your npub",
   "@verifyNpubLabel": {
     "description": "Caption above the user's own npub, shown so it can be copied into a proof post."
