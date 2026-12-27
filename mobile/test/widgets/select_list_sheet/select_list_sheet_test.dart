@@ -23,6 +23,8 @@ import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 import 'package:openvine/widgets/list_picker_create_button.dart';
 import 'package:openvine/widgets/list_picker_row.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
+import 'package:openvine/widgets/video_metadata/modes/edit/video_metadata_edit_stack.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_caption_field.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -866,6 +868,56 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('Edit Video saves list membership without losing an unsaved '
+          'caption', (tester) async {
+        final favorites = list('Favorites');
+        when(() => service.pickerListsForOwner(_authorPubkey)).thenReturn([
+          favorites,
+        ]);
+        when(
+          () => service.addVideoToList(any(), any(), allowSeries: false),
+        ).thenAnswer((_) async => true);
+        await tester.pumpWidget(
+          testMaterialApp(
+            mockAuthService: auth,
+            additionalOverrides: [
+              curatedListsStateProvider.overrideWith(
+                _FakeCuratedListsState.new,
+              ),
+              myListsWithThumbnailsProvider.overrideWith((ref) async => []),
+            ],
+            home: VideoMetadataEditStack(
+              video: video.copyWith(addressableDTag: 'loop'),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(VideoMetadataCaptionField),
+            matching: find.byType(TextField),
+          ),
+          'Unpublished caption',
+        );
+        await tester.pump();
+        await tester.tap(find.text(l10n.shareSheetAddToList));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(favorites.name));
+        await tester.pump();
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+
+        verify(
+          () => service.addVideoToList(
+            favorites.authorScopedId,
+            '34236:$_authorPubkey:loop',
+            allowSeries: false,
+          ),
+        ).called(1);
+        expect(find.byType(SelectListSheetBody), findsNothing);
+        expect(find.text('Unpublished caption'), findsOneWidget);
+      });
+
       testWidgets(
         'permission proposals offer the editor instead of membership sync',
         (tester) async {
