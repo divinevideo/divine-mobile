@@ -321,7 +321,7 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
       emitIfOpen(state.copyWith(badgeRules: rules.enabled));
       return true;
     } on Object catch (error, stack) {
-      if (!isClosed) addError(error, stack);
+      addError(error, stack);
       return false;
     }
   }
