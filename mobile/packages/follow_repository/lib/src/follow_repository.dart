@@ -1328,6 +1328,10 @@ class FollowRepository {
   ///
   /// Throws an [IncompleteFollowingLookupException] when no contact list was
   /// found and the relays' answers do not show that there is none.
+  ///
+  /// If the first read settles empty while a relay can still answer, the
+  /// second read waits for all participating relays or its own deadline,
+  /// even if one of them returns a contact list first.
   Future<FollowingSnapshot> getOthersFollowing(String pubkey) async {
     final filters = [
       Filter(

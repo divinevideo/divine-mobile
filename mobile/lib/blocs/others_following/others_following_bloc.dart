@@ -15,8 +15,8 @@ part 'others_following_state.dart';
 /// BLoC for displaying another user's following list.
 ///
 /// Delegates fetching to [FollowRepository.watchOthersFollowingCached] which
-/// uses stale-while-revalidate: cached pubkeys are served immediately
-/// ([isRefreshing] = true) while a fresh fetch runs.
+/// uses stale-while-revalidate. Nonempty cached lists appear immediately.
+/// An empty cached list stays hidden until the stream finishes successfully.
 ///
 /// Filters out blocked users and hides the current user from the target's
 /// following list when the current user has blocked the target.
@@ -72,11 +72,9 @@ class OthersFollowingBloc
 
   /// Handle request to load another user's following list.
   ///
-  /// Delegates to [FollowRepository.watchOthersFollowingCached] for
-  /// stale-while-revalidate: cached pubkeys are served immediately
-  /// ([isRefreshing] = true) while the live fetch runs. A cache entry still
-  /// within its TTL ends the stream without a fetch, so [isRefreshing] is
-  /// cleared, and an empty list shown, once the stream is done.
+  /// A cache entry within its TTL ends the stream without a live fetch.
+  /// Otherwise a failed refresh keeps a nonempty cached list visible and
+  /// reports failure if the only cached result was empty.
   Future<void> _onLoadRequested(
     OthersFollowingListLoadRequested event,
     Emitter<OthersFollowingState> emit,
@@ -102,8 +100,7 @@ class OthersFollowingBloc
         ),
         onData: (result) {
           final pubkeys = result.data.pubkeys;
-          // The cache can hold an empty list that an unanswered lookup of an
-          // older build left there, so it is not shown until the refresh ends.
+          // Older builds could cache an unanswered lookup as an empty list.
           final isUnconfirmed = result.isStale && pubkeys.isEmpty;
           return state.copyWith(
             status: isUnconfirmed

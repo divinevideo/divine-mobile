@@ -280,7 +280,7 @@ void main() {
       expect(result.snapshot?.pubkeys, isEmpty);
     });
 
-    test('does not hold a found list back for a relay that never answers', () {
+    test('returns a list found on the first read despite a silent relay', () {
       final result = read([
         _ScriptedRelay(_firstUrl, events: [contactList], answerAfter: _fast),
         _ScriptedRelay(_secondUrl),
