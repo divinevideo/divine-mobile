@@ -496,6 +496,44 @@ void main() {
         );
       });
 
+      testWidgets('records the clip as seen as soon as playback moves to '
+          'another clip, without duplicating on dispose', (tester) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(1));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+        now = now.add(const Duration(seconds: 3));
+        controller.setState(clipState(2));
+        await tester.pump();
+
+        expect(seenVideosService.records, hasLength(1));
+        expect(seenVideosService.records.single.videoId, _video.id);
+        expect(
+          seenVideosService.records.single.watchDuration,
+          const Duration(seconds: 3),
+        );
+
+        // Subsequent ticks while another clip plays and disposal must not
+        // double-record the same watch time.
+        now = now.add(const Duration(seconds: 4));
+        controller.setState(clipState(2));
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        expect(seenVideosService.records, hasLength(1));
+      });
+
       testWidgets('measures the view by its own clip, not the whole player', (
         tester,
       ) async {
