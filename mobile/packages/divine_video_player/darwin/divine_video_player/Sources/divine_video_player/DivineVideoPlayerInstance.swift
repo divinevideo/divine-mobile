@@ -117,6 +117,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// publishing its mix earlier would let prewarm stamp that mix onto the
     /// item still looping — and answers CANCELLED, as on Android.
     private var setClipsGeneration = 0
+    /// The [setClipsGeneration] of the clip installed now. A newer load or a
+    /// stop leaves it behind.
+    private var installedGeneration = 0
 
     /// The looping clip's audio, played outside the player once decoded; see
     /// [ClipAudioLoop]. The player is muted while it plays.
@@ -688,6 +691,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 // as dropped or stuttering frames during sped-up preview.
                 playerItem.audioTimePitchAlgorithm = .timeDomain
                 self.bufferProfile.configure(playerItem)
+                self.installedGeneration = callGeneration
                 self.templateItem = playerItem
                 self.currentPlaybackPilotProvider = pilotProvider
 
@@ -2438,12 +2442,20 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func observeStatus(for item: AVPlayerItem) {
         statusObservation?.invalidate()
+        let generation = installedGeneration
         statusObservation = item.observe(
             \.status,
             options: [.new]
         ) { [weak self] item, _ in
             DispatchQueue.main.async { [weak self] in
-                guard let self, item === self.player?.currentItem else { return }
+                // A failure counts as long as its clip is wanted, even if the
+                // item is no longer current: once a lap fails, the loop ends
+                // and its queue empties, often before this runs.
+                guard let self, !self.diagnosticDisposed,
+                    item.status == .failed
+                        ? generation == self.setClipsGeneration
+                        : item === self.player?.currentItem
+                else { return }
                 switch item.status {
                 case .readyToPlay:
                     self.clearSetClipsTimeout()
