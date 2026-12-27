@@ -40,6 +40,14 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
   /// about someone the viewer no longer wants to see.
   void showBlockedReceipt(SnackBar receipt);
 
+  /// Whether a More menu offers a For You choice about this person.
+  ///
+  /// Not for a deleted account, nor for someone who blocked or muted the
+  /// viewer, whose videos the viewer's feeds leave out anyway.
+  bool get offersForYouChoice =>
+      ref.read(canTargetUserProvider(actionsPubkey)) &&
+      !ref.read(profileVanishedProvider(actionsPubkey));
+
   /// Opens the ⋮ menu and carries out the action picked in it.
   Future<void> showMoreActions() async {
     final fallbackName = context.l10n.profileUserFallback;
@@ -54,6 +62,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
     final isOwnProfile =
         actionsPubkey == ref.read(authServiceProvider).currentPublicKeyHex;
     final showAddToList = !isOwnProfile;
+    final offersForYou = offersForYouChoice;
 
     final result = await VineBottomSheet.show<MoreSheetResult>(
       context: context,
@@ -68,7 +77,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
             isBlocked: isBlocked,
             showAddToList: showAddToList,
             showReport: !isOwnProfile,
-            showForYouPreference: !isOwnProfile,
+            showForYouPreference: !isOwnProfile && offersForYou,
             showAwardBadge: !isOwnProfile,
           );
         },

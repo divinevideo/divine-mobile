@@ -39,6 +39,7 @@ import 'package:openvine/services/auth_service.dart' show AuthState;
 import 'package:openvine/services/official_accounts_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:reposts_repository/reposts_repository.dart';
@@ -868,6 +869,51 @@ void main() {
       final message = find.text(l10n.commonSomethingWentWrong);
       expect(message, findsOneWidget);
       expect(ModalRoute.of(tester.element(message))!.isCurrent, isTrue);
+    });
+
+    testWidgets('offers no For You choice about a deleted account', (
+      tester,
+    ) async {
+      final container = createContainer(
+        StateProvider<bool>((ref) => false),
+        isVanished: true,
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(MoreSheetMenu), findsOneWidget);
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
+    });
+
+    testWidgets('offers no For You choice about someone who blocked the '
+        'viewer', (tester) async {
+      when(() => blocklistRepository.currentState).thenReturn(
+        const ContentPolicyState(
+          currentUserPubkey: viewerPubkey,
+          mutedPubkeys: {},
+          blockedPubkeys: {},
+          pubkeysBlockingUs: {targetPubkey},
+          pubkeysMutingUs: {},
+        ),
+      );
+      final container = createContainer(StateProvider<bool>((ref) => false));
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(MoreSheetMenu), findsOneWidget);
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
     });
 
     testWidgets('reports pending sync for an unconfirmed profile unblock', (
