@@ -189,48 +189,6 @@ void main() {
       }
     });
 
-    group('badge claimant rules', () {
-      for (final removing in [false, true]) {
-        test(
-          'clears the right rule history on ${removing ? 'account removal' : 'destructive sign-out'}',
-          () async {
-            final owner = testPubkeyFromSeed(307);
-            final other = testPubkeyFromSeed(308);
-            await prefs.setString(
-              BadgeClaimantRules.storageKey(owner),
-              'rules',
-            );
-            await prefs.setString(BadgeClaimantRules.storageKey(other), 'kept');
-            await service.clearUserSpecificData(isIdentityChange: true);
-            expect(
-              prefs.getString(BadgeClaimantRules.storageKey(owner)),
-              'rules',
-            );
-            if (removing) {
-              await service.deleteAccountData(
-                owner,
-                userNpub: NostrKeyUtils.encodePubKey(owner),
-                preserveActiveSession: true,
-              );
-            } else {
-              await service.clearUserSpecificData(
-                deleteUserData: true,
-                userPubkey: owner,
-              );
-            }
-            expect(
-              prefs.containsKey(BadgeClaimantRules.storageKey(owner)),
-              isFalse,
-            );
-            expect(
-              prefs.getString(BadgeClaimantRules.storageKey(other)),
-              'kept',
-            );
-          },
-        );
-      }
-    });
-
     group('series start nudges', () {
       test('account removal clears only its own remembered nudges', () async {
         final removed = testPubkeyFromSeed(301);
@@ -299,6 +257,48 @@ void main() {
           'series-a',
         ]);
       });
+    });
+
+    group('badge claimant rules', () {
+      for (final removing in [false, true]) {
+        test(
+          'clears the right rule history on ${removing ? 'account removal' : 'destructive sign-out'}',
+          () async {
+            final owner = testPubkeyFromSeed(307);
+            final other = testPubkeyFromSeed(308);
+            await prefs.setString(
+              BadgeClaimantRules.storageKey(owner),
+              'rules',
+            );
+            await prefs.setString(BadgeClaimantRules.storageKey(other), 'kept');
+            await service.clearUserSpecificData(isIdentityChange: true);
+            expect(
+              prefs.getString(BadgeClaimantRules.storageKey(owner)),
+              'rules',
+            );
+            if (removing) {
+              await service.deleteAccountData(
+                owner,
+                userNpub: NostrKeyUtils.encodePubKey(owner),
+                preserveActiveSession: true,
+              );
+            } else {
+              await service.clearUserSpecificData(
+                deleteUserData: true,
+                userPubkey: owner,
+              );
+            }
+            expect(
+              prefs.containsKey(BadgeClaimantRules.storageKey(owner)),
+              isFalse,
+            );
+            expect(
+              prefs.getString(BadgeClaimantRules.storageKey(other)),
+              'kept',
+            );
+          },
+        );
+      }
     });
 
     group('unbound account projections', () {
