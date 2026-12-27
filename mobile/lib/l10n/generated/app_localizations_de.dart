@@ -6349,6 +6349,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Lass andere diese Serie sehen';
 
   @override
+  String get seriesSaveVideoAction => 'Als ein Video speichern';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Alle deine Folgen hintereinander, in einem Video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Gerade sind nur $available von $total Folgen verfügbar. Die anderen fehlen im Video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Folgen werden heruntergeladen: $done von $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Deine Folgen werden zusammengefügt';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Lass Divine offen, bis es fertig ist.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Es konnten nicht alle Folgen heruntergeladen werden. Prüf deine Verbindung und versuch es noch mal.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Deine Serie konnte nicht als ein Video gespeichert werden. Versuch es noch mal.';
+
+  @override
   String get seriesDeleteAction => 'Serie löschen';
 
   @override
@@ -13978,6 +14009,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorLayerAnimationScaleFrom => 'Skalieren von';
+
+  @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
 
   @override
   String get videoEditorLayerAnimationLoop => 'Loop';

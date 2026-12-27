@@ -4847,6 +4847,54 @@
   "@seriesMakePublicSubtitle": {
     "description": "Subtitle of the Make public switch when editing a series."
   },
+  "seriesSaveVideoAction": "Save as one video",
+  "@seriesSaveVideoAction": {
+    "description": "Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens."
+  },
+  "seriesSaveVideoBody": "All your episodes back to back, in one video.",
+  "@seriesSaveVideoBody": {
+    "description": "In the sheet that saves a series as one video, under its title, when every episode is available."
+  },
+  "seriesSaveVideoMissingEpisodes": "Only {available} of {total} episodes are available right now. The others won't be in the video.",
+  "@seriesSaveVideoMissingEpisodes": {
+    "description": "In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.",
+    "placeholders": {
+      "available": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSaveVideoDownloading": "Downloading episodes: {done} of {total}",
+  "@seriesSaveVideoDownloading": {
+    "description": "Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSaveVideoJoining": "Putting your episodes together",
+  "@seriesSaveVideoJoining": {
+    "description": "Progress title while the episodes of a series are joined into one video."
+  },
+  "seriesSaveVideoKeepOpen": "Keep Divine open until it's done.",
+  "@seriesSaveVideoKeepOpen": {
+    "description": "Under the progress title while a series is saved as one video, which stops when the app is closed."
+  },
+  "seriesSaveVideoDownloadFailed": "Couldn't download all episodes. Check your connection and try again.",
+  "@seriesSaveVideoDownloadFailed": {
+    "description": "Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows."
+  },
+  "seriesSaveVideoFailed": "Couldn't save your series as one video. Try again.",
+  "@seriesSaveVideoFailed": {
+    "description": "Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows."
+  },
   "seriesDeleteAction": "Delete series",
   "@seriesDeleteAction": {
     "description": "Owner menu action that deletes a series."
@@ -9466,7 +9514,7 @@
   },
   "videoEditorDropsSizeLabel": "Size",
   "@videoEditorDropsSizeLabel": {
-    "description": "Slider label in the Drops effect settings: how large the glass drops are."
+    "description": "Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size."
   },
   "videoEditorDropsSpeedLabel": "Speed",
   "@videoEditorDropsSpeedLabel": {
@@ -11986,6 +12034,10 @@
   "videoEditorLayerAnimationScaleFrom": "Scale from",
   "@videoEditorLayerAnimationScaleFrom": {
     "description": "Section label above the slider that sets the starting size for a scale animation (0% to 100%)."
+  },
+  "videoEditorLayerAnimationZoom": "Zoom",
+  "@videoEditorLayerAnimationZoom": {
+    "description": "Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter)."
   },
   "videoEditorLayerAnimationLoop": "Loop",
   "@videoEditorLayerAnimationLoop": {

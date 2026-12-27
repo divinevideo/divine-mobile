@@ -6308,6 +6308,38 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hayaang makita ng iba ang series na ito';
 
   @override
+  String get seriesSaveVideoAction => 'I-save bilang isang video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Sunod-sunod ang lahat ng episode mo, sa isang video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '$available lang sa $total episode ang available ngayon. Hindi masasama sa video ang iba.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Dina-download ang mga episode: $done sa $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Pinagsasama ang mga episode mo';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Panatilihing bukas ang Divine hanggang matapos.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Hindi ma-download ang lahat ng episode. I-check ang connection mo at subukan ulit.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Hindi ma-save ang series mo bilang isang video. Subukan ulit.';
+
+  @override
   String get seriesDeleteAction => 'Burahin ang series';
 
   @override
@@ -13920,6 +13952,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorLayerAnimationScaleFrom => 'Scale mula sa';
+
+  @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
 
   @override
   String get videoEditorLayerAnimationLoop => 'Loop';

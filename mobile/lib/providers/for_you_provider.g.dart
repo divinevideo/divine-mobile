@@ -48,7 +48,7 @@ final class ForYouFeedProvider
   ForYouFeed create() => ForYouFeed();
 }
 
-String _$forYouFeedHash() => r'cd52664e28e50018ce68838f4c463aae6515f8b1';
+String _$forYouFeedHash() => r'9982ce3673aba95bdf0430bf68ff8d1509ca9836';
 
 /// For You recommendations feed provider - ML-powered personalized videos
 ///

@@ -6435,6 +6435,37 @@ class AppLocalizationsRo extends AppLocalizations {
       'Lasă-i pe alții să vadă această serie';
 
   @override
+  String get seriesSaveVideoAction => 'Salvează ca un singur videoclip';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Toate episoadele tale unul după altul, într-un singur videoclip.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Episoade disponibile acum: $available din $total. Celelalte nu vor fi în videoclip.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Se descarcă episoadele: $done din $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Se unesc episoadele tale';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Ține Divine deschis până se termină.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Nu am putut descărca toate episoadele. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Nu ți-am putut salva seria ca un singur videoclip. Încearcă din nou.';
+
+  @override
   String get seriesDeleteAction => 'Șterge seria';
 
   @override
@@ -14076,6 +14107,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorLayerAnimationScaleFrom => 'Scalare de la';
+
+  @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
 
   @override
   String get videoEditorLayerAnimationLoop => 'Buclă';

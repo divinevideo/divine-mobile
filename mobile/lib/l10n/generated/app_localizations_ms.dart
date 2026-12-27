@@ -6264,6 +6264,38 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Benarkan orang lain melihat siri ini';
 
   @override
+  String get seriesSaveVideoAction => 'Simpan sebagai satu video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Semua episod anda berturut-turut, dalam satu video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Hanya $available daripada $total episod tersedia sekarang. Yang lain tidak akan ada dalam video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Memuat turun episod: $done daripada $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Menggabungkan episod anda';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Biarkan Divine terbuka sehingga selesai.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Tidak dapat memuat turun semua episod. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Tidak dapat menyimpan siri anda sebagai satu video. Cuba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Padam siri';
 
   @override
@@ -13829,6 +13861,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorLayerAnimationScaleFrom => 'Skala daripada';
+
+  @override
+  String get videoEditorLayerAnimationZoom => 'Zum';
 
   @override
   String get videoEditorLayerAnimationLoop => 'Ulang';

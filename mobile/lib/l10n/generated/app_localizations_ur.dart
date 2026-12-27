@@ -6278,6 +6278,37 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
 
   @override
+  String get seriesSaveVideoAction => 'ایک ویڈیو کے طور پر محفوظ کریں';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'آپ کی تمام اقساط یکے بعد دیگرے، ایک ہی ویڈیو میں۔';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'اس وقت $total میں سے صرف $available اقساط دستیاب ہیں۔ باقی ویڈیو میں شامل نہیں ہوں گی۔';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'اقساط ڈاؤن لوڈ ہو رہی ہیں: $done از $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'آپ کی اقساط جوڑی جا رہی ہیں';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'مکمل ہونے تک Divine کھلا رکھیں۔';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تمام اقساط ڈاؤن لوڈ نہیں ہو سکیں۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
   String get seriesDeleteAction => 'سیریز حذف کریں';
 
   @override
@@ -13827,6 +13858,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorLayerAnimationScaleFrom => 'اسکیل آغاز';
+
+  @override
+  String get videoEditorLayerAnimationZoom => 'زوم';
 
   @override
   String get videoEditorLayerAnimationLoop => 'لوپ';

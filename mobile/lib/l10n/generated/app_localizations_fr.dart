@@ -6366,6 +6366,37 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Les autres peuvent voir cette série';
 
   @override
+  String get seriesSaveVideoAction => 'Enregistrer en une seule vidéo';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Tous tes épisodes à la suite, dans une seule vidéo.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Seuls $available épisodes sur $total sont disponibles pour l’instant. Les autres ne seront pas dans la vidéo.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Téléchargement des épisodes : $done sur $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Assemblage de tes épisodes';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Garde Divine ouvert jusqu’à la fin.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Impossible de télécharger tous les épisodes. Vérifie ta connexion et réessaie.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Impossible d’enregistrer ta série en une seule vidéo. Réessaie.';
+
+  @override
   String get seriesDeleteAction => 'Supprimer la série';
 
   @override
@@ -14021,6 +14052,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorLayerAnimationScaleFrom => 'Échelle depuis';
+
+  @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
 
   @override
   String get videoEditorLayerAnimationLoop => 'Boucle';
