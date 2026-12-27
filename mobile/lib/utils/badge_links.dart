@@ -3,8 +3,8 @@
 import 'dart:convert';
 
 import 'package:badge_repository/badge_repository.dart';
-
-final _hexPubkeyPattern = RegExp(r'^[0-9a-f]{64}$');
+import 'package:models/models.dart' show videoSeriesTagMarker;
+import 'package:nostr_sdk/nostr_sdk.dart' show AId;
 
 /// A NIP-51 kind-30005 curated playlist linked from a badge definition.
 class BadgeSeriesReference {
@@ -26,15 +26,14 @@ BadgeSeriesReference? badgeSeriesReference(Nip58BadgeDefinition? definition) {
   BadgeSeriesReference? fallback;
   for (final tag in tags) {
     if (tag.length < 2 || tag[0] != 'a') continue;
-    final parts = tag[1].split(':');
-    if (parts.length < 3 || parts[0] != '30005') continue;
-    final pubkey = parts[1].trim().toLowerCase();
-    final listId = parts.sublist(2).join(':').trim();
-    if (!_hexPubkeyPattern.hasMatch(pubkey) || listId.isEmpty) continue;
+    final address = AId.fromString(tag[1]);
+    if (address == null || address.kind != 30005) continue;
+    final pubkey = address.pubkey.toLowerCase();
+    if (!isBadgePubkey(pubkey) || address.dTag.trim().isEmpty) continue;
 
-    final ref = BadgeSeriesReference(pubkey: pubkey, listId: listId);
+    final ref = BadgeSeriesReference(pubkey: pubkey, listId: address.dTag);
     final marker = tag.length > 3 ? tag[3].trim().toLowerCase() : '';
-    if (marker == 'series') return ref;
+    if (marker == videoSeriesTagMarker) return ref;
     fallback ??= ref;
   }
   return fallback;

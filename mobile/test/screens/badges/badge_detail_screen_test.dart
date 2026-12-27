@@ -1665,6 +1665,7 @@ void main() {
       'opens linked kind-30005 highlight series when badge carries a series tag',
       (tester) async {
         final curator = _pubkey(9);
+        const listId = 'highlights:week 1 ';
         when(() => repository.loadViewerDetail(any())).thenAnswer(
           (_) async => _detail(
             isOwner: false,
@@ -1672,7 +1673,7 @@ void main() {
               tags: [
                 [
                   'a',
-                  '30005:$curator:diviner-of-the-week',
+                  '30005:$curator:$listId',
                   'wss://relay.divine.video',
                   'series',
                 ],
@@ -1692,7 +1693,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('series $curator/diviner-of-the-week'),
+          find.text('series $curator/$listId'),
           findsOneWidget,
         );
       },
@@ -1708,6 +1709,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
+        expect(find.text('Scene Stealer'), findsOneWidget);
         expect(find.text(l10n.badgeDetailWatchSeriesAction), findsNothing);
       },
     );
