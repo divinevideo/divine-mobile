@@ -283,18 +283,22 @@ final class ClassicVinesAvailableProvider
 String _$classicVinesAvailableHash() =>
     r'617a64b91dcb7896bcc986e4a7af0f0db6544825';
 
-/// Provider for top classic Viners derived from classic videos
+/// Provider for top classic Viners.
 ///
-/// Aggregates videos by pubkey and sorts by total loop count.
-/// Also triggers profile prefetching for Viners without avatars.
+/// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
+/// endpoint first so the OG Viners carousel reflects the full archive without
+/// waiting for the video feed to load. Falls back to aggregating the loaded
+/// classic vines feed when the endpoint is unavailable or fails.
 
 @ProviderFor(topClassicViners)
 final topClassicVinersProvider = TopClassicVinersProvider._();
 
-/// Provider for top classic Viners derived from classic videos
+/// Provider for top classic Viners.
 ///
-/// Aggregates videos by pubkey and sorts by total loop count.
-/// Also triggers profile prefetching for Viners without avatars.
+/// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
+/// endpoint first so the OG Viners carousel reflects the full archive without
+/// waiting for the video feed to load. Falls back to aggregating the loaded
+/// classic vines feed when the endpoint is unavailable or fails.
 
 final class TopClassicVinersProvider
     extends
@@ -306,10 +310,12 @@ final class TopClassicVinersProvider
     with
         $FutureModifier<List<ClassicViner>>,
         $FutureProvider<List<ClassicViner>> {
-  /// Provider for top classic Viners derived from classic videos
+  /// Provider for top classic Viners.
   ///
-  /// Aggregates videos by pubkey and sorts by total loop count.
-  /// Also triggers profile prefetching for Viners without avatars.
+  /// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
+  /// endpoint first so the OG Viners carousel reflects the full archive without
+  /// waiting for the video feed to load. Falls back to aggregating the loaded
+  /// classic vines feed when the endpoint is unavailable or fails.
   TopClassicVinersProvider._()
     : super(
         from: null,
@@ -336,4 +342,4 @@ final class TopClassicVinersProvider
   }
 }
 
-String _$topClassicVinersHash() => r'bb99bcc21ff31717d26e0c4b39afb5bb7b4ab0a8';
+String _$topClassicVinersHash() => r'34096247583171fb218dcddbb05f2f00e1e01e88';

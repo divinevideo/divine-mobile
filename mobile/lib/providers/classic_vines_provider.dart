@@ -18,6 +18,7 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:text_sanitizer/text_sanitizer.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -498,22 +499,81 @@ class ClassicViner {
 
   /// Display name carried over from the classic Vine archive.
   ///
-  /// Already well-formed UTF-16: [topClassicViners] only ever copies this from
-  /// [VideoEvent.authorName], and that constructor is the sanitizing display
-  /// boundary. Feeding it from anything else would need its own boundary —
-  /// the viner slider renders this straight into a `Text`, and a lone
-  /// surrogate throws out of Flutter's paragraph builder.
+  /// Already well-formed UTF-16: [topClassicViners] copies this either from
+  /// [VideoEvent.authorName] or through [sanitizeUtf16OrNull] when mapping
+  /// `/api/users/top` rows. The viner slider renders this straight into a
+  /// `Text`, and a lone surrogate throws out of Flutter's paragraph builder.
   final String? authorName;
 
   final String? authorAvatar; // Profile picture URL from API
 }
 
-/// Provider for top classic Viners derived from classic videos
+/// Provider for top classic Viners.
 ///
-/// Aggregates videos by pubkey and sorts by total loop count.
-/// Also triggers profile prefetching for Viners without avatars.
+/// Queries Funnelcake's pre-aggregated `GET /api/users/top?platform=vine`
+/// endpoint first so the OG Viners carousel reflects the full archive without
+/// waiting for the video feed to load. Falls back to aggregating the loaded
+/// classic vines feed when the endpoint is unavailable or fails.
 @riverpod
 Future<List<ClassicViner>> topClassicViners(Ref ref) async {
+  final isAppReady = ref.watch(appReadyProvider);
+  final funnelcakeAvailable =
+      isAppReady &&
+      ref.watch(
+        funnelcakeAvailableProvider.select(
+          (availability) => availability.value ?? false,
+        ),
+      );
+  ref.watch(blocklistVersionProvider);
+  final blocklist = ref.read(contentBlocklistRepositoryProvider);
+
+  if (funnelcakeAvailable) {
+    final client = ref.watch(funnelcakeApiClientProvider);
+    if (client.isAvailable) {
+      try {
+        final creators = await client.getTopCreators(
+          platform: 'vine',
+        );
+        if (!ref.mounted) return const [];
+
+        final topViners = creators
+            .where(
+              (c) =>
+                  c.totalLoops > 0 &&
+                  !blocklist.shouldFilterFromFeeds(c.pubkey),
+            )
+            .map(
+              (c) => ClassicViner(
+                pubkey: c.pubkey,
+                totalLoops: c.totalLoops,
+                videoCount: c.videoCount,
+                authorName: sanitizeUtf16OrNull(c.name),
+                authorAvatar: c.picture,
+              ),
+            )
+            .take(20)
+            .toList();
+
+        if (topViners.isNotEmpty) {
+          Log.info(
+            '🎬 TopClassicViners: Loaded ${topViners.length} Viners from /api/users/top',
+            name: 'ClassicVinesProvider',
+            category: LogCategory.video,
+          );
+          _prefetchMissingVinerProfiles(ref, topViners);
+          return topViners;
+        }
+      } on Object catch (e) {
+        if (!ref.mounted) return const [];
+        Log.warning(
+          '🎬 TopClassicViners: /api/users/top failed, falling back to feed aggregation: $e',
+          name: 'ClassicVinesProvider',
+          category: LogCategory.video,
+        );
+      }
+    }
+  }
+
   final classicVinesAsync = ref.watch(visibleClassicVinesFeedProvider);
 
   // Wait for classic vines to load - check if has value
@@ -568,7 +628,12 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
 
   // Get top 20 Viners
   final topViners = viners.take(20).toList();
+  _prefetchMissingVinerProfiles(ref, topViners);
 
+  return topViners;
+}
+
+void _prefetchMissingVinerProfiles(Ref ref, List<ClassicViner> topViners) {
   // Prefetch profiles for Viners without avatars from REST API
   // This ensures avatar images are available when the slider renders
   final vinersNeedingProfiles = topViners
@@ -591,8 +656,6 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
       );
     }
   }
-
-  return topViners;
 }
 
 /// Helper class for aggregating Viner stats
