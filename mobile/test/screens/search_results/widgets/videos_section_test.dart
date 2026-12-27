@@ -21,6 +21,7 @@ import 'package:openvine/screens/search_results/widgets/search_section_empty_sta
 import 'package:openvine/screens/search_results/widgets/search_section_error_state.dart';
 import 'package:openvine/screens/search_results/widgets/section_header.dart';
 import 'package:openvine/screens/search_results/widgets/videos_section.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -99,6 +100,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(buildSubject(showAll: true));
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
       expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
       expect(find.byType(VideoTileScrimBoundary), findsOneWidget);
     });
@@ -126,6 +128,7 @@ void main() {
         buildSubject(showAll: true, communityLabels: labels),
       );
       expect(find.byType(VideoTileScrimBoundary), findsNWidgets(2));
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
       expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
 
       final warning = find.bySemanticsLabel(
