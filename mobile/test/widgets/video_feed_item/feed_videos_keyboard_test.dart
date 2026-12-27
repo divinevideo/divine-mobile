@@ -424,7 +424,7 @@ void main() {
       testWidgets('keeps looping across native HLS restarts without pausing', (
         tester,
       ) async {
-        await pumpFeed(tester, [_makeVideo(0)]);
+        await pumpFeed(tester, [_makeVideo(0), _makeVideo(1)]);
         final pauses = harness.countCalls('pause');
 
         for (var lap = 0; lap < 12; lap++) {
@@ -436,6 +436,20 @@ void main() {
           find.byKey(const ValueKey('paused-playback-controls')),
           findsNothing,
         );
+        expect(activeIndices, isEmpty);
+
+        // The same restart moves Auto on, so the laps above did complete.
+        tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>()
+            .setEnabled(enabled: true);
+        await tester.pump();
+        await harness.restartHlsLoop(0);
+        // A page animation starts on the next frame, then runs its course.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(activeIndices, equals([1]));
         await unmount(tester);
       });
 
