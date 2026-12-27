@@ -28762,6 +28762,48 @@ abstract class AppLocalizations {
   /// **'{picker}, {color}'**
   String videoEditorColorPickerSwatchSemanticLabel(String picker, String color);
 
+  /// Connected account settings and verification. Connected accounts
+  ///
+  /// In en, this message translates to:
+  /// **'Connected accounts'**
+  String get connectedAccountsTitle;
+
+  /// Connected account settings and verification. Share your videos for free. No subscription or verified profile link required.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your videos for free. No subscription or verified profile link required.'**
+  String get connectedShareDetail;
+
+  /// Connected account settings and verification. Show which profiles you own with Divine Confirmation or a free proof post where supported.
+  ///
+  /// In en, this message translates to:
+  /// **'Show which profiles you own with Divine Confirmation or a free proof post where supported.'**
+  String get connectedVerifyDetail;
+
+  /// Connected account settings and verification. Manage Divine sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Divine sign-in'**
+  String get connectedLoginTitle;
+
+  /// Connected account settings and verification. Review sign-in and recovery options in your browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Review sign-in and recovery options in your browser.'**
+  String get connectedLoginDetail;
+
+  /// Connected account settings and verification. Sign-in is unavailable here. Try again in a supported browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is unavailable here. Try again in a supported browser.'**
+  String get connectedSignInUnavailable;
+
+  /// Connected account settings and verification. Use an Instagram creator or business account.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an Instagram creator or business account.'**
+  String get connectedProfessionalOnly;
+
   /// Title of the screen listing the accounts a user has linked to their Nostr identity (NIP-39).
   ///
   /// In en, this message translates to:

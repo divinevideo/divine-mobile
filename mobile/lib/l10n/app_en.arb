@@ -14970,6 +14970,20 @@
       }
     }
   },
+  "connectedAccountsTitle": "Connected accounts",
+  "@connectedAccountsTitle": {"description": "Connected account settings and verification. Connected accounts"},
+  "connectedShareDetail": "Share your videos for free. No subscription or verified profile link required.",
+  "@connectedShareDetail": {"description": "Connected account settings and verification. Share your videos for free. No subscription or verified profile link required."},
+  "connectedVerifyDetail": "Show which profiles you own with Divine Confirmation or a free proof post where supported.",
+  "@connectedVerifyDetail": {"description": "Connected account settings and verification. Show which profiles you own with Divine Confirmation or a free proof post where supported."},
+  "connectedLoginTitle": "Manage Divine sign-in",
+  "@connectedLoginTitle": {"description": "Connected account settings and verification. Manage Divine sign-in"},
+  "connectedLoginDetail": "Review sign-in and recovery options in your browser.",
+  "@connectedLoginDetail": {"description": "Connected account settings and verification. Review sign-in and recovery options in your browser."},
+  "connectedSignInUnavailable": "Sign-in is unavailable here. Try again in a supported browser.",
+  "@connectedSignInUnavailable": {"description": "Connected account settings and verification. Sign-in is unavailable here. Try again in a supported browser."},
+  "connectedProfessionalOnly": "Use an Instagram creator or business account.",
+  "@connectedProfessionalOnly": {"description": "Connected account settings and verification. Use an Instagram creator or business account."},
   "verifyTitle": "Verified accounts",
   "@verifyTitle": {
     "description": "Title of the screen listing the accounts a user has linked to their Nostr identity (NIP-39)."

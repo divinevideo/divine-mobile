@@ -1388,7 +1388,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.settingsCrosspostingTitle), findsOneWidget);
-      expect(find.text(l10n.settingsCrosspostingSubtitle), findsOneWidget);
+      expect(find.text(l10n.connectedShareDetail), findsOneWidget);
 
       await tester.tap(find.text(l10n.settingsCrosspostingTitle));
       await tester.pumpAndSettle();

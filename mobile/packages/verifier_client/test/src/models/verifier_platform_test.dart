@@ -5,6 +5,27 @@ import 'package:verifier_client/verifier_client.dart';
 
 void main() {
   group(VerifierPlatform, () {
+    test('Instagram needs explicit sign-in support and has no post option', () {
+      final platform = VerifierPlatform.fromJson('instagram', const {
+        'supported': true,
+        'oauth': true,
+      });
+      expect(platform.supportsOAuth, isTrue);
+      expect(platform.supportsProofPost, isFalse);
+      expect(
+        VerifierPlatform.fromJson('instagram', const {
+          'supported': true,
+        }).supportsOAuth,
+        isFalse,
+      );
+      expect(
+        VerifierPlatform.fromJson('tiktok', const {
+          'supported': true,
+          'oauth': false,
+        }).supportsProofPost,
+        isTrue,
+      );
+    });
     test('parses label and supported from the platform entry', () {
       final platform = VerifierPlatform.fromJson('github', const {
         'label': 'GitHub',
