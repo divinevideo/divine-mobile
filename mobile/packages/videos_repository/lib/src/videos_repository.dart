@@ -476,9 +476,9 @@ class VideosRepository {
   int _latestClearGeneration = 0;
   // Bound variable hashtag keys to at most 1,000 videos (20 first pages).
   final _cachedHashtagKeys = <String>{};
-  // Session-scoped cache of the latest hydrated bulk stats by event ID so
-  // subsequent localCache reads (which reconstruct VideoEvent from immutable
-  // signed Nostr Events in SQLite) do not revert to publish-time zeros.
+  // Session-scoped cache of the latest hydrated bulk stats by event ID so a
+  // route lookup served from localCache (which rebuilds the VideoEvent from its
+  // immutable signed Nostr Event in SQLite) does not show publish-time zeros.
   static const int _maxHydratedStatsCacheEntries = 500;
   final _hydratedStatsByVideoId =
       <String, ({BulkVideoStatsEntry stats, DateTime fetchedAt})>{};
@@ -7757,6 +7757,10 @@ class VideosRepository {
   /// An `naddr1` or `nevent1` is held to its exact identity — kind, author and
   /// `d` tag, or event id — by [VideoRouteRef.matchesEvent], and an `naddr1`
   /// skips the any-kind `d`-tag relay lookup.
+  ///
+  /// [onPlayable] is called at most once, with the first copy the viewer may
+  /// play, usually before its stats have loaded. The lookup can still end in
+  /// [VideoRouteHiddenByFilter] after that.
   ///
   /// Throws [ProofVerdictUnavailableException] when the content preferences
   /// would show the video only with a proof verdict the backend could not be

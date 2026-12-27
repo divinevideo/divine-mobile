@@ -19,8 +19,8 @@ final class VideoRouteFound extends VideoRouteLookupResult {
   /// Creates a result carrying the playable [video].
   ///
   /// When [hydration] is non-null, bulk-stats hydration is still finishing
-  /// (or retrying after a transient failure) in the background; awaiting it
-  /// yields the refreshed [VideoRouteLookupResult] once live stats arrive.
+  /// (or retrying after a transient failure) in the background; see
+  /// [hydration] for what it yields.
   const VideoRouteFound(this.video, {this.hydration});
 
   /// The resolved video (may be playable before background stats hydration
@@ -31,7 +31,10 @@ final class VideoRouteFound extends VideoRouteLookupResult {
   ///
   /// Non-null when the lookup returned the playable video before stats
   /// hydration finished (for example, when bulk-stats exceeded the initial
-  /// wait timeout or scheduled a transient retry).
+  /// wait timeout or scheduled a transient retry). Yields the refreshed video,
+  /// the same video when no stats came back, [VideoRouteHiddenByFilter] when
+  /// the viewer's settings now hide it, or null when they need a proof verdict
+  /// that never came.
   final Future<VideoRouteLookupResult?>? hydration;
 }
 

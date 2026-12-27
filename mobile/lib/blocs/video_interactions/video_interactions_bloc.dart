@@ -30,6 +30,9 @@ part 'video_interactions_state.dart';
 /// - Repost count (from seeded feed payload, or relay fallback when unseeded)
 /// - Comment count (from seeded feed payload, or relay fallback when unseeded)
 ///
+/// Counts also rise when the mounted video's stats refresh or when relays
+/// reconnect after a fetch that left a count unknown.
+///
 /// The bloc subscribes to the repository's liked/reposted IDs streams to stay
 /// in sync when interactions change from other sources (e.g., profile grids).
 class VideoInteractionsBloc
@@ -189,10 +192,9 @@ class VideoInteractionsBloc
           // handlers adjusted likeCount.
           if (isLiked == state.isLiked) return state;
 
-          // Sync like status only — count is owned by _onLikeToggled.
-          // This stream conveys membership of the liked set, not an
-          // authoritative count snapshot, so external flips update
-          // isLiked here without rewriting likeCount.
+          // Sync like status only. This stream conveys membership of the
+          // liked set, not an authoritative count snapshot, so external
+          // flips update isLiked here without rewriting likeCount.
           return state.copyWith(isLiked: isLiked);
         },
       ),
@@ -612,9 +614,8 @@ class VideoInteractionsBloc
     if (incoming == null) return;
     final current = _currentLikeBaseline();
     final nextBaseline = _mergeIncomingServerCount(current, incoming)!;
-    // Once a server/relay total reaches or exceeds the confirmed local
-    // increment, absorb that confirmed positive delta so the viewer's own
-    // reaction is not counted twice.
+    // A total that reaches the old baseline plus the viewer's confirmed like
+    // is taken to include it, so the delta is dropped instead of counted twice.
     if (_likeConfirmedDelta > 0 &&
         ((current != null && incoming >= current + _likeConfirmedDelta) ||
             (current == null && incoming > 0))) {

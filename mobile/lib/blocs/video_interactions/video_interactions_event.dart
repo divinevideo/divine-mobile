@@ -162,7 +162,8 @@ class _LikeSettleNotLiked extends _LikeSettleOutcome {
   const _LikeSettleNotLiked();
 }
 
-/// Publish threw an unexpected error — revert to the pre-tap baseline.
+/// Publish threw an unexpected error — undo this tap on top of the latest
+/// server count.
 class _LikeSettleFailed extends _LikeSettleOutcome {
   const _LikeSettleFailed({required this.wasLiked});
 
@@ -215,7 +216,8 @@ class _RepostSettleNotReposted extends _RepostSettleOutcome {
   const _RepostSettleNotReposted();
 }
 
-/// Publish threw an unexpected error — revert to the pre-tap baseline.
+/// Publish threw an unexpected error — undo this tap on top of the latest
+/// server count.
 class _RepostSettleFailed extends _RepostSettleOutcome {
   const _RepostSettleFailed({required this.wasReposted});
 
