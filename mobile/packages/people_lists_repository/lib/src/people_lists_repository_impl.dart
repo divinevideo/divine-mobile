@@ -84,8 +84,14 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
        _additionalExcludedPublicDTags = Set.unmodifiable(
          additionalExcludedPublicDTags,
        ),
-       _maxFutureDrift = maxFutureDrift;
+       _maxFutureDrift = maxFutureDrift {
+    _ownerGenerations = _followedListsWriteCoordinator
+        .snapshotOwnedGenerations();
+  }
 
+  // Repositories are rebuilt when the signed-in identity changes. A picker
+  // may still send a second edit on the old one after removal completes.
+  late final Map<String, int> _ownerGenerations;
   final NostrClient _nostrClient;
   final LocalPeopleListsCache _cache;
 
@@ -99,9 +105,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     String ownerPubkey,
     Future<T> Function(int generation) operation,
   ) async {
-    final generation = _followedListsWriteCoordinator.ownedGeneration(
-      ownerPubkey,
-    );
+    final generation = _ownerGenerations[ownerPubkey] ?? 0;
     final previous = _ownerOperations[ownerPubkey];
     final completed = Completer<void>();
     final tail = completed.future;
@@ -132,6 +136,10 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     Future<PeopleListPublishResult> Function(int generation) operation, {
     String? listId,
   }) => _serializeOwner(ownerPubkey, (generation) async {
+    if (_followedListsWriteCoordinator.ownedGeneration(ownerPubkey) !=
+        generation) {
+      return const PeopleListPublishResult.failed();
+    }
     if (listId != null && _isProtectedListId(listId)) {
       return _refuse(listId, 'the list is managed by an application');
     }
@@ -248,7 +256,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   @override
   Future<void> syncOwner({required String ownerPubkey}) =>
       _serializeOwner(ownerPubkey, (generation) async {
-        if (!await _reconcileOwner(ownerPubkey, generation: generation)) {
+        if (_followedListsWriteCoordinator.ownedGeneration(ownerPubkey) !=
+                generation ||
+            !await _reconcileOwner(ownerPubkey, generation: generation)) {
           throw const PublicPeopleListReadUnavailableException();
         }
       });

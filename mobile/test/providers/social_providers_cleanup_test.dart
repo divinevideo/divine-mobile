@@ -278,7 +278,7 @@ void main() {
           timeout: any(named: 'timeout'),
         ),
       ).thenAnswer((_) async {
-        started.complete();
+        if (!started.isCompleted) started.complete();
         await reply.future;
         return (
           events: [
@@ -321,6 +321,18 @@ void main() {
       );
       reply.complete();
       await sync;
+      // A picker may dispatch another edit on the departing repository
+      // as soon as its previous operation finishes.
+      final next = await repository.addPubkey(
+        ownerPubkey: _pubkeyA,
+        listId: 'late',
+        pubkey: _pubkeyB,
+      );
+      expect(next.status, PeopleListPublishStatus.failed);
+      await expectLater(
+        repository.syncOwner(ownerPubkey: _pubkeyA),
+        throwsA(isA<PublicPeopleListReadUnavailableException>()),
+      );
       await pumpEventQueue();
 
       expect(writes, isEmpty);
@@ -331,6 +343,17 @@ void main() {
           'deleted:$_pubkeyB:gone:local',
         ]),
       );
+
+      final returning = PeopleListsRepositoryImpl(
+        nostrClient: client,
+        cache: LocalPeopleListsCache(openBox: () async => box),
+        followedListsStore: container.read(followedPeopleListsStoreProvider),
+        followedListsWriteCoordinator: container.read(
+          followedPeopleListsWriteCoordinatorProvider,
+        ),
+      );
+      await returning.syncOwner(ownerPubkey: _pubkeyA);
+      expect(box.containsKey('list:$_pubkeyA:late'), isTrue);
     });
 
     test(

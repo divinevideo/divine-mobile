@@ -83,6 +83,11 @@ class FollowedPeopleListsWriteCoordinator {
     required Future<T> Function() operation,
   }) => _followed.run(viewerPubkey, operation);
 
+  /// Snapshot for a newly constructed repository. An old repository must
+  /// never adopt the next session's generation on a later call.
+  Map<String, int> snapshotOwnedGenerations() =>
+      Map.unmodifiable(_ownedGenerations);
+
   /// Current owner cache generation, incremented whenever [clearOwned] runs.
   int ownedGeneration(String ownerPubkey) =>
       _ownedGenerations[ownerPubkey] ?? 0;
