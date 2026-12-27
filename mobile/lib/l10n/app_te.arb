@@ -3003,6 +3003,8 @@
   "routeDefaultListName": "జాబితా",
   "supportTitle": "మద్దతు కేంద్రం",
   "supportContactSupport": "మద్దతును సంప్రదించండి",
+  "supportAppealEmailSubject": "ఖాతాపై అప్పీల్",
+  "supportAppealEmailBody": "దయచేసి నా ఖాతాకు సంబంధించిన నిర్ణయాన్ని మళ్లీ సమీక్షించండి.\n\nనా వినియోగదారు పేరు (ఐచ్ఛికం)\n\nఏం జరిగింది",
   "supportContactSupportSubtitle": "సంభాషణను ప్రారంభించండి లేదా గత సందేశాలను వీక్షించండి",
   "supportReportBug": "బగ్‌ను నివేదించండి",
   "supportReportBugSubtitle": "యాప్‌తో సాంకేతిక సమస్యలు",

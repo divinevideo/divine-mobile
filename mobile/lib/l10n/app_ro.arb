@@ -1869,6 +1869,8 @@
   "routeDefaultListName": "Listă",
   "supportTitle": "Centru de asistență",
   "supportContactSupport": "Contactează asistența",
+  "supportAppealEmailSubject": "Contestație privind contul",
+  "supportAppealEmailBody": "Vă rog să reanalizați decizia privind contul meu.\n\nNumele meu de utilizator (opțional)\n\nCe s-a întâmplat",
   "supportContactSupportSubtitle": "Începe o conversație sau vezi mesajele trecute",
   "supportReportBug": "Raportează un bug",
   "supportReportBugSubtitle": "Probleme tehnice cu aplicația",

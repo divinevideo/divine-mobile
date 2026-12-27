@@ -9830,6 +9830,18 @@ abstract class AppLocalizations {
   /// **'Contact Support'**
   String get supportContactSupport;
 
+  /// Subject of an editable email appeal when support messages cannot open.
+  ///
+  /// In en, this message translates to:
+  /// **'Account appeal'**
+  String get supportAppealEmailSubject;
+
+  /// Account appeal email draft. The sender can fill in a username and describe what happened.
+  ///
+  /// In en, this message translates to:
+  /// **'Please review the decision on my account.\n\nMy username (optional)\n\nWhat happened'**
+  String get supportAppealEmailBody;
+
   /// No description provided for @supportContactSupportSubtitle.
   ///
   /// In en, this message translates to:

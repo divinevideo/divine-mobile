@@ -6073,6 +6073,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get supportContactSupport => 'Contactează asistența';
 
   @override
+  String get supportAppealEmailSubject => 'Contestație privind contul';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Vă rog să reanalizați decizia privind contul meu.\n\nNumele meu de utilizator (opțional)\n\nCe s-a întâmplat';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Începe o conversație sau vezi mesajele trecute';
 

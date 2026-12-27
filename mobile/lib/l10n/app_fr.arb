@@ -1869,6 +1869,8 @@
   "routeDefaultListName": "Liste",
   "supportTitle": "Centre d'aide",
   "supportContactSupport": "Contacter le support",
+  "supportAppealEmailSubject": "Contestation d’une décision concernant mon compte",
+  "supportAppealEmailBody": "Merci de réexaminer la décision concernant mon compte.\n\nMon nom d’utilisateur (facultatif)\n\nCe qui s’est passé",
   "supportContactSupportSubtitle": "Démarre une conversation ou consulte les messages passés",
   "supportReportBug": "Signaler un bug",
   "supportReportBugSubtitle": "Problèmes techniques avec l'app",

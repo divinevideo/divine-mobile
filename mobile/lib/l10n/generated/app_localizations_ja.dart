@@ -5593,6 +5593,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supportContactSupport => 'サポートに連絡';
 
   @override
+  String get supportAppealEmailSubject => 'アカウントに関する異議申し立て';
+
+  @override
+  String get supportAppealEmailBody =>
+      '私のアカウントに関する判断を再検討してください。\n\nユーザー名（任意）\n\n経緯';
+
+  @override
   String get supportContactSupportSubtitle => '会話を始めたり、過去のメッセージを確認するよ';
 
   @override

@@ -4606,6 +4606,14 @@
   "routeDefaultListName": "List",
   "supportTitle": "Support Center",
   "supportContactSupport": "Contact Support",
+  "supportAppealEmailSubject": "Account appeal",
+  "@supportAppealEmailSubject": {
+    "description": "Subject of an editable email appeal when support messages cannot open."
+  },
+  "supportAppealEmailBody": "Please review the decision on my account.\n\nMy username (optional)\n\nWhat happened",
+  "@supportAppealEmailBody": {
+    "description": "Account appeal email draft. The sender can fill in a username and describe what happened."
+  },
   "supportContactSupportSubtitle": "Start a conversation or view past messages",
   "supportReportBug": "Report a Bug",
   "supportReportBugSubtitle": "Technical issues with the app",

@@ -1869,6 +1869,8 @@
   "routeDefaultListName": "Lijst",
   "supportTitle": "Supportcentrum",
   "supportContactSupport": "Contact met support",
+  "supportAppealEmailSubject": "Bezwaar tegen accountbesluit",
+  "supportAppealEmailBody": "Willen jullie de beslissing over mijn account herzien?\n\nMijn gebruikersnaam (optioneel)\n\nWat er is gebeurd",
   "supportContactSupportSubtitle": "Start een gesprek of bekijk eerdere berichten",
   "supportReportBug": "Bug melden",
   "supportReportBugSubtitle": "Technische problemen met de app",

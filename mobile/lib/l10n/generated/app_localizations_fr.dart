@@ -6010,6 +6010,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get supportContactSupport => 'Contacter le support';
 
   @override
+  String get supportAppealEmailSubject =>
+      'Contestation d’une décision concernant mon compte';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Merci de réexaminer la décision concernant mon compte.\n\nMon nom d’utilisateur (facultatif)\n\nCe qui s’est passé';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Démarre une conversation ou consulte les messages passés';
 

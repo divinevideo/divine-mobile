@@ -1859,6 +1859,8 @@
   "routeDefaultListName": "リスト",
   "supportTitle": "サポート",
   "supportContactSupport": "サポートに連絡",
+  "supportAppealEmailSubject": "アカウントに関する異議申し立て",
+  "supportAppealEmailBody": "私のアカウントに関する判断を再検討してください。\n\nユーザー名（任意）\n\n経緯",
   "supportContactSupportSubtitle": "会話を始めたり、過去のメッセージを確認するよ",
   "supportReportBug": "バグを報告",
   "supportReportBugSubtitle": "アプリの技術的な問題",

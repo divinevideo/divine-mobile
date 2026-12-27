@@ -5986,6 +5986,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportContactSupport => 'Contact Support';
 
   @override
+  String get supportAppealEmailSubject => 'Account appeal';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Please review the decision on my account.\n\nMy username (optional)\n\nWhat happened';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Start a conversation or view past messages';
 

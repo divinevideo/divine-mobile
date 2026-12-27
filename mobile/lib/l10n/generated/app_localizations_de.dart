@@ -5991,6 +5991,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get supportContactSupport => 'Support kontaktieren';
 
   @override
+  String get supportAppealEmailSubject =>
+      'Einspruch gegen die Kontoentscheidung';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Bitte überprüft die Entscheidung zu meinem Konto.\n\nMein Benutzername (optional)\n\nWas passiert ist';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Konversation starten oder vergangene Nachrichten ansehen';
 

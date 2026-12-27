@@ -1866,6 +1866,8 @@
   "routeDefaultListName": "Daftar",
   "supportTitle": "Pusat Bantuan",
   "supportContactSupport": "Hubungi Dukungan",
+  "supportAppealEmailSubject": "Banding akun",
+  "supportAppealEmailBody": "Mohon tinjau kembali keputusan terkait akun saya.\n\nUsername saya (opsional)\n\nApa yang terjadi",
   "supportContactSupportSubtitle": "Mulai percakapan atau lihat pesan sebelumnya",
   "supportReportBug": "Laporkan Bug",
   "supportReportBugSubtitle": "Masalah teknis dengan aplikasi",

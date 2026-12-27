@@ -5935,6 +5935,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supportContactSupport => 'التواصل مع الدعم';
 
   @override
+  String get supportAppealEmailSubject => 'اعتراض على قرار بشأن الحساب';
+
+  @override
+  String get supportAppealEmailBody =>
+      'أرجو مراجعة القرار المتعلق بحسابي.\n\nاسم المستخدم (اختياري)\n\nما حدث';
+
+  @override
   String get supportContactSupportSubtitle =>
       'ابدأ محادثة أو اطّلع على الرسائل السابقة';
 

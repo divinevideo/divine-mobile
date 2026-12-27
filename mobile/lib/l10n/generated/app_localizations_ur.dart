@@ -5932,6 +5932,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get supportContactSupport => 'سپورٹ سے رابطہ کریں';
 
   @override
+  String get supportAppealEmailSubject => 'اکاؤنٹ کے فیصلے کے خلاف اپیل';
+
+  @override
+  String get supportAppealEmailBody =>
+      'براہ کرم میرے اکاؤنٹ کے بارے میں فیصلے پر دوبارہ غور کریں۔\n\nمیرا صارف نام (اختیاری)\n\nکیا ہوا';
+
+  @override
   String get supportContactSupportSubtitle =>
       'گفتگو شروع کریں یا پرانے پیغامات دیکھیں';
 

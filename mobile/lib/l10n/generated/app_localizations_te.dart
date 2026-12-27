@@ -6092,6 +6092,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get supportContactSupport => 'మద్దతును సంప్రదించండి';
 
   @override
+  String get supportAppealEmailSubject => 'ఖాతాపై అప్పీల్';
+
+  @override
+  String get supportAppealEmailBody =>
+      'దయచేసి నా ఖాతాకు సంబంధించిన నిర్ణయాన్ని మళ్లీ సమీక్షించండి.\n\nనా వినియోగదారు పేరు (ఐచ్ఛికం)\n\nఏం జరిగింది';
+
+  @override
   String get supportContactSupportSubtitle =>
       'సంభాషణను ప్రారంభించండి లేదా గత సందేశాలను వీక్షించండి';
 

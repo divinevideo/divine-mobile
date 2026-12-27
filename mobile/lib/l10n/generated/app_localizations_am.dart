@@ -5784,6 +5784,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supportContactSupport => 'ድጋፍን ያነጋግሩ';
 
   @override
+  String get supportAppealEmailSubject => 'የመለያ ይግባኝ';
+
+  @override
+  String get supportAppealEmailBody =>
+      'እባክዎ በመለያዬ ላይ የተሰጠውን ውሳኔ እንደገና ይመልከቱ።\n\nየተጠቃሚ ስሜ (አማራጭ)\n\nየተፈጠረው ነገር';
+
+  @override
   String get supportContactSupportSubtitle => 'ውይይት ይጀምሩ ወይም ያለፉ መልዕክቶችን ይመልከቱ';
 
   @override

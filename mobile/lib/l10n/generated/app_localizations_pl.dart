@@ -6075,6 +6075,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get supportContactSupport => 'Skontaktuj się z pomocą';
 
   @override
+  String get supportAppealEmailSubject => 'Odwołanie w sprawie konta';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Proszę o ponowne rozpatrzenie decyzji dotyczącej mojego konta.\n\nMoja nazwa użytkownika (opcjonalnie)\n\nCo się stało';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Zacznij rozmowę lub zobacz poprzednie wiadomości';
 
