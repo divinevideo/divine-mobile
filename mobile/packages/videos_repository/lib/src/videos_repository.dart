@@ -1020,12 +1020,10 @@ class VideosRepository {
   Future<List<VideoEvent>> _hydrateVideosWithBulkStats(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
   }) async {
     final hydrated = await _attachBulkStats(
       videos,
       replaceInteractionCounts: replaceInteractionCounts,
-      includeMissingLiveLoops: includeMissingLiveLoops,
     );
     if (identical(hydrated, videos)) return videos;
 
@@ -1081,7 +1079,6 @@ class VideosRepository {
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
     Duration? statsTimeout,
     void Function(VideoEvent video)? onContentFiltered,
     void Function(VideoEvent video)? onUnanswered,
@@ -1102,7 +1099,6 @@ class VideosRepository {
     final attached = _attachBulkStatsAnswering(
       candidates,
       replaceInteractionCounts: replaceInteractionCounts,
-      includeMissingLiveLoops: includeMissingLiveLoops,
       includeMissingVerdicts: true,
     );
     final hydrated = statsTimeout == null
@@ -1209,12 +1205,10 @@ class VideosRepository {
   Future<List<VideoEvent>> _attachBulkStats(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
     bool includeMissingVerdicts = false,
   }) async => (await _attachBulkStatsAnswering(
     videos,
     replaceInteractionCounts: replaceInteractionCounts,
-    includeMissingLiveLoops: includeMissingLiveLoops,
     includeMissingVerdicts: includeMissingVerdicts,
   )).videos;
 
@@ -1225,7 +1219,6 @@ class VideosRepository {
   _attachBulkStatsAnswering(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
     bool includeMissingVerdicts = false,
   }) async {
     final ids = videos
@@ -1240,7 +1233,6 @@ class VideosRepository {
                   (video.isOriginalVine &&
                       (video.originalLoops == null ||
                           video.originalLoops == 0)) ||
-                  (includeMissingLiveLoops && video.liveLoops == null) ||
                   (includeMissingVerdicts && video.proofSummary == null) ||
                   video.rawTags['views'] == null ||
                   video.nostrLikeCount == null ||
@@ -5368,7 +5360,6 @@ class VideosRepository {
     bool cacheResults = false,
     bool hydrateBulkStats = true,
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
     bool permissive = false,
     bool acceptArchiveClaims = false,
     Duration? statsTimeout,
@@ -5437,7 +5428,6 @@ class VideosRepository {
       videos,
       includeFeedShape: includeFeedShape,
       replaceInteractionCounts: replaceInteractionCounts,
-      includeMissingLiveLoops: includeMissingLiveLoops,
       statsTimeout: statsTimeout,
       onContentFiltered: reportFiltered,
     );
@@ -7641,7 +7631,6 @@ class VideosRepository {
       [eventId],
       includeFeedShape: false,
       replaceInteractionCounts: true,
-      includeMissingLiveLoops: true,
       statsTimeout: _statsFetchTimeout,
     );
     return videos.firstOrNull;
@@ -8928,34 +8917,23 @@ class VideosRepository {
         client,
         video,
         onInitialAttempt: resolveInitial,
-      ).then(
-        (finalAttempt) {
-          timer?.cancel();
-          final finalResult = evaluate(
-            finalAttempt.video,
-            answered: finalAttempt.answered,
+      ).then((finalAttempt) {
+        timer?.cancel();
+        final finalResult = evaluate(
+          finalAttempt.video,
+          answered: finalAttempt.answered,
+        );
+        if (!hydrationCompleter.isCompleted) {
+          hydrationCompleter.complete(
+            finalResult is VideoRouteMissing ? null : finalResult,
           );
-          if (!hydrationCompleter.isCompleted) {
-            hydrationCompleter.complete(
-              finalResult is VideoRouteMissing ? null : finalResult,
-            );
-          }
-          resolveInitial(
-            finalAttempt.video,
-            answered: finalAttempt.answered,
-            willRetry: false,
-          );
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          timer?.cancel();
-          if (!hydrationCompleter.isCompleted) {
-            hydrationCompleter.complete(
-              playable != null ? VideoRouteFound(playable) : null,
-            );
-          }
-          resolveInitial(video, answered: false, willRetry: false);
-        },
-      ),
+        }
+        resolveInitial(
+          finalAttempt.video,
+          answered: finalAttempt.answered,
+          willRetry: false,
+        );
+      }),
     );
 
     timer = Timer(_statsFetchTimeout, () {

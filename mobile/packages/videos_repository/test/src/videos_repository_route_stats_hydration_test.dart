@@ -12,6 +12,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
@@ -25,22 +27,27 @@ const _authorPubkey =
     '1111111111111111111111111111111111111111111111111111111111111111';
 const _eventId =
     '2222222222222222222222222222222222222222222222222222222222222222';
+const _otherEventId =
+    '3333333333333333333333333333333333333333333333333333333333333333';
 const _dTag = 'synthetic-video-dtag';
 
-Event _cachedPublishEvent({List<List<String>> extraTags = const []}) =>
-    Event.fromJson({
-      'id': _eventId,
-      'pubkey': _authorPubkey,
-      'created_at': 1765250795,
-      'kind': EventKind.videoVertical,
-      'content': 'synthetic video',
-      'sig': 'a' * 128,
-      'tags': [
-        ['d', _dTag],
-        ['url', 'https://media.divine.video/synthetic.mp4'],
-        ...extraTags,
-      ],
-    });
+Event _cachedPublishEvent({
+  String id = _eventId,
+  String dTag = _dTag,
+  List<List<String>> extraTags = const [],
+}) => Event.fromJson({
+  'id': id,
+  'pubkey': _authorPubkey,
+  'created_at': 1765250795,
+  'kind': EventKind.videoVertical,
+  'content': 'synthetic video',
+  'sig': 'a' * 128,
+  'tags': [
+    ['d', dTag],
+    ['url', 'https://media.divine.video/synthetic.mp4'],
+    ...extraTags,
+  ],
+});
 
 void main() {
   setUpAll(() => registerFallbackValue(<Filter>[]));
@@ -64,12 +71,14 @@ void main() {
       ).thenAnswer((_) async => const []);
     });
 
-    VideosRepository buildRepo() => VideosRepository(
-      nostrClient: nostr,
-      funnelcakeApiClient: funnelcake,
-      localStorage: localStorage,
-      inMemoryFeedCache: feedCache,
-    );
+    VideosRepository buildRepo({VideoVisibilityPolicy? visibilityPolicy}) =>
+        VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: funnelcake,
+          localStorage: localStorage,
+          inMemoryFeedCache: feedCache,
+          visibilityPolicy: visibilityPolicy ?? const VideoVisibilityPolicy(),
+        );
 
     test(
       'localCache hit with stale zero stats still calls getBulkVideoStats and '
@@ -152,8 +161,21 @@ void main() {
         'cache for subsequent opens', () {
       return fakeAsync((async) {
         final cachedEvent = _cachedPublishEvent();
+        final otherEvent = _cachedPublishEvent(
+          id: _otherEventId,
+          dTag: 'other-synthetic-dtag',
+        );
         final seededVideo = VideoEvent.fromNostrEvent(cachedEvent);
-        feedCache.set('latest', HomeFeedResult(videos: [seededVideo]));
+        final otherVideo = VideoEvent.fromNostrEvent(otherEvent);
+        feedCache
+          ..set('latest', HomeFeedResult(videos: [seededVideo, otherVideo]))
+          ..setAuthorFeed(
+            'author:$_authorPubkey',
+            AuthorFeedResult(
+              authorPubkey: _authorPubkey,
+              videos: [seededVideo, otherVideo],
+            ),
+          );
         when(
           () => localStorage.getEventsByIds([_eventId]),
         ).thenAnswer((_) async => [cachedEvent]);
@@ -220,10 +242,17 @@ void main() {
         expect(hydratedVideo.liveLoops, equals(34));
         expect(hydratedVideo.rawTags['views'], equals('34'));
 
-        // In-memory feed cache entry is updated with refreshed stats.
-        final cachedFeedVideo = feedCache.get('latest')!.videos.single;
-        expect(cachedFeedVideo.nostrLikeCount, equals(11));
-        expect(cachedFeedVideo.rawTags['views'], equals('34'));
+        // Home and author feed caches update only the matching event id.
+        final latestVideos = feedCache.get('latest')!.videos;
+        expect(latestVideos.first.nostrLikeCount, equals(11));
+        expect(latestVideos.first.rawTags['views'], equals('34'));
+        expect(latestVideos.last.nostrLikeCount, isNull);
+        final authorVideos = feedCache
+            .getAuthorFeed('author:$_authorPubkey')!
+            .videos;
+        expect(authorVideos.first.nostrLikeCount, equals(11));
+        expect(authorVideos.first.rawTags['views'], equals('34'));
+        expect(authorVideos.last.nostrLikeCount, isNull);
 
         // Subsequent open from localCache immediately carries refreshed
         // stats via onPlayable (no longer stuck on publish-time zeros).
@@ -306,5 +335,185 @@ void main() {
         expect(hydrated.rawTags['views'], equals('14'));
       });
     });
+
+    test(
+      'transient 5xx API error retries and stops when client is disposed',
+      () {
+        return fakeAsync((async) {
+          when(
+            () => localStorage.getEventsByIds([_eventId]),
+          ).thenAnswer((_) async => [_cachedPublishEvent()]);
+
+          var attempts = 0;
+          when(() => funnelcake.getBulkVideoStats([_eventId])).thenAnswer((
+            _,
+          ) async {
+            attempts++;
+            if (attempts == 1) {
+              throw const FunnelcakeApiException(
+                message: 'service unavailable',
+                statusCode: 503,
+              );
+            }
+            return const BulkVideoStatsResponse(
+              stats: {
+                _eventId: BulkVideoStatsEntry(
+                  eventId: _eventId,
+                  reactions: 3,
+                  comments: 1,
+                  reposts: 0,
+                  loops: 9,
+                  views: 9,
+                ),
+              },
+            );
+          });
+
+          final repo = buildRepo();
+          VideoRouteLookupResult? initialResult;
+          unawaited(
+            repo
+                .lookupVideoForRouteId(_eventId)
+                .then((result) => initialResult = result),
+          );
+          async.flushMicrotasks();
+
+          final found = initialResult! as VideoRouteFound;
+          VideoRouteLookupResult? retriedResult;
+          unawaited(found.hydration!.then((result) => retriedResult = result));
+
+          async.elapse(const Duration(seconds: 2));
+          expect(attempts, equals(2));
+          expect((retriedResult! as VideoRouteFound).video.nostrLikeCount, 3);
+
+          // Client disposed during retry delay aborts the retry cleanly.
+          when(() => funnelcake.getBulkVideoStats([_eventId])).thenThrow(
+            const FunnelcakeTimeoutException('https://api.example'),
+          );
+          VideoRouteLookupResult? midRetryInitial;
+          unawaited(
+            repo
+                .lookupVideoForRouteId(_eventId)
+                .then((result) => midRetryInitial = result),
+          );
+          async.flushMicrotasks();
+          final midRetryFound = midRetryInitial! as VideoRouteFound;
+          VideoRouteLookupResult? abortedRetry;
+          unawaited(
+            midRetryFound.hydration!.then((result) => abortedRetry = result),
+          );
+          funnelcake.isDisposed = true;
+          async.elapse(const Duration(seconds: 2));
+          expect(abortedRetry, isA<VideoRouteFound>());
+
+          // Already-disposed client failure does not schedule a retry.
+          VideoRouteLookupResult? disposedResult;
+          unawaited(
+            repo
+                .lookupVideoForRouteId(_eventId)
+                .then((result) => disposedResult = result),
+          );
+          async.flushMicrotasks();
+          expect(disposedResult, isA<VideoRouteFound>());
+          expect((disposedResult! as VideoRouteFound).hydration, isNull);
+        });
+      },
+    );
+
+    test('verified-only filter throws ProofVerdictUnavailableException on '
+        'transient timeout error and >3s stats timeout', () {
+      final verifiedOnly = testVisibilityPolicy(
+        hides: (video) => !video.hasAcceptedProof,
+      );
+
+      // Case 1: transient timeout throws ProofVerdictUnavailableException.
+      fakeAsync((async) {
+        when(
+          () => localStorage.getEventsByIds([_eventId]),
+        ).thenAnswer((_) async => [_cachedPublishEvent()]);
+        when(() => funnelcake.getBulkVideoStats([_eventId])).thenThrow(
+          const FunnelcakeTimeoutException('https://api.example'),
+        );
+
+        final repo = buildRepo(visibilityPolicy: verifiedOnly);
+        Object? thrown;
+        unawaited(
+          repo
+              .lookupVideoForRouteId(_eventId)
+              .then<void>((_) {}, onError: (Object e) => thrown = e),
+        );
+        async.flushMicrotasks();
+        expect(thrown, isA<ProofVerdictUnavailableException>());
+        async.elapse(const Duration(seconds: 2));
+      });
+
+      // Case 2: >3s stats wait throws ProofVerdictUnavailableException.
+      fakeAsync((async) {
+        when(
+          () => localStorage.getEventsByIds([_eventId]),
+        ).thenAnswer((_) async => [_cachedPublishEvent()]);
+        final pending = Completer<BulkVideoStatsResponse>();
+        when(
+          () => funnelcake.getBulkVideoStats([_eventId]),
+        ).thenAnswer((_) => pending.future);
+
+        final repo = buildRepo(visibilityPolicy: verifiedOnly);
+        Object? thrown;
+        unawaited(
+          repo
+              .lookupVideoForRouteId(_eventId)
+              .then<void>((_) {}, onError: (Object e) => thrown = e),
+        );
+        async.elapse(const Duration(seconds: 3));
+        expect(thrown, isA<ProofVerdictUnavailableException>());
+      });
+    });
+
+    test(
+      'evicts oldest entry when hydrated stats cache exceeds capacity',
+      () async {
+        final events = [
+          for (var i = 0; i < 501; i++)
+            _cachedPublishEvent(
+              id: i.toRadixString(16).padLeft(64, '0'),
+              dTag: 'dtag-$i',
+            ),
+        ];
+        when(() => localStorage.getEventsByIds(any())).thenAnswer((
+          invocation,
+        ) async {
+          final requested =
+              (invocation.positionalArguments.first as List<String>).toSet();
+          return events.where((e) => requested.contains(e.id)).toList();
+        });
+        when(() => funnelcake.getBulkVideoStats(any())).thenAnswer((
+          invocation,
+        ) async {
+          final ids = invocation.positionalArguments.first as List<String>;
+          return BulkVideoStatsResponse(
+            stats: {
+              for (final id in ids)
+                id: BulkVideoStatsEntry(
+                  eventId: id,
+                  reactions: 2,
+                  comments: 0,
+                  reposts: 0,
+                  views: 5,
+                ),
+            },
+          );
+        });
+
+        final repo = buildRepo();
+        await repo.getVideosByIds(events.map((e) => e.id).toList());
+
+        // Entry 0 was evicted; entry 500 remains in the hydrated stats cache.
+        when(() => funnelcake.isAvailable).thenReturn(false);
+        final first = await repo.lookupVideoForRouteId(events.first.id);
+        final last = await repo.lookupVideoForRouteId(events.last.id);
+        expect((first as VideoRouteFound).video.nostrLikeCount, isNull);
+        expect((last as VideoRouteFound).video.nostrLikeCount, equals(2));
+      },
+    );
   });
 }
