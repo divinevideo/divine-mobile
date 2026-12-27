@@ -11,7 +11,7 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 void main() {
-  group('ProfileBadgeChip', () {
+  group(ProfileBadgeChip, () {
     for (final imageUrl in [null, '', 'invalid-image-url']) {
       testWidgets('shows a medal for artwork value "$imageUrl"', (
         tester,
@@ -30,6 +30,7 @@ void main() {
         );
         await tester.pumpWidget(
           testMaterialApp(
+            theme: VineTheme.lightTheme,
             home: Scaffold(
               body: ProfileBadgeChip(badge: badge, compact: imageUrl != null),
             ),
@@ -49,6 +50,10 @@ void main() {
         );
         expect(medal, findsOneWidget);
         expect(tester.getSize(medal), const Size.square(20));
+        expect(
+          tester.widget<DivineIcon>(medal).color,
+          VineTheme.lightColors.accentBrand,
+        );
       });
     }
   });
