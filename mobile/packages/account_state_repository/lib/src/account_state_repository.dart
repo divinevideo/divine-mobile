@@ -442,6 +442,7 @@ class AccountStateRepository {
     for (final snapshot in snapshots.values) {
       _merge(remote, snapshot);
     }
+    final decodedIds = snapshots.keys.toSet();
     var publishing = <String, _Entry>{};
     var revision = 0;
     await _write(() async {
@@ -482,7 +483,9 @@ class AccountStateRepository {
       if (_closed) return;
       _entries = merged;
       _installSources(sources);
-      if (read.hasAccount && !_hasReadAccount) {
+      // A source received during decryption is durable but not yet merged.
+      // Do not let listeners publish the older snapshot while it waits.
+      if (read.hasAccount && !_hasReadAccount && !_hasNewSources(decodedIds)) {
         _hasReadAccount = true;
         _keysAtFirstRead = Set.unmodifiable(remote.keys);
       }
@@ -503,7 +506,7 @@ class AccountStateRepository {
         ? <String, _Entry>{}
         : snapshots[latest.id]!;
     // New sources arriving during decoding must be decoded before any repair.
-    if (_hasNewSources(snapshots.keys.toSet())) {
+    if (_hasNewSources(decodedIds)) {
       _backgroundSync();
       return;
     }
@@ -555,13 +558,13 @@ class AccountStateRepository {
       _remember(signed.id, jsonEncode(signed.toJson()), publishing);
       await _checkedSigner();
       if (_closed) return;
-      if (!await _confirmCurrent(signed, snapshots.keys.toSet())) return;
+      if (!await _confirmCurrent(signed, decodedIds)) return;
       confirmed = signed;
     } else if (latest != null &&
         !read.events.any((event) => event.id == latest.id)) {
       await _checkedSigner();
       if (_closed) return;
-      if (!await _confirmCurrent(latest, snapshots.keys.toSet())) return;
+      if (!await _confirmCurrent(latest, decodedIds)) return;
       confirmed = latest;
     }
     if (_closed) return;

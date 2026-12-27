@@ -993,6 +993,47 @@ void main() {
         });
       });
 
+      test(
+        'first read waits for a snapshot received during decryption',
+        () async {
+          final gate = Completer<void>();
+          final controlled = _Signer()..decryptGate = gate.future;
+          answer = QueryResult(
+            events: [
+              await snapshot({
+                'choice': {'value': true, 'updated_at': 1},
+              }),
+            ],
+            endedBy: QueryEnd.complete,
+            answeredRelays: const [primary, other],
+          );
+          final phone = device(
+            primaryRelayUrl: primary,
+            getSigner: () => controlled,
+          );
+          final observed = <Object?>[];
+          final changes = phone.changes.listen((values) {
+            if (phone.hasReadAccount) observed.add(values['choice']);
+          });
+          addTearDown(changes.cancel);
+          await phone.start();
+          await pumpEventQueue();
+          expect(controlled.decryptCalls, equals(1));
+          incoming.add(
+            await snapshot({
+              'choice': {'value': false, 'updated_at': 2},
+            }, createdAt: 1001),
+          );
+          await pumpEventQueue();
+          gate.complete();
+          await pumpEventQueue();
+
+          expect(observed, isNotEmpty);
+          expect(observed, everyElement(isFalse));
+          expect(phone.keysAtFirstRead, equals({'choice'}));
+        },
+      );
+
       test('keysAtFirstRead names what the account held, not what this device '
           'changed', () async {
         final held = await snapshot({
