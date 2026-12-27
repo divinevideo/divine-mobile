@@ -20,8 +20,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var diagnosticPendingLoads = 0
     /// Number of times `configureQueue(with:)` built or rebuilt the player queue.
     private(set) var debugQueueConfigurationCount = 0
-    /// Current `AVQueuePlayer.volume`, for startup unit tests.
-    var debugPlayerVolume: Float? { player?.volume }
     var playbackDiagnosticState: PlaybackDiagnosticState {
         PlaybackDiagnosticState(
             disposed: diagnosticDisposed,
@@ -1169,7 +1167,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             async let videoRangeLoad: Result<CMTimeRange, Error>? = needsCommonTrackEndCheck
                 ? Self.loadTrackTimeRange(sourceVideoTrack)
                 : nil
-            async let audioRangeLoad: Result<CMTimeRange, Error>? = (needsCommonTrackEndCheck && sourceAudioTrack != nil)
+            async let audioRangeLoad: Result<CMTimeRange, Error>? = needsCommonTrackEndCheck
                 ? Self.loadTrackTimeRange(sourceAudioTrack!)
                 : nil
             async let audioFormatLoad: AudioFormat? = sourceAudioTrack != nil

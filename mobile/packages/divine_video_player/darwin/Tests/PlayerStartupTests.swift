@@ -67,9 +67,10 @@ enum PlayerStartupTests {
             abs((lapEnd ?? 0) - 1) < 0.01,
             "a lap should end with the shorter track, got \(String(describing: lapEnd)) s"
         )
+        let volume = instance.getPlayer()?.volume
         precondition(
-            abs((instance.debugPlayerVolume ?? -1) - 0.25) < 0.001,
-            "pre-setClips volume should be applied to the created player, got \(String(describing: instance.debugPlayerVolume))"
+            abs((volume ?? -1) - 0.25) < 0.001,
+            "pre-setClips volume should be applied to the created player, got \(String(describing: volume))"
         )
         precondition(
             instance.playbackDiagnosticState.pendingLoads == 0,
