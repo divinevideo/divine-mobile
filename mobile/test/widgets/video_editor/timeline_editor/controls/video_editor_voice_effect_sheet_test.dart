@@ -362,6 +362,26 @@ void main() {
         verify(() => player.play()).called(2);
       });
 
+      testWidgets('opens Fine-tune without resizing animation under reduced '
+          'motion', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await open(tester);
+        await openFineTune(tester);
+
+        expect(find.byType(PageView), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(VideoEditorVoiceEffectView),
+            matching: find.byType(AnimatedSize),
+          ),
+          findsNothing,
+        );
+      });
+
       testWidgets('auditions the strength once the slider is let go', (
         tester,
       ) async {

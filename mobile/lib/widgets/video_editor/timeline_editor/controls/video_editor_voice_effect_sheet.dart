@@ -119,6 +119,28 @@ class _VideoEditorVoiceEffectViewState
       (VoiceEffectBloc bloc) => bloc.state.isApplying,
     );
     final fineTuned = _fineTuned;
+    final controls = SingleChildScrollView(
+      padding: const EdgeInsets.only(top: 8, bottom: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (fineTuned != null) ...[
+            const _EffectSliders(),
+            const SizedBox(height: 16),
+            _ResetButton(pick: fineTuned),
+          ] else ...[
+            VideoEditorVoiceEffectCarousel(
+              timelineItem: widget.timelineItem,
+            ),
+            const SizedBox(height: 16),
+            const _StrengthSlider(),
+            const SizedBox(height: 16),
+            _Options(onFineTune: _openSliders),
+          ],
+          const _FailureMessage(),
+        ],
+      ),
+    );
     return PopScope(
       canPop: !isApplying && fineTuned == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -153,35 +175,14 @@ class _VideoEditorVoiceEffectViewState
             // Scrolls under the header rather than running off a small screen
             // at a large text size, where the buttons would be out of reach.
             Flexible(
-              child: AnimatedSize(
-                duration: const Duration(
-                  milliseconds: 200,
-                ).autoReduceMotion(context),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 8, bottom: 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (fineTuned != null) ...[
-                        const _EffectSliders(),
-                        const SizedBox(height: 16),
-                        _ResetButton(pick: fineTuned),
-                      ] else ...[
-                        VideoEditorVoiceEffectCarousel(
-                          timelineItem: widget.timelineItem,
-                        ),
-                        const SizedBox(height: 16),
-                        const _StrengthSlider(),
-                        const SizedBox(height: 16),
-                        _Options(onFineTune: _openSliders),
-                      ],
-                      const _FailureMessage(),
-                    ],
-                  ),
-                ),
-              ),
+              child: context.reduceMotion
+                  ? controls
+                  : AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: controls,
+                    ),
             ),
           ],
         ),
