@@ -856,8 +856,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           interstitialBuilder: widget.interstitialBuilder,
           onInterstitialChanged: (visible) {
             if (visible) {
-              // Auto-Advance can open the card without viewer input.
-              _autoAdvanceCubit.suppressForInteraction();
+              _suppressAutoAdvanceForInteraction();
             } else {
               _resumeAutoAdvanceAfterSwipe();
             }
