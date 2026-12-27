@@ -30,6 +30,7 @@ import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -129,6 +130,40 @@ Widget _host() => ProviderScope(
 
 void main() {
   group(ClassicVinesTab, () {
+    testWidgets('shows ranked Viners while the video feed is loading', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            classicVinesAvailableProvider.overrideWith((ref) async => true),
+            visibleClassicVinesFeedProvider.overrideWithValue(
+              const AsyncLoading(),
+            ),
+            topClassicVinersProvider.overrideWith(
+              (ref) async => const [
+                ClassicViner(
+                  pubkey: _classicPubkey,
+                  authorName: 'Archive creator',
+                  totalLoops: 100,
+                  videoCount: 2,
+                ),
+              ],
+            ),
+            userProfileReactiveProvider.overrideWith(
+              (ref, pubkey) => Stream.value(null),
+            ),
+          ],
+          home: const Scaffold(body: ClassicVinesTab()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Archive creator'), findsOneWidget);
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
+    });
+
     testWidgets(
       'ClassicVinesTab does not throw when disposed mid-refresh (#6157)',
       (tester) async {
