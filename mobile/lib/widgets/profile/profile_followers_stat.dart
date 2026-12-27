@@ -87,7 +87,11 @@ class _MyFollowersStatView extends ConsumerWidget {
         final isLoading =
             state.status == MyFollowersStatus.initial ||
             state.status == MyFollowersStatus.loading;
-        final hasLoadedCount = state.status == MyFollowersStatus.success;
+        // A zero may only mean "not counted yet", so it never hides the count
+        // the profile data already has.
+        final hasLoadedCount =
+            state.status == MyFollowersStatus.success &&
+            (state.authoritativeFollowerCount > 0 || initialCount == null);
 
         return ProfileStatColumn(
           count: hasLoadedCount ? state.followerCount : initialCount,

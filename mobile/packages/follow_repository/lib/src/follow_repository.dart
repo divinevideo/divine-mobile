@@ -1259,21 +1259,36 @@ class FollowRepository {
   /// every follower's contact list even if the user never opens Followers.
   ///
   /// Keep up with local hydration and independent syncs without starting one.
+  /// Emits nothing while the count is unknown, or when [owner] is not the
+  /// signed-in account.
   Stream<FollowersSnapshot> watchMyFollowerSummary(String owner) async* {
     if (await _nostrClient.resolvePublicKey() != owner ||
         !_isCurrentFollowerOwner(owner)) {
       return;
     }
-    final count = await getFollowerCount(owner);
+    // Confirming a zero takes several seconds, so show the last one meanwhile.
+    if (_foundNoFollowers.contains(owner)) {
+      yield const FollowersSnapshot(pubkeys: [], count: 0);
+    }
+    await getFollowerCount(owner);
     if (!_isCurrentFollowerOwner(owner)) return;
 
     yield* _followerSummaryChanges.stream
         .startWith(owner)
         .takeWhile((_) => _isCurrentFollowerOwner(owner))
         .where((key) => key == owner)
+        // A running lookup clears the cached count, so the last one is kept.
+        .scan<int?>(
+          (last, _, _) =>
+              _followerStatsCache[owner]?.stats.followers ??
+              last ??
+              (_foundNoFollowers.contains(owner) ? 0 : null),
+          null,
+        )
+        .whereType<int>()
         .map(
-          (_) => FollowersSnapshot(
-            count: _followerStatsCache[owner]?.stats.followers ?? count,
+          (count) => FollowersSnapshot(
+            count: count,
             pubkeys: _myFollowersOwner == owner
                 ? List.unmodifiable(_cachedMyFollowersPubkeys)
                 : const [],
@@ -1782,6 +1797,11 @@ class FollowRepository {
   /// Short-lived in-memory cache for follower/following counts.
   final Map<String, _CachedFollowerStats> _followerStatsCache = {};
 
+  /// Accounts last seen with no followers. That may only mean "not counted
+  /// yet", so lookups ignore this: only the profile header shows the zero at
+  /// once, while it asks again.
+  final _foundNoFollowers = <String>{};
+
   /// Load persisted follower stats from the Drift database.
   ///
   /// Returns null if no persisted data exists for this pubkey.
@@ -1921,6 +1941,10 @@ class FollowRepository {
       // Fetch from network
       final fetch = await _fetchFollowerStats(pubkey);
       final freshStats = fetch.stats;
+      if (fetch.restAnswered && freshStats.followers == 0) {
+        _foundNoFollowers.add(pubkey);
+        if (!_isDisposed) _followerSummaryChanges.add(pubkey);
+      }
 
       if (fetch.followersAuthoritative && fetch.followingAuthoritative) {
         // Both REST fields carry signal, so they are definitive (#8197): a
@@ -2025,6 +2049,7 @@ class FollowRepository {
 
   void _cacheFollowerStats(String pubkey, FollowerStats stats) {
     _followerStatsCache[pubkey] = (stats: stats, cachedAt: _now());
+    if (stats.followers > 0) _foundNoFollowers.remove(pubkey);
     if (!_isDisposed) _followerSummaryChanges.add(pubkey);
   }
 
@@ -2039,6 +2064,7 @@ class FollowRepository {
       FollowerStats stats,
       bool followersAuthoritative,
       bool followingAuthoritative,
+      bool restAnswered,
     })
   >
   _fetchFollowerStats(String pubkey) async {
@@ -2070,6 +2096,7 @@ class FollowRepository {
         stats: authoritativeRestResult,
         followersAuthoritative: true,
         followingAuthoritative: true,
+        restAnswered: true,
       );
     }
     if (restResult != null) {
@@ -2111,6 +2138,7 @@ class FollowRepository {
       stats: FollowerStats(followers: followers, following: following),
       followersAuthoritative: followersAuthoritative,
       followingAuthoritative: followingAuthoritative,
+      restAnswered: restResult != null,
     );
   }
 
