@@ -323,7 +323,7 @@ void main() {
 
         expect(result.comments, hasLength(1));
         expect(result.comments.first.hasVideo, isTrue);
-        expect(result.comments.first.copyWith().contentWarningTags, [
+        expect(result.comments.first.contentWarningTags, [
           ['content-warning'],
         ]);
         expect(
@@ -715,7 +715,7 @@ void main() {
         expect(result.comments.first.id, equals('video_reply'));
         expect(result.comments.first.rootAddressableId, rootAddressableId);
         expect(result.comments.first.hasVideo, isTrue);
-        expect(result.comments.first.copyWith().contentWarningTags, [
+        expect(result.comments.first.contentWarningTags, [
           ['l', 'violence', 'content-warning'],
         ]);
         expect(
