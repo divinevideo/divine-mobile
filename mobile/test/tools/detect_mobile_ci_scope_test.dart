@@ -618,6 +618,7 @@ esac
         'service',
       },
       '.github/workflows/badge_repository.yaml': {'app', 'ci_config'},
+      '.github/scripts/install_apt_packages.sh': {'service'},
       '.github/scripts/use_ubuntu_archive_mirror.py': {'service'},
       '.github/scripts/tests/test_mobile_service_apt_mirror.py': {},
       // `app` is what keeps mobile/test/tools/ running — the contract test

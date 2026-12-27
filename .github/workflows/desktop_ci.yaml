@@ -9,11 +9,15 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/desktop_ci.yaml"
+      - ".github/scripts/install_apt_packages.sh"
+      - ".github/scripts/use_ubuntu_archive_mirror.py"
   push:
     branches: [main]
     paths:
       - "mobile/**"
       - ".github/workflows/desktop_ci.yaml"
+      - ".github/scripts/install_apt_packages.sh"
+      - ".github/scripts/use_ubuntu_archive_mirror.py"
   schedule:
     # Full 3-OS verification on main daily, even when merges touch non-desktop paths.
     - cron: "47 7 * * *"
@@ -97,8 +101,7 @@ jobs:
       - name: Install Linux native build dependencies
         if: matrix.platform == 'linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          bash ../.github/scripts/install_apt_packages.sh \
             build-essential clang cmake ninja-build pkg-config xvfb xauth dbus-daemon \
             libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev \
             libwebkit2gtk-4.1-dev libmpv-dev libepoxy-dev \
