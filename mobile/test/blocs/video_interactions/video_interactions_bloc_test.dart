@@ -2472,7 +2472,7 @@ void main() {
               targetKind: any(named: 'targetKind'),
             ),
           ).thenAnswer((_) async {
-            await Future<void>.delayed(const Duration(milliseconds: 20));
+            await pumpEventQueue();
             throw Exception('relay write failed');
           });
         },
@@ -2488,7 +2488,7 @@ void main() {
           bloc
             ..add(const VideoInteractionsLikeToggled())
             ..add(const VideoInteractionsServerCountsSynced(likeCount: 10));
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await pumpEventQueue();
         },
         expect: () => [
           // Optimistic like: 0 -> 1.
@@ -2524,7 +2524,7 @@ void main() {
               eventId: testEventId,
             ),
           ).thenAnswer((_) async {
-            await Future<void>.delayed(const Duration(milliseconds: 20));
+            await pumpEventQueue();
             throw Exception('repost failed');
           });
         },
@@ -2540,7 +2540,7 @@ void main() {
           bloc
             ..add(const VideoInteractionsRepostToggled())
             ..add(const VideoInteractionsServerCountsSynced(repostCount: 6));
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await pumpEventQueue();
         },
         expect: () => [
           const VideoInteractionsState(
@@ -2599,11 +2599,11 @@ void main() {
 
           // Comments sheet reports authoritative count 4 while fetch is active.
           bloc.add(const VideoInteractionsCommentCountUpdated(4));
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.commentCount, equals(4));
 
           likeCompleter.complete(2);
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.status, equals(VideoInteractionsStatus.success));
           expect(bloc.state.commentCount, equals(4));
         },
@@ -2630,18 +2630,18 @@ void main() {
           addTearDown(bloc.close);
 
           bloc.add(const VideoInteractionsLikeToggled());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.isLiked, isTrue);
           expect(bloc.state.likeCount, equals(11));
 
           // Server total of 11 already includes the confirmed like.
           bloc.add(const VideoInteractionsServerCountsSynced(likeCount: 11));
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.likeCount, equals(11));
 
           // Subsequent unlike drops cleanly back to 10.
           bloc.add(const VideoInteractionsLikeToggled());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.isLiked, isFalse);
           expect(bloc.state.likeCount, equals(10));
         },
@@ -2706,7 +2706,7 @@ void main() {
 
           // Initial fetch with 0 relays connected arms relay recovery.
           bloc.add(const VideoInteractionsFetchRequested());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.likeCount, equals(0));
           expect(bloc.state.repostCount, equals(0));
 
@@ -2714,7 +2714,7 @@ void main() {
           bloc
             ..add(const VideoInteractionsLikeToggled())
             ..add(const VideoInteractionsRepostToggled());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.isLiked, isTrue);
           expect(bloc.state.likeCount, equals(1));
           expect(bloc.state.isReposted, isTrue);
@@ -2723,13 +2723,13 @@ void main() {
           // Relays reconnect and recovery fetch runs.
           relayReady = true;
           relayController.add(true);
-          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await pumpEventQueue();
           expect(bloc.state.likeCount, equals(1));
           expect(bloc.state.repostCount, equals(1));
 
           // Later unlike drops back to 0 (baseline was not inflated).
           bloc.add(const VideoInteractionsLikeToggled());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           expect(bloc.state.isLiked, isFalse);
           expect(bloc.state.likeCount, equals(0));
         },

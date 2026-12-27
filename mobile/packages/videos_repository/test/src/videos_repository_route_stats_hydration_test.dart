@@ -586,6 +586,28 @@ void main() {
         expect(authorCached.moderationLabels, equals(['graphic-media']));
         expect(authorCached.warnLabels, equals(['graphic-media']));
         expect(authorCached.authorName, equals('Synthetic Creator'));
+
+        // Also cover the bulk-hydration write-back path in getVideosByIds.
+        when(() => funnelcake.getBulkVideoStats([_eventId])).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              _eventId: BulkVideoStatsEntry(
+                eventId: _eventId,
+                reactions: 21,
+                comments: 7,
+                reposts: 4,
+                loops: 50,
+                views: 50,
+              ),
+            },
+          ),
+        );
+        final byIds = await repo.getVideosByIds([_eventId]);
+        expect(byIds.single.nostrLikeCount, equals(21));
+        final updatedPopular = feedCache.get('popular')!.videos.single;
+        expect(updatedPopular.nostrLikeCount, equals(21));
+        expect(updatedPopular.moderationLabels, equals(['graphic-media']));
+        expect(updatedPopular.warnLabels, equals(['graphic-media']));
       },
     );
   });
