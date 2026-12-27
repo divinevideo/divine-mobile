@@ -31,6 +31,7 @@ import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/my_profile/my_profile_bloc.dart';
 import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
+import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
@@ -513,6 +514,7 @@ void main() {
       SupporterApiClient? supporterClient,
       SupporterRepository? supporterRepository,
       ConfirmationAccess? ownConfirmationAccess,
+      ConfirmationAccessReader? ownConfirmationAccessReader,
       RegisteredKeyConflict? registeredKeyConflict,
     }) {
       // Pass authService when the test needs the same instance across pumps —
@@ -633,9 +635,11 @@ void main() {
             mockNip05VerificationService: createMockNip05VerificationService(),
             mockFollowRepository: mockFollowRepository,
             supporterApiClient: supporterClient,
-            confirmationAccessReader: ownConfirmationAccess != null
-                ? ({bool refresh = false}) async => ownConfirmationAccess
-                : null,
+            confirmationAccessReader:
+                ownConfirmationAccessReader ??
+                (ownConfirmationAccess != null
+                    ? ({bool refresh = false}) async => ownConfirmationAccess
+                    : null),
           ),
           if (profileRepository != null)
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
@@ -6107,6 +6111,79 @@ void main() {
 
           expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
           expect(find.byType(VerifiedAccountsRow), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'refreshes confirmation access past a cached hasNot and shows '
+        'Confirmed checkmark when own account becomes a Supporter',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'New Supporter');
+          final prefs = await SharedPreferences.getInstance();
+          final apiClient = _MockSupporterApiClient();
+          when(
+            () => apiClient.fetchPublicRecognition(any()),
+          ).thenAnswer((_) async => false);
+          when(
+            () =>
+                apiClient.fetchMe(expectedPubkey: any(named: 'expectedPubkey')),
+          ).thenAnswer(
+            (_) async => SupporterAccountSnapshot(
+              status: SupporterServerStatus.active,
+              entitlement: SupporterEntitlement(
+                productId: 'divine.supporter.monthly',
+                source: EntitlementSource.server,
+                expirationDate: DateTime.utc(2099),
+              ),
+            ),
+          );
+          final repository = SupporterRepository(
+            pubkey: testUserHex,
+            apiClient: apiClient,
+            validator: StubEntitlementValidator(),
+            prefs: prefs,
+          );
+          addTearDown(repository.dispose);
+
+          // Simulates IdentityClaimsRepository's 60-second hasNot cache:
+          // passive reads keep returning hasNot until refresh: true runs.
+          var cachedAccess = ConfirmationAccess.hasNot;
+          var refreshCalls = 0;
+          Future<ConfirmationAccess> reader({bool refresh = false}) async {
+            if (refresh) {
+              refreshCalls++;
+              cachedAccess = ConfirmationAccess.has;
+            }
+            return cachedAccess;
+          }
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: apiClient,
+              supporterRepository: repository,
+              ownConfirmationAccessReader: reader,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(refreshCalls, isZero);
+
+          // Supporter membership becomes active while the header is mounted.
+          await repository.refreshFromServer();
+          await tester.pumpAndSettle();
+
+          expect(refreshCalls, greaterThanOrEqualTo(1));
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
         },
       );
 

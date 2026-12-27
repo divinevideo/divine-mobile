@@ -92,13 +92,27 @@ final confirmationAccessReaderProvider = Provider<ConfirmationAccessReader>((
 /// Confirmation for profile display, without prompting external signers.
 ///
 /// Re-evaluates automatically whenever [confirmationAccessReaderProvider]
-/// changes (account switch, developer override) or is invalidated after a
-/// purchase.
+/// changes (account switch, developer override), or when invalidated after a
+/// Confirmation purchase/restore or a Supporter membership change.
 final FutureProvider<ConfirmationAccess> ownConfirmationAccessProvider =
     FutureProvider.autoDispose<ConfirmationAccess>((ref) {
       final readAccess = ref.watch(confirmationAccessReaderProvider);
       return readAccess();
     });
+
+/// Re-reads Divine Confirmation access past the repository's short in-memory
+/// cache and invalidates [ownConfirmationAccessProvider] so the profile header
+/// reflects a newly acquired or lapsed Supporter membership immediately.
+///
+/// No-ops when [confirmationAccessReaderProvider] has never been initialized in
+/// this container (nothing has cached a prior answer yet).
+Future<void> refreshOwnConfirmationAccess(WidgetRef ref) async {
+  if (!ref.exists(confirmationAccessReaderProvider)) return;
+  final readAccess = ref.read(confirmationAccessReaderProvider);
+  await readAccess(refresh: true);
+  if (!ref.context.mounted) return;
+  ref.invalidate(ownConfirmationAccessProvider);
+}
 
 /// Asks afresh whether the signed-in user holds Divine Confirmation, for a
 /// check they started: the signer may ask them to approve it.

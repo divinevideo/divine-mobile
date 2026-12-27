@@ -26,7 +26,6 @@ Future<void> showProfileConfirmationSheet(
   ChipUrlLauncher launcher = _defaultLauncher,
 }) {
   return context.showVideoPausingVineBottomSheet<void>(
-    expanded: false,
     contentTitle: context.l10n.profileConfirmedBadgeTitle,
     children: [
       ProfileConfirmationSheetContent(
