@@ -130,7 +130,8 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     );
   }
 
-  /// Loads the current pubkeys claiming this badge.
+  /// Loads the accounts claiming this badge that can be blocked. Leaves out the
+  /// viewer and the current moderation account.
   Future<Set<String>> loadClaimantPubkeys() async {
     final peers = await _repository.loadClaimantPubkeys(state.coordinate);
     return peers
@@ -142,6 +143,10 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   }
 
   /// Blocks the provided badge claimants in one blocklist update.
+  ///
+  /// With [includeFuture], also turns on automatic blocking of later claimants.
+  /// A rule that is on remembers [pubkeys], so it never blocks them again after
+  /// an unblock.
   Future<void> blockClaimants(
     Set<String> pubkeys, {
     bool includeFuture = false,
