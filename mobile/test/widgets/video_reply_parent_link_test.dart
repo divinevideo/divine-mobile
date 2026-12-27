@@ -202,9 +202,13 @@ void main() {
         detachedFailureReporter = originalReporter;
       });
 
-      testWidgets('tapping the reply parent opens its video route', (
-        tester,
+      Future<(String?, VideoDetailRouteExtra?)> openParent(
+        WidgetTester tester,
+        VideoEvent video,
+        VideoReplyParentLinkVariant variant,
       ) async {
+        String? openedId;
+        VideoDetailRouteExtra? extra;
         final router = GoRouter(
           initialLocation: '/',
           routes: [
@@ -212,15 +216,18 @@ void main() {
               path: '/',
               builder: (_, _) => Scaffold(
                 body: VideoReplyParentLink(
-                  video: reply,
-                  variant: VideoReplyParentLinkVariant.metadata,
+                  video: video,
+                  variant: variant,
                 ),
               ),
             ),
             GoRoute(
               path: VideoDetailScreen.path,
-              builder: (_, state) =>
-                  Scaffold(body: Text('Opened ${state.pathParameters['id']}')),
+              builder: (_, state) {
+                openedId = state.pathParameters['id'];
+                extra = state.extra as VideoDetailRouteExtra?;
+                return const SizedBox();
+              },
             ),
           ],
         );
@@ -246,8 +253,45 @@ void main() {
         await tester.tap(find.text(fallbackLabel));
         await tester.pumpAndSettle();
 
-        expect(find.text('Opened $parentId'), findsOneWidget);
+        return (openedId, extra);
+      }
+
+      testWidgets('a direct reply opens just the video', (tester) async {
+        final (id, extra) = await openParent(
+          tester,
+          reply,
+          VideoReplyParentLinkVariant.metadata,
+        );
+        expect(id, parentId);
+        expect(extra?.autoOpenComments ?? false, isFalse);
+        expect(extra?.focusCommentId, isNull);
       });
+
+      for (final variant in VideoReplyParentLinkVariant.values) {
+        testWidgets('a $variant link focuses the comment being answered', (
+          tester,
+        ) async {
+          const commentId =
+              'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+          const coordinate =
+              '34236:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:original';
+          final nested = reply.copyWith(
+            nostrEventTags: const [
+              ['E', parentId],
+              ['A', coordinate],
+              ['K', '34236'],
+              ['e', commentId],
+              ['k', '1111'],
+            ],
+          );
+
+          final (id, extra) = await openParent(tester, nested, variant);
+
+          expect(id, coordinate);
+          expect(extra?.autoOpenComments, isTrue);
+          expect(extra?.focusCommentId, commentId);
+        });
+      }
 
       testWidgets('reports the interaction before opening the parent route', (
         tester,
