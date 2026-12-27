@@ -134,8 +134,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// The local file whose audio is decoded into the loop, with the stretch
     /// of it one lap plays: a local clip's own file, or the download
-    /// [remoteClipLoader] kept of a streamed one. `AVAssetReader` refuses a
-    /// remote asset.
+    /// [remoteClipLoader] kept of a streamed one. The series join check
+    /// reads short ranges of the composition separately.
     private var clipLoopSource: ClipAudioLoop.Source?
 
     /// Where the first lap starts on the item when the clip was cut to its

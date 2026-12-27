@@ -13,9 +13,8 @@ import Foundation
 /// that follows the loop point where there is any, otherwise with the stretch
 /// that followed the moment in the lap best matching its end.
 ///
-/// The decode needs a local file — `AVAssetReader` refuses a remote asset —
-/// so a streamed clip keeps the player's own sound until
-/// [CachingAssetLoader] has written its download out.
+/// The single-clip loop decodes a local file, so a streamed clip keeps the
+/// player's own sound until [CachingAssetLoader] finishes its download.
 ///
 /// The loop is also how an equalized clip timeline sounds in the preview: an
 /// audio mix can only equalize through a processing tap, and a tap per

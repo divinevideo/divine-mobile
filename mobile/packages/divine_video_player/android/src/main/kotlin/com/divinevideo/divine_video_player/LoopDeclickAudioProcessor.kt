@@ -9,7 +9,8 @@ import kotlin.math.abs
 
 /**
  * Fades the first and last few milliseconds of a single-clip video's audio so
- * a loop restart is not audible as a click (#6468).
+ * a loop restart is not audible as a click (#6468). For a series, only a
+ * loud ending followed by near silence gets a fade out.
  *
  * `REPEAT_MODE_ALL` cuts from the video's last sample straight back to its
  * first. That cut has never been tied to a zero crossing — it comes from a
@@ -29,7 +30,7 @@ import kotlin.math.abs
  * pipeline knows where it is until it arrives: `player.duration` is the
  * container's, in whole milliseconds, and the decoded audio track ends up to
  * an AAC frame away from it — wider than the fade itself. So the last
- * [FADE_US] of audio is held back instead, and released faded once media3
+ * [FADE_US] of audio is held back instead, and released once media3
  * signals the end of the stream. That signal is exact and arrives at every
  * loop restart: `handleDiscontinuity` sets `startMediaTimeUsNeedsSync`, and
  * the next buffer makes `DefaultAudioSink` run `drainToEndOfStream()`, which
@@ -273,8 +274,8 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
     }
 
     /**
-     * Releases the held-back tail, faded out, once media3 reports the stream
-     * has ended — which at a loop restart is the join itself.
+     * Releases the held-back tail once media3 reports the stream has ended.
+     * At a series join, fade only when the preview confirms near silence.
      */
     override fun getOutput(): ByteBuffer {
         if (super.isEnded() && tailFrames > 0) {

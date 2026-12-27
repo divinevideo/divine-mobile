@@ -18,11 +18,10 @@ import java.nio.ByteBuffer
  * *before* the first buffer of the next one, so the anchor lands exactly on
  * the join.
  *
- * In media3 1.10 the sink then handles the rest itself before that first
- * buffer: `handleDiscontinuity` sets `startMediaTimeUsNeedsSync`, and the next
- * `handleBuffer` runs `drainToEndOfStream()` — which is what releases the
- * held-back tail, faded — and then `setupAudioProcessors()`, which flushes the
- * pipeline and re-anchors the frame counter.
+ * In media3 1.11.1 `handleDiscontinuity` sets `startMediaTimeUsNeedsSync`.
+ * The first buffer forwarded to the sink triggers `drainToEndOfStream()`,
+ * releasing the held-back tail before the pipeline flushes. A series can
+ * hold one priming-only buffer to inspect the first playable samples first.
  *
  * One job is left that the flush cannot do, and it is load-bearing: this is
  * the only point that can tell a loop restart from a seek, so it is where the
