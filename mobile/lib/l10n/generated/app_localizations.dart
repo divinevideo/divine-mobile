@@ -26170,6 +26170,12 @@ abstract class AppLocalizations {
   /// **'Made by'**
   String get badgeDetailMadeBy;
 
+  /// Button on a badge detail page that opens the badge's linked curated video playlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch highlight series'**
+  String get badgeDetailWatchSeriesAction;
+
   /// No description provided for @badgeDetailRecipientsTitle.
   ///
   /// In en, this message translates to:

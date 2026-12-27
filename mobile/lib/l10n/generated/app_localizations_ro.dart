@@ -15662,6 +15662,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get badgeDetailMadeBy => 'Creată de';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Vezi seria cu cele mai bune momente';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Acordată';
 
   @override

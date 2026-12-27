@@ -4821,6 +4821,7 @@
   "badgeEditorLoadError": "このバッジを読み込めませんでした",
   "badgeDetailTitle": "バッジ",
   "badgeDetailMadeBy": "作った人",
+  "badgeDetailWatchSeriesAction": "ハイライトシリーズを見る",
   "badgeDetailRecipientsTitle": "贈った相手",
   "badgeDetailNoRecipients": "まだ誰も持っていません。",
   "badgeDetailAwardAction": "このバッジを贈る",

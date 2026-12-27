@@ -4381,6 +4381,7 @@
   "badgeEditorLoadError": "이 배지를 불러오지 못했어요",
   "badgeDetailTitle": "배지",
   "badgeDetailMadeBy": "만든 사람",
+  "badgeDetailWatchSeriesAction": "하이라이트 시리즈 보기",
   "badgeDetailRecipientsTitle": "받은 사람",
   "badgeDetailNoRecipients": "아직 아무도 갖고 있지 않아요.",
   "badgeDetailAwardAction": "이 배지 주기",

@@ -15703,6 +15703,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get badgeDetailMadeBy => 'ద్వారా తయారు చేయబడింది';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'ముఖ్యమైన క్షణాల సిరీస్ చూడండి';
+
+  @override
   String get badgeDetailRecipientsTitle => 'వీరికి ప్రదానం చేయబడింది';
 
   @override

@@ -23,6 +23,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/badges/badge_award_screen.dart';
 import 'package:openvine/screens/badges/badge_delete_confirmation_sheet.dart';
@@ -848,6 +849,7 @@ class _BadgeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final definition = this.definition;
+    final series = badgeSeriesReference(definition);
     final imageUrl =
         definition?.imageUrl ??
         (definition?.thumbnails.isNotEmpty ?? false
@@ -881,6 +883,23 @@ class _BadgeHero extends StatelessWidget {
                   definition!.description!,
                   style: VineTheme.bodyMediumFont(
                     color: context.vineColors.onSurfaceVariant,
+                  ),
+                ),
+              if (series != null)
+                DivineButton(
+                  label: context.l10n.badgeDetailWatchSeriesAction,
+                  maxLines: 3,
+                  type: DivineButtonType.secondary,
+                  size: DivineButtonSize.small,
+                  leadingIcon: DivineIconName.play,
+                  onPressed: () => runDetached(
+                    CuratedListByAuthorRouteData(
+                      pubkey: series.pubkey,
+                      listId: series.listId,
+                    ).push<void>(context),
+                    'open badge highlight series',
+                    logName: 'BadgeDetailScreen',
+                    category: LogCategory.ui,
                   ),
                 ),
             ],

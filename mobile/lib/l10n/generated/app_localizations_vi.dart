@@ -15318,6 +15318,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get badgeDetailMadeBy => 'Người tạo';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Xem loạt video nổi bật';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Đã trao cho';
 
   @override

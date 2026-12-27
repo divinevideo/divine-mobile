@@ -4821,6 +4821,7 @@
   "badgeEditorLoadError": "Não foi possível carregar este selo",
   "badgeDetailTitle": "Selo",
   "badgeDetailMadeBy": "Criado por",
+  "badgeDetailWatchSeriesAction": "Assistir à série de destaques",
   "badgeDetailRecipientsTitle": "Entregue a",
   "badgeDetailNoRecipients": "Ninguém tem este ainda.",
   "badgeDetailAwardAction": "Entregar este selo",

@@ -4821,6 +4821,7 @@
   "badgeEditorLoadError": "No se pudo cargar esta insignia",
   "badgeDetailTitle": "Insignia",
   "badgeDetailMadeBy": "Creada por",
+  "badgeDetailWatchSeriesAction": "Ver la serie de momentos destacados",
   "badgeDetailRecipientsTitle": "Entregada a",
   "badgeDetailNoRecipients": "Todavía no la tiene nadie.",
   "badgeDetailAwardAction": "Entregar esta insignia",

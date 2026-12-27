@@ -15535,6 +15535,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get badgeDetailMadeBy => 'Creada por';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Ver la serie de momentos destacados';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Entregada a';
 
   @override

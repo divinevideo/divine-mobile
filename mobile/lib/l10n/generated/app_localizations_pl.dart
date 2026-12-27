@@ -15654,6 +15654,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Autor';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Obejrzyj serię najlepszych momentów';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Przyznana';
 
   @override
