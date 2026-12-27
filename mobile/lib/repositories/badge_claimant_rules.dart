@@ -7,6 +7,7 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// A rule is local. Its matches become ordinary blocks via the same batch
 /// operation used on the badge page. Removing a rule never undoes a block.
@@ -32,12 +33,14 @@ class BadgeClaimantRules {
         if (badge == null ||
             peers is! List ||
             !peers.every((p) => p is String && isBadgePubkey(p))) {
+          _logUnreadable();
           continue;
         }
         _handled[badge] = peers.cast<String>().toSet();
       }
     } on FormatException {
       // An unreadable record cannot authorize automatic blocks.
+      _logUnreadable();
     }
   }
 
@@ -49,6 +52,7 @@ class BadgeClaimantRules {
 
   static const storagePrefix = 'badge_claimant_rules_v1:';
   static String storageKey(String owner) => '$storagePrefix$owner';
+  static const _logName = 'BadgeClaimantRules';
 
   final String owner;
   final SharedPreferences _prefs;
@@ -115,9 +119,11 @@ class BadgeClaimantRules {
 
   Future<void> _refresh() async {
     await _writes;
-    if (_handled.isEmpty || !_ready) return;
+    if (_handled.isEmpty) return;
+    if (!_ready) return _logSkipped();
     final snapshot = Map.of(_handled);
     final matches = <BadgeCoordinate, Set<String>>{};
+    (Object, StackTrace)? defect;
     for (final entry in snapshot.entries) {
       if (!isCurrent) return;
       try {
@@ -129,11 +135,28 @@ class BadgeClaimantRules {
             if (canBlock(peer, viewer: owner) && !entry.value.contains(peer))
               peer,
         };
-      } on Exception {
+      } catch (error, stackTrace) {
         // Retry this badge on the next sync. Other rules still run.
-        continue;
+        Log.warning(
+          'Could not check badge ${entry.key.value} for new claimants',
+          name: _logName,
+          category: LogCategory.system,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        if (error is! Exception) defect ??= (error, stackTrace);
       }
     }
+    await _blockMatches(matches, snapshot);
+    if (defect case (final error, final stackTrace)?) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<void> _blockMatches(
+    Map<BadgeCoordinate, Set<String>> matches,
+    Map<BadgeCoordinate, Set<String>> snapshot,
+  ) async {
     await _writes;
     if (!isCurrent) return;
     matches.removeWhere(
@@ -142,7 +165,7 @@ class BadgeClaimantRules {
     );
     if (matches.isEmpty) return;
     final hidden = _blocks.dmHiddenPubkeysForAccount(owner);
-    if (hidden == null) return;
+    if (hidden == null) return _logSkipped();
     final fresh = <String>{for (final peers in matches.values) ...peers}
       ..removeAll(hidden);
     // A false result can mean the local block is active and awaiting sync.
@@ -161,6 +184,19 @@ class BadgeClaimantRules {
       }
     });
   }
+
+  static void _logUnreadable() => Log.warning(
+    'Ignored a saved badge block rule that cannot be read',
+    name: _logName,
+    category: LogCategory.system,
+  );
+
+  void _logSkipped() => Log.info(
+    'Skipped the check for new badge claimants: '
+    "this account's block list is not available yet",
+    name: _logName,
+    category: LogCategory.system,
+  );
 
   /// Account erasure drains local writes without waiting on the network.
   Future<void> close() {

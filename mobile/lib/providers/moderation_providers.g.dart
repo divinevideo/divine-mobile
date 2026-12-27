@@ -635,7 +635,7 @@ final class BlocklistSyncBridgeProvider
 }
 
 String _$blocklistSyncBridgeHash() =>
-    r'fec43c12d7f90c4f45f25792636b71d4a5bef91f';
+    r'eb53e44b6294c23b085d2db70e9d02122632c6ea';
 
 /// Republishes the contact list when a block contradicts the published
 /// follow list.

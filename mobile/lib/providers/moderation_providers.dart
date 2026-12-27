@@ -462,7 +462,7 @@ void blocklistSyncBridge(Ref ref) {
     if (readiness.isReadyForActiveClient &&
         authService.currentIdentity?.pubkey == readiness.pubkey) {
       runProviderDetached(
-        blocklistRepository.refreshOwnMuteList().then((settled) async {
+        blocklistRepository.refreshOwnMuteList().then((settled) {
           if (!settled || !ref.mounted) return;
           final current = ref.read(nostrSessionProvider);
           if (!current.isReadyForActiveClient ||
@@ -470,7 +470,13 @@ void blocklistSyncBridge(Ref ref) {
               !identical(current.client, readiness.client)) {
             return;
           }
-          await ref.read(badgeClaimantRulesProvider)?.refresh();
+          final rules = ref.read(badgeClaimantRulesProvider);
+          if (rules == null) return;
+          runProviderDetached(
+            rules.refresh(),
+            'check badges for new claimants',
+            logName: 'BadgeClaimantRules',
+          );
         }),
         'refresh own mute list',
         logName: 'BlocklistSyncBridge',

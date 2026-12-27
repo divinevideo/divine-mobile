@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _Blocks extends Mock implements ContentBlocklistRepository {}
 
@@ -191,5 +192,71 @@ void main() {
         ]);
       },
     );
+
+    test(
+      'checks the other badges before passing on a programming error',
+      () async {
+        final store = rules(
+          load: (badge) async => badge == first ? throw TypeError() : {next},
+        );
+        await store.enable(first, alreadyHandled: {});
+        await store.enable(second, alreadyHandled: {});
+        await expectLater(store.refresh(), throwsA(isA<TypeError>()));
+        expect(batches, [
+          {next},
+        ]);
+      },
+    );
+
+    group('logging', () {
+      Iterable<String> logged() => LogCaptureService()
+          .getRecentLogs()
+          .where((entry) => entry.name == 'BadgeClaimantRules')
+          .map((entry) => entry.message);
+
+      setUp(LogCaptureService().clearAllLogs);
+      tearDown(LogCaptureService().clearAllLogs);
+
+      test('names the badge whose claimants could not be loaded', () async {
+        final store = rules(load: (_) async => throw Exception('offline'));
+        await store.enable(first, alreadyHandled: {});
+        await store.refresh();
+        expect(logged(), [contains(first.value)]);
+      });
+
+      test('says when a pending block holds back the check', () async {
+        when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(null);
+        await rules().refresh();
+        expect(logged(), isEmpty, reason: 'no rule is on');
+
+        final store = rules();
+        await store.enable(first, alreadyHandled: {});
+        await store.refresh();
+        expect(logged(), [contains('Skipped')]);
+      });
+
+      test('says when a block starts while claimants are loading', () async {
+        final store = rules(
+          load: (_) async {
+            when(
+              () => blocks.dmHiddenPubkeysForAccount(owner),
+            ).thenReturn(null);
+            return {next};
+          },
+        );
+        await store.enable(first, alreadyHandled: {});
+        await store.refresh();
+        expect(batches, isEmpty);
+        expect(logged(), [contains('Skipped')]);
+      });
+
+      for (final data in ['{', '{"invalid":[]}', '{"${first.value}":[0]}']) {
+        test('says when saved rules cannot be read: $data', () async {
+          await prefs.setString(BadgeClaimantRules.storageKey(owner), data);
+          expect(rules().enabled, isEmpty);
+          expect(logged(), hasLength(1));
+        });
+      }
+    });
   });
 }
