@@ -637,8 +637,10 @@ class FollowRepository {
   Future<void>? _initializing;
   ({String owner, Future<void> load})? _localFollowingLoad;
 
-  // In-memory cache — my followers (populated after first fetch)
+  /// Emits an account whenever its known follower count or list was updated.
   final _followerSummaryChanges = StreamController<String>.broadcast();
+
+  // In-memory cache — my followers (populated after first fetch)
   List<String> _cachedMyFollowersPubkeys = [];
   List<String>? _myFollowersLookupSource;
   Set<String> _myFollowersLookupCache = const {};

@@ -1,5 +1,5 @@
 // ABOUTME: BLoC for displaying current user's followers list
-// ABOUTME: Fetches Kind 3 events that mention current user in 'p' tags
+// ABOUTME: Loads the whole list for Followers, only the count for the profile
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
@@ -17,14 +17,14 @@ import 'package:user_ranking/user_ranking.dart';
 part 'my_followers_event.dart';
 part 'my_followers_state.dart';
 
-/// BLoC for displaying the current user's followers list.
+/// BLoC for displaying the current user's followers list or just its count.
 ///
-/// Fetches Kind 3 (contact list) events that mention the current user
-/// in their 'p' tags - these are users who follow the current user.
+/// The Followers screen uses [FollowRepository.watchMyFollowersCached] for
+/// stale-while-revalidate: cached pubkeys are served immediately while fresh
+/// data loads from the network. The profile header needs only the count and
+/// uses [FollowRepository.watchMyFollowerSummary], which leaves the list alone.
 ///
 /// Filters out blocked users before emitting state.
-/// Uses [FollowRepository.watchMyFollowersCached] for stale-while-revalidate:
-/// cached pubkeys are served immediately while fresh data loads from relays.
 class MyFollowersBloc extends Bloc<MyFollowersEvent, MyFollowersState>
     with CloseGuardedEmit<MyFollowersState> {
   MyFollowersBloc({
