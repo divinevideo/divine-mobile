@@ -240,6 +240,7 @@ class _StylesButton extends StatelessWidget {
     final style = await showEffectStylesSheet(
       context,
       currentStyle: cubit.state.appliedStyle,
+      dateStamp: cubit.state.dateStamp,
     );
     // The editor can be closed, or torn down, while the sheet is open; a style
     // picked then would land on nothing.

@@ -2279,6 +2279,7 @@ class EffectStylePreview extends StatelessWidget {
   const EffectStylePreview({
     required this.path,
     required this.style,
+    this.dateStamp,
     super.key,
   });
 
@@ -2287,6 +2288,9 @@ class EffectStylePreview extends StatelessWidget {
 
   /// The effects to show on it.
   final EffectStyle style;
+
+  /// When the video was recorded, which a date stamp shows.
+  final DateStampDefaults? dateStamp;
 
   /// A playhead that never moves, so the preview is a still.
   static final ValueListenable<Duration> _still = ValueNotifier(Duration.zero);
@@ -2300,7 +2304,7 @@ class EffectStylePreview extends StatelessWidget {
         if (!effect.type.isIntroOutro) ?effect.custom,
     ])) {
       final type = EditorEffectType.custom(effect.id);
-      final tile = shaderTileOf(type);
+      final tile = shaderTileOf(type, dateStamp: dateStamp);
       if (tile == null) continue;
       picture = _ShaderFiltered(
         tile: tile,

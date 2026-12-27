@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/saved_effect_styles/saved_effect_styles_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
 import 'package:openvine/models/video_editor/saved_effect_style.dart';
@@ -24,10 +25,12 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/saved_sty
 /// without choosing one.
 ///
 /// [currentStyle] is the video's own effects, which "Save this video's
-/// effects" stores; with none, there is nothing to save.
+/// effects" stores; with none, there is nothing to save. [dateStamp] is when
+/// the video was recorded, for the ready-made styles that show a date.
 Future<EffectStyle?> showEffectStylesSheet(
   BuildContext context, {
   required EffectStyle currentStyle,
+  DateStampDefaults? dateStamp,
 }) {
   return VineBottomSheet.show<EffectStyle>(
     context: context,
@@ -37,6 +40,7 @@ Future<EffectStyle?> showEffectStylesSheet(
     ),
     buildScrollBody: (scrollController) => SavedEffectStylesSheetPage(
       currentStyle: currentStyle,
+      dateStamp: dateStamp,
       scrollController: scrollController,
     ),
   );
@@ -70,12 +74,16 @@ class SavedEffectStylesSheetPage extends ConsumerWidget {
   /// Creates the page.
   const SavedEffectStylesSheetPage({
     required this.currentStyle,
+    this.dateStamp,
     this.scrollController,
     super.key,
   });
 
   /// The video's own effects, offered for saving.
   final EffectStyle currentStyle;
+
+  /// When the video was recorded.
+  final DateStampDefaults? dateStamp;
 
   /// Sheet-provided controller so drag-to-resize keeps working.
   final ScrollController? scrollController;
@@ -98,6 +106,7 @@ class SavedEffectStylesSheetPage extends ConsumerWidget {
       child: SavedEffectStylesSheetView(
         currentStyle: currentStyle,
         thumbnailPath: thumbnailPath,
+        dateStamp: dateStamp,
         scrollController: scrollController,
       ),
     );
@@ -112,6 +121,7 @@ class SavedEffectStylesSheetView extends StatelessWidget {
   const SavedEffectStylesSheetView({
     required this.currentStyle,
     this.thumbnailPath,
+    this.dateStamp,
     this.scrollController,
     super.key,
   });
@@ -121,6 +131,9 @@ class SavedEffectStylesSheetView extends StatelessWidget {
 
   /// The picture of the video the ready-made styles are shown on.
   final String? thumbnailPath;
+
+  /// When the video was recorded, which their date stamps show.
+  final DateStampDefaults? dateStamp;
 
   /// Sheet-provided controller so drag-to-resize keeps working.
   final ScrollController? scrollController;
@@ -182,6 +195,7 @@ class SavedEffectStylesSheetView extends StatelessWidget {
           ),
           footer: _ReadyMadeStyles(
             thumbnailPath: thumbnailPath,
+            dateStamp: dateStamp,
             onApply: (style) => Navigator.of(context).pop(style),
           ),
           itemCount: styles.length,
@@ -293,9 +307,14 @@ class _SheetHeader extends StatelessWidget {
 
 /// The ready-made styles under their heading.
 class _ReadyMadeStyles extends StatelessWidget {
-  const _ReadyMadeStyles({required this.thumbnailPath, required this.onApply});
+  const _ReadyMadeStyles({
+    required this.thumbnailPath,
+    required this.dateStamp,
+    required this.onApply,
+  });
 
   final String? thumbnailPath;
+  final DateStampDefaults? dateStamp;
   final ValueChanged<EffectStyle> onApply;
 
   @override
@@ -314,7 +333,11 @@ class _ReadyMadeStyles extends StatelessWidget {
             ),
           ),
         ),
-        _ReadyMadeStyleGrid(thumbnailPath: thumbnailPath, onApply: onApply),
+        _ReadyMadeStyleGrid(
+          thumbnailPath: thumbnailPath,
+          dateStamp: dateStamp,
+          onApply: onApply,
+        ),
       ],
     ),
   );
@@ -325,10 +348,12 @@ class _ReadyMadeStyles extends StatelessWidget {
 class _ReadyMadeStyleGrid extends StatelessWidget {
   const _ReadyMadeStyleGrid({
     required this.thumbnailPath,
+    required this.dateStamp,
     required this.onApply,
   });
 
   final String? thumbnailPath;
+  final DateStampDefaults? dateStamp;
   final ValueChanged<EffectStyle> onApply;
 
   static const double _spacing = 8;
@@ -375,6 +400,7 @@ class _ReadyMadeStyleGrid extends StatelessWidget {
                 child: _ReadyMadeStyleTile(
                   style: style,
                   thumbnailPath: thumbnailPath,
+                  dateStamp: dateStamp,
                   onTap: () => onApply(style.style),
                 ),
               ),
@@ -390,11 +416,13 @@ class _ReadyMadeStyleTile extends StatelessWidget {
   const _ReadyMadeStyleTile({
     required this.style,
     required this.thumbnailPath,
+    required this.dateStamp,
     required this.onTap,
   });
 
   final ReadyMadeEffectStyle style;
   final String? thumbnailPath;
+  final DateStampDefaults? dateStamp;
   final VoidCallback onTap;
 
   /// How the name is set.
@@ -431,16 +459,18 @@ class _ReadyMadeStyleTile extends StatelessWidget {
                     color: colors.surfaceContainer,
                     child: path == null || path.isEmpty
                         ? const SizedBox.expand()
-                        : EffectStylePreview(path: path, style: style.style),
+                        : EffectStylePreview(
+                            path: path,
+                            style: style.style,
+                            dateStamp: dateStamp,
+                          ),
                   ),
                 ),
               ),
             ),
             Text(
               name,
-              maxLines: 2,
               textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
               style: nameStyle(context),
             ),
           ],

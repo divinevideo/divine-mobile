@@ -17,7 +17,8 @@ enum ReadyMadeEffectStyle {
   /// date in the corners.
   homeVideo,
 
-  /// A scratched black-and-white film that opens and closes in a circle.
+  /// A grainy, flickering old film in warm grey that opens and closes in a
+  /// circle.
   silentMovie,
 
   /// Faded colours, a glow and discs of light: a dream or a memory.
