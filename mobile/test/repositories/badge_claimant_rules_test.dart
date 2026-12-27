@@ -368,9 +368,43 @@ void main() {
         expect(logged(), [contains('Skipped')]);
       });
 
-      for (final data in ['{', '{"invalid":[]}', '{"${first.value}":[0]}']) {
+      test('blames nothing when the account changed before a check', () async {
+        final store = rules();
+        await store.enable(first, alreadyHandled: {});
+        current = false;
+        await store.refresh();
+        expect(logged(), isEmpty);
+      });
+
+      test('keeps the save error when the reload after it fails', () async {
+        final storage = _MockPreferences();
+        when(() => storage.get(any())).thenReturn(null);
+        when(
+          () => storage.setString(any(), any()),
+        ).thenAnswer((_) async => false);
+        when(
+          storage.reload,
+        ).thenAnswer((_) async => throw Exception('no storage'));
+        prefs = storage;
+        await expectLater(
+          rules().enable(first, alreadyHandled: {}),
+          throwsStateError,
+        );
+        expect(logged(), [contains('reload')]);
+      });
+
+      for (final data in <Object>[
+        '{',
+        '[]',
+        '{"invalid":[]}',
+        '{"${first.value}":[0]}',
+        7,
+      ]) {
         test('says when saved rules cannot be read: $data', () async {
-          await prefs.setString(BadgeClaimantRules.storageKey(owner), data);
+          SharedPreferences.setMockInitialValues({
+            BadgeClaimantRules.storageKey(owner): data,
+          });
+          prefs = await SharedPreferences.getInstance();
           expect(rules().enabled, isEmpty);
           expect(logged(), hasLength(1));
         });

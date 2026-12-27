@@ -33,10 +33,14 @@ class BadgeClaimantRules {
        _load = loadClaimants,
        _isCurrent = isCurrent {
     final raw = _prefs.get(storageKey(owner));
-    if (raw is! String) return;
+    if (raw == null) return;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return;
+      // An unreadable record cannot authorize automatic blocks.
+      final decoded = raw is String ? jsonDecode(raw) : null;
+      if (decoded is! Map<String, dynamic>) {
+        _logUnreadable();
+        return;
+      }
       for (final entry in decoded.entries) {
         final badge = BadgeCoordinate.parse(entry.key);
         final peers = entry.value;
@@ -49,7 +53,6 @@ class BadgeClaimantRules {
         _handled[badge] = peers.cast<String>().toSet();
       }
     } on FormatException {
-      // An unreadable record cannot authorize automatic blocks.
       _logUnreadable();
     }
   }
@@ -76,11 +79,6 @@ class BadgeClaimantRules {
 
   Set<BadgeCoordinate> get enabled => Set.unmodifiable(_handled.keys);
   bool get isCurrent => !_closed && owner.isNotEmpty && _isCurrent();
-  // The blocklist exposes its owner-scoped hides only after adopting this
-  // account and draining any durable DM revocations. This works even before
-  // the account has ever published its first kind 10000.
-  bool get _ready =>
-      isCurrent && _blocks.dmHiddenPubkeysForAccount(owner) != null;
 
   Future<void> enable(
     BadgeCoordinate badge, {
@@ -115,7 +113,7 @@ class BadgeClaimantRules {
         _handled
           ..clear()
           ..addAll(previous);
-        await _prefs.reload();
+        await _dropUnsaved();
         rethrow;
       }
     });
@@ -124,13 +122,32 @@ class BadgeClaimantRules {
     return write;
   }
 
+  /// SharedPreferences caches a value before saving it. Failing to drop that
+  /// value must not replace the save error the caller is about to get.
+  Future<void> _dropUnsaved() async {
+    try {
+      await _prefs.reload();
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Could not reload the badge block rules after a failed save',
+        name: _logName,
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<void> refresh() =>
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<void> _refresh() async {
     await _writes;
-    if (_handled.isEmpty) return;
-    if (!_ready) return _logSkipped();
+    if (_handled.isEmpty || !isCurrent) return;
+    // The blocklist exposes its owner-scoped hides only after adopting this
+    // account and draining any durable DM revocations. This works even before
+    // the account has ever published its first kind 10000.
+    if (_blocks.dmHiddenPubkeysForAccount(owner) == null) return _logSkipped();
     final snapshot = Map.of(_handled);
     final matches = <BadgeCoordinate, Set<String>>{};
     (Object, StackTrace)? defect;
