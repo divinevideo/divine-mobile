@@ -108,8 +108,15 @@ class _MemoryPushStore implements NotificationPreferencesStore {
     if (dirty[pubkey] == preferences) dirty.remove(pubkey);
   }
 
+  int? publishedSchemaVersion = 1;
+  Completer<void>? pendingSchemaVersion;
+
   @override
-  Future<int?> loadPublishedSchemaVersion(String pubkey) async => 1;
+  Future<int?> loadPublishedSchemaVersion(String pubkey) async {
+    await pendingSchemaVersion?.future;
+    return publishedSchemaVersion;
+  }
+
   @override
   Future<void> savePublishedSchemaVersion(String pubkey, int version) async {}
 }
@@ -126,6 +133,7 @@ class _UnreadDevice {
       isProtectedMinor: () => isProtectedMinor,
       publishPreferences: (_, preferences) async {
         ++attempts;
+        await pendingSend?.future;
         if (accepts) sent.add(preferences);
         return accepts;
       },
@@ -143,6 +151,7 @@ class _UnreadDevice {
   late final NotificationPreferencesService service;
   FakeAccountState? account;
   bool accepts = true;
+  Completer<void>? pendingSend;
   bool isProtectedMinor = false;
 
   /// What the account published before it synced its choices. `null` while the
@@ -1530,19 +1539,447 @@ void main() {
       });
     });
 
-    test('the summarized delivery of a protected minor waits as well', () {
-      run((clock, device) {
-        device.isProtectedMinor = true;
-        unawaited(device.service.protectedMinorStatusChanged());
-        clock.elapse(const Duration(minutes: 1));
-        expect(device.sent, isEmpty);
+    group('and belongs to a protected minor', () {
+      final summarized = const NotificationPreferences().copyWith(
+        summarizedDeliveryEnabled: true,
+      );
+      final likesOffSummarized = likesOff.copyWith(
+        summarizedDeliveryEnabled: true,
+      );
 
-        device.account!.answer(storedLikesOff);
+      void changeStatus(
+        FakeAsync clock,
+        _UnreadDevice device, {
+        required bool isProtectedMinor,
+      }) {
+        device.isProtectedMinor = isProtectedMinor;
+        unawaited(device.service.protectedMinorStatusChanged());
         clock.flushMicrotasks();
-        expect(
-          device.sent,
-          equals([likesOff.copyWith(summarizedDeliveryEnabled: true)]),
-        );
+      }
+
+      test('summarized delivery goes out after five seconds without the other '
+          'choices', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(milliseconds: 4999));
+          expect(device.sent, isEmpty);
+          clock.elapse(const Duration(milliseconds: 1));
+          expect(device.sent, equals([summarized]));
+
+          device.account!.answer(storedLikesOff);
+          clock.flushMicrotasks();
+          expect(device.sent, equals([summarized, likesOffSummarized]));
+        });
+      });
+
+      test('a read within five seconds sends it once, with the other '
+          'choices', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(milliseconds: 4999));
+          device.account!.answer(storedLikesOff);
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, equals([likesOffSummarized]));
+        });
+      });
+
+      test('a status known at launch waits no longer', () {
+        run((clock, device) {
+          device.isProtectedMinor = true;
+          unawaited(device.service.markDirtyIfSchemaOutdated(_account));
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([summarized]));
+        });
+      });
+
+      test('older choices that cannot be decrypted do not hold it back', () {
+        run((clock, device) {
+          device
+            ..isDecryptable = false
+            ..account!.answer();
+          clock.flushMicrotasks();
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([summarized]));
+          expect(device.fetches, equals(1));
+        });
+      });
+
+      test('a setting changed meanwhile lets such a signer try again', () {
+        run((clock, device) {
+          device
+            ..published = likesOff
+            ..isDecryptable = false
+            ..account!.answer();
+          clock.flushMicrotasks();
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(seconds: 1));
+          expect(device.fetches, equals(1));
+
+          device
+            ..isDecryptable = true
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+          expect(
+            device.sent,
+            equals([likesOffSummarized.copyWith(repostsEnabled: false)]),
+          );
+        });
+      });
+
+      test('a rebuilt session sends it although no choice changed', () {
+        run((clock, device) {
+          device.account!.answer(storedLikesOff);
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+
+          device.signIn(_account, storedLikesOff);
+          clock.flushMicrotasks();
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([likesOff, likesOffSummarized]));
+        });
+      });
+
+      test('nothing goes out while the last send was summarized already', () {
+        run((clock, device) {
+          device
+            ..queue.publishedSchemaVersion = -1
+            ..isProtectedMinor = true;
+          unawaited(device.service.markDirtyIfSchemaOutdated(_account));
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, isEmpty);
+        });
+      });
+
+      test('a removed status waits for the read', () {
+        run((clock, device) {
+          device.queue.publishedSchemaVersion =
+              -NotificationPreferencesService.publishedKindsSchemaVersion;
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, isEmpty);
+
+          device.account!.answer(storedLikesOff);
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+        });
+      });
+
+      test('a status removed within five seconds sends nothing', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(seconds: 2));
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, isEmpty);
+        });
+      });
+
+      test('a status removed after five seconds waits for the read', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([summarized]));
+
+          device.queue.publishedSchemaVersion =
+              -NotificationPreferencesService.publishedKindsSchemaVersion;
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, equals([summarized]));
+
+          device.account!.answer(storedLikesOff);
+          clock.flushMicrotasks();
+          expect(device.sent, equals([summarized, likesOff]));
+        });
+      });
+
+      test('a status removed after a failed send waits for the read', () {
+        run((clock, device) {
+          device.accepts = false;
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.attempts, equals(1));
+
+          device.accepts = true;
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, isEmpty);
+        });
+      });
+
+      test('a send that is queued when the status is removed waits for the '
+          'read', () {
+        run((clock, device) {
+          final failing = device.pendingSend = Completer<void>();
+          device.accepts = false;
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.attempts, equals(1));
+          drain(clock, device);
+          device.isProtectedMinor = false;
+          failing.complete();
+          clock.flushMicrotasks();
+          expect(device.attempts, equals(1));
+
+          device
+            ..accepts = true
+            ..account!.answer();
+          clock.flushMicrotasks();
+          expect(device.sent, equals([const NotificationPreferences()]));
+        });
+      });
+
+      test('a status that comes back waits five seconds again', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(seconds: 2));
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(const Duration(seconds: 8));
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(milliseconds: 4999));
+          expect(device.sent, isEmpty);
+          clock.elapse(const Duration(milliseconds: 1));
+          expect(device.sent, equals([summarized]));
+        });
+      });
+
+      test('a setting changed afterwards goes out although the status was '
+          'removed while it was queued', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          final slow = device.pendingSend = Completer<void>();
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+          expect(device.attempts, equals(1));
+
+          device.isProtectedMinor = false;
+          slow.complete();
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([summarized, repostsOff]));
+        });
+      });
+
+      test('a setting changed afterwards goes out although its send failed '
+          'before the status was removed', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          device
+            ..accepts = false
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+          expect(device.attempts, equals(2));
+
+          device.accepts = true;
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([summarized, repostsOff]));
+        });
+      });
+
+      test('a setting changed before the account is bound goes out as '
+          'well', () {
+        fakeAsync((clock) {
+          final device = _UnreadDevice(preferences)
+            ..account = FakeAccountState(_account);
+          changeStatus(clock, device, isProtectedMinor: true);
+          final slow = device.pendingSend = Completer<void>();
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.attempts, equals(1));
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+
+          device.isProtectedMinor = false;
+          slow.complete();
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([summarized, repostsOff]));
+          device.service.dispose();
+          device.port.dispose();
+        });
+      });
+
+      test('a setting changed once the status is removed waits for the '
+          'read', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          changeStatus(clock, device, isProtectedMinor: false);
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(milliseconds: 4999));
+          expect(device.sent, equals([summarized]));
+          clock.elapse(const Duration(milliseconds: 1));
+          expect(device.sent, equals([summarized, repostsOff]));
+        });
+      });
+
+      test('a status that arrives after launch waits five seconds from '
+          'then', () {
+        run((clock, device) {
+          unawaited(device.service.markDirtyIfSchemaOutdated(_account));
+          clock.elapse(const Duration(seconds: 3));
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(milliseconds: 4999));
+          expect(device.sent, isEmpty);
+          clock.elapse(const Duration(milliseconds: 1));
+          expect(device.sent, equals([summarized]));
+        });
+      });
+
+      test('a setting changed on another account does not send for the one '
+          'that waited', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(seconds: 1));
+          device
+            ..isProtectedMinor = false
+            ..signIn(_incoming);
+          clock.flushMicrotasks();
+          device
+            ..account!.answer(storedLikesOff)
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+          expect(device.sent, hasLength(1));
+
+          device.signIn(_account);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, hasLength(1));
+        });
+      });
+
+      test('a queued send that was held back goes out after a read that finds '
+          'nothing new', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          final slow = device.pendingSend = Completer<void>();
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          unawaited(device.service.syncDirtyPreferencesForPubkey(_account));
+          clock.flushMicrotasks();
+          device.isProtectedMinor = false;
+          slow.complete();
+          clock.flushMicrotasks();
+          expect(device.sent, equals([summarized]));
+
+          device.account!.answer();
+          clock.flushMicrotasks();
+          expect(
+            device.sent,
+            equals([summarized, const NotificationPreferences()]),
+          );
+        });
+      });
+
+      test('a second change after the read keeps the wait of the first one '
+          'for a rebuilt session', () {
+        run((clock, device) {
+          device
+            ..accepts = false
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(seconds: 1));
+          device.account!.answer();
+          clock.flushMicrotasks();
+          device.turnOff(NotificationPreference.commentsEnabled);
+          clock.flushMicrotasks();
+          expect(device.sent, isEmpty);
+
+          device
+            ..accepts = true
+            ..signIn(_account, {
+              'notifications/repostsEnabled': false,
+              'notifications/commentsEnabled': false,
+            });
+          unawaited(device.service.syncDirtyPreferencesForPubkey(_account));
+          clock.elapse(const Duration(milliseconds: 3999));
+          expect(device.sent, isEmpty);
+          clock.elapse(const Duration(milliseconds: 1));
+          expect(
+            device.sent,
+            equals([repostsOff.copyWith(commentsEnabled: false)]),
+          );
+        });
+      });
+
+      test('repeated checks do not make it wait longer', () {
+        run((clock, device) {
+          device.isProtectedMinor = true;
+          for (var second = 0; second < 5; second++) {
+            unawaited(device.service.markDirtyIfSchemaOutdated(_account));
+            clock.elapse(const Duration(seconds: 1));
+          }
+          expect(device.sent, equals([summarized]));
+        });
+      });
+
+      test('a rebuilt session sends it when the read answers during the '
+          'check', () {
+        run((clock, device) {
+          device.account!.answer(storedLikesOff);
+          clock.flushMicrotasks();
+          device.signIn(_account, storedLikesOff);
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+
+          final check = device.queue.pendingSchemaVersion = Completer<void>();
+          changeStatus(clock, device, isProtectedMinor: true);
+          device.account!.answer(storedLikesOff);
+          clock.flushMicrotasks();
+          check.complete();
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff, likesOffSummarized]));
+        });
+      });
+
+      test('a waiting change goes out although the status came and went', () {
+        run((clock, device) {
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(seconds: 1));
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(seconds: 1));
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(const Duration(seconds: 3));
+          expect(device.sent, equals([repostsOff]));
+        });
+      });
+
+      test('a setting changed meanwhile goes out although the status was '
+          'removed', () {
+        run((clock, device) {
+          changeStatus(clock, device, isProtectedMinor: true);
+          clock.elapse(const Duration(seconds: 2));
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(seconds: 1));
+          changeStatus(clock, device, isProtectedMinor: false);
+          clock.elapse(NotificationPreferencesService.accountReadGrace);
+          expect(device.sent, equals([repostsOff]));
+        });
+      });
+
+      test('nothing waits once the device has signed out', () {
+        run((clock, device) {
+          device.isProtectedMinor = true;
+          unawaited(device.service.markDirtyIfSchemaOutdated(_account));
+          device.service.dispose();
+          clock.flushMicrotasks();
+          expect(clock.pendingTimers, isEmpty);
+        });
+      });
+
+      test('a late check for the previous account leaves the change of the '
+          'next one alone', () {
+        run((clock, device) {
+          device
+            ..signIn(_incoming)
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(seconds: 2));
+          device.isProtectedMinor = true;
+          unawaited(device.service.markDirtyIfSchemaOutdated(_account));
+          clock.elapse(const Duration(seconds: 3));
+          expect(
+            device.sent,
+            equals([repostsOff.copyWith(summarizedDeliveryEnabled: true)]),
+          );
+        });
       });
     });
 

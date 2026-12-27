@@ -78,8 +78,8 @@ class _PreferenceDeliveryIntent {
 }
 
 class NotificationPreferencesService {
-  /// How long a changed setting waits for the account's other choices to be
-  /// read. The push service replaces them all with whatever goes out.
+  /// How long a changed setting, or a protected minor's summarized delivery,
+  /// waits for the account's choices. The push service replaces them all.
   static const Duration accountReadGrace = Duration(seconds: 5);
 
   /// The longest pause before a relay that did not answer is asked again for
@@ -801,6 +801,10 @@ class NotificationPreferencesService {
   ({String owner, AccountPreferenceWriteLease lease})? _released;
   ({String owner, Timer timer})? _heldChange;
 
+  /// Whether the user made that change. Otherwise it is a protected minor's
+  /// summarized delivery, which only goes out while the account has the status.
+  bool _isChoice = false;
+
   /// The account whose choices did not go out, and how often its relay had
   /// answered by then.
   ({String owner, int reads})? _unsent;
@@ -824,7 +828,8 @@ class NotificationPreferencesService {
     final released = _released;
     return (released != null &&
             released.owner == owner &&
-            released.lease.isCurrent) ||
+            released.lease.isCurrent &&
+            (_isChoice || _isProtectedMinor())) ||
         (account.hasReadAccount &&
             (_fetchPublishedPreferences == null ||
                 !account.needsPublishedNotificationImport));
@@ -898,22 +903,31 @@ class NotificationPreferencesService {
     };
   }
 
-  /// Sends a changed setting once the account's read had [accountReadGrace] to
-  /// bring the other choices. A signer that could not decrypt older ones gets
-  /// one more try, because the change would reset them.
-  void _holdChange(String owner) {
-    if (_heldChange?.owner == owner) return;
+  /// Sends a change once the account's read had [accountReadGrace] to bring the
+  /// other choices. With [isChoice], a signer that could not decrypt older ones
+  /// gets one more try, because the change would reset them.
+  void _holdChange(String owner, {required bool isChoice}) {
+    final isWaiting = _heldChange?.owner == owner;
+    if (isWaiting && _isChoice) return;
+    _isChoice = isChoice;
+    if (isChoice) {
+      _undecryptable = null;
+      unawaited(_importPublishedChoices());
+    }
+    if (isWaiting) return;
+    _released = null;
     _heldChange?.timer.cancel();
     _heldChange = (
       owner: owner,
       timer: Timer(accountReadGrace, () {
         _heldChange = null;
+        if (!_isChoice && !_isProtectedMinor()) return;
         final account = _accountPreferences;
         final isGone =
             account != null && account.isBound && account.boundPubkey != owner;
         if (_maySend || isGone || owner != _currentPubkey()) return;
         Log.info(
-          'Sending a changed push setting before the account was read',
+          'Sending push preferences before the account was read',
           name: 'NotificationPreferencesService',
           category: LogCategory.system,
         );
@@ -921,8 +935,6 @@ class NotificationPreferencesService {
         _accountChanged();
       }),
     );
-    _undecryptable = null;
-    unawaited(_importPublishedChoices());
   }
 
   Future<void> _markDirty(
@@ -1149,7 +1161,11 @@ class NotificationPreferencesService {
         final effective = await loadPreferences();
         write.ensureCurrent();
         if (_disposed || owner != _currentPubkey()) return;
-        if (!maySend && owner != null) return _holdChange(owner);
+        if (!maySend && owner != null) {
+          return _holdChange(owner, isChoice: true);
+        }
+        // A wait that still runs belongs to an earlier change.
+        _isChoice |= _heldChange == null;
         _lastAccountPreferences = effective;
         _lastAccountPubkey = owner;
         if (owner != null) {
@@ -1187,7 +1203,8 @@ class NotificationPreferencesService {
     );
     write?.ensureCurrent();
     if (_disposed || owner == null || owner != _currentPubkey()) return;
-    if (!_maySend) return _holdChange(owner);
+    if (!_maySend) return _holdChange(owner, isChoice: true);
+    _isChoice = true;
     await _markDirty(owner, prefs);
     write?.ensureCurrent();
     if (_disposed || owner != _currentPubkey()) return;
@@ -1273,13 +1290,22 @@ class NotificationPreferencesService {
   /// readiness gating and retry handling.
   ///
   /// Returns false while the account's choices are unknown: the refresh that
-  /// brings them publishes anyway.
+  /// brings them publishes anyway. A protected minor's summarized delivery
+  /// waits for them no longer than a changed setting does.
   Future<bool> markDirtyIfSchemaOutdated(String pubkey) async {
-    if (_disposed || !_maySend) return false;
+    final isProtectedMinor = _isProtectedMinor();
+    if (_disposed || (!_maySend && !isProtectedMinor)) return false;
     final write = _accountPreferences?.captureWrite();
-    final expected = _schemaVersionFor(isProtectedMinor: _isProtectedMinor());
+    final expected = _schemaVersionFor(isProtectedMinor: isProtectedMinor);
     final published = await _store.loadPublishedSchemaVersion(pubkey);
     if (published == expected) return false;
+    if (!_maySend) {
+      final isSummarized = published != null && published < 0;
+      if (!_disposed && !isSummarized && pubkey == _currentPubkey()) {
+        _holdChange(pubkey, isChoice: false);
+      }
+      return false;
+    }
 
     // A pending edit is already queued to publish and will record the marker
     // on success. Overwriting it here would discard the user's change in
@@ -1399,6 +1425,7 @@ class NotificationPreferencesService {
         intent.persisted = await _store.markDirty(pubkey, latest);
         if (!isCurrent()) return NotificationPreferencesSyncOutcome.stillDirty;
       }
+      if (!_maySend) return _publishAndClearDirtyPreferences(pubkey);
       return _publishSnapshot(pubkey, latest, isCurrent, intent);
     });
   }
