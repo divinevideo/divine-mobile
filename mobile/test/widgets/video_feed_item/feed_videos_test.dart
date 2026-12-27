@@ -3532,6 +3532,49 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
+    testWidgets('records depth for a swipe that interrupts an Auto move', (
+      tester,
+    ) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      await _pumpFeedVideos(
+        tester,
+        videos: [
+          for (final digit in ['a', 'b', 'c']) _makeVideo(id: digit * 64),
+        ],
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.state<InfiniteVideoFeedState>(
+        find.byType(InfiniteVideoFeed),
+      );
+
+      feed.widget.onVideoLoopCompleted!(0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 64));
+      expect(feed.pagePositionListenable.value, inExclusiveRange(0, 0.5));
+
+      final pageView = find.byType(PageView).first;
+      await tester.timedDrag(
+        pageView,
+        Offset(0, -tester.getSize(pageView).height * 0.8),
+        const Duration(milliseconds: 200),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(feed.currentIndex, equals(1));
+      expect(analytics.events.single.parameters['depth'], equals(2));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     for (final status in [
       PlaybackStatus.forbidden,
       PlaybackStatus.ageRestricted,
