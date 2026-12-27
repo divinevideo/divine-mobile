@@ -1,13 +1,15 @@
 import 'dart:async';
 
-/// Serializes followed-list writes and account cleanup for each viewer.
+/// Serializes people-list writes and account cleanup across repositories.
 ///
 /// Repositories and the account-clear port share one coordinator so cleanup
 /// cannot finish while an earlier refresh can still write a followed copy.
-/// Relay reads happen outside the queue; their apply step rechecks follows
-/// inside it. Different viewers do not block each other.
+/// Followed-list refreshes read outside the queue and recheck follows when
+/// applying. Owned-list operations include the relay read in their own queue
+/// so removal also waits for pending syncs and publication acknowledgements.
 class FollowedPeopleListsWriteCoordinator {
-  final Map<String, Future<void>> _tails = {};
+  final _followed = _AccountQueue();
+  final _owned = _AccountQueue();
   final Map<String, _FollowedListsRefresh> _refreshes = {};
 
   /// Shares a relay refresh while at least one caller remains active.
@@ -77,18 +79,30 @@ class FollowedPeopleListsWriteCoordinator {
   Future<T> run<T>({
     required String viewerPubkey,
     required Future<T> Function() operation,
-  }) async {
-    final previous = _tails[viewerPubkey] ?? Future<void>.value();
+  }) => _followed.run(viewerPubkey, operation);
+
+  /// Orders owner syncs, edits and removal independently of followed lists.
+  Future<T> runOwned<T>({
+    required String ownerPubkey,
+    required Future<T> Function() operation,
+  }) => _owned.run(ownerPubkey, operation);
+}
+
+class _AccountQueue {
+  final Map<String, Future<void>> _tails = {};
+
+  Future<T> run<T>(String account, Future<T> Function() operation) async {
+    final previous = _tails[account];
     final completed = Completer<void>();
     final tail = completed.future;
-    _tails[viewerPubkey] = tail;
-    await previous;
+    _tails[account] = tail;
+    if (previous != null) await previous;
     try {
       return await operation();
     } finally {
       completed.complete();
-      if (identical(_tails[viewerPubkey], tail)) {
-        final _ = _tails.remove(viewerPubkey);
+      if (identical(_tails[account], tail)) {
+        final _ = _tails.remove(account);
       }
     }
   }

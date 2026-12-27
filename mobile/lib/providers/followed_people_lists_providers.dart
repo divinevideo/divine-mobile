@@ -48,8 +48,13 @@ LocalPeopleListsCache _cleanupCache() => LocalPeopleListsCache(
 );
 
 /// Removes the departing account's own lists without touching other viewers.
-Future<void> clearOwnedPeopleLists(String owner) =>
-    _cleanupCache().clearOwner(ownerPubkey: owner);
+Future<void> clearOwnedPeopleLists(
+  FollowedPeopleListsWriteCoordinator writes,
+  String owner,
+) => writes.runOwned(
+  ownerPubkey: owner,
+  operation: () => _cleanupCache().clearOwner(ownerPubkey: owner),
+);
 
 /// Avoid creating a box on startup for devices that never used people lists.
 Future<int> sweepOwnedPeopleLists(Set<String>? Function() readOwners) async {

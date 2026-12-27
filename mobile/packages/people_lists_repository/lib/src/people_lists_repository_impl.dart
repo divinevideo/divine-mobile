@@ -1,8 +1,6 @@
 // ABOUTME: NostrClient-backed implementation of PeopleListsRepository.
 // ABOUTME: Orders replacements and caches only after relay acceptance.
 
-import 'dart:async';
-
 import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
@@ -57,7 +55,7 @@ typedef BlockedPeopleListOwnerFilter = bool Function(String ownerPubkey);
 ///
 /// Constructor injection only — the repository never resolves dependencies
 /// implicitly. List data lives in the injected cache and follow store;
-/// followed-list writes share the injected viewer coordinator with account
+/// owner and followed-list writes share the injected coordinator with account
 /// cleanup.
 class PeopleListsRepositoryImpl implements PeopleListsRepository {
   /// Creates a repository bound to [nostrClient], [cache] and
@@ -93,25 +91,14 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   final FollowedPeopleListsStore _followedListsStore;
   final FollowedPeopleListsWriteCoordinator _followedListsWriteCoordinator;
   final BlockedPeopleListOwnerFilter? _blockFilter;
-  final Map<String, Future<void>> _ownerOperations = {};
 
   Future<T> _serializeOwner<T>(
     String ownerPubkey,
     Future<T> Function() operation,
-  ) async {
-    final previous = _ownerOperations[ownerPubkey];
-    final completed = Completer<void>();
-    _ownerOperations[ownerPubkey] = completed.future;
-    try {
-      if (previous != null) await previous;
-      return await operation();
-    } finally {
-      completed.complete();
-      if (identical(_ownerOperations[ownerPubkey], completed.future)) {
-        unawaited(_ownerOperations.remove(ownerPubkey));
-      }
-    }
-  }
+  ) => _followedListsWriteCoordinator.runOwned(
+    ownerPubkey: ownerPubkey,
+    operation: operation,
+  );
 
   Future<PeopleListPublishResult> _serializeMutation(
     String ownerPubkey,

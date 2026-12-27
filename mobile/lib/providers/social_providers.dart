@@ -777,6 +777,9 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   final db = ref.watch(databaseProvider);
   final accountWrites = ref.watch(accountStateWriteBarrierProvider);
+  final peopleListWrites = ref.watch(
+    followedPeopleListsWriteCoordinatorProvider,
+  );
   final service = UserDataCleanupService(
     prefs,
     listDraftArchive: SecureCuratedListDraftArchive(
@@ -1009,7 +1012,7 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           );
           await safeCleanup(
             'ownedPeopleLists',
-            () => clearOwnedPeopleLists(userPubkey),
+            () => clearOwnedPeopleLists(peopleListWrites, userPubkey),
           );
         }
         // Received video DMs stay on the device across a switch, like the

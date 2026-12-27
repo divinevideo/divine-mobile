@@ -262,6 +262,75 @@ void main() {
       return box;
     }
 
+    test('a pending owner sync cannot restore a list after removal', () async {
+      registerFallbackValue(<Filter>[]);
+      registerFallbackValue(Duration.zero);
+      final box = await seedPeopleLists([_pubkeyA, _pubkeyB]);
+      final started = Completer<void>();
+      final reply = Completer<void>();
+      final client = _MockNostrClient();
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async {
+        started.complete();
+        await reply.future;
+        return (
+          events: [
+            Event(_pubkeyA, Nip51PeopleListCodec.kind, const [
+              ['d', 'late'],
+              ['title', 'Late'],
+              ['p', _pubkeyB],
+            ], ''),
+          ],
+          timedOut: false,
+          noRelays: false,
+        );
+      });
+      final previous = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      final repository = PeopleListsRepositoryImpl(
+        nostrClient: client,
+        cache: LocalPeopleListsCache(openBox: () async => box),
+        followedListsStore: previous.read(followedPeopleListsStoreProvider),
+        followedListsWriteCoordinator: previous.read(
+          followedPeopleListsWriteCoordinatorProvider,
+        ),
+      );
+      final writes = <bool>[];
+      final listener = box
+          .watch(key: 'list:$_pubkeyA:late')
+          .listen(
+            (event) => writes.add(event.deleted),
+          );
+      addTearDown(listener.cancel);
+      final sync = repository.syncOwner(ownerPubkey: _pubkeyA);
+      await started.future;
+      previous.dispose();
+
+      final removal = clearOwnedPeopleLists(
+        container.read(followedPeopleListsWriteCoordinatorProvider),
+        _pubkeyA,
+      );
+      reply.complete();
+      await Future.wait([removal, sync]);
+      await pumpEventQueue();
+
+      expect(writes, [false, true]);
+      expect(
+        box.keys,
+        unorderedEquals([
+          'list:$_pubkeyB:crew:local',
+          'deleted:$_pubkeyB:gone:local',
+        ]),
+      );
+    });
+
     test('sweeps people lists only for accounts no longer on device', () async {
       final box = await seedPeopleLists([_pubkeyA, _pubkeyB, _pubkeyQ]);
       final subscription = container.listen(
