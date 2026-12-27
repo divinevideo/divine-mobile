@@ -7,6 +7,7 @@ import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/hosted_sign_in_repository.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -41,7 +42,9 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     required AuthService authService,
     required List<SocialProvider> displayOrder,
     required AuthAnalyticsTracker analyticsTracker,
-  }) : _repository = repository,
+    HostedSignInRepository? hostedRepository,
+  }) : _hostedRepository = hostedRepository,
+       _repository = repository,
        _authService = authService,
        _displayOrder = displayOrder,
        _analyticsTracker = analyticsTracker,
@@ -79,6 +82,68 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final SocialSignInRepository _repository;
   final AuthService _authService;
   final AuthAnalyticsTracker _analyticsTracker;
+
+  final HostedSignInRepository? _hostedRepository;
+  SignInWindow? _window;
+
+  bool get offersHostedSignIn => _hostedRepository != null;
+
+  /// Keycast owns provider selection and any mailbox challenge on web.
+  /// Its callback does not identify the provider or whether this was a
+  /// registration, so do not attribute it to a particular native button.
+  Future<void> signInHosted() async {
+    final repository = _hostedRepository;
+    if (repository == null || state.isBusy) return;
+    emit(state.copyWith(status: SocialSignInStatus.inProgress));
+    try {
+      final attempt = _authService.capturePendingAuthAttempt();
+      final window = _window = repository.openWindow();
+      await _authService.acceptTerms();
+      _ensureCurrent(attempt);
+      final session = await repository.signIn(
+        window,
+        ensureCurrent: () => _ensureCurrent(attempt),
+      );
+      _ensureCurrent(attempt);
+      if (session == null) {
+        emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
+        return;
+      }
+      await _authService.signInWithDivineOAuth(
+        session,
+        pendingAttempt: attempt,
+      );
+      if (!_authService.isAuthenticated) {
+        _hostedFailure(SocialSignInFailureReason.failed);
+        return;
+      }
+      emitIfOpen(state.copyWith(status: SocialSignInStatus.signedIn));
+    } on AccountActivationRetiredException {
+      emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
+    } on UserDataCleanupException {
+      _hostedFailure(SocialSignInFailureReason.accountCleanupFailed);
+    } catch (error, stackTrace) {
+      // Neither the callback URL nor provider response text may reach logs.
+      addError(UnexpectedSocialSignInFailure(error.runtimeType), stackTrace);
+      _hostedFailure(SocialSignInFailureReason.failed);
+    } finally {
+      _window?.close();
+      _window = null;
+    }
+  }
+
+  void _hostedFailure(SocialSignInFailureReason reason) {
+    emitIfOpen(
+      state.copyWith(status: SocialSignInStatus.failed, failureReason: reason),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    _window?.close();
+    _window = null;
+    return super.close();
+  }
 
   static AuthAnalyticsMethod _methodFor(SocialProvider provider) =>
       switch (provider) {

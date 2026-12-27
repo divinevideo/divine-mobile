@@ -4283,6 +4283,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authContinueWithApple => 'Kontynuuj z Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Kontynuuj z Google lub Apple';
+
+  @override
   String get authContinueWithGoogle => 'Kontynuuj z Google';
 
   @override
@@ -4336,22 +4339,18 @@ class AppLocalizationsPl extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Używaj Divine bez kopii zapasowej';
+  String get authContinueWithEmail => 'Kontynuuj przez e-mail';
 
   @override
-  String get authSkipConfirmTitle => 'Ostatnia rzecz...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Jesteś w środku! Utworzymy bezpieczny klucz, który zasila twoje konto Divine.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Bez e-maila twój klucz to jedyny sposób, w jaki Divine wie, że to konto należy do ciebie.';
+  String get authSkipConfirmTitle => 'Konto bez kopii zapasowej';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Możesz uzyskać dostęp do klucza w aplikacji, ale jeśli nie jesteś techniczny, polecamy dodanie e-maila i hasła teraz. Łatwiej będzie się logować i przywrócić konto, jeśli zgubisz lub zresetujesz to urządzenie.';
+      'Jeśli zgubisz to urządzenie lub usuniesz dane aplikacji albo przeglądarki, możesz na zawsze stracić dostęp do konta.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Póki masz dostęp do tego urządzenia, możesz dodać adres e-mail i hasło w ustawieniach.';
 
   @override
   String get authAddEmailPassword => 'Dodaj e-mail i hasło';

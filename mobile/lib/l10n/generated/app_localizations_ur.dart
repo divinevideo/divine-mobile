@@ -4157,6 +4157,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authContinueWithApple => 'Apple کے ساتھ جاری رکھیں';
 
   @override
+  String get authContinueWithGoogleOrApple =>
+      'Google یا Apple کے ساتھ جاری رکھیں';
+
+  @override
   String get authContinueWithGoogle => 'Google کے ساتھ جاری رکھیں';
 
   @override
@@ -4210,22 +4214,18 @@ class AppLocalizationsUr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'بغیر بیک اپ کے Divine استعمال کریں';
+  String get authContinueWithEmail => 'ای میل کے ساتھ جاری رکھیں';
 
   @override
-  String get authSkipConfirmTitle => 'ایک آخری بات...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'آپ داخل ہو گئے! ہم ایک محفوظ کلید بنائیں گے جو آپ کے Divine اکاؤنٹ کو چلائے گی۔';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'ای میل کے بغیر، آپ کی کلید ہی واحد طریقہ ہے جس سے Divine جانتا ہے کہ یہ اکاؤنٹ آپ کا ہے۔';
+  String get authSkipConfirmTitle => 'اکاؤنٹ کا بیک اپ نہیں ہے';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'آپ ایپ میں اپنی کلید تک رسائی کر سکتے ہیں، لیکن اگر آپ تکنیکی نہیں ہیں تو ہم تجویز کرتے ہیں کہ ابھی ای میل اور پاس ورڈ شامل کر لیں۔ اس ڈیوائس کے کھونے یا ری سیٹ ہونے پر سائن ان اور اکاؤنٹ بحال کرنا آسان ہو جاتا ہے۔';
+      'اگر یہ ڈیوائس گم ہو جائے یا آپ ایپ یا براؤزر کا ڈیٹا مٹا دیں تو آپ اپنے اکاؤنٹ تک رسائی ہمیشہ کے لیے کھو سکتے ہیں۔';
+
+  @override
+  String get authRecoveryReminder =>
+      'جب تک آپ کو اس ڈیوائس تک رسائی ہے، آپ سیٹنگز میں ای میل اور پاس ورڈ شامل کر سکتے ہیں۔';
 
   @override
   String get authAddEmailPassword => 'ای میل اور پاس ورڈ شامل کریں';

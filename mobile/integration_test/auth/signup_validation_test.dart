@@ -34,7 +34,9 @@ void main() {
           await tester.enterText(fields.at(0), 'person@gmail..com');
           await tester.enterText(fields.at(1), 'SecurePass123!');
           await tester.enterText(fields.at(2), 'SecurePass123!');
-          await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+          await tester.tap(
+            find.widgetWithText(DivineButton, 'Continue with email'),
+          );
           await tester.pumpAndSettle();
 
           expect(find.text('Please enter a valid email'), findsOneWidget);
@@ -42,7 +44,9 @@ void main() {
 
           await tester.enterText(fields.at(0), 'person@example.com');
           await tester.enterText(fields.at(2), 'DifferentPass123!');
-          await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+          await tester.tap(
+            find.widgetWithText(DivineButton, 'Continue with email'),
+          );
           await tester.pumpAndSettle();
 
           expect(find.text("Passwords don't match"), findsOneWidget);

@@ -4093,6 +4093,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authContinueWithApple => 'Apple ile devam et';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Google veya Apple ile devam et';
+
+  @override
   String get authContinueWithGoogle => 'Google ile devam et';
 
   @override
@@ -4146,22 +4149,18 @@ class AppLocalizationsTr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Yedek olmadan Divine kullan';
+  String get authContinueWithEmail => 'E-posta ile devam et';
 
   @override
-  String get authSkipConfirmTitle => 'Son bir şey...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'İçerisin! Divine hesabını güçlendirecek güvenli bir anahtar oluşturalım.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'E-posta olmadan, anahtarın Divine\'ın bu hesabın sana ait olduğunu anlayabileceği tek yoldur.';
+  String get authSkipConfirmTitle => 'Yedeksiz hesap';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Anahtarına uygulama içinden ulaşabilirsin, ancak teknik değilsen şimdi bir e-posta ve parola eklemeni öneririz. Bu cihazı kaybeder veya sıfırlarsan hesabına giriş yapmayı ve geri yüklemeyi kolaylaştırır.';
+      'Bu cihazı kaybedersen veya uygulama ya da tarayıcı verilerini silersen hesabına erişimini kalıcı olarak kaybedebilirsin.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Bu cihaza erişimin varken Ayarlar’dan e-posta adresi ve şifre ekleyebilirsin.';
 
   @override
   String get authAddEmailPassword => 'E-posta ve parola ekle';

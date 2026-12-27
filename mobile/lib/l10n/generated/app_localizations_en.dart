@@ -4211,6 +4211,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authContinueWithApple => 'Continue with Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Continue with Google or Apple';
+
+  @override
   String get authContinueWithGoogle => 'Continue with Google';
 
   @override
@@ -4264,22 +4267,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Use Divine with no backup';
+  String get authContinueWithEmail => 'Continue with email';
 
   @override
-  String get authSkipConfirmTitle => 'One last thing...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'You\'re in! We\'ll create a secure key that powers your Divine account.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Without an email, your key is the only way Divine knows this account is yours.';
+  String get authSkipConfirmTitle => 'No account backup';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'You can access your key in the app, but, if you\'re not technical we recommend adding an email and password now. It makes it easier to sign in and restore your account if you lose or reset this device.';
+      'If you lose this device or clear your app or browser data, you could lose access to your account for good.';
+
+  @override
+  String get authRecoveryReminder =>
+      'You can add an email and password in Settings while you still have access to this device.';
 
   @override
   String get authAddEmailPassword => 'Add email & password';

@@ -3320,6 +3320,10 @@
   "@authContinueWithApple": {
     "description": "Sign in with Apple button label. Keep Apple's own wording for the locale where one exists."
   },
+  "authContinueWithGoogleOrApple": "Continue with Google or Apple",
+  "@authContinueWithGoogleOrApple": {
+    "description": "Web button opening the hosted sign-in page where the person chooses a provider."
+  },
   "authContinueWithGoogle": "Continue with Google",
   "@authContinueWithGoogle": {
     "description": "Sign in with Google button label."
@@ -3374,11 +3378,10 @@
   },
   "authCreateAccountTitle": "Create account",
   "authCreateAccountMarketingOptIn": "Get Divine app updates and news",
-  "authUseDivineNoBackup": "Use Divine with no backup",
-  "authSkipConfirmTitle": "One last thing...",
-  "authSkipConfirmKeyCreated": "You're in! We'll create a secure key that powers your Divine account.",
-  "authSkipConfirmKeyOnly": "Without an email, your key is the only way Divine knows this account is yours.",
-  "authSkipConfirmRecommendEmail": "You can access your key in the app, but, if you're not technical we recommend adding an email and password now. It makes it easier to sign in and restore your account if you lose or reset this device.",
+  "authContinueWithEmail": "Continue with email",
+  "authSkipConfirmTitle": "No account backup",
+  "authSkipConfirmRecommendEmail": "If you lose this device or clear your app or browser data, you could lose access to your account for good.",
+  "authRecoveryReminder": "You can add an email and password in Settings while you still have access to this device.",
   "authAddEmailPassword": "Add email & password",
   "authUseThisDeviceOnly": "Use this device only",
   "authCompleteRegistration": "Complete your registration",

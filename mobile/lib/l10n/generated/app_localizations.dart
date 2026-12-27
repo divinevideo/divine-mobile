@@ -6836,6 +6836,12 @@ abstract class AppLocalizations {
   /// **'Continue with Apple'**
   String get authContinueWithApple;
 
+  /// Web button opening the hosted sign-in page where the person chooses a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google or Apple'**
+  String get authContinueWithGoogleOrApple;
+
   /// Sign in with Google button label.
   ///
   /// In en, this message translates to:
@@ -6926,35 +6932,29 @@ abstract class AppLocalizations {
   /// **'Get Divine app updates and news'**
   String get authCreateAccountMarketingOptIn;
 
-  /// No description provided for @authUseDivineNoBackup.
+  /// No description provided for @authContinueWithEmail.
   ///
   /// In en, this message translates to:
-  /// **'Use Divine with no backup'**
-  String get authUseDivineNoBackup;
+  /// **'Continue with email'**
+  String get authContinueWithEmail;
 
   /// No description provided for @authSkipConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'One last thing...'**
+  /// **'No account backup'**
   String get authSkipConfirmTitle;
-
-  /// No description provided for @authSkipConfirmKeyCreated.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re in! We\'ll create a secure key that powers your Divine account.'**
-  String get authSkipConfirmKeyCreated;
-
-  /// No description provided for @authSkipConfirmKeyOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Without an email, your key is the only way Divine knows this account is yours.'**
-  String get authSkipConfirmKeyOnly;
 
   /// No description provided for @authSkipConfirmRecommendEmail.
   ///
   /// In en, this message translates to:
-  /// **'You can access your key in the app, but, if you\'re not technical we recommend adding an email and password now. It makes it easier to sign in and restore your account if you lose or reset this device.'**
+  /// **'If you lose this device or clear your app or browser data, you could lose access to your account for good.'**
   String get authSkipConfirmRecommendEmail;
+
+  /// No description provided for @authRecoveryReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add an email and password in Settings while you still have access to this device.'**
+  String get authRecoveryReminder;
 
   /// No description provided for @authAddEmailPassword.
   ///

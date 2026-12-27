@@ -447,9 +447,9 @@ the next command still fails with `maestro: command not found`.
 
 ### 0b. Put the device's app UI in English
 
-**The suite only runs against an English UI.** Not every selector is an id yet:
-`loginFreshInstall` taps "Use Divine with no backup", `removeKeys` taps
-"Cancel" / "Remove from device", `assertLogin` pins the three legal links. On a
+**The suite only runs against an English UI.** The signup buttons use stable
+IDs, but `removeKeys` still taps "Cancel" and "Remove from device" by text.
+`assertLogin` checks the wording of the three legal links. On a
 German phone the app renders "Nutzungsbedingungen" and the run dies in the
 first assert — which reads like a regression and isn't one.
 

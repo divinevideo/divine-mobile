@@ -4172,6 +4172,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authContinueWithApple => 'Doorgaan met Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Doorgaan met Google of Apple';
+
+  @override
   String get authContinueWithGoogle => 'Doorgaan met Google';
 
   @override
@@ -4225,22 +4228,18 @@ class AppLocalizationsNl extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Divine gebruiken zonder back-up';
+  String get authContinueWithEmail => 'Doorgaan met e-mail';
 
   @override
-  String get authSkipConfirmTitle => 'Nog één ding...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Je zit erin! We maken een veilige sleutel die je Divine-account aandrijft.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Zonder e-mail is je sleutel de enige manier waarop Divine weet dat dit account van jou is.';
+  String get authSkipConfirmTitle => 'Account zonder back-up';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Je kunt je sleutel in de app openen, maar als je niet technisch bent raden we aan nu een e-mail en wachtwoord toe te voegen. Het maakt inloggen en je account herstellen makkelijker als je dit apparaat kwijtraakt of reset.';
+      'Als je dit apparaat kwijtraakt of je app- of browsergegevens wist, kun je voorgoed de toegang tot je account verliezen.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Zolang je toegang hebt tot dit apparaat, kun je in de instellingen een e-mailadres en wachtwoord toevoegen.';
 
   @override
   String get authAddEmailPassword => 'E-mail & wachtwoord toevoegen';
