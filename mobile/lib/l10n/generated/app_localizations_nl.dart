@@ -15379,7 +15379,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Gemaakt door';
 
   @override
-  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+  String get badgeDetailWatchSeriesAction => 'Bekijk de hoogtepuntenserie';
 
   @override
   String get badgeDetailRecipientsTitle => 'Uitgereikt aan';

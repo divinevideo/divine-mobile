@@ -4801,6 +4801,7 @@
   "badgeEditorLoadError": "Non è stato possibile caricare questo badge",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Creato da",
+  "badgeDetailWatchSeriesAction": "Guarda la serie dei momenti migliori",
   "badgeDetailRecipientsTitle": "Assegnato a",
   "badgeDetailNoRecipients": "Non ce l'ha ancora nessuno.",
   "badgeDetailAwardAction": "Assegna questo badge",

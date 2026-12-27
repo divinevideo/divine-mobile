@@ -4801,6 +4801,7 @@
   "badgeEditorLoadError": "Impossible de charger ce badge",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Créé par",
+  "badgeDetailWatchSeriesAction": "Voir la série des temps forts",
   "badgeDetailRecipientsTitle": "Décerné à",
   "badgeDetailNoRecipients": "Personne ne l'a encore.",
   "badgeDetailAwardAction": "Décerner ce badge",

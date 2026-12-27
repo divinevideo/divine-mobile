@@ -15329,7 +15329,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get badgeDetailMadeBy => 'Skapad av';
 
   @override
-  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+  String get badgeDetailWatchSeriesAction => 'Se serien med höjdpunkter';
 
   @override
   String get badgeDetailRecipientsTitle => 'Utdelad till';

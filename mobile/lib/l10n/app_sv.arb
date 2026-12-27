@@ -4801,6 +4801,7 @@
   "badgeEditorLoadError": "Den här badgen kunde inte laddas",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Skapad av",
+  "badgeDetailWatchSeriesAction": "Se serien med höjdpunkter",
   "badgeDetailRecipientsTitle": "Utdelad till",
   "badgeDetailNoRecipients": "Ingen har den här än.",
   "badgeDetailAwardAction": "Dela ut den här badgen",

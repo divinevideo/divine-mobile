@@ -14631,7 +14631,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgeDetailMadeBy => '作った人';
 
   @override
-  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+  String get badgeDetailWatchSeriesAction => 'ハイライトシリーズを見る';
 
   @override
   String get badgeDetailRecipientsTitle => '贈った相手';

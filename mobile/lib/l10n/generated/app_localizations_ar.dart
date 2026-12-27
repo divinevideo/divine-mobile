@@ -15342,7 +15342,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get badgeDetailMadeBy => 'من صنعها';
 
   @override
-  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+  String get badgeDetailWatchSeriesAction => 'شاهد سلسلة أبرز اللحظات';
 
   @override
   String get badgeDetailRecipientsTitle => 'مُنحت لـ';

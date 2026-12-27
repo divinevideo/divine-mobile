@@ -15462,7 +15462,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get badgeDetailMadeBy => 'Criado por';
 
   @override
-  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+  String get badgeDetailWatchSeriesAction => 'Assistir à série de destaques';
 
   @override
   String get badgeDetailRecipientsTitle => 'Entregue a';

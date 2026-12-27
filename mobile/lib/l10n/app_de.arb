@@ -4801,6 +4801,7 @@
   "badgeEditorLoadError": "Dieses Badge konnte nicht geladen werden",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Gemacht von",
+  "badgeDetailWatchSeriesAction": "Highlight-Serie ansehen",
   "badgeDetailRecipientsTitle": "Vergeben an",
   "badgeDetailNoRecipients": "Das hat noch niemand.",
   "badgeDetailAwardAction": "Badge vergeben",

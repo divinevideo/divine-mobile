@@ -14448,7 +14448,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get badgeDetailMadeBy => '创建者';
 
   @override
-  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+  String get badgeDetailWatchSeriesAction => '观看精彩集锦系列';
 
   @override
   String get badgeDetailRecipientsTitle => '已颁发给';

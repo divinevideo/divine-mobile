@@ -4801,6 +4801,7 @@
   "badgeEditorLoadError": "Deze badge kon niet worden geladen",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Gemaakt door",
+  "badgeDetailWatchSeriesAction": "Bekijk de hoogtepuntenserie",
   "badgeDetailRecipientsTitle": "Uitgereikt aan",
   "badgeDetailNoRecipients": "Niemand heeft deze nog.",
   "badgeDetailAwardAction": "Deze badge uitreiken",
