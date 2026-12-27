@@ -7857,6 +7857,13 @@ class VideosRepository {
       category: LogCategory.video,
     );
 
+    // A rejected copy that already plays comes down even when another source
+    // failed or left its verdict open: a retry would leave it on screen.
+    final hiddenAfterPlaying = filtered;
+    if (announced && hiddenAfterPlaying != null) {
+      return VideoRouteHiddenByFilter(hiddenAfterPlaying);
+    }
+
     final failure = apiFailure;
     if (failure != null) throw failure;
 

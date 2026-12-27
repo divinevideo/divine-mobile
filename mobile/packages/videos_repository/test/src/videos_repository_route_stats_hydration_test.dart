@@ -544,6 +544,96 @@ void main() {
       });
     });
 
+    group('a verified video whose next stats answer rejects it', () {
+      late BulkVideoStatsResponse rejected;
+
+      BulkVideoStatsResponse statsWithProof(String status, int day) =>
+          BulkVideoStatsResponse(
+            stats: {
+              _eventId: BulkVideoStatsEntry(
+                eventId: _eventId,
+                reactions: 1,
+                comments: 0,
+                reposts: 0,
+                proofSummary: ProofVerificationSummary(
+                  status: status,
+                  version: 1,
+                  checkedAt: DateTime.utc(2026, 12, day),
+                ),
+              ),
+            },
+          );
+
+      // Opens the video once while it is verified, so the next open plays the
+      // known verdict before its own stats answer.
+      Future<VideosRepository> repoAfterVerifiedOpen() async {
+        rejected = statsWithProof('rejected', 2);
+        when(
+          () => localStorage.getEventsByIds([_eventId]),
+        ).thenAnswer((_) async => [_cachedPublishEvent()]);
+        when(
+          () => funnelcake.getBulkVideoStats([_eventId]),
+        ).thenAnswer((_) async => statsWithProof('verified', 1));
+        final repo = buildRepo(
+          visibilityPolicy: testVisibilityPolicy(
+            hidesSource: (video) => !video.hasAcceptedProof,
+          ),
+        );
+        expect(
+          await repo.lookupVideoForRouteId(_eventId),
+          isA<VideoRouteFound>(),
+        );
+        return repo;
+      }
+
+      test('is hidden even when the REST lookup fails', () async {
+        final repo = await repoAfterVerifiedOpen();
+        when(
+          () => funnelcake.getBulkVideoStats([_eventId]),
+        ).thenAnswer((_) async => rejected);
+        when(() => funnelcake.getVideoEvent(any())).thenThrow(
+          const FunnelcakeApiException(message: 'down', statusCode: 503),
+        );
+
+        final played = <VideoEvent>[];
+        final result = await repo.lookupVideoForRouteId(
+          _eventId,
+          onPlayable: played.add,
+        );
+
+        expect(played, hasLength(1));
+        expect(result, isA<VideoRouteHiddenByFilter>());
+      });
+
+      test(
+        'is hidden by the late answer once the first wait is over',
+        () async {
+          final repo = await repoAfterVerifiedOpen();
+          fakeAsync((async) {
+            final slowStats = Completer<BulkVideoStatsResponse>();
+            when(
+              () => funnelcake.getBulkVideoStats([_eventId]),
+            ).thenAnswer((_) => slowStats.future);
+
+            VideoRouteLookupResult? late;
+            unawaited(
+              repo
+                  .lookupVideoForRouteId(_eventId)
+                  .then((result) => (result as VideoRouteFound).hydration)
+                  .then((result) => late = result),
+            );
+            async.elapse(const Duration(seconds: 3));
+            expect(late, isNull);
+
+            slowStats.complete(rejected);
+            async.flushMicrotasks();
+
+            expect(late, isA<VideoRouteHiddenByFilter>());
+          });
+        },
+      );
+    });
+
     test(
       'evicts oldest entry when hydrated stats cache exceeds capacity',
       () async {
