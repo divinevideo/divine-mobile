@@ -57,44 +57,52 @@ void main() {
   }
 
   group('VideosRepository.searchVideos', () {
-    test('API results appear while local and relay are unresolved', () async {
-      setUpSearch();
-      final emissions = <List<VideoEvent>>[];
-      final subscription = repository
-          .searchVideos(query: 'test-loop')
-          .listen(emissions.add);
-      await pumpEventQueue();
-      apiResults.complete(_response([_stats('1'), _stats('2')]));
-      await pumpEventQueue();
+    test(
+      'API results appear while local is unresolved without calling relays',
+      () async {
+        setUpSearch();
+        final emissions = <List<VideoEvent>>[];
+        final subscription = repository
+            .searchVideos(query: 'test-loop')
+            .listen(emissions.add);
+        await pumpEventQueue();
+        apiResults.complete(_response([_stats('1'), _stats('2')]));
+        await pumpEventQueue();
 
-      expect(emissions.last.map((video) => video.id), [_id('1'), _id('2')]);
-      expect(localResults.isCompleted, isFalse);
-      unawaited(subscription.cancel());
-      await pumpEventQueue();
-    });
-
-    test('local and relay results appear while API is unresolved', () async {
-      setUpSearch();
-      final emissions = <List<VideoEvent>>[];
-      final subscription = repository
-          .searchVideos(query: 'test-loop')
-          .listen(emissions.add);
-      await pumpEventQueue();
-      localResults.complete([_event('3')]);
-      await pumpEventQueue();
-      expect(emissions.last.map((video) => video.id), [_id('3')]);
-      relayResults.add(_event('4'));
-      unawaited(relayResults.close());
-      await pumpEventQueue();
-
-      expect(emissions.last.map((video) => video.id), [_id('3'), _id('4')]);
-      expect(apiResults.isCompleted, isFalse);
-      unawaited(subscription.cancel());
-      await pumpEventQueue();
-    });
+        expect(emissions.last.map((video) => video.id), [_id('1'), _id('2')]);
+        expect(localResults.isCompleted, isFalse);
+        verifyNever(
+          () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+        );
+        unawaited(subscription.cancel());
+        await pumpEventQueue();
+      },
+    );
 
     test(
-      'late local results retain API precedence and append relay results',
+      'local results appear while API is unresolved without calling relays',
+      () async {
+        setUpSearch();
+        final emissions = <List<VideoEvent>>[];
+        final subscription = repository
+            .searchVideos(query: 'test-loop')
+            .listen(emissions.add);
+        await pumpEventQueue();
+        localResults.complete([_event('3')]);
+        await pumpEventQueue();
+
+        expect(emissions.last.map((video) => video.id), [_id('3')]);
+        expect(apiResults.isCompleted, isFalse);
+        verifyNever(
+          () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+        );
+        unawaited(subscription.cancel());
+        await pumpEventQueue();
+      },
+    );
+
+    test(
+      'late local results retain API precedence and close without querying relays',
       () async {
         setUpSearch();
         final emissions = <List<VideoEvent>>[];
@@ -106,9 +114,6 @@ void main() {
               onDone: () => done = true,
             );
         await pumpEventQueue();
-        relayResults.add(_event('4'));
-        unawaited(relayResults.close());
-        await pumpEventQueue();
         apiResults.complete(_response([_stats('2'), _stats('1')]));
         await pumpEventQueue();
         localResults.complete([_event('1'), _event('3')]);
@@ -118,14 +123,40 @@ void main() {
           _id('2'),
           _id('1'),
           _id('3'),
-          _id('4'),
         ]);
         expect(emissions.last[1].title, 'API test-loop');
         expect(done, isTrue);
+        verifyNever(
+          () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+        );
       },
     );
 
-    test('a result the API hides takes its other copies with it', () async {
+    test(
+      'an empty API answer closes immediately without falling back to relays',
+      () {
+        fakeAsync((async) {
+          setUpSearch();
+          final emissions = <List<VideoEvent>>[];
+          var done = false;
+          repository
+              .searchVideos(query: 'test-loop')
+              .listen(emissions.add, onDone: () => done = true);
+          localResults.complete([]);
+          apiResults.complete(_response([]));
+          async.flushMicrotasks();
+
+          expect(done, isTrue);
+          expect(emissions, [isEmpty]);
+          expect(async.pendingTimers, isEmpty);
+          verifyNever(
+            () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+          );
+        });
+      },
+    );
+
+    test('a result the API hides takes its local copy with it', () async {
       const rejection = ProofVerificationSummary(status: 'invalid', version: 1);
       setUpSearch();
       repository = VideosRepository(
@@ -147,25 +178,23 @@ void main() {
       apiResults.complete(_response([_stats('1', proofSummary: rejection)]));
       await pumpEventQueue();
       expect(emissions.last.map((video) => video.id), [_id('2')]);
-
-      relayResults.add(_event('1'));
-      unawaited(relayResults.close());
-      await pumpEventQueue();
-      expect(emissions.last.map((video) => video.id), [_id('2')]);
+      verifyNever(() => nostr.searchVideos(any(), limit: any(named: 'limit')));
     });
 
-    test('local timeout does not prevent API or relay results', () async {
+    test('local timeout does not prevent API results', () async {
       setUpSearch();
       final emissions = <List<VideoEvent>>[];
-      repository.searchVideos(query: 'test-loop').listen(emissions.add);
+      final done = Completer<void>();
+      repository
+          .searchVideos(query: 'test-loop')
+          .listen(emissions.add, onDone: done.complete);
       await pumpEventQueue();
       localResults.completeError(TimeoutException('cache unavailable'));
       apiResults.complete(_response([_stats('1')]));
-      relayResults.add(_event('4'));
-      unawaited(relayResults.close());
-      await pumpEventQueue();
+      await done.future;
 
-      expect(emissions.last.map((video) => video.id), [_id('1'), _id('4')]);
+      expect(emissions.last.map((video) => video.id), [_id('1')]);
+      verifyNever(() => nostr.searchVideos(any(), limit: any(named: 'limit')));
     });
 
     for (final remoteOutcome in ['empty', 'failed']) {
@@ -177,11 +206,12 @@ void main() {
           localResults.completeError(TimeoutException('cache unavailable'));
           if (remoteOutcome == 'failed') {
             apiResults.completeError(TimeoutException('API unavailable'));
+            await pumpEventQueue();
             relayResults.addError(TimeoutException('relay unavailable'));
+            await relayResults.close();
           } else {
             apiResults.complete(_response([]));
           }
-          await relayResults.close();
           expect(await results, [isEmpty]);
         },
       );
@@ -203,7 +233,6 @@ void main() {
         await pumpEventQueue();
         expect(emissions.last.map((video) => video.id), [_id('1')]);
         localResults.completeError(TimeoutException('cache unavailable'));
-        await relayResults.close();
         await done.future;
         expect(emissions.last.map((video) => video.id), [_id('1')]);
       },
@@ -219,6 +248,9 @@ void main() {
           final failures = <Object>[];
           final stacks = <StackTrace>[];
           final done = Completer<void>();
+          if (source == 'relay') {
+            when(() => api.isAvailable).thenReturn(false);
+          }
           repository
               .searchVideos(query: 'test-loop')
               .listen(
@@ -236,108 +268,70 @@ void main() {
           }
           if (source == 'API') {
             apiResults.completeError(failure, stack);
-          } else {
+          } else if (source != 'relay') {
             apiResults.complete(_response([]));
           }
-          if (source == 'relay') relayResults.addError(failure, stack);
-          await relayResults.close();
+          if (source == 'relay') {
+            await pumpEventQueue();
+            relayResults.addError(failure, stack);
+            await relayResults.close();
+          }
           await done.future;
           expect(failures, [same(failure)]);
           expect(stacks, [same(stack)]);
+          if (source != 'relay') {
+            verifyNever(
+              () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+            );
+          }
         },
       );
     }
 
-    test('relay results appear while the relay is still sending', () async {
-      setUpSearch();
-      final emissions = <List<VideoEvent>>[];
-      final subscription = repository
-          .searchVideos(query: 'test-loop')
-          .listen(emissions.add);
-      relayResults.add(_event('4'));
-      await pumpEventQueue();
-      expect(emissions.last.map((video) => video.id), [_id('4')]);
-
-      relayResults.add(_event('5'));
-      await pumpEventQueue();
-
-      expect(emissions.last.map((video) => video.id), [_id('4'), _id('5')]);
-      unawaited(subscription.cancel());
-    });
-
-    test('relay results already shown survive a relay failure', () async {
-      setUpSearch();
-      final results = repository.searchVideos(query: 'test-loop').toList();
-      localResults.complete([]);
-      apiResults.complete(_response([]));
-      relayResults
-        ..add(_event('4'))
-        ..addError(Exception('relay unavailable'));
-      unawaited(relayResults.close());
-
-      expect((await results).last.map((video) => video.id), [_id('4')]);
-    });
-
-    test('a silent relay holds an answered search for five seconds', () {
-      fakeAsync((async) {
-        setUpSearch();
-        var done = false;
-        repository
-            .searchVideos(query: 'test-loop')
-            .listen((_) {}, onDone: () => done = true);
-        localResults.complete([]);
-        apiResults.complete(_response([]));
-
-        async.elapse(const Duration(milliseconds: 4900));
-        expect(done, isFalse);
-
-        async.elapse(const Duration(milliseconds: 100));
-        expect(done, isTrue);
-        expect(relayResults.hasListener, isFalse);
-      });
-    });
-
-    test('a relay that keeps sending cannot hold an answered search', () {
-      fakeAsync((async) {
+    test(
+      'relay fallback streams results as they arrive when the API fails',
+      () async {
         setUpSearch();
         final emissions = <List<VideoEvent>>[];
-        var done = false;
-        repository
+        final subscription = repository
             .searchVideos(query: 'test-loop')
-            .listen(emissions.add, onDone: () => done = true);
-        localResults.complete([]);
-        apiResults.complete(_response([]));
+            .listen(emissions.add);
+        localResults.complete([_event('3')]);
+        apiResults.completeError(const FunnelcakeTimeoutException());
+        await pumpEventQueue();
 
-        for (final digit in ['1', '2', '3', '4']) {
-          async.elapse(const Duration(seconds: 1));
-          relayResults.add(_event(digit));
-        }
-        async.elapse(const Duration(seconds: 1));
+        relayResults.add(_event('4'));
+        await pumpEventQueue();
+        expect(emissions.last.map((video) => video.id), [_id('3'), _id('4')]);
 
-        expect(emissions.last, hasLength(4));
-        expect(done, isTrue);
-      });
-    });
+        relayResults.add(_event('5'));
+        await pumpEventQueue();
+        expect(emissions.last.map((video) => video.id), [
+          _id('3'),
+          _id('4'),
+          _id('5'),
+        ]);
+        verify(() => nostr.searchVideos('test-loop', limit: 50)).called(1);
+        unawaited(subscription.cancel());
+      },
+    );
 
-    test('an API answer after five seconds ends the wait for relays', () {
-      fakeAsync((async) {
+    test(
+      'relay fallback results already shown survive a relay failure',
+      () async {
         setUpSearch();
-        final emissions = <List<VideoEvent>>[];
-        var done = false;
-        repository
-            .searchVideos(query: 'test-loop')
-            .listen(emissions.add, onDone: () => done = true);
+        when(() => api.isAvailable).thenReturn(false);
+        final results = repository.searchVideos(query: 'test-loop').toList();
         localResults.complete([]);
-        async.elapse(const Duration(seconds: 7));
-        expect(done, isFalse);
+        await pumpEventQueue();
+        relayResults
+          ..add(_event('4'))
+          ..addError(Exception('relay unavailable'));
+        unawaited(relayResults.close());
 
-        apiResults.complete(_response([_stats('1')]));
-        async.flushMicrotasks();
-
-        expect(emissions.last.map((video) => video.id), [_id('1')]);
-        expect(done, isTrue);
-      });
-    });
+        expect((await results).last.map((video) => video.id), [_id('4')]);
+      },
+    );
 
     for (final (outcome, isAvailable) in [
       ('fails', true),
@@ -356,6 +350,7 @@ void main() {
           if (isAvailable) {
             apiResults.completeError(const FunnelcakeTimeoutException());
           }
+          async.flushMicrotasks();
 
           async.elapse(const Duration(seconds: 14));
           relayResults.add(_event('4'));
@@ -369,25 +364,29 @@ void main() {
       });
     }
 
-    test('cancelling the search releases the relay subscription', () {
-      fakeAsync((async) {
-        setUpSearch();
-        final subscription = repository
-            .searchVideos(query: 'test-loop')
-            .listen((_) {});
-        async.flushMicrotasks();
-        expect(relayResults.hasListener, isTrue);
+    test(
+      'cancelling during relay fallback releases the relay subscription',
+      () {
+        fakeAsync((async) {
+          setUpSearch();
+          when(() => api.isAvailable).thenReturn(false);
+          final subscription = repository
+              .searchVideos(query: 'test-loop')
+              .listen((_) {});
+          async.flushMicrotasks();
+          expect(relayResults.hasListener, isTrue);
 
-        unawaited(subscription.cancel());
-        async.flushMicrotasks();
+          unawaited(subscription.cancel());
+          async.flushMicrotasks();
 
-        expect(relayResults.hasListener, isFalse);
-        expect(async.pendingTimers, isEmpty);
-      });
-    });
+          expect(relayResults.hasListener, isFalse);
+          expect(async.pendingTimers, isEmpty);
+        });
+      },
+    );
 
     test(
-      'consumer cancellation completes before outstanding sources',
+      'consumer cancellation while API is in flight never starts relay fallback',
       () async {
         setUpSearch();
         final emissions = <List<VideoEvent>>[];
@@ -401,10 +400,11 @@ void main() {
         expect(cancelled, isTrue);
         localResults.completeError(StateError('cache unavailable'));
         apiResults.completeError(Exception('API unavailable'));
-        relayResults.addError(Exception('relay unavailable'));
-        unawaited(relayResults.close());
         await pumpEventQueue();
         expect(emissions, isEmpty);
+        verifyNever(
+          () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+        );
       },
     );
   });

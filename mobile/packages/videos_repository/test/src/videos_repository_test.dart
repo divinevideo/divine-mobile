@@ -26820,82 +26820,76 @@ void main() {
         expect(results.first.first.id, equals('local-1'));
       });
 
-      test('yields combined results as remote sources complete', () async {
-        final mockLocalStorage = MockVideoLocalStorage();
-        final mockFunnelcake = MockFunnelcakeApiClient();
-        final localEvent = _createVideoEvent(
-          id: 'local-1',
-          pubkey: 'pubkey-1',
-          videoUrl: 'https://example.com/local.mp4',
-          createdAt: 1704067200,
-          hashtags: ['flutter'],
-        );
+      test(
+        'yields local and API results without querying relays when API answers',
+        () async {
+          final mockLocalStorage = MockVideoLocalStorage();
+          final mockFunnelcake = MockFunnelcakeApiClient();
+          final localEvent = _createVideoEvent(
+            id: 'local-1',
+            pubkey: 'pubkey-1',
+            videoUrl: 'https://example.com/local.mp4',
+            createdAt: 1704067200,
+            hashtags: ['flutter'],
+          );
 
-        when(
-          () => mockLocalStorage.searchEvents(
-            query: any(named: 'query'),
-            limit: any(named: 'limit'),
-          ),
-        ).thenAnswer((_) async => [localEvent]);
-
-        when(
-          () => mockLocalStorage.getEventsByHashtags(
-            hashtags: any(named: 'hashtags'),
-            limit: any(named: 'limit'),
-          ),
-        ).thenAnswer((_) async => [localEvent]);
-
-        when(() => mockFunnelcake.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcake.searchVideos(
-            query: any(named: 'query'),
-            limit: any(named: 'limit'),
-            offset: any(named: 'offset'),
-            sort: any(named: 'sort'),
-          ),
-        ).thenAnswer(
-          (_) async => VideoSearchResponse(
-            videos: [
-              _createVideoStats(
-                id: 'api-1',
-                pubkey: 'pubkey-2',
-                dTag: 'api-1',
-                videoUrl: 'https://example.com/api.mp4',
-              ),
-            ],
-            totalCount: 1,
-          ),
-        );
-
-        when(
-          () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-        ).thenAnswer(
-          (_) => Stream.value(
-            _createVideoEvent(
-              id: 'relay-1',
-              pubkey: 'pubkey-3',
-              videoUrl: 'https://example.com/relay.mp4',
-              createdAt: 1704067100,
+          when(
+            () => mockLocalStorage.searchEvents(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
             ),
-          ),
-        );
+          ).thenAnswer((_) async => [localEvent]);
 
-        final repoWithAll = VideosRepository(
-          nostrClient: mockNostrClient,
-          localStorage: mockLocalStorage,
-          funnelcakeApiClient: mockFunnelcake,
-        );
+          when(
+            () => mockLocalStorage.getEventsByHashtags(
+              hashtags: any(named: 'hashtags'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => [localEvent]);
 
-        final results = await repoWithAll
-            .searchVideos(query: 'flutter')
-            .toList();
+          when(() => mockFunnelcake.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcake.searchVideos(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+              sort: any(named: 'sort'),
+            ),
+          ).thenAnswer(
+            (_) async => VideoSearchResponse(
+              videos: [
+                _createVideoStats(
+                  id: 'api-1',
+                  pubkey: 'pubkey-2',
+                  dTag: 'api-1',
+                  videoUrl: 'https://example.com/api.mp4',
+                ),
+              ],
+              totalCount: 1,
+            ),
+          );
 
-        // Should have 3 emissions: local, local+API, local+API+relay
-        expect(results, hasLength(3));
-        expect(results[0], hasLength(1));
-        expect(results[1].first.id, equals('api-1'));
-        expect(results.last, hasLength(3));
-      });
+          final repoWithAll = VideosRepository(
+            nostrClient: mockNostrClient,
+            localStorage: mockLocalStorage,
+            funnelcakeApiClient: mockFunnelcake,
+          );
+
+          final results = await repoWithAll
+              .searchVideos(query: 'flutter')
+              .toList();
+
+          // Should have 2 emissions: local, then API+local (relays skipped)
+          expect(results, hasLength(2));
+          expect(results[0], hasLength(1));
+          expect(results[1].first.id, equals('api-1'));
+          expect(results.last, hasLength(2));
+          verifyNever(
+            () =>
+                mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
+          );
+        },
+      );
 
       test('passes custom sort through progressive API search', () async {
         final mockFunnelcake = MockFunnelcakeApiClient();
@@ -27103,8 +27097,11 @@ void main() {
             .searchVideos(query: 'flutter')
             .toList();
 
-        // Should still complete with local results (empty in this case)
+        // Should fall back to relays and still complete with local results
         expect(results, isNotEmpty);
+        verify(
+          () => mockNostrClient.searchVideos('flutter', limit: 50),
+        ).called(1);
       });
     });
     group('getVideosByLoops', () {
