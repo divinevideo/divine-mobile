@@ -14804,10 +14804,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get badgeAutoBlockHelp =>
-      '앱으로 돌아오면 이 기기에서 새로 배지를 수락한 사람을 확인합니다. 차단 내역은 기기 간에 동기화됩니다. 안전 설정에서 이 기능을 꺼도 기존 차단은 유지됩니다.';
+      '앱으로 돌아오면 이 기기에서 새로 배지를 수락한 사람을 확인해요. 차단 내역은 기기 간에 동기화돼요. 안전 설정에서 이 기능을 꺼도 기존 차단은 유지돼요.';
 
   @override
-  String get badgeAutoBlockEnabled => '이 배지의 자동 차단이 켜졌습니다.';
+  String get badgeAutoBlockEnabled => '이 배지의 자동 차단이 켜졌어요.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => '배지 주장 계정을 차단했습니다';

@@ -14783,11 +14783,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => '今後バッジを受け取る人をブロック';
+  String get badgeAutoBlockTitle => '今後バッジを申請する人をブロック';
 
   @override
   String get badgeAutoBlockHelp =>
-      'アプリに戻ると、この端末で新たな受け取りを確認します。ブロックは端末間で同期されます。「安全」でオフにしても既存のブロックは残ります。';
+      'アプリに戻ると、この端末で新たな申請を確認します。ブロックは端末間で同期されます。「安全」でオフにしても既存のブロックは残ります。';
 
   @override
   String get badgeAutoBlockEnabled => 'このバッジの自動ブロックをオンにしました。';
