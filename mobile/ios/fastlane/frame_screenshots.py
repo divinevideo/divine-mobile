@@ -63,8 +63,8 @@ SLIDES = [
 # rendering begins.
 EXCLUDED_CAPTURES = frozenset({"09_share"})
 
-DEVICE_CAPTURE_RE = re.compile(r"^(.+?)-(\d\d_.+)\.png$")
-BARE_CAPTURE_RE = re.compile(r"^(\d\d_.+)\.png$")
+DEVICE_CAPTURE_RE = re.compile(r"^(.+?)-(\d\d_.*)\.png$")
+BARE_CAPTURE_RE = re.compile(r"^(\d\d_.*)\.png$")
 
 
 def _require_pillow():

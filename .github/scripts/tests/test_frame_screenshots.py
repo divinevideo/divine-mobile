@@ -109,6 +109,18 @@ class FrameScreenshotsValidationTest(unittest.TestCase):
         )
         self.assertEqual(rendered, [])
 
+    def test_rejects_numbered_png_with_empty_suffix(self) -> None:
+        self.create_required_captures()
+        for name in ("10_.png", "iPhone 16 Pro Max-11_.png"):
+            (self.locale_dir / name).touch()
+
+        code, _, stderr, rendered = self.run_main_stubbed()
+
+        self.assertNotEqual(code, 0)
+        self.assertIn("Missing SLIDES entry for screenshot: 10_.png", stderr)
+        self.assertIn("Missing SLIDES entry for screenshot: 11_.png", stderr)
+        self.assertEqual(rendered, [])
+
     def test_allows_explicitly_excluded_09_share_capture(self) -> None:
         self.create_required_captures()
         (self.locale_dir / "iPhone 16 Pro Max-09_share.png").write_bytes(
