@@ -217,8 +217,8 @@ class PopularVideosFeed extends _$PopularVideosFeed {
     final generation = _generation;
     await future;
     if (!ref.mounted || generation != _generation) return;
-    // A concurrent caller can already have started loading while both
-    // callers awaited the same first page.
+    // Another caller that awaited the same future may have resumed first and
+    // started loading.
     final currentState = state.value;
     if (currentState == null ||
         currentState.isLoadingMore ||
@@ -307,6 +307,8 @@ class PopularVideosFeed extends _$PopularVideosFeed {
   }
 
   /// Refresh the feed while preserving visible videos during revalidation.
+  ///
+  /// Does nothing while the feed is loading or already refreshing.
   Future<void> refresh() async {
     final current = state.asData?.value;
     if (current == null || state.isLoading || current.isRefreshing) return;
