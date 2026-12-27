@@ -75,6 +75,19 @@ void main() {
     });
 
     group('loadConnections', () {
+      setUp(() {
+        when(client.getPlatforms).thenAnswer(
+          (_) async => [
+            for (final platform in CrosspostingPlatform.values)
+              CrosspostingPlatformInfo(
+                platform: platform,
+                enabled: platform != CrosspostingPlatform.youtube,
+                supportsAutomatic: true,
+              ),
+          ],
+        );
+      });
+
       blocTest<VideoCrosspostCubit, VideoCrosspostState>(
         'emits ready with connections and preselects connected platforms',
         build: () {
@@ -117,13 +130,18 @@ void main() {
       );
 
       blocTest<VideoCrosspostCubit, VideoCrosspostState>(
-        'drops connections for platforms that are not visible in the app',
+        'offers a connected X account alongside Instagram',
         build: () {
           when(client.getConnections).thenAnswer(
             (_) async => const [
               CrosspostingConnection(
                 id: 'ig',
                 platform: CrosspostingPlatform.instagram,
+                status: CrosspostingConnectionStatus.connected,
+              ),
+              CrosspostingConnection(
+                id: 'disabled',
+                platform: CrosspostingPlatform.youtube,
                 status: CrosspostingConnectionStatus.connected,
               ),
               CrosspostingConnection(
@@ -139,7 +157,7 @@ void main() {
         verify: (cubit) {
           expect(
             cubit.state.connections.map((c) => c.platform),
-            equals([CrosspostingPlatform.instagram]),
+            equals([CrosspostingPlatform.instagram, CrosspostingPlatform.x]),
           );
         },
       );

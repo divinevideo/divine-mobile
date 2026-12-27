@@ -242,6 +242,108 @@ void main() {
       },
     );
 
+    testWidgets('a previously hidden account requires an explicit tap', (
+      tester,
+    ) async {
+      const target = CrosspostingConnection(
+        id: 'x-account',
+        platform: CrosspostingPlatform.x,
+        status: CrosspostingConnectionStatus.connected,
+      );
+      when(() => client.createCrossposts(eventId: eventId, platforms: ['x']))
+          .thenAnswer(
+            (_) async => const [
+              CrosspostJob(
+                id: 'job',
+                platform: 'x',
+                status: CrosspostJobStatus.failed,
+                errorCode: 'provider_payment_required',
+              ),
+            ],
+          );
+      await openSheet(tester, target: target);
+      await tester.tap(find.text(l10n.crosspostSubmit));
+      await tester.pumpAndSettle();
+      verifyZeroInteractions(client);
+      await tester.tap(find.text('X'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.crosspostSubmit));
+      await tester.pumpAndSettle();
+      verify(() => client.createCrossposts(eventId: eventId, platforms: ['x']))
+          .called(1);
+      expect(
+        find.text(
+          l10n.crosspostPlatformFailure('X', l10n.crosspostProviderBilling),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'shows the channel and requires a fresh audience before submitting',
+      (tester) async {
+        const target = CrosspostingConnection(
+          id: 'one',
+          platform: CrosspostingPlatform.youtube,
+          status: CrosspostingConnectionStatus.connected,
+          externalAccountName: 'My channel',
+          externalAccountId: 'channel',
+        );
+        const choice = (
+          eventId: eventId,
+          connectionId: 'one',
+          channelId: 'channel',
+          audience: YouTubeAudience.unlisted,
+        );
+        when(
+          () => client.createCrossposts(
+            eventId: eventId,
+            platforms: ['youtube'],
+            youtube: choice,
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            CrosspostJob(
+              id: 'job',
+              platform: 'youtube',
+              status: CrosspostJobStatus.posted,
+            ),
+          ],
+        );
+        await openSheet(tester, target: target);
+        expect(find.textContaining('My channel (channel)'), findsOneWidget);
+        await tester.tap(find.text(l10n.crosspostSubmit));
+        await tester.pumpAndSettle();
+        verifyZeroInteractions(client);
+        Future<void> choose() async {
+          await tester.tap(find.byType(DropdownMenu<YouTubeAudience>));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.crosspostUnlisted).last);
+          await tester.pumpAndSettle();
+        }
+
+        await choose();
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.text('YouTube'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text(l10n.crosspostSubmit));
+        await tester.pumpAndSettle();
+        verifyZeroInteractions(client);
+        await choose();
+        await tester.tap(find.text(l10n.crosspostSubmit));
+        await tester.pumpAndSettle();
+        verify(
+          () => client.createCrossposts(
+            eventId: eventId,
+            platforms: ['youtube'],
+            youtube: choice,
+          ),
+        ).called(1);
+        expect(sheetClosed, isTrue);
+      },
+    );
+
     testWidgets('dismisses and acknowledges before the request completes', (
       tester,
     ) async {

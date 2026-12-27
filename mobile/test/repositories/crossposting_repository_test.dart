@@ -67,7 +67,7 @@ void main() {
       },
     );
 
-    test('joins enabled platforms in service order', () async {
+    test('retains unavailable destinations in service order', () async {
       const instagramReauth = CrosspostingConnection(
         id: 'instagram-reauth',
         platform: CrosspostingPlatform.instagram,
@@ -140,6 +140,12 @@ void main() {
             supportsAutomatic: false,
             connection: youtubeConnection,
             mode: CrosspostingMode.disabled,
+          ),
+          CrosspostingPlatformSettings(
+            platform: CrosspostingPlatform.tiktok,
+            supportsAutomatic: true,
+            enabled: false,
+            mode: CrosspostingMode.manual,
           ),
           CrosspostingPlatformSettings(
             platform: CrosspostingPlatform.instagram,
@@ -305,7 +311,62 @@ void main() {
       },
     );
 
-    test('drops platforms that are not visible in the app', () async {
+    test(
+      'both pickers use the active channel even with an older preference',
+      () async {
+        CrosspostingConnection channel(String id, int updated, int created) =>
+            CrosspostingConnection.fromJson({
+              'id': id,
+              'externalAccountId': 'channel-$id',
+              'status': 'connected',
+              'updatedAt': updated,
+              'createdAt': created,
+            }, CrosspostingPlatform.youtube);
+        final active = channel('active', 5, 3);
+        when(apiClient.getPlatforms).thenAnswer(
+          (_) async => const [
+            CrosspostingPlatformInfo(
+              platform: CrosspostingPlatform.youtube,
+              enabled: true,
+              supportsAutomatic: true,
+            ),
+          ],
+        );
+        when(apiClient.getConnections).thenAnswer(
+          (_) async => [
+            channel('older', 5, 1),
+            active,
+            channel('other', 4, 4),
+          ],
+        );
+        when(apiClient.getPreferences).thenAnswer(
+          (_) async => const [
+            CrosspostingPreference(
+              platform: CrosspostingPlatform.youtube,
+              mode: CrosspostingMode.manual,
+              connectionId: 'older',
+            ),
+          ],
+        );
+        expect(await repository.getConnections(), [active]);
+        expect((await repository.loadSettings()).single.connection, active);
+        when(apiClient.getPreferences).thenAnswer(
+          (_) async => const [
+            CrosspostingPreference(
+              platform: CrosspostingPlatform.youtube,
+              mode: CrosspostingMode.automatic,
+              connectionId: 'older',
+            ),
+          ],
+        );
+        expect(
+          (await repository.loadSettings()).single.connection?.id,
+          'older',
+        );
+      },
+    );
+
+    test('shows enabled X alongside Instagram', () async {
       when(apiClient.getPlatforms).thenAnswer(
         (_) async => const [
           CrosspostingPlatformInfo(
@@ -327,7 +388,7 @@ void main() {
 
       expect(
         entries.map((entry) => entry.platform),
-        equals([CrosspostingPlatform.instagram]),
+        equals([CrosspostingPlatform.instagram, CrosspostingPlatform.x]),
       );
     });
   });

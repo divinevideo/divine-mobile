@@ -1356,6 +1356,66 @@ void main() {
       });
 
       group('createCrossposts', () {
+        test('requires a matching video and signs channel and audience with every destination', () async {
+          const youtube = (
+            eventId: eventId,
+            connectionId: 'connected',
+            channelId: 'channel',
+            audience: YouTubeAudience.unlisted,
+          );
+          for (final attempt in [
+            () => client.createCrossposts(
+              eventId: eventId,
+              platforms: ['youtube'],
+            ),
+            () => client.createCrossposts(
+              eventId: 'b' * 64,
+              platforms: ['youtube'],
+              youtube: youtube,
+            ),
+            () => client.createCrossposts(
+              eventId: eventId,
+              platforms: ['instagram'],
+              youtube: youtube,
+            ),
+          ]) {
+            await expectLater(
+              attempt(),
+              throwsA(isA<CrosspostingApiException>()),
+            );
+          }
+          stubPost(
+            jsonEncode({
+              'jobs': [postedJobJson],
+            }),
+          );
+          await client.createCrossposts(
+            eventId: eventId,
+            platforms: ['x', 'youtube'],
+            youtube: youtube,
+          );
+          final args = verify(
+            () => httpClient.post(
+              captureAny(),
+              headers: captureAny(named: 'headers'),
+              body: captureAny(named: 'body'),
+            ),
+          ).captured;
+          _expectNip98(
+            args[1] as Map<String, String>,
+            uri: args.first as Uri,
+            method: 'POST',
+            body: args.last as String,
+          );
+          expect(jsonDecode(args.last as String), {
+            'platforms': ['x', 'youtube'],
+            'youtubeChannel': {
+              'connectionId': 'connected',
+              'channelId': 'channel',
+            },
+            'youtubePrivacyStatus': 'unlisted',
+          });
+        });
         test('rejects an empty success body instead of completing no jobs', () {
           stubPost('');
 

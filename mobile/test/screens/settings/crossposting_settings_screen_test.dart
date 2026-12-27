@@ -166,6 +166,32 @@ void main() {
       verify(repository.loadSettings).called(1);
     });
 
+    testWidgets('shows disabled providers without offering a connection', (
+      tester,
+    ) async {
+      when(repository.loadSettings).thenAnswer(
+        (_) async => [
+          for (final platform in [
+            CrosspostingPlatform.tiktok,
+            CrosspostingPlatform.youtube,
+          ])
+            CrosspostingPlatformSettings(
+              platform: platform,
+              enabled: false,
+              supportsAutomatic: false,
+              mode: CrosspostingMode.disabled,
+            ),
+        ],
+      );
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      expect(find.text('TikTok'), findsOneWidget);
+      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text(l10n.crosspostingUnavailable), findsNWidgets(2));
+      expect(find.text(l10n.crosspostingConnect), findsNothing);
+      expect(find.byType(CrosspostingBenefitCard), findsNothing);
+    });
+
     testWidgets('reacts to mounted sign-out and sign-in transitions', (
       tester,
     ) async {

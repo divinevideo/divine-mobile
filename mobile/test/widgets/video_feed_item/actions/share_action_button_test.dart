@@ -1874,6 +1874,15 @@ void main() {
             final client = _MockCrosspostingApiClient();
             final connections = Completer<List<CrosspostingConnection>>();
             when(client.getConnections).thenAnswer((_) => connections.future);
+            when(client.getPlatforms).thenAnswer(
+              (_) async => const [
+                CrosspostingPlatformInfo(
+                  platform: CrosspostingPlatform.instagram,
+                  enabled: true,
+                  supportsAutomatic: true,
+                ),
+              ],
+            );
             final sink = _RecordingAnalyticsSink();
 
             await pumpOwnerSheet(

@@ -348,6 +348,32 @@ class _PlatformCard extends StatelessWidget {
     final pending = state.pendingPlatform == entry.platform;
     final identity = _accountIdentity(entry);
     final colors = context.vineColors;
+    if (!entry.enabled) {
+      return SettingsCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            SettingsCardIntro(
+              icon: entry.platform.icon,
+              title: entry.platform.displayName,
+              body: context.l10n.crosspostingUnavailable,
+            ),
+            if (entry.connection != null)
+              DivineButton(
+                type: DivineButtonType.secondary,
+                label: context.l10n.crosspostingDisconnect,
+                onPressed: busy
+                    ? null
+                    : () => context
+                          .read<CrosspostingSettingsCubit>()
+                          .disconnect(entry.platform),
+              ),
+          ],
+        ),
+      );
+    }
     final label = entry.isConnected
         ? context.l10n.crosspostingDisconnect
         : entry.needsReauth

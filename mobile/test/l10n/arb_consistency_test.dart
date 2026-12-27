@@ -669,6 +669,14 @@ void main() {
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
   // Creator review for manual crossposting.
+  'crosspostingUnavailable',
+  'crosspostYouTubeChannel',
+  'crosspostPrivate',
+  'crosspostUnlisted',
+  'crosspostPublic',
+  'crosspostReviewAgain',
+  'crosspostUnknownResult',
+  'crosspostProviderBilling',
   'tiktokReview',
   'tiktokPreviewError',
   'tiktokCaption',

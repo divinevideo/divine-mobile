@@ -58,11 +58,18 @@ Future<void> showCrosspostSheetForEvent({
     context: context,
     showHeaderDivider: false,
     body: BlocProvider(
-      create: (_) => VideoCrosspostCubit(
-        repository: repository,
-        eventId: eventId,
-        initialConnections: connections,
-      ),
+      create: (_) {
+        final picker = VideoCrosspostCubit(
+          repository: repository,
+          eventId: eventId,
+          initialConnections: connections,
+        );
+        // A previously hidden linked account must not silently join a post.
+        if (picker.state.selectedPlatforms.contains('x')) {
+          picker.togglePlatform('x');
+        }
+        return picker;
+      },
       child: Builder(
         builder: (sheetContext) {
           var submitted = false;
@@ -70,10 +77,8 @@ Future<void> showCrosspostSheetForEvent({
             onSubmit: () async {
               if (submitted) return;
               submitted = true;
-              final selected = sheetContext
-                  .read<VideoCrosspostCubit>()
-                  .state
-                  .selectedConnections;
+              final state = sheetContext.read<VideoCrosspostCubit>().state;
+              final selected = state.selectedConnections;
               final accounts = selected.where(
                 (c) => c.platform.wireName == 'tiktok',
               );
@@ -127,11 +132,7 @@ Future<void> showCrosspostSheetForEvent({
                   );
                   if (confirmation == null || !sheetContext.mounted) return;
                   if (owner !=
-                          container.read(crosspostingOwnerPubkeyProvider) ||
-                      !identical(
-                        repository,
-                        container.read(crosspostingRepositoryProvider),
-                      )) {
+                      container.read(crosspostingOwnerPubkeyProvider)) {
                     messenger.showSnackBar(
                       DivineSnackbarContainer.snackBar(
                         l10n.tiktokPreviewError,
@@ -144,6 +145,19 @@ Future<void> showCrosspostSheetForEvent({
                   submitted = false;
                 }
                 submitted = true;
+              }
+              if (!identical(
+                repository,
+                container.read(crosspostingRepositoryProvider),
+              )) {
+                submitted = false;
+                messenger.showSnackBar(
+                  DivineSnackbarContainer.snackBar(
+                    l10n.crosspostReviewAgain,
+                    error: true,
+                  ),
+                );
+                return;
               }
               navigator.pop();
               messenger.showSnackBar(
@@ -158,6 +172,7 @@ Future<void> showCrosspostSheetForEvent({
                   container: container,
                   eventId: eventId,
                   connections: selected,
+                  youtube: state.youtube,
                   confirmation: confirmation,
                   messenger: messenger,
                   l10n: l10n,
@@ -185,6 +200,7 @@ Future<void> _submitInBackground({
   required ScaffoldMessengerState messenger,
   required AppLocalizations l10n,
   TikTokConfirmation? confirmation,
+  YouTubeConfirmation? youtube,
 }) async {
   void showFailure(String message) {
     if (!messenger.mounted) return;
@@ -227,6 +243,7 @@ Future<void> _submitInBackground({
       eventId: eventId,
       connections: connections,
       onUpdate: onUpdate,
+      youtube: youtube,
       confirmation: confirmation,
     );
   } catch (_) {
@@ -243,6 +260,7 @@ String _submitErrorText(
   AppLocalizations l10n,
   VideoCrosspostSubmitError? error,
 ) => switch (error) {
+  VideoCrosspostSubmitError.reviewAgain => l10n.crosspostReviewAgain,
   VideoCrosspostSubmitError.notOwner => l10n.crosspostErrorNotOwner,
   VideoCrosspostSubmitError.notEligible => l10n.crosspostErrorNotEligible,
   VideoCrosspostSubmitError.notConnected => l10n.crosspostErrorNotConnected,
@@ -253,6 +271,8 @@ String _submitErrorText(
 
 String _jobFailureText(AppLocalizations l10n, String? errorCode) =>
     switch (errorCode) {
+      'ambiguous_post_result' => l10n.crosspostUnknownResult,
+      'provider_payment_required' => l10n.crosspostProviderBilling,
       'not_owner' => l10n.crosspostErrorNotOwner,
       'not_eligible' => l10n.crosspostErrorNotEligible,
       'not_connected' => l10n.crosspostErrorNotConnected,
@@ -315,6 +335,8 @@ class CrosspostSheetView extends StatelessWidget {
                       ),
                       enabled: state.status == VideoCrosspostStatus.ready,
                     ),
+                  if (state.selectedPlatforms.contains('youtube'))
+                    _YouTubeOptions(state: state),
                   const SizedBox(height: 16),
                   DivineButton(
                     label: state.selectedPlatforms.contains('tiktok')
@@ -323,7 +345,7 @@ class CrosspostSheetView extends StatelessWidget {
                     isLoading: state.status == VideoCrosspostStatus.submitting,
                     onPressed:
                         state.status == VideoCrosspostStatus.ready &&
-                            state.selectedPlatforms.isNotEmpty
+                            state.canSubmit
                         ? onSubmit ??
                               () => context.read<VideoCrosspostCubit>().submit()
                         : null,
@@ -340,12 +362,14 @@ class CrosspostSheetView extends StatelessWidget {
                       color: context.vineColors.onSurfaceVariant,
                     ),
                   ),
+                  if (state.selectedPlatforms.contains('youtube'))
+                    _YouTubeOptions(state: state),
                   const SizedBox(height: 16),
                   DivineButton(
                     label: state.selectedPlatforms.contains('tiktok')
                         ? context.l10n.tiktokReview
                         : context.l10n.crosspostSubmit,
-                    onPressed: state.selectedPlatforms.isNotEmpty
+                    onPressed: state.canSubmit
                         ? onSubmit ??
                               () => context.read<VideoCrosspostCubit>().submit()
                         : null,
@@ -407,6 +431,60 @@ class _CloseButton extends StatelessWidget {
       type: DivineButtonType.secondary,
       onPressed: () => Navigator.of(context).pop(),
       expanded: true,
+    );
+  }
+}
+
+class _YouTubeOptions extends StatelessWidget {
+  const _YouTubeOptions({required this.state});
+  final VideoCrosspostState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final channel = state.youtubeChannel;
+    final id = channel?.externalAccountId;
+    if (channel == null || id == null || id.trim().isEmpty) {
+      return Text(context.l10n.crosspostReviewAgain);
+    }
+    final name = channel.externalAccountName?.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Text(
+          context.l10n.crosspostYouTubeChannel(
+            name == null || name.isEmpty ? id : '$name ($id)',
+          ),
+          style: VineTheme.bodyMediumFont(
+            color: context.vineColors.primaryText,
+          ),
+        ),
+        DropdownMenu<YouTubeAudience>(
+          selectOnly: true,
+          expandedInsets: EdgeInsets.zero,
+          initialSelection: state.youtube?.audience,
+          enabled: state.status == VideoCrosspostStatus.ready,
+          dropdownMenuEntries: [
+            DropdownMenuEntry(
+              value: YouTubeAudience.private,
+              label: context.l10n.crosspostPrivate,
+            ),
+            DropdownMenuEntry(
+              value: YouTubeAudience.unlisted,
+              label: context.l10n.crosspostUnlisted,
+            ),
+            DropdownMenuEntry(
+              value: YouTubeAudience.public,
+              label: context.l10n.crosspostPublic,
+            ),
+          ],
+          onSelected: (value) {
+            if (value != null) {
+              context.read<VideoCrosspostCubit>().confirmYouTube(value);
+            }
+          },
+        ),
+      ],
     );
   }
 }
