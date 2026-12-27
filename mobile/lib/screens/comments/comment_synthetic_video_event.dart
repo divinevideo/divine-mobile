@@ -31,6 +31,11 @@ extension CommentSyntheticVideoEventX on Comment {
       duration: videoDuration,
       dimensions: videoDimensions,
       blurhash: videoBlurhash,
+      sha256: videoSha256,
+      hashtags: [
+        for (final tag in contentWarningTags)
+          if (tag case ['t', final hashtag, ...]) hashtag,
+      ],
       contentWarningLabels: contentWarningTags
           .map(creatorContentWarningForTag)
           .whereType<String>()

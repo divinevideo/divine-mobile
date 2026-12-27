@@ -198,6 +198,7 @@ void main() {
           videoDimensions: '1080x1920',
           videoDuration: 30,
           videoBlurhash: 'LEHV6nWB2y',
+          videoSha256: 'f' * 64,
           stickerTags: const [
             ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
           ],
@@ -213,7 +214,7 @@ void main() {
           downvotes: 2,
         );
 
-        expect(comment.props, hasLength(23));
+        expect(comment.props, hasLength(24));
         expect(
           comment.props,
           equals([
@@ -233,6 +234,7 @@ void main() {
             '1080x1920',
             30,
             'LEHV6nWB2y',
+            'f' * 64,
             [
               ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
             ],

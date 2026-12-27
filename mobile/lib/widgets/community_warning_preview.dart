@@ -21,6 +21,7 @@ class CommunityWarningPreview extends ConsumerWidget {
     required this.placeholder,
     required this.child,
     this.warningBuilder,
+    this.resolvedWarnings,
     super.key,
   });
 
@@ -28,29 +29,35 @@ class CommunityWarningPreview extends ConsumerWidget {
   final Widget placeholder;
   final Widget child;
 
+  /// The full feed decision for grids that also check trusted labels and
+  /// hashtags. Other callers may have only raw creator labels.
+  final List<String>? resolvedWarnings;
+
   /// Supplies the effective warning labels when a warning is known. An
   /// unresolved community lookup always uses the neutral [placeholder].
   final Widget Function(List<String> labels)? warningBuilder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (video.warnLabels.isNotEmpty) {
-      return warningBuilder?.call(video.warnLabels) ?? placeholder;
+    final warnings = video.warnLabels.isNotEmpty
+        ? video.warnLabels
+        : resolvedWarnings;
+    if (warnings != null) {
+      if (warnings.isNotEmpty) {
+        return warningBuilder?.call(warnings) ?? placeholder;
+      }
+    } else {
+      ref.watch(contentFilterVersionProvider);
+      final filters = ref.watch(contentFilterServiceProvider);
+      if (filters.getPreferenceForLabels(video.contentWarningLabels) !=
+          ContentFilterPreference.show) {
+        return warningBuilder?.call(video.contentWarningLabels) ?? placeholder;
+      }
     }
+
     final enabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
     );
-    // An unlabeled tile needs no filter subscriptions unless a community
-    // lookup can add a warning. This is the common path in scrolling grids.
-    if (!enabled && video.contentWarningLabels.isEmpty) return child;
-
-    ref.watch(contentFilterVersionProvider);
-    final filters = ref.watch(contentFilterServiceProvider);
-    if (filters.getPreferenceForLabels(video.contentWarningLabels) !=
-        ContentFilterPreference.show) {
-      return warningBuilder?.call(video.contentWarningLabels) ?? placeholder;
-    }
-
     if (!enabled) return child;
 
     final labels = ref.watch(communityContentLabelServiceProvider);

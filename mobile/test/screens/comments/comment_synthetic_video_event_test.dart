@@ -12,14 +12,19 @@ void main() {
         createdAt: DateTime.utc(2026),
         rootEventId: 'a' * 64,
         rootAuthorPubkey: 'b' * 64,
+        videoSha256: 'f' * 64,
         contentWarningTags: const [
+          ['t', 'nsfw'],
           ['l', 'profanity', 'content-warning'],
           ['content-warning', 'profanity'],
           ['content-warning'],
         ],
       );
 
-      expect(comment.toSyntheticVideoEvent().contentWarningLabels, [
+      final video = comment.toSyntheticVideoEvent();
+      expect(video.sha256, 'f' * 64);
+      expect(video.hashtags, ['nsfw']);
+      expect(video.contentWarningLabels, [
         'profanity',
         'content-warning',
       ]);

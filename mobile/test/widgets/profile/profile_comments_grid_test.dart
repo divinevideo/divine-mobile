@@ -212,6 +212,26 @@ void main() {
         expect(find.text('Video Replies'), findsOneWidget);
       });
 
+      testWidgets('covers a video reply with only an adult hashtag', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            videoReplies: [
+              _createVideoComment(id: 'v1').copyWith(
+                contentWarningTags: const [
+                  ['t', 'nsfw'],
+                ],
+              ),
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        expect(find.text('Video Replies'), findsOneWidget);
+        expect(find.byType(ProfileTabThumbnail), findsNothing);
+      });
+
       testWidgets('covers a video reply with a bare creator warning', (
         tester,
       ) async {

@@ -34,6 +34,7 @@ import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
@@ -507,8 +508,12 @@ void main() {
         ),
       ];
       final filters = _MockContentFilterService();
-      when(() => filters.getPreferenceForLabels(['profanity']))
-          .thenReturn(ContentFilterPreference.show);
+      when(
+        () => filters.getCreatorSelfLabelPreference(
+          ContentLabel.profanity,
+          isOwner: false,
+        ),
+      ).thenReturn(ContentFilterPreference.show);
       final tappedOrigins = <String, VideoTileOrigin?>{};
 
       await tester.pumpWidget(

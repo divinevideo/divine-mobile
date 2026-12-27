@@ -26,7 +26,6 @@ import 'package:openvine/repositories/creator_delete_enforcement_repository.dart
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
-import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -62,8 +61,6 @@ class _ObservedVideo extends model.VideoEvent {
     return super.createdAt;
   }
 }
-
-class _MockAuthService extends Mock implements AuthService {}
 
 class _MockBackgroundPublishBloc
     extends MockBloc<BackgroundPublishEvent, BackgroundPublishState>
@@ -171,7 +168,7 @@ List<model.VideoEvent> _createTestVideos({
 
 void main() {
   group(ProfileVideosGrid, () {
-    late _MockAuthService mockAuth;
+    late MockAuthService mockAuth;
     late _MockBackgroundPublishBloc mockBloc;
     late _MockDmRepository mockDmRepository;
 
@@ -180,7 +177,7 @@ void main() {
     });
 
     setUp(() {
-      mockAuth = _MockAuthService();
+      mockAuth = createMockAuthService();
       mockBloc = _MockBackgroundPublishBloc();
       mockDmRepository = _MockDmRepository();
       when(() => mockBloc.state).thenReturn(const BackgroundPublishState());

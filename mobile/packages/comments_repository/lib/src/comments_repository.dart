@@ -554,6 +554,7 @@ class CommentsRepository {
         videoDimensions: videoMetadata.videoDimensions,
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
+        videoSha256: videoMetadata.videoSha256,
         stickerTags: _stickerTagsOf(sentEvent.tags),
         contentWarningTags: _contentWarningTagsOf(sentEvent.tags),
         emojiTags: _emojiTagsOf(sentEvent.tags),
@@ -1857,6 +1858,7 @@ class CommentsRepository {
         videoDimensions: videoMetadata.videoDimensions,
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
+        videoSha256: videoMetadata.videoSha256,
         stickerTags: _stickerTagsOf(event.tags),
         contentWarningTags: _contentWarningTagsOf(event.tags),
         emojiTags: _emojiTagsOf(event.tags),
@@ -2060,6 +2062,7 @@ class CommentsRepository {
         videoDimensions: videoMetadata.videoDimensions,
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
+        videoSha256: videoMetadata.videoSha256,
         stickerTags: _stickerTagsOf(restComment.tags),
         contentWarningTags: _contentWarningTagsOf(restComment.tags),
         emojiTags: _emojiTagsOf(restComment.tags),
@@ -2076,7 +2079,10 @@ class CommentsRepository {
   // Keep the wire tags for the same creator-label parser as ordinary videos.
   static List<List<String>> _contentWarningTagsOf(List<List<String>> tags) => [
     for (final tag in tags)
-      if (tag case ['content-warning', ...] || ['l', _, 'content-warning', ...])
+      if (tag
+          case ['content-warning', ...] ||
+              ['l', _, 'content-warning', ...] ||
+              ['t', _, ...])
         List.unmodifiable(tag),
   ];
 
@@ -2102,8 +2108,10 @@ class CommentsRepository {
     String? videoDimensions;
     int? videoDuration;
     String? videoBlurhash;
+    String? videoSha256;
 
     for (final tag in tags) {
+      if (tag case ['x', final hash, ...]) videoSha256 = hash;
       if (tag.isEmpty || tag.first != 'imeta') continue;
 
       String? imetaUrlCandidate;
@@ -2125,6 +2133,8 @@ class CommentsRepository {
             videoDuration = int.tryParse(value);
           case 'blurhash':
             videoBlurhash = value;
+          case 'x':
+            videoSha256 ??= value;
         }
       });
 
@@ -2142,6 +2152,7 @@ class CommentsRepository {
       videoDimensions: videoDimensions,
       videoDuration: videoDuration,
       videoBlurhash: videoBlurhash,
+      videoSha256: videoSha256,
     );
   }
 
@@ -2188,6 +2199,7 @@ class _CommentVideoMetadata {
     this.videoDimensions,
     this.videoDuration,
     this.videoBlurhash,
+    this.videoSha256,
   });
 
   final String? videoUrl;
@@ -2195,6 +2207,7 @@ class _CommentVideoMetadata {
   final String? videoDimensions;
   final int? videoDuration;
   final String? videoBlurhash;
+  final String? videoSha256;
 }
 
 /// A comment the local user just posted, retained briefly in

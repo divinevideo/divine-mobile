@@ -34,6 +34,7 @@ class Comment extends Equatable {
     this.videoDimensions,
     this.videoDuration,
     this.videoBlurhash,
+    this.videoSha256,
     this.stickerTags = const [],
     this.contentWarningTags = const [],
     this.emojiTags = const [],
@@ -106,11 +107,14 @@ class Comment extends Equatable {
   /// Blurhash of the video thumbnail (NIP-92 imeta `blurhash` field).
   final String? videoBlurhash;
 
+  /// Video content hash for checking trusted labels on a reply.
+  final String? videoSha256;
+
   /// The `sticker` tags of a video reply, as it was published: where each
   /// sticker a viewer can tap stands on the video and what it opens.
   final List<List<String>> stickerTags;
 
-  /// Creator warning tags (NIP-36 and NIP-32) on this reply itself.
+  /// Creator warnings (NIP-36 and NIP-32) and hashtag tags on this reply.
   final List<List<String>> contentWarningTags;
 
   /// The NIP-30 `emoji` tags the comment was published with, which say where
@@ -155,6 +159,7 @@ class Comment extends Equatable {
     String? videoDimensions,
     int? videoDuration,
     String? videoBlurhash,
+    String? videoSha256,
     List<List<String>>? stickerTags,
     List<List<String>>? contentWarningTags,
     List<List<String>>? emojiTags,
@@ -179,6 +184,7 @@ class Comment extends Equatable {
     videoDimensions: videoDimensions ?? this.videoDimensions,
     videoDuration: videoDuration ?? this.videoDuration,
     videoBlurhash: videoBlurhash ?? this.videoBlurhash,
+    videoSha256: videoSha256 ?? this.videoSha256,
     stickerTags: stickerTags ?? this.stickerTags,
     contentWarningTags: contentWarningTags ?? this.contentWarningTags,
     emojiTags: emojiTags ?? this.emojiTags,
@@ -206,6 +212,7 @@ class Comment extends Equatable {
     videoDimensions,
     videoDuration,
     videoBlurhash,
+    videoSha256,
     stickerTags,
     contentWarningTags,
     emojiTags,
