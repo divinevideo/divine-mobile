@@ -144,12 +144,17 @@ class AnalyticsService implements BackgroundAwareService {
 
   static const String _analyticsEnabledKey = 'analytics_enabled';
 
+  // SharedPreferences is shared across provider rebuilds. The cached value
+  // becomes visible before the platform accepts or rejects a write.
+  static Future<bool>? _pendingPreferenceWrite;
+
   /// The consent decision stored on this device.
   ///
   /// For collectors that start before this service has initialized. An absent
   /// value counts as consent, as it does in [initialize]; a value that is not
   /// a bool fails closed, as a failed read does there.
   static bool storedAnalyticsConsent(SharedPreferences preferences) {
+    if (_pendingPreferenceWrite != null) return false;
     final stored = preferences.get(_analyticsEnabledKey);
     return stored == null || stored == true;
   }
@@ -243,6 +248,9 @@ class AnalyticsService implements BackgroundAwareService {
     try {
       // Load analytics preference from storage
       final prefs = await SharedPreferences.getInstance();
+      while (_pendingPreferenceWrite != null) {
+        await _pendingPreferenceWrite;
+      }
       if (_isDisposed) return;
       final storedConsent = storedAnalyticsConsent(prefs);
       _explicitOptIn = prefs.get(_analyticsEnabledKey) == true;
@@ -327,7 +335,19 @@ class AnalyticsService implements BackgroundAwareService {
   /// value and the in-memory one diverge exactly when a previous write failed,
   /// which is the case a retry has to be able to fix.
   Future<bool> setAnalyticsEnabled(bool enabled) async {
-    final persisted = await _persistAnalyticsPreference(enabled);
+    if (!enabled && !_isDisposed) {
+      _explicitOptIn = false;
+      _productEventQueue?.setSendingEnabled(false);
+    }
+    final previous = _pendingPreferenceWrite;
+    final write = previous == null
+        ? _persistAnalyticsPreference(enabled)
+        : previous.then((_) => _persistAnalyticsPreference(enabled));
+    _pendingPreferenceWrite = write;
+    final persisted = await write;
+    // A newer choice owns both the cached answer and the queue.
+    if (_pendingPreferenceWrite != write) return persisted;
+    _pendingPreferenceWrite = null;
     if (_isDisposed) return persisted;
     _explicitOptIn = persisted && enabled;
     await _applyAnalyticsConsent(persisted && enabled);

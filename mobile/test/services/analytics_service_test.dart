@@ -1,6 +1,7 @@
 // ABOUTME: Tests for analytics service view tracking and Nostr event publishing
 // ABOUTME: Verifies user preference controls, deduplication, and event flow
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:analytics/analytics.dart';
@@ -77,9 +78,15 @@ class _FailingWriteSharedPreferencesStore
     : super.withData();
 
   final _WriteFailure mode;
+  Completer<void>? holdOptIn;
+  final optInStarted = Completer<void>();
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
+    if (value == true && holdOptIn != null) {
+      optInStarted.complete();
+      await holdOptIn!.future;
+    }
     return switch (mode) {
       _WriteFailure.rejected => false,
       _WriteFailure.throws => throw Exception('storage unavailable'),
@@ -1950,6 +1957,37 @@ void main() {
           );
 
           expect(await service.setAnalyticsEnabled(false), isFalse);
+        });
+
+        test('replacement waits for a pending opt-in to settle', () async {
+          final service = await serviceWithFailingWrites(
+            _WriteFailure.rejected,
+            storedConsent: false,
+          );
+          final store =
+              SharedPreferencesStorePlatform.instance
+                  as _FailingWriteSharedPreferencesStore;
+          final pending = store.holdOptIn = Completer<void>();
+          final saving = service.setAnalyticsEnabled(true);
+          await store.optInStarted.future;
+          service.dispose();
+
+          final queue = _MockProductEventQueue();
+          when(queue.clear).thenAnswer((_) async {});
+          when(queue.recoverPublishingAndFlush).thenAnswer((_) async {});
+          analyticsService = AnalyticsService(
+            backgroundActivityManager: BackgroundActivityManager(),
+            productEventQueue: queue,
+            requireProductOptIn: true,
+            productAnalyticsEnabled: true,
+          )..setProductAccountAllowed(allowed: true);
+          final initializing = analyticsService.initialize();
+          await pumpEventQueue();
+          pending.complete();
+          expect(await saving, isFalse);
+          await initializing;
+          verifyNever(() => queue.setSendingEnabled(true));
+          expect(analyticsService.analyticsEnabled, isFalse);
         });
 
         for (final mode in _WriteFailure.values) {
