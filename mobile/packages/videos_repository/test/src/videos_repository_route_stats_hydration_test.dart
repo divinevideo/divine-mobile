@@ -66,6 +66,7 @@ void main() {
 
       when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
       when(() => funnelcake.isAvailable).thenReturn(true);
+      when(() => funnelcake.getVideoEvent(any())).thenAnswer((_) async => null);
       when(
         () => localStorage.getEventsByDTag(any()),
       ).thenAnswer((_) async => const []);
@@ -423,7 +424,7 @@ void main() {
     test('verified-only filter throws ProofVerdictUnavailableException on '
         'transient timeout error and >3s stats timeout', () {
       final verifiedOnly = testVisibilityPolicy(
-        hides: (video) => !video.hasAcceptedProof,
+        hidesSource: (video) => !video.hasAcceptedProof,
       );
 
       // Case 1: transient timeout throws ProofVerdictUnavailableException.
