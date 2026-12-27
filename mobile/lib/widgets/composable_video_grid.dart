@@ -67,6 +67,7 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
     this.onLoadMore,
     this.isLoadingMore = false,
     this.hasMoreContent = false,
+    this.fillViewport = false,
     this.loadMoreThreshold = 5,
     this.headerSlivers = const [],
     this.selectedVideoIds,
@@ -95,6 +96,11 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
 
   /// Whether there is more content available to load.
   final bool hasMoreContent;
+
+  /// Continue after layout when the page leaves no room to scroll.
+  /// Only enable on successful loads with bounded pagination. Leave this
+  /// off on errors so a failed request waits for the viewer to retry.
+  final bool fillViewport;
 
   /// Number of items from the bottom to trigger load more.
   final int loadMoreThreshold;
@@ -133,7 +139,13 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
 
 class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     with ScrollPaginationMixin {
-  final ScrollController _scrollController = ScrollController();
+  // VideoGridFilter can spend its first frame loading without a scroll
+  // position. Wait for the actual grid before checking its extent.
+  late final ScrollController _scrollController = ScrollController(
+    onAttach: (_) {
+      if (widget.fillViewport && canLoadMore()) continuePagination();
+    },
+  );
   late final OwnerVideoActionsCubit _ownerVideoActionsCubit;
 
   @override
@@ -159,6 +171,17 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
           ref.read(creatorDeleteEnforcementRepositoryProvider),
     );
     initPagination();
+  }
+
+  @override
+  void didUpdateWidget(ComposableVideoGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.fillViewport || !canLoadMore()) return;
+    if (!oldWidget.fillViewport ||
+        !oldWidget.hasMoreContent ||
+        widget.videos.length > oldWidget.videos.length) {
+      continuePagination();
+    }
   }
 
   @override
