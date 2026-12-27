@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -37,10 +38,9 @@ class _NoopTransientRenderCleaner implements TransientRenderCleaner {
 class _HookRecordingUploadRepository extends UploadRepository {
   _HookRecordingUploadRepository({
     required BlossomUploadService blossomService,
-    required Box<PendingUpload> box,
+    required super.openPendingUploadsBox,
   }) : super(
          blossomService: blossomService,
-         openPendingUploadsBox: ({bool forceReinit = false}) async => box,
          crashReporter: _NoopCrashReporter(),
          thumbnailExtractor:
              ({
@@ -66,12 +66,46 @@ class _HookRecordingUploadRepository extends UploadRepository {
 void main() {
   group(UploadRepository, () {
     group('lazy initialization', () {
+      test('does not save an upload when its owner is removed '
+          'during storage initialization', () async {
+        final box = _MockPendingUploadBox();
+        when(() => box.isOpen).thenReturn(true);
+        when(() => box.values).thenReturn(const <PendingUpload>[]);
+        final upload = PendingUpload.create(
+          localVideoPath: '/tmp/late-start.mp4',
+          nostrPubkey:
+              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        );
+        registerFallbackValue(upload);
+        when(() => box.put(any(), any())).thenAnswer((_) async {});
+
+        final opening = Completer<Box<PendingUpload>>();
+        var attempts = 0;
+        final repository = _HookRecordingUploadRepository(
+          blossomService: _MockBlossomUploadService(),
+          openPendingUploadsBox: ({bool forceReinit = false}) async =>
+              ++attempts == 1 ? opening.future : box,
+        );
+        addTearDown(repository.dispose);
+
+        final start = repository.startUpload(
+          videoFile: File(upload.localVideoPath),
+          nostrPubkey: upload.nostrPubkey,
+        );
+        expect(attempts, 1);
+        await repository.deleteAllForOwner(upload.nostrPubkey);
+        opening.complete(box);
+
+        await expectLater(start, throwsStateError);
+        verifyNever(() => box.put(any(), any()));
+      });
+
       test('notifies the facade when startUpload opens storage', () async {
         final box = _MockPendingUploadBox();
         when(() => box.isOpen).thenReturn(true);
         final repository = _HookRecordingUploadRepository(
           blossomService: _MockBlossomUploadService(),
-          box: box,
+          openPendingUploadsBox: ({bool forceReinit = false}) async => box,
         );
         addTearDown(repository.dispose);
 
