@@ -455,6 +455,102 @@ void main() {
         expect(bloc.state.isLoadingMore, isFalse);
       });
 
+      test(
+        'stops when a duplicate-only walk returns to an earlier cursor',
+        () async {
+          final shown = createTestVideo('1' * 64);
+          final requests = <String>[];
+          when(
+            () => mockVideosRepository.getNewVideos(
+              cursor: any(named: 'cursor'),
+              until: any(named: 'until'),
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer((call) async {
+            final cursor = call.namedArguments[#cursor] as String?;
+            if (cursor != null) requests.add(cursor);
+            // Leave a finite exit even if a cycle goes undetected.
+            return HomeFeedResult(
+              videos: [shown],
+              hasMore: requests.length < 3,
+              paginationCursor: cursor == 'second' ? 'third' : 'second',
+            );
+          });
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.latest));
+          await pumpEventQueue();
+          expect(bloc.state.videos, [shown]);
+
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await pumpEventQueue();
+
+          expect(requests, ['second', 'third']);
+          expect(bloc.state.videos, [shown]);
+          expect(bloc.state.hasMore, isFalse);
+          expect(bloc.state.isLoadingMore, isFalse);
+        },
+      );
+
+      for (final visibleAtLimit in [false, true]) {
+        test(
+          'bounds capped pages and considers the final page (visible: $visibleAtLimit)',
+          () async {
+            final first = [
+              createTestVideo('1' * 64, createdAt: 600),
+              createTestVideo('2' * 64, createdAt: 500),
+            ];
+            final next = createTestVideo(
+              '3' * 64,
+              createdAt: 300,
+              pubkey: '1' * 64,
+            );
+            var requests = 0;
+            when(
+              () => mockVideosRepository.getNewVideos(
+                until: any(named: 'until'),
+                skipCache: any(named: 'skipCache'),
+                revalidate: any(named: 'revalidate'),
+              ),
+            ).thenAnswer((call) async {
+              final until = call.namedArguments[#until] as int?;
+              if (until == null) {
+                return HomeFeedResult(videos: first, hasMore: true);
+              }
+              requests++;
+              final hidden = createTestVideo(
+                (requests + 3).toRadixString(16).padLeft(64, '0'),
+                createdAt: until - 1,
+              );
+              return HomeFeedResult(
+                videos: [
+                  if (visibleAtLimit && requests == maxSeenOnlyFeedPages)
+                    next
+                  else
+                    hidden,
+                ],
+                hasMore: requests <= maxSeenOnlyFeedPages,
+              );
+            });
+
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            bloc.add(const VideoFeedStarted(mode: FeedMode.latest));
+            await pumpEventQueue();
+            expect(bloc.state.videos, first);
+
+            bloc.add(const VideoFeedLoadMoreRequested());
+            await pumpEventQueue();
+
+            expect(requests, maxSeenOnlyFeedPages);
+            expect(bloc.state.videos, [...first, if (visibleAtLimit) next]);
+            expect(bloc.state.hasMore, visibleAtLimit);
+            expect(bloc.state.isLoadingMore, isFalse);
+          },
+        );
+      }
+
       test('retries a failed page after the pages it skipped', () async {
         final first = [
           createTestVideo('1' * 64, createdAt: 600),
