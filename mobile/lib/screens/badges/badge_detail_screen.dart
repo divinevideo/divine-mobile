@@ -1213,7 +1213,7 @@ class _BlockClaimantsConfirmationScreenState
                                   leadingIcon: cancelOnly
                                       ? null
                                       : DivineIconName.prohibit,
-                                  maxLines: 2,
+                                  maxLines: 3,
                                   isLoading:
                                       state.actionStatus ==
                                       BadgeDetailActionStatus.blockingClaimants,

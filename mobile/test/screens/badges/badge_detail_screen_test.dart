@@ -772,10 +772,12 @@ void main() {
       );
     });
 
-    testWidgets('fits a long opt-in label on a narrow phone', (tester) async {
+    testWidgets('fits a long opt-in label with larger text', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 780);
       addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       const spanish = Locale('es');
       final es = lookupAppLocalizations(spanish);
       when(() => repository.loadViewerDetail(any())).thenAnswer(
