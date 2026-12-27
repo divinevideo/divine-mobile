@@ -578,10 +578,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(emailSubject, l10n.supportAppealEmailSubject);
-      expect(emailBody, contains(l10n.supportAppealEmailBody));
-      expect(emailBody, isNot(contains(l10n.supportContactSupportSubtitle)));
-      expect(emailBody, isNot(contains('npub1')));
-      expect(emailBody, contains(l10n.supportCouldNotOpenMessages));
+      // The whole body, so nothing that identifies the account can be added
+      // to it unnoticed.
+      expect(
+        emailBody,
+        '${l10n.supportCouldNotOpenMessages}\n\n'
+        '${l10n.supportAppealEmailBody}',
+      );
     });
 
     testWidgets('appeal falls back to email when opening messages throws', (

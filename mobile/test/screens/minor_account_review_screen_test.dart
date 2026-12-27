@@ -1208,17 +1208,10 @@ void main() {
           expect(emailSubject, l10n.supportAppealEmailSubject);
           expect(
             emailBody,
-            contains(l10n.supportAppealEmailBody),
+            '${l10n.supportCouldNotOpenMessages}\n\n'
+            '${l10n.minorAccountReviewCaseId('case-navigation')}\n\n'
+            '${l10n.supportAppealEmailBody}',
           );
-          expect(
-            emailBody,
-            isNot(contains(l10n.supportContactSupportSubtitle)),
-          );
-          expect(
-            emailBody,
-            contains(l10n.minorAccountReviewCaseId('case-navigation')),
-          );
-          expect(emailBody, contains(l10n.supportCouldNotOpenMessages));
         },
       );
 
