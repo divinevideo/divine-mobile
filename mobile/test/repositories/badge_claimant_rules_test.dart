@@ -12,14 +12,16 @@ import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _Blocks extends Mock implements ContentBlocklistRepository {}
 
 class _RefusingPreferences extends Mock implements SharedPreferences {}
 
 void main() {
   final owner = 'a' * 64;
-  final old = 'b' * 64;
-  final next = 'c' * 64;
+  final old = testPubkeyFromSeed(1);
+  final next = testPubkeyFromSeed(2);
   final first = BadgeCoordinate(pubkey: 'd' * 64, identifier: 'same:badge');
   final second = BadgeCoordinate(pubkey: 'e' * 64, identifier: 'same:badge');
 
