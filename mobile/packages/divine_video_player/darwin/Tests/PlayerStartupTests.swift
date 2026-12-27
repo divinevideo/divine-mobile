@@ -76,6 +76,15 @@ enum PlayerStartupTests {
             instance.playbackDiagnosticState.pendingLoads == 0,
             "pendingLoads should settle to 0"
         )
+        precondition(
+            instance.debugPrerollCount == 0,
+            "a looping feed clip should load without a preroll, got \(instance.debugPrerollCount)"
+        )
+        _ = await messenger.invoke(channel: channel, method: "seekTo", arguments: ["positionMs": 500])
+        precondition(
+            instance.debugPrerollCount == 1,
+            "a paused seek should still preroll once, got \(instance.debugPrerollCount)"
+        )
     }
 
     static func makeTestMP4(at url: URL) throws {

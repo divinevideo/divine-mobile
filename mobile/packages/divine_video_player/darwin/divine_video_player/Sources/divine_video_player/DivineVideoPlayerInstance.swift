@@ -20,6 +20,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var diagnosticPendingLoads = 0
     /// Number of times `configureQueue(with:)` built or rebuilt the player queue.
     private(set) var debugQueueConfigurationCount = 0
+    /// Number of prerolls `safePreroll(at:isRetry:)` asked for.
+    private(set) var debugPrerollCount = 0
     var playbackDiagnosticState: PlaybackDiagnosticState {
         PlaybackDiagnosticState(
             disposed: diagnosticDisposed,
@@ -2306,6 +2308,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         cancelPendingPreroll()
         guard pendingSeek == nil, let player = self.player, let item = player.currentItem,
             player.rate == 0 else { return }
+        debugPrerollCount += 1
         if player.status == .readyToPlay {
             prerollReadyPlayer(player, item: item, at: time, isRetry: isRetry)
             return
