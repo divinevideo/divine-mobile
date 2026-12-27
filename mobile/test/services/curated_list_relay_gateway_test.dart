@@ -793,7 +793,7 @@ void main() {
         final sealed = await gateway.sealItemTags(_list());
 
         // Only our own lists are encrypted to us. Reporting notSealed would
-        // let the caller merge the ciphertext as if it were a description.
+        // call this a public list, when it is a private one we cannot read.
         final unsealed = await gateway.unsealItemTags(
           _event(content: sealed!, pubkey: _strangerPubkey),
         );

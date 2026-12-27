@@ -940,7 +940,8 @@ void main() {
       });
 
       test(
-        'fromEvent still reads content as a description for public lists',
+        'fromEvent still reads plain text content as a description for public '
+        'lists',
         () {
           final event = _makeEvent(
             tags: [
