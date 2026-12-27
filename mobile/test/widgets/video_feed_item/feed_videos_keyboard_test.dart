@@ -484,6 +484,24 @@ void main() {
           await unmount(tester);
         });
 
+        testWidgets('Up on the first page keeps the hold, so a tap still '
+            'plays through the feed', (tester) async {
+          await pumpFeed(tester, [_makeVideo(0)], startPaused: true);
+
+          await press(tester, LogicalKeyboardKey.arrowUp);
+          expect(harness.countCalls('play'), 0);
+
+          final volumeUpdates = harness.countCalls('setVolume');
+          await tester.tap(find.byType(PlayerGestureSurface));
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          // Playing through the feed applies the volume; a direct controller
+          // play skips it.
+          expect(harness.countCalls('setVolume'), volumeUpdates + 1);
+          await unmount(tester);
+        });
+
         testWidgets('a manual page change resumes while programmatic moves '
             'keep the pause hold', (tester) async {
           final feedKey = GlobalKey<FeedVideosState>();
@@ -562,6 +580,32 @@ void main() {
           );
           return (feed, observedPositions);
         }
+
+        testWidgets('the paused overlay offers Auto under reduced motion', (
+          tester,
+        ) async {
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          await pumpSeries(tester);
+
+          await tester.tap(find.byType(PlayerGestureSurface));
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump(const Duration(milliseconds: 220));
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final toggle = find.bySemanticsLabel(
+            l10n.videoActionEnableAutoAdvance,
+          );
+          expect(toggle, findsOneWidget);
+          await tester.tap(toggle);
+          await tester.pump();
+          await finishPlays(tester, 0, 1);
+          expect(activeIndices, equals([1]));
+          await unmount(tester);
+        });
 
         testWidgets('Auto cuts between episodes and wraps to a warm start', (
           tester,
