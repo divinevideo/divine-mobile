@@ -106,9 +106,17 @@ VideoEvent _classic(String id) => VideoEvent(
 );
 
 class _LoadedClassicVinesFeed extends ClassicVinesFeed {
+  _LoadedClassicVinesFeed({this.warnFirst = false});
+
+  final bool warnFirst;
+
   @override
   Future<VideoFeedState> build() async => VideoFeedState(
-    videos: [_classic(_firstClassicId), _classic(_secondClassicId)],
+    videos: [
+      _classic(_firstClassicId)
+          .copyWith(warnLabels: warnFirst ? ['violence'] : []),
+      _classic(_secondClassicId),
+    ],
     hasMoreContent: false,
   );
 }
@@ -196,13 +204,16 @@ void main() {
         await logCapture.clearAllLogs();
       });
 
-      Future<void> pumpLoadedTab(WidgetTester tester) async {
+      Future<void> pumpLoadedTab(
+        WidgetTester tester, {
+        bool warnFirst = false,
+      }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
               classicVinesAvailableProvider.overrideWith((ref) async => true),
               classicVinesFeedProvider.overrideWith(
-                _LoadedClassicVinesFeed.new,
+                () => _LoadedClassicVinesFeed(warnFirst: warnFirst),
               ),
               feedRepositoryProvider.overrideWithValue(feedRepository),
             ],
@@ -214,6 +225,17 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
+
+      testWidgets('covers warned thumbnails in Classics', (tester) async {
+        await pumpLoadedTab(tester, warnFirst: true);
+        expect(
+          tester
+              .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
+              .video
+              .id,
+          _secondClassicId,
+        );
+      });
 
       testWidgets('opens the tapped classic in the fullscreen feed', (
         tester,

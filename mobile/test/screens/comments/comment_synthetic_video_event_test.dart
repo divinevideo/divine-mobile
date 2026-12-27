@@ -4,6 +4,32 @@ import 'package:openvine/screens/comments/comment_synthetic_video_event.dart';
 
 void main() {
   group('CommentSyntheticVideoEventX', () {
+    test('keeps distinct creator labels and a reasonless warning', () {
+      final comment = Comment(
+        id: 'c' * 64,
+        content: '',
+        authorPubkey: 'd' * 64,
+        createdAt: DateTime.utc(2026),
+        rootEventId: 'a' * 64,
+        rootAuthorPubkey: 'b' * 64,
+        videoSha256: 'f' * 64,
+        contentWarningTags: const [
+          ['t', 'nsfw'],
+          ['l', 'profanity', 'content-warning'],
+          ['content-warning', 'profanity'],
+          ['content-warning'],
+        ],
+      );
+
+      final video = comment.toSyntheticVideoEvent();
+      expect(video.sha256, 'f' * 64);
+      expect(video.hashtags, ['nsfw']);
+      expect(video.contentWarningLabels, [
+        'profanity',
+        'content-warning',
+      ]);
+    });
+
     test('preserves addressable root tags for video reply navigation', () {
       const rootEventId =
           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

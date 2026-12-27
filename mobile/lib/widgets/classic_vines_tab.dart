@@ -27,6 +27,7 @@ import 'package:openvine/widgets/classic_viners_slider.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
 import 'package:openvine/widgets/user_name.dart';
+import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -406,8 +407,8 @@ class _ClassicVideoItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: Stack(
             children: [
-              VideoTileThumbnailBoundary(
-                key: ValueKey(video.id),
+              VideoGridPreview(
+                video: video,
                 child: VideoThumbnailWidget(video: video),
               ),
               Positioned(

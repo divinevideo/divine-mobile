@@ -237,13 +237,7 @@ class _RepostGridTile extends ConsumerWidget {
         borderRadius: BorderRadius.circular(4),
         child: DecoratedBox(
           decoration: BoxDecoration(color: context.vineColors.card),
-          child: VideoTileThumbnailBoundary(
-            key: ValueKey(videoEvent.id),
-            child: ProfileTabThumbnail(
-              thumbnailUrl: videoEvent.thumbnailUrl,
-              blurhash: videoEvent.blurhash,
-            ),
-          ),
+          child: ProfileVideoThumbnail(video: videoEvent),
         ),
       ),
     ),

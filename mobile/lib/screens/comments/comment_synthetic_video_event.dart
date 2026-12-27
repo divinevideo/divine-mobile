@@ -31,6 +31,16 @@ extension CommentSyntheticVideoEventX on Comment {
       duration: videoDuration,
       dimensions: videoDimensions,
       blurhash: videoBlurhash,
+      sha256: videoSha256,
+      hashtags: [
+        for (final tag in contentWarningTags)
+          if (tag case ['t', final hashtag, ...]) hashtag,
+      ],
+      contentWarningLabels: contentWarningTags
+          .map(creatorContentWarningForTag)
+          .whereType<String>()
+          .toSet()
+          .toList(),
       // The video reply's own stickers, so a viewer can tap them here too.
       stickerRegions: VideoStickerRegion.fromTags(stickerTags),
       // The comment model only sets replyToEventId for a nested reply.

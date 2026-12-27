@@ -28,6 +28,8 @@ void main() {
     late MockFunnelcakeApiClient mockFunnelcakeApiClient;
     late CommentsRepository repository;
 
+    const replyVideoHash =
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
     const testRootEventId =
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const testRootAuthorPubkey =
@@ -290,8 +292,10 @@ void main() {
                     'image https://media.divine.video/reply/12345.jpg',
                     'dim 720x1280',
                     'duration 6',
+                    'x $replyVideoHash',
                     'blurhash LKO2?U%2Tw=w]~RBVZRi};RPxuwH',
                   ],
+                  ['content-warning'],
                   [
                     'sticker',
                     'reply',
@@ -322,6 +326,10 @@ void main() {
 
         expect(result.comments, hasLength(1));
         expect(result.comments.first.hasVideo, isTrue);
+        expect(result.comments.first.videoSha256, replyVideoHash);
+        expect(result.comments.first.contentWarningTags, [
+          ['content-warning'],
+        ]);
         expect(
           result.comments.first.stickerTags,
           equals([
@@ -690,6 +698,12 @@ void main() {
             ['a', rootAddressableId, ''],
             ['d', 'video_reply_d'],
             ['imeta', 'url https://media.divine.video/video.mp4'],
+            ['l', 'violence', 'content-warning'],
+            ['t', 'adult'],
+            [
+              'x',
+              replyVideoHash,
+            ],
             ['title', 'Reply title'],
             ['summary', 'Video reply summary'],
             ['sticker', 'countdown', '1794391200', '0.5 0.2 0.6 0.1', '0'],
@@ -710,6 +724,11 @@ void main() {
         expect(result.comments.first.id, equals('video_reply'));
         expect(result.comments.first.rootAddressableId, rootAddressableId);
         expect(result.comments.first.hasVideo, isTrue);
+        expect(result.comments.first.videoSha256, replyVideoHash);
+        expect(result.comments.first.contentWarningTags, [
+          ['l', 'violence', 'content-warning'],
+          ['t', 'adult'],
+        ]);
         expect(
           result.comments.first.stickerTags,
           equals([
