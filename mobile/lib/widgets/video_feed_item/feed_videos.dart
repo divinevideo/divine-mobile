@@ -880,16 +880,15 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                 _consumptionAnalytics.sessionBoundary) {
               _resetSeenVideos();
             }
+            // An animated move also reports the pages it passes.
             final isProgrammaticActivation =
-                index == _activeIndex || index == _programmaticActivationIndex;
+                index == _activeIndex || _programmaticActivationIndex != null;
             if (index == _programmaticActivationIndex) {
               _programmaticActivationIndex = null;
             }
             _activeIndex = index;
             if (!isProgrammaticActivation) _failedSeriesEpisodeIds.clear();
-            if (_isStartPaused &&
-                !isProgrammaticActivation &&
-                _programmaticActivationIndex == null) {
+            if (_isStartPaused && !isProgrammaticActivation) {
               // The feed checked its gate before reporting the page change.
               // Open it now that a manual move actually reached another page.
               _isStartPaused = false;

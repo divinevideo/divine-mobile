@@ -3488,6 +3488,50 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
+    testWidgets('records no depth for the videos Auto passes on its way back '
+        'to the first', (tester) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      final videos = [
+        for (final digit in ['a', 'b', 'c']) _makeVideo(id: digit * 64),
+      ];
+      final activeIndexes = <int>[];
+      await _pumpFeedVideos(
+        tester,
+        videos: videos,
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        onActiveVideoChanged: (_, index) => activeIndexes.add(index),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.widget<InfiniteVideoFeed>(
+        find.byType(InfiniteVideoFeed),
+      );
+
+      for (var index = 0; index < videos.length; index++) {
+        feed.onVideoLoopCompleted!(index);
+        await tester.pump();
+        for (var frame = 0; frame < 60; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      expect(activeIndexes, equals([1, 2, 1, 0]));
+      expect(analytics.events, isEmpty);
+
+      // Control: a swipe after the wrap still counts.
+      feed.onActiveVideoChanged!(videos[1], 1);
+      await tester.pump();
+      expect(analytics.events.single.parameters['depth'], equals(2));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     for (final status in [
       PlaybackStatus.forbidden,
       PlaybackStatus.ageRestricted,
