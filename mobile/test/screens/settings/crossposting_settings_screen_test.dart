@@ -178,6 +178,14 @@ void main() {
             CrosspostingPlatformSettings(
               platform: platform,
               enabled: false,
+              connection: platform == CrosspostingPlatform.youtube
+                  ? const CrosspostingConnection(
+                      id: 'paused',
+                      externalAccountName: 'Linked channel',
+                      platform: CrosspostingPlatform.youtube,
+                      status: CrosspostingConnectionStatus.connected,
+                    )
+                  : null,
               supportsAutomatic: false,
               mode: CrosspostingMode.disabled,
             ),
@@ -188,6 +196,8 @@ void main() {
       expect(find.text('TikTok'), findsOneWidget);
       expect(find.text('YouTube'), findsOneWidget);
       expect(find.text(l10n.crosspostingUnavailable), findsNWidgets(2));
+      expect(find.text('Linked channel'), findsOneWidget);
+      expect(find.text(l10n.crosspostingDisconnect), findsOneWidget);
       expect(find.text(l10n.crosspostingConnect), findsNothing);
       expect(find.byType(CrosspostingBenefitCard), findsNothing);
     });

@@ -674,6 +674,7 @@ const _knownUntranslatedDebt = <String>{
   'crosspostPrivate',
   'crosspostUnlisted',
   'crosspostPublic',
+  'crosspostAudienceMismatch',
   'crosspostReviewAgain',
   'crosspostUnknownResult',
   'crosspostProviderBilling',

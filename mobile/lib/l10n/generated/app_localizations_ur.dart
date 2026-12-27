@@ -28,6 +28,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get crosspostPublic => 'Public';
 
   @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
   String get crosspostReviewAgain =>
       'Your account or sharing options changed. Open Crosspost again to review them.';
 

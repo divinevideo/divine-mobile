@@ -41,6 +41,7 @@ class CrosspostJob {
     required this.platform,
     required this.status,
     this.externalPostUrl,
+    this.youtubePrivacyStatus,
     this.errorCode,
     this.errorMessage,
   });
@@ -51,6 +52,7 @@ class CrosspostJob {
       platform: json['platform'] as String? ?? '',
       status: CrosspostJobStatus.fromWire(json['status'] as String?),
       externalPostUrl: json['externalPostUrl'] as String?,
+      youtubePrivacyStatus: json['youtubePrivacyStatus'] as String?,
       errorCode: json['errorCode'] as String?,
       errorMessage: json['errorMessage'] as String?,
     );
@@ -63,6 +65,7 @@ class CrosspostJob {
   /// Platform permalink, present once [status] is
   /// [CrosspostJobStatus.posted].
   final String? externalPostUrl;
+  final String? youtubePrivacyStatus;
   final String? errorCode;
   final String? errorMessage;
 }

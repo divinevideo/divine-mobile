@@ -17,6 +17,7 @@ class CrosspostingPlatformSettings extends Equatable {
     required this.supportsAutomatic,
     required this.mode,
     this.connection,
+    this.activeConnection,
     this.enabled = true,
   });
 
@@ -24,6 +25,9 @@ class CrosspostingPlatformSettings extends Equatable {
   final bool supportsAutomatic;
   final bool enabled;
   final CrosspostingConnection? connection;
+  // A mode change always targets the active account. It can differ from
+  // the one saved when automatic posting was originally enabled.
+  final CrosspostingConnection? activeConnection;
   final CrosspostingMode mode;
 
   bool get isConnected =>
@@ -37,7 +41,8 @@ class CrosspostingPlatformSettings extends Equatable {
       platform: platform,
       enabled: enabled,
       supportsAutomatic: supportsAutomatic,
-      connection: connection,
+      connection: mode == null ? connection : activeConnection ?? connection,
+      activeConnection: mode == null ? activeConnection : null,
       mode: mode ?? this.mode,
     );
   }
@@ -48,6 +53,7 @@ class CrosspostingPlatformSettings extends Equatable {
     supportsAutomatic,
     enabled,
     connection,
+    activeConnection,
     mode,
   ];
 }
@@ -192,19 +198,31 @@ class CrosspostingRepository {
             preference?.mode == CrosspostingMode.automatic
         ? CrosspostingMode.manual
         : (preference?.mode ?? CrosspostingMode.disabled);
+    final active = _connectionFor(
+      _publishingAccounts(connections),
+      platformInfo.platform,
+      preference?.connectionId,
+    );
+    // Automatic jobs use the exact saved connection, even if it has expired.
+    final saved = mode == CrosspostingMode.automatic
+        ? connections
+              .where(
+                (c) =>
+                    c.platform == platformInfo.platform &&
+                    c.id == preference?.connectionId &&
+                    c.status != CrosspostingConnectionStatus.disconnected,
+              )
+              .firstOrNull
+        : null;
     return CrosspostingPlatformSettings(
       platform: platformInfo.platform,
       enabled: platformInfo.enabled,
       supportsAutomatic: platformInfo.supportsAutomatic,
-      // Automatic jobs use the saved connection, unlike manual requests.
-      connection: _connectionFor(
-        mode == CrosspostingMode.automatic
-            ? connections
-            : _publishingAccounts(connections),
-        platformInfo.platform,
-        preference?.connectionId,
-      ),
-      mode: mode,
+      connection: saved ?? active,
+      activeConnection: saved != null && saved != active ? active : null,
+      mode: mode == CrosspostingMode.automatic && saved == null
+          ? CrosspostingMode.disabled
+          : mode,
     );
   }
 

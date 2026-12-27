@@ -150,15 +150,16 @@ void main() {
           CrosspostingPlatformSettings(
             platform: CrosspostingPlatform.instagram,
             supportsAutomatic: true,
-            connection: instagramConnected,
+            connection: instagramReauth,
+            activeConnection: instagramConnected,
             mode: CrosspostingMode.automatic,
           ),
         ],
       );
       expect(settings.first.isConnected, isTrue);
       expect(settings.first.needsReauth, isFalse);
-      expect(settings.last.isConnected, isTrue);
-      expect(settings.last.needsReauth, isFalse);
+      expect(settings.last.isConnected, isFalse);
+      expect(settings.last.needsReauth, isTrue);
     });
 
     test(
@@ -359,9 +360,13 @@ void main() {
             ),
           ],
         );
+        final automatic = (await repository.loadSettings()).single;
+        expect(automatic.connection?.id, 'older');
+        final manual = automatic.copyWith(mode: CrosspostingMode.manual);
+        expect(manual.connection, active);
         expect(
-          (await repository.loadSettings()).single.connection?.id,
-          'older',
+          manual.copyWith(mode: CrosspostingMode.automatic).connection,
+          active,
         );
       },
     );

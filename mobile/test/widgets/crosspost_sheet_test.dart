@@ -82,6 +82,7 @@ void main() {
     Future<void> openSheet(
       WidgetTester tester, {
       CrosspostingConnection target = connection,
+      List<CrosspostingConnection> extra = const [],
     }) async {
       response = Completer<List<CrosspostJob>>();
       await tester.pumpWidget(
@@ -100,7 +101,7 @@ void main() {
                           context: context,
                           container: container,
                           eventId: eventId,
-                          connections: [target],
+                          connections: [target, ...extra],
                         );
                         sheetClosed = true;
                       },
@@ -279,6 +280,34 @@ void main() {
       );
     });
 
+    testWidgets('keeps all destinations reachable on short screens', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(375, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await openSheet(
+        tester,
+        extra: [
+          for (final platform in [
+            CrosspostingPlatform.x,
+            CrosspostingPlatform.tiktok,
+            CrosspostingPlatform.youtube,
+          ])
+            CrosspostingConnection(
+              id: platform.wireName,
+              platform: platform,
+              externalAccountId: 'channel',
+              status: CrosspostingConnectionStatus.connected,
+            ),
+        ],
+      );
+      expect(tester.takeException(), isNull);
+      final submit = find.text(l10n.tiktokReview);
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      expect(submit.hitTestable(), findsOneWidget);
+    });
+
     testWidgets(
       'shows the channel and requires a fresh audience before submitting',
       (tester) async {
@@ -302,12 +331,13 @@ void main() {
             youtube: choice,
           ),
         ).thenAnswer(
-          (_) async => const [
-            CrosspostJob(
-              id: 'job',
-              platform: 'youtube',
-              status: CrosspostJobStatus.posted,
-            ),
+          (_) async => [
+            CrosspostJob.fromJson({
+              'id': 'job',
+              'platform': 'youtube',
+              'status': 'posted',
+              'youtubePrivacyStatus': 'public',
+            }),
           ],
         );
         await openSheet(tester, target: target);
@@ -340,6 +370,7 @@ void main() {
             youtube: choice,
           ),
         ).called(1);
+        expect(find.text(l10n.crosspostAudienceMismatch), findsOneWidget);
         expect(sheetClosed, isTrue);
       },
     );

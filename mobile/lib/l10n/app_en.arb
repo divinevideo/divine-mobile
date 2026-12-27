@@ -9,6 +9,8 @@
   "@crosspostUnlisted": {"description": "Crossposting destination status or audience control."},
   "crosspostPublic": "Public",
   "@crosspostPublic": {"description": "Crossposting destination status or audience control."},
+  "crosspostAudienceMismatch": "This upload may use an earlier audience. Check visibility in YouTube before sharing.",
+  "@crosspostAudienceMismatch": {"description": "Warn that a previous upload did not use the requested visibility."},
   "crosspostReviewAgain": "Your account or sharing options changed. Open Crosspost again to review them.",
   "@crosspostReviewAgain": {"description": "Crossposting destination status or audience control."},
   "crosspostUnknownResult": "Check your account before trying again. This video may already be posted.",

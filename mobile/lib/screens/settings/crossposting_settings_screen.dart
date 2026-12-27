@@ -360,6 +360,12 @@ class _PlatformCard extends StatelessWidget {
               title: entry.platform.displayName,
               body: context.l10n.crosspostingUnavailable,
             ),
+            if (identity != null)
+              _StatusLine(
+                text: identity,
+                dotColor: null,
+                textColor: colors.secondaryText,
+              ),
             if (entry.connection != null)
               DivineButton(
                 type: DivineButtonType.secondary,

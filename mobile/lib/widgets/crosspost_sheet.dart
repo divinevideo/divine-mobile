@@ -57,139 +57,145 @@ Future<void> showCrosspostSheetForEvent({
   return VineBottomSheet.show<void>(
     context: context,
     showHeaderDivider: false,
-    body: BlocProvider(
-      create: (_) {
-        final picker = VideoCrosspostCubit(
-          repository: repository,
-          eventId: eventId,
-          initialConnections: connections,
-        );
-        // A previously hidden linked account must not silently join a post.
-        if (picker.state.selectedPlatforms.contains('x')) {
-          picker.togglePlatform('x');
-        }
-        return picker;
-      },
-      child: Builder(
-        builder: (sheetContext) {
-          var submitted = false;
-          return CrosspostSheetView(
-            onSubmit: () async {
-              if (submitted) return;
-              submitted = true;
-              final state = sheetContext.read<VideoCrosspostCubit>().state;
-              final selected = state.selectedConnections;
-              final accounts = selected.where(
-                (c) => c.platform.wireName == 'tiktok',
-              );
-              TikTokConfirmation? confirmation;
-              if (accounts.isNotEmpty) {
-                try {
-                  final owner = container.read(crosspostingOwnerPubkeyProvider);
-                  if (owner == null ||
-                      owner.isEmpty ||
-                      accounts.length != 1 ||
-                      !identical(
-                        repository,
-                        container.read(crosspostingRepositoryProvider),
-                      )) {
-                    messenger.showSnackBar(
-                      DivineSnackbarContainer.snackBar(
-                        l10n.tiktokPreviewError,
-                        error: true,
-                      ),
+    children: [
+      BlocProvider(
+        create: (_) {
+          final picker = VideoCrosspostCubit(
+            repository: repository,
+            eventId: eventId,
+            initialConnections: connections,
+          );
+          // A previously hidden linked account must not silently join a post.
+          if (picker.state.selectedPlatforms.contains('x')) {
+            picker.togglePlatform('x');
+          }
+          return picker;
+        },
+        child: Builder(
+          builder: (sheetContext) {
+            var submitted = false;
+            return CrosspostSheetView(
+              onSubmit: () async {
+                if (submitted) return;
+                submitted = true;
+                final state = sheetContext.read<VideoCrosspostCubit>().state;
+                final selected = state.selectedConnections;
+                final accounts = selected.where(
+                  (c) => c.platform.wireName == 'tiktok',
+                );
+                TikTokConfirmation? confirmation;
+                if (accounts.isNotEmpty) {
+                  try {
+                    final owner = container.read(
+                      crosspostingOwnerPubkeyProvider,
                     );
-                    return;
-                  }
-                  confirmation = await VineBottomSheet.show<TikTokConfirmation>(
-                    context: sheetContext,
-                    contentTitle: l10n.tiktokReview,
-                    initialChildSize: 0.9,
-                    closeSemanticLabel: l10n.commonClose,
-                    buildScrollBody: (controller) => Material(
-                      type: MaterialType.transparency,
-                      child: SingleChildScrollView(
-                        controller: controller,
-                        child: BlocProvider(
-                          create: (_) {
-                            final cubit = TikTokReviewCubit(
-                              repository,
-                              eventId,
-                              accounts.single,
-                              owner,
-                            );
-                            unawaited(cubit.load());
-                            return cubit;
-                          },
-                          child: TikTokReviewSheet(
-                            destinations: [
-                              for (final c in selected) c.platform.displayName,
-                            ],
-                          ),
+                    if (owner == null ||
+                        owner.isEmpty ||
+                        accounts.length != 1 ||
+                        !identical(
+                          repository,
+                          container.read(crosspostingRepositoryProvider),
+                        )) {
+                      messenger.showSnackBar(
+                        DivineSnackbarContainer.snackBar(
+                          l10n.tiktokPreviewError,
+                          error: true,
                         ),
-                      ),
+                      );
+                      return;
+                    }
+                    confirmation =
+                        await VineBottomSheet.show<TikTokConfirmation>(
+                          context: sheetContext,
+                          contentTitle: l10n.tiktokReview,
+                          initialChildSize: 0.9,
+                          closeSemanticLabel: l10n.commonClose,
+                          buildScrollBody: (controller) => Material(
+                            type: MaterialType.transparency,
+                            child: SingleChildScrollView(
+                              controller: controller,
+                              child: BlocProvider(
+                                create: (_) {
+                                  final cubit = TikTokReviewCubit(
+                                    repository,
+                                    eventId,
+                                    accounts.single,
+                                    owner,
+                                  );
+                                  unawaited(cubit.load());
+                                  return cubit;
+                                },
+                                child: TikTokReviewSheet(
+                                  destinations: [
+                                    for (final c in selected)
+                                      c.platform.displayName,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                    if (confirmation == null || !sheetContext.mounted) return;
+                    if (owner !=
+                        container.read(crosspostingOwnerPubkeyProvider)) {
+                      messenger.showSnackBar(
+                        DivineSnackbarContainer.snackBar(
+                          l10n.tiktokPreviewError,
+                          error: true,
+                        ),
+                      );
+                      return;
+                    }
+                  } finally {
+                    submitted = false;
+                  }
+                  submitted = true;
+                }
+                if (!identical(
+                  repository,
+                  container.read(crosspostingRepositoryProvider),
+                )) {
+                  submitted = false;
+                  messenger.showSnackBar(
+                    DivineSnackbarContainer.snackBar(
+                      l10n.crosspostReviewAgain,
+                      error: true,
                     ),
                   );
-                  if (confirmation == null || !sheetContext.mounted) return;
-                  if (owner !=
-                      container.read(crosspostingOwnerPubkeyProvider)) {
-                    messenger.showSnackBar(
-                      DivineSnackbarContainer.snackBar(
-                        l10n.tiktokPreviewError,
-                        error: true,
-                      ),
-                    );
-                    return;
-                  }
-                } finally {
-                  submitted = false;
+                  return;
                 }
-                submitted = true;
-              }
-              if (!identical(
-                repository,
-                container.read(crosspostingRepositoryProvider),
-              )) {
-                submitted = false;
+                navigator.pop();
                 messenger.showSnackBar(
                   DivineSnackbarContainer.snackBar(
-                    l10n.crosspostReviewAgain,
-                    error: true,
+                    confirmation == null
+                        ? l10n.crosspostStarted
+                        : l10n.tiktokProcessing,
                   ),
                 );
-                return;
-              }
-              navigator.pop();
-              messenger.showSnackBar(
-                DivineSnackbarContainer.snackBar(
-                  confirmation == null
-                      ? l10n.crosspostStarted
-                      : l10n.tiktokProcessing,
-                ),
-              );
-              runDetached(
-                _submitInBackground(
-                  container: container,
-                  eventId: eventId,
-                  connections: selected,
-                  youtube: state.youtube,
-                  confirmation: confirmation,
-                  messenger: messenger,
-                  l10n: l10n,
-                ),
-                'submit crosspost in background',
-                logName: 'CrosspostSheet',
-                category: LogCategory.system,
-              );
-            },
-            onReconnect: () {
-              navigator.pop();
-              unawaited(openCrosspostingSetup(container));
-            },
-          );
-        },
+                runDetached(
+                  _submitInBackground(
+                    container: container,
+                    eventId: eventId,
+                    connections: selected,
+                    youtube: state.youtube,
+                    confirmation: confirmation,
+                    messenger: messenger,
+                    l10n: l10n,
+                  ),
+                  'submit crosspost in background',
+                  logName: 'CrosspostSheet',
+                  category: LogCategory.system,
+                );
+              },
+              onReconnect: () {
+                navigator.pop();
+                unawaited(openCrosspostingSetup(container));
+              },
+            );
+          },
+        ),
       ),
-    ),
+    ],
   );
 }
 
@@ -216,7 +222,15 @@ Future<void> _submitInBackground({
       showFailure(_submitErrorText(l10n, state.submitError));
       return;
     }
+    // A duplicate submission returns the original upload and its audience.
+    // Preserve the other destinations’ results and never retry that upload.
     final failures = [
+      if (youtube != null)
+        for (final job in state.jobs)
+          if (job.platform == 'youtube' &&
+              job.youtubePrivacyStatus != youtube.audience.name &&
+              notifiedFailures.add('visibility:${job.id}'))
+            l10n.crosspostAudienceMismatch,
       for (final job in state.jobs)
         if (job.status == CrosspostJobStatus.failed &&
             notifiedFailures.add(job.id))

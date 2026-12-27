@@ -166,6 +166,12 @@ abstract class AppLocalizations {
   /// **'Public'**
   String get crosspostPublic;
 
+  /// Warn that a previous upload did not use the requested visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'This upload may use an earlier audience. Check visibility in YouTube before sharing.'**
+  String get crosspostAudienceMismatch;
+
   /// Crossposting destination status or audience control.
   ///
   /// In en, this message translates to:
