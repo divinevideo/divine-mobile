@@ -1,6 +1,8 @@
 // ABOUTME: VerifiedAccountChip — single chip for one verified linked account.
 // ABOUTME: Uses the platform's own icon and handle; public profiles open on tap.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -59,7 +61,7 @@ class VerifiedAccountChip extends StatelessWidget {
           spacing: 6,
           children: [
             DivineIcon(
-              icon: platformLogo ?? DivineIconName.globe,
+              icon: verifiedAccountPlatformIcon(claim.platform),
               size: 14,
               color: iconColor,
             ),
@@ -92,10 +94,26 @@ class VerifiedAccountChip extends StatelessWidget {
             ? content
             : InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => launcher(uri),
+                onTap: () => unawaited(_openProfileUrl(context, uri)),
                 child: content,
               ),
       ),
     );
+  }
+
+  Future<void> _openProfileUrl(BuildContext context, Uri uri) async {
+    var launched = false;
+    try {
+      launched = await launcher(uri);
+    } on Object {
+      launched = false;
+    }
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.profileCouldNotOpenWebsite,
+        ),
+      );
+    }
   }
 }

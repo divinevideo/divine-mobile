@@ -2,6 +2,8 @@
 // ABOUTME: profile header, listing each verified external account and stating
 // ABOUTME: that Divine Confirmation confirms account control, not legal identity.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -124,7 +126,7 @@ class ProfileConfirmationSheetContent extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: DivineButton(
               label: l10n.commonClose,
               onPressed: () => Navigator.of(context).pop(),
@@ -227,10 +229,26 @@ class _ConfirmedAccountTile extends StatelessWidget {
             ? labeledContent
             : InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => launcher(uri),
+                onTap: () => unawaited(_openProfileUrl(context, uri)),
                 child: labeledContent,
               ),
       ),
     );
+  }
+
+  Future<void> _openProfileUrl(BuildContext context, Uri uri) async {
+    var launched = false;
+    try {
+      launched = await launcher(uri);
+    } on Object {
+      launched = false;
+    }
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.profileCouldNotOpenWebsite,
+        ),
+      );
+    }
   }
 }

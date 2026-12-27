@@ -20798,7 +20798,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileConfirmedAccountControlDisclaimer =>
-      'يؤكّد تأكيد Divine التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.';
+      'تؤكّد ميزة Divine Confirmation التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.';
 
   @override
   String profileConfirmedAccountOpenSemanticLabel(

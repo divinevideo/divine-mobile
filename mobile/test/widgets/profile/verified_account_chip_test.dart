@@ -258,5 +258,47 @@ void main() {
         expect(launches, isZero);
       },
     );
+
+    testWidgets(
+      'shows error snackbar when launcher returns false or throws',
+      (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: const IdentityClaim(
+                pubkey: _hex64,
+                platform: 'github',
+                identity: 'octocat',
+                proof: 'abc',
+              ),
+              launcher: (_) async => false,
+            ),
+          ),
+        );
+        await tester.tap(find.byType(InkWell));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: const IdentityClaim(
+                pubkey: _hex64,
+                platform: 'github',
+                identity: 'octocat',
+                proof: 'abc',
+              ),
+              launcher: (_) async => throw Exception('launch failed'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(InkWell));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+      },
+    );
   });
 }

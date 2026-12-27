@@ -48,6 +48,12 @@ class VerifiedAccountsRow extends StatelessWidget {
     final alignedRow = center ? Center(child: row) : row;
     if (!showHeading) return alignedRow;
 
+    final resolvedPadding = padding.resolve(Directionality.of(context));
+    final headingPadding = EdgeInsets.only(
+      left: resolvedPadding.left,
+      right: resolvedPadding.right,
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: center
@@ -56,7 +62,7 @@ class VerifiedAccountsRow extends StatelessWidget {
       spacing: 6,
       children: [
         Padding(
-          padding: padding,
+          padding: headingPadding,
           child: Text(
             context.l10n.profileLinkedAccountsHeading,
             style: VineTheme.labelSmallFont(

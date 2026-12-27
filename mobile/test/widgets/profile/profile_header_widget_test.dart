@@ -6188,6 +6188,38 @@ void main() {
       );
 
       testWidgets(
+        'falls back to PublicSupporterCubit on own profile when local '
+        'supporter status is inactive and verifier access is unknown',
+        (tester) async {
+          final testProfile = createTestProfile(
+            displayName: 'Public Supporter Owner',
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: mockPublicSupporterClient(
+                isPublicSupporter: true,
+              ),
+              ownConfirmationAccess: ConfirmationAccess.unknown,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
+          expect(find.byType(SupporterHaloWings), findsOneWidget);
+        },
+      );
+
+      testWidgets(
         'leaves NIP-05 handle resolution unmarked without a Confirmed checkmark',
         (tester) async {
           final testProfile = createTestProfile(

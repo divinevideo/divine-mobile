@@ -20925,7 +20925,7 @@ class AppLocalizationsEs extends AppLocalizations {
     String platform,
     String identity,
   ) {
-    return 'Abrí el perfil de $platform de $identity';
+    return 'Abrir el perfil de $platform de $identity';
   }
 
   @override

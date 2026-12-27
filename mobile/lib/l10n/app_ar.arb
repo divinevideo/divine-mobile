@@ -7505,7 +7505,7 @@
   "profileConfirmedBadgeTitle": "ملف شخصي مؤكّد",
   "profileConfirmedBadgeSemanticHint": "عرض كيفية تأكيد هذا الملف الشخصي",
   "profileConfirmedSheetSubtitle": "أكّد هذا الملف الشخصي التحكّم في الحسابات أدناه.",
-  "profileConfirmedAccountControlDisclaimer": "يؤكّد تأكيد Divine التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.",
+  "profileConfirmedAccountControlDisclaimer": "تؤكّد ميزة Divine Confirmation التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.",
   "profileConfirmedAccountOpenSemanticLabel": "فتح ملف {platform} الشخصي لـ {identity}",
   "profileLinkedAccountsHeading": "الحسابات المرتبطة"
 }

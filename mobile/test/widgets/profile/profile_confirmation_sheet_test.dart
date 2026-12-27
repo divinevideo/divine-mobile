@@ -236,5 +236,92 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets(
+      'shows error snackbar when external launcher returns false or throws',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            SingleChildScrollView(
+              child: ProfileConfirmationSheetContent(
+                claims: const [
+                  IdentityClaim(
+                    pubkey: _hex64,
+                    platform: 'github',
+                    identity: 'octocat',
+                    proof: 'gist123',
+                  ),
+                ],
+                launcher: (_) async => false,
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('octocat'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrap(
+            SingleChildScrollView(
+              child: ProfileConfirmationSheetContent(
+                claims: const [
+                  IdentityClaim(
+                    pubkey: _hex64,
+                    platform: 'github',
+                    identity: 'octocat',
+                    proof: 'gist123',
+                  ),
+                ],
+                launcher: (_) async => throw Exception('boom'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('octocat'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders cleanly in light mode and aligns Close to logical end in RTL',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: VineTheme.lightTheme,
+              locale: const Locale('ar'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(
+                body: SingleChildScrollView(
+                  child: ProfileConfirmationSheetContent(
+                    claims: [
+                      IdentityClaim(
+                        pubkey: _hex64,
+                        platform: 'github',
+                        identity: 'octocat',
+                        proof: 'gist123',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final align = tester.widget<Align>(
+          find.ancestor(
+            of: find.byType(DivineButton),
+            matching: find.byType(Align),
+          ),
+        );
+        expect(align.alignment, equals(AlignmentDirectional.centerEnd));
+      },
+    );
   });
 }

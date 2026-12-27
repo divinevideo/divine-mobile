@@ -168,11 +168,9 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         context.select<SupporterCubit?, bool>(
           (cubit) => cubit?.state.isSupporter ?? false,
         );
-    final isPublicSupporter =
-        !isOwnProfile &&
-        context.select<PublicSupporterCubit?, bool>(
-          (cubit) => cubit?.state ?? false,
-        );
+    final isPublicSupporter = context.select<PublicSupporterCubit?, bool>(
+      (cubit) => cubit?.state ?? false,
+    );
     final ownConfirmationAccess =
         isOwnProfile && !isVanished && verifiedClaims.isNotEmpty
         ? ref.watch(ownConfirmationAccessProvider).value
@@ -187,7 +185,8 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         ? switch (ownConfirmationAccess) {
             ConfirmationAccess.has => true,
             ConfirmationAccess.hasNot => false,
-            ConfirmationAccess.unknown || null => isOwnActiveSupporter,
+            ConfirmationAccess.unknown ||
+            null => isOwnActiveSupporter || isPublicSupporter,
           }
         : isPublicSupporter;
     final isConfirmedProfile =

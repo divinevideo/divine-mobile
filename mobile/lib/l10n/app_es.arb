@@ -7506,6 +7506,6 @@
   "profileConfirmedBadgeSemanticHint": "Mirá cómo está confirmado este perfil",
   "profileConfirmedSheetSubtitle": "Este perfil confirmó el control de las cuentas de abajo.",
   "profileConfirmedAccountControlDisclaimer": "La confirmación de Divine confirma el control de cuentas vinculadas, no la identidad legal.",
-  "profileConfirmedAccountOpenSemanticLabel": "Abrí el perfil de {platform} de {identity}",
+  "profileConfirmedAccountOpenSemanticLabel": "Abrir el perfil de {platform} de {identity}",
   "profileLinkedAccountsHeading": "Cuentas vinculadas"
 }
