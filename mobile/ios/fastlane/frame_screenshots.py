@@ -14,7 +14,12 @@ import os
 import re
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ModuleNotFoundError as exc:
+    if exc.name != "PIL":
+        raise
+    Image = ImageDraw = ImageFont = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_PATH = os.path.join(HERE, "fonts", "BricolageGrotesque-Bold.ttf")
@@ -37,8 +42,7 @@ CANVASES = {
 DEFAULT_CANVAS = (1290, 2796)
 
 # Ordered slide set. Each captured slide's `src` is the raw snapshot name on
-# disk; the endcard has src=None and is generated. The old share sheet is
-# intentionally absent — captured by the tests but excluded from the export.
+# disk; the endcard has src=None and is generated.
 SLIDES = [
     ("01_classics", "01_classics"),
     ("02_verification", "02_verification"),
@@ -52,14 +56,31 @@ SLIDES = [
 ]
 
 
+# Snapfile keeps earlier captures. Ignore the retired share sheet explicitly
+# so new unmapped captures still fail validation before rendering.
+EXCLUDED_CAPTURES = frozenset({"09_share"})
+
+DEVICE_CAPTURE_RE = re.compile(r"^(.+?)-(\d\d_.*)\.png$")
+BARE_CAPTURE_RE = re.compile(r"^(\d\d_.*)\.png$")
+
+
+def _require_pillow():
+    if Image is None or ImageDraw is None or ImageFont is None:
+        raise RuntimeError(
+            "Pillow is required to render framed screenshots. "
+            "Run via mobile/ios/fastlane/frame.sh or install Pillow."
+        )
+
+
 def parse_strings(path):
     out = {}
     if not os.path.exists(path):
         return out
-    for line in open(path, encoding="utf-8"):
-        m = re.match(r'\s*"(.+?)"\s*=\s*"(.*)"\s*;\s*$', line)
-        if m:
-            out[m.group(1)] = m.group(2)
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            m = re.match(r'\s*"(.+?)"\s*=\s*"(.*)"\s*;\s*$', line)
+            if m:
+                out[m.group(1)] = m.group(2)
     return out
 
 
@@ -142,6 +163,7 @@ def draw_caption(draw, cw, ch, headline, subhead):
 
 
 def build_captured(shot_path, out_path, device, headline, subhead):
+    _require_pillow()
     cw, ch = canvas_for(device)
     canvas = Image.new("RGB", (cw, ch), BG)
     draw = ImageDraw.Draw(canvas)
@@ -182,6 +204,7 @@ def sentence_lines(draw, text, font, maxw):
 
 
 def build_endcard(out_path, device, headline, subhead):
+    _require_pillow()
     cw, ch = canvas_for(device)
     canvas = Image.new("RGB", (cw, ch), BG)
     draw = ImageDraw.Draw(canvas)
@@ -214,12 +237,14 @@ def build_endcard(out_path, device, headline, subhead):
     canvas.save(out_path)
 
 
-def main(root):
+def validate_and_plan(root):
     failures = []
+    jobs = []
     if not os.path.isdir(root):
-        print(f"ERROR: screenshots directory does not exist: {root}", file=sys.stderr)
-        return 1
+        return jobs, [f"screenshots directory does not exist: {root}"]
 
+    configured_captures = {src for _, src in SLIDES if src is not None}
+    known_captures = configured_captures | EXCLUDED_CAPTURES
     locales = 0
     for locale in sorted(os.listdir(root)):
         ldir = os.path.join(root, locale)
@@ -230,10 +255,26 @@ def main(root):
         titles = parse_strings(os.path.join(ldir, "title.strings"))
 
         devices = set()
-        for fn in os.listdir(ldir):
-            m = re.match(r"(.+?)-\d\d_.+\.png$", fn)
-            if m and "_framed" not in fn:
-                devices.add(m.group(1))
+        for fn in sorted(os.listdir(ldir)):
+            if fn.endswith("_framed.png"):
+                continue
+            bare_match = BARE_CAPTURE_RE.match(fn)
+            if bare_match:
+                capture = bare_match.group(1)
+                if capture not in known_captures:
+                    failures.append(
+                        f"{locale}/{fn}: Missing SLIDES entry for screenshot: {capture}.png"
+                    )
+                continue
+            device_match = DEVICE_CAPTURE_RE.match(fn)
+            if device_match:
+                device, capture = device_match.group(1), device_match.group(2)
+                if capture in configured_captures:
+                    devices.add(device)
+                elif capture not in EXCLUDED_CAPTURES:
+                    failures.append(
+                        f"{locale}/{fn}: Missing SLIDES entry for screenshot: {capture}.png"
+                    )
 
         if not devices:
             failures.append(f"{locale}: no raw device captures found")
@@ -248,23 +289,39 @@ def main(root):
                     failures.append(f"{locale}/{device}-{name}: missing headline")
                     continue
                 if src is None:
-                    build_endcard(out, device, headline, subhead)
-                    print(f"framed {locale}/{device}-{name} (endcard)")
+                    jobs.append((locale, device, name, None, None, out, headline, subhead))
                     continue
                 shot = os.path.join(ldir, f"{device}-{src}.png")
                 if not os.path.exists(shot):
                     failures.append(f"{locale}/{device}-{name}: missing {src}.png")
                     continue
-                build_captured(shot, out, device, headline, subhead)
-                print(f"framed {locale}/{device}-{name}")
+                jobs.append((locale, device, name, src, shot, out, headline, subhead))
 
     if locales == 0:
         failures.append("no locale screenshot directories found")
 
+    return jobs, failures
+
+
+def main(root):
+    jobs, failures = validate_and_plan(root)
     if failures:
         for failure in failures:
             print(f"ERROR: {failure}", file=sys.stderr)
         return 1
+
+    try:
+        for locale, device, name, src, shot, out, headline, subhead in jobs:
+            if src is None:
+                build_endcard(out, device, headline, subhead)
+                print(f"framed {locale}/{device}-{name} (endcard)")
+            else:
+                build_captured(shot, out, device, headline, subhead)
+                print(f"framed {locale}/{device}-{name}")
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
     return 0
 
 
