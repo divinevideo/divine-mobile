@@ -101,8 +101,10 @@ A file is removed when **all** of these hold:
 5. No unfinished upload of any account names it as its video or thumbnail
    (matched by basename, because iOS moves the container on update and the
    upload stored the old absolute path). A failed upload counts as unfinished.
-   When the upload list cannot be read, nothing is removed; a damaged list that
-   had to be recreated is empty and protects nothing.
+   When the upload list cannot be read, nothing is removed. It rarely comes to
+   that: when the list does not open, for any reason and not only damage,
+   `UploadInitializationHelper` deletes it and starts an empty one, which
+   protects nothing. The list counts as unreadable only when that fails too.
 6. It was last modified more than `StorageManagementService.orphanGraceAge`
    ago (one hour, the same as `TempRenderJanitor.staleRenderAge`). A render
    writes its output before any row exists for it, and the camera holds a
