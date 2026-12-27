@@ -55,6 +55,7 @@ void main() {
 
     setUp(() {
       cubit = _MockSocialSignInCubit();
+      when(() => cubit.offersHostedSignIn).thenReturn(false);
       when(() => cubit.signIn(any())).thenAnswer((_) async {});
     });
 
@@ -79,6 +80,21 @@ void main() {
         await pumpButtons(tester);
 
         expect(find.byType(DivineButton), findsNothing);
+      });
+
+      testWidgets('web opens the hosted chooser without native providers', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(
+          const SocialSignInState(availableProviders: []),
+        );
+        when(() => cubit.offersHostedSignIn).thenReturn(true);
+        when(cubit.signInHosted).thenAnswer((_) async {});
+        await pumpButtons(tester);
+        expect(find.byType(DivineButton), findsOneWidget);
+        await tester.tap(find.text(_l10n.authContinueWithGoogleOrApple));
+        verify(cubit.signInHosted).called(1);
+        verifyNever(() => cubit.signIn(any()));
       });
 
       testWidgets('Apple above Google', (tester) async {

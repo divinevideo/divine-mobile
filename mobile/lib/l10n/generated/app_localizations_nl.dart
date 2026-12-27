@@ -4172,6 +4172,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authContinueWithApple => 'Doorgaan met Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Doorgaan met Google of Apple';
+
+  @override
   String get authContinueWithGoogle => 'Doorgaan met Google';
 
   @override
@@ -4225,7 +4228,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Divine gebruiken zonder back-up';
+  String get authUseDivineNoBackup => 'Doorgaan zonder e-mailadres';
 
   @override
   String get authSkipConfirmTitle => 'Nog één ding...';
@@ -4240,7 +4243,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Je kunt je sleutel in de app openen, maar als je niet technisch bent raden we aan nu een e-mail en wachtwoord toe te voegen. Het maakt inloggen en je account herstellen makkelijker als je dit apparaat kwijtraakt of reset.';
+      'Bewaar een kopie van je sleutel. Zonder die kopie kun je niet meer bij je account als je dit apparaat kwijtraakt of je app- of browsergegevens wist.';
 
   @override
   String get authAddEmailPassword => 'E-mail & wachtwoord toevoegen';

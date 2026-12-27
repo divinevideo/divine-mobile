@@ -16,6 +16,8 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/social_sign_in_providers.dart';
+import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/screens/auth/create_account_screen.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/services/analytics_service.dart';
@@ -23,10 +25,15 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 
 import '../../helpers/autofill_context_mock.dart';
 import '../../helpers/test_provider_overrides.dart';
+
+class _MockSocialRepository extends Mock implements SocialSignInRepository {}
+
+class _MockPendingAttempt extends Mock implements PendingAuthAttempt {}
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
@@ -55,7 +62,12 @@ void main() {
   late _MockAuthService mockAuthService;
   late _MockPendingVerificationService mockPendingVerification;
 
+  late _MockSocialRepository social;
+  setUpAll(() => registerFallbackValue(SocialProvider.google));
   setUp(() {
+    social = _MockSocialRepository();
+    when(() => social.isAvailable(any())).thenReturn(false);
+    when(social.confirmAvailability).thenAnswer((_) async {});
     mockOAuth = _MockKeycastOAuth();
     mockAuthService = _MockAuthService();
     mockPendingVerification = _MockPendingVerificationService();
@@ -80,6 +92,7 @@ void main() {
                 disableNostrPublishing: true,
               ),
         ),
+        socialSignInRepositoryProvider.overrideWithValue(social),
         oauthClientProvider.overrideWithValue(mockOAuth),
         pendingVerificationServiceProvider.overrideWithValue(
           mockPendingVerification,
@@ -115,6 +128,69 @@ void main() {
     });
 
     group('renders', () {
+      testWidgets('providers precede email and lock other signup actions', (
+        tester,
+      ) async {
+        when(() => social.isAvailable(any())).thenReturn(true);
+        when(mockAuthService.capturePendingAuthAttempt).thenReturn(
+          _MockPendingAttempt(),
+        );
+        when(mockAuthService.acceptTerms).thenAnswer((_) async {});
+        when(
+          () => social.signIn(
+            SocialProvider.google,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenAnswer((_) => Completer<SocialSignInResult>().future);
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final google = find.text(l10n.authContinueWithGoogle);
+        expect(find.byType(AuthTermsNotice), findsOneWidget);
+        for (final label in [
+          l10n.authContinueWithApple,
+          l10n.authContinueWithGoogle,
+        ]) {
+          expect(
+            tester.getBottomLeft(find.text(label)).dy,
+            lessThan(
+              tester.getTopLeft(find.byType(DivineAuthTextField).first).dy,
+            ),
+          );
+        }
+        await tester.tap(google);
+        await tester.pump();
+        await tester.pump();
+        verify(mockAuthService.acceptTerms).called(1);
+        verify(
+          () => social.signIn(
+            SocialProvider.google,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).called(1);
+        expect(
+          tester
+              .widget<DivineButton>(
+                find.widgetWithText(DivineButton, l10n.authCreateAccountTitle),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(
+          tester
+              .widget<TextButton>(
+                find.widgetWithText(TextButton, l10n.authUseDivineNoBackup),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(
+          tester.widget<AuthBackButton>(find.byType(AuthBackButton)).enabled,
+          isFalse,
+        );
+      });
+
       testWidgets('displays title', (tester) async {
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
@@ -182,7 +258,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.widgetWithText(TextButton, 'Use Divine with no backup'),
+          find.widgetWithText(TextButton, 'Continue without email'),
           findsOneWidget,
         );
         // The identifier has to sit on the node that also announces and
@@ -196,7 +272,7 @@ void main() {
           ),
           isSemantics(
             identifier: SemanticIds.authUseWithoutBackupButton,
-            label: 'Use Divine with no backup',
+            label: 'Continue without email',
             isButton: true,
             hasTapAction: true,
           ),
@@ -223,7 +299,7 @@ void main() {
 
         final skipButton = find.widgetWithText(
           TextButton,
-          'Use Divine with no backup',
+          'Continue without email',
         );
         await tester.ensureVisible(skipButton);
         await tester.pumpAndSettle();
@@ -231,6 +307,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('One last thing...'), findsOneWidget);
+        expect(
+          find.textContaining('clear your app or browser data'),
+          findsOneWidget,
+        );
+        verifyNever(() => mockAuthService.createAnonymousAccount());
         expect(
           tester
               .widgetList<DivineSticker>(find.byType(DivineSticker))
@@ -266,7 +347,7 @@ void main() {
 
         final skipButton = find.widgetWithText(
           TextButton,
-          'Use Divine with no backup',
+          'Continue without email',
         );
         await tester.ensureVisible(skipButton);
         await tester.pumpAndSettle();
@@ -298,7 +379,7 @@ void main() {
         final l10n = lookupAppLocalizations(const Locale('en'));
         final skipButton = find.widgetWithText(
           TextButton,
-          'Use Divine with no backup',
+          'Continue without email',
         );
         await tester.ensureVisible(skipButton);
         await tester.tap(skipButton);
@@ -329,7 +410,7 @@ void main() {
 
           final skipButton = find.widgetWithText(
             TextButton,
-            'Use Divine with no backup',
+            'Continue without email',
           );
           await tester.ensureVisible(skipButton);
           await tester.pumpAndSettle();

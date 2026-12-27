@@ -4134,6 +4134,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get authContinueWithApple => 'Teruskan dengan Apple';
 
   @override
+  String get authContinueWithGoogleOrApple =>
+      'Teruskan dengan Google atau Apple';
+
+  @override
   String get authContinueWithGoogle => 'Teruskan dengan Google';
 
   @override
@@ -4187,7 +4191,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Guna Divine tanpa sandaran';
+  String get authUseDivineNoBackup => 'Teruskan tanpa e-mel';
 
   @override
   String get authSkipConfirmTitle => 'Satu lagi perkara...';
@@ -4202,7 +4206,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Anda boleh mengakses kunci anda dalam apl, tetapi jika anda tidak teknikal, kami mengesyorkan menambah e-mel dan kata laluan sekarang. Ia memudahkan log masuk dan memulihkan akaun anda jika anda kehilangan atau menetapkan semula peranti ini.';
+      'Simpan salinan kunci anda. Tanpanya, anda akan kehilangan akses kepada akaun jika peranti ini hilang atau anda memadam data aplikasi atau pelayar.';
 
   @override
   String get authAddEmailPassword => 'Tambah e-mel & kata laluan';

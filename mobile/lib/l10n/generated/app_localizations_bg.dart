@@ -4204,6 +4204,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get authContinueWithApple => 'Продължи с Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Продължи с Google или Apple';
+
+  @override
   String get authContinueWithGoogle => 'Продължи с Google';
 
   @override
@@ -4257,7 +4260,7 @@ class AppLocalizationsBg extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Използвай Divine без резервно копие';
+  String get authUseDivineNoBackup => 'Продължи без имейл';
 
   @override
   String get authSkipConfirmTitle => 'Едно последно нещо...';
@@ -4272,7 +4275,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Можеш да намериш ключа си в приложението, но ако Nostr ключовете не са ти ежедневие, добави имейл и парола сега. Така по-лесно ще влизаш и ще си върнеш акаунта, ако изгубиш или нулираш това устройство.';
+      'Запази копие на ключа си. Без него ще загубиш достъп до профила си, ако изгубиш това устройство или изтриеш данните на приложението или браузъра.';
 
   @override
   String get authAddEmailPassword => 'Добави имейл и парола';

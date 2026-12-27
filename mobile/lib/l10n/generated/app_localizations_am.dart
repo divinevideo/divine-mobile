@@ -4062,6 +4062,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authContinueWithApple => 'በApple ይቀጥሉ';
 
   @override
+  String get authContinueWithGoogleOrApple => 'በGoogle ወይም በApple ይቀጥሉ';
+
+  @override
   String get authContinueWithGoogle => 'በGoogle ይቀጥሉ';
 
   @override
@@ -4113,7 +4116,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'ምንም ምትኬ ሳይኖር Divine ተጠቀም';
+  String get authUseDivineNoBackup => 'ያለ ኢሜይል ይቀጥሉ';
 
   @override
   String get authSkipConfirmTitle => 'አንድ የመጨረሻ ነገር...';
@@ -4128,7 +4131,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'በመተግበሪያው ውስጥ ቁልፍዎን መድረስ ይችላሉ ፣ ግን ቴክኒካል ካልሆኑ አሁን ኢሜይል እና የይለፍ ቃል ማከል እንመክራለን። ይህ መሳሪያ ከጠፋብዎት ወይም ዳግም ካስጀመሩት ወደ መለያዎ መግባት እና ወደነበረበት መመለስ ቀላል ያደርገዋል።';
+      'የቁልፍዎን ቅጂ ያስቀምጡ። ያለ ቅጂ ይህን መሣሪያ ካጡ ወይም የመተግበሪያውን ወይም የአሳሹን ውሂብ ካጸዱ መለያዎን ማግኘት አይችሉም።';
 
   @override
   String get authAddEmailPassword => 'ኢሜይል እና የይለፍ ቃል ያክሉ';

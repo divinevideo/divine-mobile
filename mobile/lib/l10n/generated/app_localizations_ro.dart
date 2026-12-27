@@ -4276,6 +4276,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get authContinueWithApple => 'Continuă cu Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Continuă cu Google sau Apple';
+
+  @override
   String get authContinueWithGoogle => 'Continuă cu Google';
 
   @override
@@ -4329,7 +4332,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Folosește Divine fără backup';
+  String get authUseDivineNoBackup => 'Continuă fără e-mail';
 
   @override
   String get authSkipConfirmTitle => 'Un ultim lucru...';
@@ -4344,7 +4347,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Poți accesa cheia în aplicație, dar, dacă nu ești tehnic, recomandăm să adaugi un email și o parolă acum. Face mai ușoară autentificarea și restabilirea contului dacă pierzi sau resetezi dispozitivul.';
+      'Păstrează o copie a cheii tale. Fără ea, vei pierde accesul la cont dacă pierzi acest dispozitiv sau ștergi datele aplicației sau ale browserului.';
 
   @override
   String get authAddEmailPassword => 'Adaugă email și parolă';

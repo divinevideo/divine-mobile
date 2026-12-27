@@ -183,6 +183,7 @@ abstract class SemanticIds {
       'use_another_account_button';
   static const String authUseWithoutBackupButton = 'use_without_backup_button';
   static const String authUseDeviceOnlyButton = 'use_device_only_button';
+  static const String authHostedSignInButton = 'hosted_sign_in_button';
   static const String authContinueWithAppleButton =
       'continue_with_apple_button';
   static const String authContinueWithGoogleButton =

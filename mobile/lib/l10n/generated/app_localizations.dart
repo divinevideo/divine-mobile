@@ -6836,6 +6836,12 @@ abstract class AppLocalizations {
   /// **'Continue with Apple'**
   String get authContinueWithApple;
 
+  /// Web button opening the hosted sign-in page where the person chooses a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google or Apple'**
+  String get authContinueWithGoogleOrApple;
+
   /// Sign in with Google button label.
   ///
   /// In en, this message translates to:
@@ -6929,7 +6935,7 @@ abstract class AppLocalizations {
   /// No description provided for @authUseDivineNoBackup.
   ///
   /// In en, this message translates to:
-  /// **'Use Divine with no backup'**
+  /// **'Continue without email'**
   String get authUseDivineNoBackup;
 
   /// No description provided for @authSkipConfirmTitle.
@@ -6953,7 +6959,7 @@ abstract class AppLocalizations {
   /// No description provided for @authSkipConfirmRecommendEmail.
   ///
   /// In en, this message translates to:
-  /// **'You can access your key in the app, but, if you\'re not technical we recommend adding an email and password now. It makes it easier to sign in and restore your account if you lose or reset this device.'**
+  /// **'Save a copy of your key. Without it, you’ll lose access to your account if you lose this device or clear your app or browser data.'**
   String get authSkipConfirmRecommendEmail;
 
   /// No description provided for @authAddEmailPassword.

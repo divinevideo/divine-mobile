@@ -4112,6 +4112,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authContinueWithApple => 'Tiếp tục với Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Tiếp tục với Google hoặc Apple';
+
+  @override
   String get authContinueWithGoogle => 'Tiếp tục với Google';
 
   @override
@@ -4165,7 +4168,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Dùng Divine không cần sao lưu';
+  String get authUseDivineNoBackup => 'Tiếp tục không cần email';
 
   @override
   String get authSkipConfirmTitle => 'Một điều cuối nữa thôi...';
@@ -4180,7 +4183,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Bạn có thể xem khóa trong ứng dụng, nhưng nếu bạn không rành kỹ thuật, bọn mình khuyên thêm email và mật khẩu ngay bây giờ. Nó giúp đăng nhập và khôi phục tài khoản dễ hơn nếu bạn mất hoặc đặt lại thiết bị này.';
+      'Hãy lưu một bản sao khóa của bạn. Nếu không có bản sao, bạn sẽ mất quyền truy cập tài khoản khi mất thiết bị này hoặc xóa dữ liệu ứng dụng hay trình duyệt.';
 
   @override
   String get authAddEmailPassword => 'Thêm email & mật khẩu';

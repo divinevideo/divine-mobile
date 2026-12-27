@@ -4294,6 +4294,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get authContinueWithApple => 'Appleతో కొనసాగండి';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Google లేదా Appleతో కొనసాగండి';
+
+  @override
   String get authContinueWithGoogle => 'Googleతో కొనసాగండి';
 
   @override
@@ -4347,7 +4350,7 @@ class AppLocalizationsTe extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'బ్యాకప్ లేకుండా Divineని ఉపయోగించండి';
+  String get authUseDivineNoBackup => 'ఇమెయిల్ లేకుండా కొనసాగండి';
 
   @override
   String get authSkipConfirmTitle => 'చివరి విషయం...';
@@ -4362,7 +4365,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'మీరు యాప్‌లో మీ కీని యాక్సెస్ చేయవచ్చు, కానీ, మీరు సాంకేతికంగా లేకుంటే ఇప్పుడే ఇమెయిల్ మరియు పాస్‌వర్డ్‌ని జోడించమని మేము సిఫార్సు చేస్తున్నాము. మీరు ఈ పరికరాన్ని పోగొట్టుకున్నా లేదా రీసెట్ చేసినా మీ ఖాతాను సైన్ ఇన్ చేయడం మరియు పునరుద్ధరించడం సులభతరం చేస్తుంది.';
+      'మీ కీ కాపీని దాచుకోండి. అది లేకుండా ఈ పరికరం పోయినా, యాప్ లేదా బ్రౌజర్ డేటాను తొలగించినా మీ ఖాతాను మళ్లీ యాక్సెస్ చేయలేరు.';
 
   @override
   String get authAddEmailPassword => 'ఇమెయిల్ & పాస్‌వర్డ్‌ని జోడించండి';

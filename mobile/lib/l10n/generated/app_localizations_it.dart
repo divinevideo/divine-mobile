@@ -4214,6 +4214,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get authContinueWithApple => 'Continua con Apple';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Continua con Google o Apple';
+
+  @override
   String get authContinueWithGoogle => 'Continua con Google';
 
   @override
@@ -4267,7 +4270,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Usa Divine senza backup';
+  String get authUseDivineNoBackup => 'Continua senza email';
 
   @override
   String get authSkipConfirmTitle => 'Un\'ultima cosa...';
@@ -4282,7 +4285,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Puoi accedere alla tua chiave nell\'app, ma, se non sei un tipo tecnico, ti consigliamo di aggiungere un\'email e una password adesso. Rende più facile accedere e ripristinare il tuo account se perdi o resetti questo dispositivo.';
+      'Salva una copia della tua chiave. Senza di essa, perderai l’accesso al tuo account se perdi questo dispositivo o cancelli i dati dell’app o del browser.';
 
   @override
   String get authAddEmailPassword => 'Aggiungi email e password';

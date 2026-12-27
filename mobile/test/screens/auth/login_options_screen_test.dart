@@ -410,15 +410,22 @@ void main() {
         expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
       });
 
-      testWidgets('leaves Apple and Google to the welcome screen while the '
-          'session has not expired', (tester) async {
+      testWidgets('offers providers above email on a regular sign-in', (
+        tester,
+      ) async {
         await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
         await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
-        expect(find.text(l10n.authContinueWithApple), findsNothing);
-        expect(find.text(l10n.authContinueWithGoogle), findsNothing);
-        expect(find.byType(AuthTermsNotice), findsNothing);
+        expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
+        expect(find.byType(AuthTermsNotice), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.text(l10n.authContinueWithGoogle)).dy,
+          lessThan(
+            tester.getTopLeft(find.byType(DivineAuthTextField).first).dy,
+          ),
+        );
       });
 
       testWidgets('shows no provider button where the device offers none', (

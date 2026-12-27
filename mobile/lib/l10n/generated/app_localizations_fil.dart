@@ -4170,6 +4170,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get authContinueWithApple => 'Magpatuloy gamit ang Apple';
 
   @override
+  String get authContinueWithGoogleOrApple =>
+      'Magpatuloy gamit ang Google o Apple';
+
+  @override
   String get authContinueWithGoogle => 'Magpatuloy gamit ang Google';
 
   @override
@@ -4224,7 +4228,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Gamitin ang Divine nang walang backup';
+  String get authUseDivineNoBackup => 'Magpatuloy nang walang email';
 
   @override
   String get authSkipConfirmTitle => 'Isang huling bagay...';
@@ -4239,7 +4243,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Pwede mong i-access ang key mo sa app, pero kung hindi ka technical, mas inirerekomenda namin na magdagdag ka na ng email at password ngayon. Mas madali ang pag-sign in at pagbalik sa account mo kapag nawala o na-reset ang device na ito.';
+      'Magtabi ng kopya ng susi mo. Kung wala ito, hindi mo na mabubuksan ang account mo kapag nawala ang device na ito o binura mo ang data ng app o browser.';
 
   @override
   String get authAddEmailPassword => 'Magdagdag ng email at password';

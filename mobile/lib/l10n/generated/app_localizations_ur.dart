@@ -4157,6 +4157,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authContinueWithApple => 'Apple کے ساتھ جاری رکھیں';
 
   @override
+  String get authContinueWithGoogleOrApple =>
+      'Google یا Apple کے ساتھ جاری رکھیں';
+
+  @override
   String get authContinueWithGoogle => 'Google کے ساتھ جاری رکھیں';
 
   @override
@@ -4210,7 +4214,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'بغیر بیک اپ کے Divine استعمال کریں';
+  String get authUseDivineNoBackup => 'ای میل کے بغیر جاری رکھیں';
 
   @override
   String get authSkipConfirmTitle => 'ایک آخری بات...';
@@ -4225,7 +4229,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'آپ ایپ میں اپنی کلید تک رسائی کر سکتے ہیں، لیکن اگر آپ تکنیکی نہیں ہیں تو ہم تجویز کرتے ہیں کہ ابھی ای میل اور پاس ورڈ شامل کر لیں۔ اس ڈیوائس کے کھونے یا ری سیٹ ہونے پر سائن ان اور اکاؤنٹ بحال کرنا آسان ہو جاتا ہے۔';
+      'اپنی کلید کی ایک نقل محفوظ کریں۔ اس کے بغیر، اگر یہ آلہ کھو گیا یا آپ نے ایپ یا براؤزر کا ڈیٹا صاف کر دیا تو آپ اپنے اکاؤنٹ تک رسائی کھو دیں گے۔';
 
   @override
   String get authAddEmailPassword => 'ای میل اور پاس ورڈ شامل کریں';

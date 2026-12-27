@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
+import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -25,6 +26,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/auth/auth_error_box.dart';
 import 'package:openvine/widgets/auth/auth_form_scaffold.dart';
+import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Create account screen — Page that provides [DivineAuthCubit] in sign-up
@@ -81,7 +83,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
         appVersion: ref.read(appVersionProvider),
         analyticsTracker: ref.read(authAnalyticsTrackerProvider),
       )..initialize(),
-      child: const _CreateAccountView(),
+      child: const SocialSignInScope(child: _CreateAccountView()),
     );
   }
 }
@@ -213,9 +215,13 @@ class _CreateAccountBodyState extends State<_CreateAccountBody> {
   Widget build(BuildContext context) {
     final isSubmitting = widget.state.isSubmitting;
     final isSkipping = widget.state.isSkipping;
-    final isDisabled = isSubmitting || isSkipping;
+    final socialBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
+    final isDisabled = isSubmitting || isSkipping || socialBusy;
     return AuthFormScaffold(
       title: context.l10n.authCreateAccountTitle,
+      headerWidget: SocialSignInButtons(enabled: !isDisabled, showTerms: true),
       onBack: isDisabled ? null : () => context.pop(),
       emailController: _emailController,
       passwordController: _passwordController,

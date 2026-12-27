@@ -3917,6 +3917,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authContinueWithApple => 'Apple로 계속하기';
 
   @override
+  String get authContinueWithGoogleOrApple => 'Google 또는 Apple로 계속하기';
+
+  @override
   String get authContinueWithGoogle => 'Google로 계속하기';
 
   @override
@@ -3968,7 +3971,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => '백업 없이 Divine 쓰기';
+  String get authUseDivineNoBackup => '이메일 없이 계속하기';
 
   @override
   String get authSkipConfirmTitle => '마지막으로...';
@@ -3983,7 +3986,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      '앱에서 키를 확인할 수는 있지만, 기술적 지식이 없다면 지금 이메일과 비밀번호를 추가하시는 걸 추천드려요. 이 기기를 잃거나 초기화해도 쉽게 로그인하고 계정을 복구할 수 있어요.';
+      '키 사본을 저장하세요. 사본이 없으면 이 기기를 잃어버리거나 앱 또는 브라우저 데이터를 삭제했을 때 계정에 접근할 수 없어요.';
 
   @override
   String get authAddEmailPassword => '이메일과 비밀번호 추가';

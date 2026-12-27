@@ -3896,6 +3896,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authContinueWithApple => '通过 Apple 继续';
 
   @override
+  String get authContinueWithGoogleOrApple => '通过 Google 或 Apple 继续';
+
+  @override
   String get authContinueWithGoogle => '通过 Google 继续';
 
   @override
@@ -3945,7 +3948,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => '不备份，直接用 Divine';
+  String get authUseDivineNoBackup => '不使用邮箱继续';
 
   @override
   String get authSkipConfirmTitle => '最后一件事...';
@@ -3958,7 +3961,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      '你可以在应用里查看你的密钥，但如果你不是技术玩家，我们建议现在添加邮箱和密码。这样登录更方便，设备丢失或重置后也能找回账号。';
+      '请保存一份密钥副本。没有副本，如果你丢失此设备或清除应用或浏览器数据，就无法再访问你的账号。';
 
   @override
   String get authAddEmailPassword => '添加邮箱和密码';
