@@ -102,10 +102,10 @@ long viewers waited before leaving; the share of `played` samples with a
 `stall_count` above zero is the rebuffer frequency, and `stall_ms` over
 `watched_ms` the stalled share of watching.
 
-**Stalls are measured on Android and iOS; iOS samples carry them from the first
-release after 1.0.46.** `stall_count` and `stall_ms` count the episodes in which
-the player reported buffering after playback had started, including the wait after
-a seek and the restart of each lap of a looping video from another host's HLS,
+**Stalls are measured on Android and iOS; iOS samples carry them in builds that
+include #12579.** `stall_count` and `stall_ms` count the episodes in which the
+player reported buffering after playback had started, including the wait after a
+seek and the restart of each lap of a looping video from another host's HLS,
 which Android loops by seeking; the start-up wait before playback first moves is
 not a stall. Older iOS samples leave both metrics out rather than report zero,
 and in builds before #11439 their `watched_ms` includes the waits for data.
