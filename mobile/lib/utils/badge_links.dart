@@ -30,6 +30,8 @@ BadgeSeriesReference? badgeSeriesReference(Nip58BadgeDefinition? definition) {
     if (address == null || address.kind != 30005) continue;
     final pubkey = address.pubkey.toLowerCase();
     if (!isBadgePubkey(pubkey) || address.dTag.trim().isEmpty) continue;
+    // URI normalization removes these segments before route matching.
+    if (address.dTag == '.' || address.dTag == '..') continue;
 
     final ref = BadgeSeriesReference(pubkey: pubkey, listId: address.dTag);
     final marker = tag.length > 3 ? tag[3].trim().toLowerCase() : '';

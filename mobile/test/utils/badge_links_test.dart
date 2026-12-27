@@ -112,6 +112,17 @@ void main() {
       expect(series?.listId, 'diviner-of-the-day');
     });
 
+    test('skips series IDs that the router removes from the path', () {
+      for (final id in ['.', '..']) {
+        final def = makeDefinition([
+          ['a', '30005:$curatorA:highlights'],
+          ['a', '30005:$curatorB:$id', '', 'series'],
+        ]);
+
+        expect(badgeSeriesReference(def)?.listId, 'highlights');
+      }
+    });
+
     test(
       'ignores non-30005 tags, malformed pubkeys, and empty identifiers',
       () {
