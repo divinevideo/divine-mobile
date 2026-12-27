@@ -121,9 +121,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   bool _isTogglingSubscription = false;
 
-  /// The videos playing while a video is open. Switching video sources during
-  /// playback keeps these up while the next source is loading instead of
-  /// closing and restarting the episode.
+  /// The videos the open player plays. While the next source loads they stay
+  /// up, so switching sources neither restarts the episode nor, once the
+  /// player closes, empties the grid it returns to.
   List<VideoEvent>? _playingVideos;
 
   /// Keeps a discovered list on its navigation-time ids while fullscreen
@@ -224,12 +224,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         : localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
     final playingVideos = _playingVideos;
-    final keepsPlaying =
-        activeVideoId != null &&
-        playingVideos != null &&
-        !videosAsync.hasValue &&
-        !videosAsync.hasError;
-    final videos = keepsPlaying
+    final keepsPlayingVideos =
+        playingVideos != null && !videosAsync.hasValue && !videosAsync.hasError;
+    final videos = keepsPlayingVideos
         ? playingVideos
         : videosAsync.hasError
         ? null
@@ -248,7 +245,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final activeVideoIndex = activeVideoId == null
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
-    _playingVideos = activeVideoIndex == null ? null : videos;
+    _playingVideos = activeVideoIndex != null || keepsPlayingVideos
+        ? videos
+        : null;
 
     final serviceAsync = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
@@ -374,7 +373,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
             backgroundColor: context.vineColors.nav,
             appBar: appBar,
             body: _ListBody(
-              videosAsync: keepsPlaying
+              videosAsync: keepsPlayingVideos
                   ? AsyncData(playingVideos)
                   : videosAsync,
               manageCubit: _manageCubit,

@@ -3104,7 +3104,8 @@ void main() {
 
     group('returning from a video', () {
       final videos = [
-        for (var index = 0; index < 60; index++) _videoEvent(id: 'clip-$index'),
+        for (var index = 0; index < 60; index++)
+          _videoEvent(id: 'clip-$index').copyWith(title: 'Clip $index'),
       ];
 
       ScrollPosition gridPosition(WidgetTester tester) => tester
@@ -3172,6 +3173,65 @@ void main() {
         await tester.pump();
 
         expect(gridPosition(tester).pixels, greaterThan(offset));
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when the saved copy of the '
+          'list loads after the player closes', (tester) async {
+        _usePhoneWindow(tester);
+        final ids = [for (final video in videos) video.id];
+        CuratedList revision(int day, List<String> videoIds) => CuratedList(
+          id: 'external-list',
+          name: 'External List',
+          videoEventIds: videoIds,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026, 1, day),
+          playOrder: PlayOrder.manual,
+        );
+        // The saved copy lacks the video asked for, so the newer one plays.
+        when(
+          () => mockService.getListById('external-list'),
+        ).thenReturn(revision(1, ids.sublist(0, 59)));
+        final savedCopyRead = Completer<void>();
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: ids,
+            discoveredList: revision(2, ids),
+            initialListIndex: 59,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              videoEventsByIdsProvider.overrideWith(
+                (ref, ids) => Stream.value(videos),
+              ),
+              curatedListVideoEventsProvider('external-list').overrideWith((
+                ref,
+              ) async* {
+                await savedCopyRead.future;
+                yield videos.sublist(0, 59);
+              }),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        player(tester).onVideoShown!(videos[50]);
+        player(tester).onExit();
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+
+        savedCopyRead.complete();
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos, hasLength(59));
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     });
