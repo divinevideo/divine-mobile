@@ -1867,7 +1867,7 @@
   "routeDefaultListName": "Liste",
   "supportTitle": "Support-Center",
   "supportContactSupport": "Support kontaktieren",
-  "supportAppealEmailSubject": "Einspruch zur Kontoentscheidung",
+  "supportAppealEmailSubject": "Einspruch gegen die Kontoentscheidung",
   "supportAppealEmailBody": "Bitte überprüft die Entscheidung zu meinem Konto.\n\nMein Benutzername (optional)\n\nWas passiert ist",
   "supportContactSupportSubtitle": "Konversation starten oder vergangene Nachrichten ansehen",
   "supportReportBug": "Bug melden",

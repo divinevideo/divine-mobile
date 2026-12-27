@@ -5984,7 +5984,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get supportContactSupport => 'Support kontaktieren';
 
   @override
-  String get supportAppealEmailSubject => 'Einspruch zur Kontoentscheidung';
+  String get supportAppealEmailSubject =>
+      'Einspruch gegen die Kontoentscheidung';
 
   @override
   String get supportAppealEmailBody =>
