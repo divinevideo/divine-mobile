@@ -10,9 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// that time, and a composition cut from zero held it ~55 ms. Started past
 /// both, every lap joined on time — the start Android uses for the picture.
 ///
-/// None of this has a Dart runtime surface and the package's Swift harness
-/// cannot run an `AVPlayer`, so the invariants are pinned as a source
-/// contract, as the other Apple guards are.
+/// None of this has a Dart runtime surface, so the invariants are pinned as a
+/// source contract, as the other Apple guards are.
 void main() {
   group('Apple first-frame loop contract', () {
     test('only a short empty edit is skipped', () {

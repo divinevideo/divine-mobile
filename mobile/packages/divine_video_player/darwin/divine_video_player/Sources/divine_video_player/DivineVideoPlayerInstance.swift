@@ -2375,16 +2375,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// the player is paused.
     ///
     /// `preroll(atRate:)` warms the decoder buffer but does not push a
-    /// frame into the video-output queue — that queue only fills when the
-    /// player's timebase advances. On a paused player at rate=0, the
-    /// timebase never advances, so `copyPixelBuffer(forItemTime:)` keeps
-    /// returning `nil` and the Flutter `Texture` stays black until
+    /// frame into the video-output queue. On a paused player, a seek
+    /// usually does, but not always: `copyPixelBuffer(forItemTime:)` can
+    /// keep returning `nil` and leave the Flutter `Texture` black until
     /// `play()` is called.
     ///
     /// `step(byCount: 1)` followed by `step(byCount: -1)` advances the
     /// timebase by one frame and back, netting to the same position but
-    /// causing the output to enqueue a frame in the process — the only
-    /// reliable way to produce the first paused frame on iOS.
+    /// causing the output to enqueue a frame in the process.
     private func nudgeOutputQueue() {
         guard let item = player?.currentItem, item.canStepForward else { return }
         item.step(byCount: 1)
@@ -2841,12 +2839,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// `AVPlayerLayer.isReadyForDisplay` flips to `true`, and by the
     /// texture path's `VideoTextureOutput.onFirstFrame` callback when
     /// a real `CVPixelBuffer` has actually been delivered to the
-    /// Flutter texture (either via `tryPullFrameNow` from
-    /// `safePreroll` for prefetched items, or via the
-    /// frame-driver poll once playback begins). Flipping this flag
-    /// hides the loader overlay in Flutter, so it must only happen
-    /// after the texture has a buffer — otherwise the texture renders
-    /// one frame of black before the next display-link tick.
+    /// Flutter texture. Flipping this flag hides the loader overlay in
+    /// Flutter, so it must only happen after the texture has a buffer —
+    /// otherwise the texture renders one frame of black before the next
+    /// display-link tick.
     func setFirstFrameRendered() {
         guard !firstFrameRendered else { return }
         firstFrameRendered = true

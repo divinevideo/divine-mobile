@@ -12,9 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// a click, ~100 ms of silence and the loop's last stretch played twice,
 /// measured in the engine's output on the simulator and heard on an iPad.
 ///
-/// None of this has a Dart runtime surface and the package's Swift harness
-/// cannot run an `AVPlayer`, so the invariants are pinned as a source
-/// contract, as the other Apple guards are.
+/// None of this has a Dart runtime surface, so the invariants are pinned as a
+/// source contract, as the other Apple guards are.
 void main() {
   group('Apple loop audio contract', () {
     test('a playing loop is not placed again when the player '
