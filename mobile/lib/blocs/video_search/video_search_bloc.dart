@@ -151,8 +151,13 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
     );
 
     try {
+      var apiAnswered = true;
       await emit.forEach<List<VideoEvent>>(
-        _videosRepository.searchVideos(query: query, sort: sort),
+        _videosRepository.searchVideos(
+          query: query,
+          sort: sort,
+          onApiSettled: ({required answered}) => apiAnswered = answered,
+        ),
         onData: (videos) {
           if (!_isActiveSession(sessionId)) {
             return state;
@@ -167,12 +172,13 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
       );
       if (!_isActiveSession(sessionId)) return;
       // Progressive stream complete — set pagination state.
-      // One API page was consumed during the stream; assume more exist
-      // only if we actually received results.
+      // When the API answered, one API page was consumed during the stream;
+      // when it timed out or fell back to relays, start load-more at offset 0
+      // so the API's first page is not skipped.
       emit(
         state.copyWith(
           status: VideoSearchStatus.success,
-          apiOffset: _pageSize,
+          apiOffset: apiAnswered ? _pageSize : 0,
           hasMore: state.videos.isNotEmpty,
         ),
       );

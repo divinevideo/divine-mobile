@@ -390,11 +390,28 @@ void main() {
       'stalled API falls back to relays after 5 seconds',
       () {
         fakeAsync((async) {
+          const rejection = ProofVerificationSummary(
+            status: 'invalid',
+            version: 1,
+          );
           setUpSearch();
+          repository = VideosRepository(
+            nostrClient: nostr,
+            funnelcakeApiClient: api,
+            localStorage: local,
+            visibilityPolicy: testVisibilityPolicy(
+              hides: (video) =>
+                  video.proofSummary?.verdict == ProofVerdict.rejected,
+            ),
+          );
           final emissions = <List<VideoEvent>>[];
+          final apiSettled = <bool>[];
           var done = false;
           repository
-              .searchVideos(query: 'test-loop')
+              .searchVideos(
+                query: 'test-loop',
+                onApiSettled: ({required answered}) => apiSettled.add(answered),
+              )
               .listen(emissions.add, onDone: () => done = true);
           localResults.complete([_event('3')]);
           async
@@ -407,6 +424,7 @@ void main() {
           expect(done, isFalse);
 
           async.elapse(const Duration(seconds: 1));
+          expect(apiSettled, [false]);
           verify(() => nostr.searchVideos('test-loop', limit: 50)).called(1);
           expect(relayResults.hasListener, isTrue);
 
@@ -417,13 +435,28 @@ void main() {
             _id('4'),
           ]);
 
-          // Late API response after timeout is ignored and never overwrites
-          // relay fallback results.
-          apiResults.complete(_response([_stats('9')]));
+          // Late API response after timeout is ignored, never overwrites
+          // relay fallback results, and does not mutate hiddenApiIds.
+          apiResults.complete(
+            _response([
+              _stats('3', proofSummary: rejection),
+              _stats('9'),
+            ]),
+          );
           async.flushMicrotasks();
           expect(emissions.last.map((video) => video.id), [
             _id('3'),
             _id('4'),
+          ]);
+
+          // Subsequent relay emission still includes local video '3', proving
+          // the late filtered API copy did not enter hiddenApiIds.
+          relayResults.add(_event('5'));
+          async.flushMicrotasks();
+          expect(emissions.last.map((video) => video.id), [
+            _id('3'),
+            _id('4'),
+            _id('5'),
           ]);
 
           // Relay fallback still gets its full 15s inactivity window.
@@ -477,22 +510,46 @@ void main() {
       () {
         fakeAsync((async) {
           setUpSearch();
+          final apiSettled = <bool>[];
           final subscription = repository
-              .searchVideos(query: 'test-loop')
+              .searchVideos(
+                query: 'test-loop',
+                onApiSettled: ({required answered}) => apiSettled.add(answered),
+              )
               .listen((_) {});
           async.flushMicrotasks();
           expect(async.pendingTimers, hasLength(1));
 
           unawaited(subscription.cancel());
-          async
-            ..flushMicrotasks()
-            ..elapse(const Duration(seconds: 10));
-
+          async.flushMicrotasks();
           expect(async.pendingTimers, isEmpty);
+
+          async.elapse(const Duration(seconds: 10));
+          expect(apiSettled, isEmpty);
           verifyNever(
             () => nostr.searchVideos(any(), limit: any(named: 'limit')),
           );
         });
+      },
+    );
+
+    test(
+      'onApiSettled reports answered: true when the API answers',
+      () async {
+        setUpSearch();
+        final apiSettled = <bool>[];
+        final done = Completer<void>();
+        repository
+            .searchVideos(
+              query: 'test-loop',
+              onApiSettled: ({required answered}) => apiSettled.add(answered),
+            )
+            .listen((_) {}, onDone: done.complete);
+        localResults.complete([]);
+        apiResults.complete(_response([_stats('1')]));
+        await done.future;
+
+        expect(apiSettled, [true]);
       },
     );
 

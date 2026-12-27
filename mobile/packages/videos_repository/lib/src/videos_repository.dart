@@ -6584,10 +6584,16 @@ class VideosRepository {
   /// source futures are still observed for errors.
   /// An operational local failure emits the accumulated snapshot, including an
   /// empty list when no source has results, so a previous query is cleared.
+  ///
+  /// When provided, [onApiSettled] is called once the API phase settles
+  /// (unless cancelled) with `answered: true` if Funnelcake returned a page
+  /// within [_apiSearchTimeout], or `answered: false` if the API was
+  /// unconfigured, unavailable, timed out, or failed.
   Stream<List<VideoEvent>> searchVideos({
     required String query,
     int limit = 50,
     VideoSearchSort sort = defaultVideoSearchSort,
+    void Function({required bool answered})? onApiSettled,
   }) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const Stream.empty();
@@ -6719,6 +6725,9 @@ class VideosRepository {
         searchApi,
         onError: () => apiThrewError = true,
       );
+      if (!cancelled.isCompleted) {
+        onApiSettled?.call(answered: apiAnswered);
+      }
       if (!apiAnswered && !apiThrewError && !cancelled.isCompleted) {
         await collect('relay', searchRelays);
       }

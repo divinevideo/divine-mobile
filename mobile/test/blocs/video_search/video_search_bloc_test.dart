@@ -68,6 +68,7 @@ void main() {
           query: any(named: 'query'),
           limit: any(named: 'limit'),
           sort: any(named: 'sort'),
+          onApiSettled: any(named: 'onApiSettled'),
         ),
       ).thenAnswer((_) => const Stream.empty());
       when(
@@ -115,6 +116,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: any(named: 'query'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -137,6 +139,7 @@ void main() {
               query: any(named: 'query'),
               limit: any(named: 'limit'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -153,6 +156,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: any(named: 'query'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -169,6 +173,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: any(named: 'query'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -184,6 +189,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => Stream.value([video]));
         },
@@ -217,6 +223,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer(
             (_) => Stream.fromIterable([
@@ -278,6 +285,7 @@ void main() {
               () => mockVideosRepository.searchVideos(
                 query: 'flutter',
                 sort: any(named: 'sort'),
+                onApiSettled: any(named: 'onApiSettled'),
               ),
             ).thenAnswer(
               (_) => Stream.fromIterable([
@@ -310,6 +318,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer(
             (_) => Stream.fromIterable([
@@ -350,6 +359,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => Stream.value([]));
         },
@@ -380,6 +390,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => Stream.error(Exception('search failed')));
         },
@@ -410,6 +421,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'final',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => Stream.value([video]));
         },
@@ -429,6 +441,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'final',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).called(1);
         },
@@ -450,6 +463,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: any(named: 'query'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -462,6 +476,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => Stream.value([]));
         },
@@ -494,6 +509,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).called(1);
         },
@@ -509,6 +525,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).called(1);
         },
@@ -527,6 +544,7 @@ void main() {
                 () => mockVideosRepository.searchVideos(
                   query: 'flutter',
                   sort: any(named: 'sort'),
+                  onApiSettled: any(named: 'onApiSettled'),
                 ),
               ).thenAnswer((_) => results.stream);
               final bloc = createBloc()
@@ -552,6 +570,7 @@ void main() {
                 () => mockVideosRepository.searchVideos(
                   query: any(named: 'query'),
                   sort: any(named: 'sort'),
+                  onApiSettled: any(named: 'onApiSettled'),
                 ),
               ).called(1);
               unawaited(bloc.close());
@@ -589,6 +608,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).called(1);
         },
@@ -604,6 +624,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: any(named: 'query'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -752,6 +773,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: any(named: 'query'),
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           );
         },
@@ -765,6 +787,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: VideoSearchSort.recent,
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => Stream.value([video]));
         },
@@ -798,6 +821,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: VideoSearchSort.recent,
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).called(1);
         },
@@ -819,12 +843,14 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: any(named: 'sort'),
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => trendingController.stream);
           when(
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: VideoSearchSort.recent,
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer(
             (_) => Stream.value([createVideo(id: 'recent-1', title: 'Recent')]),
@@ -866,6 +892,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: VideoSearchSort.recent,
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer((_) => results.stream);
           final bloc = createBloc()
@@ -886,6 +913,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: VideoSearchSort.recent,
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).called(1);
           unawaited(bloc.close());
@@ -946,6 +974,74 @@ void main() {
               onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).called(1);
+        },
+      );
+
+      test(
+        'starts load-more at offset 0 after API timeout or fallback search',
+        () {
+          fakeAsync((async) {
+            final relayVideo = createVideo(
+              id: 'relay-1',
+              title: 'Relay Result',
+            );
+            final apiVideo = createVideo(id: 'api-1', title: 'API Page 1');
+
+            when(
+              () => mockVideosRepository.searchVideos(
+                query: 'flutter',
+                sort: any(named: 'sort'),
+                onApiSettled: any(named: 'onApiSettled'),
+              ),
+            ).thenAnswer((invocation) async* {
+              final onApiSettled =
+                  invocation.namedArguments[#onApiSettled]
+                      as void Function({required bool answered})?;
+              onApiSettled?.call(answered: false);
+              yield [relayVideo];
+            });
+
+            when(
+              () => mockVideosRepository.searchVideosViaApi(
+                query: 'flutter',
+                onContentFiltered: any(named: 'onContentFiltered'),
+              ),
+            ).thenAnswer(
+              (_) async => (
+                videos: [apiVideo, relayVideo],
+                totalCount: 120,
+                hasMore: true,
+              ),
+            );
+
+            final bloc = createBloc()
+              ..add(const VideoSearchQueryChanged('flutter'));
+            async
+              ..elapse(debounceDuration)
+              ..flushMicrotasks();
+
+            expect(bloc.state.status, VideoSearchStatus.success);
+            expect(bloc.state.apiOffset, 0);
+            expect(bloc.state.hasMore, isTrue);
+
+            bloc.add(const VideoSearchLoadMore());
+            async.flushMicrotasks();
+
+            expect(bloc.state.status, VideoSearchStatus.success);
+            expect(bloc.state.videos.map((v) => v.id), ['relay-1', 'api-1']);
+            expect(bloc.state.apiOffset, 50);
+            expect(bloc.state.totalApiCount, 120);
+            expect(bloc.state.hasMore, isTrue);
+            verify(
+              () => mockVideosRepository.searchVideosViaApi(
+                query: 'flutter',
+                onContentFiltered: any(named: 'onContentFiltered'),
+              ),
+            ).called(1);
+
+            unawaited(bloc.close());
+            async.flushMicrotasks();
+          });
         },
       );
 
@@ -1137,6 +1233,7 @@ void main() {
             () => mockVideosRepository.searchVideos(
               query: 'flutter',
               sort: VideoSearchSort.recent,
+              onApiSettled: any(named: 'onApiSettled'),
             ),
           ).thenAnswer(
             (_) => Stream.value([
@@ -1267,6 +1364,7 @@ void main() {
             query: any(named: 'query'),
             limit: any(named: 'limit'),
             sort: any(named: 'sort'),
+            onApiSettled: any(named: 'onApiSettled'),
           ),
         ).thenAnswer((_) => results.stream);
       });
