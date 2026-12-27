@@ -16894,6 +16894,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Planlar, iptal edene kadar gösterilen fiyattan otomatik olarak yenilenir. İstediğin zaman Google Play abonelik ayarlarından, bir sonraki yenilemeden en az 24 saat önce iptal edebilirsin.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren\'t billed for both.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren\'t billed for both.';
+
+  @override
   String get supporterDismissError => 'Hatayı kapat';
 
   @override
@@ -17151,13 +17159,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.';
 
   @override
   String get verifyConfirmationIncludedTitle => 'What\'s included';
 
   @override
+  String get verifyConfirmationIncludedCheckmark =>
+      'Confirmed checkmark on your profile';
+
+  @override
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+
+  @override
+  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
+
+  @override
+  String get profileConfirmedSheetTitle => 'Divine Confirmed';
+
+  @override
+  String get profileConfirmedSheetBody =>
+      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
 
   @override
   String get verifyConfirmationUnavailable =>

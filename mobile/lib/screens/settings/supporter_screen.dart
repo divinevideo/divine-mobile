@@ -154,6 +154,11 @@ class _SupporterContentState extends State<SupporterContent> {
               _PurchaseStatusNote(status: state.status),
               const SizedBox(height: 16),
             ],
+            if (state.hasStandaloneConfirmation &&
+                widget.storeBillingAvailable) ...[
+              const SupporterConfirmationUpgradeNotice(),
+              const SizedBox(height: 16),
+            ],
             if (state.isSupporter)
               _RecognitionCard(state: state)
             else if (!widget.storeBillingAvailable)

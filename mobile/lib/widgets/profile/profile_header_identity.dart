@@ -157,13 +157,18 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         );
     final showCheckmark =
         !isVanished && shouldShowSpecialProfileCheckmark(userIdHex);
-    // The beta chit yields to both the checkmark and the OG Viner chit, so a
-    // name never carries two of them. Team members can also be eligible beta
-    // testers, so checkmark precedence is still required.
+    final confirmedClaims = isVanished
+        ? const <IdentityClaim>[]
+        : _readConfirmedClaims(context, isOwnProfile: isOwnProfile);
+    final showConfirmedCheckmark = confirmedClaims.isNotEmpty;
+    // The beta chit yields to the checkmarks and the OG Viner chit, so a
+    // name never carries too many badges. Team members can also be eligible
+    // beta testers, so checkmark precedence is still required.
     final isOgBetaTester =
         !isVanished &&
         !isOgViner &&
         !showCheckmark &&
+        !showConfirmedCheckmark &&
         (ref.watch(ogDivinerEligibilityProvider(userIdHex)).value ?? false);
     final name = isVanished
         // Deliberately not a UserName: that widget re-resolves the profile
@@ -202,7 +207,16 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
             showProfileBadges: false,
           );
 
-    if (!isOgViner && !isOgBetaTester && !showCheckmark) return name;
+    if (!isOgViner &&
+        !isOgBetaTester &&
+        !showCheckmark &&
+        !showConfirmedCheckmark) {
+      return name;
+    }
+
+    final confirmationSignInOn = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.confirmationSignIn),
+    );
 
     // Names are a single line. The badge's tap box is taller than that line,
     // so it hangs over the gap above and the username below rather than
@@ -217,6 +231,12 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(child: name),
+          if (showConfirmedCheckmark)
+            _ProfileConfirmedCheckmarkButton(
+              claims: confirmedClaims,
+              isOwnProfile: isOwnProfile,
+              showGetConfirmationCta: confirmationSignInOn,
+            ),
           if (showCheckmark)
             const _ProfileHeaderBadgeExplanationButton(
               type: ProfileBadgeExplanationType.profileCheckmark,
@@ -230,6 +250,96 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
               type: ProfileBadgeExplanationType.ogBetaTester,
             ),
         ],
+      ),
+    );
+  }
+
+  static List<IdentityClaim> _readConfirmedClaims(
+    BuildContext context, {
+    required bool isOwnProfile,
+  }) {
+    if (isOwnProfile) {
+      try {
+        return context.select<MyProfileBloc, List<IdentityClaim>>((bloc) {
+          final state = bloc.state;
+          if (state is MyProfileLoaded && state.isConfirmed) {
+            return state.verifiedClaims;
+          }
+          if (state is MyProfileUpdated && state.isConfirmed) {
+            return state.verifiedClaims;
+          }
+          if (state is MyProfileLoading && state.isConfirmed) {
+            return state.verifiedClaims;
+          }
+          return const [];
+        });
+      } on ProviderNotFoundException {
+        return const [];
+      }
+    }
+    try {
+      return context.select<OtherProfileBloc, List<IdentityClaim>>((bloc) {
+        final state = bloc.state;
+        if (state is OtherProfileLoaded && state.isConfirmed) {
+          return state.verifiedClaims;
+        }
+        if (state is OtherProfileLoading && state.isConfirmed) {
+          return state.verifiedClaims;
+        }
+        return const [];
+      });
+    } on ProviderNotFoundException {
+      return const [];
+    }
+  }
+}
+
+/// Clickable Divine Confirmed checkmark beside a profile display name.
+///
+/// Opens [showConfirmedAccountsSheet] showing the verified external accounts
+/// that back this profile's confirmation.
+class _ProfileConfirmedCheckmarkButton extends StatelessWidget {
+  const _ProfileConfirmedCheckmarkButton({
+    required this.claims,
+    required this.isOwnProfile,
+    required this.showGetConfirmationCta,
+  });
+
+  final List<IdentityClaim> claims;
+  final bool isOwnProfile;
+  final bool showGetConfirmationCta;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = context.l10n.profileConfirmedBadgeLabel;
+    return Semantics(
+      label: title,
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkResponse(
+          onTap: () => showConfirmedAccountsSheet(
+            context,
+            claims: claims,
+            isOwnProfile: isOwnProfile,
+            showGetConfirmationCta: showGetConfirmationCta,
+            onGetConfirmation: showGetConfirmationCta
+                ? () => const VerifyConfirmationRouteData().push<void>(context)
+                : null,
+          ),
+          child: Tooltip(
+            message: title,
+            excludeFromSemantics: true,
+            child: const SizedBox.square(
+              dimension: _nameBadgeTapTarget,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: ConfirmedProfileCheckmark(),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

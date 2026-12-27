@@ -1212,6 +1212,75 @@ void main() {
       );
 
       blocTest<OtherProfileBloc, OtherProfileState>(
+        'sets isConfirmed true when repository reports confirmed with claims',
+        seed: () =>
+            OtherProfileLoaded(profile: createTestProfile(), isFresh: true),
+        setUp: () {
+          when(
+            () => mockClaimsRepository.cachedVerifiedClaims(
+              pubkey: testPubkey,
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockClaimsRepository.resolveClaims(
+              pubkey: testPubkey,
+              freshTags: any(named: 'freshTags'),
+              cached: any(named: 'cached'),
+              renderedClaims: any(named: 'renderedClaims'),
+            ),
+          ).thenAnswer((_) async => const [aliceClaim]);
+          when(
+            () => mockClaimsRepository.profileConfirmed(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createClaimsBloc,
+        act: (bloc) => bloc.add(const VerifiedClaimsRequested()),
+        expect: () => [
+          isA<OtherProfileLoaded>()
+              .having((s) => s.verifiedClaims, 'verifiedClaims', [aliceClaim])
+              .having((s) => s.isConfirmed, 'isConfirmed', isTrue),
+        ],
+      );
+
+      blocTest<OtherProfileBloc, OtherProfileState>(
+        'keeps isConfirmed false when claims are empty even if '
+        'profileConfirmed is true',
+        seed: () => OtherProfileLoaded(
+          profile: createTestProfile(),
+          isFresh: true,
+          verifiedClaims: const [aliceClaim],
+          isConfirmed: true,
+        ),
+        setUp: () {
+          when(
+            () => mockClaimsRepository.cachedVerifiedClaims(
+              pubkey: testPubkey,
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockClaimsRepository.resolveClaims(
+              pubkey: testPubkey,
+              freshTags: any(named: 'freshTags'),
+              cached: any(named: 'cached'),
+              renderedClaims: any(named: 'renderedClaims'),
+            ),
+          ).thenAnswer((_) async => const []);
+          when(
+            () => mockClaimsRepository.profileConfirmed(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createClaimsBloc,
+        act: (bloc) => bloc.add(const VerifiedClaimsRequested()),
+        expect: () => [
+          isA<OtherProfileLoaded>()
+              .having((s) => s.verifiedClaims, 'verifiedClaims', isEmpty)
+              .having((s) => s.isConfirmed, 'isConfirmed', isFalse),
+        ],
+      );
+
+      blocTest<OtherProfileBloc, OtherProfileState>(
         'degrades to the network path when the cache read throws',
         seed: () =>
             OtherProfileLoaded(profile: createTestProfile(), isFresh: true),

@@ -202,7 +202,12 @@ int _nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 /// What a Confirmation access check found, and whether the verifier was asked
 /// at all: a signer that can't sign without prompting leaves nothing to send.
-typedef _ConfirmationAnswer = ({ConfirmationAccess access, bool asked});
+typedef _ConfirmationAnswer = ({
+  ConfirmationAccess access,
+  bool signinRequiresConfirmation,
+  bool asked,
+  String? pubkey,
+});
 
 /// Composes [VerifierClient] with NIP-39 `i` tag parsing off identity
 /// events (kind 10011, with kind-0 tags as the legacy fallback) and a
@@ -304,8 +309,41 @@ class IdentityClaimsRepository {
   /// backstop.
   ConfirmationAccess? _lastConfirmationAccess;
 
+  /// Whether the verifier's last `/auth/confirmation-access` answer reported
+  /// `signin_requires: "confirmation"` for the signed-in account (either
+  /// globally or via `CONFIRMATION_REQUIRED`).
+  bool _signInRequiresConfirmation = false;
+
   /// When [_lastConfirmationAccess] was answered.
   DateTime? _lastConfirmationAccessAt;
+
+  /// Per-pubkey Divine Confirmation status reported on `/verify` results,
+  /// cached in memory only (never in the 24-hour SQLite verification snapshot)
+  /// using the same 5-minute (`true`) / 60-second (`false`) TTL as
+  /// [confirmationAccess].
+  final Map<String, ({bool confirmed, DateTime at})> _profileConfirmed = {};
+
+  /// Whether [pubkey] was reported as holding Divine Confirmation on its most
+  /// recent verified `/verify` response within the in-memory TTL, or null when
+  /// unknown/expired.
+  bool? profileConfirmed(String pubkey) {
+    final entry = _profileConfirmed[pubkey.toLowerCase()];
+    if (entry == null) return null;
+    final lifetime = entry.confirmed ? _hasLifetime : _hasNotLifetime;
+    if (clock.now().difference(entry.at) >= lifetime) return null;
+    return entry.confirmed;
+  }
+
+  /// Drops any cached Confirmation checkmark status for [pubkey] so the next
+  /// profile load fetches a fresh verdict (for example after buying
+  /// Confirmation).
+  void invalidateProfileConfirmed(String pubkey) {
+    _profileConfirmed.remove(pubkey.toLowerCase());
+  }
+
+  /// Whether the verifier's latest `/auth/confirmation-access` response said
+  /// linking by signing in requires Divine Confirmation for this account.
+  bool get signInRequiresConfirmation => _signInRequiresConfirmation;
 
   /// The [confirmationAccess] check in flight, shared so screens asking at
   /// the same time sign and send one request between them.
@@ -443,11 +481,58 @@ class IdentityClaimsRepository {
     if (cached != null && cached.isFresh) {
       final verifiedSet = cached.claims.toSet();
       if (freshClaims.every(verifiedSet.contains)) {
-        return (
-          claims: freshClaims,
-          unchecked: false,
-          signInCodes: const <String, SignInLapse>{},
-        );
+        if (freshClaims.isEmpty) {
+          _profileConfirmed[pubkey.toLowerCase()] = (
+            confirmed: false,
+            at: clock.now(),
+          );
+          return (
+            claims: freshClaims,
+            unchecked: false,
+            signInCodes: const <String, SignInLapse>{},
+          );
+        }
+        if (profileConfirmed(pubkey) != null) {
+          return (
+            claims: freshClaims,
+            unchecked: false,
+            signInCodes: const <String, SignInLapse>{},
+          );
+        }
+        // Snapshot proofs are fresh, but Confirmation status is not cached in
+        // memory yet (e.g. cold launch or TTL expiry). Refresh from the
+        // verifier's KV cache; if offline, keep the fresh snapshot claims.
+        try {
+          final outcome = await _verifyClaims(
+            pubkey: pubkey,
+            claims: freshClaims,
+          );
+          if (!outcome.inconclusive) {
+            return (
+              claims: outcome.verified,
+              unchecked: false,
+              signInCodes: outcome.signInCodes,
+            );
+          }
+          final kept = _preserveKnownGoodClaims(
+            freshClaims: freshClaims,
+            knownGoodClaims: [...cached.claims, ...renderedClaims],
+            outcome: outcome,
+          );
+          final keptKeys = {for (final claim in kept) _identityKeyOf(claim)};
+          final unchecked = !keptKeys.containsAll(outcome.inconclusiveKeys);
+          return (
+            claims: kept,
+            unchecked: unchecked,
+            signInCodes: outcome.signInCodes,
+          );
+        } on VerifierClientException {
+          return (
+            claims: freshClaims,
+            unchecked: false,
+            signInCodes: const <String, SignInLapse>{},
+          );
+        }
       }
     }
     final outcome = await _verifyClaims(pubkey: pubkey, claims: freshClaims);
@@ -883,7 +968,11 @@ class IdentityClaimsRepository {
           // check has started since. A declined prompt is no answer.
           if (answer.access != ConfirmationAccess.unknown &&
               identical(latest, _latestConfirmationAccess)) {
-            _rememberConfirmationAccess(answer.access);
+            _rememberConfirmationAccess(
+              answer.access,
+              signinRequiresConfirmation: answer.signinRequiresConfirmation,
+              pubkey: answer.pubkey,
+            );
           }
           return answer;
         });
@@ -892,20 +981,49 @@ class IdentityClaimsRepository {
       if (!answer.asked &&
           !allowPrompt &&
           _rememberedConfirmationAccess == ConfirmationAccess.has) {
-        return (access: ConfirmationAccess.has, asked: false);
+        return (
+          access: ConfirmationAccess.has,
+          signinRequiresConfirmation: _signInRequiresConfirmation,
+          asked: false,
+          pubkey: null,
+        );
       }
-      _rememberConfirmationAccess(answer.access);
+      _rememberConfirmationAccess(
+        answer.access,
+        signinRequiresConfirmation: answer.asked
+            ? answer.signinRequiresConfirmation
+            : _signInRequiresConfirmation,
+        pubkey: answer.pubkey,
+      );
       return answer;
     });
     _confirmationAccessInFlight = _latestConfirmationAccess = check;
     return check.then((answer) => answer.access);
   }
 
-  void _rememberConfirmationAccess(ConfirmationAccess access) {
+  void _rememberConfirmationAccess(
+    ConfirmationAccess access, {
+    required bool signinRequiresConfirmation,
+    String? pubkey,
+  }) {
+    final previous = _lastConfirmationAccess;
     _lastConfirmationAccess = access == ConfirmationAccess.unknown
         ? null
         : access;
+    _signInRequiresConfirmation = signinRequiresConfirmation;
     _lastConfirmationAccessAt = clock.now();
+    // Invalidate the cached profile checkmark status for this account whenever
+    // its Confirmation access changes or is freshly confirmed after purchase,
+    // so the profile header updates immediately without waiting for TTL expiry.
+    if (access != ConfirmationAccess.unknown &&
+        (previous != access || access == ConfirmationAccess.has)) {
+      final target = pubkey != null && pubkey.isNotEmpty
+          ? pubkey
+          : _nostrClient?.publicKey;
+      if (target != null && target.isNotEmpty) {
+        invalidateProfileConfirmed(target);
+      }
+    }
   }
 
   /// The last definite answer, while it may still be reused.
@@ -924,7 +1042,12 @@ class IdentityClaimsRepository {
   }) async {
     final signPassively = _signPassively;
     final signWithPrompt = allowPrompt ? _signEvent : null;
-    const notAsked = (access: ConfirmationAccess.unknown, asked: false);
+    const notAsked = (
+      access: ConfirmationAccess.unknown,
+      signinRequiresConfirmation: false,
+      asked: false,
+      pubkey: null,
+    );
     if (signPassively == null && signWithPrompt == null) return notAsked;
     var asked = false;
     try {
@@ -949,16 +1072,19 @@ class IdentityClaimsRepository {
         return notAsked;
       }
       asked = true;
-      final access = await _verifierClient.fetchConfirmationAccess(
+      final status = await _verifierClient.fetchConfirmationAccessStatus(
         nip98Event: event.toJson(),
       );
       return (
-        access: switch (access) {
+        access: switch (status.hasAccess) {
           true => ConfirmationAccess.has,
           false => ConfirmationAccess.hasNot,
           null => ConfirmationAccess.unknown,
         },
+        signinRequiresConfirmation:
+            status.signinRequires == SigninRequirement.confirmation,
         asked: true,
+        pubkey: event.pubkey,
       );
     } on VerifierApiException catch (e) {
       Log.warning(
@@ -966,14 +1092,24 @@ class IdentityClaimsRepository {
         'HTTP ${e.statusCode}',
         name: 'IdentityClaimsRepository',
       );
-      return (access: ConfirmationAccess.unknown, asked: asked);
+      return (
+        access: ConfirmationAccess.unknown,
+        signinRequiresConfirmation: false,
+        asked: asked,
+        pubkey: null,
+      );
     } on Object catch (e) {
       // Only the type: a signer's message can name the account.
       Log.warning(
         'Confirmation access check failed: ${e.runtimeType}',
         name: 'IdentityClaimsRepository',
       );
-      return (access: ConfirmationAccess.unknown, asked: asked);
+      return (
+        access: ConfirmationAccess.unknown,
+        signinRequiresConfirmation: false,
+        asked: asked,
+        pubkey: null,
+      );
     }
   }
 
@@ -1567,6 +1703,19 @@ class IdentityClaimsRepository {
     final verified = claims
         .where((c) => verifiedKeys.contains(_identityKeyOf(c)))
         .toList();
+    final confirmed = verified.isEmpty
+        ? (inconclusiveKeys.isEmpty ? false : null)
+        : results.any((r) => r.verified && r.confirmed == true)
+        ? true
+        : results.any((r) => r.verified && r.confirmed == false)
+        ? false
+        : null;
+    if (confirmed != null) {
+      _profileConfirmed[pubkey.toLowerCase()] = (
+        confirmed: confirmed,
+        at: clock.now(),
+      );
+    }
     await _persistOutcome(
       pubkey: pubkey,
       results: results,

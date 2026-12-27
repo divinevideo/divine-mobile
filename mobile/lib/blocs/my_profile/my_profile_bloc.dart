@@ -57,12 +57,14 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     // authoritative claims resolve landing during the cache read is not
     // clobbered by a stale capture.
     final currentClaims = _claimsFromState(state);
+    final currentConfirmed = _isConfirmedFromState(state);
     emit(
       MyProfileLoading(
         profile: cachedProfile,
         extractedUsername: cachedProfile?.divineUsername,
         externalNip05: cachedProfile?.externalNip05,
         verifiedClaims: currentClaims,
+        isConfirmed: currentConfirmed,
       ),
     );
 
@@ -77,6 +79,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       final freshProfile = read.profile;
 
       final latestClaims = _claimsFromState(state);
+      final latestConfirmed = _isConfirmedFromState(state);
       if (freshProfile != null) {
         emit(
           MyProfileLoaded(
@@ -85,6 +88,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
             extractedUsername: freshProfile.divineUsername,
             externalNip05: freshProfile.externalNip05,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -96,6 +100,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
             extractedUsername: cachedProfile.divineUsername,
             externalNip05: cachedProfile.externalNip05,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -115,6 +120,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
             extractedUsername: cachedProfile.divineUsername,
             externalNip05: cachedProfile.externalNip05,
             verifiedClaims: _claimsFromState(state),
+            isConfirmed: _isConfirmedFromState(state),
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -145,6 +151,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
           extractedUsername: cachedProfile?.divineUsername,
           externalNip05: cachedProfile?.externalNip05,
           verifiedClaims: _claimsFromState(state),
+          isConfirmed: _isConfirmedFromState(state),
         ),
       );
     }
@@ -162,6 +169,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
             extractedUsername: profile.divineUsername,
             externalNip05: profile.externalNip05,
             verifiedClaims: _claimsFromState(state),
+            isConfirmed: _isConfirmedFromState(state),
           );
         }
         final currentProfile = _profileFromState(state);
@@ -176,6 +184,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
           extractedUsername: currentProfile.divineUsername,
           externalNip05: currentProfile.externalNip05,
           verifiedClaims: _claimsFromState(state),
+          isConfirmed: _isConfirmedFromState(state),
         );
       },
       onError: (error, stackTrace) {
@@ -212,7 +221,11 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
   ) async {
     final currentProfile = _profileFromState(state);
     emit(
-      _loadingStateFor(currentProfile, verifiedClaims: _claimsFromState(state)),
+      _loadingStateFor(
+        currentProfile,
+        verifiedClaims: _claimsFromState(state),
+        isConfirmed: _isConfirmedFromState(state),
+      ),
     );
 
     try {
@@ -222,12 +235,14 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       if (isClosed) return;
 
       final latestClaims = _claimsFromState(state);
+      final latestConfirmed = _isConfirmedFromState(state);
       if (freshProfile != null) {
         emit(
           _loadedStateFor(
             freshProfile,
             isFresh: true,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -237,6 +252,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
             latestProfile,
             isFresh: false,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -247,12 +263,14 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       addError(e, stackTrace);
       if (isClosed) return;
       final latestClaims = _claimsFromState(state);
+      final latestConfirmed = _isConfirmedFromState(state);
       if (_profileFromState(state) case final latestProfile?) {
         emit(
           _loadedStateFor(
             latestProfile,
             isFresh: false,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -298,7 +316,15 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       );
       if (isClosed) return;
       if (cached != null) {
-        _emitClaims(emit, profile.pubkey, cached.claims, authoritative: false);
+        _emitClaims(
+          emit,
+          profile.pubkey,
+          cached.claims,
+          authoritative: false,
+          isConfirmed: cached.claims.isEmpty
+              ? false
+              : repo.profileConfirmed(profile.pubkey),
+        );
       }
     } on Exception catch (e, stackTrace) {
       // Cache read failure — degrade straight to the network path.
@@ -335,7 +361,15 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
         renderedClaims: _claimsFromState(state),
       );
       if (isClosed) return;
-      _emitClaims(emit, profile.pubkey, claims, authoritative: true);
+      _emitClaims(
+        emit,
+        profile.pubkey,
+        claims,
+        authoritative: true,
+        isConfirmed: claims.isEmpty
+            ? false
+            : repo.profileConfirmed(profile.pubkey),
+      );
     } on Exception catch (e, stackTrace) {
       // Verifier failures are expected (network/4xx/5xx/timeout). Per
       // .claude/rules/error_handling.md they are NOT Reportable. Keep the
@@ -358,19 +392,24 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     String profilePubkey,
     List<IdentityClaim> claims, {
     required bool authoritative,
+    bool? isConfirmed,
   }) {
     final latest = state;
     if (latest is MyProfileLoaded && latest.profile.pubkey == profilePubkey) {
       final next = authoritative
           ? claims
           : _withRenderedPreserved(claims, latest.verifiedClaims);
-      emit(latest.copyWith(verifiedClaims: next));
+      final nextConfirmed =
+          next.isNotEmpty && (isConfirmed ?? latest.isConfirmed);
+      emit(latest.copyWith(verifiedClaims: next, isConfirmed: nextConfirmed));
     } else if (latest is MyProfileUpdated &&
         latest.profile.pubkey == profilePubkey) {
       final next = authoritative
           ? claims
           : _withRenderedPreserved(claims, latest.verifiedClaims);
-      emit(latest.copyWith(verifiedClaims: next));
+      final nextConfirmed =
+          next.isNotEmpty && (isConfirmed ?? latest.isConfirmed);
+      emit(latest.copyWith(verifiedClaims: next, isConfirmed: nextConfirmed));
     }
   }
 
@@ -428,25 +467,41 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     return claims;
   }
 
+  bool _isConfirmedFromState(MyProfileState state) {
+    return switch (state) {
+      MyProfileLoaded(:final profile, :final isConfirmed) =>
+        profile.pubkey == pubkey && isConfirmed,
+      MyProfileUpdated(:final profile, :final isConfirmed) =>
+        profile.pubkey == pubkey && isConfirmed,
+      MyProfileLoading(:final profile, :final isConfirmed) =>
+        (profile == null || profile.pubkey == pubkey) && isConfirmed,
+      _ => false,
+    };
+  }
+
   MyProfileLoading _loadingStateFor(
     UserProfile? profile, {
     List<IdentityClaim> verifiedClaims = const [],
+    bool isConfirmed = false,
   }) => MyProfileLoading(
     profile: profile,
     extractedUsername: profile?.divineUsername,
     externalNip05: profile?.externalNip05,
     verifiedClaims: verifiedClaims,
+    isConfirmed: isConfirmed,
   );
 
   MyProfileLoaded _loadedStateFor(
     UserProfile profile, {
     required bool isFresh,
     List<IdentityClaim> verifiedClaims = const [],
+    bool isConfirmed = false,
   }) => MyProfileLoaded(
     profile: profile,
     isFresh: isFresh,
     extractedUsername: profile.divineUsername,
     externalNip05: profile.externalNip05,
     verifiedClaims: verifiedClaims,
+    isConfirmed: isConfirmed,
   );
 }

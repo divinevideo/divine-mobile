@@ -66,6 +66,7 @@ import 'package:openvine/utils/supporter_prompt_dismissal.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/confirmed_accounts_sheet.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
@@ -5775,6 +5776,99 @@ void main() {
 
         expect(find.byType(VerifiedAccountsRow), findsNothing);
       });
+    });
+
+    group('Divine Confirmed profile checkmark (#8278, #9298)', () {
+      const claim = IdentityClaim(
+        pubkey: testUserHex,
+        platform: 'github',
+        identity: 'octocat',
+        proof: 'gist123',
+      );
+
+      testWidgets(
+        'shows clickable checkmark beside display name when confirmed with '
+        'verified claims and opens confirmation sheet on tap',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'Confirmed User');
+          final l10n = AppLocalizationsEn();
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: false,
+              suppliedProfile: testProfile,
+              otherProfileState: OtherProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: const [claim],
+                isConfirmed: true,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final checkmark = find.byType(ConfirmedProfileCheckmark);
+          expect(checkmark, findsOneWidget);
+          expect(find.byType(VerifiedAccountsRow), findsOneWidget);
+
+          await tester.tap(checkmark);
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.profileConfirmedSheetTitle), findsOneWidget);
+          expect(find.text(l10n.profileConfirmedSheetBody), findsOneWidget);
+          expect(find.text('GitHub'), findsOneWidget);
+          expect(find.text('octocat'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'hides checkmark for unpaid verified links while keeping plain '
+        'linked account chips visible',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'Free Link User');
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: false,
+              suppliedProfile: testProfile,
+              otherProfileState: OtherProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: const [claim],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(find.byType(VerifiedAccountsRow), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'hides checkmark when confirmed is true without any verified claims',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'No Links User');
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: false,
+              suppliedProfile: testProfile,
+              otherProfileState: OtherProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                isConfirmed: true,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+        },
+      );
     });
   });
 }

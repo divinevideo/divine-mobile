@@ -191,6 +191,10 @@ void main() {
         expect(find.text(l10n.verifyConfirmationHeroBody), findsOneWidget);
         expect(find.text(l10n.verifyConfirmationIncludedTitle), findsOneWidget);
         expect(
+          find.text(l10n.verifyConfirmationIncludedCheckmark),
+          findsOneWidget,
+        );
+        expect(
           find.text(l10n.verifyConfirmationIncludedSignIn),
           findsOneWidget,
         );
@@ -491,7 +495,10 @@ void main() {
         expect(find.text(l10n.supporterErrorPurchaseFailed), findsOneWidget);
         expect(button(tester, buyLabel).onPressed, isNotNull);
 
-        await tester.tap(find.bySemanticsLabel(l10n.supporterDismissError));
+        final dismiss = find.bySemanticsLabel(l10n.supporterDismissError);
+        await tester.ensureVisible(dismiss);
+        await tester.pumpAndSettle();
+        await tester.tap(dismiss);
         await tester.pumpAndSettle();
         expect(find.text(l10n.supporterErrorPurchaseFailed), findsNothing);
       });

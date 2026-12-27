@@ -56,6 +56,7 @@ class SupporterAccountSnapshot {
     this.discoveryVisible = false,
     this.foundingHistoryVisible = false,
     this.foundingSupporter = false,
+    this.confirmationActive = false,
     this.experimentalTrials = const <String>[],
   });
 
@@ -83,6 +84,10 @@ class SupporterAccountSnapshot {
   /// Whether the account is eligible for founding recognition.
   final bool foundingSupporter;
 
+  /// Whether the account holds active Divine Confirmation access (standalone
+  /// or via Supporter).
+  final bool confirmationActive;
+
   /// Feature-specific experimental trials enabled for this account.
   final List<String> experimentalTrials;
 
@@ -101,6 +106,10 @@ class SupporterAccountSnapshot {
     final recognitionJson = recognition is Map<String, dynamic>
         ? recognition
         : const <String, dynamic>{};
+    final confirmation = json['confirmation'];
+    final confirmationJson = confirmation is Map<String, dynamic>
+        ? confirmation
+        : const <String, dynamic>{};
     final trials = json['experimentalTrials'];
 
     return SupporterAccountSnapshot(
@@ -113,6 +122,7 @@ class SupporterAccountSnapshot {
       foundingHistoryVisible:
           recognitionJson['foundingHistoryVisible'] as bool? ?? false,
       foundingSupporter: json['foundingSupporter'] as bool? ?? false,
+      confirmationActive: confirmationJson['isActive'] as bool? ?? false,
       experimentalTrials: trials is List
           ? trials.whereType<String>().toList(growable: false)
           : const <String>[],
