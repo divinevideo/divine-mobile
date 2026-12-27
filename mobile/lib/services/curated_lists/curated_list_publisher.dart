@@ -187,13 +187,19 @@ class CuratedListPublisher {
             name: 'CuratedListPublisher',
             category: LogCategory.system,
           );
-          final blocked = outcome.rejectedBy.values.any((reason) {
-            final normalized = reason.trim().toLowerCase();
-            // Only the structured NIP-01 prefix identifies moderation.
-            // Arbitrary relay text still fails this send but can be retried.
-            return normalized.startsWith('blocked:');
-          });
-          if (outcome.rejectedBy.isNotEmpty) {
+          final allRelaysRefused =
+              outcome.noResponseFrom.isEmpty &&
+              outcome.unreachableTargets.isEmpty &&
+              outcome.rejectedBy.isNotEmpty;
+          final blocked =
+              allRelaysRefused &&
+              outcome.rejectedBy.values.every((reason) {
+                final normalized = reason.trim().toLowerCase();
+                // Only the structured NIP-01 prefix identifies moderation.
+                // Arbitrary relay text still fails this send but can be retried.
+                return normalized.startsWith('blocked:');
+              });
+          if (allRelaysRefused) {
             onPublicationRejected?.call(blocked: blocked);
           }
           if (blocked) {

@@ -310,15 +310,18 @@ extension _CuratedListDraftRecovery on CuratedListService {
               .toList();
           final draft = current.localEditDraft;
           if (events.isEmpty &&
-              current.nostrEventId == null &&
               draft != null &&
-              draft.baseline.nostrEventId == null &&
+              (draft.relayBlocked ||
+                  (current.nostrEventId == null &&
+                      draft.baseline.nostrEventId == null)) &&
               _relayEvidence.allows(current) &&
               _defaultAuthority.canMutate(current)) {
-            // No remote replacement exists. The original local list is the
-            // only proven baseline for this explicit discard choice.
+            // No remote replacement exists (never published, or hidden by a
+            // moderation address ban). The saved baseline is the only proven
+            // copy for this explicit discard choice, and must not auto-replay.
             final replacement = draft.baseline.copyWith(
               createdAt: current.createdAt,
+              pendingRepublish: false,
               pendingPlaintextEventIds: current.pendingPlaintextEventIds,
               clearLocalEditDraft: true,
               hasRelayConflict: false,

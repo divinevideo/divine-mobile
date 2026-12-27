@@ -283,6 +283,32 @@ void main() {
     });
 
     testWidgets(
+      'shows an error when discarding a blocked edit fails',
+      (tester) async {
+        final original = list();
+        final pending = original.copyWith(
+          name: 'Local draft',
+          hasRelayConflict: true,
+          localEditDraft: CuratedListEditDraft(
+            baseline: original,
+            desired: original.copyWith(name: 'Local draft'),
+            relayBlocked: true,
+          ),
+        );
+        when(() => service.getListById(any())).thenReturn(pending);
+        when(
+          () => service.discardLocalEditsAndAdoptRelay(_listIdentity),
+        ).thenAnswer((_) async => false);
+        await openSheet(tester, existingList: pending);
+        await tester.tap(find.text(l10n.listUseLatestVersion));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.listDiscardLocalEdits));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.listUpdateFailed), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'conflict recovery requires explicit confirmation and refreshes the form',
       (tester) async {
         final pending = list(name: 'Local draft')

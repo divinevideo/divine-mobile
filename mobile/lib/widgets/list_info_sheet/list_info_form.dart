@@ -146,9 +146,11 @@ class _SaveFailedMessage extends StatelessWidget {
         recoveryPending) {
       return const SizedBox.shrink();
     }
-    // The conflict recovery control already explains the blocked revision.
+    // The conflict recovery control already explains the blocked revision,
+    // except when the owner's explicit discard/adopt confirmation itself fails.
     if (context.select(
-      (CuratedListInfoCubit cubit) => cubit.state.relayBlocked,
+      (CuratedListInfoCubit cubit) =>
+          cubit.state.relayBlocked && !cubit.state.confirmDiscardDraft,
     )) {
       return const SizedBox.shrink();
     }

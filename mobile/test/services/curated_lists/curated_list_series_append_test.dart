@@ -434,6 +434,123 @@ void main() {
           expect(service.getListById(series.id)?.needsSync, isFalse);
         },
       );
+
+      test(
+        'a blocked reply with an unanswered relay keeps the draft replayable',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {
+                'wss://secondary.test': 'blocked: not on whitelist',
+              },
+              noResponseFrom: const ['wss://relay.test'],
+            ),
+          );
+
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAppendedLocally>(),
+          );
+          final stored = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(stored.localEditDraft?.relayBlocked, isFalse);
+          expect(stored.localEditDraft?.canReplay, isTrue);
+          expect(stored.hasRelayConflict, isFalse);
+
+          answerPublishes(acceptedOutcome);
+          expect(await service.retryListSync(series.id), isTrue);
+        },
+      );
+
+      test(
+        'a blocked reply alongside a rate limit fails without locking the draft',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {
+                'wss://secondary.test': 'blocked: not on whitelist',
+                'wss://relay.test': 'rate-limited: slow down',
+              },
+              noResponseFrom: const [],
+            ),
+          );
+
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesAppendFailed>().having(
+              (result) => result.relayBlocked,
+              'relayBlocked',
+              isFalse,
+            ),
+          );
+          final stored = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(stored.localEditDraft?.relayBlocked, isFalse);
+          expect(stored.localEditDraft?.canReplay, isTrue);
+          expect(stored.hasRelayConflict, isFalse);
+
+          answerPublishes(acceptedOutcome);
+          expect(await service.retryListSync(series.id), isTrue);
+        },
+      );
+
+      test(
+        'discardLocalEditsAndAdoptRelay restores the published baseline when '
+        'a banned address returns no relay events and does not auto-republish',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          expect(series.nostrEventId, isNotNull);
+          answerPublishes(blocked);
+          sent.clear();
+
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesAppendFailed>().having(
+              (result) => result.relayBlocked,
+              'relayBlocked',
+              isTrue,
+            ),
+          );
+          expect(sent, hasLength(1));
+
+          // Moderation address ban hides stored revisions on REQ, so the read
+          // completes normally with zero events.
+          relayEvents.clear();
+          answerListReads([completedOwnedListSnapshot]);
+          expect(
+            await service.discardLocalEditsAndAdoptRelay(series.id),
+            isTrue,
+          );
+
+          final recovered = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(recovered.nostrEventId, series.nostrEventId);
+          expect(recovered.seriesEpisodes, isEmpty);
+          expect(recovered.localEditDraft, isNull);
+          expect(recovered.hasRelayConflict, isFalse);
+          expect(recovered.pendingRepublish, isFalse);
+          expect(recovered.needsSync, isFalse);
+
+          // Restoring the baseline must not trigger an automatic republish.
+          sent.clear();
+          answerPublishes(acceptedOutcome);
+          answerListReads([completedOwnedListSnapshot]);
+          await service.fetchUserListsFromRelays(force: true);
+          expect(sent, isEmpty);
+        },
+      );
     });
 
     group('refreshSeriesMoveSource', () {
