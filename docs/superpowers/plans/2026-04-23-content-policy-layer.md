@@ -1275,11 +1275,9 @@ git commit -m "feat(feature_flags): add contentPolicyV2 flag (default off)"
 
 ### Task 1.2: Extend `ContentBlocklistRepository` to expose `ContentPolicyState`
 
-`ContentBlocklistRepository` (at `mobile/packages/content_blocklist_repository/lib/src/content_blocklist_repository.dart`) already holds four sets internally: `_runtimeBlocklist` + `_internalBlocklist` (= user's blocks), `_mutualMuteBlocklist` (= users muting us), `_blockedByOthers` (= users blocking us via kind 30000). This task adds the mapping to `ContentPolicyState` without changing the existing sets or publishing paths.
+`ContentBlocklistRepository` restores the saved account's own mutes and blocks from preferences in its constructor. Expose those sets through `currentState` immediately. The first snapshot must include `_mutedPubkeys` even if relay sync has yet to start. A later relay response can add information about other users who muted or blocked this account.
 
-We introduce two new accessors: `currentState` (synchronous snapshot) and `stateStream` (broadcast stream that emits when `_notifyChanged()` fires). Phase 1 has no separate `mutedPubkeys` set in the repository — kind 10000 of *our own* mute list is not yet read locally. We surface an empty `mutedPubkeys` set for now; the spec's `PubkeyMuteRule` will simply never block from this path until a later PR plumbs own-kind-10000 reading. The `MutualMuteRule` and `PubkeyBlockRule` paths do all current work.
-
-> **Note for the implementer:** the spec assumes kind 10000 personal-mute reading exists. Today the repository only reads kind 10000 events that *name us*. Do not introduce personal-mute reading in this task — that is a follow-up PR (out of scope per the spec's "Deferred" section's own-profile mute list tracking). Just leave `mutedPubkeys` empty in the mapping and add a `TODO(#XXXX)` comment naming the follow-up.
+Use `currentState` for the initial read and the broadcast `stateStream` for subsequent changes. Both must use the same snapshot mapping.
 
 **Files:**
 - Modify: `mobile/packages/content_blocklist_repository/lib/src/content_blocklist_repository.dart`
@@ -1291,48 +1289,42 @@ Add to `mobile/packages/content_blocklist_repository/test/src/content_blocklist_
 
 ```dart
 group('ContentPolicyState exposure', () {
-  test('currentState reflects blocked, mutual-mute and blocked-by sets',
-      () async {
-    SharedPreferences.setMockInitialValues({});
+  test('currentState reflects local mutes and blocks before sync', () async {
+    final me = 'a' * 64;
+    final blockedByUs = 'b' * 64;
+    final mutedByUs = 'c' * 64;
+    SharedPreferences.setMockInitialValues({
+      'blocklist_active_pubkey': me,
+      'blocked_users_list.$me': jsonEncode([blockedByUs]),
+      'muted_users_list.$me': jsonEncode([mutedByUs]),
+    });
     final prefs = await SharedPreferences.getInstance();
     final service = ContentBlocklistRepository(prefs: prefs);
-
-    const me = 'my-full-hex-pubkey';
-    const blockedByUs = 'blocked-by-us-hex';
-    await service.blockUser(blockedByUs, ourPubkey: me);
+    addTearDown(service.dispose);
 
     final state = service.currentState;
     expect(state.blockedPubkeys, contains(blockedByUs));
-    expect(state.mutedPubkeys, isEmpty); // Phase 1: own-kind-10000 not wired
+    expect(state.mutedPubkeys, contains(mutedByUs));
     expect(state.pubkeysBlockingUs, isEmpty);
     expect(state.pubkeysMutingUs, isEmpty);
   });
 
-  test('stateStream emits a new snapshot after block/unblock', () async {
+  test('stateStream emits a new snapshot after a block', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final service = ContentBlocklistRepository(prefs: prefs);
 
-    const blocked = 'some-hex';
-    final snapshots = <ContentPolicyState>[];
-    final sub = service.stateStream.listen(snapshots.add);
-
-    await service.blockUser(blocked, ourPubkey: 'me');
-    await Future<void>.delayed(Duration.zero);
-
-    expect(snapshots, hasLength(greaterThanOrEqualTo(1)));
-    expect(snapshots.last.blockedPubkeys, contains(blocked));
-
-    await sub.cancel();
+    addTearDown(service.dispose);
+    final blocked = 'b' * 64;
+    final updated = service.stateStream.first;
+    expect(service.currentState.blockedPubkeys, isEmpty);
+    await service.blockUser(blocked, ourPubkey: 'a' * 64);
+    expect((await updated).blockedPubkeys, contains(blocked));
   });
 });
 ```
 
-Make sure to add the import at the top of the file if not present:
-
-```dart
-import 'package:content_policy/content_policy.dart';
-```
+Import `dart:convert` for `jsonEncode` in the test file.
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -1362,9 +1354,7 @@ final _stateController = StreamController<ContentPolicyState>.broadcast();
 /// [ContentPolicyState] shape the engine consumes.
 ContentPolicyState get currentState => ContentPolicyState(
       currentUserPubkey: _ourPubkey,
-      // TODO(#content-policy-own-mute): wire own kind 10000 reading so
-      // we can populate this set. Until then, PubkeyMuteRule is dormant.
-      mutedPubkeys: const {},
+      mutedPubkeys: Set.unmodifiable(_mutedPubkeys),
       blockedPubkeys: Set.unmodifiable({
         ..._internalBlocklist,
         ..._runtimeBlocklist,
