@@ -14,22 +14,19 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/settings/account/change_email_screen.dart';
 import 'package:openvine/screens/settings/account/change_password_screen.dart';
 import 'package:openvine/screens/settings/app_language_screen.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
 import 'package:openvine/screens/settings/bluesky_settings_screen.dart';
-import 'package:openvine/screens/settings/crossposting_settings_screen.dart';
+import 'package:openvine/screens/settings/connected_accounts_section.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
-import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class GeneralSettingsScreen extends ConsumerWidget {
@@ -43,9 +40,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
     final showBluesky = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.blueskyPublishing),
     );
-    final showCrossposting =
-        ref.watch(crosspostingAvailabilityProvider) !=
-        CrosspostingAvailability.unavailable;
     // Only a Divine-login account has an email and password to change; every
     // other identity signs with a key and has no credentials on file.
     final showAccountCredentials =
@@ -66,53 +60,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(
               children: [
-                DivineSectionHeader(context.l10n.connectedAccountsTitle),
-                if (showCrossposting)
-                  DivineListItem(
-                    title: SettingsSearchItem.settingsCrosspostingTitle.title(
-                      context.l10n,
-                    ),
-                    subtitle: context.l10n.connectedShareDetail,
-                    leading: DivineIcon(
-                      icon: DivineIconName.shareNetwork,
-                      color: context.vineColors.onSurfaceVariant,
-                    ),
-                    trailing: DivineIcon(
-                      icon: DivineIconName.caretRight,
-                      color: context.vineColors.accentBrand,
-                    ),
-                    onTap: () => context.push(CrosspostingSettingsScreen.path),
-                  ),
-                DivineListItem(
-                  title: SettingsSearchItem.verifyTitle.title(context.l10n),
-                  subtitle: context.l10n.connectedVerifyDetail,
-                  leading: DivineIcon(
-                    icon: DivineIconName.sealCheck,
-                    color: context.vineColors.onSurfaceVariant,
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.accentBrand,
-                  ),
-                  onTap: () => const VerifyRouteData().push<void>(context),
-                ),
-                if (showAccountCredentials)
-                  DivineListItem(
-                    title: context.l10n.connectedLoginTitle,
-                    subtitle: context.l10n.connectedLoginDetail,
-                    leading: DivineIcon(
-                      icon: DivineIconName.lockSimple,
-                      color: context.vineColors.onSurfaceVariant,
-                    ),
-                    trailing: DivineIcon(
-                      icon: DivineIconName.caretRight,
-                      color: context.vineColors.accentBrand,
-                    ),
-                    onTap: () => openExternalLink(
-                      context,
-                      'https://login.divine.video/settings/security',
-                    ),
-                  ),
+                const ConnectedAccountsSection(),
                 if (showBluesky)
                   DivineListItem(
                     title: SettingsSearchItem.settingsBlueskyPublishing.title(
