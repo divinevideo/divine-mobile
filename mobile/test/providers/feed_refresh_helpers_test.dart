@@ -61,6 +61,7 @@ void main() {
         final oldState = VideoFeedState(
           videos: oldVideos,
           hasMoreContent: true,
+          isLoadingMore: true,
         );
 
         final states = <AsyncValue<VideoFeedState>>[];
@@ -81,6 +82,8 @@ void main() {
         final errorState = states[1].asData!.value;
         expect(errorState.videos.map((v) => v.id), ['existing']);
         expect(errorState.isRefreshing, isFalse);
+        expect(errorState.isLoadingMore, isFalse);
+        expect(errorState.hasMoreContent, isTrue);
         expect(errorState.error, contains('network error'));
       },
     );

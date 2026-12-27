@@ -160,6 +160,47 @@ void main() {
         },
       );
     });
+
+    group('refresh during pagination', () {
+      test('can retry a superseded page when refresh fails', () async {
+        final requests = <String?>[];
+        final pageStarted = Completer<void>();
+        final pendingPage = Completer<HomeFeedResult>();
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (requests.length == 1) return _page(viewer, next: 'next');
+            if (cursor == null) throw Exception('offline');
+            if (!pageStarted.isCompleted) {
+              pageStarted.complete();
+              return pendingPage.future;
+            }
+            return _page(viewer, number: 2);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final loading = harness.feed.loadMore();
+        await pageStarted.future;
+        await harness.feed.refresh();
+        pendingPage.complete(_page(_accountA, number: 3));
+        await loading;
+
+        final retained = harness.container
+            .read(forYouFeedProvider)
+            .requireValue;
+        expect(retained.error, contains('offline'));
+        expect(retained.videos.single.id, _id(_accountA, 1));
+        expect(retained.hasMoreContent, isTrue);
+        expect(retained.isRefreshing, isFalse);
+        expect(retained.isLoadingMore, isFalse);
+
+        await harness.feed.loadMore();
+        expect(requests, [null, 'next', null, 'next']);
+        expect(await harness.feedIds(), [_id(_accountA, 1), _id(_accountA, 2)]);
+      });
+    });
   });
 }
 
