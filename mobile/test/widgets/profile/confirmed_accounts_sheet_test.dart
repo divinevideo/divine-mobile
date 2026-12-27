@@ -2,6 +2,7 @@
 // ABOUTME: showConfirmedAccountsSheet (how a confirmed profile is verified).
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,26 +82,41 @@ void main() {
       'shows verified external accounts and launches profile URL on tap',
       (tester) async {
         final launched = <Uri>[];
-        await openSheet(
-          tester,
-          claims: const [_githubClaim, _twitterClaim],
-          isOwnProfile: false,
-          launcher: (uri) async {
-            launched.add(uri);
-            return true;
-          },
-        );
+        final semantics = tester.ensureSemantics();
+        try {
+          await openSheet(
+            tester,
+            claims: const [_githubClaim, _twitterClaim],
+            isOwnProfile: false,
+            launcher: (uri) async {
+              launched.add(uri);
+              return true;
+            },
+          );
 
-        expect(find.text(l10n.profileConfirmedSheetTitle), findsOneWidget);
-        expect(find.text(l10n.profileConfirmedSheetBody), findsOneWidget);
-        expect(find.text('GitHub'), findsOneWidget);
-        expect(find.text('octocat'), findsOneWidget);
-        expect(find.text('Twitter / X'), findsOneWidget);
-        expect(find.text('alice'), findsOneWidget);
+          expect(find.text(l10n.profileConfirmedSheetTitle), findsOneWidget);
+          expect(find.text(l10n.profileConfirmedSheetBody), findsOneWidget);
+          expect(find.text('GitHub'), findsOneWidget);
+          expect(find.text('octocat'), findsOneWidget);
+          expect(find.text('Twitter / X'), findsOneWidget);
+          expect(find.text('alice'), findsOneWidget);
 
-        await tester.tap(find.text('octocat'));
-        await tester.pump();
-        expect(launched, [Uri.parse('https://github.com/octocat')]);
+          final githubSemantics = tester.getSemantics(
+            find.bySemanticsLabel(
+              l10n.verifiedAccountChipSemanticLabel('GitHub', 'octocat'),
+            ),
+          );
+          expect(
+            githubSemantics.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+
+          await tester.tap(find.text('octocat'));
+          await tester.pump();
+          expect(launched, [Uri.parse('https://github.com/octocat')]);
+        } finally {
+          semantics.dispose();
+        }
       },
     );
 
@@ -136,6 +152,21 @@ void main() {
       );
 
       expect(find.text(l10n.verifyGetConfirmation), findsNothing);
+    });
+
+    testWidgets('handles launcher failures without throwing uncaught errors', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        claims: const [_githubClaim],
+        isOwnProfile: false,
+        launcher: (_) async => throw StateError('no browser'),
+      );
+
+      await tester.tap(find.text('octocat'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 }

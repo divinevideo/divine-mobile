@@ -319,20 +319,24 @@ class IdentityClaimsRepository {
 
   /// Per-pubkey Divine Confirmation status reported on `/verify` results,
   /// cached in memory only (never in the 24-hour SQLite verification snapshot)
-  /// using the same 5-minute (`true`) / 60-second (`false`) TTL as
-  /// [confirmationAccess].
-  final Map<String, ({bool confirmed, DateTime at})> _profileConfirmed = {};
+  /// using 5 minutes for `true` and 60 seconds for `false` or `null` (so an
+  /// older verifier or degraded confirmation lookup does not bypass the 24h
+  /// verified-proof snapshot on every profile view).
+  final Map<String, ({bool? confirmed, DateTime at})> _profileConfirmed = {};
+
+  ({bool? confirmed, DateTime at})? _freshProfileConfirmedEntry(String pubkey) {
+    final entry = _profileConfirmed[pubkey.toLowerCase()];
+    if (entry == null) return null;
+    final lifetime = entry.confirmed == true ? _hasLifetime : _hasNotLifetime;
+    if (clock.now().difference(entry.at) >= lifetime) return null;
+    return entry;
+  }
 
   /// Whether [pubkey] was reported as holding Divine Confirmation on its most
   /// recent verified `/verify` response within the in-memory TTL, or null when
   /// unknown/expired.
-  bool? profileConfirmed(String pubkey) {
-    final entry = _profileConfirmed[pubkey.toLowerCase()];
-    if (entry == null) return null;
-    final lifetime = entry.confirmed ? _hasLifetime : _hasNotLifetime;
-    if (clock.now().difference(entry.at) >= lifetime) return null;
-    return entry.confirmed;
-  }
+  bool? profileConfirmed(String pubkey) =>
+      _freshProfileConfirmedEntry(pubkey)?.confirmed;
 
   /// Drops any cached Confirmation checkmark status for [pubkey] so the next
   /// profile load fetches a fresh verdict (for example after buying
@@ -492,7 +496,7 @@ class IdentityClaimsRepository {
             signInCodes: const <String, SignInLapse>{},
           );
         }
-        if (profileConfirmed(pubkey) != null) {
+        if (_freshProfileConfirmedEntry(pubkey) != null) {
           return (
             claims: freshClaims,
             unchecked: false,
@@ -1006,17 +1010,17 @@ class IdentityClaimsRepository {
     required bool signinRequiresConfirmation,
     String? pubkey,
   }) {
-    final previous = _lastConfirmationAccess;
     _lastConfirmationAccess = access == ConfirmationAccess.unknown
         ? null
         : access;
-    _signInRequiresConfirmation = signinRequiresConfirmation;
+    if (access != ConfirmationAccess.unknown) {
+      _signInRequiresConfirmation = signinRequiresConfirmation;
+    }
     _lastConfirmationAccessAt = clock.now();
     // Invalidate the cached profile checkmark status for this account whenever
-    // its Confirmation access changes or is freshly confirmed after purchase,
-    // so the profile header updates immediately without waiting for TTL expiry.
-    if (access != ConfirmationAccess.unknown &&
-        (previous != access || access == ConfirmationAccess.has)) {
+    // a definite Confirmation access answer arrives (purchase, restore, or
+    // lapse), so the profile header updates without waiting for TTL expiry.
+    if (access != ConfirmationAccess.unknown) {
       final target = pubkey != null && pubkey.isNotEmpty
           ? pubkey
           : _nostrClient?.publicKey;
@@ -1677,6 +1681,10 @@ class IdentityClaimsRepository {
     required List<IdentityClaim> claims,
   }) async {
     if (claims.isEmpty) {
+      _profileConfirmed[pubkey.toLowerCase()] = (
+        confirmed: false,
+        at: clock.now(),
+      );
       return const _VerificationOutcome(verified: []);
     }
     final results = await _verifierClient.verifyBatch(claims);
@@ -1710,7 +1718,7 @@ class IdentityClaimsRepository {
         : results.any((r) => r.verified && r.confirmed == false)
         ? false
         : null;
-    if (confirmed != null) {
+    if (confirmed != null || verified.isNotEmpty) {
       _profileConfirmed[pubkey.toLowerCase()] = (
         confirmed: confirmed,
         at: clock.now(),

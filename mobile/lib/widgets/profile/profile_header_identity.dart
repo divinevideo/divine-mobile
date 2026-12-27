@@ -318,15 +318,33 @@ class _ProfileConfirmedCheckmarkButton extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkResponse(
-          onTap: () => showConfirmedAccountsSheet(
-            context,
-            claims: claims,
-            isOwnProfile: isOwnProfile,
-            showGetConfirmationCta: showGetConfirmationCta,
-            onGetConfirmation: showGetConfirmationCta
-                ? () => const VerifyConfirmationRouteData().push<void>(context)
-                : null,
-          ),
+          onTap: () {
+            // Resolve GoRouter eagerly before the root-navigator sheet opens so
+            // tapping the CTA after this header unmounts never looks up a
+            // deactivated ancestor (#7297).
+            final router = showGetConfirmationCta
+                ? GoRouter.maybeOf(context)
+                : null;
+            unawaited(
+              showConfirmedAccountsSheet(
+                context,
+                claims: claims,
+                isOwnProfile: isOwnProfile,
+                showGetConfirmationCta:
+                    showGetConfirmationCta && router != null,
+                onGetConfirmation: router == null
+                    ? null
+                    : () => _runProfileDetached(
+                        _awaitProfileResult(
+                          router.push<Object?>(
+                            const VerifyConfirmationRouteData().location,
+                          ),
+                        ),
+                        'open confirmation purchase screen',
+                      ),
+              ),
+            );
+          },
           child: Tooltip(
             message: title,
             excludeFromSemantics: true,

@@ -158,6 +158,13 @@ void main() {
         'entitlement': {'isActive': false},
       });
       expect(absent.confirmationActive, isFalse);
+
+      final malformed = SupporterAccountSnapshot.fromJson({
+        'status': 'none',
+        'entitlement': {'isActive': false},
+        'confirmation': {'isActive': 'yes'},
+      });
+      expect(malformed.confirmationActive, isFalse);
     });
 
     test(

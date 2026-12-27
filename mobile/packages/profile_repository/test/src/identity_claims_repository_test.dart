@@ -5206,6 +5206,88 @@ void main() {
       },
     );
 
+    test(
+      'caches verified-without-confirmed (rollout skew) for 60s so fresh '
+      'snapshots do not bypass the cache on every visit, and expires TTLs',
+      () {
+        fakeAsync((async) {
+          when(() => client.verifyBatch(any())).thenAnswer(
+            (_) async => const [
+              VerificationResult(
+                platform: 'github',
+                identity: 'octocat',
+                verified: true,
+                cached: false,
+                checkedAt: 1000,
+              ),
+            ],
+          );
+
+          final repo = IdentityClaimsRepository(verifierClient: client);
+          const claim = IdentityClaim(
+            pubkey: _pubkey,
+            platform: 'github',
+            identity: 'octocat',
+            proof: 'gist1',
+          );
+          const freshSnapshot = CachedVerifiedClaims(
+            claims: [claim],
+            isFresh: true,
+          );
+          const tags = [
+            ['i', 'github:octocat', 'gist1'],
+          ];
+
+          // First visit calls /verify and caches a 60s nullable entry.
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: tags,
+              cached: freshSnapshot,
+            ),
+          );
+          async.flushMicrotasks();
+          verify(() => client.verifyBatch(any())).called(1);
+          expect(repo.profileConfirmed(_pubkey), isNull);
+
+          // Second visit within 60s reuses the fresh snapshot without /verify.
+          async.elapse(const Duration(seconds: 30));
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: tags,
+              cached: freshSnapshot,
+            ),
+          );
+          async.flushMicrotasks();
+          verifyNever(() => client.verifyBatch(any()));
+
+          // After 60s, the nullable entry expires and re-checks /verify.
+          async.elapse(const Duration(seconds: 31));
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: tags,
+              cached: freshSnapshot,
+            ),
+          );
+          async.flushMicrotasks();
+          verify(() => client.verifyBatch(any())).called(1);
+
+          // Empty claims on a non-cached resolve also resets profileConfirmed.
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: const [],
+              cached: null,
+            ),
+          );
+          async.flushMicrotasks();
+          expect(repo.profileConfirmed(_pubkey), isFalse);
+        });
+      },
+    );
+
     test('an unknown answer is returned but not remembered', () async {
       stubVerifier(
         () async => throw const VerifierNetworkException('offline'),

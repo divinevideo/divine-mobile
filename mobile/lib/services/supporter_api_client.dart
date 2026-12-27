@@ -122,7 +122,7 @@ class SupporterAccountSnapshot {
       foundingHistoryVisible:
           recognitionJson['foundingHistoryVisible'] as bool? ?? false,
       foundingSupporter: json['foundingSupporter'] as bool? ?? false,
-      confirmationActive: confirmationJson['isActive'] as bool? ?? false,
+      confirmationActive: confirmationJson['isActive'] == true,
       experimentalTrials: trials is List
           ? trials.whereType<String>().toList(growable: false)
           : const <String>[],

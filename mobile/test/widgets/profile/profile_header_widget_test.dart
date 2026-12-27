@@ -5869,6 +5869,28 @@ void main() {
           expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
         },
       );
+
+      testWidgets('hides checkmark when profile is vanished', (tester) async {
+        final vanishedProfile = createTestProfile(displayName: 'Vanished User');
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            userIdHex: testUserHex,
+            isOwnProfile: false,
+            suppliedProfile: vanishedProfile,
+            isVanished: true,
+            otherProfileState: OtherProfileLoaded(
+              profile: vanishedProfile,
+              isFresh: true,
+              verifiedClaims: const [claim],
+              isConfirmed: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+      });
     });
   });
 }

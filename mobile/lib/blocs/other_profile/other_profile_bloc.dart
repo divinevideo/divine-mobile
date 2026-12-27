@@ -405,7 +405,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
           cached.claims,
           authoritative: false,
           isConfirmed: cached.claims.isEmpty
-              ? false
+              ? null
               : repo.profileConfirmed(profile.pubkey),
         );
       }

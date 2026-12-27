@@ -1,6 +1,8 @@
 // ABOUTME: Clickable Divine Confirmation checkmark beside a profile display name
 // ABOUTME: and the detail sheet showing how the profile is confirmed.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -8,6 +10,7 @@ import 'package:openvine/screens/verify/verify_platform_labels.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/profile/verified_account_chip.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:verifier_client/verifier_client.dart' show platformProfileUrl;
 
@@ -48,7 +51,7 @@ Future<void> showConfirmedAccountsSheet(
   ChipUrlLauncher launcher = _defaultUrlLauncher,
 }) {
   return context.showVideoPausingVineBottomSheet<void>(
-    expanded: false,
+    initialChildSize: claims.length <= 2 ? 0.45 : 0.6,
     contentTitle: context.l10n.profileConfirmedSheetTitle,
     children: [
       _ConfirmedAccountsSheetContent(
@@ -83,7 +86,12 @@ class _ConfirmedAccountsSheetContent extends StatelessWidget {
     final colors = context.vineColors;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,13 +203,24 @@ class _ConfirmedAccountRow extends StatelessWidget {
         color: colors.groupedCard,
         borderRadius: BorderRadius.circular(12),
         child: uri == null
-            ? row
+            ? ExcludeSemantics(child: row)
             : InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => launcher(uri),
-                child: row,
+                onTap: () => unawaited(_openProfile(uri)),
+                child: ExcludeSemantics(child: row),
               ),
       ),
     );
+  }
+
+  Future<void> _openProfile(Uri uri) async {
+    try {
+      await launcher(uri);
+    } on Object catch (e) {
+      Log.warning(
+        'Could not open confirmed account profile: ${e.runtimeType}',
+        name: 'ConfirmedAccountsSheet',
+      );
+    }
   }
 }

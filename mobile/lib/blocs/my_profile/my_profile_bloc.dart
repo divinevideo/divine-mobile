@@ -322,7 +322,7 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
           cached.claims,
           authoritative: false,
           isConfirmed: cached.claims.isEmpty
-              ? false
+              ? null
               : repo.profileConfirmed(profile.pubkey),
         );
       }
