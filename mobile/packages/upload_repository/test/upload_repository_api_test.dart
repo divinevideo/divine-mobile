@@ -154,6 +154,21 @@ void main() {
         expect(repository.uploadStats.values.every((v) => v == 0), isTrue);
       });
 
+      test('unfinishedUploadsOfAllOwners reads the storage before '
+          'initialize', () async {
+        final unfinished = _upload();
+        final box = _emptyBox();
+        when(() => box.values).thenReturn([
+          unfinished,
+          _upload(status: UploadStatus.published),
+        ]);
+        final repository = _repository(box);
+        addTearDown(repository.dispose);
+
+        expect(repository.pendingUploads, isEmpty);
+        expect(await repository.unfinishedUploadsOfAllOwners(), [unfinished]);
+      });
+
       test('lookups return null for unknown ids and paths', () async {
         final repository = _repository(_emptyBox());
         addTearDown(repository.dispose);

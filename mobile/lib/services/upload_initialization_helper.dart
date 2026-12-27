@@ -257,8 +257,7 @@ class UploadInitializationHelper {
   static Future<Box<PendingUpload>> _waitForInitialization() async {
     // Use proper async waiting instead of polling with Future.delayed
     final success = await _async.waitForCondition(
-      condition: () =>
-          !_isInitializing && _cachedBox != null && _cachedBox!.isOpen,
+      condition: () => !_isInitializing,
       timeout: const Duration(seconds: 30),
       debugName: 'upload_box_initialization',
     );
