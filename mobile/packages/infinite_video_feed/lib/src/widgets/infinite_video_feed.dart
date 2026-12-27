@@ -2022,6 +2022,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         _telemetryLoads[index]?.observeNetwork(sample);
       });
       _firstFrameTimerFor(index)?.markControllerInitialized();
+      // Before the source: on iOS and macOS, turning looping on after the load
+      // rebuilds the queue and seeks a second time.
+      await controller.setLooping(looping: true);
+      if (!guardInitOwnership('setLooping')) return false;
 
       // coverage:ignore-start
       // Native controller initialization and source selection require the
@@ -2143,8 +2147,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
       _firstFrameTimerFor(index)?.markSourceReady();
 
-      await controller.setLooping(looping: true);
-      if (!guardInitOwnership('setLooping')) return false;
       await controller.setVolume(_volume);
       if (!guardInitOwnership('setVolume')) return false;
 

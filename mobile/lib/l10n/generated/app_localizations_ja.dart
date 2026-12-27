@@ -614,6 +614,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileShareFailed => 'プロフィールの共有がうまくいかなかった。もう一回試してみて。';
 
   @override
+  String get profileShowLessForYou => 'おすすめでこの人の動画を減らす';
+
+  @override
+  String get profileRestoreForYou => 'おすすめでこの人の動画を元の頻度に戻す';
+
+  @override
   String get profileCopyPublicKey => '公開鍵 (npub) をコピー';
 
   @override
@@ -7661,6 +7667,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '下書きとして保存した動画がここに表示されます';
+
+  @override
+  String get libraryNoSavedClipsTitle => '保存したクリップはまだありません';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '他の人のクリップを保存すると、ここに表示されます。';
 
   @override
   String get libraryNoClipsYetTitle => 'まだクリップがありません';
@@ -17970,6 +17982,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get listRetrySync => '今すぐ同期';
+
+  @override
+  String get listRelayBlocked => 'リレーがこの変更を拒否しました。編集内容はこの端末に保存されています。';
 
   @override
   String get listConflictNotice =>

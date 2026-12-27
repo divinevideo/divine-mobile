@@ -703,6 +703,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileShareFailed => 'Failed to share profile. Please try again.';
 
   @override
+  String get profileShowLessForYou => 'Show less from this creator in For You';
+
+  @override
+  String get profileRestoreForYou => 'Restore this creator in For You';
+
+  @override
   String get profileCopyPublicKey => 'Copy public key (npub)';
 
   @override
@@ -8144,6 +8150,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Videos you save as draft will appear here';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'No saved clips yet';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips you save from other people will appear here.';
 
   @override
   String get libraryNoClipsYetTitle => 'No Clips Yet';
@@ -18907,6 +18920,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sync now';
+
+  @override
+  String get listRelayBlocked =>
+      'The relay rejected this change. Your edits are saved on this device.';
 
   @override
   String get listConflictNotice =>

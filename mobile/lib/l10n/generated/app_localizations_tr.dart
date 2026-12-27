@@ -637,6 +637,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileShareFailed => 'Profil paylaşılamadı. Lütfen tekrar dene.';
 
   @override
+  String get profileShowLessForYou =>
+      'Senin için akışında bu hesaptan daha az göster';
+
+  @override
+  String get profileRestoreForYou =>
+      'Senin için akışında bu hesabı eskisi gibi göster';
+
+  @override
   String get profileCopyPublicKey => 'Açık anahtarı (npub) kopyala';
 
   @override
@@ -7995,6 +8003,13 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Taslak olarak kaydettiğin videolar burada görünür';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Henüz kayıtlı klip yok';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Diğer kişilere ait klipleri kaydettiğinde burada görebilirsin.';
 
   @override
   String get libraryNoClipsYetTitle => 'Henüz klip yok';
@@ -18728,6 +18743,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Şimdi eşitle';
+
+  @override
+  String get listRelayBlocked =>
+      'Röle bu değişikliği reddetti. Düzenlemelerin bu cihazda kayıtlı.';
 
   @override
   String get listConflictNotice =>

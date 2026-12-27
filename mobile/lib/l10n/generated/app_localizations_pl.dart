@@ -712,6 +712,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się udostępnić profilu. Spróbuj ponownie.';
 
   @override
+  String get profileShowLessForYou =>
+      'Pokazuj mniej filmów z tego konta w sekcji Dla ciebie';
+
+  @override
+  String get profileRestoreForYou => 'Przywróć to konto w sekcji Dla ciebie';
+
+  @override
   String get profileCopyPublicKey => 'Skopiuj klucz publiczny (npub)';
 
   @override
@@ -8267,6 +8274,13 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Wideo zapisane jako wersja robocza pojawi się tutaj';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Nie masz jeszcze zapisanych klipów';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Tutaj pojawią się klipy innych osób, które zapiszesz.';
 
   @override
   String get libraryNoClipsYetTitle => 'Brak klipów';
@@ -19200,6 +19214,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Synchronizuj teraz';
+
+  @override
+  String get listRelayBlocked =>
+      'Przekaźnik odrzucił tę zmianę. Twoje zmiany są zapisane na tym urządzeniu.';
 
   @override
   String get listConflictNotice =>

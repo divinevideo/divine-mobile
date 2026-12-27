@@ -615,6 +615,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileShareFailed => '프로필을 공유하지 못했어요. 다시 시도해보세요.';
 
   @override
+  String get profileShowLessForYou => '추천에서 이 계정의 영상 줄이기';
+
+  @override
+  String get profileRestoreForYou => '추천에서 이 계정의 영상 빈도 복원하기';
+
+  @override
   String get profileCopyPublicKey => '공개 키 복사 (npub)';
 
   @override
@@ -7681,6 +7687,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '임시 저장으로 저장한 동영상이 여기에 표시됩니다';
+
+  @override
+  String get libraryNoSavedClipsTitle => '아직 저장한 클립이 없어요';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '다른 사람의 클립을 저장하면 여기에 표시돼요.';
 
   @override
   String get libraryNoClipsYetTitle => '아직 클립이 없어요';
@@ -17980,6 +17992,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get listRetrySync => '지금 동기화';
+
+  @override
+  String get listRelayBlocked => '릴레이가 이 변경을 거부했어요. 수정한 내용은 이 기기에 저장되어 있어요.';
 
   @override
   String get listConflictNotice =>

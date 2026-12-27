@@ -666,8 +666,10 @@ class CuratedListEditDraft extends Equatable {
   CuratedListEditDraft({
     required CuratedList baseline,
     required CuratedList desired,
-    this.canReplay = true,
-  }) : baseline = _snapshot(baseline),
+    bool canReplay = true,
+    this.relayBlocked = false,
+  }) : canReplay = canReplay && !relayBlocked,
+       baseline = _snapshot(baseline),
        desired = _snapshot(desired) {
     if (baseline.authorScopedId != desired.authorScopedId) {
       throw const FormatException('List draft coordinate mismatch');
@@ -704,6 +706,7 @@ class CuratedListEditDraft extends Equatable {
       baseline: restore(baseline),
       desired: restore(desired),
       canReplay: json['canReplay'] as bool? ?? true,
+      relayBlocked: json['relayBlocked'] as bool? ?? false,
     );
   }
 
@@ -734,7 +737,10 @@ class CuratedListEditDraft extends Equatable {
   static List<List<String>> _unmodifiableTags(List<List<String>> tags) =>
       List.unmodifiable(tags.map(List<String>.unmodifiable));
 
-  /// False for older pending copies whose original delta cannot be proven.
+  /// A relay blocked this revision. Keep the edit for explicit recovery.
+  final bool relayBlocked;
+
+  /// False for blocked drafts and legacy copies without a proven delta.
   /// They require explicit discard/adopt rather than replaying a full snapshot.
   final bool canReplay;
 
@@ -750,8 +756,9 @@ class CuratedListEditDraft extends Equatable {
     'baseline': baseline.toJson(),
     'desired': desired.toJson(),
     if (!canReplay) 'canReplay': false,
+    if (relayBlocked) 'relayBlocked': true,
   };
 
   @override
-  List<Object?> get props => [baseline, desired, canReplay];
+  List<Object?> get props => [baseline, desired, canReplay, relayBlocked];
 }

@@ -1433,6 +1433,13 @@ void main() {
         // With no clips saved, should show empty state
         expect(find.byType(EmptyLibraryState), findsOneWidget);
         expect(find.text(en.libraryNoClipsYetTitle), findsOneWidget);
+
+        await tester.tap(find.text(en.libraryTabFromOthers));
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.libraryNoSavedClipsTitle), findsOneWidget);
+        expect(find.text(en.libraryNoSavedClipsSubtitle), findsOneWidget);
+        expect(find.text(en.libraryNoClipsYetSubtitle), findsNothing);
       });
     });
 

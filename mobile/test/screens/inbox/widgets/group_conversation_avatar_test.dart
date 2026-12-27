@@ -228,7 +228,7 @@ void main() {
       });
 
       // #10151: anyone can list the moderation key in a room they start.
-      testWidgets("of the moderation account, and Divine's wordmark", (
+      testWidgets("of the moderation account, and Divine's brand mark", (
         tester,
       ) async {
         await tester.pumpWidget(

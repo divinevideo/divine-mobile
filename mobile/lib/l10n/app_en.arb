@@ -507,6 +507,14 @@
     }
   },
   "profileShareFailed": "Failed to share profile. Please try again.",
+  "profileShowLessForYou": "Show less from this creator in For You",
+  "@profileShowLessForYou": {
+    "description": "Profile menu action to see fewer recommendations from this creator."
+  },
+  "profileRestoreForYou": "Restore this creator in For You",
+  "@profileRestoreForYou": {
+    "description": "Undo the local For You preference and restore the usual frequency."
+  },
   "profileCopyPublicKey": "Copy public key (npub)",
   "profileGetEmbedCode": "Get embed code",
   "profilePublicKeyCopied": "Public key copied to clipboard",
@@ -6347,6 +6355,14 @@
   "libraryOpenErrorDescription": "Something went wrong while opening your library. You can try again.",
   "libraryNoDraftsYetTitle": "No Drafts Yet",
   "libraryNoDraftsYetSubtitle": "Videos you save as draft will appear here",
+  "libraryNoSavedClipsTitle": "No saved clips yet",
+  "@libraryNoSavedClipsTitle": {
+    "description": "Title for the empty From others tab in My Library."
+  },
+  "libraryNoSavedClipsSubtitle": "Clips you save from other people will appear here.",
+  "@libraryNoSavedClipsSubtitle": {
+    "description": "Explains that this tab contains only clips the viewer saves from other creators."
+  },
   "libraryNoClipsYetTitle": "No Clips Yet",
   "libraryNoClipsYetSubtitle": "Your recorded video clips will appear here",
   "libraryDraftDeletedSnackbar": "Draft deleted",
@@ -16957,6 +16973,10 @@
   },
   "listVideoPendingSync": "Your list and video are saved here. The video is waiting to sync.",
   "listRetrySync": "Sync now",
+  "listRelayBlocked": "The relay rejected this change. Your edits are saved on this device.",
+  "@listRelayBlocked": {
+    "description": "A relay refused a list or series edit. The draft remains available locally without automatic retries."
+  },
   "listConflictNotice": "This list changed elsewhere. Your local edits are still saved here.",
   "listUseLatestVersion": "Use latest synced list",
   "listDiscardDraftConfirmation": "This discards your local edits and replaces them with the latest synced list.",

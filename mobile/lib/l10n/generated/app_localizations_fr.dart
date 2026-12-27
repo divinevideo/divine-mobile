@@ -712,6 +712,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get profileShareFailed => 'Échec du partage du profil. Réessaie.';
 
   @override
+  String get profileShowLessForYou =>
+      'Voir moins de vidéos de ce compte dans Pour toi';
+
+  @override
+  String get profileRestoreForYou => 'Rétablir ce compte dans Pour toi';
+
+  @override
   String get profileCopyPublicKey => 'Copier la clé publique (npub)';
 
   @override
@@ -8180,6 +8187,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Les vidéos enregistrées en brouillon apparaîtront ici';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Aucun clip sauvegardé pour le moment';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Les clips des autres que tu sauvegardes apparaîtront ici.';
 
   @override
   String get libraryNoClipsYetTitle => 'Pas encore de clips';
@@ -19119,6 +19133,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Synchroniser maintenant';
+
+  @override
+  String get listRelayBlocked =>
+      'Le relais a refusé cette modification. Tes modifications sont enregistrées sur cet appareil.';
 
   @override
   String get listConflictNotice =>

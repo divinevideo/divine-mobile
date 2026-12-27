@@ -260,6 +260,61 @@ void main() {
         expect(find.text(en.libraryNoClipsYetTitle), findsOneWidget);
       });
 
+      testWidgets('explains saved clips while the other tab is active', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          const ClipsLibraryState(
+            status: ClipsLibraryStatus.loaded,
+            scope: ClipOwnershipScope.own,
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildWidget(
+            scope: ClipOwnershipScope.fromOthers,
+            isSelectionMode: true,
+          ),
+        );
+
+        expect(find.text(en.libraryNoSavedClipsTitle), findsOneWidget);
+        expect(find.text(en.libraryNoSavedClipsSubtitle), findsOneWidget);
+        expect(find.text(en.libraryNoClipsYetSubtitle), findsNothing);
+        expect(find.text(en.libraryRecordVideo), findsNothing);
+      });
+
+      testWidgets('uses the active scope when the tab has no explicit scope', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          const ClipsLibraryState(
+            status: ClipsLibraryStatus.loaded,
+            scope: ClipOwnershipScope.fromOthers,
+          ),
+        );
+
+        await tester.pumpWidget(buildWidget());
+
+        expect(find.text(en.libraryNoSavedClipsSubtitle), findsOneWidget);
+        expect(find.text(en.libraryNoClipsYetSubtitle), findsNothing);
+      });
+
+      testWidgets('keeps the recording message on the inactive own tab', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          const ClipsLibraryState(
+            status: ClipsLibraryStatus.loaded,
+            scope: ClipOwnershipScope.fromOthers,
+          ),
+        );
+
+        await tester.pumpWidget(buildWidget(scope: ClipOwnershipScope.own));
+
+        expect(find.text(en.libraryNoClipsYetSubtitle), findsOneWidget);
+        expect(find.text(en.libraryNoSavedClipsSubtitle), findsNothing);
+      });
+
       testWidgets('an archive-specific empty state under the Archive filter', (
         tester,
       ) async {

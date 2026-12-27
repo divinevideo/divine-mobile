@@ -641,6 +641,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileShareFailed => '分享主页失败，请重试。';
 
   @override
+  String get profileShowLessForYou => '在“为你推荐”中减少这位创作者的视频';
+
+  @override
+  String get profileRestoreForYou => '在“为你推荐”中恢复这位创作者的视频推荐频率';
+
+  @override
   String get profileCopyPublicKey => '复制公钥（npub）';
 
   @override
@@ -7597,6 +7603,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '存为草稿的视频会显示在这里';
+
+  @override
+  String get libraryNoSavedClipsTitle => '还没有保存的片段';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '你保存的其他人的片段会显示在这里。';
 
   @override
   String get libraryNoClipsYetTitle => '还没有片段';
@@ -17737,6 +17749,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get listRetrySync => '立即同步';
+
+  @override
+  String get listRelayBlocked => '中继拒绝了这次更改。你的修改已保存在此设备上。';
 
   @override
   String get listConflictNotice => '此列表已在其他地方更改。你在此设备上的编辑仍保存在这里。';

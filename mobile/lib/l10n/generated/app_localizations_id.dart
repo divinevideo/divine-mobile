@@ -639,6 +639,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Gagal membagikan profil. Silakan coba lagi.';
 
   @override
+  String get profileShowLessForYou =>
+      'Tampilkan lebih sedikit video akun ini di Untukmu';
+
+  @override
+  String get profileRestoreForYou =>
+      'Tampilkan lagi akun ini seperti biasa di Untukmu';
+
+  @override
   String get profileCopyPublicKey => 'Salin kunci publik (npub)';
 
   @override
@@ -7983,6 +7991,13 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video yang kamu simpan sebagai draf akan muncul di sini';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Belum ada klip tersimpan';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Klip orang lain yang kamu simpan akan muncul di sini.';
 
   @override
   String get libraryNoClipsYetTitle => 'Belum ada klip';
@@ -18690,6 +18705,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sinkronkan sekarang';
+
+  @override
+  String get listRelayBlocked =>
+      'Relay menolak perubahan ini. Editan kamu tersimpan di perangkat ini.';
 
   @override
   String get listConflictNotice =>

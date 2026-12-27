@@ -704,6 +704,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo compartir el perfil. Probá de nuevo.';
 
   @override
+  String get profileShowLessForYou => 'Ver menos de esta cuenta en Para ti';
+
+  @override
+  String get profileRestoreForYou => 'Restaurar esta cuenta en Para ti';
+
+  @override
   String get profileCopyPublicKey => 'Copiar clave pública (npub)';
 
   @override
@@ -8143,6 +8149,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Los videos que guardes como borrador aparecerán aquí';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Todavía no guardaste ningún clip';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Acá van a aparecer los clips de otras personas que guardás.';
 
   @override
   String get libraryNoClipsYetTitle => 'Aún no hay clips';
@@ -19048,6 +19061,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sincronizar ahora';
+
+  @override
+  String get listRelayBlocked =>
+      'El relay rechazó este cambio. Tus cambios quedaron guardados en este dispositivo.';
 
   @override
   String get listConflictNotice =>

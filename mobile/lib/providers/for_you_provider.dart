@@ -12,7 +12,9 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/readiness_gate_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -154,7 +156,7 @@ class ForYouFeed extends _$ForYouFeed {
             const VideoFeedState(videos: [], hasMoreContent: false);
       }
 
-      return _stateFromResult(result);
+      return _stateFromResult(result, currentUserPubkey);
     } catch (e) {
       Log.error(
         '🎯 ForYouFeed: Error fetching recommendations: $e',
@@ -227,9 +229,13 @@ class ForYouFeed extends _$ForYouFeed {
         return;
       }
 
-      final newVideos = dedupeByFeedKey(
-        _filterVideos(result.videos),
-        alreadySeen: currentState.videos.map((video) => video.feedDedupKey),
+      final newVideos = ForYouCreatorPreferences.applyToPage(
+        dedupeByFeedKey(
+          _filterVideos(result.videos),
+          alreadySeen: currentState.videos.map((video) => video.feedDedupKey),
+        ),
+        ref.read(sharedPreferencesProvider),
+        currentUserPubkey,
       );
       final mergedVideos = [...currentState.videos, ...newVideos];
       final newEventsLoaded = newVideos.length;
@@ -293,10 +299,14 @@ class ForYouFeed extends _$ForYouFeed {
     );
   }
 
-  VideoFeedState _stateFromResult(HomeFeedResult result) {
+  VideoFeedState _stateFromResult(HomeFeedResult result, String viewer) {
     _nextCursor = result.paginationCursor;
     return VideoFeedState(
-      videos: dedupeByFeedKey(_filterVideos(result.videos)),
+      videos: ForYouCreatorPreferences.applyToPage(
+        dedupeByFeedKey(_filterVideos(result.videos)),
+        ref.read(sharedPreferencesProvider),
+        viewer,
+      ),
       hasMoreContent: result.hasMore == true && _nextCursor != null,
       lastUpdated: DateTime.now(),
     );

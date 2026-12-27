@@ -107,6 +107,7 @@ void main() {
 
     void answerSigning({
       List<List<String>> Function(List<List<String>>)? changeTags,
+      String? changedContent,
     }) {
       final signer = LocalNostrSigner('1'.padLeft(64, '0'));
       when(
@@ -122,7 +123,7 @@ void main() {
           _owner,
           i.namedArguments[#kind] as int,
           [...(changeTags?.call(tags) ?? tags), Nip89ClientTag.tag],
-          i.namedArguments[#content] as String,
+          changedContent ?? i.namedArguments[#content] as String,
           createdAt: i.namedArguments[#createdAt] as int?,
         );
         await signer.signEvent(event);
@@ -233,6 +234,13 @@ void main() {
           series.description,
           equals('Six seconds a day across the country.'),
         );
+        expect(sent.single.content, isEmpty);
+        expect(
+          sent.single.tags,
+          contains(
+            equals(['description', 'Six seconds a day across the country.']),
+          ),
+        );
         final published = CuratedListConverter.fromEvent(sent.single)!;
         expect(
           published.description,
@@ -326,6 +334,22 @@ void main() {
           expect(await savedLists(), isEmpty);
         },
       );
+
+      test('rejects a signed event that carries text in its content', () async {
+        const description = 'Six seconds a day across the country.';
+        answerSigning(changedContent: description);
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries(
+          'Road trip',
+          description: description,
+        );
+
+        expect(result, isA<SeriesCreationRejected>());
+        expect(sent, isEmpty);
+        expect(await savedLists(), isEmpty);
+      });
 
       test('publishes without reading relays first, so an unreachable '
           'relay does not stop it', () async {

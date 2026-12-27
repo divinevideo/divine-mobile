@@ -701,6 +701,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'پروفائل شیئر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔';
 
   @override
+  String get profileShowLessForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی کم ویڈیوز دکھائیں';
+
+  @override
+  String get profileRestoreForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی ویڈیوز پہلے کی طرح دکھائیں';
+
+  @override
   String get profileCopyPublicKey => 'عوامی کلید (npub) کاپی کریں';
 
   @override
@@ -8071,6 +8079,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'جو ویڈیوز آپ مسودے میں محفوظ کریں گے وہ یہاں نظر آئیں گی';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'ابھی تک کوئی کلپ محفوظ نہیں ہے';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'دوسروں کے جو کلپس آپ محفوظ کریں گے وہ یہاں نظر آئیں گے۔';
 
   @override
   String get libraryNoClipsYetTitle => 'ابھی کوئی کلپ نہیں';
@@ -18822,6 +18837,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'اب ہم آہنگ کریں';
+
+  @override
+  String get listRelayBlocked =>
+      'ریلے نے یہ تبدیلی مسترد کر دی۔ آپ کی ترامیم اس ڈیوائس پر محفوظ ہیں۔';
 
   @override
   String get listConflictNotice =>

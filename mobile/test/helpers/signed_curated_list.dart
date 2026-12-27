@@ -13,7 +13,7 @@ const signedListFixtureOwner =
     '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
 
 /// Signs [list] as this app publishes it. With [olderBuildContent], a public
-/// list without a description gets the filler older builds wrote instead.
+/// list gets the prose or filler older builds wrote into `.content` instead.
 Future<Event> signedCuratedListFixture(
   CuratedList list,
   LocalNostrSigner signer, {
@@ -24,8 +24,9 @@ Future<Event> signedCuratedListFixture(
     throw StateError('The fixture signer must own its relay revision');
   }
   final content = list.isPublic
-      ? list.description ??
-            (olderBuildContent ? 'Curated video list: ${list.name}' : '')
+      ? (olderBuildContent
+            ? (list.description ?? 'Curated video list: ${list.name}')
+            : '')
       : await signer.nip44Encrypt(
           owner,
           jsonEncode(CuratedListConverter.toSealedTags(list)),

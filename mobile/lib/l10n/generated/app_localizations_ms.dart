@@ -667,6 +667,14 @@ class AppLocalizationsMs extends AppLocalizations {
   String get profileShareFailed => 'Gagal berkongsi profil. Sila cuba lagi.';
 
   @override
+  String get profileShowLessForYou =>
+      'Kurangkan video daripada akaun ini dalam Untuk Anda';
+
+  @override
+  String get profileRestoreForYou =>
+      'Paparkan semula akaun ini seperti biasa dalam Untuk Anda';
+
+  @override
   String get profileCopyPublicKey => 'Salin kunci awam (npub)';
 
   @override
@@ -8061,6 +8069,13 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video yang anda simpan sebagai draf akan muncul di sini';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Belum ada klip yang disimpan';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Klip orang lain yang anda simpan akan muncul di sini.';
 
   @override
   String get libraryNoClipsYetTitle => 'Belum Ada Klip';
@@ -18798,6 +18813,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Segerakkan sekarang';
+
+  @override
+  String get listRelayBlocked =>
+      'Geganti menolak perubahan ini. Suntingan anda disimpan pada peranti ini.';
 
   @override
   String get listConflictNotice =>

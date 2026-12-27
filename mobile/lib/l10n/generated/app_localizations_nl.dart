@@ -701,6 +701,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Profiel delen mislukt. Probeer het opnieuw.';
 
   @override
+  String get profileShowLessForYou =>
+      'Minder van dit account tonen in Voor jou';
+
+  @override
+  String get profileRestoreForYou =>
+      'Dit account weer normaal tonen in Voor jou';
+
+  @override
   String get profileCopyPublicKey => 'Publieke sleutel kopiëren (npub)';
 
   @override
@@ -8103,6 +8111,13 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video\'\'s die je als concept opslaat, verschijnen hier';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Nog geen opgeslagen clips';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips van anderen die je opslaat, verschijnen hier.';
 
   @override
   String get libraryNoClipsYetTitle => 'Nog geen clips';
@@ -18915,6 +18930,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Nu synchroniseren';
+
+  @override
+  String get listRelayBlocked =>
+      'De relay heeft deze wijziging geweigerd. Je wijzigingen zijn op dit apparaat opgeslagen.';
 
   @override
   String get listConflictNotice =>

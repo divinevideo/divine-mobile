@@ -688,6 +688,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileShareFailed => 'Kunde inte dela profil. Försök igen.';
 
   @override
+  String get profileShowLessForYou =>
+      'Visa mindre från det här kontot i För dig';
+
+  @override
+  String get profileRestoreForYou =>
+      'Visa det här kontot som vanligt i För dig';
+
+  @override
   String get profileCopyPublicKey => 'Kopiera publik nyckel (npub)';
 
   @override
@@ -8059,6 +8067,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Videor du sparar som utkast visas här';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Inga sparade klipp än';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Här visas klipp från andra som du sparar.';
 
   @override
   String get libraryNoClipsYetTitle => 'Inga klipp än';
@@ -18850,6 +18865,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Synkronisera nu';
+
+  @override
+  String get listRelayBlocked =>
+      'Reläet avvisade ändringen. Dina ändringar finns sparade på den här enheten.';
 
   @override
   String get listConflictNotice =>

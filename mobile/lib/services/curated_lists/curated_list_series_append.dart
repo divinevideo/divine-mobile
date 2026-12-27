@@ -1,5 +1,5 @@
 // ABOUTME: Appends published episodes to a series their creator owns. A relay
-// ABOUTME: that refuses the series leaves the episodes saved for a retry.
+// ABOUTME: that never answers leaves the episodes saved for a retry.
 
 part of '../curated_list_service.dart';
 
@@ -70,7 +70,10 @@ final class SeriesAppendUnauthenticated extends SeriesAppendResult {
 /// episode may already be saved, or accepted by a relay. If saving throws,
 /// it may still be in this device's unsaved copy of the series.
 final class SeriesAppendFailed extends SeriesAppendResult {
-  const SeriesAppendFailed();
+  const SeriesAppendFailed({this.relayBlocked = false});
+
+  /// A moderation refusal also stops the video publisher's append retry.
+  final bool relayBlocked;
 }
 
 extension _CuratedListSeriesAppend on CuratedListService {
@@ -104,6 +107,8 @@ extension _CuratedListSeriesAppend on CuratedListService {
       if (!seriesId.startsWith('$owner:') || seriesId == '$owner:') {
         return const SeriesAppendSeriesUnavailable();
       }
+    } else if (series.localEditDraft?.relayBlocked == true) {
+      return const SeriesAppendFailed(relayBlocked: true);
     } else if (!_isSeriesOwnedBy(owner, series)) {
       return const SeriesAppendSeriesUnavailable();
     }
@@ -181,9 +186,16 @@ extension _CuratedListSeriesAppend on CuratedListService {
       videoEventIds: [...series.videoEventIds, ...missing],
       updatedAt: clock.now(),
     );
+    SeriesAppendFailed? rejection;
     final bool accepted;
     try {
-      accepted = await _commitListMutation(appended, confirmed: true);
+      accepted = await _commitListMutation(
+        appended,
+        confirmed: true,
+        onPublicationRejected: ({required blocked}) {
+          rejection = SeriesAppendFailed(relayBlocked: blocked);
+        },
+      );
     } on Object catch (error, stackTrace) {
       // A series that cannot be changed must not fail the video's publish.
       Log.error(
@@ -193,9 +205,11 @@ extension _CuratedListSeriesAppend on CuratedListService {
         error: error,
         stackTrace: stackTrace,
       );
-      return const SeriesAppendFailed();
+      return rejection ?? const SeriesAppendFailed();
     }
-    if (!_isCurrent(owner)) return const SeriesAppendFailed();
+    if (rejection != null || !_isCurrent(owner)) {
+      return rejection ?? const SeriesAppendFailed();
+    }
     final current = getListById(authorScopedId);
     if (accepted && current != null) return SeriesEpisodeAppended(current);
     return _appendedLocally(authorScopedId, episodeCoordinates, current);
@@ -210,6 +224,7 @@ extension _CuratedListSeriesAppend on CuratedListService {
   ) {
     final saved = _cacheStore.acknowledgedList(authorScopedId);
     if (saved == null ||
+        saved.hasRelayConflict ||
         !episodeCoordinates.every(saved.videoEventIds.contains)) {
       return const SeriesAppendFailed();
     }

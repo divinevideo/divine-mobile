@@ -233,7 +233,10 @@ class _ListRow extends StatelessWidget {
                   switch (syncNotice) {
                     SelectListSyncNotice.permissionRecovery =>
                       l10n.listPermissionsRecoveryPending,
-                    SelectListSyncNotice.conflict => l10n.listConflictNotice,
+                    SelectListSyncNotice.conflict =>
+                      list.localEditDraft?.relayBlocked == true
+                          ? l10n.listRelayBlocked
+                          : l10n.listConflictNotice,
                     SelectListSyncNotice.recovery => l10n.listRecoveryPending,
                     SelectListSyncNotice.videoPending =>
                       l10n.listVideoPendingSync,

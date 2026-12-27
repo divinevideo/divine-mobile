@@ -75,6 +75,7 @@ class CuratedListPublisher {
     bool confirmed = false,
     bool saveBeforeSend = true,
     void Function()? onPublicationUnconfirmed,
+    void Function({required bool blocked})? onPublicationRejected,
   }) async {
     var attemptedConfirmedSend = false;
     var relayAccepted = false;
@@ -186,7 +187,41 @@ class CuratedListPublisher {
             name: 'CuratedListPublisher',
             category: LogCategory.system,
           );
-          if (outcome.noResponseFrom.isNotEmpty || outcome.rejectedBy.isEmpty) {
+          final allRelaysRefused =
+              outcome.noResponseFrom.isEmpty &&
+              outcome.unreachableTargets.isEmpty &&
+              outcome.rejectedBy.isNotEmpty;
+          final blocked =
+              allRelaysRefused &&
+              outcome.rejectedBy.values.every((reason) {
+                final normalized = reason.trim().toLowerCase();
+                // Only the structured NIP-01 prefix identifies moderation.
+                // Arbitrary relay text still fails this send but can be retried.
+                return normalized.startsWith('blocked:');
+              });
+          if (allRelaysRefused) {
+            onPublicationRejected?.call(blocked: blocked);
+          }
+          if (blocked) {
+            // Retain the owner's edit, but stop automatic replay even across
+            // restarts. The conditional write protects a newer local revision.
+            final draft = sending.localEditDraft;
+            if (saveBeforeSend && draft != null && _owns(owner)) {
+              await _persistList(
+                sending,
+                sending.copyWith(
+                  pendingRepublish: false,
+                  hasRelayConflict: true,
+                  localEditDraft: CuratedListEditDraft(
+                    baseline: draft.baseline,
+                    desired: draft.desired,
+                    relayBlocked: true,
+                  ),
+                ),
+              );
+            }
+          } else if (outcome.noResponseFrom.isNotEmpty ||
+              outcome.rejectedBy.isEmpty) {
             reportUnconfirmed();
           }
           if (outcome.rejectedBy.values.any(

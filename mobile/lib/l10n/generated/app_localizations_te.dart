@@ -707,6 +707,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'ప్రొఫైల్‌ను భాగస్వామ్యం చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get profileShowLessForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించండి';
+
+  @override
+  String get profileRestoreForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించండి';
+
+  @override
   String get profileCopyPublicKey => 'పబ్లిక్ కీని కాపీ చేయండి (npub)';
 
   @override
@@ -8276,6 +8284,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'మీరు డ్రాఫ్ట్‌గా సేవ్ చేసిన వీడియోలు ఇక్కడ కనిపిస్తాయి';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'ఇంకా సేవ్ చేసిన క్లిప్‌లు లేవు';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'మీరు సేవ్ చేసిన ఇతరుల క్లిప్‌లు ఇక్కడ కనిపిస్తాయి.';
 
   @override
   String get libraryNoClipsYetTitle => 'ఇంకా క్లిప్‌లు లేవు';
@@ -19213,6 +19228,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get listRetrySync => 'ఇప్పుడే సింక్ చేయండి';
+
+  @override
+  String get listRelayBlocked =>
+      'రిలే ఈ మార్పును తిరస్కరించింది. మీరు చేసిన సవరణలు ఈ పరికరంలో సేవ్ అయ్యాయి.';
 
   @override
   String get listConflictNotice =>

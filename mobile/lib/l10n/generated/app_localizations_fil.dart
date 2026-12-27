@@ -673,6 +673,13 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileShareFailed => 'Hindi na-share ang profile. Subukan ulit.';
 
   @override
+  String get profileShowLessForYou =>
+      'Magpakita ng mas kaunti mula sa account na ito sa Para Sa Iyo';
+
+  @override
+  String get profileRestoreForYou => 'Ibalik ang account na ito sa Para Sa Iyo';
+
+  @override
   String get profileCopyPublicKey => 'Kopyahin ang public key (npub)';
 
   @override
@@ -8113,6 +8120,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Lalabas dito ang mga video na ise-save mo bilang draft';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Wala pang naka-save na clip';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Dito lalabas ang mga clip ng iba na ise-save mo.';
 
   @override
   String get libraryNoClipsYetTitle => 'Wala Pang Clip';
@@ -18979,6 +18993,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get listRetrySync => 'I-sync ngayon';
+
+  @override
+  String get listRelayBlocked =>
+      'Tinanggihan ng relay ang pagbabagong ito. Naka-save sa device na ito ang mga edit mo.';
 
   @override
   String get listConflictNotice =>

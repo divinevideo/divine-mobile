@@ -722,6 +722,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut partaja profilul. Încearcă din nou.';
 
   @override
+  String get profileShowLessForYou =>
+      'Arată mai puține clipuri din acest cont în Pentru tine';
+
+  @override
+  String get profileRestoreForYou => 'Restabilește acest cont în Pentru tine';
+
+  @override
   String get profileCopyPublicKey => 'Copiază cheia publică (npub)';
 
   @override
@@ -8253,6 +8260,13 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Videoclipurile salvate ca ciornă apar aici';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Încă nu ai clipuri salvate';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Aici vor apărea clipurile altor persoane pe care le salvezi.';
 
   @override
   String get libraryNoClipsYetTitle => 'Încă nu ai clipuri';
@@ -19179,6 +19193,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sincronizează acum';
+
+  @override
+  String get listRelayBlocked =>
+      'Releul a respins această modificare. Modificările tale sunt salvate pe acest dispozitiv.';
 
   @override
   String get listConflictNotice =>

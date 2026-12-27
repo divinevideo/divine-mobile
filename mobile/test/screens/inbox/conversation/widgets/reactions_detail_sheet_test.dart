@@ -796,7 +796,7 @@ void main() {
       }
 
       for (final custody in keptCustodies) {
-        testWidgets("${custody.name}: Divine's name and wordmark", (
+        testWidgets("${custody.name}: Divine's name and brand mark", (
           tester,
         ) async {
           await openAs(tester, custody);
@@ -810,7 +810,7 @@ void main() {
       }
 
       for (final custody in withdrawnCustodies) {
-        testWidgets('${custody.name}: neutral label, no wordmark, no photo', (
+        testWidgets('${custody.name}: neutral label, no brand mark, no photo', (
           tester,
         ) async {
           await openAs(tester, custody);

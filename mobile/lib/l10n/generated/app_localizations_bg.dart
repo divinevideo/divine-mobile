@@ -708,6 +708,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да споделим профила. Опитай пак.';
 
   @override
+  String get profileShowLessForYou =>
+      'По-малко клипове от този профил в „За теб“';
+
+  @override
+  String get profileRestoreForYou => 'Възстановяване на този профил в „За теб“';
+
+  @override
   String get profileCopyPublicKey => 'Копирай публичния ключ (npub)';
 
   @override
@@ -8134,6 +8141,13 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Видеата, които запазиш като чернова, ще се появят тук';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Все още няма запазени клипове';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Тук ще се показват клиповете на други хора, които запазваш.';
 
   @override
   String get libraryNoClipsYetTitle => 'Още няма клипове';
@@ -18979,6 +18993,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Синхронизирай сега';
+
+  @override
+  String get listRelayBlocked =>
+      'Релето отхвърли тази промяна. Редакциите ти са запазени на това устройство.';
 
   @override
   String get listConflictNotice =>

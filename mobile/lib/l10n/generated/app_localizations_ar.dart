@@ -687,6 +687,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّرت مشاركة الملف الشخصي. يرجى المحاولة مرّة أخرى.';
 
   @override
+  String get profileShowLessForYou => 'عرض مقاطع أقل من هذا الحساب في «لك»';
+
+  @override
+  String get profileRestoreForYou => 'إعادة عرض هذا الحساب كالمعتاد في «لك»';
+
+  @override
   String get profileCopyPublicKey => 'نسخ المفتاح العام (npub)';
 
   @override
@@ -8091,6 +8097,13 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'ستُظهر الفيديو الذي تحفظه كمسودة هنا';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'لا توجد مقاطع محفوظة بعد';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'ستظهر هنا مقاطع الآخرين بعد حفظها في مكتبتك.';
 
   @override
   String get libraryNoClipsYetTitle => 'لا توجد مقاطع بعد';
@@ -18914,6 +18927,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'زامن الآن';
+
+  @override
+  String get listRelayBlocked =>
+      'رفض خادم الترحيل هذا التغيير. حُفظت تعديلاتك على هذا الجهاز.';
 
   @override
   String get listConflictNotice =>

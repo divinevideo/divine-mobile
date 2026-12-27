@@ -1204,6 +1204,18 @@ abstract class AppLocalizations {
   /// **'Failed to share profile. Please try again.'**
   String get profileShareFailed;
 
+  /// Profile menu action to see fewer recommendations from this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less from this creator in For You'**
+  String get profileShowLessForYou;
+
+  /// Undo the local For You preference and restore the usual frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this creator in For You'**
+  String get profileRestoreForYou;
+
   /// No description provided for @profileCopyPublicKey.
   ///
   /// In en, this message translates to:
@@ -13483,6 +13495,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Videos you save as draft will appear here'**
   String get libraryNoDraftsYetSubtitle;
+
+  /// Title for the empty From others tab in My Library.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved clips yet'**
+  String get libraryNoSavedClipsTitle;
+
+  /// Explains that this tab contains only clips the viewer saves from other creators.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips you save from other people will appear here.'**
+  String get libraryNoSavedClipsSubtitle;
 
   /// No description provided for @libraryNoClipsYetTitle.
   ///
@@ -31533,6 +31557,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync now'**
   String get listRetrySync;
+
+  /// A relay refused a list or series edit. The draft remains available locally without automatic retries.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay rejected this change. Your edits are saved on this device.'**
+  String get listRelayBlocked;
 
   /// Curated list conflict recovery: listConflictNotice
   ///

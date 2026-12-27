@@ -108,6 +108,7 @@ extension CuratedListPublication on CuratedListService {
     bool duringInitialization = false,
     bool explicitDefaultIntent = false,
     void Function()? onPublicationUnconfirmed,
+    void Function({required bool blocked})? onPublicationRejected,
   }) async {
     if (!isCurrentSession ||
         sourceList.hasRelayConflict ||
@@ -133,6 +134,7 @@ extension CuratedListPublication on CuratedListService {
         confirmed: confirmed,
         saveBeforeSend: saveBeforeSend,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
+        onPublicationRejected: onPublicationRejected,
       );
       if (!published && isCurrentSession) {
         _cacheStore.refreshUnchangedLists(_lists);

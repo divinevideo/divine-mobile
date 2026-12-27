@@ -669,6 +669,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileShareFailed => 'Không thể chia sẻ hồ sơ. Vui lòng thử lại.';
 
   @override
+  String get profileShowLessForYou =>
+      'Giảm video của tài khoản này trong Dành cho bạn';
+
+  @override
+  String get profileRestoreForYou =>
+      'Hiển thị lại tài khoản này như trước trong Dành cho bạn';
+
+  @override
   String get profileCopyPublicKey => 'Sao chép khóa công khai (npub)';
 
   @override
@@ -8012,6 +8020,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video bạn lưu nháp sẽ xuất hiện ở đây';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Chưa có clip nào được lưu';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Các clip của người khác mà bạn lưu sẽ xuất hiện ở đây.';
 
   @override
   String get libraryNoClipsYetTitle => 'Chưa có clip nào';
@@ -18736,6 +18751,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Đồng bộ ngay';
+
+  @override
+  String get listRelayBlocked =>
+      'Máy chủ chuyển tiếp đã từ chối thay đổi này. Các chỉnh sửa của bạn đã được lưu trên thiết bị này.';
 
   @override
   String get listConflictNotice =>
