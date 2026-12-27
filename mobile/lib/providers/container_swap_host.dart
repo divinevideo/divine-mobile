@@ -116,8 +116,8 @@ class AccountSwitchController {
 /// swapped-in container refreshing in the middle of a rebuild (#12311).
 ///
 /// Debug builds only: Riverpod's "modify a provider while the widget tree was
-/// building" check belongs to the first scope mounted, so it can misfire while
-/// a switch is cleaning up and stays silent after it.
+/// building" check belongs to the scope that claimed it first, so it can
+/// misfire while a switch is cleaning up, then stays silent until the next one.
 class ContainerSwapHost extends StatefulWidget {
   const ContainerSwapHost({
     required this.initialContainer,
