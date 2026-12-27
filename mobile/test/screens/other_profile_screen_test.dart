@@ -848,7 +848,6 @@ void main() {
           any(),
         ),
       ).thenAnswer((_) async => false);
-      when(preferences.reload).thenAnswer((_) async {});
       final container = createContainer(
         StateProvider<bool>((ref) => false),
         preferences: preferences,

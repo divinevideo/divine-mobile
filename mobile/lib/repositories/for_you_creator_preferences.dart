@@ -22,6 +22,17 @@ class ForYouCreatorPreferences {
 
   Future<bool> setReduced(String creator, {required bool reduced}) async {
     if (_viewer.isEmpty || creator.isEmpty || creator == _viewer) return false;
+    final wasReduced = contains(creator);
+    var saved = false;
+    try {
+      saved = await _write(creator, reduced: reduced);
+    } finally {
+      if (!saved) await _putBack(creator, reduced: wasReduced);
+    }
+    return saved;
+  }
+
+  Future<bool> _write(String creator, {required bool reduced}) {
     final creators = _creators;
     if (reduced) {
       creators.add(creator);
@@ -29,16 +40,22 @@ class ForYouCreatorPreferences {
       creators.remove(creator);
     }
     final key = storageKey(_viewer);
-    // SharedPreferences updates its in-memory cache before the platform write.
-    var saved = false;
+    return creators.isEmpty
+        ? _prefs.remove(key)
+        : _prefs.setStringList(key, creators.toList());
+  }
+
+  /// Undoes a write that was not saved.
+  ///
+  /// SharedPreferences keeps the unsaved value in memory, and so does Android,
+  /// so reloading would read it again. A reload also replaces every cached
+  /// setting, including one that is being saved right now.
+  Future<void> _putBack(String creator, {required bool reduced}) async {
     try {
-      saved = creators.isEmpty
-          ? await _prefs.remove(key)
-          : await _prefs.setStringList(key, creators.toList());
-    } finally {
-      if (!saved) await _prefs.reload();
+      await _write(creator, reduced: reduced);
+    } on Object {
+      // Memory holds the old choice before this write can fail.
     }
-    return saved;
   }
 
   /// Keep the first and every third subsequent appearance per selected creator.
