@@ -363,9 +363,11 @@ class CuratedListPublisher {
         if (relayAccepted) _onPublicationSuperseded?.call(target, event);
         return false;
       }
-      if (!await _persistList(current, committed) ||
-          !_owns(owner) ||
-          !_isCommittedPublicationAuthorized(target, event.id)) {
+      if (!await _persistList(current, committed) || !_owns(owner)) {
+        return false;
+      }
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        if (relayAccepted) _onPublicationSuperseded?.call(target, event);
         return false;
       }
       if (!await _recovery.visibilityCommitted(

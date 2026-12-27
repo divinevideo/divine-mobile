@@ -391,6 +391,15 @@ extension _CuratedListRelaySync on CuratedListService {
                   !_isCurrent(owner)) {
                 return _RelayEventProcessOutcome.failed;
               }
+              if (!_relayEvidence.decoded(
+                    event,
+                    unsealedItemTags,
+                    recordDecoding: false,
+                  ) ||
+                  (decoded.id == CuratedListService.defaultListId &&
+                      !_defaultAuthority.hasReadableRevision(event))) {
+                return _RelayEventProcessOutcome.skipped;
+              }
               final hadSupersededPublication = _supersededAcceptedPublications
                   .containsKey(decoded.authorScopedId);
               if (!_mergeDecodedListEvent(event, decoded, unsealedItemTags)) {
@@ -478,13 +487,11 @@ extension _CuratedListRelaySync on CuratedListService {
         (event.createdAt > superseded.createdAt ||
             (event.createdAt == superseded.createdAt &&
                 event.id.compareTo(superseded.acceptedEventId) < 0));
-    final supersededByIncoming =
-        newerThanAccepted &&
-        (event.createdAt > superseded.createdAt || matchesSupersededTarget);
+    final supersededByIncoming = newerThanAccepted;
     void consumeSupersededIfMatched() {
       if (existing != null &&
           superseded != null &&
-          (matchesSupersededTarget || event.createdAt > superseded.createdAt)) {
+          (newerThanAccepted || matchesSupersededTarget)) {
         _supersededAcceptedPublications.remove(existing.authorScopedId);
       }
     }
@@ -547,7 +554,6 @@ extension _CuratedListRelaySync on CuratedListService {
                     merged.localEditDraft!.desired,
                   ) ==
                   null)) {
-        consumeSupersededIfMatched();
         return false;
       }
       consumeSupersededIfMatched();
