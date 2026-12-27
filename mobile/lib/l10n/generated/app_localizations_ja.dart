@@ -19641,4 +19641,28 @@ class AppLocalizationsJa extends AppLocalizations {
   ) {
     return '$firstさん、$secondさん、他$count人がフォロー中';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '確認済みプロフィール';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => 'このプロフィールの確認方法を表示します';
+
+  @override
+  String get profileConfirmedSheetSubtitle => 'このプロフィールは以下のアカウントの管理を確認済みです。';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmationは連携済みアカウントの管理を確認するものであり、法的な本人確認ではありません。';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identityの$platformプロフィールを開く';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '連携済みアカウント';
 }

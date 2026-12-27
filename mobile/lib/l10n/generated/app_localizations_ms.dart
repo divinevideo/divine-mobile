@@ -20545,4 +20545,30 @@ class AppLocalizationsMs extends AppLocalizations {
   ) {
     return 'Diikuti oleh $first, $second dan $count lagi';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Profil disahkan';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Lihat cara profil ini disahkan';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Profil ini telah mengesahkan kawalan ke atas akaun di bawah.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation mengesahkan kawalan ke atas akaun yang dipautkan, bukan identiti sah.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Buka profil $platform untuk $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Akaun dipautkan';
 }

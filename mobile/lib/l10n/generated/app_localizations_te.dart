@@ -20980,4 +20980,30 @@ class AppLocalizationsTe extends AppLocalizations {
   ) {
     return '$first, $second, మరో $count మంది ఫాలో అవుతున్నారు';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'ధృవీకరించబడిన ప్రొఫైల్';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'ఈ ప్రొఫైల్ ఎలా ధృవీకరించబడిందో చూడండి';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'ఈ ప్రొఫైల్ దిగువ ఉన్న ఖాతాలపై నియంత్రణను నిర్ధారించింది.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation లింక్ చేసిన ఖాతాల నియంత్రణను మాత్రమే నిర్ధారిస్తుంది, చట్టపరమైన గుర్తింపును కాదు.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity కోసం $platform ప్రొఫైల్ తెరవండి';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'లింక్ చేసిన ఖాతాలు';
 }

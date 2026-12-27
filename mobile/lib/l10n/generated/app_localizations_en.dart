@@ -20685,4 +20685,30 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return 'Followed by $first, $second and $count more';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Confirmed profile';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'See how this profile is confirmed';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'This profile confirmed control of the accounts below.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation confirms control of linked accounts, not legal identity.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Open $platform profile for $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Linked accounts';
 }

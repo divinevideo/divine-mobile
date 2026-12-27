@@ -88,6 +88,18 @@ final confirmationAccessReaderProvider = Provider<ConfirmationAccessReader>((
   return ref.watch(identityClaimsRepositoryProvider).confirmationAccess;
 });
 
+/// Passively resolves whether the signed-in user currently holds Divine
+/// Confirmation for profile display, without prompting external signers.
+///
+/// Re-evaluates automatically whenever [confirmationAccessReaderProvider]
+/// changes (account switch, developer override) or is invalidated after a
+/// purchase.
+final FutureProvider<ConfirmationAccess> ownConfirmationAccessProvider =
+    FutureProvider.autoDispose<ConfirmationAccess>((ref) {
+      final readAccess = ref.watch(confirmationAccessReaderProvider);
+      return readAccess();
+    });
+
 /// Asks afresh whether the signed-in user holds Divine Confirmation, for a
 /// check they started: the signer may ask them to approve it.
 ///

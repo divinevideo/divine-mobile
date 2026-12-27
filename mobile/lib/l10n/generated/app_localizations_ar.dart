@@ -20704,4 +20704,30 @@ class AppLocalizationsAr extends AppLocalizations {
   ) {
     return 'يتابعه $first و$second و+$count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'ملف شخصي مؤكّد';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'عرض كيفية تأكيد هذا الملف الشخصي';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'أكّد هذا الملف الشخصي التحكّم في الحسابات أدناه.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'يؤكّد تأكيد Divine التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'فتح ملف $platform الشخصي لـ $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'الحسابات المرتبطة';
 }

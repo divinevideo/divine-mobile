@@ -7482,5 +7482,11 @@
   "desktopCreatorOpenProfile": "فتح الملف الشخصي",
   "desktopCreatorFollowedByOne": "يتابعه {name}",
   "desktopCreatorFollowedByTwo": "يتابعه {first} و{second}",
-  "desktopCreatorFollowedByMore": "يتابعه {first} و{second} و+{count}"
+  "desktopCreatorFollowedByMore": "يتابعه {first} و{second} و+{count}",
+  "profileConfirmedBadgeTitle": "ملف شخصي مؤكّد",
+  "profileConfirmedBadgeSemanticHint": "عرض كيفية تأكيد هذا الملف الشخصي",
+  "profileConfirmedSheetSubtitle": "أكّد هذا الملف الشخصي التحكّم في الحسابات أدناه.",
+  "profileConfirmedAccountControlDisclaimer": "يؤكّد تأكيد Divine التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.",
+  "profileConfirmedAccountOpenSemanticLabel": "فتح ملف {platform} الشخصي لـ {identity}",
+  "profileLinkedAccountsHeading": "الحسابات المرتبطة"
 }

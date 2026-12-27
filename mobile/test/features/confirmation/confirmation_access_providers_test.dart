@@ -168,6 +168,42 @@ void main() {
     });
   });
 
+  group('ownConfirmationAccessProvider', () {
+    test(
+      'resolves through confirmationAccessReaderProvider passively',
+      () async {
+        final container = await containerWith(developerMode: false);
+
+        expect(
+          await container.read(ownConfirmationAccessProvider.future),
+          equals(ConfirmationAccess.has),
+        );
+        verify(() => repository.confirmationAccess()).called(1);
+      },
+    );
+
+    test('reflects developer override changes', () async {
+      final container = await containerWith(
+        storedOverride: 'hasNot',
+        developerMode: true,
+      );
+
+      expect(
+        await container.read(ownConfirmationAccessProvider.future),
+        equals(ConfirmationAccess.hasNot),
+      );
+
+      await container
+          .read(confirmationAccessOverrideProvider.notifier)
+          .set(ConfirmationAccess.has);
+
+      expect(
+        await container.read(ownConfirmationAccessProvider.future),
+        equals(ConfirmationAccess.has),
+      );
+    });
+  });
+
   group('confirmationAccessCheckProvider', () {
     test('asks the repository, letting the signer prompt', () async {
       when(

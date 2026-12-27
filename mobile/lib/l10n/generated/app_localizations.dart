@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_am.dart' deferred as app_localizations_am;
@@ -98,7 +98,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -106,7 +107,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -34415,6 +34418,45 @@ abstract class AppLocalizations {
     String second,
     String count,
   );
+
+  /// Tooltip, accessible label, and sheet title for the clickable Confirmed checkmark on a confirmed profile header.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed profile'**
+  String get profileConfirmedBadgeTitle;
+
+  /// Screen reader hint on the clickable Confirmed checkmark explaining that activating it shows how the profile is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'See how this profile is confirmed'**
+  String get profileConfirmedBadgeSemanticHint;
+
+  /// Introductory line in the confirmation detail sheet explaining what the listed external accounts show.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile confirmed control of the accounts below.'**
+  String get profileConfirmedSheetSubtitle;
+
+  /// Disclaimer in the confirmation detail sheet clarifying that Divine Confirmation confirms control of linked accounts, not legal identity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine Confirmation confirms control of linked accounts, not legal identity.'**
+  String get profileConfirmedAccountControlDisclaimer;
+
+  /// Screen reader label for a tappable external account row inside the confirmation detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {platform} profile for {identity}'**
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  );
+
+  /// Heading displayed above verified external account chips on a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked accounts'**
+  String get profileLinkedAccountsHeading;
 }
 
 class _AppLocalizationsDelegate

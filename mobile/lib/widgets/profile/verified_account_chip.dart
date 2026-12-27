@@ -1,9 +1,11 @@
-// ABOUTME: VerifiedAccountChip — single chip for one verified identity claim.
-// ABOUTME: Public profiles are tappable; claims without a URL are informational.
+// ABOUTME: VerifiedAccountChip — single chip for one verified linked account.
+// ABOUTME: Uses the platform's own icon and handle; public profiles open on tap.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/verify/verify_platform_labels.dart';
+import 'package:openvine/widgets/profile/verified_account_platform_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:verifier_client/verifier_client.dart';
 
@@ -13,10 +15,13 @@ typedef ChipUrlLauncher = Future<bool> Function(Uri uri);
 Future<bool> _defaultLauncher(Uri uri) =>
     launchUrl(uri, mode: LaunchMode.externalApplication);
 
-/// Chip rendering a single verified [IdentityClaim].
+/// Chip rendering a single verified [IdentityClaim] under Linked accounts.
 ///
-/// Tapping opens the platform profile via [launchUrl] (override [launcher] in
-/// tests). Platforms without a public profile URL are not interactive.
+/// Shows the platform's own icon and the account handle without a Confirmed
+/// checkmark — the clickable Confirmed checkmark on the profile header owns
+/// paid Divine Confirmation status. Tapping opens the public profile via
+/// [launchUrl] (override [launcher] in tests); platforms without a public
+/// profile URL stay informational.
 class VerifiedAccountChip extends StatelessWidget {
   /// Creates a chip for [claim]. [launcher] defaults to the system browser.
   const VerifiedAccountChip({
@@ -34,45 +39,54 @@ class VerifiedAccountChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.vineColors;
     final uri = platformProfileUrl(claim.platform, claim.identity);
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          if (uri != null)
-            DivineIcon(
-              icon: DivineIconName.globe,
-              size: 14,
-              color: context.vineColors.mutedText,
+    final platformLogo = verifiedAccountPlatformLogo(claim.platform);
+    final platformName = verifyPlatformLabel(claim.platform);
+    // When the platform has its own recognizable icon, show the handle alone
+    // to match web; fall back to platform/identity for unknown future platforms
+    // that share the generic globe icon.
+    final displayText = platformLogo != null
+        ? claim.identity
+        : '${claim.platform}/${claim.identity}';
+    final iconColor = uri == null ? colors.mutedText : colors.secondaryText;
+
+    final content = ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            if (platformLogo != null || uri != null)
+              DivineIcon(
+                icon: platformLogo ?? DivineIconName.globe,
+                size: 14,
+                color: iconColor,
+              ),
+            Text(
+              displayText,
+              style: VineTheme.labelMediumFont(
+                color: uri == null ? colors.mutedText : colors.primaryText,
+              ),
             ),
-          Text(
-            '${claim.platform}/${claim.identity}',
-            style: VineTheme.labelMediumFont(
-              color: uri == null
-                  ? context.vineColors.mutedText
-                  : context.vineColors.primaryText,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 
     return Semantics(
       button: uri != null,
       label: l10n.verifiedAccountChipSemanticLabel(
-        claim.platform,
+        platformName,
         claim.identity,
       ),
       child: Material(
-        color: context.vineColors.surface,
+        color: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: context.vineColors.isLight
-                ? context.vineColors.outlineMuted
-                : VineTheme.neutral10,
+            color: colors.isLight ? colors.outlineMuted : VineTheme.neutral10,
           ),
         ),
         child: uri == null

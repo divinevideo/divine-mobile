@@ -20616,4 +20616,30 @@ class AppLocalizationsSv extends AppLocalizations {
   ) {
     return 'Följs av $first, $second och $count till';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Bekräftad profil';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Se hur den här profilen är bekräftad';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Den här profilen har bekräftat kontroll över kontona nedan.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation bekräftar kontroll över länkade konton, inte juridisk identitet.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Öppna $platform-profilen för $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Länkade konton';
 }

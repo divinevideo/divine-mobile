@@ -7482,5 +7482,11 @@
   "desktopCreatorOpenProfile": "Profiel openen",
   "desktopCreatorFollowedByOne": "Gevolgd door {name}",
   "desktopCreatorFollowedByTwo": "Gevolgd door {first} en {second}",
-  "desktopCreatorFollowedByMore": "Gevolgd door {first}, {second} en nog {count}"
+  "desktopCreatorFollowedByMore": "Gevolgd door {first}, {second} en nog {count}",
+  "profileConfirmedBadgeTitle": "Bevestigd profiel",
+  "profileConfirmedBadgeSemanticHint": "Bekijk hoe dit profiel is bevestigd",
+  "profileConfirmedSheetSubtitle": "Dit profiel heeft de controle over de onderstaande accounts bevestigd.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation bevestigt controle over gekoppelde accounts, niet de wettelijke identiteit.",
+  "profileConfirmedAccountOpenSemanticLabel": "Open {platform}-profiel voor {identity}",
+  "profileLinkedAccountsHeading": "Gekoppelde accounts"
 }

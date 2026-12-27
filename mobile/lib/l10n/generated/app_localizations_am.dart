@@ -20107,4 +20107,29 @@ class AppLocalizationsAm extends AppLocalizations {
   ) {
     return '$first፣ $second እና ሌሎች $count ይከተሏቸዋል';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'የተረጋገጠ መገለጫ';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => 'ይህ መገለጫ እንዴት እንደተረጋገጠ ይመልከቱ';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'ይህ መገለጫ ከታች ያሉትን መለያዎች መቆጣጠሩን አረጋግጧል።';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine ማረጋገጫ የተገናኙ መለያዎችን መቆጣጠር እንጂ ሕጋዊ ማንነትን አያረጋግጥም።';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'የ$identityን የ$platform መገለጫ ይክፈቱ';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'የተገናኙ መለያዎች';
 }

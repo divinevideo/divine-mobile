@@ -8718,5 +8718,11 @@
   "desktopCreatorOpenProfile": "打开主页",
   "desktopCreatorFollowedByOne": "{name} 已关注",
   "desktopCreatorFollowedByTwo": "{first} 和 {second} 已关注",
-  "desktopCreatorFollowedByMore": "{first}、{second} 和另外 {count} 人已关注"
+  "desktopCreatorFollowedByMore": "{first}、{second} 和另外 {count} 人已关注",
+  "profileConfirmedBadgeTitle": "已确认主页",
+  "profileConfirmedBadgeSemanticHint": "查看此主页的确认方式",
+  "profileConfirmedSheetSubtitle": "此主页已确认对以下账号的控制权。",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation 仅确认对已关联账号的控制权，而非法律身份。",
+  "profileConfirmedAccountOpenSemanticLabel": "打开 {identity} 的 {platform} 主页",
+  "profileLinkedAccountsHeading": "已关联账号"
 }

@@ -20433,4 +20433,30 @@ class AppLocalizationsId extends AppLocalizations {
   ) {
     return 'Diikuti oleh $first, $second, dan $count lainnya';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Profil terkonfirmasi';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Lihat cara profil ini dikonfirmasi';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Profil ini telah mengonfirmasi kendali atas akun di bawah.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation mengonfirmasi kendali atas akun tertaut, bukan identitas hukum.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Buka profil $platform untuk $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Akun tertaut';
 }

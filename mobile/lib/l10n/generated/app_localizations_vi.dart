@@ -20474,4 +20474,30 @@ class AppLocalizationsVi extends AppLocalizations {
   ) {
     return '$first, $second và $count người khác đang theo dõi';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Hồ sơ đã xác nhận';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Xem cách hồ sơ này được xác nhận';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Hồ sơ này đã xác nhận quyền kiểm soát các tài khoản bên dưới.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation xác nhận quyền kiểm soát các tài khoản đã liên kết, không phải danh tính pháp lý.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Mở hồ sơ $platform của $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Tài khoản đã liên kết';
 }

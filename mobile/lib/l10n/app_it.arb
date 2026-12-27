@@ -7482,5 +7482,11 @@
   "desktopCreatorOpenProfile": "Apri il profilo",
   "desktopCreatorFollowedByOne": "Seguito da {name}",
   "desktopCreatorFollowedByTwo": "Seguito da {first} e {second}",
-  "desktopCreatorFollowedByMore": "Seguito da {first}, {second} e altri {count}"
+  "desktopCreatorFollowedByMore": "Seguito da {first}, {second} e altri {count}",
+  "profileConfirmedBadgeTitle": "Profilo confermato",
+  "profileConfirmedBadgeSemanticHint": "Scopri come è confermato questo profilo",
+  "profileConfirmedSheetSubtitle": "Questo profilo ha confermato il controllo degli account qui sotto.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation conferma il controllo degli account collegati, non l'identità legale.",
+  "profileConfirmedAccountOpenSemanticLabel": "Apri il profilo {platform} di {identity}",
+  "profileLinkedAccountsHeading": "Account collegati"
 }

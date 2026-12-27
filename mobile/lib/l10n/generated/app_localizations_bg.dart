@@ -20738,4 +20738,30 @@ class AppLocalizationsBg extends AppLocalizations {
   ) {
     return 'Следван от $first, $second и още $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Потвърден профил';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Виж как е потвърден този профил';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Този профил потвърди контрол върху профилите по-долу.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Потвърждението на Divine потвърждава контрол върху свързаните профили, а не правна самоличност.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Отвори $platform профила на $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Свързани профили';
 }

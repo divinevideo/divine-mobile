@@ -7482,5 +7482,11 @@
   "desktopCreatorOpenProfile": "Buka profil",
   "desktopCreatorFollowedByOne": "Diikuti oleh {name}",
   "desktopCreatorFollowedByTwo": "Diikuti oleh {first} dan {second}",
-  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second}, dan {count} lainnya"
+  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second}, dan {count} lainnya",
+  "profileConfirmedBadgeTitle": "Profil terkonfirmasi",
+  "profileConfirmedBadgeSemanticHint": "Lihat cara profil ini dikonfirmasi",
+  "profileConfirmedSheetSubtitle": "Profil ini telah mengonfirmasi kendali atas akun di bawah.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation mengonfirmasi kendali atas akun tertaut, bukan identitas hukum.",
+  "profileConfirmedAccountOpenSemanticLabel": "Buka profil {platform} untuk {identity}",
+  "profileLinkedAccountsHeading": "Akun tertaut"
 }
