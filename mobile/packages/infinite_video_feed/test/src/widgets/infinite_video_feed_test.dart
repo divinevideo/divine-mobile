@@ -9888,6 +9888,11 @@ void main() {
             await tester.pump();
             await tester.pump();
 
+            expect(
+              harness.clipsHandedToPlayer.map((clip) => clip['uri']),
+              contains(contains('cached-v0.mp4')),
+              reason: 'The cached branch must be the one under test here.',
+            );
             final player0Calls = harness.methodCalls
                 .where((call) => call.startsWith('player_0:'))
                 .toList();
