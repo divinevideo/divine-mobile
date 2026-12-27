@@ -4466,50 +4466,62 @@ void main() {
           }
         });
 
-        testWidgets('reports a stall after the first frame', (tester) async {
-          await start(tester);
-          try {
-            await tester.pumpWidget(
-              _wrapFeed(
-                InfiniteVideoFeed(
-                  videos: [_makeVideo('stalling')],
-                  cache: cache,
-                  prefetchCount: 0,
-                  preloadGracePeriod: Duration.zero,
+        for (final (platform, stallCount) in [
+          (TargetPlatform.android, 1),
+          (TargetPlatform.iOS, 1),
+          (TargetPlatform.macOS, 1),
+          (TargetPlatform.windows, null),
+        ]) {
+          testWidgets('reports ${stallCount ?? 'no'} stall count after the '
+              'first frame on ${platform.name}', (tester) async {
+            debugDefaultTargetPlatformOverride = platform;
+            try {
+              await start(tester);
+              Future<void> report(String status, int positionMs) =>
+                  harness.sendEvent(0, {
+                    'status': status,
+                    'positionMs': positionMs,
+                    'isFirstFrameRendered': true,
+                  });
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: [_makeVideo('stalling')],
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
                 ),
-              ),
-            );
-            await tester.pump();
-            await harness.sendEvent(0, const <Object?, Object?>{
-              'status': 'playing',
-              'isFirstFrameRendered': true,
-            });
-            await tester.pump(const Duration(milliseconds: 500));
-            await harness.sendEvent(0, const <Object?, Object?>{
-              'status': 'buffering',
-              'isFirstFrameRendered': true,
-            });
-            await tester.pump(const Duration(milliseconds: 300));
-            await harness.sendEvent(0, const <Object?, Object?>{
-              'status': 'playing',
-              'isFirstFrameRendered': true,
-            });
-            await tester.pump(const Duration(milliseconds: 200));
-            expect(sessions, isEmpty, reason: 'the video is still active');
+              );
+              await tester.pump();
+              await report('playing', 0);
+              await tester.pump(const Duration(milliseconds: 200));
+              await report('playing', 200);
+              await tester.pump(const Duration(milliseconds: 300));
+              await report('buffering', 500);
+              await tester.pump(const Duration(milliseconds: 300));
+              await report('playing', 500);
+              await tester.pump(const Duration(milliseconds: 200));
+              expect(sessions, isEmpty, reason: 'the video is still active');
 
-            await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pumpWidget(const SizedBox.shrink());
 
-            final session = sessions.single;
-            expect(session.outcome, FeedPlaybackSessionOutcome.played);
-            expect(session.end, FeedPlaybackSessionEnd.closed);
-            expect(session.timeToFirstFrame, isNotNull);
-            expect(session.stallCount, 1);
-            expect(session.stalled, const Duration(milliseconds: 300));
-            expect(session.watched, const Duration(milliseconds: 700));
-          } finally {
-            await stop(tester);
-          }
-        });
+              final session = sessions.single;
+              expect(session.outcome, FeedPlaybackSessionOutcome.played);
+              expect(session.end, FeedPlaybackSessionEnd.closed);
+              expect(session.timeToFirstFrame, isNotNull);
+              expect(session.stallCount, stallCount);
+              expect(
+                session.stalled,
+                stallCount == null ? null : const Duration(milliseconds: 300),
+              );
+              expect(session.watched, const Duration(milliseconds: 700));
+            } finally {
+              await stop(tester);
+              debugDefaultTargetPlatformOverride = null;
+            }
+          });
+        }
 
         testWidgets('reports a failed video when the feed is hidden', (
           tester,

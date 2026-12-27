@@ -316,12 +316,15 @@ final class _PlaybackClock {
 
   final Duration Function() _now;
 
-  /// Whether the player reports a wait for data as buffering.
+  /// Whether buffering after playback started counts as a stall.
   final bool reportsStalls;
 
   DivineVideoPlayerController? _controller;
   StreamSubscription<DivineVideoPlayerState>? _subscription;
   bool _started = false;
+
+  /// The position in the last report, when that said playing.
+  Duration? _playingPosition;
   Duration? _playingSince;
   Duration? _stalledSince;
   Duration watched = Duration.zero;
@@ -342,14 +345,23 @@ final class _PlaybackClock {
   void _apply(DivineVideoPlayerState state) {
     final now = _now();
     if (state.isPlaying) {
-      _started = true;
+      // iOS and macOS can report playing before, or even while, the player
+      // waits for its first data. Playback started once the position moved
+      // from one playing report to the next.
+      if (_playingPosition case final last? when state.position > last) {
+        _started = true;
+      }
+      _playingPosition = state.position;
       _playingSince ??= now;
-    } else if (_playingSince case final since?) {
-      watched += now - since;
-      _playingSince = null;
+    } else {
+      _playingPosition = null;
+      if (_playingSince case final since?) {
+        watched += now - since;
+        _playingSince = null;
+      }
     }
-    // Buffering before playback first started is the start-up wait, which
-    // the first-frame milestones already describe.
+    // Buffering before playback first moved is the start-up wait, not a stall.
+    // It comes after the first frame, so only the active time includes it.
     if (reportsStalls && _started && state.isBuffering) {
       if (_stalledSince == null) {
         _stalledSince = now;
