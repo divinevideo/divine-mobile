@@ -16,6 +16,7 @@ import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -105,6 +106,32 @@ void main() {
       session.update(const NostrSessionReadiness.signedOut());
       await tester.pumpAndSettle();
       expect(find.text(l10n.profileShowLessForYou), findsNothing);
+    });
+
+    testWidgets('tells a screen reader which For You choice was saved', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testProviderScope(
+          nostrSession: NostrSessionReadiness.identityKnown(
+            pubkey: testPubkeyFromSeed(1),
+          ),
+          child: buildSubject(forYouCreator: testPubkeyFromSeed(2)),
+        ),
+      );
+
+      for (final choice in [
+        l10n.profileShowLessForYou,
+        l10n.profileRestoreForYou,
+      ]) {
+        await tester.tap(find.text(choice));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.takeAnnouncements().map((spoken) => spoken.message),
+          [choice],
+        );
+      }
     });
 
     testWidgets('omits recommendation controls for blocked accounts', (

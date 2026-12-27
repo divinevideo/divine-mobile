@@ -13,6 +13,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Menu widget for the More sheet with copy, unfollow, report, and block
@@ -150,6 +151,9 @@ class _ForYouCreatorAction extends ConsumerWidget {
 
   final String creator;
 
+  static String _label(AppLocalizations l10n, {required bool reduced}) =>
+      reduced ? l10n.profileRestoreForYou : l10n.profileShowLessForYou;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewer = ref.watch(
@@ -166,22 +170,31 @@ class _ForYouCreatorAction extends ConsumerWidget {
         creator,
       ),
       child: BlocConsumer<ForYouCreatorCubit, ForYouCreatorState>(
-        listenWhen: (_, state) => state.failed,
-        listener: (context, _) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            DivineSnackbarContainer.snackBar(
-              context.l10n.commonSomethingWentWrong,
-              error: true,
-            ),
+        listenWhen: (previous, state) => previous.saving && !state.saving,
+        listener: (context, state) {
+          if (state.failed) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              DivineSnackbarContainer.snackBar(
+                context.l10n.commonSomethingWentWrong,
+                error: true,
+              ),
+            );
+            return;
+          }
+          // A screen reader does not read out the row's new text by itself.
+          // That text names the opposite choice, so say the one just made.
+          announceDetached(
+            context,
+            _label(context.l10n, reduced: !state.reduced),
+            description: 'announce the saved For You choice',
+            logName: 'MoreSheetMenu',
           );
         },
         builder: (context, state) => _MoreSheetMenuItem(
           icon: state.reduced
               ? DivineIconName.arrowCounterClockwise
               : DivineIconName.minus,
-          label: state.reduced
-              ? context.l10n.profileRestoreForYou
-              : context.l10n.profileShowLessForYou,
+          label: _label(context.l10n, reduced: state.reduced),
           onTap: () => runDetached(
             context.read<ForYouCreatorCubit>().toggle(),
             'Save For You creator preference',
