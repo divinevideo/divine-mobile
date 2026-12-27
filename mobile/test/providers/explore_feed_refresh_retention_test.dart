@@ -479,12 +479,14 @@ void main() {
       final requests = <String?>[];
       late Completer<PopularVideosPage> pending;
       Completer<PopularVideosPage>? refreshResult;
+      Completer<PopularVideosPage>? nextPage;
       late Completer<void> refreshStarted;
       late Completer<void> started;
 
       setUp(() async {
         requests.clear();
         refreshResult = null;
+        nextPage = null;
         refreshStarted = Completer<void>();
         pending = Completer<PopularVideosPage>();
         started = Completer<void>();
@@ -509,6 +511,7 @@ void main() {
             return pending.future;
           }
           if (cursor != null) {
+            if (nextPage case final next?) return next.future;
             return _popularPage([_video('more')], hasMore: false);
           }
           if (refreshResult case final refresh?) {
@@ -670,6 +673,131 @@ void main() {
               .map((v) => v.id),
           ['initial', 'more'],
         );
+      });
+
+      test('a second refresh while one runs sends no request', () async {
+        final refreshing = feed.refresh();
+        await started.future;
+        await feed.refresh();
+        pending.complete(_popularPage([_video('fresh')], nextCursor: 'new'));
+        await refreshing;
+
+        expect(requests, [null, null]);
+        final current = container.read(popularVideosFeedProvider).requireValue;
+        expect(current.videos.single.id, 'fresh');
+        expect(current.isRefreshing, isFalse);
+      });
+
+      test('a refresh during a variant load keeps that load', () async {
+        container.read(popularVideosVariantProvider.notifier).state =
+            PopularVideosVariant.classic;
+        await started.future;
+        await feed.refresh();
+        pending.complete(
+          _popularPage([_vineArchiveVideo('classic')], nextCursor: 'archive'),
+        );
+
+        final current = await container.read(popularVideosFeedProvider.future);
+        expect(current.videos.map((video) => video.id), ['classic']);
+        await feed.loadMore();
+        expect(requests, [null, null, 'archive']);
+      });
+
+      test('a failed refresh cannot mark a different variant', () async {
+        final refreshing = feed.refresh();
+        await started.future;
+        container.read(popularVideosVariantProvider.notifier).state =
+            PopularVideosVariant.classic;
+        await container.read(popularVideosFeedProvider.future);
+        pending.completeError(Exception('offline'));
+        await refreshing;
+
+        final current = container.read(popularVideosFeedProvider).requireValue;
+        expect(current.videos.single.id, 'classic');
+        expect(current.error, isNull);
+      });
+
+      test('a late first page cannot move a newer variant', () async {
+        container.invalidate(popularVideosFeedProvider);
+        await started.future;
+        container.read(popularVideosVariantProvider.notifier).state =
+            PopularVideosVariant.classic;
+        await container.read(popularVideosFeedProvider.future);
+        pending.complete(_popularPage([_video('stale')], nextCursor: 'stale'));
+        await pumpEventQueue();
+
+        expect(
+          container.read(popularVideosLoadedVariantProvider),
+          PopularVideosVariant.classic,
+        );
+        await feed.loadMore();
+        expect(requests, [null, null, null, 'archive']);
+      });
+
+      test('a load waiting on a replaced build cannot block paging', () async {
+        container.invalidate(popularVideosFeedProvider);
+        await started.future;
+        final waiting = feed.loadMore();
+        container.read(popularVideosVariantProvider.notifier).state =
+            PopularVideosVariant.classic;
+        await container.read(popularVideosFeedProvider.future);
+        pending.complete(_popularPage([_video('stale')], nextCursor: 'stale'));
+        await waiting;
+
+        expect(
+          container.read(popularVideosFeedProvider).requireValue.isLoadingMore,
+          isFalse,
+        );
+        await feed.loadMore();
+        expect(requests, [null, null, null, 'archive']);
+      });
+
+      test('a refreshed page keeps its relay data when paging fails', () async {
+        final pubkey = 'a' * 64;
+        final eventId = 'b' * 64;
+        final relayEvents = Completer<List<Event>>();
+        when(
+          () => mockNostrClient.queryEvents(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) => relayEvents.future);
+        String? proof() => container
+            .read(popularVideosFeedProvider)
+            .requireValue
+            .videos
+            .single
+            .rawTags['verification'];
+
+        final refreshing = feed.refresh();
+        await started.future;
+        // Compact rawTags (< 4 entries) triggers background enrichment.
+        pending.complete(
+          _popularPage([
+            _video(eventId, pubkey: pubkey, rawTags: const {'d': 'seed'}),
+          ], nextCursor: 'new'),
+        );
+        await refreshing;
+        final next = nextPage = Completer<PopularVideosPage>();
+        final loading = feed.loadMore();
+        relayEvents.complete([
+          Event(
+            pubkey,
+            34236,
+            [
+              ['d', 'seed'],
+              ['verification', 'proof'],
+            ],
+            '',
+            createdAt: 1_742_169_600,
+          )..id = eventId,
+        ]);
+        await pumpEventQueue();
+        expect(proof(), 'proof');
+
+        next.completeError(Exception('offline'));
+        await loading;
+        expect(proof(), 'proof');
       });
 
       test('ignores enrichment from a superseded page after refresh', () async {
