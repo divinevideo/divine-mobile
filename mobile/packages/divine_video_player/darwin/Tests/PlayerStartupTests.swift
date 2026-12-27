@@ -7,13 +7,20 @@ import Foundation
 @main
 enum PlayerStartupTests {
     static func main() {
+        // A stalled encoder or an unanswered call would hold the CI job open.
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: 30)
+            print("Player startup tests timed out after 30 s")
+            exit(1)
+        }
         let mp4 = FileManager.default.temporaryDirectory
             .appendingPathComponent("player_startup_test_\(UUID().uuidString).mp4")
         try! makeTestMP4(at: mp4)
 
         Task { @MainActor in
-            defer { try? FileManager.default.removeItem(at: mp4) }
             await configuresLoopingAndVolumeBeforeSetClips(mp4: mp4)
+            // exit(0) would skip a defer.
+            try? FileManager.default.removeItem(at: mp4)
             print("Player startup tests passed")
             exit(0)
         }
@@ -50,6 +57,10 @@ enum PlayerStartupTests {
         precondition(
             instance.debugQueueConfigurationCount == 1,
             "setting looping before setClips should configure the queue once, got \(instance.debugQueueConfigurationCount)"
+        )
+        precondition(
+            ((instance.getPlayer() as? AVQueuePlayer)?.items().count ?? 0) > 1,
+            "looping set before setClips should queue the clip's next laps"
         )
         precondition(
             abs((instance.debugPlayerVolume ?? -1) - 0.25) < 0.001,
