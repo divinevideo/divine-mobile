@@ -28,7 +28,10 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   final BadgeRepository _repository;
   final BadgeClaimantRules? _claimantRules;
 
+  /// Whether the signed-in account can turn on automatic blocking.
   bool get canEnableRule => _claimantRules?.isCurrent ?? false;
+
+  /// Whether later claimants of this badge are already blocked automatically.
   bool get ruleEnabled =>
       _claimantRules?.enabled.contains(state.coordinate) ?? false;
 

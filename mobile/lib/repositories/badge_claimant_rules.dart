@@ -1,5 +1,5 @@
 // ABOUTME: Per-account, device-local opt-ins to block new badge claimants.
-// ABOUTME: Remembers handled claims so an individual unblock survives refresh.
+// ABOUTME: Remembers handled claims, so a later individual unblock sticks.
 
 import 'dart:convert';
 
@@ -21,6 +21,9 @@ class BadgeRuleAccountChangedException implements Exception {
 
 /// A rule is local. Its matches become ordinary blocks via the same batch
 /// operation used on the badge page. Removing a rule never undoes a block.
+///
+/// A rule keeps every pubkey it has handled until it is removed. Dropping one
+/// would block that person again after a manual unblock.
 class BadgeClaimantRules {
   BadgeClaimantRules({
     required this.owner,
@@ -64,6 +67,8 @@ class BadgeClaimantRules {
       !isCurrentModerationAccount(peer);
 
   static const storagePrefix = 'badge_claimant_rules_v1:';
+
+  /// The preference that holds the rules of [owner].
   static String storageKey(String owner) => '$storagePrefix$owner';
   static const _logName = 'BadgeClaimantRules';
 
@@ -77,9 +82,18 @@ class BadgeClaimantRules {
   Future<void>? _refreshing;
   bool _closed = false;
 
+  /// The badges with automatic blocking.
   Set<BadgeCoordinate> get enabled => Set.unmodifiable(_handled.keys);
+
+  /// Whether [owner] is still signed in and [close] has not been called.
   bool get isCurrent => !_closed && owner.isNotEmpty && _isCurrent();
 
+  /// Turns on automatic blocking for [badge]. Checks leave out the accounts in
+  /// [alreadyHandled] and those the rule has handled before.
+  ///
+  /// Throws a [BadgeRuleAccountChangedException] when [isCurrent] is false, and
+  /// a [StateError] or the storage's own error when saving fails. Nothing
+  /// changes then.
   Future<void> enable(
     BadgeCoordinate badge, {
     required Set<String> alreadyHandled,
@@ -87,6 +101,7 @@ class BadgeClaimantRules {
     next[badge] = {...?next[badge], ...alreadyHandled.where(isBadgePubkey)};
   });
 
+  /// Turns off automatic blocking for [badge]. Throws like [enable].
   Future<void> stop(BadgeCoordinate badge) =>
       _update((next) => next.remove(badge));
 
@@ -138,6 +153,12 @@ class BadgeClaimantRules {
     }
   }
 
+  /// Blocks the new claimants of every badge in [enabled]. Joins a check that
+  /// is already running.
+  ///
+  /// A badge that cannot be loaded waits for the next check. Throws when the
+  /// blocks or the handled claims cannot be saved, and passes on a programming
+  /// error from loading a badge once the other badges are done.
   Future<void> refresh() =>
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
