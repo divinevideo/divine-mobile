@@ -2783,6 +2783,95 @@ void main() {
       expect(bloc.state.likeCount, equals(11));
     });
 
+    test('taking back a reaction and giving it again on a stale zero '
+        'count shows it', () async {
+      when(
+        () => mockLikesRepository.toggleLike(
+          eventId: testEventId,
+          authorPubkey: testAuthorPubkey,
+          addressableId: testAddressableId,
+          targetKind: any(named: 'targetKind'),
+        ),
+      ).thenAnswer((_) => Completer<bool>().future);
+      when(
+        () => mockRepostsRepository.toggleRepost(
+          addressableId: testAddressableId,
+          originalAuthorPubkey: testAuthorPubkey,
+          eventId: testEventId,
+        ),
+      ).thenAnswer((_) => Completer<bool>().future);
+      final bloc = createBloc(
+        addressableId: testAddressableId,
+        initialLikeCount: 0,
+        initialRepostCount: 0,
+      )..add(const VideoInteractionsSubscriptionRequested());
+      addTearDown(bloc.close);
+      await pumpEventQueue();
+      likedIdsController.add([testEventId]);
+      repostedIdsController.add({testAddressableId});
+      await pumpEventQueue();
+
+      bloc
+        ..add(const VideoInteractionsLikeToggled())
+        ..add(const VideoInteractionsRepostToggled());
+      await pumpEventQueue();
+      expect(bloc.state.isLiked, isFalse);
+      expect(bloc.state.isReposted, isFalse);
+      expect(bloc.state.likeCount, equals(0));
+      expect(bloc.state.repostCount, equals(0));
+
+      bloc
+        ..add(const VideoInteractionsLikeToggled())
+        ..add(const VideoInteractionsRepostToggled());
+      await pumpEventQueue();
+
+      expect(bloc.state.isLiked, isTrue);
+      expect(bloc.state.isReposted, isTrue);
+      expect(bloc.state.likeCount, equals(1));
+      expect(bloc.state.repostCount, equals(1));
+    });
+
+    test('taking back a reaction the repositories do not have leaves a zero '
+        'count at zero', () async {
+      when(
+        () => mockLikesRepository.toggleLike(
+          eventId: testEventId,
+          authorPubkey: testAuthorPubkey,
+          addressableId: testAddressableId,
+          targetKind: any(named: 'targetKind'),
+        ),
+      ).thenThrow(const NotLikedException(testEventId));
+      when(
+        () => mockRepostsRepository.toggleRepost(
+          addressableId: testAddressableId,
+          originalAuthorPubkey: testAuthorPubkey,
+          eventId: testEventId,
+        ),
+      ).thenThrow(const NotRepostedException(testAddressableId));
+      final bloc = createBloc(
+        addressableId: testAddressableId,
+        initialLikeCount: 0,
+        initialRepostCount: 0,
+      )..add(const VideoInteractionsSubscriptionRequested());
+      addTearDown(bloc.close);
+      await pumpEventQueue();
+      likedIdsController.add([testEventId]);
+      repostedIdsController.add({testAddressableId});
+      await pumpEventQueue();
+      expect(bloc.state.isLiked, isTrue);
+      expect(bloc.state.isReposted, isTrue);
+
+      bloc
+        ..add(const VideoInteractionsLikeToggled())
+        ..add(const VideoInteractionsRepostToggled());
+      await pumpEventQueue();
+
+      expect(bloc.state.isLiked, isFalse);
+      expect(bloc.state.isReposted, isFalse);
+      expect(bloc.state.likeCount, equals(0));
+      expect(bloc.state.repostCount, equals(0));
+    });
+
     group('overlapping repost taps', () {
       test('return to the server count when the last publish fails', () async {
         final publishes = [

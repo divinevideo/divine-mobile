@@ -440,7 +440,10 @@ class VideoInteractionsBloc
     final revision = ++_likeToggleRevision;
     final wasLiked = state.isLiked;
     final wasPendingDelta = _likePendingDelta;
-    final baseline = _currentLikeBaseline();
+    final baseline = _baselineCovering(
+      _currentLikeBaseline(),
+      _likeTotalDelta,
+    );
     _likeServerBaseline = baseline;
     final optimisticLiked = !wasLiked;
     _likePendingDelta = wasPendingDelta + (optimisticLiked ? 1 : -1);
@@ -595,6 +598,11 @@ class VideoInteractionsBloc
     return raw < 0 ? 0 : raw;
   }
 
+  /// Raises a stale [baseline] so that adding [delta] doesn't go below 0. The
+  /// count on screen stops at 0, so the next tap has to start from there.
+  static int? _baselineCovering(int? baseline, int delta) =>
+      baseline == null ? null : math.max(baseline, -delta);
+
   int? _currentLikeBaseline() =>
       _likeServerBaseline ?? (_likeTotalDelta == 0 ? state.likeCount : null);
 
@@ -654,7 +662,10 @@ class VideoInteractionsBloc
 
     final wasReposted = state.isReposted;
     final wasPendingDelta = _repostPendingDelta;
-    final baseline = _currentRepostBaseline();
+    final baseline = _baselineCovering(
+      _currentRepostBaseline(),
+      _repostTotalDelta,
+    );
     _repostServerBaseline = baseline;
     final optimisticReposted = !wasReposted;
     _repostPendingDelta = wasPendingDelta + (optimisticReposted ? 1 : -1);
