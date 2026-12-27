@@ -3087,6 +3087,150 @@ void main() {
     });
 
     group('upload reuse', () {
+      for (final missingRender in [false, true]) {
+        test(
+          'publishes the full multi-clip draft with '
+          '${missingRender ? 'a missing render file' : 'no cached render'}',
+          () async {
+            final first = _createTestClip().copyWith(
+              video: EditorVideo.file('/test/first.mp4'),
+            );
+            final second = _createTestClip().copyWith(
+              id: 'second',
+              video: EditorVideo.file('/test/second.mp4'),
+            );
+            final draft = _createTestDraft().copyWith(
+              clips: [first, second],
+              finalRenderedClip: missingRender
+                  ? _createTestClip().copyWith(
+                      video: EditorVideo.file('/test/missing.mp4'),
+                    )
+                  : null,
+            );
+            _setupSuccessfulPublish(
+              mockAuthService: mockAuthService,
+              mockUploadManager: mockUploadManager,
+              mockDraftService: mockDraftService,
+              mockVideoEventPublisher: mockVideoEventPublisher,
+              readyUpload: _createPendingUpload(
+                status: UploadStatus.readyToPublish,
+                videoId: 'merged-video',
+              ),
+            );
+            final firstOnly = _createPendingUpload(
+              status: UploadStatus.readyToPublish,
+              videoId: 'first-only',
+            ).copyWith(id: 'earlier', localVideoPath: '/test/first.mp4');
+            when(() => mockUploadManager.findReusableUpload('/test/first.mp4'))
+                .thenReturn(firstOnly);
+
+            final result = await service.publishVideo(draft: draft);
+
+            expect(
+              result,
+              isA<PublishSuccess>().having(
+                (success) => success.stableId,
+                'published video',
+                'merged-video',
+              ),
+            );
+            verifyNever(() => mockUploadManager.findReusableUpload(any()));
+            verify(
+              () => mockDraftMaterializer.materialize(
+                draft: draft,
+                pendingUploads: any(named: 'pendingUploads'),
+                videoDuration: any(named: 'videoDuration'),
+              ),
+            ).called(1);
+          },
+        );
+      }
+
+      test('stops before saving when the account changes during the '
+          'active upload check', () async {
+        final upload = _createPendingUpload(
+          status: UploadStatus.readyToPublish,
+        );
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+          readyUpload: upload,
+        );
+        final draft = _createTestDraft();
+        expect(await service.publishVideo(draft: draft), isA<PublishSuccess>());
+        clearInteractions(mockDraftService);
+        clearInteractions(mockVideoEventPublisher);
+
+        var owner = upload.nostrPubkey;
+        when(() => mockAuthService.currentPublicKeyHex)
+            .thenAnswer((_) => owner);
+        when(() => mockUploadManager.getUpload(upload.id)).thenAnswer((_) {
+          owner = 'b' * 64;
+          return upload;
+        });
+
+        final result = await service.publishVideo(draft: draft);
+
+        expect(result, const PublishError(PublishErrorKind.accountChanged));
+        verifyNever(() => mockDraftService.saveDraft(any()));
+        verifyZeroInteractions(mockVideoEventPublisher);
+      });
+
+      test('prefers the complete render over a first clip uploaded in '
+          'the same session', () async {
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+        );
+        final original = _createTestDraft();
+        expect(
+          await service.publishVideo(draft: original),
+          isA<PublishSuccess>(),
+        );
+        clearInteractions(mockDraftMaterializer);
+
+        final dir = Directory.systemTemp.createTempSync('merged_draft_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final file = File('${dir.path}/render.mp4')..writeAsBytesSync([1]);
+        final draft = original.copyWith(
+          clips: [
+            ...original.clips,
+            _createTestClip().copyWith(
+              id: 'second',
+              video: EditorVideo.file('/test/second.mp4'),
+            ),
+          ],
+          finalRenderedClip: _createTestClip().copyWith(
+            id: 'render',
+            video: EditorVideo.file(file.path),
+          ),
+        );
+        final rendered = _createPendingUpload(
+          status: UploadStatus.readyToPublish,
+          videoId: 'full-render',
+        ).copyWith(id: 'rendered', localVideoPath: file.path);
+        when(() => mockUploadManager.findReusableUpload(file.path))
+            .thenReturn(rendered);
+        when(() => mockUploadManager.getUpload(rendered.id))
+            .thenReturn(rendered);
+
+        final result = await service.publishVideo(draft: draft);
+
+        expect(
+          result,
+          isA<PublishSuccess>().having(
+            (success) => success.stableId,
+            'published video',
+            'full-render',
+          ),
+        );
+        verifyZeroInteractions(mockDraftMaterializer);
+      });
+
       test('reuses readyToPublish upload matching video path', () async {
         when(() => mockAuthService.isAuthenticated).thenReturn(true);
         when(
