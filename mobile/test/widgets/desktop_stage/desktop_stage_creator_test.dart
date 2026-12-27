@@ -70,6 +70,23 @@ class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
     if (video.id == '2' * 64) return second.future;
     return const {};
   }
+
+  @override
+  Future<Map<String, CommunityLabelLookupOutcome>> communityLabelsForVideos(
+    List<VideoEvent> videos,
+  ) async {
+    requested.addAll(videos.map((v) => v.id));
+    final outcomes = <String, CommunityLabelLookupOutcome>{};
+    for (final video in videos) {
+      if (video.id == '2' * 64) {
+        final labels = await second.future;
+        outcomes[video.id] = CommunityLabelLookupOutcome.complete(labels);
+      } else {
+        outcomes[video.id] = const CommunityLabelLookupOutcome.complete({});
+      }
+    }
+    return outcomes;
+  }
 }
 
 /// A follow list edited the way [FollowRepository] edits it: it names the
@@ -488,9 +505,12 @@ void main() {
           ],
         );
         final second = find.bySemanticsLabel('Loop 2');
-        void expectCovered() {
+        void expectCovered({required int revealedPosters}) {
           expect(second, findsOneWidget);
-          expect(find.byType(PassiveAuthThumbnailImage), findsNWidgets(5));
+          expect(
+            find.byType(PassiveAuthThumbnailImage),
+            findsNWidgets(revealedPosters),
+          );
           expect(
             find.descendant(of: second, matching: find.byType(BlurhashDisplay)),
             findsNothing,
@@ -504,11 +524,11 @@ void main() {
           );
         }
 
-        expectCovered();
+        expectCovered(revealedPosters: 0);
         labels.second.complete({'nudity'});
         await tester.pump();
         await tester.pump();
-        expectCovered();
+        expectCovered(revealedPosters: 5);
         expect(
           labels.requested,
           unorderedEquals([

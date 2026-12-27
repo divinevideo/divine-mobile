@@ -64,6 +64,23 @@ class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
     if (video.id == badgeTestEventId(500)) return firstVideoLabels.future;
     return const {};
   }
+
+  @override
+  Future<Map<String, CommunityLabelLookupOutcome>> communityLabelsForVideos(
+    List<VideoEvent> videos,
+  ) async {
+    requested.addAll(videos.map((v) => v.id));
+    final outcomes = <String, CommunityLabelLookupOutcome>{};
+    for (final video in videos) {
+      if (video.id == badgeTestEventId(500)) {
+        final labels = await firstVideoLabels.future;
+        outcomes[video.id] = CommunityLabelLookupOutcome.complete(labels);
+      } else {
+        outcomes[video.id] = const CommunityLabelLookupOutcome.complete({});
+      }
+    }
+    return outcomes;
+  }
 }
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
@@ -96,6 +113,15 @@ class _FakeCommunityContentLabelService extends CommunityContentLabelService {
 
   @override
   bool hasCompleteResultFor(VideoEvent video) => true;
+
+  @override
+  ({bool complete, String rawLabelsKey}) cacheStateFor(VideoEvent video) {
+    final labels = _warned[video.id];
+    final key = labels == null || labels.isEmpty
+        ? ''
+        : (labels.toList()..sort()).join('\x00');
+    return (complete: true, rawLabelsKey: key);
+  }
 
   @override
   Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
@@ -773,7 +799,7 @@ void main() {
           await openCard(tester, communityLabels: () => labels);
 
           expect(find.text(_l10n.exploreNewVideosCount(4)), findsOneWidget);
-          expectPosters(tester, [1, 2]);
+          expectPosters(tester, []);
 
           labels.firstVideoLabels.complete({'nudity'});
           await tester.pumpAndSettle();

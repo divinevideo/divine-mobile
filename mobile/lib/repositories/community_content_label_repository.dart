@@ -46,6 +46,30 @@ class CommunityLabelUnavailableException implements Exception {
       'CommunityLabelUnavailableException: ${message ?? 'aggregation degraded'}';
 }
 
+/// Outcome of aggregating community content-warning labels for one video.
+class CommunityLabelLookupOutcome {
+  /// A complete lookup where [labels] is the full set of surfaced warnings.
+  const CommunityLabelLookupOutcome.complete(this.labels)
+    : isComplete = true,
+      unavailableReason = null;
+
+  /// A degraded lookup where [labels] holds any warnings already confirmed,
+  /// while absence of additional warnings could not be proven.
+  const CommunityLabelLookupOutcome.unavailable({
+    required this.unavailableReason,
+    this.labels = const {},
+  }) : isComplete = false;
+
+  /// Normalized labels that crossed the display threshold.
+  final Set<String> labels;
+
+  /// Whether the relay and identity lookups finished cleanly.
+  final bool isComplete;
+
+  /// Diagnostic reason when [isComplete] is `false`.
+  final String? unavailableReason;
+}
+
 /// Repository for viewer-suggested (community) content-warning labels.
 ///
 /// Reads all-author NIP-32 (kind 1985) labels targeting a video, counts the
@@ -146,6 +170,147 @@ class CommunityContentLabelRepository {
     return surfaced;
   }
 
+  /// Batched counterpart to [communityLabelsForVideo] for grid previews.
+  ///
+  /// Fetches kind-1985 labels for up to
+  /// [CommunityContentWarningConstants.batchLookupMaxVideos] videos per relay
+  /// REQ so an entire Explore or Profile screen resolves in a single round-trip
+  /// instead of N serial per-tile queries.
+  ///
+  /// Never marks a video complete when the batch relay read was incomplete or
+  /// possibly capped, preserving fail-closed preview gating.
+  Future<Map<String, CommunityLabelLookupOutcome>> communityLabelsForVideos(
+    List<VideoEvent> videos,
+  ) async {
+    if (videos.isEmpty) return const {};
+
+    final uniqueVideos = <String, VideoEvent>{
+      for (final video in videos) video.id: video,
+    }.values.toList(growable: false);
+
+    final outcomes = <String, CommunityLabelLookupOutcome>{};
+    const chunkSize = CommunityContentWarningConstants.batchLookupMaxVideos;
+    for (var start = 0; start < uniqueVideos.length; start += chunkSize) {
+      final end = start + chunkSize < uniqueVideos.length
+          ? start + chunkSize
+          : uniqueVideos.length;
+      final chunk = uniqueVideos.sublist(start, end);
+      outcomes.addAll(await _communityLabelsForChunk(chunk));
+    }
+    return outcomes;
+  }
+
+  Future<Map<String, CommunityLabelLookupOutcome>> _communityLabelsForChunk(
+    List<VideoEvent> chunk,
+  ) async {
+    final read = await _queryLabelEventsForBatch(chunk);
+    if (read == null) {
+      return {
+        for (final video in chunk)
+          video.id: const CommunityLabelLookupOutcome.unavailable(
+            unavailableReason: 'relay query failed',
+          ),
+      };
+    }
+
+    final videoIds = {for (final video in chunk) video.id};
+    final videoIdsByAddressable = <String, List<String>>{};
+    for (final video in chunk) {
+      final addressableId = _addressableTargetFor(video);
+      if (addressableId != null && addressableId.isNotEmpty) {
+        (videoIdsByAddressable[addressableId] ??= <String>[]).add(video.id);
+      }
+    }
+
+    final authorsByLabelByVideo = <String, Map<String, Set<String>>>{};
+    for (final event in read.events) {
+      final matchedVideoIds = <String>{};
+      for (final tag in event.tags) {
+        if (tag.length < 2) continue;
+        if (tag[0] == 'e' && videoIds.contains(tag[1])) {
+          matchedVideoIds.add(tag[1]);
+        } else if (tag[0] == 'a') {
+          final targets = videoIdsByAddressable[tag[1]];
+          if (targets != null) matchedVideoIds.addAll(targets);
+        }
+      }
+      if (matchedVideoIds.isEmpty) continue;
+      final values = _contentWarningValues(event).toList(growable: false);
+      if (values.isEmpty) continue;
+      for (final videoId in matchedVideoIds) {
+        final byLabel = authorsByLabelByVideo.putIfAbsent(
+          videoId,
+          () => <String, Set<String>>{},
+        );
+        for (final value in values) {
+          (byLabel[value] ??= <String>{}).add(event.pubkey);
+        }
+      }
+    }
+
+    const threshold = CommunityContentWarningConstants.displayThreshold;
+    final candidatesByVideo = <String, Map<String, Set<String>>>{};
+    final allCandidateAuthors = <String>{};
+    for (final video in chunk) {
+      final byLabel = authorsByLabelByVideo[video.id];
+      if (byLabel == null) continue;
+      final candidates = <String, Set<String>>{
+        for (final entry in byLabel.entries)
+          if (entry.value.length >= threshold) entry.key: entry.value,
+      };
+      if (candidates.isNotEmpty) {
+        candidatesByVideo[video.id] = candidates;
+        candidates.values.forEach(allCandidateAuthors.addAll);
+      }
+    }
+
+    final divineByAuthor = allCandidateAuthors.isEmpty
+        ? const <String, bool?>{}
+        : await _resolveDivineAuthors(allCandidateAuthors);
+
+    final outcomes = <String, CommunityLabelLookupOutcome>{};
+    for (final video in chunk) {
+      final candidateLabels = candidatesByVideo[video.id];
+      if (candidateLabels == null || candidateLabels.isEmpty) {
+        outcomes[video.id] = read.isComplete
+            ? const CommunityLabelLookupOutcome.complete({})
+            : const CommunityLabelLookupOutcome.unavailable(
+                unavailableReason: 'relay query incomplete',
+              );
+        continue;
+      }
+
+      final surfaced = <String>{};
+      var couldHaveCrossed = false;
+      for (final entry in candidateLabels.entries) {
+        final confirmed = entry.value
+            .where((author) => divineByAuthor[author] == true)
+            .length;
+        if (confirmed >= threshold) {
+          surfaced.add(entry.key);
+          continue;
+        }
+        final undetermined = entry.value
+            .where((author) => divineByAuthor[author] == null)
+            .length;
+        if (confirmed + undetermined >= threshold) couldHaveCrossed = true;
+      }
+
+      if (!read.isComplete || couldHaveCrossed) {
+        outcomes[video.id] = CommunityLabelLookupOutcome.unavailable(
+          unavailableReason: read.isComplete
+              ? 'identity lookup failed'
+              : 'relay query incomplete',
+          labels: surfaced,
+        );
+      } else {
+        outcomes[video.id] = CommunityLabelLookupOutcome.complete(surfaced);
+      }
+    }
+
+    return outcomes;
+  }
+
   /// Publishes a kind 1985 content-warning suggestion for [video].
   ///
   /// Throws [ArgumentError] if [labels] is empty and
@@ -218,6 +383,7 @@ class CommunityContentLabelRepository {
             filters,
             timeout: CommunityContentWarningConstants.relayReadTimeout,
             requireAllRelaysSettled: true,
+            priority: QueryPriority.high,
           )
           .timeout(CommunityContentWarningConstants.queryTimeout);
       final seen = <String>{};
@@ -231,6 +397,50 @@ class CommunityContentLabelRepository {
     } on Exception catch (e) {
       Log.warning(
         'community label query failed: $e',
+        name: 'CommunityContentLabelRepository',
+        category: LogCategory.api,
+      );
+      return null;
+    }
+  }
+
+  Future<({List<Event> events, bool isComplete})?> _queryLabelEventsForBatch(
+    List<VideoEvent> videos,
+  ) async {
+    try {
+      final eventIds = <String>[for (final video in videos) video.id];
+      final addressableIds = <String>{
+        for (final video in videos)
+          if (_addressableTargetFor(video) case final id? when id.isNotEmpty)
+            id,
+      }.toList(growable: false);
+      final filters = <Filter>[
+        Filter(kinds: [EventKind.label], e: eventIds),
+        if (addressableIds.isNotEmpty)
+          Filter(kinds: [EventKind.label], a: addressableIds),
+      ];
+      final read = await _nostrClient
+          .readEvents(
+            filters,
+            timeout: CommunityContentWarningConstants.relayReadTimeout,
+            requireAllRelaysSettled: true,
+            priority: QueryPriority.high,
+          )
+          .timeout(CommunityContentWarningConstants.queryTimeout);
+      final seen = <String>{};
+      return (
+        events: read.events.where((event) => seen.add(event.id)).toList(),
+        // A capped batch could omit labels for some videos in the chunk; only
+        // an uncapped, settled read authorizes treating absent videos as clean.
+        isComplete:
+            read.isComplete &&
+            !read.possiblyCapped &&
+            read.answeredNetworkRelayCount > 0 &&
+            read.unsentNetworkRelayCount == 0,
+      );
+    } on Exception catch (e) {
+      Log.warning(
+        'community label batch query failed: $e',
         name: 'CommunityContentLabelRepository',
         category: LogCategory.api,
       );
