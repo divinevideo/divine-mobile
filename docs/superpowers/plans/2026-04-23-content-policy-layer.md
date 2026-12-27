@@ -1291,8 +1291,8 @@ Add to `mobile/packages/content_blocklist_repository/test/src/content_blocklist_
 group('ContentPolicyState exposure', () {
   test('currentState reflects local mutes and blocks before sync', () async {
     final me = 'a' * 64;
-    final blockedByUs = 'b' * 64;
-    final mutedByUs = 'c' * 64;
+    final blockedByUs = 'd' * 64;
+    final mutedByUs = 'e' * 64;
     SharedPreferences.setMockInitialValues({
       'blocklist_active_pubkey': me,
       'blocked_users_list.$me': jsonEncode([blockedByUs]),
@@ -1315,7 +1315,7 @@ group('ContentPolicyState exposure', () {
     final service = ContentBlocklistRepository(prefs: prefs);
 
     addTearDown(service.dispose);
-    final blocked = 'b' * 64;
+    final blocked = 'd' * 64;
     final updated = service.stateStream.first;
     expect(service.currentState.blockedPubkeys, isEmpty);
     await service.blockUser(blocked, ourPubkey: 'a' * 64);

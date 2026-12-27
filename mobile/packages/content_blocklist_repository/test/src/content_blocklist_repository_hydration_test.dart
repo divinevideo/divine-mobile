@@ -13,8 +13,8 @@ void main() {
   group('ContentBlocklistRepository synchronous hydration invariant', () {
     final engine = ContentPolicyEngine.defaultRules();
     final account = 'a' * 64;
-    final blocked = 'b' * 64;
-    final muted = 'c' * 64;
+    final blocked = 'd' * 64;
+    final muted = 'e' * 64;
 
     test(
       'currentState reflects persisted blocks synchronously at construction',
